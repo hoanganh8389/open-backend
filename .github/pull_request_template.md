@@ -28,6 +28,15 @@
 - Lý do & tương thích: <!-- vì sao đổi; additive / compatible / breaking / chỉ tài liệu / unknown; ai đang dùng -->
 - Ghi công: <!-- người góp nghiệp vụ / test / review có bằng chứng (PR, issue); không ghi tên agent / model -->
 
+<!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 — FOUNDATION §9 (FND-05, FND-08, FND-09): mục riêng của open-silk, NGOÀI khối chung "Lõi hay app?" do bizcity-platform phát -->
+## Dữ liệu, quyền, bằng chứng
+
+<!-- Chỉ điền khi PR thêm bảng / cột, đổi ai được ghi, hoặc thêm đường ghi; PR khác ghi "không áp dụng". -->
+- Bảng / cột mới: <!-- tên + vì sao không dùng bảng sẵn có, `meta` / thuộc tính mở rộng hay cài đặt (FND-05); hoặc "không" -->
+- Chủ ghi (authority): <!-- trục nào, bản cài nào được ghi; bản chiếu có bị chặn ghi không (FND-08) -->
+- Đường ghi: <!-- action + quyền + RLS; ca âm đã chạy (REST / MCP / nhập) (FND-09) -->
+- Bằng chứng: <!-- test chạy thật (tên tệp, số pass / fail / skip); SKIP không phải PASS -->
+
 ## Kiểm
 
 <!-- lệnh đã chạy + kết quả (số pass / fail / skip — SKIP không phải PASS) -->

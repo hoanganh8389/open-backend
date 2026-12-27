@@ -54,6 +54,30 @@
 - **R-CORE-3** migration lõi ở `migrations/core/`, theo dõi có cột `source`; không giả định dãy số của app.
 - Chỉ qua PR; không đẩy thẳng `main` khi đã có mã. Không ghi attribution AI vào commit / PR.
 
+<!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 — FOUNDATION §9: ánh xạ FND-01…14 vào luật / công cụ có sẵn; FND là mã truy vết đề xuất, KHÔNG phải luật canon (không tự đánh số luật mới) -->
+## Tuyên ngôn FND-01…14 ⇒ luật và công cụ có sẵn
+
+Mã FND ở [FOUNDATION §6](docs/FOUNDATION.md) chỉ để truy vết; luật thật là R-PLAT / R-CORE ở trên và chuẩn ở bizcity-platform. Lane giữ từng FND: FOUNDATION §11.2.
+
+**Trước khi tạo bảng, màn hay thành phần phổ thông, đọc sổ trước:** `node tools/tim-loi.mjs <từ khoá>` (hoặc `bizcity doctor --tim`) và sổ năng lực của bản đang chạy (action `core.meta.registry`, quyền `devtools:read`). Thấy có ⇒ dùng lại; không thấy ⇒ ghi ô "Lõi hay app?" và mục "Dữ liệu, quyền, bằng chứng" của mẫu PR. Bị chặn (thiếu quyết định, thiếu năng lực) ⇒ báo blocker kèm lệnh đã chạy, không tự làm đường vòng.
+
+| FND | Luật có sẵn | Kiểm bằng |
+|---|---|---|
+| 01 Tra lõi trước | R-CORE-10, khối "Lõi trước" | `tools/tim-loi.mjs`, `tools/ung-vien-loi.mjs`, ô "Lõi hay app?" của mẫu PR |
+| 02 Module khai manifest, phụ thuộc, vòng đời | R-PLAT-2, R-CORE-3 | `defineModule` (`@bizcity/module-sdk`), `bizcity module check`, `bizcity doctor` (check `modules`) |
+| 03 App ghi đúng bản lõi đang dùng | R-CORE-1 | `bizcity doctor` check `core-readme`: README có `<!-- bizcity:core-version -->X<!-- /bizcity:core-version -->`, X khác bản đang cài ⇒ fail; `bizcity release check` |
+| 04 Một nguồn khai báo entity / màn | R-CORE-4 | `defineEntity` / `defineScreen`, `tools/kiem-man.mjs` |
+| 05 Bảng mới phải có lý do | R-PLAT-3, R-CORE-4 | mục "Dữ liệu, quyền, bằng chứng" của mẫu PR (chưa có máy kiểm) |
+| 06 Không JOIN chéo CSDL, không import nội bộ app | R-PLAT-1 | `tools/kiem-khung.mjs`, `tools/kiem-ranh-gioi.mjs --check` |
+| 07 Định danh bất biến | ADR-0008 | `newId` / `ulidFrom` (`@bizcity/contracts`), vector chuẩn ở bizcity-platform |
+| 08 Một chủ ghi, bản chiếu không ghi | R-CORE-9, ADR-0001, ADR-0003 | `data_authority`, bàn giao chủ (`core/handover.ts`) |
+| 09 Ghi nhạy cảm qua action / RLS | R-CORE-4 | `defineAction`, `tools/kiem-bao-mat.mjs --check` |
+| 10 Chứng từ, outbox / inbox | R-CORE-4 | outbox lõi, `registerInboxHandler` |
+| 11 Đệm có phạm vi, xoá đúng lúc | ADR-0007 | `defineCache`, `tools/kiem-dem.mjs --check`, `pnpm test:cache-off` |
+| 12 Bàn soi che dữ liệu | ADR-0006 | Bàn soi (`core.inspect.*`, quyền `devtools:read` / `devtools:write`) |
+| 13 Đứng riêng và nối cùng một mã | R-PLAT-1, R-PLAT-2 | ma trận app `tools/ma-tran-app.mjs` |
+| 14 Bánh xe, ma trận, quay lui | R-CORE-10, R-PLAT-4 | `bizcity release check`, `tools/ma-tran-app.mjs`, `tools/dien-tap/` |
+
 ## Trước khi xong việc
 
 ```bash

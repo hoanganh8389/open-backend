@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 -->
+- **`bizcity doctor` checks that the app README names the core version in use (FND-03).** New check `core-readme`, right after `core`: the README holds `<!-- bizcity:core-version -->0.9.15<!-- /bizcity:core-version -->`; a different version than the installed `@bizcity/server` fails, a README without the block warns and prints the block to add, an app without `README.md` is skipped. The check only reads. **Upgrade note:** an app whose README has no block now gets one warning from `bizcity doctor`; add the block to clear it.
+- **AGENTS.md maps FOUNDATION FND-01…14 to the rules and tools that already exist**, and tells agents to read the core (`tim-loi`, `core.meta.registry`) before creating a table or a screen. FND codes stay tracking ids, not new rules. The PR template has a new section "Dữ liệu, quyền, bằng chứng" (new table and why, who may write, write path, evidence), outside the shared block from bizcity-platform.
+- `docs/scoreboard/api-surface.json`: six `workspace` action signatures (`duty*Action`, `workspaceBlockAction`) recaptured from a full build. The snapshot of LANES 953 had read them from a stale `platform` `dist` (only `contracts` was rebuilt); no API changed. `api-surface --write` now refuses (exit 2, `API-3.dist-cu`) when a package's `dist` was built before the newest source file of that package or of a `@bizcity/*` package it depends on (L-251).
+
 <!-- [2026-12-27 09:54 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 -->
 - **`bizcity-evidence run --attach <file>` keeps a file the command writes as an artifact of the run.** Use it to record the Native Intake report: `bizcity-evidence run --kind acceptance --report off --attach out/native-intake-report.json -- node <bizcity-platform>/tools/silk.mjs intake report … --out out/native-intake-report.json`. Until now no supported command could put `native-intake-report.json` into the ledger, so no real task could pass UIU-05b or prove cross-repo reuse (M4). Old copies are removed before the run; a file the run did not write makes a PASS `UNKNOWN` (`ATTACHMENT_MISSING`). Content is stored byte for byte. Test: `packages/testing/test/g11-evidence-attach.test.mjs`.
 
