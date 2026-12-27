@@ -20,6 +20,7 @@ import { computeLock, verifyLock, type AppLock } from './lock.js';
 import { genReqId, registerObservability } from './observability.js';
 import type { AppLoop } from './lease.js';
 import type { InstallOptions, InstallReport, UninstallReport } from '@bizcity/platform/core/module-lifecycle';
+import type { ModuleMigrations } from '@bizcity/platform/core/module-plan';
 import { acceptsTraffic, decideInstance, type InstanceEvent, type InstanceState } from './state.js';
 import { egressConfig, installEgressGuard, type EgressConfig, type EgressMode } from '@bizcity/platform/core/egress';
 
@@ -42,7 +43,8 @@ export interface ServerModule {
   requires?: { core?: string; modules?: Record<string, string> };
   actions?: readonly unknown[];
   lifecycle?: { health?: (ctx: never) => unknown };
-  migrations?: URL | string;
+  // [2026-12-27 01:04 PM Johnny Chu - Chu Hoàng Anh] L-255 — MỘT kiểu ModuleMigrations cho LifecycleModule, ModuleExtension và ServerModule: LANES 142 mở rộng hai chỗ, bỏ sót ServerModule ⇒ ModuleDef không còn gán được cho ServerModule (open-cake vỡ kiểu).
+  migrations?: ModuleMigrations;
   dir?: string;
 }
 

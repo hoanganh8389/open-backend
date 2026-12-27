@@ -92,6 +92,12 @@ export interface ModuleRequires { core?: string; modules?: Record<string, string
  * @bizcity-role CTR RNT
  */
 export interface LifecycleCtx { moduleKey: string; [k: string]: unknown }
+// [2026-12-27 01:04 PM Johnny Chu - Chu Hoàng Anh] L-255 — MỘT kiểu ModuleMigrations cho LifecycleModule, ModuleExtension và ServerModule: LANES 142 mở rộng hai chỗ, bỏ sót ServerModule ⇒ ModuleDef không còn gán được cho ServerModule (open-cake vỡ kiểu).
+/**
+ * Migration folders of a module: one folder, or several merged into one sequence by file name (R-CORE-3). One type for every place that takes a module.
+ * @bizcity-role CTR
+ */
+export type ModuleMigrations = URL | string | readonly (URL | string)[];
 /**
  * Optional module lifecycle hooks: `onInstall`, `onUpgrade`, `onEnable`/`onDisable` per tenant (disable keeps data), idempotent `onUninstall`, and `health` for readiness.
  * @bizcity-role CTR RNT
