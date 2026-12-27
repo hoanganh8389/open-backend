@@ -1889,6 +1889,7 @@
    "USER_META_ACTIONS": {"kind":"const","sig":"40ecd92383c7c248"}
   },
   "@bizcity/platform/core/users-admin-actions": {
+   "activeAdminIds": {"kind":"function","sig":"8614c57a1d80d47e","params":["!0a276e36c919a771","!473287f8298dba71"]},
    "generateTemporaryPassword": {"kind":"function","sig":"547d1852bdb26d96","params":["!bc3435cff92560cd"]},
    "USER_ADMIN_ACTIONS": {"kind":"const","sig":"40ecd92383c7c248"},
    "usersClearLockoutAction": {"kind":"const","sig":"26e4c21a86349b9f"},
@@ -2372,6 +2373,7 @@
    "createBackup": {"kind":"function","sig":"c6e89bcd2e0aabf1","params":["!49a984c16154064e"]},
    "CreateBackupOptions": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"dir":"!473287f8298dba71","keep":"?12886f9d00055adf","lock":"?3552480f1d6cba44","now":"?0f45dfd56ad619f7","prefix":"?473287f8298dba71","tools":"?def3a3d9dda47616"}},
    "CreateBackupReport": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"file":"!473287f8298dba71","manifest":"!767bd91a01a02073","removed":"!5444db1618399858"}},
+   "createFirstOwner": {"kind":"function","sig":"57ba46077489b312","params":["!63bc30d4d860ac2d"]},
    "createServer": {"kind":"function","sig":"236ad5b3ddb6ace3","params":["?b766118a0a1c1334"]},
    "CreateServerOptions": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"actions":"?c0528065423a56ec","distribution":"?acf50692c1fda28a","events":"?bf84d3d60e93cc95","extend":"?527c26de5661eb58","healthInfo":"?d4f8c6f85d9221ca","inspectorActions":"?bf84d3d60e93cc95","lock":"?0688c1f552812824","logger":"?a44281034f0f37d6","loops":"?2acedfcac03150e6","migrations":"?7cded63bf3338a12","moduleActions":"?bf84d3d60e93cc95","modules":"?e83c7074b3d831e2","observability":"?976c07e282884011","profile":"?4f38e7b0e1926b61","readinessChecks":"?b64767fe2c725661","repairActions":"?bf84d3d60e93cc95","root":"?473287f8298dba71","service":"?473287f8298dba71","tracing":"?bf84d3d60e93cc95","version":"?473287f8298dba71","workspace":"?bf84d3d60e93cc95"}},
    "decideInstance": {"kind":"function","sig":"80fe820d69595300","params":["!68101f9264d5ad0a","!2ca57df38dff1e9c"]},
@@ -2975,7 +2977,7 @@
   },
   "@bizcity/web-shell/footer": {
    "AboutLike": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"openSilk":"?ce26110745ec1974"}},
-   "OpenSilkFooter": {"kind":"function","sig":"107c6d56badd5d7c","params":["!d6b5271acfd30b74"]},
+   "OpenSilkFooter": {"kind":"function","sig":"107c6d56badd5d7c","params":["!5a584377fea9615f"]},
    "openSilkLabel": {"kind":"function","sig":"547d1852bdb26d96","params":["!cc49e393580769bf","?de741dd57c45dbbe"]}
   },
   "@bizcity/web-shell/form-kit": {

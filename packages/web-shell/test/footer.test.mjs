@@ -30,3 +30,20 @@ test('chưa có số ⇒ giữ chỗ, không chữ lỗi', () => {
   assert.ok(out.includes('bz-footer'));
   assert.ok(!/lỗi|undefined|error/i.test(out));
 });
+
+// [2026-12-27 01:27 PM Johnny Chu - Chu Hoàng Anh] L-256 — thanh Bàn soi và dòng phiên bản trong MỘT <footer>: app lưới chỉ cho `footer` trải ngang là đủ (open-kiot: thanh rơi vào cột menu)
+test('một phần tử gốc: thanh Bàn soi nằm TRONG <footer class="bz-footer">, trước dòng phiên bản', () => {
+  const traceId = 'df9de1e0aaaabbbbccccddddeeeeffff';
+  const out = renderToStaticMarkup(h(OpenSilkFooter, {
+    call: async () => ({}),
+    initial: { openSilk: { version: '0.9.16' } },
+    inspectorInitial: { traces: [{ traceId, root: 'HTTP GET /api/v1/actions/kiot.stock', durationMs: 12, sqlCount: 1, sqlMs: 1, errors: 0 }] },
+  }));
+  assert.ok(out.includes('class="bz-ins'), 'có thanh Bàn soi khi truyền inspectorInitial');
+  assert.match(out, /^<footer class="bz-footer">/);
+  assert.match(out, /<\/footer>$/);
+  assert.equal(out.match(/<footer\b/g).length, 1);
+  assert.ok(out.indexOf('class="bz-ins') < out.indexOf('bz-version'), 'thanh đứng trên dòng phiên bản');
+  // gốc duy nhất: đóng </footer> ở cuối là thẻ đóng của chính phần tử mở đầu ⇒ không còn phần tử anh em ở ngoài
+  assert.equal(out.lastIndexOf('</footer>'), out.length - '</footer>'.length);
+});

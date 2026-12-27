@@ -5134,8 +5134,8 @@
         "examples",
         "open-cake"
       ],
-      "sig": "({ call, initial, inspector }: { call: Call; initial?: AboutLike; inspector?: boolean; }): ReactElement<any, string | JSXElementConstructor<any>>",
-      "fp": "0d7c9346d38e"
+      "sig": "({ call, initial, inspector, inspectorInitial }: { call: Call; initial?: AboutLike; inspector?: boolean; inspectorInitial?: InspectorInitial; }): ReactElement<any, string | JSXElementConstructor<any>>",
+      "fp": "519d94da849e"
     },
     {
       "key": "web-shell/form-kit#blockInView",
