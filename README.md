@@ -31,7 +31,7 @@ Explore [Open-Kế Toán — an accounting and ERP repository with a growing Sil
 **Trust Silks — Real engineering experience**
 
 - [Authorization](https://github.com/hoanganh8389/open-ketoan/blob/main/docs/silk/trust.action-authorization.silk.md) — Reject unauthorized actions without changing data.
-- [Worker isolation](https://github.com/hoanganh8389/open-silk/blob/main/docs/silk/trust.worker-isolation.silk.md) — Learn how to isolate worker failures and resume durable work.
+- [Worker isolation](https://github.com/hoanganh8389/open-backend/blob/main/docs/silk/trust.worker-isolation.silk.md) — Learn how to isolate worker failures and resume durable work.
 
 **More projects. More Silks. More experience to inherit.**
 
@@ -62,7 +62,7 @@ Open Backend is an open-source framework for AI-built, accounting-connected busi
 | Build an app | [Quick start](#quick-start) |
 | Change this repo | [AGENTS.md](AGENTS.md) |
 
-No code needed for the first one. Paste into ChatGPT or Claude: *"https://github.com/hoanganh8389/open-silk — research this repo and write a business specification for month-end stocktaking, using the repo's 20-section template. Show the flow and mockups, and mark what is missing in red."*
+No code needed for the first one. Paste into ChatGPT or Claude: *"https://github.com/hoanganh8389/open-backend — research this repo and write a business specification for month-end stocktaking, using the repo's 20-section template. Show the flow and mockups, and mark what is missing in red."*
 
 <!-- opensilk:pitch:start -->
 ## Agent Less. Build More.
@@ -75,7 +75,7 @@ An open-source, self-hostable backend for developers and AI agents: reusable bac
 
 |  | What you reuse | Layer |
 | --- | --- | --- |
-| **Less Rebuilding** | Sign-in, tenants, master data, documents, views, workflow, sync and migrations are already there. | [Open Backend Framework](https://github.com/hoanganh8389/open-silk) |
+| **Less Rebuilding** | Sign-in, tenants, master data, documents, views, workflow, sync and migrations are already there. | [Open Backend Framework](https://github.com/hoanganh8389/open-backend) |
 | **Less Rewriting** | The agent looks up existing functions, classes and contracts before it writes new ones. | [Open BA](https://bizcity.vn/open-library/) |
 | **Less Rediscovery** | Business rules, exceptions and accepted decisions are read back instead of researched again. | [Silk Thread](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-SILK-THREAD-v1.md) |
 
@@ -161,7 +161,7 @@ Same requirement, same model, same acceptance checks, five starting points: from
 <sub>Start with 90% done: our design target for the reusable foundation.</sub>
 <!-- opensilk:pitch:end -->
 
-[Quick start](#quick-start) · [Business Silks](#business-silks) · [Benchmarks](#public-benchmarks) · [Capabilities](#the-foundation-is-already-built-ai-does-not-rebuild-it) · [Architecture](#architecture) · [For AI agents](#for-ai-agents) · [Releases](https://github.com/hoanganh8389/open-silk/releases)
+[Quick start](#quick-start) · [Business Silks](#business-silks) · [Benchmarks](#public-benchmarks) · [Capabilities](#the-foundation-is-already-built-ai-does-not-rebuild-it) · [Architecture](#architecture) · [For AI agents](#for-ai-agents) · [Releases](https://github.com/hoanganh8389/open-backend/releases)
 
 ## The pain, and why Dual Trust
 
@@ -190,11 +190,11 @@ AI can build a sales app very fast. But an app that runs is not necessarily corr
 | System recovery | Accounting controls |
 | SelfCheck & SelfFix | Basis for tax reports |
 
-<sub>Every check runs in the open: see each one on the [Trust Scoreboard](https://github.com/hoanganh8389/open-silk/blob/main/docs/trust/TRUST-SCOREBOARD.md).</sub>
+<sub>Every check runs in the open: see each one on the [Trust Scoreboard](https://github.com/hoanganh8389/open-backend/blob/main/docs/trust/TRUST-SCOREBOARD.md).</sub>
 
 ### Faster Verification
 
-Shorter feedback loops without weaker checks: `bizcity-test` runs your existing node:test or Vitest files in isolated batches, one database per batch, and records the run so a skipped file cannot pass as green. Experimental and opt-in. [Test runner guide](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
+Shorter feedback loops without weaker checks: `bizcity-test` runs your existing node:test or Vitest files in isolated batches, one database per batch, and records the run so a skipped file cannot pass as green. Experimental and opt-in. [Test runner guide](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
 
 ## The foundation is already built: AI does not rebuild it
 
@@ -204,26 +204,26 @@ Shorter feedback loops without weaker checks: `bizcity-test` runs your existing 
 
 | # | What AI usually rebuilds | Open Backend capability | Status |
 | ---: | --- | --- | --- |
-| 1 | Bootstrapping the application | [Universal App Runner](https://github.com/hoanganh8389/open-silk/blob/main/packages/server/src/index.ts) | 🟡 Partial — runner and CLI exist; validate / plan / build / start still to come |
-| 2 | Database | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/client.ts) | ✅ Available |
-| 3 | Database change management | [Safe Migration](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/migrate.ts) | ✅ Available |
-| 4 | Sign-in and identity | [Identity Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/auth.ts) | ✅ Available |
-| 5 | Permissions | [Permission Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/roles.ts) | 🟡 Partial — roles and row-level security enforced; new policy engine runs in shadow mode |
-| 6 | Multiple units and branches | [Multi-tenant / Multi-site](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/site-provisioner.ts) | 🟡 Partial — isolation and backup / restore tested; multi-site migration not yet tested |
-| 7 | Partner master data | [Contact Master](https://github.com/hoanganh8389/open-silk/blob/main/packages/catalog/src/partner.ts) | ✅ Available |
-| 8 | Item and asset master data | [Universal Item Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/item-record.ts) | ✅ Available |
-| 9 | Business documents | [Universal Document Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/document-spine.ts) | ✅ Available |
-| 10 | Approval workflows | [Workflow Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/workflow.ts) | ✅ Available |
-| 11 | CRUD screens | [View Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/web-shell/src) | ✅ Available |
-| 12 | Dashboards and lookup | [Reporting & Search](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/report.ts) | 🟡 Partial — reports, search and dashboard exist; quick search (Ctrl K) and background reports still to come |
-| 13 | Modules and plugins | [Module SDK](https://github.com/hoanganh8389/open-silk/blob/main/packages/module-sdk/src) | ✅ Available |
-| 14 | Application integration | [API / MCP Contracts](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src) | ✅ Available |
-| 15 | Data sync | [Outbox / Inbox](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ Available |
-| 16 | Change history | [Audit & Traceability](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/audit.ts) | ✅ Available |
-| 17 | Accounting entries | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 Separate repo — double-entry ledger lives in open-ketoan; Open Backend holds the posting contract |
-| 18 | System health checks | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-silk/blob/main/packages/cli/src/doctor.mjs) | ✅ Available |
-| 19 | Fixing errors and preventing repeats | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 Partial — failure ledger shipped; automatic repair has one recipe so far |
-| 20 | Upgrades without data loss | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 Partial — release checks and upgrade drills exist; the cross-app release matrix still has failures and skips |
+| 1 | Bootstrapping the application | [Universal App Runner](https://github.com/hoanganh8389/open-backend/blob/main/packages/server/src/index.ts) | 🟡 Partial — runner and CLI exist; validate / plan / build / start still to come |
+| 2 | Database | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/client.ts) | ✅ Available |
+| 3 | Database change management | [Safe Migration](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/migrate.ts) | ✅ Available |
+| 4 | Sign-in and identity | [Identity Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/auth.ts) | ✅ Available |
+| 5 | Permissions | [Permission Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/roles.ts) | 🟡 Partial — roles and row-level security enforced; new policy engine runs in shadow mode |
+| 6 | Multiple units and branches | [Multi-tenant / Multi-site](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/site-provisioner.ts) | 🟡 Partial — isolation and backup / restore tested; multi-site migration not yet tested |
+| 7 | Partner master data | [Contact Master](https://github.com/hoanganh8389/open-backend/blob/main/packages/catalog/src/partner.ts) | ✅ Available |
+| 8 | Item and asset master data | [Universal Item Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/item-record.ts) | ✅ Available |
+| 9 | Business documents | [Universal Document Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/document-spine.ts) | ✅ Available |
+| 10 | Approval workflows | [Workflow Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/workflow.ts) | ✅ Available |
+| 11 | CRUD screens | [View Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/web-shell/src) | ✅ Available |
+| 12 | Dashboards and lookup | [Reporting & Search](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/report.ts) | 🟡 Partial — reports, search and dashboard exist; quick search (Ctrl K) and background reports still to come |
+| 13 | Modules and plugins | [Module SDK](https://github.com/hoanganh8389/open-backend/blob/main/packages/module-sdk/src) | ✅ Available |
+| 14 | Application integration | [API / MCP Contracts](https://github.com/hoanganh8389/open-backend/blob/main/packages/contracts/src) | ✅ Available |
+| 15 | Data sync | [Outbox / Inbox](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ Available |
+| 16 | Change history | [Audit & Traceability](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/audit.ts) | ✅ Available |
+| 17 | Accounting entries | [Open-Kế Toán](https://github.com/hoanganh8389/open-backend/blob/main/packages/contracts/src/documents.ts) | 🔗 Separate repo — double-entry ledger lives in open-ketoan; Open Backend holds the posting contract |
+| 18 | System health checks | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-backend/blob/main/packages/cli/src/doctor.mjs) | ✅ Available |
+| 19 | Fixing errors and preventing repeats | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-backend/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 Partial — failure ledger shipped; automatic repair has one recipe so far |
+| 20 | Upgrades without data loss | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-backend/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 Partial — release checks and upgrade drills exist; the cross-app release matrix still has failures and skips |
 
 <sub>13 available with code + tests · 6 partial · 1 in a separate repo. Checked on open-silk `3c79fa6`, 2026-12-07; click a capability to see the code.</sub>
 <!-- opensilk:capabilities:end -->
@@ -276,7 +276,7 @@ See the [Lean Dual Trust canon](https://github.com/hoanganh8389/bizcity-platform
 You need Git, Node.js 22.12+, pnpm 9.15.9 and PostgreSQL 15+. Three commands give you your own app folder next to the core:
 
 ```bash
-git clone https://github.com/hoanganh8389/open-silk.git && cd open-silk
+git clone https://github.com/hoanganh8389/open-backend.git && cd open-backend
 pnpm install && pnpm run build
 node tools/opensilk-template.mjs create my-business --template minimal-app --to ../my-business
 ```
@@ -287,7 +287,7 @@ Then in `../my-business`: copy `.env.example` to `.env`, set `OPENSILK_CORE` and
 
 You do not need to start by learning a framework. Describe the work you want to manage: the people, data, daily workflows, approvals, reports and outcomes. Tell your coding agent:
 
-> Build my application on https://github.com/hoanganh8389/open-silk. Read the README, AGENTS.md and the available templates. Create a separate repository that I own, reuse the core and follow the Universal App Runner direction. Start with one useful end-to-end workflow that runs on real storage. Verify the relevant technical and business rules, show me the running app, and tell me what has not yet been verified. Do not rebuild the core or claim that a demo is production-ready.
+> Build my application on https://github.com/hoanganh8389/open-backend. Read the README, AGENTS.md and the available templates. Create a separate repository that I own, reuse the core and follow the Universal App Runner direction. Start with one useful end-to-end workflow that runs on real storage. Verify the relevant technical and business rules, show me the running app, and tell me what has not yet been verified. Do not rebuild the core or claim that a demo is production-ready.
 
 Attach your business document. [Clone Everything](https://github.com/hoanganh8389/clone-everything) is the companion initiative for turning business knowledge into applications.
 
@@ -298,8 +298,8 @@ This is the current checkout-based development template, not the finished releas
 Prerequisites: Git, Node.js 22.12+, pnpm 9.15.9, PostgreSQL 15+ and a database account allowed to create a development database. Run in a POSIX shell (adapt environment commands for PowerShell).
 
 ```bash
-git clone https://github.com/hoanganh8389/open-silk.git
-cd open-silk
+git clone https://github.com/hoanganh8389/open-backend.git
+cd open-backend
 pnpm install
 pnpm run build
 # Record the exact source revision used for this development app.
@@ -477,7 +477,7 @@ People should not have to become database engineers, security experts or account
 
 **Lean Dual Trust:** Zero Core Duplication · Minimal Kernel · Business as Extension · API/MCP First · Pay for What You Use · Stable Contracts · Trust Without Bloat.
 
-Releases: [0.9.17](https://github.com/hoanganh8389/open-silk/releases/tag/v0.9.17) is the latest stable release and ships the UAR packages; <!-- [2026-12-19 11:09 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.9 --> <!-- [2026-12-22 08:06 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.11 --> <!-- [2026-12-23 02:36 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.13 --> <!-- [2026-12-25 10:48 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.14 --> <!-- [2026-12-25 08:45 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 --> it is signed by the publisher (`release-manifest.json.sig`, checked by `bizcity upgrade plan --release`) and is additive over 0.9.0; coming from 0.8.x, read the 0.9.0 entry in the [CHANGELOG](CHANGELOG.md) first (one breaking contract change); coming from 0.7.x, read [UPGRADING-0.8](docs/UPGRADING-0.8.md) first. [0.7.8](https://github.com/hoanganh8389/open-silk/releases/tag/v0.7.8) is the last 0.7 release. See [releases](https://github.com/hoanganh8389/open-silk/releases) and the [CHANGELOG](CHANGELOG.md). <!-- [2026-12-13 02:16 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.8.0 -->
+Releases: [0.9.17](https://github.com/hoanganh8389/open-backend/releases/tag/v0.9.17) is the latest stable release and ships the UAR packages; <!-- [2026-12-19 11:09 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.9 --> <!-- [2026-12-22 08:06 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.11 --> <!-- [2026-12-23 02:36 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.13 --> <!-- [2026-12-25 10:48 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.14 --> <!-- [2026-12-25 08:45 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 --> it is signed by the publisher (`release-manifest.json.sig`, checked by `bizcity upgrade plan --release`) and is additive over 0.9.0; coming from 0.8.x, read the 0.9.0 entry in the [CHANGELOG](CHANGELOG.md) first (one breaking contract change); coming from 0.7.x, read [UPGRADING-0.8](docs/UPGRADING-0.8.md) first. [0.7.8](https://github.com/hoanganh8389/open-backend/releases/tag/v0.7.8) is the last 0.7 release. See [releases](https://github.com/hoanganh8389/open-backend/releases) and the [CHANGELOG](CHANGELOG.md). <!-- [2026-12-13 02:16 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.8.0 -->
 
 | Reference | Purpose |
 | --- | --- |
@@ -576,9 +576,9 @@ The open-source components are GPL-2.0-or-later with no license fee. Hosting, AI
 
 Campaign: [KILL SAAS NOW. 10 minutes. 90% done. If you want.](https://github.com/hoanganh8389/awesome-kill-saas) · Tools of the campaign: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
 
-**[Powered by Open Backend](https://github.com/hoanganh8389/open-silk).**
+**[Powered by Open Backend](https://github.com/hoanganh8389/open-backend).**
 
-⭐ [Star Open Backend on GitHub](https://github.com/hoanganh8389/open-silk) · [Report an issue](https://github.com/hoanganh8389/open-silk/issues) — Built in the open by the Open Backend maintainers.
+⭐ [Star Open Backend on GitHub](https://github.com/hoanganh8389/open-backend) · [Report an issue](https://github.com/hoanganh8389/open-backend/issues) — Built in the open by the Open Backend maintainers.
 <!-- opensilk:footer:end -->
 
 <!-- opensilk:contact:start -->

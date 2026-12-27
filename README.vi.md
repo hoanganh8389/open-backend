@@ -31,7 +31,7 @@ Khám phá [Open-Kế toán — repo kế toán và ERP với kho Silk ngày cà
 **Trust Silk — Kinh nghiệm kỹ thuật và độ tin cậy**
 
 - [Phân quyền](https://github.com/hoanganh8389/open-ketoan/blob/main/docs/silk/trust.action-authorization.silk.md) — Từ chối thao tác thiếu quyền mà không làm thay đổi dữ liệu.
-- [Cô lập worker lỗi](https://github.com/hoanganh8389/open-silk/blob/main/docs/silk/trust.worker-isolation.silk.md) — Bài học về cô lập lỗi và tiếp tục xử lý công việc bền vững.
+- [Cô lập worker lỗi](https://github.com/hoanganh8389/open-backend/blob/main/docs/silk/trust.worker-isolation.silk.md) — Bài học về cô lập lỗi và tiếp tục xử lý công việc bền vững.
 
 **Càng nhiều dự án. Càng nhiều Silk. Càng nhiều kinh nghiệm để kế thừa.**
 
@@ -62,7 +62,7 @@ Open Backend là framework mã nguồn mở để AI xây dựng phần mềm do
 | Dựng ứng dụng | [README tiếng Anh, Quick start](README.md#quick-start) |
 | Sửa repo này | [AGENTS.md](AGENTS.md) |
 
-Việc đầu không cần biết code. Dán vào ChatGPT hoặc Claude: *"https://github.com/hoanganh8389/open-silk — Research repo này để tạo tài liệu nghiệp vụ kiểm kê kho cuối tháng, theo khuôn 20 mục của repo. Thể hiện flow và mockup, bôi đỏ phần cần bổ sung."*
+Việc đầu không cần biết code. Dán vào ChatGPT hoặc Claude: *"https://github.com/hoanganh8389/open-backend — Research repo này để tạo tài liệu nghiệp vụ kiểm kê kho cuối tháng, theo khuôn 20 mục của repo. Thể hiện flow và mockup, bôi đỏ phần cần bổ sung."*
 
 <!-- opensilk:pitch:start -->
 ## Agent Less. Build More.
@@ -75,7 +75,7 @@ Nền tảng backend mã nguồn mở, tự host được, cho lập trình viê
 
 |  | Dùng lại cái gì | Tầng |
 | --- | --- | --- |
-| **Less Rebuilding** | Đăng nhập, đa đơn vị, dữ liệu gốc, chứng từ, màn hình, quy trình, đồng bộ và migration đã có sẵn. | [Open Backend Framework](https://github.com/hoanganh8389/open-silk) |
+| **Less Rebuilding** | Đăng nhập, đa đơn vị, dữ liệu gốc, chứng từ, màn hình, quy trình, đồng bộ và migration đã có sẵn. | [Open Backend Framework](https://github.com/hoanganh8389/open-backend) |
 | **Less Rewriting** | Agent tra function, class và hợp đồng đã có trước khi viết mới. | [Open BA](https://bizcity.vn/open-library/) |
 | **Less Rediscovery** | Quy tắc, ngoại lệ và quyết định đã chốt được đọc lại, không phải nghiên cứu lại. | [Silk Thread](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-SILK-THREAD-v1.md) |
 
@@ -161,7 +161,7 @@ Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuấ
 <sub>Bắt đầu với 90% đã hoàn tất: mục tiêu thiết kế cho phần nền móng dùng lại được.</sub>
 <!-- opensilk:pitch:end -->
 
-[Bắt đầu ngay](#bắt-đầu-ngay) · [Business Silks](#business-silks) · [Benchmark](#benchmark-công-khai) · [Năng lực](#nền-móng-có-sẵn-ai-không-cần-xây-lại) · [Kiến trúc](#kiến-trúc) · [Dành cho AI Agent](#dành-cho-ai-agent) · [Bản phát hành](https://github.com/hoanganh8389/open-silk/releases)
+[Bắt đầu ngay](#bắt-đầu-ngay) · [Business Silks](#business-silks) · [Benchmark](#benchmark-công-khai) · [Năng lực](#nền-móng-có-sẵn-ai-không-cần-xây-lại) · [Kiến trúc](#kiến-trúc) · [Dành cho AI Agent](#dành-cho-ai-agent) · [Bản phát hành](https://github.com/hoanganh8389/open-backend/releases)
 
 ## Nỗi đau, và vì sao cần Dual Trust
 
@@ -190,11 +190,11 @@ AI hiện nay có thể tạo ra một ứng dụng bán hàng rất nhanh. Như
 | Khôi phục hệ thống | Kiểm soát kế toán |
 | SelfCheck & SelfFix | Căn cứ báo cáo thuế |
 
-<sub>Mọi phép kiểm đều chạy công khai, anh em xem từng cái trên [Trust Scoreboard](https://github.com/hoanganh8389/open-silk/blob/main/docs/trust/TRUST-SCOREBOARD.md).</sub>
+<sub>Mọi phép kiểm đều chạy công khai, anh em xem từng cái trên [Trust Scoreboard](https://github.com/hoanganh8389/open-backend/blob/main/docs/trust/TRUST-SCOREBOARD.md).</sub>
 
 ### Kiểm chứng nhanh hơn
 
-Vòng phản hồi ngắn hơn mà không nới tiêu chuẩn: `bizcity-test` chạy chính các file node:test hoặc Vitest của anh em theo lô cách ly, mỗi lô một cơ sở dữ liệu, và ghi lại lượt chạy để file bị bỏ qua không thể thành "xanh". Thử nghiệm, tự bật. [Hướng dẫn test runner](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
+Vòng phản hồi ngắn hơn mà không nới tiêu chuẩn: `bizcity-test` chạy chính các file node:test hoặc Vitest của anh em theo lô cách ly, mỗi lô một cơ sở dữ liệu, và ghi lại lượt chạy để file bị bỏ qua không thể thành "xanh". Thử nghiệm, tự bật. [Hướng dẫn test runner](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
 
 ## Nền móng có sẵn: AI không cần xây lại
 
@@ -204,26 +204,26 @@ Vòng phản hồi ngắn hơn mà không nới tiêu chuẩn: `bizcity-test` ch
 
 | # | Việc AI thường phải xây lại | Năng lực Open Backend | Trạng thái |
 | ---: | --- | --- | --- |
-| 1 | Khởi tạo ứng dụng | [Universal App Runner](https://github.com/hoanganh8389/open-silk/blob/main/packages/server/src/index.ts) | 🟡 Một phần — đã có runner và CLI; còn thiếu validate / plan / build / start |
-| 2 | Database | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/client.ts) | ✅ Đã có |
-| 3 | Quản lý thay đổi DB | [Safe Migration](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/migrate.ts) | ✅ Đã có |
-| 4 | Đăng nhập, định danh | [Identity Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/auth.ts) | ✅ Đã có |
-| 5 | Phân quyền | [Permission Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/roles.ts) | 🟡 Một phần — vai trò và row-level security đã chạy; bộ máy chính sách mới đang chạy song song (shadow) |
-| 6 | Nhiều đơn vị, chi nhánh | [Multi-tenant / Multi-site](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/site-provisioner.ts) | 🟡 Một phần — cách ly và sao lưu / khôi phục đã có test; migration nhiều site chưa có test |
-| 7 | Danh mục đối tác | [Contact Master](https://github.com/hoanganh8389/open-silk/blob/main/packages/catalog/src/partner.ts) | ✅ Đã có |
-| 8 | Danh mục hàng hoá, tài sản | [Universal Item Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/item-record.ts) | ✅ Đã có |
-| 9 | Chứng từ | [Universal Document Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/document-spine.ts) | ✅ Đã có |
-| 10 | Quy trình phê duyệt | [Workflow Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/workflow.ts) | ✅ Đã có |
-| 11 | Giao diện CRUD | [View Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/web-shell/src) | ✅ Đã có |
-| 12 | Dashboard, tra cứu | [Reporting & Search](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/report.ts) | 🟡 Một phần — đã có báo cáo, tìm kiếm, dashboard; còn thiếu tìm nhanh (Ctrl K) và chạy báo cáo nền |
-| 13 | Module và plugin | [Module SDK](https://github.com/hoanganh8389/open-silk/blob/main/packages/module-sdk/src) | ✅ Đã có |
-| 14 | Tích hợp ứng dụng | [API / MCP Contracts](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src) | ✅ Đã có |
-| 15 | Đồng bộ dữ liệu | [Outbox / Inbox](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ Đã có |
-| 16 | Lịch sử thay đổi | [Audit & Traceability](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/audit.ts) | ✅ Đã có |
-| 17 | Ghi nhận kế toán | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 Repo riêng — sổ kép nằm ở open-ketoan; Open Backend giữ hợp đồng ghi sổ |
-| 18 | Kiểm tra lỗi hệ thống | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-silk/blob/main/packages/cli/src/doctor.mjs) | ✅ Đã có |
-| 19 | Sửa lỗi và chống tái diễn | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 Một phần — sổ lỗi đã có; sửa tự động mới có một công thức |
-| 20 | Nâng cấp không mất dữ liệu | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 Một phần — đã có kiểm bản phát hành và diễn tập nâng cấp; ma trận nhiều app còn ca lỗi và ca bỏ qua |
+| 1 | Khởi tạo ứng dụng | [Universal App Runner](https://github.com/hoanganh8389/open-backend/blob/main/packages/server/src/index.ts) | 🟡 Một phần — đã có runner và CLI; còn thiếu validate / plan / build / start |
+| 2 | Database | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/client.ts) | ✅ Đã có |
+| 3 | Quản lý thay đổi DB | [Safe Migration](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/migrate.ts) | ✅ Đã có |
+| 4 | Đăng nhập, định danh | [Identity Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/auth.ts) | ✅ Đã có |
+| 5 | Phân quyền | [Permission Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/roles.ts) | 🟡 Một phần — vai trò và row-level security đã chạy; bộ máy chính sách mới đang chạy song song (shadow) |
+| 6 | Nhiều đơn vị, chi nhánh | [Multi-tenant / Multi-site](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/site-provisioner.ts) | 🟡 Một phần — cách ly và sao lưu / khôi phục đã có test; migration nhiều site chưa có test |
+| 7 | Danh mục đối tác | [Contact Master](https://github.com/hoanganh8389/open-backend/blob/main/packages/catalog/src/partner.ts) | ✅ Đã có |
+| 8 | Danh mục hàng hoá, tài sản | [Universal Item Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/item-record.ts) | ✅ Đã có |
+| 9 | Chứng từ | [Universal Document Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/document-spine.ts) | ✅ Đã có |
+| 10 | Quy trình phê duyệt | [Workflow Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/workflow.ts) | ✅ Đã có |
+| 11 | Giao diện CRUD | [View Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/web-shell/src) | ✅ Đã có |
+| 12 | Dashboard, tra cứu | [Reporting & Search](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/report.ts) | 🟡 Một phần — đã có báo cáo, tìm kiếm, dashboard; còn thiếu tìm nhanh (Ctrl K) và chạy báo cáo nền |
+| 13 | Module và plugin | [Module SDK](https://github.com/hoanganh8389/open-backend/blob/main/packages/module-sdk/src) | ✅ Đã có |
+| 14 | Tích hợp ứng dụng | [API / MCP Contracts](https://github.com/hoanganh8389/open-backend/blob/main/packages/contracts/src) | ✅ Đã có |
+| 15 | Đồng bộ dữ liệu | [Outbox / Inbox](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ Đã có |
+| 16 | Lịch sử thay đổi | [Audit & Traceability](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/audit.ts) | ✅ Đã có |
+| 17 | Ghi nhận kế toán | [Open-Kế Toán](https://github.com/hoanganh8389/open-backend/blob/main/packages/contracts/src/documents.ts) | 🔗 Repo riêng — sổ kép nằm ở open-ketoan; Open Backend giữ hợp đồng ghi sổ |
+| 18 | Kiểm tra lỗi hệ thống | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-backend/blob/main/packages/cli/src/doctor.mjs) | ✅ Đã có |
+| 19 | Sửa lỗi và chống tái diễn | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-backend/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 Một phần — sổ lỗi đã có; sửa tự động mới có một công thức |
+| 20 | Nâng cấp không mất dữ liệu | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-backend/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 Một phần — đã có kiểm bản phát hành và diễn tập nâng cấp; ma trận nhiều app còn ca lỗi và ca bỏ qua |
 
 <sub>13 đã có mã + test · 6 một phần · 1 ở repo riêng. Kiểm trên open-silk `3c79fa6` ngày 2026-12-07; bấm tên năng lực để xem mã.</sub>
 <!-- opensilk:capabilities:end -->
@@ -276,7 +276,7 @@ Xem [Lean Dual Trust canon](https://github.com/hoanganh8389/bizcity-platform/blo
 Cần Git, Node.js 22.12+, pnpm 9.15.9 và PostgreSQL 15+. Ba lệnh là anh em có một thư mục app riêng, đứng cạnh lõi:
 
 ```bash
-git clone https://github.com/hoanganh8389/open-silk.git && cd open-silk
+git clone https://github.com/hoanganh8389/open-backend.git && cd open-backend
 pnpm install && pnpm run build
 node tools/opensilk-template.mjs create my-business --template minimal-app --to ../my-business
 ```
@@ -287,7 +287,7 @@ Rồi vào `../my-business`: chép `.env.example` thành `.env`, đặt `OPENSIL
 
 Không cần học framework trước. Hãy mô tả công việc bạn muốn quản lý: con người, dữ liệu, quy trình hằng ngày, phê duyệt, báo cáo và kết quả mong muốn. Gửi cho coding agent yêu cầu sau:
 
-> Hãy xây dựng ứng dụng của tôi dựa trên https://github.com/hoanganh8389/open-silk. Đọc README, AGENTS.md và các template hiện có. Tạo một repository riêng do tôi sở hữu, dùng lại core và đi theo hướng Universal App Runner. Bắt đầu bằng một luồng nghiệp vụ hữu ích từ đầu đến cuối, lưu dữ liệu thật. Kiểm chứng các yêu cầu kỹ thuật và nghiệp vụ liên quan, cho tôi xem ứng dụng chạy được và nói rõ phần nào chưa kiểm chứng. Không xây lại core, không coi bản demo là sản phẩm đã sẵn sàng vận hành thật.
+> Hãy xây dựng ứng dụng của tôi dựa trên https://github.com/hoanganh8389/open-backend. Đọc README, AGENTS.md và các template hiện có. Tạo một repository riêng do tôi sở hữu, dùng lại core và đi theo hướng Universal App Runner. Bắt đầu bằng một luồng nghiệp vụ hữu ích từ đầu đến cuối, lưu dữ liệu thật. Kiểm chứng các yêu cầu kỹ thuật và nghiệp vụ liên quan, cho tôi xem ứng dụng chạy được và nói rõ phần nào chưa kiểm chứng. Không xây lại core, không coi bản demo là sản phẩm đã sẵn sàng vận hành thật.
 
 Đính kèm tài liệu nghiệp vụ của bạn. [Clone Everything](https://github.com/hoanganh8389/clone-everything) là sáng kiến đồng hành để chuyển tri thức nghiệp vụ thành ứng dụng.
 
@@ -298,8 +298,8 @@ Không cần học framework trước. Hãy mô tả công việc bạn muốn q
 Cần Git, Node.js 22.12+, pnpm 9.15.9, PostgreSQL 15+ và tài khoản có quyền tạo CSDL phát triển. Lệnh dưới đây dùng shell POSIX; điều chỉnh lệnh môi trường nếu dùng PowerShell.
 
 ```bash
-git clone https://github.com/hoanganh8389/open-silk.git
-cd open-silk
+git clone https://github.com/hoanganh8389/open-backend.git
+cd open-backend
 pnpm install
 pnpm run build
 # Ghi lại revision chính xác của lõi dùng cho app phát triển.
@@ -477,7 +477,7 @@ Người dùng không cần trở thành chuyên gia cơ sở dữ liệu, bảo
 
 **Lean Dual Trust:** Zero Core Duplication · Minimal Kernel · Business as Extension · API/MCP First · Pay for What You Use · Stable Contracts · Trust Without Bloat.
 
-Phiên bản: [0.9.17](https://github.com/hoanganh8389/open-silk/releases/tag/v0.9.17) là bản ổn định mới nhất, có gói UAR; <!-- [2026-12-19 11:09 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.9 --> <!-- [2026-12-22 08:06 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.11 --> <!-- [2026-12-23 02:36 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.13 --> <!-- [2026-12-25 10:48 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.14 --> <!-- [2026-12-25 08:45 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 --> có chữ ký người phát hành (`release-manifest.json.sig`, `bizcity upgrade plan --release` kiểm), chỉ thêm so với 0.9.0; đang ở 0.8.x thì đọc mục 0.9.0 trong [CHANGELOG](CHANGELOG.md) trước (một thay đổi phá vỡ ở hợp đồng); đang ở 0.7.x thì đọc [UPGRADING-0.8](docs/UPGRADING-0.8.md) trước. [0.7.8](https://github.com/hoanganh8389/open-silk/releases/tag/v0.7.8) là bản cuối của 0.7. Xem [releases](https://github.com/hoanganh8389/open-silk/releases) và [CHANGELOG](CHANGELOG.md). <!-- [2026-12-13 02:16 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.8.0 -->
+Phiên bản: [0.9.17](https://github.com/hoanganh8389/open-backend/releases/tag/v0.9.17) là bản ổn định mới nhất, có gói UAR; <!-- [2026-12-19 11:09 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.9 --> <!-- [2026-12-22 08:06 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.11 --> <!-- [2026-12-23 02:36 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.13 --> <!-- [2026-12-25 10:48 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.14 --> <!-- [2026-12-25 08:45 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 --> có chữ ký người phát hành (`release-manifest.json.sig`, `bizcity upgrade plan --release` kiểm), chỉ thêm so với 0.9.0; đang ở 0.8.x thì đọc mục 0.9.0 trong [CHANGELOG](CHANGELOG.md) trước (một thay đổi phá vỡ ở hợp đồng); đang ở 0.7.x thì đọc [UPGRADING-0.8](docs/UPGRADING-0.8.md) trước. [0.7.8](https://github.com/hoanganh8389/open-backend/releases/tag/v0.7.8) là bản cuối của 0.7. Xem [releases](https://github.com/hoanganh8389/open-backend/releases) và [CHANGELOG](CHANGELOG.md). <!-- [2026-12-13 02:16 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.8.0 -->
 
 | Tài liệu | Mục đích |
 | --- | --- |
@@ -576,9 +576,9 @@ Các thành phần mã nguồn mở theo GPL-2.0-or-later, không thu phí bản
 
 Chiến dịch: [Bỏ SaaS chỉ trong 10 phút, 90% đã xong, nếu bạn muốn.](https://github.com/hoanganh8389/awesome-kill-saas) · Công cụ của chiến dịch: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
 
-**[Powered by Open Backend](https://github.com/hoanganh8389/open-silk).**
+**[Powered by Open Backend](https://github.com/hoanganh8389/open-backend).**
 
-⭐ [Star Open Backend trên GitHub](https://github.com/hoanganh8389/open-silk) · [Báo lỗi](https://github.com/hoanganh8389/open-silk/issues) — Được xây dựng công khai bởi nhóm Open Backend.
+⭐ [Star Open Backend trên GitHub](https://github.com/hoanganh8389/open-backend) · [Báo lỗi](https://github.com/hoanganh8389/open-backend/issues) — Được xây dựng công khai bởi nhóm Open Backend.
 <!-- opensilk:footer:end -->
 
 <!-- opensilk:contact:start -->

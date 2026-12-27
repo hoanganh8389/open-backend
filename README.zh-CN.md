@@ -1,6 +1,6 @@
 <!-- [2026-12-27 06:49 PM Johnny Chu - Chu Hoàng Anh] D2A-P0-6 — 简体中文版 (Lane 4)：英文 README.md 是源版本；生成块来自 opensilk-growth brand/messaging.json，其余正文对照英文版人工翻译，下方 i18n 标记记录所依据的英文版本。 -->
 <p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b></p>
-<!-- opensilk:i18n source=08f9cce725dc -->
+<!-- opensilk:i18n source=02e07ad47ec8 -->
 
 <p align="center"><img src="docs/brand/opensilk-agent-less.svg" alt="Agent Less. Build More. Less Rebuilding, Less Rewriting, Less Rediscovery." width="820"></p>
 
@@ -25,7 +25,7 @@
 **Trust Silks — 真实的工程经验**
 
 - [权限控制](https://github.com/hoanganh8389/open-ketoan/blob/main/docs/silk/trust.action-authorization.silk.md) — 拒绝未授权的操作，且不改动任何数据。
-- [Worker 隔离](https://github.com/hoanganh8389/open-silk/blob/main/docs/silk/trust.worker-isolation.silk.md) — 学习如何隔离 worker 故障，并恢复持久化任务。
+- [Worker 隔离](https://github.com/hoanganh8389/open-backend/blob/main/docs/silk/trust.worker-isolation.silk.md) — 学习如何隔离 worker 故障，并恢复持久化任务。
 
 **项目越多，Silks 越多，可继承的经验就越丰富。**
 
@@ -51,7 +51,7 @@ Open Backend 是一个开源框架，用来让 AI 构建业财一体化的业务
 | 构建一个应用 | [快速开始](#快速开始) |
 | 修改本仓库 | [AGENTS.md](AGENTS.md) |
 
-第一种不需要写代码。把这句话粘贴给 ChatGPT 或 Claude：*“https://github.com/hoanganh8389/open-silk —— 研究这个仓库，按仓库里的 20 节模板，为月末盘点写一份业务规格说明。画出流程和界面草图，缺少的部分用红色标出。”*
+第一种不需要写代码。把这句话粘贴给 ChatGPT 或 Claude：*“https://github.com/hoanganh8389/open-backend —— 研究这个仓库，按仓库里的 20 节模板，为月末盘点写一份业务规格说明。画出流程和界面草图，缺少的部分用红色标出。”*
 
 <!-- opensilk:pitch:start -->
 ## Agent Less. Build More.
@@ -64,7 +64,7 @@ Open Backend 是一个开源框架，用来让 AI 构建业财一体化的业务
 
 |  | 你复用的是什么 | 层级 |
 | --- | --- | --- |
-| **Less Rebuilding** | 登录、租户、主数据、单据、视图、工作流、同步和数据库迁移都已经就绪。 | [Open Backend Framework](https://github.com/hoanganh8389/open-silk) |
+| **Less Rebuilding** | 登录、租户、主数据、单据、视图、工作流、同步和数据库迁移都已经就绪。 | [Open Backend Framework](https://github.com/hoanganh8389/open-backend) |
 | **Less Rewriting** | Agent 先查找已有的函数、类和契约，再决定是否编写新代码。 | [Open BA](https://bizcity.vn/open-library/) |
 | **Less Rediscovery** | 业务规则、例外情况和已确认的决策直接读取，而不是重新研究一遍。 | [Silk Thread](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-SILK-THREAD-v1.md) |
 
@@ -150,7 +150,7 @@ Read https://raw.githubusercontent.com/hoanganh8389/agentless-skill/v0.1.1/skill
 <sub>Start with 90% done：这是我们对可复用基础框架的设计目标。</sub>
 <!-- opensilk:pitch:end -->
 
-[快速开始](#快速开始) · [Business Silks](#business-silks) · [基准测试](#公开基准测试) · [能力](#基础已经就绪ai-不必重建) · [架构](#架构) · [面向 AI 编程 Agent](#面向-ai-编程-agent) · [版本发布](https://github.com/hoanganh8389/open-silk/releases)
+[快速开始](#快速开始) · [Business Silks](#business-silks) · [基准测试](#公开基准测试) · [能力](#基础已经就绪ai-不必重建) · [架构](#架构) · [面向 AI 编程 Agent](#面向-ai-编程-agent) · [版本发布](https://github.com/hoanganh8389/open-backend/releases)
 
 ## 痛点，以及为什么需要 Dual Trust
 
@@ -177,11 +177,11 @@ AI 可以很快做出一个销售应用。但一个能运行的应用，在库�
 | 系统恢复 | 会计控制 |
 | SelfCheck & SelfFix | 税务报表依据 |
 
-<sub>每一项检查都公开运行：逐项查看请访问 [Trust Scoreboard](https://github.com/hoanganh8389/open-silk/blob/main/docs/trust/TRUST-SCOREBOARD.md).</sub>
+<sub>每一项检查都公开运行：逐项查看请访问 [Trust Scoreboard](https://github.com/hoanganh8389/open-backend/blob/main/docs/trust/TRUST-SCOREBOARD.md).</sub>
 
 ### 更快的验证
 
-缩短反馈周期，但不降低检查标准：`bizcity-test` 以隔离批次运行你现有的 node:test 或 Vitest 文件，每批一个数据库，并记录每次运行，被跳过的文件不会被当成通过。实验功能，需主动启用。 [测试运行器指南](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
+缩短反馈周期，但不降低检查标准：`bizcity-test` 以隔离批次运行你现有的 node:test 或 Vitest 文件，每批一个数据库，并记录每次运行，被跳过的文件不会被当成通过。实验功能，需主动启用。 [测试运行器指南](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
 
 ## 基础已经就绪：AI 不必重建
 
@@ -191,26 +191,26 @@ AI 可以很快做出一个销售应用。但一个能运行的应用，在库�
 
 | # | AI 通常要重建的部分 | Open Backend 能力 | 状态 |
 | ---: | --- | --- | --- |
-| 1 | 应用启动 | [Universal App Runner](https://github.com/hoanganh8389/open-silk/blob/main/packages/server/src/index.ts) | 🟡 部分提供 — 已有 runner 和 CLI；validate / plan / build / start 尚待完成 |
-| 2 | 数据库 | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/client.ts) | ✅ 已提供 |
-| 3 | 数据库变更管理 | [Safe Migration](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/migrate.ts) | ✅ 已提供 |
-| 4 | 登录与身份 | [Identity Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/auth.ts) | ✅ 已提供 |
-| 5 | 权限 | [Permission Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/roles.ts) | 🟡 部分提供 — 角色与行级安全已强制执行；新策略引擎以影子模式运行 |
-| 6 | 多单位与多分支 | [Multi-tenant / Multi-site](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/site-provisioner.ts) | 🟡 部分提供 — 隔离与备份 / 恢复已测试；多站点迁移尚未测试 |
-| 7 | 往来单位主数据 | [Contact Master](https://github.com/hoanganh8389/open-silk/blob/main/packages/catalog/src/partner.ts) | ✅ 已提供 |
-| 8 | 物品与资产主数据 | [Universal Item Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/item-record.ts) | ✅ 已提供 |
-| 9 | 业务单据 | [Universal Document Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/document-spine.ts) | ✅ 已提供 |
-| 10 | 审批流程 | [Workflow Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/workflow.ts) | ✅ 已提供 |
-| 11 | 增删改查界面 | [View Framework](https://github.com/hoanganh8389/open-silk/blob/main/packages/web-shell/src) | ✅ 已提供 |
-| 12 | 仪表盘与查询 | [Reporting & Search](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/report.ts) | 🟡 部分提供 — 已有报表、搜索和仪表盘；快速搜索（Ctrl K）和后台报表尚待完成 |
-| 13 | 模块与插件 | [Module SDK](https://github.com/hoanganh8389/open-silk/blob/main/packages/module-sdk/src) | ✅ 已提供 |
-| 14 | 应用集成 | [API / MCP Contracts](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src) | ✅ 已提供 |
-| 15 | 数据同步 | [Outbox / Inbox](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ 已提供 |
-| 16 | 变更历史 | [Audit & Traceability](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/audit.ts) | ✅ 已提供 |
-| 17 | 会计分录 | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 独立仓库 — 复式总账在 open-ketoan 中；Open Backend 持有记账契约 |
-| 18 | 系统健康检查 | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-silk/blob/main/packages/cli/src/doctor.mjs) | ✅ 已提供 |
-| 19 | 修复错误并防止重复发生 | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 部分提供 — 故障账本已发布；自动修复目前只有一个方案 |
-| 20 | 升级不丢数据 | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 部分提供 — 已有发布检查和升级演练；跨应用发布矩阵仍有失败和跳过项 |
+| 1 | 应用启动 | [Universal App Runner](https://github.com/hoanganh8389/open-backend/blob/main/packages/server/src/index.ts) | 🟡 部分提供 — 已有 runner 和 CLI；validate / plan / build / start 尚待完成 |
+| 2 | 数据库 | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/client.ts) | ✅ 已提供 |
+| 3 | 数据库变更管理 | [Safe Migration](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/migrate.ts) | ✅ 已提供 |
+| 4 | 登录与身份 | [Identity Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/auth.ts) | ✅ 已提供 |
+| 5 | 权限 | [Permission Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/roles.ts) | 🟡 部分提供 — 角色与行级安全已强制执行；新策略引擎以影子模式运行 |
+| 6 | 多单位与多分支 | [Multi-tenant / Multi-site](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/db/site-provisioner.ts) | 🟡 部分提供 — 隔离与备份 / 恢复已测试；多站点迁移尚未测试 |
+| 7 | 往来单位主数据 | [Contact Master](https://github.com/hoanganh8389/open-backend/blob/main/packages/catalog/src/partner.ts) | ✅ 已提供 |
+| 8 | 物品与资产主数据 | [Universal Item Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/item-record.ts) | ✅ 已提供 |
+| 9 | 业务单据 | [Universal Document Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/document-spine.ts) | ✅ 已提供 |
+| 10 | 审批流程 | [Workflow Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/workflow.ts) | ✅ 已提供 |
+| 11 | 增删改查界面 | [View Framework](https://github.com/hoanganh8389/open-backend/blob/main/packages/web-shell/src) | ✅ 已提供 |
+| 12 | 仪表盘与查询 | [Reporting & Search](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/report.ts) | 🟡 部分提供 — 已有报表、搜索和仪表盘；快速搜索（Ctrl K）和后台报表尚待完成 |
+| 13 | 模块与插件 | [Module SDK](https://github.com/hoanganh8389/open-backend/blob/main/packages/module-sdk/src) | ✅ 已提供 |
+| 14 | 应用集成 | [API / MCP Contracts](https://github.com/hoanganh8389/open-backend/blob/main/packages/contracts/src) | ✅ 已提供 |
+| 15 | 数据同步 | [Outbox / Inbox](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ 已提供 |
+| 16 | 变更历史 | [Audit & Traceability](https://github.com/hoanganh8389/open-backend/blob/main/packages/platform/src/core/audit.ts) | ✅ 已提供 |
+| 17 | 会计分录 | [Open-Kế Toán](https://github.com/hoanganh8389/open-backend/blob/main/packages/contracts/src/documents.ts) | 🔗 独立仓库 — 复式总账在 open-ketoan 中；Open Backend 持有记账契约 |
+| 18 | 系统健康检查 | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-backend/blob/main/packages/cli/src/doctor.mjs) | ✅ 已提供 |
+| 19 | 修复错误并防止重复发生 | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-backend/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 部分提供 — 故障账本已发布；自动修复目前只有一个方案 |
+| 20 | 升级不丢数据 | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-backend/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 部分提供 — 已有发布检查和升级演练；跨应用发布矩阵仍有失败和跳过项 |
 
 <sub>13 项已有代码与测试 · 6 项部分提供 · 1 项在独立仓库。于 2026-12-07 在 open-silk `3c79fa6` 上核对；点击能力名称查看代码。</sub>
 <!-- opensilk:capabilities:end -->
@@ -263,7 +263,7 @@ Open Backend 提供通用的契约、运行时、控制和验证机制。[Open-K
 你需要 Git、Node.js 22.12+、pnpm 9.15.9 和 PostgreSQL 15+。三条命令就能在核心旁边得到你自己的应用目录：
 
 ```bash
-git clone https://github.com/hoanganh8389/open-silk.git && cd open-silk
+git clone https://github.com/hoanganh8389/open-backend.git && cd open-backend
 pnpm install && pnpm run build
 node tools/opensilk-template.mjs create my-business --template minimal-app --to ../my-business
 ```
@@ -274,7 +274,7 @@ node tools/opensilk-template.mjs create my-business --template minimal-app --to 
 
 你不需要先学一个框架。把你想管理的工作描述清楚：有哪些人、哪些数据、日常流程、审批、报表和想要的结果。然后告诉你的编程 Agent：
 
-> 在 https://github.com/hoanganh8389/open-silk 上构建我的应用。阅读 README、AGENTS.md 和可用的模板。创建一个归我所有的独立仓库，复用核心，遵循 Universal App Runner 的方向。先做一个在真实存储上运行、端到端可用的工作流。验证相关的技术规则和业务规则，给我看运行中的应用，并告诉我哪些还没有验证。不要重建核心，也不要把演示说成可以上生产。
+> 在 https://github.com/hoanganh8389/open-backend 上构建我的应用。阅读 README、AGENTS.md 和可用的模板。创建一个归我所有的独立仓库，复用核心，遵循 Universal App Runner 的方向。先做一个在真实存储上运行、端到端可用的工作流。验证相关的技术规则和业务规则，给我看运行中的应用，并告诉我哪些还没有验证。不要重建核心，也不要把演示说成可以上生产。
 
 附上你的业务文档。[Clone Everything](https://github.com/hoanganh8389/clone-everything) 是配套项目，把业务知识变成应用。
 
@@ -285,8 +285,8 @@ node tools/opensilk-template.mjs create my-business --template minimal-app --to 
 前置条件：Git、Node.js 22.12+、pnpm 9.15.9、PostgreSQL 15+，以及一个有权限创建开发数据库的数据库账号。在 POSIX shell 中运行（PowerShell 需要自行调整环境变量命令）。
 
 ```bash
-git clone https://github.com/hoanganh8389/open-silk.git
-cd open-silk
+git clone https://github.com/hoanganh8389/open-backend.git
+cd open-backend
 pnpm install
 pnpm run build
 # 记录这个开发应用所使用的准确源码版本。
@@ -461,7 +461,7 @@ AI 让几乎每个人都能写软件。但一个看起来不错、能跑起来�
 
 **Lean Dual Trust：**Zero Core Duplication · Minimal Kernel · Business as Extension · API/MCP First · Pay for What You Use · Stable Contracts · Trust Without Bloat。
 
-发布版本：[0.9.17](https://github.com/hoanganh8389/open-silk/releases/tag/v0.9.17) 是最新的稳定版本，包含 UAR 相关的包；它由发布者签名（`release-manifest.json.sig`，由 `bizcity upgrade plan --release` 检查），相对 0.9.0 只做增量。从 0.8.x 升级，请先阅读 [CHANGELOG](CHANGELOG.md) 中 0.9.0 的条目（有一处不兼容的契约变更）；从 0.7.x 升级，请先阅读 [UPGRADING-0.8](docs/UPGRADING-0.8.md)。[0.7.8](https://github.com/hoanganh8389/open-silk/releases/tag/v0.7.8) 是 0.7 的最后一个版本。见[发布页](https://github.com/hoanganh8389/open-silk/releases)和 [CHANGELOG](CHANGELOG.md)。
+发布版本：[0.9.17](https://github.com/hoanganh8389/open-backend/releases/tag/v0.9.17) 是最新的稳定版本，包含 UAR 相关的包；它由发布者签名（`release-manifest.json.sig`，由 `bizcity upgrade plan --release` 检查），相对 0.9.0 只做增量。从 0.8.x 升级，请先阅读 [CHANGELOG](CHANGELOG.md) 中 0.9.0 的条目（有一处不兼容的契约变更）；从 0.7.x 升级，请先阅读 [UPGRADING-0.8](docs/UPGRADING-0.8.md)。[0.7.8](https://github.com/hoanganh8389/open-backend/releases/tag/v0.7.8) 是 0.7 的最后一个版本。见[发布页](https://github.com/hoanganh8389/open-backend/releases)和 [CHANGELOG](CHANGELOG.md)。
 
 | 参考 | 用途 |
 | --- | --- |
@@ -559,9 +559,9 @@ Claude Code、Cursor、Codex 和 Gemini CLI，通过 Open Backend Agent Skills �
 
 活动: [KILL SAAS NOW. 10 minutes. 90% done. If you want.](https://github.com/hoanganh8389/awesome-kill-saas) · 活动工具: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
 
-**[Powered by Open Backend](https://github.com/hoanganh8389/open-silk).**
+**[Powered by Open Backend](https://github.com/hoanganh8389/open-backend).**
 
-⭐ [在 GitHub 上 Star Open Backend](https://github.com/hoanganh8389/open-silk) · [提交 issue](https://github.com/hoanganh8389/open-silk/issues) — 由 Open Backend 维护者公开构建 —— 欢迎 Star 或提交 issue：https://github.com/{repo}.
+⭐ [在 GitHub 上 Star Open Backend](https://github.com/hoanganh8389/open-backend) · [提交 issue](https://github.com/hoanganh8389/open-backend/issues) — 由 Open Backend 维护者公开构建 —— 欢迎 Star 或提交 issue：https://github.com/{repo}.
 <!-- opensilk:footer:end -->
 
 <!-- opensilk:contact:start -->
