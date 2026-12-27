@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 10:59 AM Johnny Chu - Chu Hoàng Anh] S005-ML-4 -->
+- **`assertHookIdempotent` checks every lifecycle hook, not only `onInstall` (S005-ML-4).** New options `hooks`, `tenantId` and `upgrade` run `onUpgrade`, `onEnable`, `onDisable` and `onUninstall` twice too. The default is unchanged. The result gains `hooks` (the hooks that ran). Upgrade: nothing to do; a test that compares the whole result object adds `hooks`.
+
 <!-- [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-252 -->
 - **`core.task.create` works on an entity stored in a module schema (L-252).** The task's target was looked up by the bare table name with the API role, so for an entity declared with `storage.module` (table in `mod_<key>`) assigning a task failed with `relation does not exist`; notes on the same entity already worked. The lookup now goes through `onTable` + `tableOf`, like the entity's own note and list actions. Found by open-ketoan BL-05 (exception files in module `tra-cuu`).
 

@@ -170,8 +170,15 @@ export async function testServer(opts: CreateServerOptions = {}): Promise<Server
 
 // [2026-12-05 11:55 PM Johnny Chu - Chu Hoàng Anh] UAR-03 (Q-UAR-2 chủ duyệt, UAR-AT-15) — hook vòng đời PHẢI chạy lại được: #317 chạy hook TRƯỚC khi ghi sổ, nên tiến trình chết giữa
 //   hook xong và ghi sổ ⇒ lần sau hook chạy lại. Hôm nay chưa có máy kiểm "chạy hai lần = một lần"; đây là máy đó.
+// [2026-12-27 10:59 AM Johnny Chu - Chu Hoàng Anh] S005-ML-4 — máy kiểm chạy được MỌI hook vòng đời hai lần (onInstall · onUpgrade · onEnable · onDisable · onUninstall), mặc định vẫn chỉ onInstall.
 /**
- * Options for `assertHookIdempotent`: extra tables outside the module schema to watch, and the user the hook runs as.
+ * Lifecycle hooks `assertHookIdempotent` can run twice.
+ * @bizcity-role TST CTR
+ */
+export type IdempotentHook = 'onInstall' | 'onUpgrade' | 'onEnable' | 'onDisable' | 'onUninstall';
+const HOOK_ORDER: readonly IdempotentHook[] = ['onInstall', 'onUpgrade', 'onEnable', 'onDisable', 'onUninstall'];
+/**
+ * Options for `assertHookIdempotent`: extra tables outside the module schema to watch, the user the hook runs as, which hooks to run twice and their arguments.
  * @bizcity-role TST CTR
  */
 export interface HookIdempotentOptions {
@@ -179,12 +186,18 @@ export interface HookIdempotentOptions {
   watch?: readonly string[];
   /** Khoá chủ ở lần gọi hook (mặc định theo module). */
   by?: string;
+  /** Hook cần kiểm (mặc định `['onInstall']`). Chạy theo thứ tự vòng đời, mỗi hook hai lần; hook module không khai thì bỏ qua. */
+  hooks?: readonly IdempotentHook[];
+  /** Tenant truyền cho onEnable / onDisable — bắt buộc khi kiểm hai hook đó. */
+  tenantId?: string;
+  /** Phiên bản truyền cho onUpgrade (mặc định from = to = phiên bản của module). */
+  upgrade?: { from: string; to: string };
 }
 /**
- * Result of `assertHookIdempotent`: whether running `onInstall` twice left the same state, the tables compared and their differences.
+ * Result of `assertHookIdempotent`: whether running each hook twice left the same state, the hooks run, the tables compared and their differences.
  * @bizcity-role TST CTR
  */
-export interface HookIdempotentResult { ok: boolean; hook: 'onInstall'; tables: string[]; diff: string[] }
+export interface HookIdempotentResult { ok: boolean; hook: IdempotentHook; hooks: IdempotentHook[]; tables: string[]; diff: string[] }
 
 type SnapshotConn = pg.Client;
 async function snapshotTables(c: SnapshotConn, tables: readonly string[]): Promise<Record<string, string>> {
@@ -199,16 +212,23 @@ async function snapshotTables(c: SnapshotConn, tables: readonly string[]): Promi
 }
 
 /**
- * Chạy `onInstall` của module HAI LẦN trên CSDL của freshDb và so trạng thái các bảng trước / sau lần hai. Khác ⇒ hook không idempotent ⇒ ném lỗi nêu bảng và dòng lệch.
+ * Chạy từng hook vòng đời của module HAI LẦN trên CSDL của freshDb và so trạng thái các bảng trước / sau lần hai. Khác ⇒ hook không idempotent ⇒ ném lỗi nêu hook, bảng và dòng lệch.
  * Cần `freshDb` đã gọi (CSDL + DATABASE_URL), và vai kết nối TEST_DATABASE_URL đọc được các bảng (thường là chủ / superuser của máy chủ thử).
- * Module được cài đủ (migration riêng, sổ) bằng installModules lần đầu; lần đầu đã gọi onInstall, lần hai gọi thẳng `lifecycle.onInstall` — đúng trường hợp "chết giữa hook và sổ".
+ * Module được cài đủ (migration riêng, sổ) bằng installModules; lần đầu của onInstall chạy trong lúc cài, lần hai gọi thẳng `lifecycle.onInstall` — đúng trường hợp "chết giữa hook và sổ".
+ * Các hook khác (`opts.hooks`) gọi thẳng hai lần, theo thứ tự vòng đời.
  * @bizcity-role TST
  */
-export async function assertHookIdempotent(mod: { manifest: { key: string; version: string }; lifecycle?: { onInstall?: (ctx: never) => unknown }; migrations?: URL | string; requires?: { modules?: Record<string, string> } },
+export async function assertHookIdempotent(mod: { manifest: { key: string; version: string }; lifecycle?: Partial<Record<IdempotentHook, (ctx: never, arg?: never) => unknown>>; migrations?: URL | string; requires?: { modules?: Record<string, string> } },
   opts: HookIdempotentOptions = {}): Promise<HookIdempotentResult> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('assertHookIdempotent: call freshDb(...) first (DATABASE_URL is not set)');
-  if (!mod.lifecycle?.onInstall) return { ok: true, hook: 'onInstall', tables: [], diff: [] };
+  const want = opts.hooks ?? ['onInstall'];
+  const bad = want.filter((h) => !HOOK_ORDER.includes(h));
+  if (bad.length) throw new Error(`assertHookIdempotent: unknown hook ${bad.join(', ')} — use ${HOOK_ORDER.join(' | ')}`);
+  const run = HOOK_ORDER.filter((h) => want.includes(h) && typeof mod.lifecycle?.[h] === 'function');
+  const first = (want[0] ?? 'onInstall') as IdempotentHook;
+  if (!run.length) return { ok: true, hook: first, hooks: [], tables: [], diff: [] };
+  if ((run.includes('onEnable') || run.includes('onDisable')) && !opts.tenantId) throw new Error('assertHookIdempotent: onEnable / onDisable need opts.tenantId');
   const [{ installModules, hashOfIdentity }, { db }] = await Promise.all([import('@bizcity/platform/core/module-lifecycle'), import('@bizcity/platform/db/client')]);
   const rep = await installModules([mod as never], { by: opts.by ?? 'assertHookIdempotent', hashOf: hashOfIdentity as never, connectionString: url });
   if (rep.errors.length) throw new Error(`assertHookIdempotent: install failed: ${rep.errors.join('; ')}`);
@@ -218,11 +238,18 @@ export async function assertHookIdempotent(mod: { manifest: { key: string; versi
     const schema = 'mod_' + key.replace(/-/g, '_');
     const own = (await c.query<{ t: string }>("SELECT table_schema || '.' || table_name AS t FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE'", [schema])).rows.map((r) => r.t);
     const tables = [...own, ...(opts.watch ?? [])];
-    const before = await snapshotTables(c, tables);
-    await (mod.lifecycle.onInstall as (ctx: unknown) => unknown)({ moduleKey: key, db, log: () => {} });
-    const after = await snapshotTables(c, tables);
-    const diff = tables.filter((t) => before[t] !== after[t]).map((t) => `${t}: ${JSON.parse(before[t]!).length} row(s) before the second onInstall, ${JSON.parse(after[t]!).length} after`);
-    if (diff.length) throw new Error(`assertHookIdempotent: onInstall of "${key}" is not idempotent — running it twice changed: ${diff.join('; ')}. Make the hook check before it writes (INSERT … ON CONFLICT DO NOTHING).`);
-    return { ok: true, hook: 'onInstall', tables, diff };
+    const ctx = { moduleKey: key, db, log: () => {} };
+    const argOf: Record<IdempotentHook, unknown> = { onInstall: undefined, onUninstall: undefined, onEnable: opts.tenantId, onDisable: opts.tenantId,
+      onUpgrade: opts.upgrade ?? { from: mod.manifest.version, to: mod.manifest.version } };
+    const call = (h: IdempotentHook) => (mod.lifecycle![h] as (ctx: unknown, arg?: unknown) => unknown)(ctx, argOf[h]);
+    for (const h of run) {
+      if (h !== 'onInstall') await call(h); // onInstall: lần đầu đã chạy trong installModules
+      const before = await snapshotTables(c, tables);
+      await call(h);
+      const after = await snapshotTables(c, tables);
+      const diff = tables.filter((t) => before[t] !== after[t]).map((t) => `${t}: ${JSON.parse(before[t]!).length} row(s) before the second ${h}, ${JSON.parse(after[t]!).length} after`);
+      if (diff.length) throw new Error(`assertHookIdempotent: ${h} of "${key}" is not idempotent — running it twice changed: ${diff.join('; ')}. Make the hook check before it writes (INSERT … ON CONFLICT DO NOTHING).`);
+    }
+    return { ok: true, hook: first, hooks: run, tables, diff: [] };
   } finally { await c.end(); }
 }
