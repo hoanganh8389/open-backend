@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+## [0.9.17] — 2026-12-27
+
+<!-- [2026-12-27 04:35 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.17 -->
+Over 0.9.16. **No new core migration.** Adds the machine and the seat on screen to the evidence of every write (BL-29, for open-ketoan UAT83; the seat is recorded, rights are not narrowed), the first-owner command (L-257), the one-root footer (L-256), `core.task.create` on module entities (L-251 / L-252), test databases without parallel query (L-254) and `assertHookIdempotent` over every lifecycle hook (S005-ML-4).
+
+**Upgrade open-ketoan (from 0.9.16):** move the pins from `v0.9.16` to `v0.9.17` and run `npm install`; no codemod, no import path change, no migration to declare. To record the machine, the web sends `x-bizcity-machine` (a stable id it keeps on the device) on its requests; to record the seat on screen, it sends `x-bizcity-sitting-seat`; without the headers nothing changes. From 0.9.15, do the 0.9.16 steps first.
+
 <!-- [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
 - **Seat on screen in the evidence, without narrowing (BL-29).** New header `x-bizcity-sitting-seat` (`WORKSPACE_SITTING_SEAT_HEADER`) and `sittingSeat()` (core/workspace/bind). The core checks the seat is the caller's own live seat and writes `notes.sittingSeat`, or `notes.sittingSeatIssue` when it is not; rights are not narrowed (unlike `x-bizcity-seat`, which wins when both are sent). Failed rows keep it too. open-ketoan owner decision 27/12: record the seat now, narrow later when a seat switcher is back. No migration.
 
