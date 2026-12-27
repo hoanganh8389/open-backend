@@ -4,7 +4,8 @@
 <!-- [2026-12-06 03:43 PM Johnny Chu - Chu Hoàng Anh] POSITIONING — README.vi theo bản chủ gửi 2026-12-06: bảng thời gian ra ứng dụng (mục tiêu, chưa đo), dự án, skill soạn sẵn, từ khoá SEO; tầm nhìn "Bất kỳ ai cũng có thể dùng AI để tự xây dựng và sở hữu phần mềm tin cậy."; định hướng: marketing ở opensilk-growth, kỹ thuật ở bizcity-platform, bằng chứng ở opensilk-benchmarks. -->
 <!-- [2026-12-14 12:35 AM Johnny Chu - Chu Hoàng Anh] AGENT-LESS — README rebuilt in the owner order 2026-12-13: Agent Less → three Less → Silks → quick start → proof → apps → Dual Trust → capabilities → architecture → agents → community -->
 <!-- [2026-12-19 05:43 PM Johnny Chu - Chu Hoàng Anh] EXP — owner 2026-12-19: hero experience-first (AI HAS INTELLIGENCE. SILKS GIVE IT EXPERIENCE.), sinh từ opensilk-growth brand/messaging.json › silkExperience; KILL SAAS NOW xuống một liên kết ở footer -->
-<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b></p>
+<!-- [2026-12-27 06:51 PM Johnny Chu - Chu Hoàng Anh] D2A-P0-6 — thêm bản 简体中文 vào dòng chọn ngôn ngữ (Lane 4) -->
+<p align="center"><a href="README.md">English</a> · <b>Tiếng Việt</b> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center"><img src="docs/brand/opensilk-agent-less.vi.svg" alt="Agent Less. Build More. Less Rebuilding, Less Rewriting, Less Rediscovery." width="820"></p>
 
