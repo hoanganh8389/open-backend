@@ -1,7 +1,7 @@
 {
  "schema": "bizcity_api_surface@1",
  "$comment": "UAR-AT-10 — sinh bằng tools/api-surface.mjs --write; KHÔNG sửa tay. Phá vỡ ⇒ --check thoát 1.",
- "coreVersion": "0.9.15",
+ "coreVersion": "0.9.16",
  "consumers": {
   "open-ketoan": {
    "ref": "origin/dev@e17e38437",
@@ -2510,7 +2510,7 @@
    "readHistory": {"kind":"function","sig":"96ab221d4ea150f5","params":["!473287f8298dba71"]},
    "rebuildHistory": {"kind":"function","sig":"5226556c80fcba9a","params":["!473287f8298dba71"]},
    "recordCommand": {"kind":"function","sig":"f23e0b8c277f6002","params":["!ee835d54ba299fde"]},
-   "RecordOptions": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"appVersion":"?473287f8298dba71","argv":"!5444db1618399858","comparisonRunId":"?473287f8298dba71","coreVersion":"?473287f8298dba71","cwd":"?473287f8298dba71","digests":"?5e1e5e36120e1285","echo":"?bf84d3d60e93cc95","env":"?8feaed7c955e3c4a","failureRefs":"?5444db1618399858","kind":"!d2f9f158736b4a3f","parentRunId":"?473287f8298dba71","readReport":"?9b9e3827c2fe76e5","repo":"!473287f8298dba71","report":"?57c6f61ecdebc605","reportFile":"?473287f8298dba71","retryOf":"?473287f8298dba71","root":"!473287f8298dba71","scope":"?4ee989aca79cad9a","signal":"?b3da70078896ca0b","timeoutMs":"?12886f9d00055adf","toolVersion":"!473287f8298dba71"}},
+   "RecordOptions": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"appVersion":"?473287f8298dba71","argv":"!5444db1618399858","attach":"?5444db1618399858","comparisonRunId":"?473287f8298dba71","coreVersion":"?473287f8298dba71","cwd":"?473287f8298dba71","digests":"?5e1e5e36120e1285","echo":"?bf84d3d60e93cc95","env":"?8feaed7c955e3c4a","failureRefs":"?5444db1618399858","kind":"!d2f9f158736b4a3f","parentRunId":"?473287f8298dba71","readReport":"?9b9e3827c2fe76e5","repo":"!473287f8298dba71","report":"?57c6f61ecdebc605","reportFile":"?473287f8298dba71","retryOf":"?473287f8298dba71","root":"!473287f8298dba71","scope":"?4ee989aca79cad9a","signal":"?b3da70078896ca0b","timeoutMs":"?12886f9d00055adf","toolVersion":"!473287f8298dba71"}},
    "RecordResult": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"counts":"?19572b122aca7810","evidenceError":"?473287f8298dba71","exitCode":"!c0aa748fff2da524","historyWarning":"?473287f8298dba71","manifestPath":"?473287f8298dba71","reason":"?d8950276a33c9c4f","run_id":"!473287f8298dba71","status":"!473287f8298dba71"}},
    "redactCommand": {"kind":"function","sig":"e9604b69fa94e728","params":["!5444db1618399858","?bae08933edac66db"]},
    "RedactOptions": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"home":"?5eeb3f060ece16de","hostnames":"?5444db1618399858","roots":"?5444db1618399858"}},
