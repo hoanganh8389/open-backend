@@ -14,11 +14,14 @@
  * Bàn soi gắn SẴN ngay trên chân trang (chủ chốt 2026-12-08: Bàn soi là tính năng mặc định của mọi app viết trên Open Silk).
  * Máy chủ tắt Bàn soi, chưa gắn `core.inspect.*`, hoặc người dùng không có `devtools:read` ⇒ thanh không vẽ gì.
  * App muốn tự đặt thanh chỗ khác: `<OpenSilkFooter call={call} inspector={false} />`.
+ *
+ * Thanh Bàn soi và dòng phiên bản nằm TRONG một `<footer>` (L-256): app dựng khung bằng lưới chỉ cần cho
+ * `footer` trải hết chiều ngang (`.app > footer { grid-column: 1 / -1 }`), không phải biết tới `.bz-ins`.
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Call } from './components.js';
 // [2026-12-08 11:48 PM Johnny Chu - Chu Hoàng Anh] S006-I5-4 — chân trang chung mang sẵn thanh Bàn soi
-import { InspectorBar } from './inspector-bar.js';
+import { InspectorBar, type InspectorInitial } from './inspector-bar.js';
 // [2026-12-03 12:04 AM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-2 — chữ chân trang qua khoá `footer.version` (hàm thuần nhận `t`, thành phần dùng useT)
 import { shellT, type ShellT } from './i18n-core.js';
 import { useT } from './i18n.js';
@@ -42,9 +45,11 @@ const STYLE = { display: 'flex', justifyContent: 'flex-end', padding: '4px 16px'
 
 /**
  * Page footer showing the Open Silk version read from `core.meta.about` (or `initial`), preceded by the inspector bar unless `inspector` is false.
+ * Renders exactly one root element (`<footer class="bz-footer">`) that holds both, so a grid layout only has to span `footer`.
+ * `inspectorInitial` pre-renders the bar (server render, snapshots, tests), like `InspectorBar`'s `initial`.
  * @bizcity-role UIX TRS
  */
-export function OpenSilkFooter({ call, initial, inspector = true }: { call: Call; initial?: AboutLike; inspector?: boolean }): ReactElement {
+export function OpenSilkFooter({ call, initial, inspector = true, inspectorInitial }: { call: Call; initial?: AboutLike; inspector?: boolean; inspectorInitial?: InspectorInitial }): ReactElement {
   const { t } = useT();
   const [about, setAbout] = useState<AboutLike | null>(initial ?? null);
   useEffect(() => {
@@ -54,12 +59,13 @@ export function OpenSilkFooter({ call, initial, inspector = true }: { call: Call
     return () => { live = false; };
   }, [call, initial]);
   const label = openSilkLabel(about, t);
+  // [2026-12-27 01:27 PM Johnny Chu - Chu Hoàng Anh] L-256 — một phần tử gốc: trước đây Fragment (thanh + footer anh em) ⇒ thanh Bàn soi rơi vào một ô của lưới app (open-kiot, examples/web)
   return (
-    <>
-    {inspector ? <InspectorBar call={call} auto /> : null}
-    <footer className="bz-footer" style={STYLE}>
-      <small className="bz-version" title={label || undefined}>{label || ' '}</small>
+    <footer className="bz-footer">
+      {inspector ? <InspectorBar call={call} auto initial={inspectorInitial} /> : null}
+      <div className="bz-footer-line" style={STYLE}>
+        <small className="bz-version" title={label || undefined}>{label || ' '}</small>
+      </div>
     </footer>
-    </>
   );
 }

@@ -518,8 +518,20 @@ export async function restoreInstance(opts: import('./instance-transfer.js').Res
   return restoreInstanceFrom(opts);
 }
 
+// [2026-12-27 01:35 PM Johnny Chu - Chu Hoàng Anh] L-257 — tài khoản chủ đầu tiên lúc triển khai (`bizcity owner create`): app ngoài monorepo không phải import @bizcity/platform
 /**
- * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles). Gọi lại được.
+ * Create the first owner of a tenant (migration role, deploy time): refuses when the tenant is missing, already has an active administrator,
+ * or the email is taken. Returns a temporary password to show once; the owner changes it at the first sign-in. Close the pool with closeDatabase().
+ * @bizcity-role GRD DAT
+ */
+export async function createFirstOwner(input: import('@bizcity/platform/core/first-owner').FirstOwnerInput): Promise<import('@bizcity/platform/core/first-owner').FirstOwnerResult> {
+  await preflightCore();
+  const [{ db }, { createFirstOwner: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+/**
+ * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.
  * @bizcity-role RNT
  */
 export async function closeDatabase(): Promise<void> {

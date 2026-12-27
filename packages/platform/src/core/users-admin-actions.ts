@@ -111,8 +111,13 @@ function assertCanGrantRole(ctx: ActionContext, role: string): void {
   const missing = missingOf(ctx, rolePermissions(role));
   if (missing.length) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', 'Không cấp được vai có quyền bạn không có', { permissions: missing.slice(0, 20) });
 }
-/** Người quản trị đang hoạt động của đơn vị: vai chính hoặc lần gán còn hiệu lực thuộc ADMIN_ROLES, đã có mật khẩu dùng được. */
-async function activeAdminIds(tx: Db, tenantId: string): Promise<string[]> {
+// [2026-12-27 01:35 PM Johnny Chu - Chu Hoàng Anh] L-257 — xuất để `createFirstOwner` (core/first-owner.ts) dùng đúng một định nghĩa "đơn vị đã có quản trị"
+/**
+ * Ids of the tenant's active administrators: primary role or a live tenant assignment in `ADMIN_ROLES`, with a usable password.
+ * Người quản trị đang hoạt động của đơn vị: vai chính hoặc lần gán còn hiệu lực thuộc ADMIN_ROLES, đã có mật khẩu dùng được.
+ * @bizcity-role GRD DAT
+ */
+export async function activeAdminIds(tx: Db, tenantId: string): Promise<string[]> {
   const keys = [...ADMIN_ROLES];
   if (!keys.length) return [];
   const r = await sql<{ id: string }>`
