@@ -168,5 +168,5 @@ Scoreboard do lane R sinh từ `scoreboard.json`; yêu cầu đo lại ghi ở L
 | CI GitHub tắt | "đạt" đang dựa vào kiểm tại máy từng lane | chủ dự án |
 | ~~open-ketoan chưa lên bản phát hành của lõi~~ — đã lên: `origin/dev` cài gói phát hành v0.9.15 <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | đường nâng cấp đã chạy thật qua nhiều bản (0.9.9 → 0.9.15) | R (PHASE-001) |
 | Việc của lane I chưa phát hành, chưa app nào dùng (0 tệp ở open-cake / open-ketoan) | giá trị chưa tới người dùng <!-- [2026-11-29 09:48 PM Johnny Chu - Chu Hoàng Anh] lane I — cập nhật sau reflect (sổ sách trễ) --> | R (phát hành 0.8.0), I (gắn vào open-cake) |
-| `BUILD_VERSION.kernel` báo phiên bản app khi lõi nằm trong app | số phiên bản sai ở log, trace, health | R (I mở PR nhỏ để R duyệt) |
+| ~~`BUILD_VERSION.kernel` báo phiên bản app khi lõi nằm trong app~~ — đã sửa ở 0.7.4 (L-12: đọc `package.json` của gói lõi qua `PACKAGE_DIR`; test `loi-core-0-7-4.test.mjs` ca L-12) <!-- [2026-12-27 10:56 AM Johnny Chu - Chu Hoàng Anh] LANES 965 — dòng cũ --> | — | R |
 | Repo đổi tên `open-silk`; đường cũ chỉ sống nhờ chuyển hướng | tạo lại repo `open-core` ⇒ đường cài của mọi app gãy | chủ dự án (không tạo lại tên cũ), R (`package.json`, `tools/`) |
