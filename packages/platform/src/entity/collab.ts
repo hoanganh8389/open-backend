@@ -10,7 +10,7 @@ import type { Permission } from '../core/auth.js';
 import { documentSpine } from '../core/document-spine.js';
 import { Errors } from '../core/errors.js';
 import { sendNotification } from '../core/notify.js';
-import { getEntity, logActivity } from './entity.js';
+import { getEntity, logActivity, onTable, tableOf } from './entity.js';
 import { activeUsers, refLink } from './mentions.js';
 import { escalationsHeld, heldFilters, levelHolders, levelsOf, resolveRole, resolveSeat, seatHolders, seatOfRow, seatsHeld, type EscalationColumns, type SeatColumns } from './task-seat.js';
 export { activeUsers, mentionsIn, notifyMentions, refLink } from './mentions.js';
@@ -32,7 +32,9 @@ async function target(tx: unknown, tenantId: string, ref: string): Promise<RefTa
   }
   const e = getEntity(key);
   if (e) {
-    const r = await any(tx).selectFrom(e.storage.table).select('id').where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst();
+    // [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-252 — thực thể của module (storage.module): bảng ở mod_<khoá>, đọc bằng vai của module (onTable + tableOf) như ghi chú / danh sách;
+    // trước đây đọc tên bảng trơn bằng vai API ⇒ giao việc trên thực thể module hỏng (không thấy bảng / không có quyền)
+    const r = await onTable(e, tx, (tx) => any(tx).selectFrom(tableOf(e)).select('id').where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst());
     if (!r) throw Errors.notFound(`${e.label.toLowerCase()} ${id}`);
     return { kind: 'entity', key, id, label: `${e.label} ${id}`, permission: e.actions.note.permission as Permission };
   }
