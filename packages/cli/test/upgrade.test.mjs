@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifySpec, expandWorkspaces, managedBlock, readPnpmWorkspace, STATES } from '../src/upgrade.mjs';
+import { classifySpec, expandWorkspaces, managedBlock, OFFICIAL_REPO, OFFICIAL_REPOS, readPnpmWorkspace, sourceProblem, STATES } from '../src/upgrade.mjs';
 import { sha256 } from '../src/release-check.mjs';
 import { makeReleaseIn } from './_release-fixture.mjs'; // [2026-12-16 12:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-07a — dùng chung với release-gate.test.mjs
 const makeRelease = (version, o) => makeReleaseIn(tmp(), version, o);
@@ -162,6 +162,17 @@ test('helpers: spec classes, pnpm workspace reader, glob segments, block markers
   assert.deepEqual(expandWorkspaces(d, ['x/**']).dirs, ['x/w', 'x/y/z']);
   assert.deepEqual(expandWorkspaces(d, ['x/*/z', 'x/{a,b}']), { dirs: ['x/y/z'], unsupported: ['x/{a,b}'] });
   assert.equal(managedBlock('<!-- bizcity:loi-truoc@1 a').broken, 'opening marker without closing marker');
+});
+
+// [2026-12-27 10:40 PM Johnny Chu - Chu Hoàng Anh] OBM-G5 — repo lõi đổi tên open-backend: ghim và bản kê ghi tên mới cũng được nhận, tên lạ thì không
+test('OBM-G5: release pins and manifest source accept open-silk and open-backend, nothing else', () => {
+  const NEW = (pkg, v) => REL(pkg, v).replace('/open-silk/', '/open-backend/');
+  assert.deepEqual(classifySpec(NEW('web-shell', '0.9.18')), { kind: 'release', version: '0.9.18', artifactPackage: 'web-shell', consistent: true });
+  assert.deepEqual(OFFICIAL_REPOS, ['hoanganh8389/open-silk', 'hoanganh8389/open-backend']);
+  assert.equal(OFFICIAL_REPO, 'hoanganh8389/open-silk');
+  for (const repo of OFFICIAL_REPOS) assert.equal(sourceProblem({ repo, dirty: false }), null, repo);
+  for (const repo of ['someone/open-backend', 'hoanganh8389/open-backend-fork', 'hoanganh8389/open-core', 'hoanganh8389/open-silky', null]) assert.match(sourceProblem({ repo, dirty: false }), /^source repo /, String(repo));
+  assert.match(sourceProblem({ repo: 'hoanganh8389/open-backend', dirty: true }), /dirty tree/);
 });
 
 // [2026-12-16 12:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02b — bộ phát hành dựng tạm đúng khuôn UAR-AT-33 (tar tối thiểu, 8 gói, SHA256SUMS, SBOM); hàm dựng nay ở _release-fixture.mjs (UIU-07a)

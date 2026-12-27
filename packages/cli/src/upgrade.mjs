@@ -308,8 +308,13 @@ export function readRelease(releaseDir, target) {
 
 // [2026-12-16 08:58 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02c (ADR-0019 D3, Q009-9) — nguồn gốc bộ phát hành: commit nguồn trong manifest phải đúng commit của thẻ v<version>
 //   trong bản open-silk của người chạy (--core / OPENSILK_CORE_DIR). Đây là liên kết thẻ → commit, CHƯA phải chữ ký số (UIU-01). Không khớp ⇒ BLOCKED; không kiểm được ⇒ apply bị chặn.
-export const OFFICIAL_REPO = 'hoanganh8389/open-silk';
-const sourceProblem = (r) => (r.repo !== OFFICIAL_REPO ? `source repo ${r.repo} ≠ ${OFFICIAL_REPO}` : r.dirty !== false ? 'release was built from a dirty tree (source.dirty is not false)' : null);
+// [2026-12-27 10:40 PM Johnny Chu - Chu Hoàng Anh] OBM-G5 — repo đổi tên open-silk → open-backend (chủ 2026-12-27, opensilk-growth docs/OPEN-BACKEND-MIGRATION.md): bản kê ghi một trong hai tên đều là nguồn chính thức (cùng một repo); tên khác vẫn MISMATCH
+/** Các tên của repo lõi chính thức: `open-silk` (tên đang ghi trong mọi bản đến 0.9.17) và `open-backend` (tên mới, cùng repo). */
+export const OFFICIAL_REPOS = Object.freeze(['hoanganh8389/open-silk', 'hoanganh8389/open-backend']);
+/** Tên cũ, giữ để tương thích nơi import (bản kê hiện có ghi tên này). */
+export const OFFICIAL_REPO = OFFICIAL_REPOS[0];
+/** Vì sao nguồn trong bản kê không đáng tin (repo không phải lõi chính thức, cây bẩn); null khi đạt. */
+export const sourceProblem = (r) => (!OFFICIAL_REPOS.includes(r.repo) ? `source repo ${r.repo} ≠ ${OFFICIAL_REPOS.join(' | ')}` : r.dirty !== false ? 'release was built from a dirty tree (source.dirty is not false)' : null);
 /** { state: MATCHED | MISMATCH | UNKNOWN, tag, tagCommit, sourceCommit, reason } — null khi không có bộ phát hành đọc được. */
 export function releaseProvenance(release, coreDir) {
   if (!release || release.errors.length) return null;

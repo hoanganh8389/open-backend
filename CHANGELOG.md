@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 10:40 PM Johnny Chu - Chu Hoàng Anh] OBM-G5 -->
+- **Release source accepts the new repository name (OBM-G5).** The owner decided on 2026-12-27 to rename `hoanganh8389/open-silk` to `open-backend` (same repository; opensilk-growth `docs/OPEN-BACKEND-MIGRATION.md`, gate G5). `bizcity upgrade plan` now treats a release manifest whose `source.repo` is `hoanganh8389/open-silk` **or** `hoanganh8389/open-backend` as official (`OFFICIAL_REPOS`; `OFFICIAL_REPO` stays as the old name for imports); any other repository is still `UIU_RELEASE_PROVENANCE`. Release pin URLs under either name were already classified as `release` and are now tested. Existing pins, locks, sha256 values, the `opensilk-release` signature namespace and `OPENSILK_*` variables do not change.
+
 ## [0.9.17] — 2026-12-27
 
 <!-- [2026-12-27 04:35 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.17 -->
