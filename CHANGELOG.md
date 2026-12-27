@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+## [0.9.17] — 2026-12-27
+
+<!-- [2026-12-27 04:35 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.17 -->
+Over 0.9.16. **No new core migration.** Adds the machine to the evidence of every write (BL-29, for open-ketoan UAT83), the first-owner command (L-257), the one-root footer (L-256), `core.task.create` on module entities (L-251 / L-252), test databases without parallel query (L-254) and `assertHookIdempotent` over every lifecycle hook (S005-ML-4).
+
+**Upgrade open-ketoan (from 0.9.16):** move the pins from `v0.9.16` to `v0.9.17` and run `npm install`; no codemod, no import path change, no migration to declare. To record the machine, the web sends `x-bizcity-machine` (a stable id it keeps on the device) on its requests; without the header nothing changes. From 0.9.15, do the 0.9.16 steps first.
+
 <!-- [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
 - **Machine in the evidence of every write (BL-29).** New header `x-bizcity-machine` (`WORKSPACE_MACHINE_HEADER`, accepted shape `MACHINE_ID_PATTERN`, both in `@bizcity/contracts`). `mountActions` passes it to `runAction` as `call.machine`; the evidence of a write keeps it as `notes.machine`. A failure inside the handler now also keeps `notes.seat` and `notes.machine` (before: no notes on a failed row). Wrong shape ⇒ dropped, never refused; not part of the idempotency hash. Asked by open-ketoan UAT83 (who, which seat, which machine, when for seat switch, handover, discard, sign-out). No migration.
 
