@@ -15,6 +15,17 @@ export const WORKSPACE_CONTRACT = 'opensilk_workspace@1';
  */
 export const WORKSPACE_SEAT_HEADER = 'x-bizcity-seat';
 
+// [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 — máy trong bằng chứng (open-ketoan UAT83, FR83): ai, với ghế nào, ở máy nào, lúc nào
+/**
+ * HTTP header carrying the machine a call comes from: a stable id the client keeps on the device (not a secret, not a proof of anything).
+ * The core writes it to the evidence of every write action (`notes.machine`), success or failure, next to the seat. Only
+ * `MACHINE_ID_PATTERN` is kept; anything else is dropped, never refused.
+ * @bizcity-role CTR INT
+ */
+export const WORKSPACE_MACHINE_HEADER = 'x-bizcity-machine';
+/** Accepted shape of a machine id: 1–80 of letters, digits and `. _ : @ -`. @bizcity-role CTR */
+export const MACHINE_ID_PATTERN = /^[A-Za-z0-9._:@-]{1,80}$/;
+
 /**
  * Stable reason codes. The server puts them in `error.details.reason`, or in the state of a read result. Screens translate the code, never the message.
  * @bizcity-role CTR

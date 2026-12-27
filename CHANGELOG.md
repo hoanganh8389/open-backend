@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
+- **Machine in the evidence of every write (BL-29).** New header `x-bizcity-machine` (`WORKSPACE_MACHINE_HEADER`, accepted shape `MACHINE_ID_PATTERN`, both in `@bizcity/contracts`). `mountActions` passes it to `runAction` as `call.machine`; the evidence of a write keeps it as `notes.machine`. A failure inside the handler now also keeps `notes.seat` and `notes.machine` (before: no notes on a failed row). Wrong shape ⇒ dropped, never refused; not part of the idempotency hash. Asked by open-ketoan UAT83 (who, which seat, which machine, when for seat switch, handover, discard, sign-out). No migration.
+
 <!-- [2026-12-27 01:50 PM Johnny Chu - Chu Hoàng Anh] L-256 -->
 - **`OpenSilkFooter` renders one root element (L-256).** The inspector bar and the version line now sit inside one `<footer class="bz-footer">`. Before, the footer returned the bar and the `<footer>` as siblings; since the inspector is on by default (S006-I5-4), an app laid out as a grid that spans only `footer` (`.app > footer { grid-column: 1 / -1 }`, as `examples/web` and open-kiot do) got the bar squeezed into its menu column, text cut off. New optional prop `inspectorInitial` pre-renders the bar (server render, snapshots, tests). **Upgrade note:** CSS that targeted the bar as a direct child of the app (`.app > .bz-ins`) can be removed; the version line moved into `.bz-footer-line` (same inline style).
 

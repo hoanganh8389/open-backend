@@ -179,6 +179,8 @@ defineAction({ id: 'store.order.create', permission: 'store:order-create', seat:
 - `optional`: without the header, the read covers all live seats of the person, each row once. With it, only that seat.
 - `required`: exactly one seat, in the header `x-bizcity-seat`.
 - A declared handler that calls neither `ctx.seat.require` nor `workspaceWhere` fails and is rolled back.
+<!-- [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
+- The machine: the client may send a stable machine id it keeps on the device in `x-bizcity-machine` (`WORKSPACE_MACHINE_HEADER`, shape `MACHINE_ID_PATTERN`). The core writes it to the evidence of every write as `notes.machine`, next to `notes.seat`, on success and on a failure inside the handler. It is never used for rights, is not part of the request identity, and a value of the wrong shape is dropped, not refused.
 
 ## 4. Put it on screen
 
