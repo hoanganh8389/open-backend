@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 01:07 PM Johnny Chu - Chu Hoàng Anh] L-255 -->
+- **A module made with `@bizcity/module-sdk` type-checks again as a `ServerModule` (L-255).** Since LANES 142, `ModuleDef.migrations` may list several folders, but `ServerModule.migrations` in `@bizcity/server` still took one, so `createServer({ modules: [m] })` and `installModules([m])` failed to compile in an app (open-cake). One type `ModuleMigrations` (`@bizcity/platform/core/module-plan`) is now used by `LifecycleModule`, `ModuleExtension` and `ServerModule`. Upgrade: nothing to do.
+
 <!-- [2026-12-27 12:52 PM Johnny Chu - Chu Hoàng Anh] L-254 R-TEST-RERUN -->
 - **Test databases turn parallel query off (L-254).** `freshDb`, the test runner (`createBatchDb`) and the core test helper set `max_parallel_workers_per_gather = 0` on every database they create. PostgreSQL in Docker has 64 MB of `/dev/shm`; parallel query filled it, a server process crashed and the server dropped every connection in the middle of a run. New rule R-TEST-RERUN (`AGENTS.md`, Adaptive Test Runner guide): when a full run fails a few files, rerun only those files on the same commit and read the test server log before guessing. Upgrade: nothing to do.
 

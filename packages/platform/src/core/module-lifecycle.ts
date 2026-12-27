@@ -15,7 +15,7 @@ import { db, type Db } from '../db/client.js';
 import { runModuleMigrations } from '../db/module-db.js';
 import { defineAction } from './actions.js';
 import { Errors } from './errors.js';
-import { dependentsOf, planModules, type LifecycleCtx, type ModuleLifecycle, type ModuleRequires } from './module-plan.js';
+import { dependentsOf, planModules, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires } from './module-plan.js';
 import { disabledModules, forgetTenantModules, gateModule, hashModuleDir, moduleDirEscapes, resetGatedModules } from './module-registry.js';
 
 /**
@@ -26,7 +26,8 @@ export interface LifecycleModule {
   manifest: { key: string; version: string; label?: string };
   requires?: ModuleRequires;
   // [2026-12-26 10:35 PM Johnny Chu - Chu Hoàng Anh] LANES 142 — một hay nhiều thư mục migration (một dãy).
-  migrations?: URL | string | readonly (URL | string)[];
+  // [2026-12-27 01:04 PM Johnny Chu - Chu Hoàng Anh] L-255 — MỘT kiểu ModuleMigrations cho LifecycleModule, ModuleExtension và ServerModule: LANES 142 mở rộng hai chỗ, bỏ sót ServerModule ⇒ ModuleDef không còn gán được cho ServerModule (open-cake vỡ kiểu).
+  migrations?: ModuleMigrations;
   /** Khung nhìn bizcity_read.* module được đọc (cấp cho mod_<khoá>_rw). */
   reads?: string[];
   lifecycle?: ModuleLifecycle;
