@@ -29,8 +29,7 @@ export * from './dvt.js';
 export * from './ma-tra-cuu.js';
 export * from './ket-noi.js'; // [2026-11-22 02:10 PM Johnny Chu - Chu Hoàng Anh] PHASE-038 — B4: nhận ra mất kết nối máy chủ, lịch thử lại
 export * from './loi-trinh-duyet.js'; // [2026-11-22 04:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-038 — B4b: khuôn lỗi giao diện gửi về máy chủ
-// [2026-11-02 10:42 AM Johnny Chu - Chu Hoàng Anh] PHASE-019 — W4: màn Bàn điều tra, bộ lọc trên địa chỉ, Kịch bản → màn.
-export * from './ban-dieu-tra.js';
+// [2026-12-27 09:36 AM Johnny Chu - Chu Hoàng Anh] LANES 953 — bỏ ban-dieu-tra.ts (Bàn điều tra PHASE-019 của open-ketoan: màn ghi sổ, Sổ tay TH-01…14) khỏi lõi; app giữ ở @bizcity/accounting-contracts (lấy nguyên tệp ở a932c1ed).
 export * from './catalog-hint.js';
 export * from './findings.js';
 export * from './legal-basis.js';
