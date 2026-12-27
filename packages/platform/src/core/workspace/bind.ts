@@ -66,6 +66,18 @@ export async function seatGate(trx: Db, auth: AuthContext, def: { id: string; pe
   return { seat: null, branchCodes: holding.some((s) => s.selectable && !s.branchCodes) ? null : [...new Set(holding.flatMap((s) => s.branchCodes ?? []))] };
 }
 
+// [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi cho bằng chứng, không thu hẹp quyền
+/**
+ * The seat the person says they sit in, checked against their own live seats, for the evidence only (header `x-bizcity-sitting-seat`).
+ * Returns the core seat id, or the reason it is not one of theirs now. Never throws for a bad seat; never narrows rights.
+ * @bizcity-role GRD
+ */
+export async function sittingSeat(trx: Db, auth: AuthContext, asked: string): Promise<{ id: string } | { issue: string }> {
+  if (auth.kind !== 'user') return { issue: R.NO_SEAT };
+  const ws = await openWorkspace(trx, auth, { seat: asked });
+  return ws.current ? { id: ws.current.id } : { issue: ws.issue ?? R.SEAT_UNKNOWN };
+}
+
 /**
  * The filter for a module's own list, search, file export or assistant answer: put it in the query before totals, sorting and limits.
  * With a seat on the call it covers that seat; without one, every live seat of the person (a row reached twice still counts once).
