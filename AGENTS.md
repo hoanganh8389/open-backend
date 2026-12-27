@@ -87,6 +87,14 @@ node ../bizcity-platform/tools/standard-check.mjs --repo .    # bộ kiểm củ
 pnpm run ma-tran -- --ketoan ../open-ketoan --cake ../open-cake   # ma trận app (S001-1): đổi mã lõi ⇒ báo lỗi MỚI ở open-ketoan / open-cake (R-PLAT-4)
 ```
 
+<!-- [2026-12-27 12:52 PM Johnny Chu - Chu Hoàng Anh] L-254 R-TEST-RERUN -->
+**R-TEST-RERUN — lượt `pnpm test` toàn bộ hỏng vài tệp: chạy lại RIÊNG các tệp đó, không chạy lại toàn bộ** (chủ 2026-12-27; lỗi lặp L-92, L-129, L-160, L-254). Lượt toàn bộ đã phủ mọi tệp khác trên commit đó.
+
+1. Đọc danh sách `failing tests` cuối log, chạy riêng đúng các tệp đó trên **cùng commit** (`node --test <tệp…>`, hoặc `npx bizcity-test run --batch N --retry-of <run>`). Giữ cả hai log làm bằng chứng; ghi cả hai vào PR.
+2. Tệp hỏng ở `test at …:1:1` mà không in nguyên nhân: đọc log máy Postgres thử **cùng giờ** trước khi đoán — `docker logs --since 2h <container> | grep -E "PANIC|Segmentation|No space left|reinitializing"`. Có ⇒ máy thử sập (L-97, L-254), không phải mã. Ghi lần gặp vào L-129 hoặc L-254.
+3. Chỉ chạy lại toàn bộ khi commit đã đổi, hoặc tệp chạy riêng vẫn hỏng (khi đó là lỗi thật, sửa trước).
+4. Không làm việc nặng (cài gói, dựng gói ở worktree khác, test khác) song song một lượt toàn bộ (L-160). Máy Postgres thử dựng với `--shm-size=1g`; CSDL thử do `freshDb`, bộ chạy và `_csdl.mjs` tạo đã tự tắt truy vấn song song (L-254).
+
 <!-- [2026-12-10 10:01 PM Johnny Chu - Chu Hoàng Anh] LCQ-03 — khối "Lõi trước" thêm mục 5 "Thư viện trước" (bizcity_code_quality@1 §10), đồng bộ bằng bizcity-platform/tools/agents-block.mjs -->
 <!-- [2026-12-10 11:52 PM Johnny Chu - Chu Hoàng Anh] LCQ-03 — mục 5 "Thư viện trước" trỏ lệnh tra `symbol-inventory find` (theo bản ghim), trang bizcity.vn/developers/ và skill library-first; đồng bộ bằng bizcity-platform/tools/agents-block.mjs -->
 <!-- bizcity:loi-truoc@1 — khối chung do bizcity-platform phát (bizcity_core_first@1 1.3, bizcity_capability_learning@1, bizcity_code_quality@1 §10). Sửa ở bizcity-platform/templates/loi-truoc/AGENTS-khoi.md; đồng bộ vào repo bằng `bizcity tool run agents-block.write` (CLI cũ: `node ../bizcity-platform/tools/agents-block.mjs --repo . --write`; không sửa tay trong khối); SC-STD-4 kiểm dấu này. -->
