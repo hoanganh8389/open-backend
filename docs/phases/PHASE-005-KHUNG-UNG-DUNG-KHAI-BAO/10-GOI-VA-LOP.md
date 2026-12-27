@@ -32,7 +32,7 @@ Ví dụ: `@bizcity/platform/master-data` không được import `@bizcity/platf
 | `server` | G-2: worker / CLI không cần Fastify | **gói** | chưa có (S004-W3-1, lane R) |
 | `module-sdk` | G-4 | **gói** | có ở open-ketoan (S004-W3-2, lane R) |
 | `web-shell` | G-1 | **gói** | chưa có (S003-6) |
-| `ui-kit` | G-1, G-2: app nhúng / app ngoài tiến trình dùng ui-kit mà không cần shell | **gói** | có ở open-ketoan (`packages/ui-kit`), chuẩn EXTENSION §3b |
+| `ui-kit` | G-1, G-2: app nhúng / app ngoài tiến trình dùng ui-kit mà không cần shell | **gói** (hiện là đường con `@bizcity/web-shell/ui-kit` <!-- [2026-12-27 09:47 AM Johnny Chu - Chu Hoàng Anh] LANES 980 -->: vùng nhập 8 tệp + React, khoá bằng `ui-kit-doc-lap.test.mjs`; tách khi bộ chữ của ui-kit ra khỏi bộ chữ khung — LANES §6 dòng 2026-12-01 M2 S003-12) | có ở open-ketoan (`packages/ui-kit`), chuẩn EXTENSION §3b |
 | `action-client` | G-1, G-2 | **gói** (nhỏ, sinh kiểu từ registry action) | chưa có |
 | `reporting` | G-2: Kế toán (BCTC) và Kiot (báo cáo bán hàng) cùng cần — YC-P5-13 <!-- [2026-11-29 01:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-005 — YC-P5-10…15 --> | **gói** — Report Registry, chạy nền, in / PDF / Excel, lineage ([85](85-REPORTING.md)); không chứa báo cáo nghiệp vụ | chưa có |
 | `catalog` <!-- [2026-11-29 01:27 AM Johnny Chu - Chu Hoàng Anh] YC-P5-16 — ba lớp danh mục, ADR-0002 --> | G-2: app đứng riêng cần danh mục chung, app nối kế toán / kế toán không cần | **gói** `@bizcity/catalog` — 7 module Common Catalog, mỗi module một nguồn migration, bật theo nhu cầu ([35](35-BA-LOP-DANH-MUC.md), ADR-0002) | chưa có |
