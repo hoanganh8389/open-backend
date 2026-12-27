@@ -60,7 +60,7 @@ process.exitCode = report.exitCode;
 - `testServer(opts)` is `createServer` with the `dev` profile, for `app.inject(...)` (no listen). Close it in `after()`.
 - `testDbName(name)` returns the real database name, with the folder suffix.
 
-## `assertHookIdempotent(module, { watch })`
+## `assertHookIdempotent(module, { watch, hooks })`
 
 Lifecycle hooks must be safe to run again. The runner runs a hook **before** it records the module, so a process that dies between the two steps runs the hook a second time.
 
@@ -71,6 +71,13 @@ await assertHookIdempotent(myModule, { watch: ['public.my_seed_table'] });
 ```
 
 It installs the module, snapshots the tables of its `mod_<key>` schema plus those in `watch`, runs `onInstall` again, and compares. If anything changed, it throws and names the table and the row counts, with the usual fix: check before you write (`INSERT … ON CONFLICT DO NOTHING`). The connection from `TEST_DATABASE_URL` must be able to read the tables (a normal test server uses a superuser).
+
+<!-- [2026-12-27 10:59 AM Johnny Chu - Chu Hoàng Anh] S005-ML-4 -->
+By default it checks `onInstall` only. Pass `hooks` to run other lifecycle hooks twice as well, in lifecycle order (`onInstall`, `onUpgrade`, `onEnable`, `onDisable`, `onUninstall`). `onEnable` and `onDisable` need `tenantId`; `onUpgrade` gets `upgrade` (default: from and to are the module version). A hook the module does not declare is skipped; the result lists the hooks that ran.
+
+```js
+await assertHookIdempotent(myModule, { hooks: ['onInstall', 'onUpgrade', 'onEnable', 'onDisable'], tenantId, upgrade: { from: '1.0.0', to: '1.1.0' } });
+```
 
 ## `@bizcity/testing/evidence` — Evidence Ledger record format <!-- [2026-12-07 Johnny Chu - Chu Hoàng Anh] EL-P1 — ADR-0016 -->
 
