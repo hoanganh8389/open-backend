@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 09:54 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 -->
+- **`bizcity-evidence run --attach <file>` keeps a file the command writes as an artifact of the run.** Use it to record the Native Intake report: `bizcity-evidence run --kind acceptance --report off --attach out/native-intake-report.json -- node <bizcity-platform>/tools/silk.mjs intake report … --out out/native-intake-report.json`. Until now no supported command could put `native-intake-report.json` into the ledger, so no real task could pass UIU-05b or prove cross-repo reuse (M4). Old copies are removed before the run; a file the run did not write makes a PASS `UNKNOWN` (`ATTACHMENT_MISSING`). Content is stored byte for byte. Test: `packages/testing/test/g11-evidence-attach.test.mjs`.
+
 <!-- [2026-12-27 09:47 AM Johnny Chu - Chu Hoàng Anh] LANES 980 -->
 - **The ui-kit stays at `@bizcity/web-shell/ui-kit` for now, and a test keeps it light.** Importing `ui-kit.js` loads 8 of the 104 web-shell files (the ui-kit, its CSS and tokens, `style-el`, the i18n layer and `format`) plus React, so an app can use it without the shell. It is not a separate `@bizcity/ui-kit` package yet because it reads its ~30 strings from the shell's message catalog; splitting now would move the shell's catalog. The new test `ui-kit-doc-lap.test.mjs` fails if the ui-kit starts importing other shell files. No API change.
 

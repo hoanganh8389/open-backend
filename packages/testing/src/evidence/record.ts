@@ -54,6 +54,12 @@ export interface RecordOptions {
   report?: 'auto' | 'require' | 'off';
   /** JUnit mà lệnh tự ghi ra (vd --test-reporter=junit --test-reporter-destination=<tệp>). Tệp cũ bị gỡ trước khi chạy. */
   reportFile?: string;
+  /**
+   * [2026-12-27 09:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 — files the command itself writes (paths relative to cwd), kept as artifacts of this run under their base name,
+   * e.g. `native-intake-report.json` of `silk.mjs intake report --out` for a `kind: acceptance` run. Old copies are removed before the run; a file missing
+   * or older than the run afterwards turns a PASS into UNKNOWN (ATTACHMENT_MISSING). Content is stored byte-for-byte (sha256 in the manifest).
+   */
+  attach?: string[];
   /** Reader for a report that is not node:test JUnit (e.g. Vitest JSON). Needs `reportFile`; counts then come from that file only. */
   readReport?: { runner: string; version?: string; parse: (text: string) => CaseCounts | null };
   timeoutMs?: number;
@@ -148,6 +154,9 @@ export async function recordCommand(o: RecordOptions): Promise<RecordResult> {
   let opened = false;
   try { beginRun(o.root, { run_id, started_at, kind: o.kind, scope: { mode: scope.mode, ...(scope.name ? { name: scope.name } : {}) } }); opened = true; } catch (e) { evidenceError = (e as Error).message; }
   if (reportFile && existsSync(reportFile)) { try { unlinkSync(reportFile); } catch { /* sẽ bị coi là cũ nhờ mtime */ } }
+  // [2026-12-27 09:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 — tệp đính kèm: gỡ bản cũ trước khi chạy, để lượt không bao giờ mang tệp của lần trước
+  const attachFiles = (o.attach ?? []).map((f) => ({ rel: f, abs: path.resolve(cwd, f), name: path.basename(f) }));
+  for (const a of attachFiles) if (existsSync(a.abs)) { try { unlinkSync(a.abs); } catch { /* sẽ bị coi là cũ nhờ mtime */ } }
   const t0wall = Date.now();
 
   // bọc chạy bên trong một node --test khác (test của chính nó, CI lồng): bỏ NODE_TEST_CONTEXT, không thì node --test lớp trong
@@ -220,6 +229,12 @@ export async function recordCommand(o: RecordOptions): Promise<RecordResult> {
   else if (!commit) { status = 'UNKNOWN'; reason = { code: 'NO_COMMIT', message: 'không xác định được commit — không thể PASS (R-VR-3)' }; }
   else status = 'PASS';
 
+  // [2026-12-27 09:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 — tệp đính kèm phải do chính lượt này sinh ra; thiếu / cũ ⇒ không PASS
+  const attached: { name: string; data: Buffer }[] = [], missingAttach: string[] = [];
+  for (const a of attachFiles) {
+    if (existsSync(a.abs) && statSync(a.abs).mtimeMs >= t0wall - 1000) attached.push({ name: a.name, data: readFileSync(a.abs) }); else missingAttach.push(a.rel);
+  }
+  if (status === 'PASS' && missingAttach.length) { status = 'UNKNOWN'; reason = { code: 'ATTACHMENT_MISSING', message: `lệnh không sinh tệp đính kèm: ${missingAttach.join(', ')}` }; }
   const result: RecordResult = { run_id, status, ...(reason ? { reason } : {}), exitCode: exit.code, ...(counts ? { counts } : {}), ...(evidenceError ? { evidenceError } : {}) };
   if (!opened) return result;
 
@@ -227,6 +242,7 @@ export async function recordCommand(o: RecordOptions): Promise<RecordResult> {
     const artifacts: Artifact[] = [];
     if (junitXml !== null) artifacts.push(addArtifact(o.root, run_id, format.file, junitXml, { media_type: format.media }));
     artifacts.push(addArtifact(o.root, run_id, 'output.log', log, { media_type: 'text/plain' }));
+    for (const a of attached) artifacts.push(addArtifact(o.root, run_id, a.name, a.data, { media_type: a.name.endsWith('.json') ? 'application/json' : 'application/octet-stream' }));
     const lock = lockDigest(gitRoot);
     const dirty = gitRoot ? (git(cwd, ['status', '--porcelain']) ?? '') !== '' : null;
     const reasonOut = reason ? { code: reason.code, ...(reason.message ? { message: redactText(reason.message, redactOpt).slice(0, 400) } : {}) } : undefined;

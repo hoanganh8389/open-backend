@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // [2026-12-07 Johnny Chu - Chu Hoàng Anh] EL-P2 (ADR-0016 D3, D5) — CLI của Sổ bằng chứng kiểm chứng (@bizcity/testing/evidence). Không runner mới:
 //   `run` bọc lệnh có sẵn và ghi một lượt; các lệnh còn lại đọc / kiểm / dựng lại / dọn sổ cục bộ .bizcity/evidence (gitignore).
-//   bizcity-evidence run [--kind test] [--scope full|partial] [--name N] [--filter F] [--timeout MS] [--retry-of ID] [--parent ID] [--fl L-123] [--report auto|require|off] [--report-file JUNIT] [--repo R] -- <lệnh…>
+//   bizcity-evidence run [--kind test] [--scope full|partial] [--name N] [--filter F] [--timeout MS] [--retry-of ID] [--parent ID] [--fl L-123] [--report auto|require|off] [--report-file JUNIT] [--attach <tệp>]… [--repo R] -- <lệnh…>
 //   bizcity-evidence list [--json] · verify [ID|--all] [--json] · rebuild · latest --kind K [--scope full|partial] [--name N] [--json]
 //   bizcity-evidence gc --older-than-days N [--dry-run] · pin ID [--reason R] · import <thư mục lượt>
 //   bizcity-evidence gate [--base origin/main] [--kind test] [--name N] [--report-file JUNIT] [--setup "<lệnh cài>"] [--json] -- <lệnh…>   (thoát 0 CLEAR · 1 REGRESSION · 3 UNKNOWN)
@@ -29,6 +29,7 @@ const git = (args) => { const r = spawnSync('git', args, { encoding: 'utf8', win
 const gitRoot = git(['rev-parse', '--show-toplevel']);
 const root = path.resolve(opt('dir') ?? process.env.BIZCITY_EVIDENCE_DIR ?? path.join(gitRoot ?? process.cwd(), '.bizcity', 'evidence'));
 const out = (o) => console.log(JSON.stringify(o, null, 2));
+const attachArgs = () => { const a = rest.flatMap((x, i) => (x === '--attach' && rest[i + 1] ? [rest[i + 1]] : [])); const names = a.map((f) => path.basename(f)); if (new Set(names).size !== names.length || names.some((n) => ['output.log', 'junit.xml', 'manifest.json', 'running.json'].includes(n))) { console.error('bizcity-evidence: --attach trùng tên hoặc trùng tệp của sổ'); process.exit(2); } return a; };
 const fail = (msg, code = 2) => { console.error(`bizcity-evidence: ${msg}`); process.exit(code); };
 
 function repoName() {
@@ -42,6 +43,8 @@ function recordOpts(extra = {}) {
   return {
     argv: tail, root, repo: repoName(), kind: opt('kind') ?? 'test',
     scope: { mode: opt('scope') ?? 'full', ...(opt('name') ? { name: opt('name') } : {}), ...(opt('filter') ? { filter: opt('filter') } : {}) },
+    // [2026-12-27 09:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 — --attach lặp được; tên gốc trùng nhau hoặc trùng tệp của sổ (output.log, junit) ⇒ dùng sai
+    ...(attachArgs().length ? { attach: attachArgs() } : {}),
     ...(opt('report') ? { report: opt('report') } : {}), ...(opt('report-file') ? { reportFile: opt('report-file') } : {}), ...(opt('timeout') ? { timeoutMs: Number(opt('timeout')) } : {}),
     toolVersion: PKG.version, coreVersion: PKG.version, ...extra,
   };
