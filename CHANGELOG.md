@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 11:31 PM Johnny Chu - Chu Hoàng Anh] OBM-3 -->
+- **Repository renamed to `hoanganh8389/open-backend` (2026-12-27).** Same repository id, tags and releases; old `open-silk` URLs redirect (never create a new `open-silk` repository). README clone commands and self-links use the new name; Silk IDs, markers, env keys, the `opensilk` command and pinned release URLs in apps are unchanged.
+
 <!-- [2026-12-27 11:08 PM Johnny Chu - Chu Hoàng Anh] OBM-1 -->
 - **Brand: Open Backend (formerly OpenSilk).** README (EN / VI / 简体中文) opens with the Open Backend line under the experience hero; generated blocks follow opensilk-growth #78 / #79; docs/BRAND.md §0 records the rename and what stays (Silk IDs, `opensilk:*` markers, `OPENSILK_*`, the `opensilk` command, the `opensilk-release` signature namespace, `@bizcity/*`). The repository is still `open-silk` until the cutover in opensilk-growth docs/OPEN-BACKEND-MIGRATION.md.
 
