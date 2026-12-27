@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
+- **Seat on screen in the evidence, without narrowing (BL-29).** New header `x-bizcity-sitting-seat` (`WORKSPACE_SITTING_SEAT_HEADER`) and `sittingSeat()` (core/workspace/bind). The core checks the seat is the caller's own live seat and writes `notes.sittingSeat`, or `notes.sittingSeatIssue` when it is not; rights are not narrowed (unlike `x-bizcity-seat`, which wins when both are sent). Failed rows keep it too. open-ketoan owner decision 27/12: record the seat now, narrow later when a seat switcher is back. No migration.
+
 <!-- [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
 - **Machine in the evidence of every write (BL-29).** New header `x-bizcity-machine` (`WORKSPACE_MACHINE_HEADER`, accepted shape `MACHINE_ID_PATTERN`, both in `@bizcity/contracts`). `mountActions` passes it to `runAction` as `call.machine`; the evidence of a write keeps it as `notes.machine`. A failure inside the handler now also keeps `notes.seat` and `notes.machine` (before: no notes on a failed row). Wrong shape ⇒ dropped, never refused; not part of the idempotency hash. Asked by open-ketoan UAT83 (who, which seat, which machine, when for seat switch, handover, discard, sign-out). No migration.
 
