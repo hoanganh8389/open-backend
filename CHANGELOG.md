@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 10:51 AM Johnny Chu - Chu Hoàng Anh] SILK-REPIN -->
+- **The 30 Trust Silks are pinned again at the current `main`.** Their sources (`docs/trust/stability-properties.json`, `docs/LOI-DA-GAP.md`) changed after the 24/12 pin, so `silk.mjs stale` marked 30 of 31 Silks STALE and the learning loop stopped at LL4 for all nine verified lessons. Regenerated with `node tools/stability-silk.mjs`: only `commit` and `updated` change; `version` stays, so the owner's `silk-review` lines still apply. Clean checkout: LL5 0 → 9.
+
 <!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 -->
 - **`bizcity doctor` checks that the app README names the core version in use (FND-03).** New check `core-readme`, right after `core`: the README holds `<!-- bizcity:core-version -->0.9.15<!-- /bizcity:core-version -->`; a different version than the installed `@bizcity/server` fails, a README without the block warns and prints the block to add, an app without `README.md` is skipped. The check only reads. **Upgrade note:** an app whose README has no block now gets one warning from `bizcity doctor`; add the block to clear it.
 - **AGENTS.md maps FOUNDATION FND-01…14 to the rules and tools that already exist**, and tells agents to read the core (`tim-loi`, `core.meta.registry`) before creating a table or a screen. FND codes stay tracking ids, not new rules. The PR template has a new section "Dữ liệu, quyền, bằng chứng" (new table and why, who may write, write path, evidence), outside the shared block from bizcity-platform.
