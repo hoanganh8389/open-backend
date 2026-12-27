@@ -59,7 +59,7 @@ test('doctor theo vòng đời triển khai: trống → migrate → cài; khôn
   const fresh = cli(['doctor']);
   assert.equal(fresh.status, 1, fresh.out + fresh.err);
   assert.equal(fresh.res.error.code, 'CLI_DOCTOR_FAILED');
-  assert.deepEqual(statuses(fresh), { node: 'pass', core: 'pass', env: 'pass', app: 'pass', db: 'pass', role: 'fail', migrations: 'warn', modules: 'skip', ledger: 'pass', 'app:notes': 'pass' });
+  assert.deepEqual(statuses(fresh), { node: 'pass', core: 'pass', 'core-readme': 'skip', env: 'pass', app: 'pass', db: 'pass', role: 'fail', migrations: 'warn', modules: 'skip', ledger: 'pass', 'app:notes': 'pass' });
   assert.match(check(fresh, 'role').remedy, /APP_RUNTIME_ROLE/);
   assert.match(check(fresh, 'migrations').remedy, /bizcity migrate apply/);
   assert.deepEqual(await ledgers(), before0, 'doctor không áp migration');
@@ -67,16 +67,16 @@ test('doctor theo vòng đời triển khai: trống → migrate → cài; khôn
   assert.equal(cli(['migrate', 'apply']).status, 0);
   const migrated = cli(['doctor'], { DB_SET_ROLE: ROLE });
   assert.equal(migrated.status, 0, migrated.out + migrated.err);
-  assert.deepEqual(statuses(migrated), { node: 'pass', core: 'pass', env: 'pass', app: 'pass', db: 'pass', role: 'pass', migrations: 'pass', modules: 'warn', ledger: 'pass', 'app:notes': 'pass' });
+  assert.deepEqual(statuses(migrated), { node: 'pass', core: 'pass', 'core-readme': 'skip', env: 'pass', app: 'pass', db: 'pass', role: 'pass', migrations: 'pass', modules: 'warn', ledger: 'pass', 'app:notes': 'pass' });
   assert.match(check(migrated, 'modules').message, /hello \(install\), greet \(install\)/);
   assert.equal((await ledgers()).reg, 0, 'doctor không ghi sổ module (installModules dryRun)');
 
   assert.equal(cli(['module', 'install', '--by', 'doctor-test']).status, 0);
   const ok = cli(['doctor'], { DB_SET_ROLE: ROLE });
   assert.equal(ok.status, 0, ok.out + ok.err);
-  assert.equal(ok.res.ok, true); assert.deepEqual(ok.res.data.summary, { pass: 10, warn: 0, fail: 0, skip: 0 });
+  assert.equal(ok.res.ok, true); assert.deepEqual(ok.res.data.summary, { pass: 10, warn: 0, fail: 0, skip: 1 }); assert.equal(check(ok, 'core-readme').status, 'skip'); // [2026-12-27 09:51 AM Johnny Chu - Chu Hoàng Anh] LANES 956 FND-03 — app mẫu không có README ⇒ core-readme skip (ca đủ ở doctor-core-readme.test.mjs)
   const human = cli(['doctor'], { DB_SET_ROLE: ROLE }, { json: false });
-  assert.equal(human.status, 0); assert.match(human.out, /✓ Modules installed with matching code/); assert.match(human.out, /10 pass · 0 warn · 0 fail · 0 skip — OK/);
+  assert.equal(human.status, 0); assert.match(human.out, /✓ Modules installed with matching code/); assert.match(human.out, /10 pass · 0 warn · 0 fail · 1 skip — OK/);
   // [2026-12-26 12:16 PM Johnny Chu - Chu Hoàng Anh] GROW-DOCTOR — dòng lời mời: tiến trình thật (stdout là ống, không TTY) ⇒ im, không ghi dấu; main() với terminal ⇒ in một lần, báo cáo giữ nguyên
   const cfg = mkdtempSync(path.join(tmpdir(), 'grow-doctor-'));
   const seen = path.join(cfg, 'opensilk', 'support-seen.json');
@@ -93,7 +93,7 @@ test('doctor theo vòng đời triển khai: trống → migrate → cài; khôn
   const asJson = await tty(['doctor', '--json']);
   assert.equal(asJson.code, 0, asJson.out); assert.equal(asJson.out.trim().split('\n').length, 1, '--json ⇒ đúng một dòng JSON'); assert.doesNotMatch(asJson.out, /star it/);
   const first = await tty(['doctor']);
-  assert.equal(first.code, 0); assert.match(first.out, /10 pass · 0 warn · 0 fail · 0 skip — OK\n\n {2}Built in the open by the OpenSilk maintainers — star it or report an issue: https:\/\/github\.com\/hoanganh8389\/open-silk\n {2}\(hide: OPENSILK_NO_SUPPORT=1\)\n$/);
+  assert.equal(first.code, 0); assert.match(first.out, /10 pass · 0 warn · 0 fail · 1 skip — OK\n\n {2}Built in the open by the OpenSilk maintainers — star it or report an issue: https:\/\/github\.com\/hoanganh8389\/open-silk\n {2}\(hide: OPENSILK_NO_SUPPORT=1\)\n$/);
   assert.ok(existsSync(seen));
   const second = await tty(['doctor']);
   assert.equal(second.code, 0); assert.doesNotMatch(second.out, /star it/, 'lần hai không in');

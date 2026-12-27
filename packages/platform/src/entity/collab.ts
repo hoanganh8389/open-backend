@@ -32,7 +32,7 @@ async function target(tx: unknown, tenantId: string, ref: string): Promise<RefTa
   }
   const e = getEntity(key);
   if (e) {
-    // [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-251 — thực thể của module (storage.module): bảng ở mod_<khoá>, đọc bằng vai của module (onTable + tableOf) như ghi chú / danh sách;
+    // [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-252 — thực thể của module (storage.module): bảng ở mod_<khoá>, đọc bằng vai của module (onTable + tableOf) như ghi chú / danh sách;
     // trước đây đọc tên bảng trơn bằng vai API ⇒ giao việc trên thực thể module hỏng (không thấy bảng / không có quyền)
     const r = await onTable(e, tx, (tx) => any(tx).selectFrom(tableOf(e)).select('id').where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst());
     if (!r) throw Errors.notFound(`${e.label.toLowerCase()} ${id}`);

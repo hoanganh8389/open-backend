@@ -247,8 +247,8 @@ Không thêm phase song song (§8). Mỗi FND gắn vào mã việc đã có; ch
 | `docs/FOUNDATION.md` (tệp này) làm nguồn tuyên ngôn duy nhất | I | ◐ PR #49 |
 | README: thay đoạn định vị cũ bằng định vị mới + link tệp này | I (chỉ đoạn định vị, không đụng dòng trạng thái / phiên bản của lane R) | ◐ PR #49 |
 | ARCHITECTURE: thêm §6 dẫn tới tệp này | I (chỉ thêm cuối tệp) | ◐ PR #49 |
-| AGENTS: ánh xạ FND-01…14 vào luật có sẵn, hướng dẫn agent đọc registry trước khi tạo bảng / UI | **R** (người sửa AGENTS gần nhất — R-CORE-9, R-CORE-10); không tự đánh số luật | yêu cầu LANES §9.4 |
-| Mẫu README app, kiểm manifest / phiên bản, mẫu PR (lý do bảng mới, authority, bằng chứng) | **R** (S005-UC, S005-BX-3) | yêu cầu LANES §9.4 |
+| AGENTS: ánh xạ FND-01…14 vào luật có sẵn, hướng dẫn agent đọc registry trước khi tạo bảng / UI | **R** (người sửa AGENTS gần nhất — R-CORE-9, R-CORE-10); không tự đánh số luật | **xong** <!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 --> — AGENTS mục "Tuyên ngôn FND-01…14 ⇒ luật và công cụ có sẵn" |
+| Mẫu README app, kiểm manifest / phiên bản, mẫu PR (lý do bảng mới, authority, bằng chứng) | **R** (S005-UC, S005-BX-3) | **xong phần lõi** <!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 --> — `bizcity doctor` check `core-readme` (khối `bizcity:core-version` trong README app; lệch bản đang cài ⇒ fail); mẫu PR có mục "Dữ liệu, quyền, bằng chứng". Còn: đưa khối vào README của `templates/*` (lane I giữ mẫu, phải nâng phiên bản mẫu) và README của open-ketoan / open-cake |
 | Nối metadata / ref select / cache / vertical proof vào checklist PHASE-005 + Scoreboard DX | **T** | yêu cầu LANES §9.4 |
 | Chuẩn xuyên app mới (`bizcity_app_build@1`, `bizcity_trace_pack@1`) | lane đề xuất, PR ở bizcity-platform | ☐ |
 

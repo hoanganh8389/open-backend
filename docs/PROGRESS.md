@@ -82,7 +82,7 @@
 | `extendEntity` + giá trị trường mở rộng | ☑ | migration 0008, `entity-extend.test.mjs`, `entity-values.test.mjs` | T | open-cake dời `entity_meta` |
 | Workflow YAML + nút chuyển trạng thái | ☑ | `core/workflow.ts`, `workflow.test.mjs` | T | — |
 | Cổng giữa các miền (`definePort`, `MASTERDATA`) | ☑ | `core/ports.ts`, `ports.test.mjs`, `masterdata-port.test.mjs` | R | `resolveItem` / `resolveEntity` |
-| Module: manifest, phụ thuộc | ◐ | `packages/module-sdk` (#50) | R | hook vòng đời + màn Phân hệ (S005-ML-2) |
+| Module: manifest, phụ thuộc | ◐ | `packages/module-sdk` (#50); hook vòng đời chạy ở `installModules` / `setModuleEnabled`; nhiều thư mục migration (`lanes-142-module-nhieu-nguon.test.mjs`) <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 — lane R sửa dòng của mình --> | R | màn Phân hệ (S005-ML-2, lane T) |
 | Cài đặt theo bậc | ◐ | `core/settings.ts`, migration 0006 | T | `defineSetting` + màn sinh từ registry (S005-F6) |
 
 ### L3 — Business Continuity Framework
@@ -117,10 +117,10 @@
 | Diễn tập nâng cấp trên bản sao CSDL | ☑ | `tools/dien-tap/*` | R | — |
 | Scoreboard ERP + DX, có bánh cóc | ☑ | `tools/scoreboard*.mjs` | R, T | đo lại ERP (§5) |
 | Bàn soi: SQL theo nơi gọi, lỗi, quyền, đệm, sự kiện + bằng chứng, gói truy vết, khối action, chế độ lấy mẫu | ◐ | `inspect/*`, 7 tệp test; REST + MCP; `core.inspect.{traces,trace,caches,links,pack,sample}`; ADR-0006 §5 <!-- [2026-11-29 09:48 PM Johnny Chu - Chu Hoàng Anh] lane I — cập nhật sau reflect (sổ sách trễ) --> | I | thanh giao diện (chờ khe web-shell, lane T), mốc chi phí S006-I1-4, ngưỡng I6-2 |
-| CLI + scaffold | ☐ | — | R | S005-ML-3 |
-| `@bizcity/server` (một lệnh là chạy) | ☐ | — | R | S004-W3-1 |
-| `@bizcity/testing` | ☐ | — | R | S005-ML-4 |
-| Luật cho AI agent | ◐ | `AGENTS.md`, R-CORE-10 | R | ánh xạ FND-01…14, `core-capabilities.json` |
+| CLI + scaffold | ☑ | `@bizcity/cli` (`bizcity doctor`, `module *`, `migrate *`, `release check`, `dev link-core`…), 32 tệp test ở `packages/cli/test` <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | R | — |
+| `@bizcity/server` (một lệnh là chạy) | ☑ | `packages/server`, 30 tệp test <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | R | — |
+| `@bizcity/testing` | ◐ | `packages/testing` (sổ bằng chứng `bizcity-evidence`, ADR-0016), 26 tệp test <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | R | S005-ML-4 (chạy hook hai lần, vector conformance) |
+| Luật cho AI agent | ◐ | `AGENTS.md`, R-CORE-10, ánh xạ FND-01…14 (LANES 956) <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | R | `core-capabilities.json` |
 
 ## 3. Theo phase
 
@@ -166,7 +166,7 @@ Scoreboard do lane R sinh từ `scoreboard.json`; yêu cầu đo lại ghi ở L
 | Sợi chỉ xuyên app chưa chạy thật | điểm khác biệt chính của Open Silk mới chứng minh được trong một app | T (PHASE-002) |
 | `defineCache` còn thiếu xoá sau commit (R-CACHE-5) | `forget` chạy ngay chỗ gọi, có thể trước khi giao dịch commit | I (S006-C1-4), R duyệt móc `afterCommit` <!-- [2026-11-29 05:07 PM Johnny Chu - Chu Hoàng Anh] S006-C1-3 --> |
 | CI GitHub tắt | "đạt" đang dựa vào kiểm tại máy từng lane | chủ dự án |
-| open-ketoan chưa lên bản phát hành của lõi | app lớn nhất chưa chứng minh đường nâng cấp | R (PHASE-001) |
+| ~~open-ketoan chưa lên bản phát hành của lõi~~ — đã lên: `origin/dev` cài gói phát hành v0.9.15 <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | đường nâng cấp đã chạy thật qua nhiều bản (0.9.9 → 0.9.15) | R (PHASE-001) |
 | Việc của lane I chưa phát hành, chưa app nào dùng (0 tệp ở open-cake / open-ketoan) | giá trị chưa tới người dùng <!-- [2026-11-29 09:48 PM Johnny Chu - Chu Hoàng Anh] lane I — cập nhật sau reflect (sổ sách trễ) --> | R (phát hành 0.8.0), I (gắn vào open-cake) |
 | `BUILD_VERSION.kernel` báo phiên bản app khi lõi nằm trong app | số phiên bản sai ở log, trace, health | R (I mở PR nhỏ để R duyệt) |
 | Repo đổi tên `open-silk`; đường cũ chỉ sống nhờ chuyển hướng | tạo lại repo `open-core` ⇒ đường cài của mọi app gãy | chủ dự án (không tạo lại tên cũ), R (`package.json`, `tools/`) |

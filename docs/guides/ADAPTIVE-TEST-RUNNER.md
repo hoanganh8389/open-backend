@@ -253,3 +253,15 @@ It drops only databases carrying that run's token and keeps any that still has a
 - A release gate still needs its own policy; `inspect --require-full` only says the evidence is complete and intact.
 - Disk space is not checked.
 - Evidence stays on your machine. Nothing is uploaded.
+
+## Record a Native Intake report <!-- [2026-12-27 09:54 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 G11 -->
+
+The intake report of a task (`native-intake-report.json`, built by `silk.mjs intake report` in bizcity-platform) belongs to the ledger as an artifact of a `kind: acceptance` run. Record it with `--attach`:
+
+```bash
+npx bizcity-evidence run --kind acceptance --report off --name intake-<task> --attach out/native-intake-report.json -- \
+  node <bizcity-platform>/tools/silk.mjs intake report --repo . --task <task> --base <base> --head HEAD --pr <n> --contributor <login> \
+  --mode native-contributor --runs <test run id> --compare CLEAR --manual 0,1,0 --out out/native-intake-report.json
+```
+
+Keep `out/` and `.bizcity/` out of git (`.gitignore`), or the run counts as dirty. To publish the ledger with the app, copy `.bizcity/evidence/runs/<run_id>/` unchanged to `docs/trust/bien-nhan/runs/<run_id>/`.

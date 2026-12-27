@@ -11,9 +11,10 @@
 //   node tools/api-surface.mjs --check [--json]
 //        ⇒ chụp lại từ dist hiện tại theo danh sách đã ghi, so với tệp chụp: phá vỡ ⇒ thoát 1; chỉ thêm ⇒ thoát 0, liệt kê. Cổng phát hành (UAR-AT-10).
 //   Tuỳ chọn: --root <thư mục lõi> (mặc định repo này) · --file <tệp chụp> · --extra <đường con,…> (thêm vào danh sách khi --write).
+//   --write từ chối khi dist của một gói cũ hơn mã nguồn của nó / gói lõi nó dùng (API-3.dist-cu, thoát 2; L-251).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -192,6 +193,36 @@ export function diffSurface(before, after) {
 }
 
 /** Một export một dòng (diff PR đọc được theo export, tệp gọn). */
+// [2026-12-27 10:06 AM Johnny Chu - Chu Hoàng Anh] LANES 956 / L-251 — --write không chụp từ dist cũ: ở LANES 953 chỉ dựng lại contracts, dist của platform
+//   còn cũ ⇒ sáu chữ ký workspace bị chụp sai mà --check sau đó vẫn qua (cùng dist cũ). Gói có cả src và dist: lần dựng (tệp dist mới nhất) phải
+//   không cũ hơn tệp src mới nhất của chính gói và của mọi gói @bizcity/* nó phụ thuộc (dependencies / peer / dev trong package.json).
+const newest = (dir, keep = () => true) => {
+  let t = 0;
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (keep(p)) t = Math.max(t, statSync(p).mtimeMs); } };
+  if (existsSync(dir)) walk(dir);
+  return t;
+};
+/** Gói có dist dựng trước khi mã nguồn (của nó hoặc gói lõi nó dùng) đổi. Rỗng = dist khớp nguồn. */
+export function staleDist(root) {
+  const pk = path.join(root, 'packages');
+  if (!existsSync(pk)) return [];
+  const info = new Map();
+  for (const d of readdirSync(pk)) {
+    const f = path.join(pk, d, 'package.json');
+    if (!existsSync(f) || !existsSync(path.join(pk, d, 'src'))) continue;
+    const j = JSON.parse(readFileSync(f, 'utf8'));
+    const deps = Object.keys({ ...j.dependencies, ...j.peerDependencies, ...j.devDependencies }).filter((n) => n.startsWith('@bizcity/'));
+    info.set(j.name, { dir: d, deps, src: newest(path.join(pk, d, 'src')), dist: existsSync(path.join(pk, d, 'dist')) ? (newest(path.join(pk, d, 'dist'), (p) => !p.endsWith('.tsbuildinfo')) || null) : null }); // dist rỗng = chưa dựng
+  }
+  const out = [];
+  for (const [name, x] of info) {
+    if (x.dist === null) continue;
+    const by = [name, ...x.deps].filter((n) => info.has(n)).find((n) => info.get(n).src > x.dist);
+    if (by) out.push({ pkg: name, dir: x.dir, newerSource: by });
+  }
+  return out;
+}
+
 export function serialize(snap) {
   const { surface, ...head } = snap;
   const lines = Object.entries(surface).map(([spec, ex]) => `  ${JSON.stringify(spec)}: {\n${Object.entries(ex).map(([n, e]) => `   ${JSON.stringify(n)}: ${JSON.stringify(e)}`).join(',\n')}\n  }`);
@@ -204,6 +235,12 @@ function main() {
   const file = path.resolve(opt('file', path.join(HERE, 'docs/scoreboard/api-surface.json')));
   const coreVersion = JSON.parse(readFileSync(path.join(root, 'packages/platform/package.json'), 'utf8')).version;
   if (flag('write')) {
+    const stale = staleDist(root);
+    if (stale.length) {
+      for (const s of stale) console.error(`API-3.dist-cu ✗ ${s.pkg}: dist dựng trước khi mã nguồn ${s.newerSource === s.pkg ? 'của chính gói' : `của ${s.newerSource}`} đổi`);
+      console.error('api-surface --write: không chụp từ dist cũ — dựng lại các gói (pnpm -r run build, hoặc tsc từng gói theo thứ tự phụ thuộc) rồi chạy lại');
+      process.exit(2);
+    }
     const consumers = {};
     for (const c of opts('consumer')) {
       const m = /^([a-z0-9-]+)=(.+?)@([^@]+)$/.exec(c);
