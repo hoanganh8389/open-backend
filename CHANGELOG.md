@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-252 -->
+- **`core.task.create` works on an entity stored in a module schema (L-252).** The task's target was looked up by the bare table name with the API role, so for an entity declared with `storage.module` (table in `mod_<key>`) assigning a task failed with `relation does not exist`; notes on the same entity already worked. The lookup now goes through `onTable` + `tableOf`, like the entity's own note and list actions. Found by open-ketoan BL-05 (exception files in module `tra-cuu`).
+
 <!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 -->
 - **`bizcity doctor` checks that the app README names the core version in use (FND-03).** New check `core-readme`, right after `core`: the README holds `<!-- bizcity:core-version -->0.9.15<!-- /bizcity:core-version -->`; a different version than the installed `@bizcity/server` fails, a README without the block warns and prints the block to add, an app without `README.md` is skipped. The check only reads. **Upgrade note:** an app whose README has no block now gets one warning from `bizcity doctor`; add the block to clear it.
 - **AGENTS.md maps FOUNDATION FND-01…14 to the rules and tools that already exist**, and tells agents to read the core (`tim-loi`, `core.meta.registry`) before creating a table or a screen. FND codes stay tracking ids, not new rules. The PR template has a new section "Dữ liệu, quyền, bằng chứng" (new table and why, who may write, write path, evidence), outside the shared block from bizcity-platform.
