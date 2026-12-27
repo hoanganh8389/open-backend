@@ -2,6 +2,17 @@
 
 ## [Chưa phát hành]
 
+## [0.9.16] — 2026-12-27
+
+<!-- [2026-12-27 10:43 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 -->
+Over 0.9.15. No new core migration. Closes the lane R rows of LANES §6: the open-ketoan investigation desk leaves `@bizcity/contracts` (LANES 953), `devtools:write` guards the one write action of the inspector (LANES 970), site ids use the shared ULID (LANES 132/134), a module may list several migration folders (LANES 142), `bizcity doctor` checks the core version named in the app README (FND-03), and `api-surface --write` refuses a stale build (L-251). Also: the sync inbox matches handlers by event version (BC-02), SSO session limits, `bizcity-evidence run --attach`, and new tools `kiem-dau`, `va-tep`, `test:cache-off`.
+
+**Upgrade open-ketoan (from 0.9.15):**
+- Copy `packages/contracts/src/ban-dieu-tra.ts` from core commit `a932c1ed` unchanged to `packages/accounting-contracts/src/ban-dieu-tra.ts` and add `export * from './ban-dieu-tra.js';` to its `index.ts`, in the same change as the pin. No import line in the app changes.
+- Add `<!-- bizcity:core-version -->0.9.16<!-- /bizcity:core-version -->` to `README.md` so `bizcity doctor` has no warning.
+- No change needed for `devtools:write` (open-ketoan does not mount `core.inspect.sample`), for `registerInboxHandler` versions (open-ketoan registers no inbox handler) or for site ids (open-ketoan lets the core issue them).
+- No codemod; no import path changes.
+
 <!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 -->
 - **`bizcity doctor` checks that the app README names the core version in use (FND-03).** New check `core-readme`, right after `core`: the README holds `<!-- bizcity:core-version -->0.9.15<!-- /bizcity:core-version -->`; a different version than the installed `@bizcity/server` fails, a README without the block warns and prints the block to add, an app without `README.md` is skipped. The check only reads. **Upgrade note:** an app whose README has no block now gets one warning from `bizcity doctor`; add the block to clear it.
 - **AGENTS.md maps FOUNDATION FND-01…14 to the rules and tools that already exist**, and tells agents to read the core (`tim-loi`, `core.meta.registry`) before creating a table or a screen. FND codes stay tracking ids, not new rules. The PR template has a new section "Dữ liệu, quyền, bằng chứng" (new table and why, who may write, write path, evidence), outside the shared block from bizcity-platform.
