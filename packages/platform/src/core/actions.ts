@@ -33,7 +33,7 @@ import { sql, type Transaction } from 'kysely';
 import { asModuleRole } from '../db/module-db.js';
 import { sendNotification, type NotifyInput } from './notify.js';
 import { z } from 'zod';
-import { ERROR_CODES, WORKSPACE_SEAT_HEADER, docRefModule, type AttachmentRef, type DocLinkRole, type DocRef, type DocumentLink, type DocumentSignature, type DocumentVersion, type ErrorCode, type FileInput } from '@bizcity/contracts';
+import { ERROR_CODES, MACHINE_ID_PATTERN, WORKSPACE_MACHINE_HEADER, WORKSPACE_SEAT_HEADER, docRefModule, type AttachmentRef, type DocLinkRole, type DocRef, type DocumentLink, type DocumentSignature, type DocumentVersion, type ErrorCode, type FileInput } from '@bizcity/contracts';
 import { db, type Db } from '../db/client.js';
 import type { Database } from '../db/types.js';
 import { env } from '../config/env.js';
@@ -548,6 +548,9 @@ export interface ActionCall {
   // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
   /** Seat id named by the client. Never a proof of rights: it is looked up among the caller's own live seats. */
   seat?: string;
+  // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 — máy trong bằng chứng
+  /** Machine id named by the client (header `x-bizcity-machine`). Written to the evidence as `notes.machine`; never used for rights. Bad shape ⇒ dropped. */
+  machine?: string;
   /** [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — phần HTTP (mountActions điền; test gọi runAction tự đưa). */
   http?: ActionHttp;
 }
@@ -646,6 +649,9 @@ async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(
   // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — R-USER-30: đầu vào bí mật ⇒ băm trên bản đã che (không băm mật khẩu thật vào bằng chứng)
   const inputHash = def.effect === 'write' ? requestHash(call.seat ? { seat: call.seat, input: def.secretInput ? redactSecrets(input) : input } : def.secretInput ? redactSecrets(input) : input) : ''; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — same key with another seat is another request
   const notes: Record<string, unknown> = {};
+  // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 — máy (và ghế) vào bằng chứng của mọi lần ghi, thành công hay thất bại: ai, với ghế nào, ở máy nào, lúc nào
+  const machine = typeof call.machine === 'string' && MACHINE_ID_PATTERN.test(call.machine) ? call.machine : undefined;
+  if (machine) notes.machine = machine;
   const scope: ActionScope = { audit: [] };
   const responseMeta: Record<string, unknown> = {};
   // Bằng chứng (STD-EVD-1): action ghi chạy thật → đúng một bản ghi, thành công hay thất bại vì lỗi nghiệp vụ trong handler.
@@ -840,7 +846,8 @@ async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(
     // Thất bại trong handler: giao dịch đã huỷ → ghi bằng chứng "result_ok = false" ở giao dịch riêng. Ghi lỗi thì vẫn ném lỗi gốc.
     if (inHandler && evidenceOn) {
       const code = err instanceof AppError ? err.code : err instanceof z.ZodError ? ERROR_CODES.VALIDATION : ERROR_CODES.INTERNAL;
-      await db.transaction().execute((trx) => writeEvidence(trx, evidence((input as { id?: unknown }).id, { ok: false, code }, withAuthz({ input, message: (err as Error).message }, scope))))
+      const who = Object.fromEntries(Object.entries({ seat: notes.seat, machine: notes.machine }).filter(([, v]) => v !== undefined)); // BL-29
+      await db.transaction().execute((trx) => writeEvidence(trx, evidence((input as { id?: unknown }).id, { ok: false, code }, withAuthz({ input, message: (err as Error).message, ...(Object.keys(who).length ? { notes: who } : {}) }, scope))))
         .catch(() => undefined);
     }
     throw err;
@@ -936,7 +943,8 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
           setHeader: (name, value) => { const cur = reply.getHeader(name); reply.header(name, cur === undefined ? value : ([] as string[]).concat(cur as string | string[], value)); },
         };
         const seat = req.headers[WORKSPACE_SEAT_HEADER]; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
-        const res = await runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}) });
+        const machine = req.headers[WORKSPACE_MACHINE_HEADER]; // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29
+        const res = await runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}) });
         return reply.status(res.status).send(ok(res.data, res.meta));
       },
     });
