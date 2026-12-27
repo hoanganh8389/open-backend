@@ -66,7 +66,9 @@ const VALUE_FLAGS = new Set(['--dir', '--keep', '--prefix', '--admin-url', '--ap
   // [2026-12-20 01:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-10 — silk.maturity / silk.bind; test uiu10 giữ cho mọi cờ có giá trị của OPERATIONS đều có ở đây
   '--silk', '--library', '--with', '--role', '--case',
   // [2026-12-27 01:36 PM Johnny Chu - Chu Hoàng Anh] L-257 — owner create
-  '--tenant', '--email', '--name']);
+  '--tenant', '--email', '--name',
+  // [2026-12-27 03:56 PM Johnny Chu - Chu Hoàng Anh] L-257 — owner create: mật khẩu tự chọn cho dev (--password hoặc BIZCITY_OWNER_PASSWORD)
+  '--password']);
 const MULTI_FLAGS = new Set(['--param', '--rule', '--plan', '--tool-receipt', '--app-ledger', '--apply-receipt', '--business-path']);
 // [2026-12-18 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05c SCG-7 — một giá trị là chuỗi (intake.report --contributor, migrate meta --from); lặp lại ⇒ danh sách (silk.new ghi công nhiều người, nhiều nguồn)
 const LIST_WHEN_REPEATED = new Set(['--contributor', '--from', '--with', '--evidence']); // lặp được: --param a=1 --param b=2 ⇒ ['a=1', 'b=2']
@@ -99,9 +101,12 @@ Deploy time, in the app folder, with the migration role (DATABASE_URL):
                                            release tags) and never rewrites a released entry. Default folders: the core's. Exit 1 on a problem.
   module install [--dry-run]               record the app's modules (order, code hash, lifecycle hooks)
   module uninstall <key…> [--dry-run]      soft uninstall: data and schema stay
-  owner create --tenant <code> --email <e> --name "<full name>"
-                                           first owner of a tenant that has no active administrator yet; prints a temporary
-                                           password once (changed at the first sign-in). Later users: the app's Users screen
+  owner create [--tenant <code>] [--email <e>] [--name "<full name>"] [--password <p>] [--if-missing] [--out <file>]
+                                           first owner of a tenant that has no active administrator yet. No flags on a fresh
+                                           install: the only tenant, owner@<tenant>.local, a temporary password changed at the
+                                           first sign-in. --password (or BIZCITY_OWNER_PASSWORD) sets a known one, not forced to
+                                           change. --if-missing: skip when an owner exists (setup scripts). --out: also write
+                                           the sign-in to a file (mode 600). Later users: the app's Users screen
   instance export <file.dump>              dump this app's database + <file>.manifest.json (release artifact, schema, row counts)
   instance restore <file.dump> [--allow-other-artifact]
                                            restore into an EMPTY database (DATABASE_URL) of the same release artifact,
@@ -658,7 +663,12 @@ const RENDER = {
   'repair apply': (data) => `${data.state} ${data.recipeId}: ${data.before.count} → ${data.after?.count ?? '?'} finding(s) (re-checked on ${data.instance})`,
   'module list': (data) => data.modules.map((m) => `${m.enabled ? '●' : '○'} ${m.key.padEnd(24)} ${m.version.padEnd(14)} installed ${m.installed ?? '—'}${m.requiredBy.length ? `  needed by ${m.requiredBy.join(', ')}` : ''}`).join('\n'),
   // [2026-12-27 01:36 PM Johnny Chu - Chu Hoàng Anh] L-257 — mật khẩu tạm in đúng một lần (không lưu ở đâu khác)
-  'owner create': (data) => [`created owner ${data.email} (tenant ${data.tenantCode}, user ${data.userId})`, `  temporary password: ${data.temporaryPassword}`, '  shown once — give it to the owner; they must change it at the first sign-in'].join('\n'),
+  // [2026-12-27 03:56 PM Johnny Chu - Chu Hoàng Anh] L-257 — in đủ email + mật khẩu để dev đăng nhập ngay; --if-missing đã có chủ ⇒ một dòng "skipped"
+  'owner create': (data) => (data.skipped
+    ? `skipped — tenant ${data.tenantCode} already has an owner (sign in with that account; add people from the Users screen)`
+    : [`created owner of tenant ${data.tenantCode} (user ${data.userId})`, `  email:    ${data.email}`, `  password: ${data.password ?? data.temporaryPassword}`,
+      data.mustChangePassword === false ? '  password chosen by you — not forced to change' : '  temporary — shown once; changed at the first sign-in',
+      ...(data.savedTo ? [`  saved to ${data.savedTo} (mode 600, keep it out of git)`] : [])].join('\n')),
   'status': (data) => `${data.state ?? 'ok'} — ${Object.entries(data.checks ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ')}`,
   'instance export': (data) => `exported ${Object.keys(data.rows).length} table(s), ${Object.values(data.rows).reduce((a, n) => a + n, 0)} row(s) → ${data.dump.file} (+ .manifest.json, sha256 ${data.dump.sha256.slice(0, 12)})`,
   ...BACKUP_RENDER,
@@ -682,16 +692,24 @@ function render(cmd, data) {
 // [2026-12-15 11:58 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02a — lệnh tại chỗ có cùng chữ ký tra bảng (thêm lệnh không làm main() phức tạp thêm, bizcity_code_quality@1)
 // [2026-12-27 01:36 PM Johnny Chu - Chu Hoàng Anh] L-257 — `owner create`: tài khoản chủ đầu tiên lúc triển khai (vai migration), qua createFirstOwner của @bizcity/server app đã cài.
 //   Không cần danh sách module của app (khác local()): chỉ DATABASE_URL + lõi. Lõi cũ chưa có hàm ⇒ báo nâng lõi, không tự ghi bảng.
-const OWNER_USAGE = 'bizcity owner create --tenant <code> --email <email> --name "<full name>" [--by <who>]';
+// [2026-12-27 03:56 PM Johnny Chu - Chu Hoàng Anh] L-257 — dev dựng nhanh: mọi cờ tuỳ chọn (lõi tự chọn đơn vị duy nhất + email owner@<mã>.local),
+//   --password / BIZCITY_OWNER_PASSWORD đặt mật khẩu biết trước, --if-missing cho script setup chạy lại, --out ghi tệp đăng nhập (600) để chuyển cho dev.
+const OWNER_USAGE = 'bizcity owner create [--tenant <code>] [--email <email>] [--name "<full name>"] [--password <p>] [--if-missing] [--out <file>] [--by <who>]';
 async function ownerCreateCmd(pos, flags, env, cwd) {
   if (pos.length) throw usage('owner create takes no arguments', OWNER_USAGE);
-  const missing = ['tenant', 'email', 'name'].filter((k) => typeof flags[k] !== 'string' || !flags[k].trim());
-  if (missing.length) throw usage(`owner create needs ${missing.map((k) => `--${k}`).join(', ')}`, OWNER_USAGE);
+  const empty = ['tenant', 'email', 'name', 'password', 'out'].filter((k) => flags[k] !== undefined && (typeof flags[k] !== 'string' || !flags[k].trim()));
+  if (empty.length) throw usage(`${empty.map((k) => `--${k}`).join(', ')} needs a value`, OWNER_USAGE);
   const dir = appDir(flags, cwd);
   if (!env.DATABASE_URL?.trim()) throw new CliError('UAR_CONFIG_MISSING', 'required environment variables are not set', { details: ['DATABASE_URL'], remedy: 'Set DATABASE_URL to the database of this app (migration role). The runner never falls back to a default database.' });
   const S = await serverOf(dir);
   if (typeof S.createFirstOwner !== 'function') throw new CliError('CLI_CORE_TOO_OLD', 'the core installed for this app has no createFirstOwner', { remedy: 'upgrade @bizcity/server to the release that has `bizcity owner create`' });
-  return S.createFirstOwner({ tenantCode: flags.tenant.trim(), email: flags.email, fullName: flags.name, by: byOf(flags, env) });
+  const password = flags.password ?? (env.BIZCITY_OWNER_PASSWORD || undefined);
+  const r = await S.createFirstOwner({ tenantCode: flags.tenant?.trim(), email: flags.email, fullName: flags.name, password, ifMissing: flags['if-missing'] === true, by: byOf(flags, env) });
+  if (!flags.out || r.skipped) return r;
+  const file = path.resolve(cwd, flags.out);
+  const pw = r.password ?? r.temporaryPassword;
+  writeFileSync(file, [`# sign-in created by bizcity owner create — keep out of git`, `tenant=${r.tenantCode}`, `email=${r.email}`, `password=${pw}`, `must_change_password=${r.mustChangePassword !== false}`, ''].join('\n'), { encoding: 'utf8', mode: 0o600 });
+  return { ...r, savedTo: file };
 }
 
 const LOCAL_HANDLERS = {

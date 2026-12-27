@@ -4,6 +4,8 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -26,16 +28,18 @@ const noDbEnv = () => { const e = { ...process.env }; for (const k of ['DATABASE
 test('trợ giúp có owner create', () => {
   const r = spawnSync(process.execPath, [BIN, 'help'], { cwd: APP, env: noDbEnv(), encoding: 'utf8' });
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /owner create --tenant <code> --email <e> --name/);
+  assert.match(r.stdout, /owner create \[--tenant <code>\] \[--email <e>\]/);
+  assert.match(r.stdout, /BIZCITY_OWNER_PASSWORD/);
 });
 
+// [2026-12-27 03:58 PM Johnny Chu - Chu Hoàng Anh] L-257 — cờ nay tuỳ chọn: chỉ cờ RỖNG / thừa đối số là dùng sai (thoát 2, không chạm CSDL)
 test('dùng sai ⇒ thoát 2 trước khi chạm CSDL; thiếu DATABASE_URL ⇒ UAR_CONFIG_MISSING', () => {
-  const miss = cli(['owner', 'create', '--tenant', 'x'], noDbEnv());
-  assert.equal(miss.status, 2, miss.out + miss.err);
-  assert.match(miss.res.error.message, /--email, --name/);
-  const extra = cli(['owner', 'create', 'thua', '--tenant', 'x', '--email', 'a@b.vn', '--name', 'A'], noDbEnv());
+  const empty = cli(['owner', 'create', '--tenant=', '--email', 'a@b.vn'], noDbEnv());
+  assert.equal(empty.status, 2, empty.out + empty.err);
+  assert.match(empty.res.error.message, /--tenant needs a value/);
+  const extra = cli(['owner', 'create', 'thua'], noDbEnv());
   assert.equal(extra.status, 2);
-  const nodb = cli(['owner', 'create', '--tenant', 'x', '--email', 'a@b.vn', '--name', 'A'], noDbEnv());
+  const nodb = cli(['owner', 'create'], noDbEnv());
   assert.equal(nodb.res.error.code, 'UAR_CONFIG_MISSING');
 });
 
@@ -66,4 +70,31 @@ test('owner create: in mật khẩu tạm một lần, đăng nhập được, b
   assert.equal((await q('SELECT count(*)::int AS n FROM users')).at(0).n, 1);
   const again = cli(['owner', 'create', '--tenant', 'cua-hang', '--email', 'chu3@cua-hang.vn', '--name', 'Chủ ba']);
   assert.equal(again.res.error.details.reason, 'FIRST_OWNER_EXISTS');
+});
+
+// [2026-12-27 03:58 PM Johnny Chu - Chu Hoàng Anh] L-257 — dev dựng nhanh, CLI thật: --if-missing chạy lại không lỗi; nhiều đơn vị ⇒ phải chọn;
+//   BIZCITY_OWNER_PASSWORD đặt mật khẩu biết trước (không bắt đổi) + --out ghi tệp đăng nhập; không --email ⇒ owner@<mã>.local.
+test('dev: --if-missing bỏ qua; mật khẩu từ biến môi trường + --out; email mặc định', { skip }, async () => {
+  const skipRun = cli(['owner', 'create', '--if-missing']);
+  assert.equal(skipRun.status, 0, skipRun.out + skipRun.err);
+  assert.equal(skipRun.res.data.skipped, true);
+
+  await q("INSERT INTO tenants (code, name) VALUES ('cua-hang-2', 'Cửa hàng hai')");
+  const pick = cli(['owner', 'create']);
+  assert.equal(pick.res.error.details.field, 'tenantCode');
+
+  const out = path.join(os.tmpdir(), `bizcity-owner-${process.pid}.txt`);
+  try {
+    const r = cli(['owner', 'create', '--tenant', 'cua-hang-2', '--out', out], { ...env, BIZCITY_OWNER_PASSWORD: 'Dev-cua-hang-hai-7' });
+    assert.equal(r.status, 0, r.out + r.err);
+    assert.equal(r.res.data.email, 'owner@cua-hang-2.local');
+    assert.equal(r.res.data.mustChangePassword, false);
+    const saved = readFileSync(out, 'utf8');
+    assert.match(saved, /^email=owner@cua-hang-2\.local$/m);
+    assert.match(saved, /^password=Dev-cua-hang-hai-7$/m);
+    const [u] = await q("SELECT password_hash, must_change_password FROM users WHERE email = 'owner@cua-hang-2.local'");
+    assert.equal(u.must_change_password, false);
+    const { verifyPassword } = await import('../../platform/dist/core/security/password.js');
+    assert.equal(await verifyPassword('Dev-cua-hang-hai-7', u.password_hash), true);
+  } finally { rmSync(out, { force: true }); }
 });

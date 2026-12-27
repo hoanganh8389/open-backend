@@ -81,3 +81,36 @@ test('lần hai ⇒ CONFLICT FIRST_OWNER_EXISTS (thêm người sau bằng core.
   const b = await errOf(F.createFirstOwner(db, { tenantCode: 'dv-b', email: 'moi@b.vn', fullName: 'Chủ mới B', by: 'cli:test' }));
   assert.equal(b.reason, 'FIRST_OWNER_EXISTS');
 });
+
+// [2026-12-27 03:57 PM Johnny Chu - Chu Hoàng Anh] L-257 — dev dựng nhanh: không --tenant khi có nhiều đơn vị ⇒ VALIDATION liệt kê mã;
+//   mật khẩu tự chọn yếu ⇒ AUTH_PASSWORD_WEAK; mật khẩu tự chọn đạt ⇒ không bắt đổi, email mặc định owner@<mã>.local; ifMissing ⇒ skipped, không ghi.
+test('nhiều đơn vị, không chọn ⇒ VALIDATION (field tenantCode) kèm danh sách mã', { skip }, async () => {
+  const e = await (async () => { try { await F.createFirstOwner(db, { by: 'cli:test' }); } catch (x) { return x; } assert.fail('phải bị từ chối'); })();
+  assert.equal(e.code, 'VALIDATION_ERROR');
+  assert.equal(e.details.field, 'tenantCode');
+  assert.match(e.details.remedy, /dv-a/);
+});
+
+test('mật khẩu tự chọn: yếu ⇒ AUTH_PASSWORD_WEAK; đạt ⇒ đăng nhập được, không bắt đổi, email mặc định', { skip }, async () => {
+  const tC = await themDonVi(url, 'dv-c');
+  const weak = await errOf(F.createFirstOwner(db, { tenantCode: 'dv-c', password: '123', by: 'cli:test' }));
+  assert.deepEqual([weak.code, weak.reason], ['VALIDATION_ERROR', 'AUTH_PASSWORD_WEAK']);
+  const r = await F.createFirstOwner(db, { tenantCode: 'dv-c', password: 'Dev-chu-cua-hang-9', by: 'cli:test' });
+  assert.equal(r.email, 'owner@dv-c.local');
+  assert.equal(r.password, 'Dev-chu-cua-hang-9');
+  assert.equal(r.mustChangePassword, false);
+  assert.equal(r.skipped, false);
+  const u = (await q('SELECT tenant_id, full_name, must_change_password, password_hash FROM users WHERE id = $1', [r.userId])).rows[0];
+  assert.equal(String(u.tenant_id), String(tC));
+  assert.equal(u.full_name, 'Owner');
+  assert.equal(u.must_change_password, false);
+  assert.equal(await verifyPassword('Dev-chu-cua-hang-9', u.password_hash), true);
+});
+
+test('ifMissing: đơn vị đã có chủ ⇒ skipped, không ghi, không lỗi', { skip }, async () => {
+  const n = (await q('SELECT count(*)::int AS n FROM users')).rows[0].n;
+  const r = await F.createFirstOwner(db, { tenantCode: 'dv-b', ifMissing: true, by: 'cli:test' });
+  assert.equal(r.skipped, true);
+  assert.equal(r.password, '');
+  assert.equal((await q('SELECT count(*)::int AS n FROM users')).rows[0].n, n);
+});
