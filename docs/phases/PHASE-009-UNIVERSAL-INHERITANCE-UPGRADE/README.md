@@ -9,7 +9,7 @@
 | Document | Implementation specification and acceptance plan |
 | Prepared | 2026-12-15 (Vietnam time) |
 | Status | APPROVED for implementation by the project owner on 2026-12-15 ("triển khai PHASE-009 theo tài liệu … bắt đầu từ UIU-00"); Q009-1…8 taken as recommended — see [05-DECISIONS](05-DECISIONS.md). Progress: [CHECKLIST](CHECKLIST.md). |
-| Files | [00-AUDIT](00-AUDIT.md) refreshed baseline (UIU-00) · [05-DECISIONS](05-DECISIONS.md) Q009 · [CHECKLIST](CHECKLIST.md) · [ADR-0019](../../adr/ADR-0019-universal-inheritance-upgrade.md) |
+| Files | [00-AUDIT](00-AUDIT.md) refreshed baseline (UIU-00) · [61-PORTABLE-WORK-AUDIT](61-PORTABLE-WORK-AUDIT.md) Portable Work audit, G10/G11 fixes, Q-PW-1…3 <!-- [2026-12-27 10:06 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 PW-0 --> · [05-DECISIONS](05-DECISIONS.md) Q009 · [CHECKLIST](CHECKLIST.md) · [ADR-0019](../../adr/ADR-0019-universal-inheritance-upgrade.md) |
 | Accountable lane | R (release, CLI and compatibility); app owners approve their own consumer changes |
 | Predecessors | PHASE-005 / S005-UC-1, S005-UC-2; PHASE-008 / SUC; Platform BAS and MAT-14/16 |
 | Pilot consumers | `open-ketoan`, `open-cake`, `open-kiot`; a new app from the existing Starter/kit |
