@@ -44,6 +44,29 @@ export function ledgerOperation(coreDir, op) {
 
 const vOf = (s) => s.replace(/[^0-9.]/g, '').split('.').map(Number);
 
+// [2026-12-27 09:51 AM Johnny Chu - Chu Hoàng Anh] LANES 956 FND-03 — app ghi bản lõi thật trong README; doctor đối chiếu với lõi đang cài.
+/** Khối trong README của app ghi bản lõi đang dùng: `<!-- bizcity:core-version -->0.9.15<!-- /bizcity:core-version -->`. */
+export const CORE_VERSION_RE = /<!--\s*bizcity:core-version\s*-->\s*v?([^<\s]*)\s*<!--\s*\/bizcity:core-version\s*-->/g;
+
+/**
+ * FND-03: README.md của app phải ghi đúng bản lõi đang cài. Không có README ⇒ skip; có README mà không có khối ⇒ warn;
+ * khối ghi bản khác bản đang cài (hoặc nhiều khối ghi khác nhau) ⇒ fail. Chỉ đọc, không sửa README.
+ * @param {string} appDir thư mục app
+ * @param {string | undefined} installed bản `@bizcity/server` đang cài cho app
+ * @returns {{ status: 'pass' | 'warn' | 'fail' | 'skip', message: string, remedy?: string }}
+ */
+export function coreReadme(appDir, installed) {
+  if (!installed) return { status: 'skip', message: 'needs the core' };
+  const file = path.join(appDir, 'README.md');
+  if (!existsSync(file)) return { status: 'skip', message: 'the app has no README.md' };
+  const seen = [...readFileSync(file, 'utf8').matchAll(CORE_VERSION_RE)].map((m) => m[1]);
+  const block = `<!-- bizcity:core-version -->${installed}<!-- /bizcity:core-version -->`;
+  if (!seen.length) return { status: 'warn', message: `README.md does not say which core version the app uses (installed: ${installed})`, remedy: `add ${block} to README.md` };
+  const wrong = [...new Set(seen.filter((v) => v !== installed))];
+  if (wrong.length) return { status: 'fail', message: `README.md says core ${wrong.join(', ')}, installed core is ${installed}`, remedy: `update the block to ${block}, or install the core version the README names` };
+  return { status: 'pass', message: `README.md says core ${installed}` };
+}
+
 /** Danh sách check của lõi, theo thứ tự (check sau đọc kết quả check trước qua ctx). */
 export const CHECKS = [
   { id: 'node', title: 'Node.js version', run: (ctx) => {
@@ -56,6 +79,8 @@ export const CHECKS = [
     if (!ctx.corePkg) return { status: 'fail', message: `@bizcity/server is not installed for ${ctx.app}`, remedy: 'pnpm install in the app folder' };
     return { status: 'pass', message: `@bizcity/server ${ctx.corePkg.version}` };
   } },
+  // [2026-12-27 09:51 AM Johnny Chu - Chu Hoàng Anh] LANES 956 FND-03 — README của app ghi đúng bản lõi đang cài (khối bizcity:core-version)
+  { id: 'core-readme', title: 'README shows the core version in use', run: (ctx) => coreReadme(ctx.app, ctx.corePkg?.version) },
   { id: 'env', title: 'DATABASE_URL', run: (ctx) => {
     const url = ctx.env.DATABASE_URL?.trim();
     if (!url) return { status: 'fail', message: 'DATABASE_URL is not set', remedy: 'set DATABASE_URL to the database of this app — the runner never falls back to a default database' };
