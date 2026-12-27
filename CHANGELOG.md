@@ -2,9 +2,6 @@
 
 ## [Chưa phát hành]
 
-<!-- [2026-12-27 01:07 PM Johnny Chu - Chu Hoàng Anh] L-255 -->
-- **A module made with `@bizcity/module-sdk` type-checks again as a `ServerModule` (L-255).** Since LANES 142, `ModuleDef.migrations` may list several folders, but `ServerModule.migrations` in `@bizcity/server` still took one, so `createServer({ modules: [m] })` and `installModules([m])` failed to compile in an app (open-cake). One type `ModuleMigrations` (`@bizcity/platform/core/module-plan`) is now used by `LifecycleModule`, `ModuleExtension` and `ServerModule`. Upgrade: nothing to do.
-
 <!-- [2026-12-27 12:52 PM Johnny Chu - Chu Hoàng Anh] L-254 R-TEST-RERUN -->
 - **Test databases turn parallel query off (L-254).** `freshDb`, the test runner (`createBatchDb`) and the core test helper set `max_parallel_workers_per_gather = 0` on every database they create. PostgreSQL in Docker has 64 MB of `/dev/shm`; parallel query filled it, a server process crashed and the server dropped every connection in the middle of a run. New rule R-TEST-RERUN (`AGENTS.md`, Adaptive Test Runner guide): when a full run fails a few files, rerun only those files on the same commit and read the test server log before guessing. Upgrade: nothing to do.
 
@@ -13,6 +10,22 @@
 
 <!-- [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-252 -->
 - **`core.task.create` works on an entity stored in a module schema (L-252).** The task's target was looked up by the bare table name with the API role, so for an entity declared with `storage.module` (table in `mod_<key>`) assigning a task failed with `relation does not exist`; notes on the same entity already worked. The lookup now goes through `onTable` + `tableOf`, like the entity's own note and list actions. Found by open-ketoan BL-05 (exception files in module `tra-cuu`).
+
+## [0.9.16] — 2026-12-27
+
+<!-- [2026-12-27 01:07 PM Johnny Chu - Chu Hoàng Anh] L-255 -->
+- **A module made with `@bizcity/module-sdk` type-checks again as a `ServerModule` (L-255).** Since LANES 142, `ModuleDef.migrations` may list several folders, but `ServerModule.migrations` in `@bizcity/server` still took one, so `createServer({ modules: [m] })` and `installModules([m])` failed to compile in an app (open-cake). One type `ModuleMigrations` (`@bizcity/platform/core/module-plan`) is now used by `LifecycleModule`, `ModuleExtension` and `ServerModule`. Upgrade: nothing to do.
+
+<!-- [2026-12-27 10:43 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 -->
+Over 0.9.15. One new core migration: `0036_platform_han_ho_phien.sql` (SSO-HAN, adds `user_sessions.family_expires_at`). Closes the lane R rows of LANES §6: the open-ketoan investigation desk leaves `@bizcity/contracts` (LANES 953), `devtools:write` guards the one write action of the inspector (LANES 970), site ids use the shared ULID (LANES 132/134), a module may list several migration folders (LANES 142), `bizcity doctor` checks the core version named in the app README (FND-03), and `api-surface --write` refuses a stale build (L-251). Also: the sync inbox matches handlers by event version (BC-02), SSO session limits, `bizcity-evidence run --attach`, and new tools `kiem-dau`, `va-tep`, `test:cache-off`.
+
+**Upgrade open-ketoan (from 0.9.15):**
+<!-- [2026-12-27 01:58 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 — sửa: có migration lõi mới 0036 (cổng migration app bắt) -->
+- Declare `0036_platform_han_ho_phien.sql` as `chạy` in `CORE_COVERED_BY_KETOAN` (`packages/ketoan-legacy/src/migrate-hooks.ts`), like 0026: `user_sessions` is created by 0021 in the group applied after the app migrations, so 0036 must run there too. Otherwise the upgrade stops with `relation "user_sessions" does not exist` (found by the app migration gate on the 0.9.16 candidate). Any app that applies 0021 late (`runLast`) needs the same.
+- Copy `packages/contracts/src/ban-dieu-tra.ts` from core commit `a932c1ed` unchanged to `packages/accounting-contracts/src/ban-dieu-tra.ts` and add `export * from './ban-dieu-tra.js';` to its `index.ts`, in the same change as the pin. No import line in the app changes.
+- Add `<!-- bizcity:core-version -->0.9.16<!-- /bizcity:core-version -->` to `README.md` so `bizcity doctor` has no warning.
+- No change needed for `devtools:write` (open-ketoan does not mount `core.inspect.sample`), for `registerInboxHandler` versions (open-ketoan registers no inbox handler) or for site ids (open-ketoan lets the core issue them).
+- No codemod; no import path changes.
 
 <!-- [2026-12-27 10:02 AM Johnny Chu - Chu Hoàng Anh] LANES 956 -->
 - **`bizcity doctor` checks that the app README names the core version in use (FND-03).** New check `core-readme`, right after `core`: the README holds `<!-- bizcity:core-version -->0.9.15<!-- /bizcity:core-version -->`; a different version than the installed `@bizcity/server` fails, a README without the block warns and prints the block to add, an app without `README.md` is skipped. The check only reads. **Upgrade note:** an app whose README has no block now gets one warning from `bizcity doctor`; add the block to clear it.
