@@ -1,0 +1,503 @@
+{
+  "rubric": "lean-0.1-draft",
+  "profile": "LEAN_SELFHOSTED",
+  "commit": "be3e1fc0997041e5576f332a1ccc86a97cde5839",
+  "measuredAt": "2026-12-27T16:24:55.696Z",
+  "score": 25.4,
+  "estimate": 44.7,
+  "stage": "M0",
+  "m1Missing": [
+    "OB01",
+    "OB02",
+    "OB03",
+    "OB04",
+    "OB05",
+    "OB06",
+    "OB07",
+    "OB08",
+    "OB09",
+    "OB10",
+    "OB11",
+    "OB12",
+    "OB13",
+    "OB14",
+    "OB15",
+    "OB16"
+  ],
+  "checksPass": 44,
+  "checksTotal": 44,
+  "pillars": [
+    {
+      "id": "OB01",
+      "name": "Project / instance",
+      "weight": 8,
+      "lane": "OB-L1",
+      "owner": null,
+      "level": 1,
+      "points": 1.6,
+      "why": "Lean requirement missing: OB01-R2",
+      "estimatePct": 65,
+      "checks": [
+        {
+          "file": "packages/server/test/at16-isolation.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/platform/test/site-id-ulid.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        }
+      ]
+    },
+    {
+      "id": "OB02",
+      "name": "Auth / session / credentials",
+      "weight": 9,
+      "lane": "OB-L1",
+      "owner": null,
+      "level": 2,
+      "points": 3.6,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "estimatePct": 65,
+      "checks": [
+        {
+          "file": "packages/platform/test/auth-actions.test.mjs",
+          "status": "PASS",
+          "reason": "17 ca: 17 qua · 0 trượt · 0 bỏ qua",
+          "tests": 17
+        },
+        {
+          "file": "packages/platform/test/auth-token-actions.test.mjs",
+          "status": "PASS",
+          "reason": "18 ca: 18 qua · 0 trượt · 0 bỏ qua",
+          "tests": 18
+        },
+        {
+          "file": "packages/platform/test/session-tokens.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/platform/test/stab-si03-revocation.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/platform/test/api-key-resolver.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
+        }
+      ]
+    },
+    {
+      "id": "OB03",
+      "name": "Authorization / RLS / policy",
+      "weight": 10,
+      "lane": "OB-L1",
+      "owner": null,
+      "level": 1,
+      "points": 2,
+      "why": "Lean requirement missing: OB03-R2, OB03-R3",
+      "estimatePct": 55,
+      "checks": [
+        {
+          "file": "packages/platform/test/stab-si01-tenant-isolation.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/platform/test/stab-si02-authorization.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/platform/test/lint004-tenant-deny.test.mjs",
+          "status": "PASS",
+          "reason": "1 ca: 1 qua · 0 trượt · 0 bỏ qua",
+          "tests": 1
+        },
+        {
+          "file": "packages/platform/test/action-negative.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
+        }
+      ]
+    },
+    {
+      "id": "OB04",
+      "name": "Data API over app-owned tables",
+      "weight": 8,
+      "lane": "OB-L1",
+      "owner": null,
+      "level": 1,
+      "points": 1.6,
+      "why": "Lean requirement missing: OB04-R2",
+      "estimatePct": 45,
+      "checks": [
+        {
+          "file": "packages/platform/test/list-action.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
+        },
+        {
+          "file": "packages/platform/test/search.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/platform/test/stab-ps02-query-budget.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        }
+      ]
+    },
+    {
+      "id": "OB05",
+      "name": "Schema / migrations",
+      "weight": 7,
+      "lane": "OB-L1",
+      "owner": null,
+      "level": 1,
+      "points": 1.4,
+      "why": "Lean requirement missing: OB05-R2",
+      "estimatePct": 40,
+      "checks": [
+        {
+          "file": "packages/platform/test/migrate.test.mjs",
+          "status": "PASS",
+          "reason": "12 ca: 12 qua · 0 trượt · 0 bỏ qua",
+          "tests": 12
+        },
+        {
+          "file": "packages/platform/test/schema-snapshot.test.mjs",
+          "status": "PASS",
+          "reason": "1 ca: 1 qua · 0 trượt · 0 bỏ qua",
+          "tests": 1
+        },
+        {
+          "file": "packages/platform/test/stab-sm01-migration-integrity.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/cli/test/migration-meta.test.mjs",
+          "status": "PASS",
+          "reason": "15 ca: 15 qua · 0 trượt · 0 bỏ qua",
+          "tests": 15
+        }
+      ]
+    },
+    {
+      "id": "OB06",
+      "name": "REST / OpenAPI",
+      "weight": 8,
+      "lane": "OB-L1",
+      "owner": null,
+      "level": 1,
+      "points": 1.6,
+      "why": "Lean requirement missing: OB06-R2",
+      "estimatePct": 60,
+      "checks": [
+        {
+          "file": "packages/platform/test/actions-runtime.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        },
+        {
+          "file": "packages/platform/test/stab-di02-idempotency.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/platform/test/stab-bc01-public-surface.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        }
+      ]
+    },
+    {
+      "id": "OB07",
+      "name": "Client SDK (JS/TS)",
+      "weight": 6,
+      "lane": "OB-L2",
+      "owner": null,
+      "level": 1,
+      "points": 1.2,
+      "why": "Lean requirement missing: OB07-R1",
+      "estimatePct": 15,
+      "checks": [
+        {
+          "file": "packages/web-shell/test/action-client.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        }
+      ]
+    },
+    {
+      "id": "OB08",
+      "name": "Admin console",
+      "weight": 6,
+      "lane": "OB-L2",
+      "owner": null,
+      "level": 1,
+      "points": 1.2,
+      "why": "Lean requirement missing: OB08-R2, OB08-R3",
+      "estimatePct": 25,
+      "checks": [
+        {
+          "file": "packages/web-shell/test/dang-nhap.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
+        },
+        {
+          "file": "packages/web-shell/test/nguoi-dung.test.mjs",
+          "status": "PASS",
+          "reason": "9 ca: 9 qua · 0 trượt · 0 bỏ qua",
+          "tests": 9
+        },
+        {
+          "file": "packages/web-shell/test/vai-quyen.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
+        },
+        {
+          "file": "packages/web-shell/test/cai-dat.test.mjs",
+          "status": "PASS",
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
+        }
+      ]
+    },
+    {
+      "id": "OB09",
+      "name": "CLI / install / quickstart",
+      "weight": 6,
+      "lane": "OB-L2",
+      "owner": null,
+      "level": 1,
+      "points": 1.2,
+      "why": "Lean requirement missing: OB09-R2",
+      "estimatePct": 35,
+      "checks": [
+        {
+          "file": "packages/cli/test/template.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/cli/test/doctor.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/cli/test/module-new.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        }
+      ]
+    },
+    {
+      "id": "OB10",
+      "name": "Realtime (SSE)",
+      "weight": 5,
+      "lane": "OB-L3",
+      "owner": null,
+      "level": 1,
+      "points": 1,
+      "why": "Lean requirement missing: OB10-R2",
+      "estimatePct": 10,
+      "checks": [
+        {
+          "file": "packages/platform/test/event-engine-spec.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        },
+        {
+          "file": "packages/platform/test/app-webhook.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
+        },
+        {
+          "file": "packages/server/test/at25-outbox.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        }
+      ]
+    },
+    {
+      "id": "OB11",
+      "name": "Files",
+      "weight": 5,
+      "lane": "OB-L3",
+      "owner": null,
+      "level": 1,
+      "points": 1,
+      "why": "Lean requirement missing: OB11-R2",
+      "estimatePct": 35,
+      "checks": [
+        {
+          "file": "packages/platform/test/file-links.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        },
+        {
+          "file": "packages/platform/test/import-nen.test.mjs",
+          "status": "PASS",
+          "reason": "10 ca: 10 qua · 0 trượt · 0 bỏ qua",
+          "tests": 10
+        }
+      ]
+    },
+    {
+      "id": "OB12",
+      "name": "Jobs / schedules",
+      "weight": 5,
+      "lane": "OB-L3",
+      "owner": null,
+      "level": 2,
+      "points": 2,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "estimatePct": 65,
+      "checks": [
+        {
+          "file": "packages/platform/test/jobs.test.mjs",
+          "status": "PASS",
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
+        },
+        {
+          "file": "packages/platform/test/jobs-run-at.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        }
+      ]
+    },
+    {
+      "id": "OB13",
+      "name": "Notifications",
+      "weight": 3,
+      "lane": "OB-L3",
+      "owner": null,
+      "level": 2,
+      "points": 1.2,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "estimatePct": 40,
+      "checks": [
+        {
+          "file": "packages/platform/test/notify-rules.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        }
+      ]
+    },
+    {
+      "id": "OB14",
+      "name": "MCP / agent tools",
+      "weight": 4,
+      "lane": "OB-L2",
+      "owner": null,
+      "level": 2,
+      "points": 1.6,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "estimatePct": 55,
+      "checks": [
+        {
+          "file": "packages/platform/test/s046-luot-b-mcp.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        }
+      ]
+    },
+    {
+      "id": "OB15",
+      "name": "Operations / trust",
+      "weight": 6,
+      "lane": "OB-L4",
+      "owner": null,
+      "level": 2,
+      "points": 2.4,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "estimatePct": 45,
+      "checks": [
+        {
+          "file": "packages/platform/test/at20-drill-restore.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
+        },
+        {
+          "file": "packages/cli/test/backup-cli.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/cli/test/upgrade.test.mjs",
+          "status": "PASS",
+          "reason": "20 ca: 20 qua · 0 trượt · 0 bỏ qua",
+          "tests": 20
+        },
+        {
+          "file": "packages/server/test/at33-tarball-app-upgrade.test.mjs",
+          "status": "PASS",
+          "reason": "1 ca: 1 qua · 0 trượt · 0 bỏ qua",
+          "tests": 1
+        }
+      ]
+    },
+    {
+      "id": "OB16",
+      "name": "Silk experience",
+      "weight": 4,
+      "lane": "OB-L4",
+      "owner": null,
+      "level": 1,
+      "points": 0.8,
+      "why": "Lean requirement missing: OB16-R2",
+      "estimatePct": 20,
+      "checks": [
+        {
+          "file": "packages/cli/test/uiu10-silk-maturity.test.mjs",
+          "status": "PASS",
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
+        },
+        {
+          "file": "packages/cli/test/silk-intake.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
+        }
+      ]
+    }
+  ]
+}

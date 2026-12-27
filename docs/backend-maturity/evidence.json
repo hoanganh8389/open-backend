@@ -1,0 +1,1329 @@
+{
+  "rubric": "lean-0.1-draft",
+  "commit": "be3e1fc0997041e5576f332a1ccc86a97cde5839",
+  "node": "v24.15.0",
+  "db": true,
+  "at": "2026-12-27T16:24:55.696Z",
+  "files": {
+    "packages/server/test/at16-isolation.test.mjs": {
+      "sha": "ef1bca6000b4d43b8512f0bbb28dff10d7783a923231f4e31fca968f70d3c68c",
+      "exit": 0,
+      "ms": 79888,
+      "tests": [
+        {
+          "name": "AT-16 ca 1: hai đơn vị song song (400 yêu cầu, 40 cùng lúc, pool 10) ⇒ mỗi phản hồi chỉ thấy / ghi được đơn vị mình",
+          "status": "pass"
+        },
+        {
+          "name": "AT-16 ca 2: hai site (SITE_MODE=multi, hai database, CÙNG mã đơn vị) song song ⇒ mỗi phản hồi chỉ thấy database của tên miền mình",
+          "status": "pass"
+        },
+        {
+          "name": "AT-16 ca 3: việc nền — sự kiện của hai đơn vị xen kẽ, subscriber đọc KHÔNG lọc ⇒ mỗi lần giao chỉ thấy đơn vị của sự kiện",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/site-id-ulid.test.mjs": {
+      "sha": "286049dded276478f2300b31bb346c59247744d47402426a59071744955388e0",
+      "exit": 0,
+      "ms": 1131,
+      "tests": [
+        {
+          "name": "newSiteId: khuôn ULID_RE, thời điểm giải ngược đúng, không trùng",
+          "status": "pass"
+        },
+        {
+          "name": "newSiteId: phần ngẫu nhiên dùng đủ 32 ký tự Crockford",
+          "status": "pass"
+        },
+        {
+          "name": "createSite: mã cấp trước sai khuôn ULID (ký tự đầu ngoài 0–7, sai độ dài) ⇒ SITE_PROVISION_FAILED, không chạm CSDL",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/auth-actions.test.mjs": {
+      "sha": "cd01430fff3d16df0f5381d4c7c0075b5d8eb1574245107a9eca8dc5a9f5acc9",
+      "exit": 0,
+      "ms": 19236,
+      "tests": [
+        {
+          "name": "bộ action: 5 id phiên + 6 id mã một lần, không mở cho trợ lý, gắn HTTP được (input.omit — L-138)",
+          "status": "pass"
+        },
+        {
+          "name": "đăng nhập đúng: LoginResult, vé 30 phút có ssn, vé làm mới ở cookie HttpOnly (không ở thân), phiên chỉ lưu băm",
+          "status": "pass"
+        },
+        {
+          "name": "đơn vị (Q-U-2): bản cài 2 đơn vị mà không gửi mã ⇒ cùng câu sai; mã đơn vị B ⇒ đúng người của B (cùng email)",
+          "status": "pass"
+        },
+        {
+          "name": "L-222: so thời gian đăng nhập bỏ qua MỘT cặp lệch do máy, vẫn bắt chênh đều",
+          "status": "pass"
+        },
+        {
+          "name": "không lộ tài khoản: sai mật khẩu, email không có, chưa đặt mật khẩu ⇒ cùng mã + câu + hình; email lạ vẫn chạy scrypt",
+          "status": "pass"
+        },
+        {
+          "name": "tạm khoá: lần sai thứ 5 ⇒ 429 + Retry-After 900; đúng mật khẩu lúc khoá vẫn khoá, không đếm thêm; lần 10 ⇒ 1 800; hết khoá + đúng ⇒ về 0",
+          "status": "pass"
+        },
+        {
+          "name": "email không có cũng bị đếm và tạm khoá như email có; bộ đếm chỉ lưu băm",
+          "status": "pass"
+        },
+        {
+          "name": "bộ hãm IP: vượt 50 lần / 15 phút ⇒ 429 AUTH_THROTTLED + Retry-After (kể cả đúng mật khẩu)",
+          "status": "pass"
+        },
+        {
+          "name": "tài khoản đã khoá: đúng mật khẩu ⇒ AUTH_ACCOUNT_DISABLED; sai ⇒ AUTH_INVALID_CREDENTIALS (không lộ đã khoá)",
+          "status": "pass"
+        },
+        {
+          "name": "phải đổi mật khẩu: chỉ me / change-password / logout; mật khẩu yếu ⇒ AUTH_PASSWORD_WEAK; đổi xong làm việc được",
+          "status": "pass"
+        },
+        {
+          "name": "làm mới vé: xoay qua cookie; vé truy cập của dòng cũ hết dùng; dùng lại vé đã xoay ⇒ thu hồi CẢ HỌ + bằng chứng",
+          "status": "pass"
+        },
+        {
+          "name": "vé làm mới ở thân JSON (app di động, hoặc gọi không qua HTTP); vé sai hình ⇒ AUTH_SESSION_REVOKED",
+          "status": "pass"
+        },
+        {
+          "name": "đăng xuất: máy này chỉ thu hồi phiên đó; mọi máy ⇒ thu hồi hết + session_version++",
+          "status": "pass"
+        },
+        {
+          "name": "đổi mật khẩu: sai mật khẩu cũ ⇒ AUTH_INVALID_CREDENTIALS; đúng ⇒ thu hồi máy khác, giữ máy này bằng vé mới",
+          "status": "pass"
+        },
+        {
+          "name": "thời kỳ chuyển: vé cũ không ssn (đường riêng của app) vẫn dùng được; vé có ssn lạ / bịa ⇒ 401",
+          "status": "pass"
+        },
+        {
+          "name": "bí mật không vào action_requests / audit_logs (mật khẩu, vé làm mới, vé truy cập)",
+          "status": "pass"
+        },
+        {
+          "name": "dọn định kỳ: phiên / mã quá 30 ngày, bộ hãm quá 1 ngày (không còn khoá)",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/auth-token-actions.test.mjs": {
+      "sha": "77cbb9f50d14aa4b4de768702bd58b8653d86e00250646b443fa3b5b5302f704",
+      "exit": 0,
+      "ms": 22815,
+      "tests": [
+        {
+          "name": "bộ action: 6 id mã một lần + core.users.invite, không mở cho trợ lý, input.omit được (L-138); khuôn ra khớp vector chuẩn",
+          "status": "pass"
+        },
+        {
+          "name": "quên mật khẩu: email có / không có / đã khoá / của đơn vị khác ⇒ cùng mã + cùng hình; chỉ email có mới có thư, mã chỉ lưu băm, liên kết đặt mã sau \\#",
+          "status": "pass"
+        },
+        {
+          "name": "L-221: quên mật khẩu trả lời trước mọi việc phụ thuộc tài khoản; thả ra thì vẫn phát đúng một mã, có bằng chứng và thư",
+          "status": "pass"
+        },
+        {
+          "name": "L-220: phép so thời gian bỏ qua MỘT lần chậm do máy, vẫn bắt chênh đều giữa hai phía",
+          "status": "pass"
+        },
+        {
+          "name": "quên mật khẩu — cùng lớp thời gian: email có (phát mã, gửi sau commit) và email không có chênh trung vị < 40 ms",
+          "status": "pass"
+        },
+        {
+          "name": "bộ hãm forgot.email: lần thứ 4 / giờ ⇒ 429 AUTH_THROTTLED + Retry-After, như nhau cho email có và không có",
+          "status": "pass"
+        },
+        {
+          "name": "đặt lại: mật khẩu yếu không tiêu mã; đặt được ⇒ thu hồi mọi phiên + session_version++, không tự đăng nhập; mã dùng lại ⇒ AUTH_TOKEN_INVALID",
+          "status": "pass"
+        },
+        {
+          "name": "phát lại huỷ mã cũ (một mã còn sống mỗi người + loại); hết hạn / sai loại / sai hình ⇒ cùng một câu AUTH_TOKEN_INVALID",
+          "status": "pass"
+        },
+        {
+          "name": "mời ⇒ xem (không tiêu mã) ⇒ nhận (đăng nhập luôn, sửa họ tên, phát core.user.activated); mã mời dùng lại / sai loại ⇒ AUTH_TOKEN_INVALID",
+          "status": "pass"
+        },
+        {
+          "name": "mời: gửi lặp cùng Idempotency-Key ⇒ phát lại, không thêm người / thư; email đã có ⇒ 409 USER_EMAIL_TAKEN + trạng thái; vai lạ ⇒ 400; vai vượt quyền ⇒ 403; thiếu khoá ⇒ 400",
+          "status": "pass"
+        },
+        {
+          "name": "chưa có bộ gửi email: mời ⇒ 400 EMAIL_CHANNEL_MISSING (không tạo người); quên mật khẩu vẫn cùng một câu, không phát mã",
+          "status": "pass"
+        },
+        {
+          "name": "cách ly đơn vị: mời cùng email ở đơn vị B được (email duy nhất trong đơn vị); chủ B không thấy người / mã của A; mã của B chỉ mở người của B",
+          "status": "pass"
+        },
+        {
+          "name": "bộ hãm token.ip: quá 30 lần / IP / 15 phút ⇒ 429 AUTH_THROTTLED ở đặt lại, xem lời mời, nhận lời mời",
+          "status": "pass"
+        },
+        {
+          "name": "tự đăng ký: mặc định tắt ⇒ 404 AUTH_SIGNUP_DISABLED (email có / không, đơn vị lạ — cùng hình)",
+          "status": "pass"
+        },
+        {
+          "name": "tự đăng ký request: tạo người chờ duyệt + báo quản trị; email đã có ⇒ cùng câu, không thêm dòng; đúng mật khẩu ⇒ AUTH_ACCOUNT_DISABLED",
+          "status": "pass"
+        },
+        {
+          "name": "L-223: tự đăng ký trả lời trước khi tra / tạo người; mở khoá thì tạo đúng một người, có bằng chứng; email đã có không sinh gì",
+          "status": "pass"
+        },
+        {
+          "name": "tự đăng ký open: vai rủi ro / quản trị ⇒ coi như tắt; vai an toàn ⇒ thư xác nhận 24 giờ; chưa xác nhận không đăng nhập được; xác nhận ⇒ đăng nhập; tên miền ngoài danh sách ⇒ cùng câu, không tạo",
+          "status": "pass"
+        },
+        {
+          "name": "bí mật không vào audit_logs / action_requests / event_outbox / notifications (mật khẩu, mã một lần); băm đầu vào tính trên bản đã che",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/session-tokens.test.mjs": {
+      "sha": "56182f70456274fccef2347a8fbc64af4602ce4d1b11f4711238166953f78639",
+      "exit": 0,
+      "ms": 876,
+      "tests": [
+        {
+          "name": "vé đúng ⇒ đọc lại đủ trường (sub, tid, role, name, perms, sv); vé không có perms / sv ⇒ không perms, sv 0",
+          "status": "pass"
+        },
+        {
+          "name": "giả mạo: sửa nội dung giữ chữ ký, sửa chữ ký, ký bằng khoá khác, alg none, HS512 ⇒ null",
+          "status": "pass"
+        },
+        {
+          "name": "hết hạn ⇒ null; thiếu sub hoặc tid (hoặc tid không phải chuỗi) ⇒ null",
+          "status": "pass"
+        },
+        {
+          "name": "nhiều site: vé mang site cấp vé; dùng ở site khác ⇒ null; vé không có site ⇒ null ở chế độ multi",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-si03-revocation.test.mjs": {
+      "sha": "de9412a9febc582d4b372b9aaa6c16866f064c625e42707222fed912e0d9c6a3",
+      "exit": 0,
+      "ms": 12454,
+      "tests": [
+        {
+          "name": "STAB SI-03 positive: gán owner rồi thu hồi ⇒ yêu cầu kế tiếp không còn owner",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-03 systematic: 40 bước gán / thu hồi sinh từ seed 20261216, mỗi yêu cầu khớp sự thật CSDL",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-03 negative: đột biến dùng phiên bản phân quyền cũ ⇒ vai đã thu hồi còn dùng, thuộc tính bắt được",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-03 known-limit: đường không phiên bản giữ vai cũ trong hạn 15 giây (hạn chưa duyệt)",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/api-key-resolver.test.mjs": {
+      "sha": "e3b232878be72cd112a32bc973bb935b753688481b70fb91466e3892a3adba43",
+      "exit": 0,
+      "ms": 11428,
+      "tests": [
+        {
+          "name": "registerApiKeyResolver: khuôn tiền tố + không trùng / chồng tiền tố",
+          "status": "pass"
+        },
+        {
+          "name": "khoá okti_ khi app CHƯA đăng ký bộ giải ⇒ 401 (lõi không tự đọc bảng của kế toán); đăng ký ⇒ bộ giải của app quyết định",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-si01-tenant-isolation.test.mjs": {
+      "sha": "4538aaa8e8c61b572413803e4440edb108150d8377707cef1d17c19b8b1ce50f",
+      "exit": 0,
+      "ms": 17447,
+      "tests": [
+        {
+          "name": "STAB SI-01 positive: cùng đơn vị thì đọc / ghi chú / chuyển trạng thái được (đầu dò không chặn nhầm)",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-01 systematic: 48 thao tác chéo đơn vị sinh từ seed 20261216 (3 đơn vị × 4 loại thao tác) ⇒ không thao tác nào vượt đơn vị",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-01 negative: tắt RLS của business_documents (CSDL thử) ⇒ đầu đọc quên lọc lộ dữ liệu, thuộc tính bắt được; bật lại thì sạch",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-01 limit: gọi action NGOÀI yêu cầu (việc nền / CLI) ⇒ runAction tự gắn đơn vị của auth, RLS chặn đầu đọc quên lọc như đường yêu cầu",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-si02-authorization.test.mjs": {
+      "sha": "9e831b921f0cf05aa59b4d68c4023dbdbea73f8cb8ef64941f14149c2fadb8c3",
+      "exit": 0,
+      "ms": 15419,
+      "tests": [
+        {
+          "name": "STAB SI-02 positive: chỉ có quyền đọc ⇒ lập phiếu bị FORBIDDEN, không thêm phiếu",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-02 systematic: 72 ca quyền × thao tác × đường (REST / MCP) sinh từ seed 20261216 khớp bảng chính sách",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SI-02 negative: đột biến khai nhầm quyền lập phiếu ⇒ thuộc tính bắt được",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/lint004-tenant-deny.test.mjs": {
+      "sha": "11389d45763d94bea8ff359aebb0e983991efa4ee1d3340f539a3795982c2970",
+      "exit": 0,
+      "ms": 6715,
+      "tests": [
+        {
+          "name": "LINT-004: sửa / xoá theo khoá của đơn vị khác ⇒ 0 dòng, dữ liệu không đổi",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/action-negative.test.mjs": {
+      "sha": "e7d0615685f8f71b855489350a5e76d4a1475312dc88fe1f8a8258cbe7747a66",
+      "exit": 0,
+      "ms": 8527,
+      "tests": [
+        {
+          "name": "chuyển trạng thái đồng thời: hai lệnh \"gửi\" cùng lúc ⇒ đúng một thắng, một dòng hoạt động",
+          "status": "pass"
+        },
+        {
+          "name": "khoá idempotency theo đơn vị: cùng khoá ở đơn vị khác chạy riêng, không nhận kết quả của đơn vị kia",
+          "status": "pass"
+        },
+        {
+          "name": "khoá idempotency theo người gọi: người khác cùng đơn vị dùng trùng khoá ⇒ không nhận phản hồi của người kia",
+          "status": "pass"
+        },
+        {
+          "name": "thu quyền rồi gửi lại khoá cũ ⇒ FORBIDDEN, không trả lại kết quả đã lưu",
+          "status": "pass"
+        },
+        {
+          "name": "chèn SQL qua danh sách: cột sắp / lọc lạ bị chặn bằng khuôn; giá trị lạ chỉ là dữ liệu; bảng còn nguyên",
+          "status": "pass"
+        },
+        {
+          "name": "vượt đơn vị qua input: tenantId trong thân bị bỏ; thao tác trên chứng từ của đơn vị khác ⇒ NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "gọi qua MCP để lách: cùng quyền, cùng khuôn; quyền rủi ro cao trợ lý không làm thay; bằng chứng ghi là AI thay người",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/list-action.test.mjs": {
+      "sha": "7c50c8e9c6858ec7441c271c29a126f0edb075ef127a00a9ef0f053cb1b442d5",
+      "exit": 0,
+      "ms": 14957,
+      "tests": [
+        {
+          "name": "ListDef JSON: hợp lệ theo schema bizcity_list@1 của bizcity-platform; khai sai bị chặn ngay lúc khai",
+          "status": "pass"
+        },
+        {
+          "name": "xuất csv: BOM, nhãn cột, số thuần, thoát dấu phẩy / nháy kép; theo đúng bộ lọc; chỉ đơn vị của mình",
+          "status": "pass"
+        },
+        {
+          "name": "xuất json / ndjson: header bizcity_list_export@1 có bộ lọc, cột, tổng; ndjson dòng đầu là header",
+          "status": "pass"
+        },
+        {
+          "name": "quyền xuất riêng + bằng chứng: audit ghi list, format, số dòng, băm bộ lọc; AI không xuất được; định dạng lạ bị chặn",
+          "status": "pass"
+        },
+        {
+          "name": "che cột theo quyền xem cột (R-STD-LIST-11): thiếu quyền ⇒ che giá trị, không bỏ cột; báo masked",
+          "status": "pass"
+        },
+        {
+          "name": "quá 10000 dòng ⇒ NOT_READY nêu cách xử lý, không treo kết nối",
+          "status": "pass"
+        },
+        {
+          "name": "xuất csv: chặn chèn công thức ở ô văn bản; số âm vẫn là số",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/search.test.mjs": {
+      "sha": "5c076e8bf3d17d2050cbcabc08a1c2ac4635e42833b6c2dd15a4962a273eb35e",
+      "exit": 0,
+      "ms": 10002,
+      "tests": [
+        {
+          "name": "nguồn: entity có cột search tự là nguồn (dòng chính = name); chứng từ là nguồn; khai sai cột ⇒ lỗi",
+          "status": "pass"
+        },
+        {
+          "name": "tìm: nhóm theo nguồn, đúng quyền đọc, không thấy bản lưu trữ / đơn vị khác, giới hạn mỗi nguồn + cờ còn nữa",
+          "status": "pass"
+        },
+        {
+          "name": "tìm: lọc theo nguồn; % _ là chữ, không phải ký tự đại diện; q quá ngắn ⇒ lỗi; nguồn lạ ⇒ VALIDATION_ERROR; không khớp ⇒ không nhóm nào",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-ps02-query-budget.test.mjs": {
+      "sha": "1bcfb8dc43ad49145036255a768ab5ba2f31c2fec37163628096d6a7f878d12f",
+      "exit": 0,
+      "ms": 14983,
+      "tests": [
+        {
+          "name": "STAB PS-02 positive: đọc hoạt động với 1 và 25 ghi chú ⇒ cùng số câu, không nhóm n1",
+          "status": "pass"
+        },
+        {
+          "name": "STAB PS-02 systematic: ba thao tác × lực lượng sinh từ seed 20261216 (1…60) ⇒ số câu không đổi theo lực lượng, không N+1",
+          "status": "pass"
+        },
+        {
+          "name": "STAB PS-02 negative: đột biến đọc hoạt động kiểu N+1 ⇒ số câu tăng theo N, thuộc tính bắt được",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/migrate.test.mjs": {
+      "sha": "dda5e028fd0ba6e1fc381f35b776ac8050b697f595d6617c0fcc1eff3004c3f9",
+      "exit": 0,
+      "ms": 16638,
+      "tests": [
+        {
+          "name": "gộp nhiều nguồn theo tên, bỏ tệp không phải NNNN_*.sql",
+          "status": "pass"
+        },
+        {
+          "name": "trùng số trong một nguồn ⇒ dừng; cùng số ở hai nguồn khác nhau ⇒ được",
+          "status": "pass"
+        },
+        {
+          "name": "trùng tên giữa hai nguồn ⇒ dừng trước khi chạm DB (D-PLAT-5)",
+          "status": "pass"
+        },
+        {
+          "name": "áp một lần, chạy lại không áp nữa; hook được gọi; pending đúng",
+          "status": "pass"
+        },
+        {
+          "name": "migration lỗi ⇒ quay lui, không ghi nhận, giữ lỗi gốc",
+          "status": "pass"
+        },
+        {
+          "name": "coveredBy: CSDL mới, lõi và app cùng tạo một bảng ⇒ chỉ chạy bản của app, lõi được ghi nhận; pending rỗng",
+          "status": "pass"
+        },
+        {
+          "name": "schema_migrations: thêm source + module vào bảng cũ; dòng cũ = app, dòng mới = tên nguồn, ghi nhận coveredBy cũng mang nguồn",
+          "status": "pass"
+        },
+        {
+          "name": "mặc định của app: không đăng ký ⇒ như cũ; đăng ký ⇒ lời gọi không tham số dùng nguồn + hook; tham số tường minh thắng",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL cũ + runMigrations() không tham số sau registerMigrationDefaults: isApplied / coveredBy / deferred / runLast cùng lúc",
+          "status": "pass"
+        },
+        {
+          "name": "runLast: tệp được đánh dấu áp sau mọi tệp còn lại, vẫn ghi sổ",
+          "status": "pass"
+        },
+        {
+          "name": "dấu vân: cùng nội dung khác kiểu xuống dòng ⇒ bằng nhau; khác nội dung ⇒ khác",
+          "status": "pass"
+        },
+        {
+          "name": "TE-AT-23: tệp đã áp bị sửa ⇒ dừng TRƯỚC khi áp tệp mới, nêu tên tệp; chấp nhận có lý do; dòng cũ ghi lần đầu; MIGRATION_CHECKSUM thấy đúng tệp",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/schema-snapshot.test.mjs": {
+      "sha": "95e21155c96b75b36f836be91470d3677e0b84d3233b7247489b010264149322",
+      "exit": 0,
+      "ms": 6150,
+      "tests": [
+        {
+          "name": "TE-AT-08: hai lược đồ giống ⇒ không khác + cùng dấu vân; đổi mặc định / độ chính xác / chỉ mục / trigger / chính sách / FORCE / view ⇒ báo đúng từng mục",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-sm01-migration-integrity.test.mjs": {
+      "sha": "3a0fadb92a143787c11c805b2fc22c9b604b780cafb3674d0fab50a5119f488e",
+      "exit": 0,
+      "ms": 12825,
+      "tests": [
+        {
+          "name": "STAB SM-01 positive: một lô migration được duyệt trên dữ liệu biên ⇒ dữ liệu cũ đọc lại y hệt",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SM-01 systematic: 12 lô migration được duyệt sinh từ seed 20261216 trên dữ liệu biên ⇒ dấu vân dữ liệu cần bảo toàn không đổi",
+          "status": "pass"
+        },
+        {
+          "name": "STAB SM-01 negative: ba đột biến \"chuẩn hoá lặng lẽ\" (trim, làm tròn tiền, NULL → rỗng) ⇒ mỗi đột biến đều bị bắt",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/migration-meta.test.mjs": {
+      "sha": "a55eb319e16fa800d4e77f5343b2d490bd81f585b7331d28f651cb5a771364e1",
+      "exit": 0,
+      "ms": 19118,
+      "tests": [
+        {
+          "name": "versions: pre-release sorts below its release; stable tags only; latest release",
+          "status": "pass"
+        },
+        {
+          "name": "--write --from-tags: since is the first release with the file, sha256 is its content at that tag; check passes",
+          "status": "pass"
+        },
+        {
+          "name": "a released migration edited later is an error, and --write never takes the new content",
+          "status": "pass"
+        },
+        {
+          "name": "a file edited after its release but before the first --from-tags write: the release content is recorded, so the edit shows",
+          "status": "pass"
+        },
+        {
+          "name": "missing meta, unlisted file, listed-but-missing file, duplicate, bad fields",
+          "status": "pass"
+        },
+        {
+          "name": "versions must follow file order",
+          "status": "pass"
+        },
+        {
+          "name": "reversible: true needs an existing undo script outside the NNNN_ pattern",
+          "status": "pass"
+        },
+        {
+          "name": "after: an earlier existing file only; anything else is an error; --write keeps it",
+          "status": "pass"
+        },
+        {
+          "name": "an irreversible migration not released yet needs an owner-approved plan: a warning by default, an error with strict",
+          "status": "pass"
+        },
+        {
+          "name": "a deliberate change to a released file: accepted_changes with the current sha256 and a reason is a warning, anything less stays an error",
+          "status": "pass"
+        },
+        {
+          "name": "--write never replaces a broken or foreign migrations.meta.json",
+          "status": "pass"
+        },
+        {
+          "name": "a new file with no tag and no --since is not written",
+          "status": "pass"
+        },
+        {
+          "name": "range A → C: files with A < since ≤ C and which of them are irreversible",
+          "status": "pass"
+        },
+        {
+          "name": "CLI: migrate meta exit 0 when clean, exit 1 with every problem listed, --from/--to printed",
+          "status": "pass"
+        },
+        {
+          "name": "the core: both migration folders have migrations.meta.json and it matches the files on disk",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/actions-runtime.test.mjs": {
+      "sha": "5a3fc34b89e9cebea256eae9a59219a4fe91700537df7fe2a7b16a36fcbb271a",
+      "exit": 0,
+      "ms": 5268,
+      "tests": [
+        {
+          "name": "quyền và khuôn input chặn trước khi chạm CSDL",
+          "status": "pass"
+        },
+        {
+          "name": "Idempotency-Key: lần đầu ghi + biên nhận; gửi lặp trả lại, không ghi thêm; khác nội dung ⇒ IDEMPOTENCY_CONFLICT",
+          "status": "pass"
+        },
+        {
+          "name": "lỗi trong handler ⇒ huỷ cả giao dịch (sự kiện không lọt), bằng chứng thất bại vẫn ghi",
+          "status": "pass"
+        },
+        {
+          "name": "chạy thử: trả kết quả, không để lại gì",
+          "status": "pass"
+        },
+        {
+          "name": "sự kiện chỉ trong vùng tên module (STD-EVT-3); action đọc công khai không ghi bằng chứng",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-di02-idempotency.test.mjs": {
+      "sha": "bfb8cc4ff3bed53eaf83c18e674eada5b0f501f7d06afd4faf888d892680a779",
+      "exit": 0,
+      "ms": 9888,
+      "tests": [
+        {
+          "name": "STAB DI-02 positive: gửi lại cùng khoá, cùng người, cùng nội dung ⇒ một phiếu, cùng docRef",
+          "status": "pass"
+        },
+        {
+          "name": "STAB DI-02 systematic: 40 nhóm (2 đơn vị × khoá dùng chung, 2…4 lần gọi, lần lượt / song song) sinh từ seed 20261216 ⇒ tối đa một hiệu ứng mỗi nhóm",
+          "status": "pass"
+        },
+        {
+          "name": "STAB DI-02 negative: đột biến bỏ khoá idempotency ⇒ gửi lại tạo phiếu thứ hai, thuộc tính bắt được",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/stab-bc01-public-surface.test.mjs": {
+      "sha": "255e32af4bf899c8d09dc109b21d9015ef71a625154c70fde9ce54e817c1af1b",
+      "exit": 0,
+      "ms": 8370,
+      "tests": [
+        {
+          "name": "STAB BC-01 positive: bề mặt thật của bản hiện tại khớp bản đã duyệt (không MẤT, không ĐỔI)",
+          "status": "pass"
+        },
+        {
+          "name": "STAB BC-01 systematic: 60 \"bản kế tiếp\" sinh từ seed 20261216 trên chữ ký thật ⇒ cổng báo đúng từng khoá phá vỡ, không báo thêm tên mới",
+          "status": "pass"
+        },
+        {
+          "name": "STAB BC-01 negative: đột biến bộ so bỏ kiểm chữ ký ⇒ đổi chữ ký lọt, thuộc tính bắt được",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/web-shell/test/action-client.test.mjs": {
+      "sha": "3fd2060467e7f68d45eaf727b2c3252c947371a881f32163c9893543279ce019",
+      "exit": 0,
+      "ms": 468,
+      "tests": [
+        {
+          "name": "dựng yêu cầu: tham số đường dẫn, truy vấn giữ khoá f.<cột>.<phép>, thân JSON bỏ tham số đã dùng",
+          "status": "pass"
+        },
+        {
+          "name": "trả ĐẦU RA action (phần data); lệnh ghi có Idempotency-Key mới mỗi lần; header của app được gửi",
+          "status": "pass"
+        },
+        {
+          "name": "lỗi: ném phong bì lỗi của lõi (code, message, details, requestId, status); không phải JSON ⇒ NETWORK_ERROR; mã lạ ⇒ không đoán",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/web-shell/test/dang-nhap.test.mjs": {
+      "sha": "9af629f30cfdf3c34f00fbf4ad8bd4e8c51c6760e76da075056927110cab1fb8",
+      "exit": 0,
+      "ms": 12688,
+      "tests": [
+        {
+          "name": "thuần: mã đơn vị theo tên miền thắng ô nhập; rỗng thì không gửi; email bỏ khoảng trắng, mật khẩu giữ nguyên",
+          "status": "pass"
+        },
+        {
+          "name": "thuần: lỗi theo LÝ DO (không theo mã HTTP); lý do lạ ⇒ câu máy chủ; tạm khoá có giờ thử lại",
+          "status": "pass"
+        },
+        {
+          "name": "vẽ: u1 ① — biết đơn vị theo tên miền thì ẩn ô Mã đơn vị; có form, ô mật khẩu đúng autocomplete, nút chính, link quên mật khẩu",
+          "status": "pass"
+        },
+        {
+          "name": "kiểu: AUTH_CSS chỉ dùng token (không mã màu cứng) và có bản điện thoại",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: đăng nhập bằng đúng đầu vào của SignInScreen; sai mật khẩu và email không có ⇒ CÙNG một câu",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: nút Đăng xuất thu hồi phiên ở MÁY CHỦ — vé cũ gửi lại bị từ chối (401)",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: mật khẩu tạm ⇒ ChangePasswordScreen (u9 ④); lõi chặn việc khác tới khi đổi; đổi xong vào được",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/web-shell/test/nguoi-dung.test.mjs": {
+      "sha": "60ec9e25157bd25280c9ce4ef4807549b61cdb2c2ff845fc290df0e1e7d751e4",
+      "exit": 0,
+      "ms": 10273,
+      "tests": [
+        {
+          "name": "nút theo trạng thái: hoạt động ⇒ Mở / Khoá; đã mời ⇒ gửi lại / thu hồi; tạm khoá ⇒ gỡ; đã khoá ⇒ mở khoá; chính mình ⇒ chỉ Mở",
+          "status": "pass"
+        },
+        {
+          "name": "dòng của lõi: đọc an toàn, số phiên từ count dạng chuỗi, trạng thái + sắc thái",
+          "status": "pass"
+        },
+        {
+          "name": "vai theo đơn vị: bỏ lần gán trùng vai chính ở cả đơn vị; phạm vi + mục đích + hạn",
+          "status": "pass"
+        },
+        {
+          "name": "meta danh sách: URL lọc trạng thái / vai đọc lại được, chip có nhãn, trường lạ bị bỏ; xuất CSV qua core.users.export",
+          "status": "pass"
+        },
+        {
+          "name": "vẽ ở máy chủ (mockup u2): cột, email + \"bạn\", vai theo đơn vị + phạm vi, số phiên, trạng thái, nút theo trạng thái, chân danh sách",
+          "status": "pass"
+        },
+        {
+          "name": "không có sheet của app ⇒ khoá / mở khoá dùng sheet của lõi (u7), không vẽ Mở / mời / tạo; thiếu quyền ⇒ nút ghi khoá kèm lý do; còn trang sau ⇒ \"Tải thêm\"",
+          "status": "pass"
+        },
+        {
+          "name": "trạng thái: đang tải, lỗi có mã + nút thử lại, rỗng (mời ngay) / rỗng theo bộ lọc; tiếng Anh",
+          "status": "pass"
+        },
+        {
+          "name": "CSS màn Người dùng: chỉ token, tiền tố bz-, ScreenStyles kèm; khoá chữ đủ hai ngôn ngữ",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: core.users.list + core.roles.list ⇒ màn đọc đúng trạng thái suy ra, đúng nút; lọc trạng thái trên URL đi tới lõi",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/web-shell/test/vai-quyen.test.mjs": {
+      "sha": "1c53021ed51c64f163d6c75dc1f2acd7919b05205afba096f0057b648d8ada7f",
+      "exit": 0,
+      "ms": 10766,
+      "tests": [
+        {
+          "name": "danh sách vai: Chủ sở hữu → hệ thống → vai riêng → ngừng dùng, rồi theo tên; nhãn phụ đúng nhóm",
+          "status": "pass"
+        },
+        {
+          "name": "ô ma trận, lọc \"chỉ khác vai gốc\" / \"rủi ro cao\", tìm không dấu, nhóm theo module",
+          "status": "pass"
+        },
+        {
+          "name": "vị trí trên URL: đọc / ghi role · view · q; giá trị lạ ⇒ mặc định",
+          "status": "pass"
+        },
+        {
+          "name": "vẽ: danh sách vai là liên kết thật (vai đang xem đánh dấu), ma trận vai riêng nhóm theo module với Từ vai gốc / Cho / Cấm",
+          "status": "pass"
+        },
+        {
+          "name": "vẽ: lọc trên URL áp vào ma trận; vai hệ thống chỉ một cột \"Có quyền\", có ghi chú; rỗng khi lọc không khớp",
+          "status": "pass"
+        },
+        {
+          "name": "bốn trạng thái: không có quyền · phiên hết · lỗi có thử lại · đang tải; vai không có ⇒ rỗng có lý do",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: core.roles.list ⇒ danh sách (Chủ sở hữu đầu); core.roles.get ⇒ ma trận đúng khuôn, vẽ được; vai không có ⇒ NOT_FOUND",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/web-shell/test/cai-dat.test.mjs": {
+      "sha": "e54af2a263a69c5e24e31fcffb1e7650bdb69f032bb82d59da198b3cdb89008e",
+      "exit": 0,
+      "ms": 12721,
+      "tests": [
+        {
+          "name": "settingValueText / settingSourceLabel / settingNote / groupSettings",
+          "status": "pass"
+        },
+        {
+          "name": "vẽ f9: tiêu đề, \"Đang xem ở bậc\" (Chi nhánh khoá kèm lý do), nhóm, dòng khoá, giá trị + nguồn; bốn trạng thái",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: core.settings.values ⇒ màn vẽ được; ghi bậc đơn vị ⇒ \"đặt ở đơn vị\"; bậc cá nhân đọc core.settings.get ⇒ \"kế thừa từ đơn vị\"",
+          "status": "pass"
+        },
+        {
+          "name": "settingInput / parseSettingInput / editRules / editProblems / editInput / setError / historyRows",
+          "status": "pass"
+        },
+        {
+          "name": "vẽ sheet sửa (lớp C: không có căn cứ; lớp A: căn cứ bắt buộc, nút \"Lưu phiên bản mới…\") + sheet lịch sử (đang áp / sắp hiệu lực; rỗng; lỗi)",
+          "status": "pass"
+        },
+        {
+          "name": "qua HTTP: lưu lớp C qua editInput ⇒ phiên bản mới; lớp A thiếu lý do ⇒ lõi chặn, đủ ⇒ ghi + căn cứ; lịch sử khớp historyRows",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/template.test.mjs": {
+      "sha": "5bf87875dce2122cdfc54c97c21ccd6ef0b3900a06e479e786731e5c271d3531",
+      "exit": 0,
+      "ms": 28812,
+      "tests": [
+        {
+          "name": "template list / check: cùng kết quả với hàm của tools/opensilk-template.mjs",
+          "status": "pass"
+        },
+        {
+          "name": "template create: --dry-run không ghi; tạo thật chép đúng tệp của kế hoạch, thay {{appName}}, ghi lock; không ghi đè; --param lặp được",
+          "status": "pass"
+        },
+        {
+          "name": "template digest / check trên bản sao: sửa tệp ⇒ TPL-4; digest --write chỉ đổi trường digest; lõi không khớp ⇒ TPL-3",
+          "status": "pass"
+        },
+        {
+          "name": "template: mã TPL-* thoát 1; dùng sai / không có bản open-silk thoát 2",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/doctor.test.mjs": {
+      "sha": "616f689f65bf72ab3d4a506562ae9660ecf79256be85b2e6ff9133db4ba3962c",
+      "exit": 0,
+      "ms": 96707,
+      "tests": [
+        {
+          "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
+          "status": "pass"
+        },
+        {
+          "name": "doctor: sổ lỗi (chặn ⇒ fail · không đọc được ⇒ warn, không bao giờ pass · bản mã thật ⇒ cùng kết luận với doctor personal-assets); check của app",
+          "status": "pass"
+        },
+        {
+          "name": "doctor --tim = tools/tim-loi.mjs --json (cùng hàm search); thiếu từ khoá / không có bản mã / --limit sai ⇒ thoát 2",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/module-new.test.mjs": {
+      "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
+      "exit": 0,
+      "ms": 7929,
+      "tests": [
+        {
+          "name": "module new: sinh module qua bộ khám, nạp bằng SDK thả vào, action khớp manifest, không ghi ngoài thư mục mới",
+          "status": "pass"
+        },
+        {
+          "name": "module new: migration sinh ra chạy thật bằng runModuleMigrations; bảng có tenant_id + RLS + FORCE + chính sách (luật D4)",
+          "status": "pass"
+        },
+        {
+          "name": "module new: khoá có \"-\" ⇒ thực thể stock-count.item, schema mod_stock_count",
+          "status": "pass"
+        },
+        {
+          "name": "module new: dùng sai ⇒ thoát 2; thư mục đã có ⇒ thoát 1, không ghi đè",
+          "status": "pass"
+        },
+        {
+          "name": "module new: khuôn không mang chuỗi nghiệp vụ / người phụ trách / repo cứng (R-PLAT-1); hàm phụ",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/event-engine-spec.test.mjs": {
+      "sha": "2c6d339e4519ae2dd0e24f1a4a110893169c1448710cacf08b13948fc8c433b4",
+      "exit": 0,
+      "ms": 5765,
+      "tests": [
+        {
+          "name": "T01 nghiệp vụ huỷ giao dịch ⇒ không có sự kiện ma, không có việc giao",
+          "status": "pass"
+        },
+        {
+          "name": "T02 commit xong, chưa kịp giao (tiến trình dừng) ⇒ sự kiện còn, lượt giao sau xử lý đúng một lần",
+          "status": "pass"
+        },
+        {
+          "name": "T06 handler lỗi giữa chừng ⇒ huỷ hết hiệu ứng tại chỗ (ghi bảng + sự kiện con); thử lại thì đúng một hiệu ứng",
+          "status": "pass"
+        },
+        {
+          "name": "T07 hai dispatcher chạy cùng lúc trên cùng việc ⇒ handler chạy đúng một lần (SKIP LOCKED)",
+          "status": "pass"
+        },
+        {
+          "name": "T21 subscriber NỘI BỘ: việc đầu của một subject vào dead thì việc sau cùng subject vẫn được giao (giữ có chủ ý, ADR-0003 D-3)",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/app-webhook.test.mjs": {
+      "sha": "a442650d54ceaf56f7ade848e44c746eda4bdc5447fb810da6784e7b962f4263",
+      "exit": 0,
+      "ms": 5605,
+      "tests": [
+        {
+          "name": "webhook: thân là phong bì sự kiện 1.3 (có tenantId), header + chữ ký như cũ; 2xx ⇒ xong, không gửi lại",
+          "status": "pass"
+        },
+        {
+          "name": "webhook: đơn vị không nối app ⇒ không có việc giao, không gọi",
+          "status": "pass"
+        },
+        {
+          "name": "webhook: kết nối tắt SAU lúc phát ⇒ không gọi, việc giao xong (bật lại không tự gửi bù)",
+          "status": "pass"
+        },
+        {
+          "name": "webhook: phân hệ của app tắt ở đơn vị ⇒ skipped, không gọi",
+          "status": "pass"
+        },
+        {
+          "name": "webhook: app trả lỗi (4xx hay 5xx) ⇒ thử lại cùng Idempotency-Key, không dead ngay",
+          "status": "pass"
+        },
+        {
+          "name": "sau chuyển: webhook không do dispatcher nội bộ giao; lúc app chậm — không giao dịch mở, dòng giao không bị khoá",
+          "status": "pass"
+        },
+        {
+          "name": "sau chuyển: webhook hết lượt ⇒ dead nhưng KHÔNG chặn sự kiện sau cùng subject (như trước); mọi lỗi vẫn là tạm thời",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/server/test/at25-outbox.test.mjs": {
+      "sha": "18504620cf17c6fabfd839f0c328b3cf1f2af5c51c2d23f7523140bd841fe6d3",
+      "exit": 0,
+      "ms": 16071,
+      "tests": [
+        {
+          "name": "chuẩn bị: bảng hiệu ứng + đơn vị",
+          "status": "pass"
+        },
+        {
+          "name": "AT-25 ca 1: hai tiến trình cùng chạy dispatcher, 30 sự kiện ⇒ mỗi sự kiện đúng một dòng hiệu ứng, không mất",
+          "status": "pass"
+        },
+        {
+          "name": "AT-25 ca 2: tiến trình chết GIỮA handler (SIGKILL) ⇒ hiệu ứng chưa commit bị huỷ, việc giao vẫn chờ, không đếm lần thử",
+          "status": "pass"
+        },
+        {
+          "name": "AT-25 ca 3a: bản khác lên ⇒ sự kiện của bản đã chết được giao lại ĐÚNG MỘT lần",
+          "status": "pass"
+        },
+        {
+          "name": "AT-25 ca 3b: close() êm khi handler đang chạy ⇒ CHỜ handler xong rồi mới đóng; hiệu ứng commit đúng một lần",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/file-links.test.mjs": {
+      "sha": "29e5d55eca6a1bf9aea44c50ac5509c4d233677b5fea5bb288b7a7439d49cd79",
+      "exit": 0,
+      "ms": 5043,
+      "tests": [
+        {
+          "name": "vé (thuần): đúng ⇒ đọc được; sửa một ký tự / sai khuôn ⇒ FILE_LINK_INVALID; quá hạn ⇒ FILE_LINK_EXPIRED; không giải nội dung trước khi chữ ký đúng",
+          "status": "pass"
+        },
+        {
+          "name": "xin + tải: không cần phiên; đúng nội dung; tải về (attachment) với tên tiếng Việt RFC 5987; header an toàn; nhật ký cấp + tải",
+          "status": "pass"
+        },
+        {
+          "name": "mở trong trình duyệt chỉ với ảnh / PDF / chữ; HTML xin inline vẫn tải về nhị phân",
+          "status": "pass"
+        },
+        {
+          "name": "vé hết hạn ⇒ 410; vé sửa ⇒ 403; tệp đã gỡ (vé còn hạn) ⇒ 404; tệp mất trên ổ ⇒ 404; đơn vị khác / tệp lạ ⇒ NOT_FOUND khi xin",
+          "status": "pass"
+        },
+        {
+          "name": "quyền: không có documents:read ⇒ FORBIDDEN; trợ lý không xin được; hạn ngoài khung ⇒ lỗi",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/import-nen.test.mjs": {
+      "sha": "bef2ad3ea006c4800926530fb488a6fbb23047845637c1d9d47bbaeeca63bb00",
+      "exit": 0,
+      "ms": 14413,
+      "tests": [
+        {
+          "name": "khai báo: import-start có ở thực thể ghi được, input .omit được (gắn HTTP làm vậy — L-138), không mở cho trợ lý / MCP",
+          "status": "pass"
+        },
+        {
+          "name": "6 000 dòng: đường chạy ngay chỉ sang nền; import-start ⇒ xếp hàng ⇒ chạy thử + ghi đủ; tệp xoá khỏi ổ; chuông; nhớ ghép cột; giao lại không nhân đôi",
+          "status": "pass"
+        },
+        {
+          "name": "có lỗi (khuôn, trùng trong tệp, trùng trong CSDL) ⇒ không ghi dòng nào; lỗi theo dòng tải .csv; chuông \"có lỗi\"; tệp xoá",
+          "status": "pass"
+        },
+        {
+          "name": "autoWrite = false: chạy thử xong không lỗi ⇒ chờ (tệp còn), chuông \"bấm Ghi\"; core.imports.write ⇒ kiểm lại rồi ghi; người khác / bấm lặp",
+          "status": "pass"
+        },
+        {
+          "name": "Huỷ việc: khi đang xếp hàng (tệp xoá, việc không chạy) và khi đang chạy thử (dừng ở lô kế, không ghi gì)",
+          "status": "pass"
+        },
+        {
+          "name": "một người một việc chạy: hai việc của A chạy lần lượt (việc sau xếp hàng), việc của B chạy song song",
+          "status": "pass"
+        },
+        {
+          "name": "lỗi giữa lúc ghi (lô thứ 6 hỏng ở CSDL) ⇒ không dòng nào được ghi, việc failed + chuông, tệp xoá",
+          "status": "pass"
+        },
+        {
+          "name": "trần nhập nền (Q-N-5): quá 200 000 dòng / quá 50 MB ⇒ VALIDATION \"tách tệp\"; thiếu cột ⇒ tiêu đề của tệp trong details; cột nhạy cảm thiếu quyền ⇒ FORBIDDEN",
+          "status": "pass"
+        },
+        {
+          "name": "nhớ cách ghép cột cả khi nhập chạy ngay ghi xong; không ghép tay ⇒ giữ bản cũ",
+          "status": "pass"
+        },
+        {
+          "name": "dọn hằng ngày: việc quá hạn giữ ⇒ xoá dòng (và tệp nếu còn — việc chờ \"Ghi\" bị bỏ quá 7 ngày)",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/jobs.test.mjs": {
+      "sha": "e4889f625507395521d3351932790c35e0f8579f2d6f8da582ec74ba22e94c74",
+      "exit": 0,
+      "ms": 5696,
+      "tests": [
+        {
+          "name": "scheduleDue (hàm thuần): giờ / ngày / đúng giờ / thứ / ngày trong tháng theo ngày Việt Nam",
+          "status": "pass"
+        },
+        {
+          "name": "khai báo: mã <module>.<tên> theo module, nhịp trong khung, giờ 0–23, ngày tháng 1–28, thứ 1–7",
+          "status": "pass"
+        },
+        {
+          "name": "đồng hồ thật: thứ Hai 08:00 / 09:00 và thứ Ba 15/12 10:00 giờ VN — mỗi lịch chạy đúng lúc, cho từng đơn vị; đồng hồ lặp (nhiều tiến trình) không chạy trùng",
+          "status": "pass"
+        },
+        {
+          "name": "lỗi ⇒ thử lại theo outbox (không mất lượt); module tắt ở đơn vị ⇒ không chạy ở đơn vị đó",
+          "status": "pass"
+        },
+        {
+          "name": "defineJob: xếp việc cùng giao dịch (huỷ ⇒ không có việc), khoá chống xếp trùng, dữ liệu sai khuôn bị chặn lúc xếp",
+          "status": "pass"
+        },
+        {
+          "name": "core.jobs.list: mọi việc / lịch + chờ / thử lại / dead / lần xong cuối theo đơn vị; core.jobs.run chạy ngay một lịch (bằng chứng, không cho trợ lý)",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/jobs-run-at.test.mjs": {
+      "sha": "499208b5b5d5a4db0b0bbba3094c1f09126d424c372de9f896529bafefa3ab89",
+      "exit": 0,
+      "ms": 4155,
+      "tests": [
+        {
+          "name": "delayMs: chưa tới giờ ⇒ không chạy; việc thường cùng loại vẫn chạy (không bị chặn); tới giờ ⇒ chạy đúng một lần",
+          "status": "pass"
+        },
+        {
+          "name": "runAt: mốc tương lai ⇒ chờ; mốc quá khứ ⇒ chạy ngay; chuỗi ISO hay Date đều nhận",
+          "status": "pass"
+        },
+        {
+          "name": "cancel: huỷ trước giờ ⇒ skipped + lý do, không bao giờ chạy; đã chạy rồi ⇒ không huỷ được; mã lạ ⇒ false",
+          "status": "pass"
+        },
+        {
+          "name": "kiểm lúc xếp: cả runAt lẫn delayMs, runAt sai, quá 366 ngày, delayMs âm / không nguyên ⇒ lỗi; giao dịch huỷ ⇒ không có việc hẹn",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/notify-rules.test.mjs": {
+      "sha": "564334da1c410624ae8ebf54c554a873a2589d82fe3e32b284112586c29ad091",
+      "exit": 0,
+      "ms": 4205,
+      "tests": [
+        {
+          "name": "khai báo sai bị chặn ngay lúc nạp; một subscriber mỗi kênh",
+          "status": "pass"
+        },
+        {
+          "name": "sự kiện ⇒ chuông theo quyền + email tới người đang có quyền; zalo chưa cấu hình ⇒ skipped; người tắt nhận ⇒ skipped; không gửi lại",
+          "status": "pass"
+        },
+        {
+          "name": "người nhận là hàm: chỉ người đang hoạt động; when lọc sự kiện",
+          "status": "pass"
+        },
+        {
+          "name": "chuông: người có quyền thấy thông báo theo quyền, đánh dấu đã đọc; người không có quyền không thấy; khoá API bị chặn; tuỳ chọn",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/s046-luot-b-mcp.test.mjs": {
+      "sha": "1e87f936ff3cac1e8611fb4c053774186ce4a2486149d036294a8f4cd9479128",
+      "exit": 0,
+      "ms": 4108,
+      "tests": [
+        {
+          "name": "chưa đăng nhập ⇒ 401; initialize trả serverInfo + lời dẫn của app; thông báo không có id ⇒ 202",
+          "status": "pass"
+        },
+        {
+          "name": "tools/list: chỉ action có expose.mcp + ai read / propose và người gọi có quyền; _meta theo tuỳ chọn app",
+          "status": "pass"
+        },
+        {
+          "name": "đọc chạy ngay, phong bì có as_of; công cụ lạ / không quyền ⇒ NOT_FOUND; tham số sai ⇒ VALIDATION_ERROR",
+          "status": "pass"
+        },
+        {
+          "name": "ghi: xem trước cấp token, xác nhận ghi một lần; đổi tham số / người khác / dùng lại ⇒ từ chối; gọi lại cùng idempotency_key ⇒ kết quả cũ",
+          "status": "pass"
+        },
+        {
+          "name": "zodToJson: trường có mặc định không bắt buộc ở phía vào",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/at20-drill-restore.test.mjs": {
+      "sha": "3f48719b48dd613d6b151081a31e53bbf81d9ff87bb439831ac7815569053ec4",
+      "exit": 0,
+      "ms": 21705,
+      "tests": [
+        {
+          "name": "AT-20 compareFingerprints: khớp ⇒ rỗng; lược đồ / số dòng / nội dung / bảng thiếu / bảng lạ ⇒ nêu đúng chỗ",
+          "status": "pass"
+        },
+        {
+          "name": "AT-20 sao lưu (vân trong cùng ảnh chụp) → diễn tập khôi phục cách ly → đối soát khớp, đo RPO / RTO; site đang chạy không bị chạm; ca hỏng bị bắt",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/backup-cli.test.mjs": {
+      "sha": "d79108b100f08880bc7c078f52d6bec9c9cab1829507c33d3f2a32ed7949ca50",
+      "exit": 0,
+      "ms": 7119,
+      "tests": [
+        {
+          "name": "instance check: bản đúng ⇒ số bảng / dòng; tệp bị sửa ⇒ UAR_BACKUP_INVALID (thoát 1); in chữ có dấu ✓",
+          "status": "pass"
+        },
+        {
+          "name": "instance check --latest: chọn bản mới nhất theo tên giờ của tiền tố; thư mục rỗng ⇒ UAR_STATE",
+          "status": "pass"
+        },
+        {
+          "name": "instance verify thiếu kết nối quản trị ⇒ lỗi cách dùng (thoát 2), không tạo gì",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/upgrade.test.mjs": {
+      "sha": "b86c8ae508c1ba50432bc8bee0cf2bd510e85bb5e7deab3100edb70a3c281aeb",
+      "exit": 0,
+      "ms": 30933,
+      "tests": [
+        {
+          "name": "UIU-AT-01: plan is read-only (no byte changes, .git included) and inventories every workspace",
+          "status": "pass"
+        },
+        {
+          "name": "mixed, floating and non-immutable pins are DRIFT with codes",
+          "status": "pass"
+        },
+        {
+          "name": "deterministic digest: same inputs same digest, another location same digest, dirty tree changes it",
+          "status": "pass"
+        },
+        {
+          "name": "managed block: missing, unknown without Platform, configured when equal (CRLF = LF), drift when different",
+          "status": "pass"
+        },
+        {
+          "name": "Silk ledger: empty valid index is CONFIGURED; stale index names the gap; missing ledger is DRIFT",
+          "status": "pass"
+        },
+        {
+          "name": "--to proposes exact release URLs; non-rewritable specs are reported, not guessed",
+          "status": "pass"
+        },
+        {
+          "name": "--out inside the app is refused (exit 2); outside writes the plan; bad --to is a usage error; non-OpenSilk app is BLOCKED",
+          "status": "pass"
+        },
+        {
+          "name": "helpers: spec classes, pnpm workspace reader, glob segments, block markers",
+          "status": "pass"
+        },
+        {
+          "name": "OBM-G5: release pins and manifest source accept open-silk and open-backend, nothing else",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-02b: verified release ⇒ AVAILABLE with digests per change; version taken from the manifest; never VERIFIED",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-02: a tampered, incomplete or mismatched release is BLOCKED before anything is written",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-04: a package the app uses but the target release lacks ⇒ BLOCKED naming the package and where it is pinned",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-02c: release provenance — tag matches ⇒ apply allowed; tag elsewhere ⇒ BLOCKED",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-07 / AT-17: apply rewrites only the core pins; a second apply changes nothing; rollback restores the exact bytes",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-05: dirty tree, edited plan, other inputs or another app ⇒ refused, nothing written",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-02c: edits after apply are never overwritten; an interrupted apply finishes from its journal",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-01a: the release profile pins the managed block — compared without a Platform checkout; an old release without a profile still reads",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-01a: an invalid or unsupported profile makes the release BLOCKED before anything is written",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-08: a core package installed in the declaring workspace counts as installed; a wrong version there is drift at that path",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-09b: upgrade apply --receipt twice ⇒ APPLIED then ALREADY_APPLIED (0 files) ⇒ Idempotency 1/1; a receipt inside the app is refused",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/server/test/at33-tarball-app-upgrade.test.mjs": {
+      "sha": "1ae335f28e2608e15e12ab6f2f3a6e62ba087254f63376af3255de622514dcf6",
+      "exit": 0,
+      "ms": 51270,
+      "tests": [
+        {
+          "name": "AT-33 cài mới từ bản đã phát hành → nâng cấp lên bộ phát hành mới (đã kiểm checksum / SBOM): dữ liệu còn, module unchanged, chạy production",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/uiu10-silk-maturity.test.mjs": {
+      "sha": "e562d13fd2b830b3024b48dd1fdeaaf3cacc9e8c245274bfc271e05827832a79",
+      "exit": 0,
+      "ms": 4047,
+      "tests": [
+        {
+          "name": "allowlist: maturity only reads; bind writes",
+          "status": "pass"
+        },
+        {
+          "name": "every value flag of every allowlisted operation is a value flag of the real parser",
+          "status": "pass"
+        },
+        {
+          "name": "receipts ⇒ level distribution and coverage, added over repos",
+          "status": "pass"
+        },
+        {
+          "name": "never a number from a receipt that cannot be trusted",
+          "status": "pass"
+        },
+        {
+          "name": "phase scoreboard: the rows exist without a receipt, as UNKNOWN with the reason",
+          "status": "pass"
+        },
+        {
+          "name": "bizcity tool run silk.bind + silk.maturity on a real app: a bound rule without a run stays unverified; the receipt is accepted",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/cli/test/silk-intake.test.mjs": {
+      "sha": "5d36d6cdbe34ab7e2052a0554e988ac07d9f8a87e94a42281cf30c892250bce2",
+      "exit": 0,
+      "ms": 18829,
+      "tests": [
+        {
+          "name": "setup: app with one Silk, pinned tooling indexes it",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-09: existing intent is found; a near duplicate is flagged; a miss is never a local hit",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-10: UI-only ⇒ NOT_BUSINESS; rule change needs a decision; EVOLVE keeps the id; CREATE after dupes; REUSE of nothing is INVALID",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-12: changed rule source ⇒ REVIEW, never auto-accepted; missing invariant and open decision ⇒ INCOMPLETE; dangling and cyclic relations ⇒ INVALID",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-AT-13 (consent): library sharing needs consent; nothing in the CLI publishes",
+          "status": "pass"
+        }
+      ]
+    }
+  }
+}

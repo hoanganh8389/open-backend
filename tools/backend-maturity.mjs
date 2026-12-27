@@ -1,0 +1,159 @@
+// Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
+// @bizcity-layer platform
+// [2026-12-27 11:07 PM Johnny Chu - Chu Hoàng Anh] OB-L0-01 — Open Backend Lean maturity board (OPEN-BACKEND-LEAN-MODE-PRIORITY §6):
+//   product levels C0–C5 per pillar OB01–OB16, stage M0–M5, Lean gates. Machine-generated from docs/backend-maturity/rubric.json + evidence.json.
+//   Reuses parseTap / sha256 / checkResult of tools/trust-scoreboard.mjs (no second evidence rule): skip, not run, stale evidence never count as PASS.
+//   Level rule (rubric.levels): C1 = mapped; C2 = every check PASS on current evidence AND every M2/M3 Lean requirement present.
+//   C3+ need external evidence that does not exist yet, so the tool never returns them.
+//   node tools/backend-maturity.mjs            print the board
+//   node tools/backend-maturity.mjs --run      run the declared test files (needs TEST_DATABASE_URL, TEST_PG_CONTAINER), write evidence.json + board
+//   node tools/backend-maturity.mjs --write    regenerate SCOREBOARD.md / SCOREBOARD.json from the stored evidence
+//   node tools/backend-maturity.mjs --check    rubric valid + generated files up to date (exit 1 otherwise)
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseTap, sha256, checkResult } from './trust-scoreboard.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const DIR = 'docs/backend-maturity';
+export const FILES = { rubric: `${DIR}/rubric.json`, evidence: `${DIR}/evidence.json`, md: `${DIR}/SCOREBOARD.md`, json: `${DIR}/SCOREBOARD.json` };
+const LANES = ['OB-L0', 'OB-L1', 'OB-L2', 'OB-L3', 'OB-L4'];
+const STAGES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
+const UPTO_C2 = new Set(['M2', 'M3']);
+
+/** Rubric errors (empty = valid). `exists(file)` tells whether a repo path exists. */
+export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))) {
+  const bad = [];
+  const ids = new Set();
+  let total = 0;
+  for (const p of r.pillars ?? []) {
+    if (ids.has(p.id)) bad.push(`${p.id}: duplicate id`);
+    ids.add(p.id);
+    total += p.weight;
+    if (!LANES.includes(p.lane)) bad.push(`${p.id}: unknown lane ${p.lane}`);
+    if (!p.requirements?.length) bad.push(`${p.id}: no Lean requirement`);
+    for (const q of p.requirements ?? []) {
+      if (!STAGES.includes(q.stage)) bad.push(`${q.id}: unknown stage ${q.stage}`);
+      if (!['present', 'partial', 'missing'].includes(q.status)) bad.push(`${q.id}: unknown status ${q.status}`);
+    }
+    for (const f of [...(p.sources ?? []), ...(p.checks ?? [])]) if (!exists(f)) bad.push(`${p.id}: path not found ${f}`);
+  }
+  if (total !== 100) bad.push(`weights sum to ${total}, not 100`);
+  for (const g of r.gates ?? []) if (!STAGES.includes(g.stage) || !LANES.includes(g.lane)) bad.push(`${g.id}: bad stage or lane`);
+  return bad;
+}
+
+/** Level of one pillar: { level, checks: [{ file, status, reason }], why }. */
+export function pillarLevel(p, evidence, current) {
+  const checks = (p.checks ?? []).map((file) => ({ file, ...checkResult({ evidence: { kind: 'test', file } }, evidence, current) }));
+  const mapped = (p.sources ?? []).length > 0 && LANES.includes(p.lane) && (p.requirements ?? []).length > 0;
+  if (!mapped) return { level: 0, checks, why: 'not mapped' };
+  const notPass = checks.filter((c) => c.status !== 'PASS');
+  const missing = p.requirements.filter((q) => UPTO_C2.has(q.stage) && q.status !== 'present');
+  if (!checks.length) return { level: 1, checks, why: 'no check declared' };
+  if (notPass.length) return { level: 1, checks, why: `${notPass.length} check(s) not PASS` };
+  if (missing.length) return { level: 1, checks, why: `Lean requirement missing: ${missing.map((q) => q.id).join(', ')}` };
+  return { level: 2, checks, why: 'checks PASS, M2/M3 requirements present; C3 needs an external consumer' };
+}
+
+/** Whole board, deterministic for the same rubric + evidence + file hashes. */
+export function board(r, evidence, current) {
+  const pillars = r.pillars.map((p) => {
+    const l = pillarLevel(p, evidence, current);
+    return { id: p.id, name: p.name, weight: p.weight, lane: p.lane, owner: p.owner, level: l.level, points: Math.round(p.weight * l.level / 5 * 10) / 10, why: l.why, estimatePct: p.estimatePct, checks: l.checks, requirements: p.requirements };
+  });
+  const score = Math.round(pillars.reduce((s, p) => s + p.weight * p.level / 5, 0) * 10) / 10;
+  const estimate = Math.round(pillars.reduce((s, p) => s + p.weight * p.estimatePct / 100, 0) * 10) / 10;
+  const tests = pillars.flatMap((p) => p.checks);
+  const m1Missing = pillars.filter((p) => p.level < 1 || !p.owner).map((p) => p.id);
+  const stage = m1Missing.length ? 'M0' : 'M1';
+  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars };
+}
+
+/** Markdown board. */
+export function render(r, b) {
+  const L = [];
+  L.push('<!-- [2026-12-27 11:07 PM Johnny Chu - Chu Hoàng Anh] OB-L0-01 -->');
+  L.push('# Open Backend — Lean maturity board');
+  L.push('');
+  L.push('<!-- GENERATED by tools/backend-maturity.mjs — do not edit; change docs/backend-maturity/rubric.json and rerun -->');
+  L.push('');
+  L.push(`Rubric **${b.rubric}** (${r.approved ? 'approved' : 'draft, weights not approved'}) · profile \`${b.profile}\` · evidence commit \`${String(b.commit ?? 'none').slice(0, 10)}\` · measured ${b.measuredAt ?? 'never'}`);
+  L.push('');
+  L.push(`**Verified score ${b.score} / 100 · stage ${b.stage} · checks ${b.checksPass}/${b.checksTotal} PASS**`);
+  L.push('');
+  L.push(`Functional estimate ${b.estimate} % — an analyst estimate from reading code, not measured, never part of the score.`);
+  L.push('');
+  L.push('Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skipped, not run or stale evidence never counts as PASS. Evidence is local (CI is down, OB-B2).');
+  L.push('');
+  L.push('| Pillar | Weight | Level | Points | Lane | Owner | Estimate | Why |');
+  L.push('|---|---:|---|---:|---|---|---:|---|');
+  for (const p of b.pillars) L.push(`| ${p.id} ${p.name} | ${p.weight} | C${p.level} | ${p.points} | ${p.lane} | ${p.owner ?? 'unassigned'} | ${p.estimatePct} % | ${p.why} |`);
+  L.push('');
+  L.push('## Lean requirements still missing');
+  L.push('');
+  L.push('| Requirement | Stage | What | Where |');
+  L.push('|---|---|---|---|');
+  for (const p of b.pillars) for (const q of p.requirements) if (q.status !== 'present') L.push(`| ${q.id} | ${q.stage} | ${q.what} | ${q.ref} |`);
+  L.push('');
+  L.push('## Gates');
+  L.push('');
+  L.push('| Gate | Stage | Lane | What | Status |');
+  L.push('|---|---|---|---|---|');
+  for (const g of r.gates) L.push(`| ${g.id} | ${g.stage} | ${g.lane} | ${g.what} | NOT_RUN |`);
+  L.push('');
+  L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
+  L.push('');
+  L.push('## Blockers');
+  L.push('');
+  for (const x of r.blockers) L.push(`- **${x.id}** ${x.what} (\`${x.ref}\`)`);
+  L.push('');
+  L.push('## Check results');
+  L.push('');
+  L.push('| Pillar | Test file | Status | Detail |');
+  L.push('|---|---|---|---|');
+  for (const p of b.pillars) for (const c of p.checks) L.push(`| ${p.id} | \`${c.file}\` | ${c.status} | ${c.reason} |`);
+  L.push('');
+  L.push(`## Deferred (outside the Lean roadmap, not counted as pass or N/A)`);
+  L.push('');
+  L.push(r.deferred.map((d) => `- ${d}`).join('\n'));
+  L.push('');
+  return L.join('\n');
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isMain) {
+  const read = (f) => JSON.parse(readFileSync(path.join(ROOT, f), 'utf8'));
+  const rubric = read(FILES.rubric);
+  const bad = validateRubric(rubric);
+  if (bad.length) { for (const x of bad) console.log(`✗ ${x}`); console.log('RESULT: FAIL (rubric invalid)'); process.exit(1); }
+  const current = (f) => (existsSync(path.join(ROOT, f)) ? sha256(readFileSync(path.join(ROOT, f))) : null);
+  let evidence = existsSync(path.join(ROOT, FILES.evidence)) ? read(FILES.evidence) : null;
+  if (process.argv.includes('--run')) {
+    const lack = rubric.runEnv.filter((v) => !process.env[v]);
+    if (lack.length) { console.log(`✗ missing ${lack.join(', ')} — nothing measured. RESULT: FAIL (environment)`); process.exit(2); }
+    const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
+    evidence = { rubric: rubric.version, commit: git('rev-parse', 'HEAD'), node: process.version, db: true, at: new Date().toISOString(), files: {} };
+    for (const f of [...new Set(rubric.pillars.flatMap((p) => p.checks))]) {
+      const t0 = Date.now();
+      const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', f], { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
+      const tests = parseTap(r.stdout);
+      evidence.files[f] = { sha: current(f), exit: r.status ?? -1, ms: Date.now() - t0, tests };
+      console.log(`  ${r.status === 0 ? '✓' : '✗'} ${f} — ${tests.length} tests, ${tests.filter((x) => x.status === 'pass').length} pass`);
+    }
+    writeFileSync(path.join(ROOT, FILES.evidence), JSON.stringify(evidence, null, 2) + '\n');
+  }
+  const b = board(rubric, evidence, current);
+  const md = render(rubric, b);
+  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p) }, null, 2) + '\n';
+  if (process.argv.includes('--check')) {
+    const same = (f, s) => existsSync(path.join(ROOT, f)) && readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n') === s;
+    if (!same(FILES.md, md) || !same(FILES.json, json)) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
+    console.log(`✓ board up to date: ${b.score} / 100, stage ${b.stage}. RESULT: PASS`);
+  } else if (process.argv.includes('--write') || process.argv.includes('--run')) {
+    writeFileSync(path.join(ROOT, FILES.md), md);
+    writeFileSync(path.join(ROOT, FILES.json), json);
+    console.log(`wrote ${FILES.md}: ${b.score} / 100, stage ${b.stage}, checks ${b.checksPass}/${b.checksTotal}`);
+  } else process.stdout.write(md);
+}
