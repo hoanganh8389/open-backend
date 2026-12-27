@@ -238,6 +238,15 @@ Only `PASS (full)` means every planned file ran, from a clean commit.
 
 `npx bizcity-test run --batch 3 --retry-of <id>` re-runs one batch. It is recorded as a partial run and does not turn the earlier failure into a pass.
 
+### A few files failed in a full run: rerun only those
+
+<!-- [2026-12-27 12:52 PM Johnny Chu - Chu Hoàng Anh] L-254 R-TEST-RERUN -->
+A full run that fails a few files has still run every other file on that commit. Do not run everything again. Rerun the failed batches with `--batch N --retry-of <run>` (or the files with `node --test`) on the same commit, and keep both records as the evidence. Run the full scope again only if the commit changed or a file still fails on its own; then it is a real failure.
+
+When a file fails at `test at …:1:1` with no reason printed, read the log of the test PostgreSQL server for the same minutes before you guess: `docker logs --since 2h <container> | grep -E "PANIC|Segmentation|No space left|reinitializing"`. A match means the server crashed and dropped every connection (L-97, L-254 in `docs/LOI-DA-GAP.md`).
+
+PostgreSQL in Docker gets 64 MB of `/dev/shm`; parallel query can fill it and crash a server process. Create the server with `--shm-size=1g`. The databases `freshDb`, the runner and the core test helper create already turn parallel query off (`max_parallel_workers_per_gather = 0`).
+
 ## 6. After a crash
 
 `Ctrl+C` stops child processes, drops their databases and records the run as `ABORTED`. A killed runner (power loss, `kill -9`) cannot clean up:

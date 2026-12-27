@@ -67,7 +67,8 @@ async function ddl(c: pg.Client, template: string, name: string): Promise<void> 
 
 async function createWithRetry(c: pg.Client, name: string): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
-    try { await ddl(c, 'CREATE DATABASE %I', name); return; } catch (e) {
+    // [2026-12-27 12:42 PM Johnny Chu - Chu Hoàng Anh] L-254 — CSDL thử tắt truy vấn song song: Postgres trong Docker chỉ có /dev/shm 64 MB, truy vấn song song xin thêm ⇒ "No space left on device" ⇒ tiến trình segfault ⇒ máy chủ khởi động lại, cắt mọi kết nối của mọi tệp đang chạy.
+    try { await ddl(c, 'CREATE DATABASE %I', name); await ddl(c, 'ALTER DATABASE %I SET max_parallel_workers_per_gather = 0', name); return; } catch (e) {
       if ((e as { code?: string }).code !== '55006' || attempt >= 20) throw e; // template1 đang bận
       await new Promise((ok) => setTimeout(ok, Math.min(1500, 100 * attempt)));
     }
