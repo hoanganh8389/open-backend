@@ -12,8 +12,11 @@
 <!-- [2026-12-19 07:12 PM Johnny Chu - Chu Hoàng Anh] EXP — owner 2026-12-19: the H1 is the experience hero; the banner above already says Agent Less. Build More. -->
 # AI CÓ TRÍ THÔNG MINH. SILKS TRAO CHO AI KINH NGHIỆM.
 
+<!-- [2026-12-27 11:08 PM Johnny Chu - Chu Hoàng Anh] OBM-1 — owner 2026-12-27: brand Open Backend (formerly OpenSilk); text from opensilk-growth brand/messaging.json (category, promise) -->
+**Open Backend** (trước đây là OpenSilk) — nền tảng backend mã nguồn mở, tự host được, dẫn dắt bằng kinh nghiệm, cho lập trình viên và AI Agent. Xây bất kỳ ứng dụng nào. Làm chủ backend. Kế thừa kinh nghiệm thực tế.
+
 <!-- opensilk:campaign:start -->
-**OpenSilk là framework mã nguồn mở giúp tích lũy kinh nghiệm nghiệp vụ và kỹ thuật từ thực tế thành Silks có thể tái sử dụng, để bất kỳ mô hình AI nào cũng có thể kế thừa những gì người đi trước đã học được.**
+**Open Backend là nền tảng backend mã nguồn mở cho lập trình viên và AI Agent. Silk là phát kiến đặc trưng của Open Backend: kinh nghiệm nghiệp vụ và kỹ thuật thực tế được tích lũy thành Silks dùng lại được, để bất kỳ mô hình AI nào cũng có thể kế thừa những gì người đi trước đã học được.**
 
 Doanh nghiệp thật. Vấn đề thật. Kinh nghiệm thật.
 
@@ -47,7 +50,7 @@ Khám phá [Open-Kế toán — repo kế toán và ERP với kho Silk ngày cà
 <!-- [2026-12-19 06:02 PM Johnny Chu - Chu Hoàng Anh] EXP — owner 2026-12-19: category line from opensilk-growth marketPosition.ambition (experience layer) -->
 **Framework Neuralese mã nguồn mở tích lũy kinh nghiệm thực tế để AI xây phần mềm doanh nghiệp liên thông kế toán.**
 
-OpenSilk là framework mã nguồn mở để AI xây dựng phần mềm doanh nghiệp liên thông kế toán. Sao phải để agent dựng lại đăng nhập, viết lại một function đã có, hay nghiên cứu lại một quy tắc nghiệp vụ người khác đã chốt? **Open Neuralese**, chuẩn ngữ nghĩa mở của chúng tôi (hiện là bản nháp), giúp agent tìm thứ đã có, đọc nó là gì, tin được tới đâu, và chỉ nạp phần cần. Dùng lại cả ba, dành thời gian và token cho phần chỉ doanh nghiệp mình mới có, và giữ trọn mã nguồn, dữ liệu, tri thức.
+Open Backend là framework mã nguồn mở để AI xây dựng phần mềm doanh nghiệp liên thông kế toán. Sao phải để agent dựng lại đăng nhập, viết lại một function đã có, hay nghiên cứu lại một quy tắc nghiệp vụ người khác đã chốt? **Open Neuralese**, chuẩn ngữ nghĩa mở của chúng tôi (hiện là bản nháp), giúp agent tìm thứ đã có, đọc nó là gì, tin được tới đâu, và chỉ nạp phần cần. Dùng lại cả ba, dành thời gian và token cho phần chỉ doanh nghiệp mình mới có, và giữ trọn mã nguồn, dữ liệu, tri thức.
 
 <!-- [2026-12-14 08:32 PM Johnny Chu - Chu Hoàng Anh] BIZ-SPEC-CORE — assistants that only get the repo link must see where to start -->
 **Bắt đầu từ đâu:**
@@ -66,13 +69,13 @@ Việc đầu không cần biết code. Dán vào ChatGPT hoặc Claude: *"https
 
 **Tại sao phải trả tiền cho AI để giải quyết lại một vấn đề đã được giải quyết?**
 
-Framework mã nguồn mở tích lũy kinh nghiệm nghiệp vụ thực tế thành Silks dùng lại được, để AI xây phần mềm doanh nghiệp liên thông kế toán trên một ERP Core, kèm Open Neuralese, chuẩn mở (bản nháp) giúp agent AI tìm, kiểm và dùng lại kinh nghiệm đó. **Sổ đúng. Dữ liệu của mình.**
+Nền tảng backend mã nguồn mở, tự host được, cho lập trình viên và AI Agent: năng lực backend dùng lại được, business framework cho phần mềm doanh nghiệp liên thông kế toán và các cơ chế kiểm chứng kỹ thuật, cùng Silks, kinh nghiệm nghiệp vụ và kỹ thuật thực tế mà agent tìm và dùng lại qua Open Neuralese, chuẩn mở (bản nháp). **Sổ đúng. Dữ liệu của mình.**
 
 ### Ba Less
 
 |  | Dùng lại cái gì | Tầng |
 | --- | --- | --- |
-| **Less Rebuilding** | Đăng nhập, đa đơn vị, dữ liệu gốc, chứng từ, màn hình, quy trình, đồng bộ và migration đã có sẵn. | [OpenSilk Framework](https://github.com/hoanganh8389/open-silk) |
+| **Less Rebuilding** | Đăng nhập, đa đơn vị, dữ liệu gốc, chứng từ, màn hình, quy trình, đồng bộ và migration đã có sẵn. | [Open Backend Framework](https://github.com/hoanganh8389/open-silk) |
 | **Less Rewriting** | Agent tra function, class và hợp đồng đã có trước khi viết mới. | [Open BA](https://bizcity.vn/open-library/) |
 | **Less Rediscovery** | Quy tắc, ngoại lệ và quyết định đã chốt được đọc lại, không phải nghiên cứu lại. | [Silk Thread](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-SILK-THREAD-v1.md) |
 
@@ -96,11 +99,11 @@ Hiện là bản nháp (open_neuralese@1, 0.1.0-draft): phép chiếu tất đ�
 
 | Tên | Vai trò |
 | --- | --- |
-| **OpenSilk** | framework: nền móng agent không phải xây lại, và là dự án công bố Open Neuralese |
+| **Open Backend** | framework: nền móng agent không phải xây lại, và là dự án công bố Open Neuralese |
 | **Open Neuralese** | chuẩn ngữ nghĩa: cách agent tìm một tài sản, đọc nó là gì và tin được tới đâu, trong ngân sách token |
 | **Business Silks** | tài sản tri thức nghiệp vụ, loại tài sản đầu tiên Open Neuralese mô tả |
 | **Open BA** | thư viện BA mã nguồn mở (tên cũ Open Library), nơi đánh chỉ mục và phục vụ các tài sản |
-| **AgentLess Skill** | skill độc lập chọn đường đơn giản mà an toàn; trong dự án OpenSilk nó đưa agent tới thư viện trước |
+| **AgentLess Skill** | skill độc lập chọn đường đơn giản mà an toàn; trong dự án Open Backend nó đưa agent tới thư viện trước |
 
 <sub>Open Neuralese không phải giao tiếp tiềm ẩn giữa các mô hình, không phải định dạng embedding, cũng không phải một chuẩn quốc tế đã được công nhận. Cái tên chỉ một cách biểu diễn có cấu trúc viết cho agent; nó không nói gì về cách mô hình giao tiếp bên trong. Không tuyên bố tiết kiệm, tăng độ đúng hay hơn ai cho tới khi opensilk-benchmarks công bố lượt chạy agent có đối chứng. [Đọc chuẩn bản nháp](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/OPEN-NEURALESE-v1.md).</sub>
 
@@ -130,7 +133,7 @@ Read https://raw.githubusercontent.com/hoanganh8389/agentless-skill/v0.1.1/skill
 rồi làm theo cho việc này: <mô tả thứ anh em muốn xây hoặc sửa>
 ```
 
-Ví dụ việc: *Làm công cụ nhận hàng theo mặt hàng, lô, hạn dùng và số lượng. Dùng lại năng lực OpenSilk và Business Silk nếu hợp; nói rõ còn thiếu gì và kiểm lại kết quả.*
+Ví dụ việc: *Làm công cụ nhận hàng theo mặt hàng, lô, hạn dùng và số lượng. Dùng lại năng lực Open Backend và Business Silk nếu hợp; nói rõ còn thiếu gì và kiểm lại kết quả.*
 
 ### Bắt đầu từ thứ anh em đang có
 
@@ -141,11 +144,11 @@ Ví dụ việc: *Làm công cụ nhận hàng theo mặt hàng, lô, hạn dùn
 | Một file Excel | [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) | rút quy tắc, xác nhận rồi mới xây |
 | Ảnh chụp phần mềm anh em được phép dựng lại | [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) | dựng thành app của mình |
 | Một trang HTML hoặc bản mẫu | [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) | thành trang biết lưu và chia sẻ |
-| Việc khác | [OpenSilk Skills](https://github.com/hoanganh8389/opensilk-skills) | toàn bộ danh mục skill |
+| Việc khác | [Open Backend Skills](https://github.com/hoanganh8389/opensilk-skills) | toàn bộ danh mục skill |
 
 ## Benchmark công khai
 
-Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuất phát: làm từ đầu → OpenSilk → + Open Library → + Business Silks → + AgentLess. Công bố mọi lượt chạy, kể cả lượt không đẹp cho chúng tôi; một bài chỉ có kết quả khi mỗi nhánh đủ 5 lượt đạt. [Theo dõi các lượt chạy](https://github.com/hoanganh8389/opensilk-benchmarks/blob/main/BENCHMARKS.md).
+Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuất phát: làm từ đầu → Open Backend → + Open Library → + Business Silks → + AgentLess. Công bố mọi lượt chạy, kể cả lượt không đẹp cho chúng tôi; một bài chỉ có kết quả khi mỗi nhánh đủ 5 lượt đạt. [Theo dõi các lượt chạy](https://github.com/hoanganh8389/opensilk-benchmarks/blob/main/BENCHMARKS.md).
 
 ## Ứng dụng nghiệp vụ
 
@@ -164,20 +167,20 @@ Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuấ
 
 AI làm app chạy được. AI không làm số liệu đúng. App bán hàng chạy rồi vẫn có thể tính sai tồn kho, công nợ, giá vốn, lợi nhuận, để nhầm người sửa chứng từ, hoặc vỡ ở lần nâng cấp sau. Thường thì anh em biết khi kế toán hoặc khách hàng phát hiện ra.
 
-Dual Trust kiểm cả hai phía. **Chuẩn kỹ thuật** đến từ OpenSilk Core: bảo mật, toàn vẹn dữ liệu, phân quyền, an toàn giao dịch, nâng cấp, khôi phục, SelfCheck & SelfFix. **Chuẩn nghiệp vụ** đến từ Business Specs + [Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan): chuẩn nghiệp vụ, đúng tồn kho, đúng doanh thu chi phí, truy vết chứng từ, đối soát sổ sách, kiểm soát kế toán. Bảng hai trục nằm cuối danh sách nền móng ngay bên dưới: Dual Trust — giá trị khác biệt lớn nhất.
+Dual Trust kiểm cả hai phía. **Chuẩn kỹ thuật** đến từ Open Backend Core: bảo mật, toàn vẹn dữ liệu, phân quyền, an toàn giao dịch, nâng cấp, khôi phục, SelfCheck & SelfFix. **Chuẩn nghiệp vụ** đến từ Business Specs + [Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan): chuẩn nghiệp vụ, đúng tồn kho, đúng doanh thu chi phí, truy vết chứng từ, đối soát sổ sách, kiểm soát kế toán. Bảng hai trục nằm cuối danh sách nền móng ngay bên dưới: Dual Trust — giá trị khác biệt lớn nhất.
 
 <!-- [2026-12-08 12:27 AM Johnny Chu - Chu Hoàng Anh] README-STANDARD — bỏ ghi chú nội bộ khỏi README (chủ 2026-12-08) -->
 Mọi phép kiểm đều chạy công khai trên [Trust Scoreboard](docs/trust/TRUST-SCOREBOARD.md), anh em thấy rõ từng phép kiểm làm gì.
 
 <!-- [2026-12-07 04:25 PM Johnny Chu - Chu Hoàng Anh] README-PITCH — giữ từ khoá SEO chính, dời xuống dưới khối năng lực -->
-Dùng Open Silk để **xây ERP bằng AI** (build ERP with AI), làm **framework dữ liệu gốc cho TypeScript** (master data framework for TypeScript), làm **bộ khởi đầu ERP nhiều tenant** (multi-tenant ERP starter kit), hoặc chạy **ứng dụng doanh nghiệp do AI tạo, tự host** (self-hosted AI-generated business apps) mà bạn làm chủ mã nguồn và dữ liệu. Dùng được với **Claude Code, Cursor, Codex, Gemini CLI** và các coding agent khác.
+Dùng Open Backend để **xây ERP bằng AI** (build ERP with AI), làm **framework dữ liệu gốc cho TypeScript** (master data framework for TypeScript), làm **bộ khởi đầu ERP nhiều tenant** (multi-tenant ERP starter kit), hoặc chạy **ứng dụng doanh nghiệp do AI tạo, tự host** (self-hosted AI-generated business apps) mà bạn làm chủ mã nguồn và dữ liệu. Dùng được với **Claude Code, Cursor, Codex, Gemini CLI** và các coding agent khác.
 
 <!-- opensilk:capabilities:start -->
 ## Dual Trust — giá trị khác biệt lớn nhất
 
 AI hiện nay có thể tạo ra một ứng dụng bán hàng rất nhanh. Nhưng ứng dụng chạy được chưa chắc đã tính đúng tồn kho, công nợ, giá vốn và lợi nhuận.
 
-| Technical Trust · OpenSilk Core | Business Trust · Business Specs + Open-Kế Toán |
+| Technical Trust · Open Backend Core | Business Trust · Business Specs + Open-Kế Toán |
 | --- | --- |
 | Bảo mật | Chuẩn nghiệp vụ |
 | Toàn vẹn dữ liệu | Đúng số liệu tồn kho |
@@ -199,7 +202,7 @@ Vòng phản hồi ngắn hơn mà không nới tiêu chuẩn: `bizcity-test` ch
 - Con người không cần trở thành chuyên gia kỹ thuật.
 - Cả hai tập trung vào nghiệp vụ, bằng các skill làm sẵn: Clone Everything, Excel to Anything, Screenshot to Anything.
 
-| # | Việc AI thường phải xây lại | Năng lực OpenSilk | Trạng thái |
+| # | Việc AI thường phải xây lại | Năng lực Open Backend | Trạng thái |
 | ---: | --- | --- | --- |
 | 1 | Khởi tạo ứng dụng | [Universal App Runner](https://github.com/hoanganh8389/open-silk/blob/main/packages/server/src/index.ts) | 🟡 Một phần — đã có runner và CLI; còn thiếu validate / plan / build / start |
 | 2 | Database | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/client.ts) | ✅ Đã có |
@@ -217,7 +220,7 @@ Vòng phản hồi ngắn hơn mà không nới tiêu chuẩn: `bizcity-test` ch
 | 14 | Tích hợp ứng dụng | [API / MCP Contracts](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src) | ✅ Đã có |
 | 15 | Đồng bộ dữ liệu | [Outbox / Inbox](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ Đã có |
 | 16 | Lịch sử thay đổi | [Audit & Traceability](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/audit.ts) | ✅ Đã có |
-| 17 | Ghi nhận kế toán | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 Repo riêng — sổ kép nằm ở open-ketoan; OpenSilk giữ hợp đồng ghi sổ |
+| 17 | Ghi nhận kế toán | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 Repo riêng — sổ kép nằm ở open-ketoan; Open Backend giữ hợp đồng ghi sổ |
 | 18 | Kiểm tra lỗi hệ thống | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-silk/blob/main/packages/cli/src/doctor.mjs) | ✅ Đã có |
 | 19 | Sửa lỗi và chống tái diễn | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 Một phần — sổ lỗi đã có; sửa tự động mới có một công thức |
 | 20 | Nâng cấp không mất dữ liệu | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 Một phần — đã có kiểm bản phát hành và diễn tập nâng cấp; ma trận nhiều app còn ca lỗi và ca bỏ qua |
@@ -227,7 +230,7 @@ Vòng phản hồi ngắn hơn mà không nới tiêu chuẩn: `bizcity-test` ch
 
 ## Kiến trúc
 
-<p align="center"><img src="docs/brand/opensilk-tong-quan.svg" alt="Open Silk — One Business Document. One App. Tài liệu nghiệp vụ đi qua AI + Open Silk thành ứng dụng doanh nghiệp; CRM, POS, Kho, Kế toán, AI Agent nối bằng một sợi chỉ đỏ: một mã cho mỗi khách hàng, mặt hàng, chứng từ. Vibe Fast · Build Trust · Connected by Design." width="820"></p>
+<p align="center"><img src="docs/brand/opensilk-tong-quan.svg" alt="Open Backend — One Business Document. One App. Tài liệu nghiệp vụ đi qua AI + Open Backend thành ứng dụng doanh nghiệp; CRM, POS, Kho, Kế toán, AI Agent nối bằng một sợi chỉ đỏ: một mã cho mỗi khách hàng, mặt hàng, chứng từ. Vibe Fast · Build Trust · Connected by Design." width="820"></p>
 
 ### Bạn nhận được gì?
 
@@ -262,7 +265,7 @@ Technical Trust + Business & Accounting Trust khi áp dụng
 
 **Chạy được không có nghĩa là đúng. Đúng về kỹ thuật không có nghĩa là đúng về nghiệp vụ.**
 
-OpenSilk cung cấp hợp đồng, runtime, cơ chế kiểm soát và kiểm chứng dùng chung. [Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan) sở hữu ngữ nghĩa kế toán, quy tắc ghi sổ, sổ cái, giá vốn và quy tắc kế toán/thuế Việt Nam áp dụng. Ứng dụng nghiệp vụ kết nối qua hợp đồng và cổng chuẩn; không tự tạo sổ cái cạnh tranh hoặc đi vòng qua cơ chế kiểm soát kế toán.
+Open Backend cung cấp hợp đồng, runtime, cơ chế kiểm soát và kiểm chứng dùng chung. [Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan) sở hữu ngữ nghĩa kế toán, quy tắc ghi sổ, sổ cái, giá vốn và quy tắc kế toán/thuế Việt Nam áp dụng. Ứng dụng nghiệp vụ kết nối qua hợp đồng và cổng chuẩn; không tự tạo sổ cái cạnh tranh hoặc đi vòng qua cơ chế kiểm soát kế toán.
 
 Không phải ứng dụng nào cũng cần kế toán. App ghi chú, quản lý công việc cá nhân có thể chỉ cần Technical Trust. App bán lẻ, sản xuất cần những kiểm soát nghiệp vụ và kế toán phù hợp. Khai rõ phạm vi áp dụng và chỉ nạp năng lực cần thiết.
 
@@ -332,10 +335,10 @@ Mẫu dùng khóa phát triển local, không phải xác thực production. Kh�
 Mốc tính: từ lúc có tài liệu nghiệp vụ đến **bản chạy được đầu tiên cho luồng chính**, lưu dữ liệu thật, có kiểm thử nghiệm thu. Ba cách làm:
 
 - **Từ đầu:** AI tự dựng mọi thứ, không có nền móng.
-- **Open Silk, chưa dùng skill:** AI dùng lõi Open Silk nhưng prompt tự do.
-- **Open Silk + skill:** AI dùng lõi và [skill soạn sẵn](#skill-soạn-sẵn-cho-ai-agent) đúng loại phần mềm.
+- **Open Backend, chưa dùng skill:** AI dùng lõi Open Backend nhưng prompt tự do.
+- **Open Backend + skill:** AI dùng lõi và [skill soạn sẵn](#skill-soạn-sẵn-cho-ai-agent) đúng loại phần mềm.
 
-| Loại phần mềm | Từ đầu (ước tính) | Open Silk, chưa dùng skill (mục tiêu) | Open Silk + skill (mục tiêu) |
+| Loại phần mềm | Từ đầu (ước tính) | Open Backend, chưa dùng skill (mục tiêu) | Open Backend + skill (mục tiêu) |
 | --- | --- | --- | --- |
 | **Kế toán doanh nghiệp** (sổ kép, chứng từ, báo cáo cơ bản) | 4–8 tuần | 1–2 tuần | 1–3 ngày |
 | **Quản lý kho** (nhập, xuất, kiểm kê, tồn kho) | 2–4 tuần | 3–5 ngày | 4–8 giờ |
@@ -418,15 +421,15 @@ Không giả định bộ sinh template đã tạo đủ cấu trúc UAR trên. 
 
 ## Skill soạn sẵn cho AI Agent
 
-Đừng bắt lập trình viên học OpenSilk trước. Hãy để AI agent của họ biết cách dùng OpenSilk.
+Đừng bắt lập trình viên học Open Backend trước. Hãy để AI agent của họ biết cách dùng Open Backend.
 
 | Skill | Dùng khi | Thử |
 | --- | --- | --- |
-| [**opensilk-start**](https://github.com/hoanganh8389/opensilk-skills) | Anh em mới bắt đầu, muốn agent chọn đúng nền móng | `npx skills add hoanganh8389/opensilk-skills --skill opensilk-start`, rồi: *"Dựng cho anh app quản lý kho nhỏ trên OpenSilk. Dùng lại lõi, đừng xây lại."* |
+| [**opensilk-start**](https://github.com/hoanganh8389/opensilk-skills) | Anh em mới bắt đầu, muốn agent chọn đúng nền móng | `npx skills add hoanganh8389/opensilk-skills --skill opensilk-start`, rồi: *"Dựng cho anh app quản lý kho nhỏ trên Open Backend. Dùng lại lõi, đừng xây lại."* |
 | [**clone-everything**](https://github.com/hoanganh8389/clone-everything) | Có một tài liệu nghiệp vụ, muốn ra ứng dụng | `node clone-everything/cli.ts new my-app/business-doc.md`, điền tài liệu, rồi `node clone-everything/cli.ts check my-app/business-doc.md` |
 | [**excel-to-anything**](https://github.com/hoanganh8389/excel-to-anything) | Có một file Excel, muốn ra ứng dụng chạy được | `npx skills add hoanganh8389/excel-to-anything`, rồi: *"Biến sales.xlsx thành app nhập liệu và báo cáo."* |
 | [**screenshot-to-anything**](https://github.com/hoanganh8389/screenshot-to-anything) | Có ảnh chụp một phần mềm, muốn dựng lại và tự sở hữu | `npx skills add hoanganh8389/screenshot-to-anything`, rồi: *"Dựng lại app trong ảnh này để anh giữ mã và dữ liệu."* |
-| [**opensilk-init**](https://github.com/hoanganh8389/opensilk-agent-kit) | Muốn một app hay module trên lõi: POS, kho, công cụ nội bộ | *"Dùng opensilk-init dựng module POS trên OpenSilk."* |
+| [**opensilk-init**](https://github.com/hoanganh8389/opensilk-agent-kit) | Muốn một app hay module trên lõi: POS, kho, công cụ nội bộ | *"Dùng opensilk-init dựng module POS trên Open Backend."* |
 | [**opensilk-accounting**](https://github.com/hoanganh8389/opensilk-accounting-kit) | Cần kế toán, hoặc muốn POS / cửa hàng / CRM ghi sổ | *"Dùng opensilk-accounting ghi doanh thu cửa hàng này vào sổ Open-Kế Toán."* |
 | [**opensilk-crm**](https://github.com/hoanganh8389/opensilk-crm-kit) | Muốn CRM, danh bạ khách hàng, hộp thư chung | *"Dùng opensilk-crm dựng danh bạ khách hàng có hộp thư chung."* |
 | [**opensilk-erp**](https://github.com/hoanganh8389/opensilk-erp-kit) | Muốn bán hàng, mua hàng, kho, kế toán, khách hàng chung một chỗ, nhiều công ty | *"Dùng opensilk-erp dựng bán hàng, mua hàng, kho cho hai công ty."* |
@@ -435,7 +438,7 @@ Trong Claude Code, `/plugin marketplace add hoanganh8389/opensilk-skills` rồi 
 
 ## Tầm nhìn và cộng đồng
 
-### Vì sao OpenSilk ra đời?
+### Vì sao Open Backend ra đời?
 
 AI giúp gần như bất kỳ ai cũng có thể viết phần mềm. Nhưng phần mềm đẹp, chạy được chưa chắc đã đủ tin cậy để quản lý một doanh nghiệp.
 
@@ -451,7 +454,7 @@ Người dùng không cần trở thành chuyên gia cơ sở dữ liệu, bảo
 
 ### Repo liên quan
 
-**Một nền móng. Hàng nghìn ứng dụng.** Open Silk là lõi nhỏ. Mỗi lĩnh vực là một repo riêng, kết nối qua hợp đồng và cổng chuẩn, không đọc trực tiếp CSDL của nhau.
+**Một nền móng. Hàng nghìn ứng dụng.** Open Backend là lõi nhỏ. Mỗi lĩnh vực là một repo riêng, kết nối qua hợp đồng và cổng chuẩn, không đọc trực tiếp CSDL của nhau.
 
 | Repo | Làm gì | Trạng thái |
 | --- | --- | --- |
@@ -486,13 +489,13 @@ Phiên bản: [0.9.17](https://github.com/hoanganh8389/open-silk/releases/tag/v0
 <!-- opensilk:faq:start -->
 ## Câu hỏi thường gặp
 
-### OpenSilk là gì?
+### Open Backend là gì?
 
-OpenSilk là framework TypeScript mã nguồn mở để AI xây phần mềm doanh nghiệp liên thông kế toán. Anh em dùng lại nền móng, năng lực và tri thức nghiệp vụ đã có, agent tìm chúng qua Open Neuralese (chuẩn bản nháp), rồi kiểm chứng kết quả theo đúng phạm vi.
+Open Backend (trước đây là OpenSilk) là nền tảng backend TypeScript mã nguồn mở, tự host được, cho lập trình viên và AI Agent, kèm business framework cho phần mềm doanh nghiệp liên thông kế toán. Anh em dùng lại nền móng, năng lực có sẵn và Silks (kinh nghiệm nghiệp vụ và kỹ thuật), agent tìm chúng qua Open Neuralese (chuẩn bản nháp), rồi kiểm chứng kết quả theo đúng phạm vi.
 
 ### Đây có phải ERP hay phần mềm kế toán không?
 
-Không. OpenSilk là nền móng để anh em xây ứng dụng của chính mình. Việc ghi sổ thuộc Open-Kế Toán, một lõi riêng. Ứng dụng chạy độc lập hoặc kết nối qua hợp đồng.
+Không. Open Backend là nền móng để anh em xây ứng dụng của chính mình. Việc ghi sổ thuộc Open-Kế Toán, một lõi riêng. Ứng dụng chạy độc lập hoặc kết nối qua hợp đồng.
 
 ### Ứng dụng nào cũng phải ghi sổ à?
 
@@ -504,11 +507,11 @@ Cửa hàng và POS, bán hàng, mua hàng, kho và giá vốn, công nợ, CRM,
 
 ### Có thay Supabase không?
 
-Không nhất thiết. Supabase là nền tảng backend phổ thông; OpenSilk tập trung vào nền móng nghiệp vụ và luồng liên thông kế toán. Chọn theo độ phù hợp. OpenSilk chưa công bố kết quả so sánh và chưa có adapter Supabase.
+Không nhất thiết. Supabase là nền tảng backend phổ thông, có dịch vụ được quản lý riêng. Open Backend là backend tự host được, có thêm business framework, luồng liên thông kế toán và Silks. Chọn theo độ phù hợp. Open Backend chưa công bố kết quả so sánh và chưa có adapter Supabase.
 
 ### Khác gì Odoo hay ERPNext?
 
-Odoo và ERPNext là sản phẩm ERP hoàn chỉnh viết bằng Python: cài về rồi cấu hình, mở rộng bên trong nền tảng của chúng. OpenSilk là nền móng TypeScript để anh em cùng AI xây ứng dụng của chính mình; mã của ứng dụng là của anh em.
+Odoo và ERPNext là sản phẩm ERP hoàn chỉnh viết bằng Python: cài về rồi cấu hình, mở rộng bên trong nền tảng của chúng. Open Backend là nền móng TypeScript để anh em cùng AI xây ứng dụng của chính mình; mã của ứng dụng là của anh em.
 
 ### Tiết kiệm được bao nhiêu token?
 
@@ -528,7 +531,7 @@ Có đường đi qua Open-Kế Toán, lõi kế toán Việt Nam mã nguồn m�
 
 ### Dùng được với trợ lý AI nào?
 
-Claude Code, Cursor, Codex và Gemini CLI, qua bộ OpenSilk Agent Skills. AgentLess Skill dùng được cả khi không dùng OpenSilk và chọn đường ngắn nhất mà an toàn.
+Claude Code, Cursor, Codex và Gemini CLI, qua bộ Open Backend Agent Skills. AgentLess Skill dùng được cả khi không dùng Open Backend và chọn đường ngắn nhất mà an toàn.
 
 ### Giá bao nhiêu, giấy phép gì?
 
@@ -556,13 +559,13 @@ Các thành phần mã nguồn mở theo GPL-2.0-or-later, không thu phí bản
 | AP01 · Repeat adoption | ≥ 35 % | ≥ 60 % |
 | AP03 · Verified cross-app agent task rate | ≥ 90 % | ≥ 98 % |
 
-<sub>Mục tiêu D90 và D365. Trạng thái sống, bằng chứng và cả 59 chỉ số: [Bảng chỉ số áp dụng OpenSilk](https://github.com/hoanganh8389/opensilk-growth/blob/main/reports/scoreboard.vi.md) · chiến lược: [Bizcity Agent-Centric](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/strategy/BIZCITY-AGENT-CENTRIC-STRATEGY.md).</sub>
+<sub>Mục tiêu D90 và D365. Trạng thái sống, bằng chứng và cả 59 chỉ số: [Bảng chỉ số áp dụng Open Backend](https://github.com/hoanganh8389/opensilk-growth/blob/main/reports/scoreboard.vi.md) · chiến lược: [Bizcity Agent-Centric](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/strategy/BIZCITY-AGENT-CENTRIC-STRATEGY.md).</sub>
 <!-- opensilk:scoreboard:end -->
 
 ## Giấy phép và cộng đồng
 
 <!-- [2026-12-08 07:59 PM Johnny Chu - Chu Hoàng Anh] GEO-2 — LICENSE holds only the GPL-2.0 text so GitHub detects it; scope, authorship and trademark notes moved to NOTICE -->
-[GPL-2.0-or-later](LICENSE) · [Thông báo giấy phép](NOTICE). Open Silk là sản phẩm của BizCity. [Nhãn hiệu](TRADEMARK.md) · [Thương hiệu](docs/BRAND.md). Mã nguồn mở không đồng nghĩa miễn phí hạ tầng, AI, triển khai và vận hành. Rà soát nghĩa vụ giấy phép khi phân phối phần mềm.
+[GPL-2.0-or-later](LICENSE) · [Thông báo giấy phép](NOTICE). Open Backend là sản phẩm của BizCity. [Nhãn hiệu](TRADEMARK.md) · [Thương hiệu](docs/BRAND.md). Mã nguồn mở không đồng nghĩa miễn phí hạ tầng, AI, triển khai và vận hành. Rà soát nghĩa vụ giấy phép khi phân phối phần mềm.
 
 **Làm chủ mã nguồn. Làm chủ dữ liệu. Làm chủ tương lai.**
 
@@ -573,9 +576,9 @@ Các thành phần mã nguồn mở theo GPL-2.0-or-later, không thu phí bản
 
 Chiến dịch: [Bỏ SaaS chỉ trong 10 phút, 90% đã xong, nếu bạn muốn.](https://github.com/hoanganh8389/awesome-kill-saas) · Công cụ của chiến dịch: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
 
-**[Powered by OpenSilk](https://github.com/hoanganh8389/open-silk).**
+**[Powered by Open Backend](https://github.com/hoanganh8389/open-silk).**
 
-⭐ [Star OpenSilk trên GitHub](https://github.com/hoanganh8389/open-silk) · [Báo lỗi](https://github.com/hoanganh8389/open-silk/issues) — Được xây dựng công khai bởi nhóm OpenSilk.
+⭐ [Star Open Backend trên GitHub](https://github.com/hoanganh8389/open-silk) · [Báo lỗi](https://github.com/hoanganh8389/open-silk/issues) — Được xây dựng công khai bởi nhóm Open Backend.
 <!-- opensilk:footer:end -->
 
 <!-- opensilk:contact:start -->

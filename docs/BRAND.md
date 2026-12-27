@@ -1,25 +1,28 @@
-# Open Silk — chuẩn thương hiệu
+# Open Backend — chuẩn thương hiệu
 
 <!-- [2026-11-29 08:14 PM Johnny Chu - Chu Hoàng Anh] BRAND — chủ chốt: tên sản phẩm của open-core là Open Silk; câu chuyện sợi chỉ đỏ; giữ tên repo, tên gói, BizCity là công ty. -->
 <!-- [2026-11-29 09:48 PM Johnny Chu - Chu Hoàng Anh] BRAND — chủ chốt 2026-11-29: "Giữ tên open-silk", "chấp nhận tên mới, sửa brand" (repo GitHub đã đổi open-core → open-silk) -->
 
 > **Chốt 2026-11-29.** Tài liệu này là nguồn duy nhất cho tên gọi. Khi một tài liệu khác viết khác, sửa tài liệu đó theo đây.
 
+<!-- [2026-12-27 11:07 PM Johnny Chu - Chu Hoàng Anh] OBM-1 — chủ 2026-12-27: OpenSilk / Open Silk đổi thành Open Backend (opensilk-growth docs/OPEN-BACKEND-MIGRATION.md) -->
+> **Đổi tên 2026-12-27.** Sản phẩm tên **Open Backend** (trước đây là OpenSilk / Open Silk): nền tảng backend mã nguồn mở, tự host được, dẫn dắt bằng kinh nghiệm, cho lập trình viên và AI Agent. **Silk** là phát kiến đặc trưng của Open Backend (Business Silk, Trust Silk), không phải sản phẩm riêng. Repo sẽ đổi từ `open-silk` thành `open-backend` khi các cổng chuyển đổi đạt; tới lúc đó URL vẫn là `open-silk`. Định danh máy giữ nguyên: ID Silk `hoanganh8389/open-silk:…`, `open-silk:L-nn`, marker `opensilk:*`, `OPENSILK_*`, lệnh `opensilk`, namespace chữ ký `opensilk-release`, gói `@bizcity/*`. Các mục §3 trở đi giữ câu chuyện của tên cũ làm lịch sử.
+
 ## 1. Tên
 
 | Dùng ở đâu | Viết | Ví dụ |
 |---|---|---|
-| Tên sản phẩm, trong câu văn, tiêu đề, giao diện | **Open Silk** | "Open Silk lo phần app nào cũng cần." |
-| Kèm đơn vị làm ra | **Open Silk — by BizCity** | chân trang, trang giới thiệu |
+| Tên sản phẩm, trong câu văn, tiêu đề, giao diện | **Open Backend** | "Open Backend lo phần app nào cũng cần." |
+| Kèm đơn vị làm ra | **Open Backend — by BizCity** | chân trang, trang giới thiệu |
 | Tên repo, URL, đường tải bản phát hành <!-- [2026-11-29 09:48 PM Johnny Chu - Chu Hoàng Anh] BRAND — chủ chốt 2026-11-29: "Giữ tên open-silk", "chấp nhận tên mới, sửa brand" (repo GitHub đã đổi open-core → open-silk) --> | **`open-silk`** | `hoanganh8389/open-silk`, `https://github.com/hoanganh8389/open-silk/releases/download/v0.7.0/…` |
 | Mã định danh máy của nhân (giữ nguyên) | `open-core` | `"id": "open-core"` trong `bizcity.app.json`, `requires: { "open-core": "^1.0" }` của app, khoá trong `scoreboard.json` |
 | Tên gói npm | `@bizcity/*` (giữ nguyên) | `@bizcity/platform`, `@bizcity/module-sdk` |
 | Công ty, nhãn hiệu, bản quyền | **BizCity** | `Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity` |
 
-- **Không viết:** "Open-Silk", "OpenSilk", "open silk" trong câu văn; "Open-Core" hay "Bizcity Core" để chỉ sản phẩm.
+- **Không viết:** "OpenBackend", "Open-Backend", "open backend" trong câu văn; tên cũ "OpenSilk", "Open Silk" chỉ dùng khi nói lịch sử hoặc trong ghi chú "trước đây là OpenSilk"; "Open-Core" hay "Bizcity Core" để chỉ sản phẩm.
 - **Repo đã đổi tên thành `open-silk` (2026-11-29, chủ chấp nhận).** GitHub chuyển hướng tên cũ `open-core` sang tên mới — kể cả đường tải bản phát hành — **chỉ khi không có repo nào khác tên `open-core`**. Luật: **không bao giờ tạo lại repo `hoanganh8389/open-core`**; tài liệu và đường cài mới viết `open-silk`; app đang ghim đường cũ chuyển sang đường mới ở lần nâng lõi kế tiếp. <!-- [2026-11-29 09:48 PM Johnny Chu - Chu Hoàng Anh] BRAND — chủ chốt 2026-11-29: "Giữ tên open-silk", "chấp nhận tên mới, sửa brand" (repo GitHub đã đổi open-core → open-silk) -->
 - **Vì sao giữ mã `open-core` và gói `@bizcity/*`:** đó là mã máy đọc (manifest, `requires`, bảng điểm, đường import). Đổi làm mọi app đang cài lõi (open-cake, open-ketoan, open-kiot…) gãy. Nếu đổi thì có lộ trình riêng, đi cùng một bản phát hành.
-- **Tên app trong hệ sinh thái giữ nguyên:** open-cake, open-ketoan, open-kiot, open-pos… Mỗi app là một hạt; Open Silk là sợi chỉ.
+- **Tên app trong hệ sinh thái giữ nguyên:** open-cake, open-ketoan, open-kiot, open-pos… Mỗi app là một hạt; Open Backend là nền, Silk là sợi chỉ kinh nghiệm.
 
 ## 2. Logo và màu
 
@@ -27,7 +30,7 @@
 
 ![opensilk](brand/opensilk-logo.png)
 
-- **Nhãn chữ:** `opensilk` — một từ, chữ thường, đen. Chỉ dùng trong logo; trong câu văn vẫn viết **Open Silk** (§1).
+- **Nhãn chữ:** `opensilk` — một từ, chữ thường, đen. Chỉ dùng trong logo cũ; trong câu văn viết **Open Backend** (§1). Logo mới chờ chủ duyệt.
 - **Hai chi tiết đỏ, cùng một ý:** chấm trên chữ **i** là một điểm dữ liệu (một mã, một chứng từ); **sợi chỉ đỏ** luồn qua chữ **o** rồi chạy dài dưới cả chữ là luồng dữ liệu nối mọi app.
 - **Tệp gốc:** [`docs/brand/opensilk-logo.png`](brand/opensilk-logo.png) (2172 × 724, nền trắng). Bản SVG và bản nền tối: chưa có.
 

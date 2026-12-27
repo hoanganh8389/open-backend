@@ -1,13 +1,16 @@
 <!-- [2026-12-27 06:49 PM Johnny Chu - Chu Hoàng Anh] D2A-P0-6 — 简体中文版 (Lane 4)：英文 README.md 是源版本；生成块来自 opensilk-growth brand/messaging.json，其余正文对照英文版人工翻译，下方 i18n 标记记录所依据的英文版本。 -->
 <p align="center"><a href="README.md">English</a> · <a href="README.vi.md">Tiếng Việt</a> · <b>简体中文</b></p>
-<!-- opensilk:i18n source=3b83262ad541 -->
+<!-- opensilk:i18n source=08f9cce725dc -->
 
 <p align="center"><img src="docs/brand/opensilk-agent-less.svg" alt="Agent Less. Build More. Less Rebuilding, Less Rewriting, Less Rediscovery." width="820"></p>
 
 # AI 有智能，Silks 赋予它经验。
 
+<!-- [2026-12-27 11:08 PM Johnny Chu - Chu Hoàng Anh] OBM-1 — owner 2026-12-27: brand Open Backend (formerly OpenSilk); text from opensilk-growth brand/messaging.json (category, promise) -->
+**Open Backend**（原名 OpenSilk）—— 面向开发者和 AI Agent 的开源、可自托管、经验驱动的后端。构建任何应用。掌控你的后端。继承真实世界的经验。
+
 <!-- opensilk:campaign:start -->
-**OpenSilk 是一个开源框架，将真实的业务知识和工程经验沉淀为可复用的 Silks，让不同的 AI 模型都能继承已有经验，而不必从零开始。**
+**Open Backend 是面向开发者和 AI Agent 的开源后端。Silk 是它的标志性创新：将真实的业务知识和工程经验沉淀为可复用的 Silks，让不同的 AI 模型都能继承已有经验，而不必从零开始。**
 
 真实的企业。真实的问题。真实的经验。
 
@@ -37,7 +40,7 @@
 
 **一个开源的 Neuralese 框架：为 AI 构建、业财一体化的业务软件积累真实世界的业务经验。**
 
-OpenSilk 是一个开源框架，用来让 AI 构建业财一体化的业务软件。你的 Agent 为什么要再写一遍登录、重写一个已经存在的函数、或者重新研究别人早已定下来的业务规则？**Open Neuralese** 是我们的开放语义标准（目前是草案），它让 Agent 先发现已有的东西，读懂它是什么、可信到什么程度，然后只加载需要的部分。这三样都复用起来，把时间和 token 花在只有你的业务才有的地方，代码、数据和知识都归你自己。
+Open Backend 是一个开源框架，用来让 AI 构建业财一体化的业务软件。你的 Agent 为什么要再写一遍登录、重写一个已经存在的函数、或者重新研究别人早已定下来的业务规则？**Open Neuralese** 是我们的开放语义标准（目前是草案），它让 Agent 先发现已有的东西，读懂它是什么、可信到什么程度，然后只加载需要的部分。这三样都复用起来，把时间和 token 花在只有你的业务才有的地方，代码、数据和知识都归你自己。
 
 **从哪里开始：**
 
@@ -55,13 +58,13 @@ OpenSilk 是一个开源框架，用来让 AI 构建业财一体化的业务软�
 
 **为什么要为同一个问题，花钱让 AI 解决两次？**
 
-一个开源框架：在 ERP 核心之上，把真实的业务经验沉淀为可复用的 Silks，服务于 AI 构建、与会计打通的软件；配合 Open Neuralese（一个开放标准草案）帮助 AI Agent 查找、核验并复用这些经验。 **账目正确。数据自有。**
+面向开发者和 AI Agent 的开源、可自托管后端：可复用的后端能力、面向与会计打通的软件的业务框架和技术可信控制，以及 Silks——Agent 通过 Open Neuralese（一个开放标准草案）查找并复用的真实业务与工程经验。 **账目正确。数据自有。**
 
 ### Three Less
 
 |  | 你复用的是什么 | 层级 |
 | --- | --- | --- |
-| **Less Rebuilding** | 登录、租户、主数据、单据、视图、工作流、同步和数据库迁移都已经就绪。 | [OpenSilk Framework](https://github.com/hoanganh8389/open-silk) |
+| **Less Rebuilding** | 登录、租户、主数据、单据、视图、工作流、同步和数据库迁移都已经就绪。 | [Open Backend Framework](https://github.com/hoanganh8389/open-silk) |
 | **Less Rewriting** | Agent 先查找已有的函数、类和契约，再决定是否编写新代码。 | [Open BA](https://bizcity.vn/open-library/) |
 | **Less Rediscovery** | 业务规则、例外情况和已确认的决策直接读取，而不是重新研究一遍。 | [Silk Thread](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-SILK-THREAD-v1.md) |
 
@@ -85,11 +88,11 @@ OpenSilk 是一个开源框架，用来让 AI 构建业财一体化的业务软�
 
 | 名称 | 角色 |
 | --- | --- |
-| **OpenSilk** | 框架：Agent 不必重建的基础，也是发布 Open Neuralese 的项目 |
+| **Open Backend** | 框架：Agent 不必重建的基础，也是发布 Open Neuralese 的项目 |
 | **Open Neuralese** | 语义标准：Agent 如何在 token 预算内找到资产、读懂它是什么以及可信到什么程度 |
 | **Business Silks** | 业务知识资产，Open Neuralese 描述的第一类资产 |
 | **Open BA** | 开源业务分析库（原 Open Library），负责索引和提供这些资产 |
-| **AgentLess Skill** | 一个独立的 Skill，选择最简单的安全路线；在 OpenSilk 项目中会先把 Agent 引向资产库 |
+| **AgentLess Skill** | 一个独立的 Skill，选择最简单的安全路线；在 Open Backend 项目中会先把 Agent 引向资产库 |
 
 <sub>Open Neuralese 不是模型之间的隐式通信，不是向量嵌入格式，也不是已确立的国际标准。这个名字指的是为 Agent 编写的结构化表示，与模型内部如何通信无关。 在 opensilk-benchmarks 发布受控的 Agent 运行结果之前，我们不宣称任何节省、准确率提升或优势。 [阅读标准草案](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/OPEN-NEURALESE-v1.md).</sub>
 
@@ -119,7 +122,7 @@ Read https://raw.githubusercontent.com/hoanganh8389/agentless-skill/v0.1.1/skill
 并按照它完成这个任务：<用一句话描述你要构建或修改的内容>
 ```
 
-示例任务： *构建一个收货工具，记录商品、批次、到期日和数量。在合适的地方复用 OpenSilk 能力和 Business Silks；告诉我还缺什么，并验证结果。*
+示例任务： *构建一个收货工具，记录商品、批次、到期日和数量。在合适的地方复用 Open Backend 能力和 Business Silks；告诉我还缺什么，并验证结果。*
 
 ### 从你手头已有的开始
 
@@ -130,11 +133,11 @@ Read https://raw.githubusercontent.com/hoanganh8389/agentless-skill/v0.1.1/skill
 | 一个 Excel 文件 | [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) | 先还原规则、确认，再构建 |
 | 你有权重建的软件截图 | [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) | 把它重建为你自己的应用 |
 | 一个 HTML 页面或原型 | [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) | 变成能保存数据、可分享的页面 |
-| 其他情况 | [OpenSilk Skills](https://github.com/hoanganh8389/opensilk-skills) | 完整的 Skill 目录 |
+| 其他情况 | [Open Backend Skills](https://github.com/hoanganh8389/opensilk-skills) | 完整的 Skill 目录 |
 
 ## 公开基准测试
 
-同样的需求、同样的模型、同样的验收检查，五个起点：从零开始 → OpenSilk → + Open Library → + Business Silks → + AgentLess。每次运行都会公开，包括对我们不利的结果；每个分支累计 5 次通过后，该任务才会报告结果。 [查看运行记录](https://github.com/hoanganh8389/opensilk-benchmarks/blob/main/BENCHMARKS.md).
+同样的需求、同样的模型、同样的验收检查，五个起点：从零开始 → Open Backend → + Open Library → + Business Silks → + AgentLess。每次运行都会公开，包括对我们不利的结果；每个分支累计 5 次通过后，该任务才会报告结果。 [查看运行记录](https://github.com/hoanganh8389/opensilk-benchmarks/blob/main/BENCHMARKS.md).
 
 ## 业务应用
 
@@ -153,18 +156,18 @@ Read https://raw.githubusercontent.com/hoanganh8389/agentless-skill/v0.1.1/skill
 
 AI 能让应用跑起来，却不能保证数字是对的。一个能跑的销售应用，照样可能把库存、应收应付、销售成本和利润算错，让不该改单据的人改了单据，或者在下一次升级时出问题。通常等你发现的时候，已经是你的会计或你的客户先发现了。
 
-Dual Trust 两头都检查。**技术标准**来自 OpenSilk Core：安全、数据完整性、权限、事务安全、升级、恢复、SelfCheck 与 SelfFix。**业务标准**来自 Business Specs 和 [Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan)：业务规则、正确的库存、收入和费用、单据可追溯、总账对账、会计控制。下面基础能力清单的最后，就是这张双轴表：Dual Trust —— 最大的不同。
+Dual Trust 两头都检查。**技术标准**来自 Open Backend Core：安全、数据完整性、权限、事务安全、升级、恢复、SelfCheck 与 SelfFix。**业务标准**来自 Business Specs 和 [Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan)：业务规则、正确的库存、收入和费用、单据可追溯、总账对账、会计控制。下面基础能力清单的最后，就是这张双轴表：Dual Trust —— 最大的不同。
 
 每一项检查都公开运行在 [Trust Scoreboard](docs/trust/TRUST-SCOREBOARD.md) 上，你能清楚看到每一项测的是什么。
 
-OpenSilk 是一个**开源业务应用框架**。你可以用它**用 AI 构建 ERP**，把它当作 **TypeScript 主数据框架**、**多租户 ERP 起步套件**，或者运行**可自托管的 AI 业务应用**，代码和数据都归你所有。它可以配合 **Claude Code、Cursor、Codex、Gemini CLI** 以及其他编程 Agent 使用。**业财一体化的业务软件**，正是它要解决的问题。
+Open Backend 是一个**开源业务应用框架**。你可以用它**用 AI 构建 ERP**，把它当作 **TypeScript 主数据框架**、**多租户 ERP 起步套件**，或者运行**可自托管的 AI 业务应用**，代码和数据都归你所有。它可以配合 **Claude Code、Cursor、Codex、Gemini CLI** 以及其他编程 Agent 使用。**业财一体化的业务软件**，正是它要解决的问题。
 
 <!-- opensilk:capabilities:start -->
 ## Dual Trust —— 最大的不同
 
 AI 可以很快做出一个销售应用。但一个能运行的应用，在库存、往来款、销售成本和利润上不一定是正确的。
 
-| Technical Trust · OpenSilk Core | Business Trust · Business Specs + Open-Kế Toán |
+| Technical Trust · Open Backend Core | Business Trust · Business Specs + Open-Kế Toán |
 | --- | --- |
 | 安全 | 业务标准 |
 | 数据完整性 | 库存数字正确 |
@@ -186,7 +189,7 @@ AI 可以很快做出一个销售应用。但一个能运行的应用，在库�
 - 人不需要成为技术专家。
 - 双方都专注于业务，使用现成的 Skill：Clone Everything、Excel to Anything、Screenshot to Anything。
 
-| # | AI 通常要重建的部分 | OpenSilk 能力 | 状态 |
+| # | AI 通常要重建的部分 | Open Backend 能力 | 状态 |
 | ---: | --- | --- | --- |
 | 1 | 应用启动 | [Universal App Runner](https://github.com/hoanganh8389/open-silk/blob/main/packages/server/src/index.ts) | 🟡 部分提供 — 已有 runner 和 CLI；validate / plan / build / start 尚待完成 |
 | 2 | 数据库 | [PostgreSQL Foundation](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/db/client.ts) | ✅ 已提供 |
@@ -204,7 +207,7 @@ AI 可以很快做出一个销售应用。但一个能运行的应用，在库�
 | 14 | 应用集成 | [API / MCP Contracts](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src) | ✅ 已提供 |
 | 15 | 数据同步 | [Outbox / Inbox](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/sync-inbox.ts) | ✅ 已提供 |
 | 16 | 变更历史 | [Audit & Traceability](https://github.com/hoanganh8389/open-silk/blob/main/packages/platform/src/core/audit.ts) | ✅ 已提供 |
-| 17 | 会计分录 | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 独立仓库 — 复式总账在 open-ketoan 中；OpenSilk 持有记账契约 |
+| 17 | 会计分录 | [Open-Kế Toán](https://github.com/hoanganh8389/open-silk/blob/main/packages/contracts/src/documents.ts) | 🔗 独立仓库 — 复式总账在 open-ketoan 中；Open Backend 持有记账契约 |
 | 18 | 系统健康检查 | [SelfCheck / DB Doctor](https://github.com/hoanganh8389/open-silk/blob/main/packages/cli/src/doctor.mjs) | ✅ 已提供 |
 | 19 | 修复错误并防止重复发生 | [SelfFix / Failure Ledger](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-loi-da-gap.mjs) | 🟡 部分提供 — 故障账本已发布；自动修复目前只有一个方案 |
 | 20 | 升级不丢数据 | [Compatibility & Data Continuity](https://github.com/hoanganh8389/open-silk/blob/main/tools/kiem-ban-phat-hanh.mjs) | 🟡 部分提供 — 已有发布检查和升级演练；跨应用发布矩阵仍有失败和跳过项 |
@@ -214,7 +217,7 @@ AI 可以很快做出一个销售应用。但一个能运行的应用，在库�
 
 ## 架构
 
-<p align="center"><img src="docs/brand/opensilk-tong-quan.svg" alt="Open Silk — One Business Document. One App. A business document goes through AI + Open Silk and becomes a business application; CRM, POS, Inventory, Accounting and AI Agents are joined by one red thread: one identity for every customer, item and document. Vibe Fast · Build Trust · Connected by Design." width="820"></p>
+<p align="center"><img src="docs/brand/opensilk-tong-quan.svg" alt="Open Backend — One Business Document. One App. A business document goes through AI + Open Backend and becomes a business application; CRM, POS, Inventory, Accounting and AI Agents are joined by one red thread: one identity for every customer, item and document. Vibe Fast · Build Trust · Connected by Design." width="820"></p>
 
 ### 你能得到什么
 
@@ -249,7 +252,7 @@ Open Silk Foundation + Universal App Runner
 
 **能运行不等于正确。技术上正确的应用，不一定在业务上正确。**
 
-Open Silk 提供通用的契约、运行时、控制和验证机制。[Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan) 负责会计语义、记账、总账、成本核算以及适用的越南会计和税务规则。业务应用通过既定的契约和端口集成，不得另建与之竞争的总账，也不得绕过会计控制。Open-Kế Toán 按越南的会计制度实现，它不代表符合中国的会计或税务标准。
+Open Backend 提供通用的契约、运行时、控制和验证机制。[Open-Kế Toán](https://github.com/hoanganh8389/open-ketoan) 负责会计语义、记账、总账、成本核算以及适用的越南会计和税务规则。业务应用通过既定的契约和端口集成，不得另建与之竞争的总账，也不得绕过会计控制。Open-Kế Toán 按越南的会计制度实现，它不代表符合中国的会计或税务标准。
 
 并不是每个应用都需要会计。个人笔记或任务管理可能只需要技术信任。零售或制造类应用则需要与其范围相关的业务控制和会计能力。声明适用范围，只加载需要的部分。
 
@@ -319,10 +322,10 @@ TEST_DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/postgres \
 从一份完成的业务文档算起，到**主流程的第一个可用版本**为止：数据真实持久化，验收测试通过。三种工作方式：
 
 - **从零开始：**AI 在没有任何基础的情况下构建一切。
-- **Open Silk，不用 skill：**AI 使用 Open Silk 核心，提示词自由发挥。
-- **Open Silk + skill：**AI 使用核心，再加上针对这类软件的[现成 skill](#ai-编程-agent-的现成-skill)。
+- **Open Backend，不用 skill：**AI 使用 Open Backend 核心，提示词自由发挥。
+- **Open Backend + skill：**AI 使用核心，再加上针对这类软件的[现成 skill](#ai-编程-agent-的现成-skill)。
 
-| 软件 | 从零开始（估计） | Open Silk，不用 skill（目标） | Open Silk + skill（目标） |
+| 软件 | 从零开始（估计） | Open Backend，不用 skill（目标） | Open Backend + skill（目标） |
 | --- | --- | --- | --- |
 | **企业会计**（复式记账、单据、基础报表） | 4–8 周 | 1–2 周 | 1–3 天 |
 | **库存管理**（入库、出库、盘点、结存） | 2–4 周 | 3–5 天 | 4–8 小时 |
@@ -404,15 +407,15 @@ my-business/
 
 ## AI 编程 Agent 的现成 skill
 
-别让开发者先去学 Open Silk，让他们的 AI Agent 知道怎么用它。
+别让开发者先去学 Open Backend，让他们的 AI Agent 知道怎么用它。
 
 | Skill | 什么时候用 | 试试 |
 | --- | --- | --- |
-| [**opensilk-start**](https://github.com/hoanganh8389/opensilk-skills) | 刚开始，想让 Agent 选对基础 | `npx skills add hoanganh8389/opensilk-skills --skill opensilk-start`，然后：*“在 OpenSilk 上构建一个小型库存应用。复用核心，不要重建。”* |
+| [**opensilk-start**](https://github.com/hoanganh8389/opensilk-skills) | 刚开始，想让 Agent 选对基础 | `npx skills add hoanganh8389/opensilk-skills --skill opensilk-start`，然后：*“在 Open Backend 上构建一个小型库存应用。复用核心，不要重建。”* |
 | [**clone-everything**](https://github.com/hoanganh8389/clone-everything) | 你有一份业务文档，想得到一个应用 | `node clone-everything/cli.ts new my-app/business-doc.md`，填写内容，然后 `node clone-everything/cli.ts check my-app/business-doc.md` |
 | [**excel-to-anything**](https://github.com/hoanganh8389/excel-to-anything) | 你有一个 Excel 文件，想要一个能用的应用 | `npx skills add hoanganh8389/excel-to-anything`，然后：*“把 sales.xlsx 变成一个录入和报表应用。”* |
 | [**screenshot-to-anything**](https://github.com/hoanganh8389/screenshot-to-anything) | 你有某个软件的截图，想重建一个并自己拥有它 | `npx skills add hoanganh8389/screenshot-to-anything`，然后：*“把截图里的应用重建出来，代码和数据都归我。”* |
-| [**opensilk-init**](https://github.com/hoanganh8389/opensilk-agent-kit) | 你想在核心上做一个应用或模块：POS、库存、内部工具 | *“用 opensilk-init 在 OpenSilk 上开始一个 POS 模块。”* |
+| [**opensilk-init**](https://github.com/hoanganh8389/opensilk-agent-kit) | 你想在核心上做一个应用或模块：POS、库存、内部工具 | *“用 opensilk-init 在 Open Backend 上开始一个 POS 模块。”* |
 | [**opensilk-accounting**](https://github.com/hoanganh8389/opensilk-accounting-kit) | 你需要会计，或者想让 POS、门店、CRM 记账到总账 | *“用 opensilk-accounting 把这家店的销售记账到 Open-Kế Toán 总账。”* |
 | [**opensilk-crm**](https://github.com/hoanganh8389/opensilk-crm-kit) | 你想要 CRM、客户数据库或共享收件箱 | *“用 opensilk-crm 构建一个带共享收件箱的客户数据库。”* |
 | [**opensilk-erp**](https://github.com/hoanganh8389/opensilk-erp-kit) | 你想把销售、采购、库存、会计和客户放在一起，并支持多租户 | *“用 opensilk-erp 为两家公司配置销售、采购和库存。”* |
@@ -421,7 +424,7 @@ my-business/
 
 ## 愿景与社区
 
-### 为什么要有 Open Silk
+### 为什么要有 Open Backend
 
 AI 让几乎每个人都能写软件。但一个看起来不错、能跑起来的应用，不一定安全、正确，也不一定能用来经营一门生意。
 
@@ -437,7 +440,7 @@ AI 让几乎每个人都能写软件。但一个看起来不错、能跑起来�
 
 ### 相关仓库
 
-**一个基础，许多应用。**Open Silk 是一个小核心。每个领域都是独立的仓库，通过契约和端口连接，而不是互相读取对方的数据库。
+**一个基础，许多应用。**Open Backend 是一个小核心。每个领域都是独立的仓库，通过契约和端口连接，而不是互相读取对方的数据库。
 
 | 仓库 | 做什么 | 状态 |
 | --- | --- | --- |
@@ -470,13 +473,13 @@ AI 让几乎每个人都能写软件。但一个看起来不错、能跑起来�
 <!-- opensilk:faq:start -->
 ## 常见问题
 
-### OpenSilk 是什么？
+### Open Backend 是什么？
 
-OpenSilk 是一个开源 TypeScript 框架，用于由 AI 构建、与会计打通的企业软件。你可以复用基础框架、现有能力和业务知识——Agent 通过 Open Neuralese（一个标准草案）找到它们——并在明确的范围内验证结果。
+Open Backend（原名 OpenSilk）是面向开发者和 AI Agent 的开源、可自托管 TypeScript 后端，并带有面向与会计打通的企业软件的业务框架。你可以复用基础框架、现有能力和 Silks（业务与工程经验）——Agent 通过 Open Neuralese（一个标准草案）找到它们——并在明确的范围内验证结果。
 
 ### 它是 ERP 或会计软件吗？
 
-不是。OpenSilk 是一个基础框架，你在上面构建自己的应用。记账由独立的引擎 Open-Kế Toán 负责。应用可以独立运行，也可以通过契约与它对接。
+不是。Open Backend 是一个基础框架，你在上面构建自己的应用。记账由独立的引擎 Open-Kế Toán 负责。应用可以独立运行，也可以通过契约与它对接。
 
 ### 每个应用都必须记账吗？
 
@@ -488,11 +491,11 @@ OpenSilk 是一个开源 TypeScript 框架，用于由 AI 构建、与会计打�
 
 ### 它能替代 Supabase 吗？
 
-不一定。Supabase 是通用后端平台；OpenSilk 专注于业务基础和与会计打通的流程。请按需求选择。OpenSilk 目前没有发布对比结果，也没有提供 Supabase 适配器。
+不一定。Supabase 是通用后端平台，提供自己的托管服务。Open Backend 是可自托管的后端，额外提供业务框架、与会计打通的流程和 Silks。请按需求选择。Open Backend 目前没有发布对比结果，也没有提供 Supabase 适配器。
 
 ### 它和 Odoo、ERPNext 有什么不同？
 
-Odoo 和 ERPNext 是用 Python 编写的完整 ERP 产品，需要在其平台内安装、配置和扩展。OpenSilk 是一个 TypeScript 基础框架，你和 AI Agent 一起在上面构建自己的应用，交付应用的代码归你所有。
+Odoo 和 ERPNext 是用 Python 编写的完整 ERP 产品，需要在其平台内安装、配置和扩展。Open Backend 是一个 TypeScript 基础框架，你和 AI Agent 一起在上面构建自己的应用，交付应用的代码归你所有。
 
 ### 它能节省多少 token？
 
@@ -512,7 +515,7 @@ Open Neuralese 是我们的开放语义标准，帮助 AI Agent 发现、理解�
 
 ### 哪些 AI 编程 Agent 可以使用？
 
-Claude Code、Cursor、Codex 和 Gemini CLI，通过 OpenSilk Agent Skills 使用。AgentLess Skill 不依赖 OpenSilk 也能工作，并会选择最短的安全路线。
+Claude Code、Cursor、Codex 和 Gemini CLI，通过 Open Backend Agent Skills 使用。AgentLess Skill 不依赖 Open Backend 也能工作，并会选择最短的安全路线。
 
 ### 费用和许可证是什么？
 
@@ -540,12 +543,12 @@ Claude Code、Cursor、Codex 和 Gemini CLI，通过 OpenSilk Agent Skills 使�
 | AP01 · Repeat adoption | ≥ 35 % | ≥ 60 % |
 | AP03 · Verified cross-app agent task rate | ≥ 90 % | ≥ 98 % |
 
-<sub>D90 与 D365 为目标值。实时状态、证据及全部 59 项指标：[OpenSilk Agent Adoption Scoreboard](https://github.com/hoanganh8389/opensilk-growth/blob/main/reports/scoreboard.md) · 战略：[Bizcity Agent-Centric](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/strategy/BIZCITY-AGENT-CENTRIC-STRATEGY.md)。</sub>
+<sub>D90 与 D365 为目标值。实时状态、证据及全部 59 项指标：[Open Backend Agent Adoption Scoreboard](https://github.com/hoanganh8389/opensilk-growth/blob/main/reports/scoreboard.md) · 战略：[Bizcity Agent-Centric](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/strategy/BIZCITY-AGENT-CENTRIC-STRATEGY.md)。</sub>
 <!-- opensilk:scoreboard:end -->
 
 ## 许可证与社区
 
-[GPL-2.0-or-later](LICENSE) · [Notice](NOTICE)。Open Silk 是 BizCity 的产品。[商标](TRADEMARK.md) · [品牌](docs/BRAND.md)。开源并不意味着托管、AI、实施或运营没有成本。分发软件时请留意许可证义务。
+[GPL-2.0-or-later](LICENSE) · [Notice](NOTICE)。Open Backend 是 BizCity 的产品。[商标](TRADEMARK.md) · [品牌](docs/BRAND.md)。开源并不意味着托管、AI、实施或运营没有成本。分发软件时请留意许可证义务。
 
 **代码归你，数据归你，未来归你。**
 
@@ -556,9 +559,9 @@ Claude Code、Cursor、Codex 和 Gemini CLI，通过 OpenSilk Agent Skills 使�
 
 活动: [KILL SAAS NOW. 10 minutes. 90% done. If you want.](https://github.com/hoanganh8389/awesome-kill-saas) · 活动工具: [Clone Everything](https://github.com/hoanganh8389/clone-everything) · [Excel to Anything](https://github.com/hoanganh8389/excel-to-anything) · [Screenshot to Anything](https://github.com/hoanganh8389/screenshot-to-anything) · [HTML to Anything](https://github.com/hoanganh8389/html-to-anything) · [AgentLess](https://github.com/hoanganh8389/agentless-skill).
 
-**[Powered by OpenSilk](https://github.com/hoanganh8389/open-silk).**
+**[Powered by Open Backend](https://github.com/hoanganh8389/open-silk).**
 
-⭐ [在 GitHub 上 Star OpenSilk](https://github.com/hoanganh8389/open-silk) · [提交 issue](https://github.com/hoanganh8389/open-silk/issues) — 由 OpenSilk 维护者公开构建 —— 欢迎 Star 或提交 issue：https://github.com/{repo}.
+⭐ [在 GitHub 上 Star Open Backend](https://github.com/hoanganh8389/open-silk) · [提交 issue](https://github.com/hoanganh8389/open-silk/issues) — 由 Open Backend 维护者公开构建 —— 欢迎 Star 或提交 issue：https://github.com/{repo}.
 <!-- opensilk:footer:end -->
 
 <!-- opensilk:contact:start -->
