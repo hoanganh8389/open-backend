@@ -73,3 +73,38 @@ test('over HTTP the core reads the header the client sends', { skip }, async () 
     assert.equal((await dong('bl29-http-1')).after_data.notes.machine, MAY);
   } finally { await app.close(); }
 });
+
+// [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi chỉ để ghi nhật ký (chủ chốt 27/12: ghi ghế, chưa thu hẹp quyền)
+test('the sitting seat is recorded after checking it is the caller\'s own live seat, and narrows nothing', { skip }, async () => {
+  const keeper = await W.role('keeper29', ['wst:read']);
+  const k8 = await W.give(10, keeper, 'branch', 8);
+  const auth = W.auth(10, W.t1, 'staff', ['wst:sign', 'wst:read']);
+  const s8 = `tenant:${keeper}@branch:8`;
+  // Ghế giữ kho ở S8 không có quyền ký: vẫn ghi được (không thu hẹp), bằng chứng ghi đúng ghế đang ngồi; gửi bằng mã lần gán cũng ra mã ghế lõi.
+  await A.runAction(ghi, {}, { auth, requestId: 's1', idempotencyKey: 'bl29-sit-1', sitting: k8, machine: MAY });
+  assert.deepEqual({ s: (await dong('bl29-sit-1')).after_data.notes.sittingSeat, m: (await dong('bl29-sit-1')).after_data.notes.machine }, { s: s8, m: MAY });
+  // Ghế không phải của người gọi: không ghi mã ghế, ghi lý do.
+  await A.runAction(ghi, {}, { auth, requestId: 's2', idempotencyKey: 'bl29-sit-2', sitting: `tenant:${keeper}@branch:7` });
+  const n2 = (await dong('bl29-sit-2')).after_data.notes;
+  assert.equal(n2.sittingSeat, undefined); assert.match(n2.sittingSeatIssue, /^WS-/);
+  // Có ghế thu hẹp (x-bizcity-seat) thì ghế đang ngồi bị bỏ qua: bằng chứng chỉ có notes.seat.
+  const s7 = `tenant:${lead}@branch:7`;
+  await A.runAction(ghi, {}, { auth, requestId: 's3', idempotencyKey: 'bl29-sit-3', seat: s7, sitting: s8 });
+  const n3 = (await dong('bl29-sit-3')).after_data.notes;
+  assert.equal(n3.seat, s7); assert.equal(n3.sittingSeat, undefined);
+  // Thất bại trong handler vẫn giữ ghế đang ngồi.
+  await assert.rejects(A.runAction(ghi, { hong: true }, { auth, requestId: 's4', sitting: s8 }));
+  assert.equal((await dongLoi()).after_data.notes.sittingSeat, s8);
+});
+
+test('over HTTP the sitting seat header is read too', { skip }, async () => {
+  const app = Fastify(); app.setValidatorCompiler(validatorCompiler); app.setSerializerCompiler(serializerCompiler); registerErrorHandler(app);
+  app.decorateRequest('auth', null); app.addHook('onRequest', async (req) => { req.auth = W.auth(10, W.t1, 'staff', ['wst:sign']); });
+  A.mountActions(app, [ghi]); await app.ready();
+  try {
+    const s7 = `tenant:${lead}@branch:7`;
+    const res = await app.inject({ method: 'POST', url: '/api/v1/wst/may', payload: {}, headers: { 'idempotency-key': 'bl29-http-2', [C.WORKSPACE_SITTING_SEAT_HEADER]: s7 } });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal((await dong('bl29-http-2')).after_data.notes.sittingSeat, s7);
+  } finally { await app.close(); }
+});

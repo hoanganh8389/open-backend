@@ -181,6 +181,8 @@ defineAction({ id: 'store.order.create', permission: 'store:order-create', seat:
 - A declared handler that calls neither `ctx.seat.require` nor `workspaceWhere` fails and is rolled back.
 <!-- [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
 - The machine: the client may send a stable machine id it keeps on the device in `x-bizcity-machine` (`WORKSPACE_MACHINE_HEADER`, shape `MACHINE_ID_PATTERN`). The core writes it to the evidence of every write as `notes.machine`, next to `notes.seat`, on success and on a failure inside the handler. It is never used for rights, is not part of the request identity, and a value of the wrong shape is dropped, not refused.
+<!-- [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 -->
+- The seat on screen, for the record only: `x-bizcity-sitting-seat` (`WORKSPACE_SITTING_SEAT_HEADER`) names the seat the person sits in. It narrows nothing. The core checks it is one of the caller's own live seats and writes `notes.sittingSeat` (core seat id), or `notes.sittingSeatIssue` (a `WORKSPACE_REASONS` code) when it is not. Ignored when `x-bizcity-seat` is sent. Use it while the app has no seat switcher; send `x-bizcity-seat` once writes should be limited to one seat.
 
 ## 4. Put it on screen
 

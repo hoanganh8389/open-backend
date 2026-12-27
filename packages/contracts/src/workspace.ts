@@ -23,6 +23,14 @@ export const WORKSPACE_SEAT_HEADER = 'x-bizcity-seat';
  * @bizcity-role CTR INT
  */
 export const WORKSPACE_MACHINE_HEADER = 'x-bizcity-machine';
+// [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi chỉ để ghi nhật ký (chủ chốt 27/12: ghi ghế, chưa thu hẹp quyền)
+/**
+ * HTTP header carrying the seat the person is sitting in on screen, for the record only. Unlike `x-bizcity-seat` it narrows nothing.
+ * The core checks it is one of the caller's own live seats and writes `notes.sittingSeat` (the core seat id) to the evidence of the write;
+ * a seat that is not theirs, or not live, gives `notes.sittingSeatIssue` (a `WORKSPACE_REASONS` code) instead. Ignored when `x-bizcity-seat` is sent.
+ * @bizcity-role CTR INT
+ */
+export const WORKSPACE_SITTING_SEAT_HEADER = 'x-bizcity-sitting-seat';
 /** Accepted shape of a machine id: 1–80 of letters, digits and `. _ : @ -`. @bizcity-role CTR */
 export const MACHINE_ID_PATTERN = /^[A-Za-z0-9._:@-]{1,80}$/;
 

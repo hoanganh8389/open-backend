@@ -33,7 +33,7 @@ import { sql, type Transaction } from 'kysely';
 import { asModuleRole } from '../db/module-db.js';
 import { sendNotification, type NotifyInput } from './notify.js';
 import { z } from 'zod';
-import { ERROR_CODES, MACHINE_ID_PATTERN, WORKSPACE_MACHINE_HEADER, WORKSPACE_SEAT_HEADER, docRefModule, type AttachmentRef, type DocLinkRole, type DocRef, type DocumentLink, type DocumentSignature, type DocumentVersion, type ErrorCode, type FileInput } from '@bizcity/contracts';
+import { ERROR_CODES, MACHINE_ID_PATTERN, WORKSPACE_MACHINE_HEADER, WORKSPACE_SEAT_HEADER, WORKSPACE_SITTING_SEAT_HEADER, docRefModule, type AttachmentRef, type DocLinkRole, type DocRef, type DocumentLink, type DocumentSignature, type DocumentVersion, type ErrorCode, type FileInput } from '@bizcity/contracts';
 import { db, type Db } from '../db/client.js';
 import type { Database } from '../db/types.js';
 import { env } from '../config/env.js';
@@ -56,7 +56,7 @@ import { moduleSecretDecls, secretsFor, type SecretsApi } from './secrets.js';
 import { assertModuleEnabled, disabledGatedModules } from './module-registry.js';
 // [2026-11-09 11:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-030 — S030-51a (B5a, 26 §4.1 ①): ctx.libraries — kiểm theo thư viện dùng chung trong action
 import { flushLibraryUsageIfDue, makeLibraryContext, type ActionLibraries } from './libraries/context.js';
-import { placeChecked, seatGate, type BoundSeat } from './workspace/bind.js'; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — one seat per write
+import { placeChecked, seatGate, sittingSeat, type BoundSeat } from './workspace/bind.js'; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — one seat per write
 import { isHighRiskPermission, isKnownPermission, MUST_CHANGE_PASSWORD_ACTIONS, passwordChangeRequired, type AuthContext, type Permission } from './auth.js';
 
 // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: đọc một cookie từ header Cookie (không thêm phụ thuộc, R-PLAT-5)
@@ -551,6 +551,9 @@ export interface ActionCall {
   // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 — máy trong bằng chứng
   /** Machine id named by the client (header `x-bizcity-machine`). Written to the evidence as `notes.machine`; never used for rights. Bad shape ⇒ dropped. */
   machine?: string;
+  // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi chỉ để ghi nhật ký
+  /** Seat the person sits in on screen (header `x-bizcity-sitting-seat`): recorded as `notes.sittingSeat` after checking it is theirs; never narrows. */
+  sitting?: string;
   /** [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — phần HTTP (mountActions điền; test gọi runAction tự đưa). */
   http?: ActionHttp;
 }
@@ -680,6 +683,11 @@ async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(
       // [2026-12-21 08:08 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — before the idempotency replay: a person who lost the seat gets no stored answer either
       const gate = auth ? await seatGate(trx, auth, def, call.seat) : null, seat = gate?.seat ?? null;
       if (seat) notes.seat = seat.id;
+      // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi: chỉ ghi khi không có ghế thu hẹp; lỗi đọc ghế không chặn lần ghi
+      else if (call.sitting && evidenceOn && auth?.kind === 'user') {
+        const s = await sittingSeat(trx, auth, call.sitting.slice(0, 160)).catch(() => null);
+        if (s && 'id' in s) notes.sittingSeat = s.id; else if (s) notes.sittingSeatIssue = s.issue;
+      }
       if (key) {
         // Khoá quá hạn giữ (7 ngày) thì coi như khoá mới.
         // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action: khoá đã dùng với MÃ CŨ (trong 7 ngày) ⇒ phát lại như gửi lặp, không chạy lần hai
@@ -846,7 +854,7 @@ async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(
     // Thất bại trong handler: giao dịch đã huỷ → ghi bằng chứng "result_ok = false" ở giao dịch riêng. Ghi lỗi thì vẫn ném lỗi gốc.
     if (inHandler && evidenceOn) {
       const code = err instanceof AppError ? err.code : err instanceof z.ZodError ? ERROR_CODES.VALIDATION : ERROR_CODES.INTERNAL;
-      const who = Object.fromEntries(Object.entries({ seat: notes.seat, machine: notes.machine }).filter(([, v]) => v !== undefined)); // BL-29
+      const who = Object.fromEntries(Object.entries({ seat: notes.seat, sittingSeat: notes.sittingSeat, sittingSeatIssue: notes.sittingSeatIssue, machine: notes.machine }).filter(([, v]) => v !== undefined)); // BL-29
       await db.transaction().execute((trx) => writeEvidence(trx, evidence((input as { id?: unknown }).id, { ok: false, code }, withAuthz({ input, message: (err as Error).message, ...(Object.keys(who).length ? { notes: who } : {}) }, scope))))
         .catch(() => undefined);
     }
@@ -944,7 +952,8 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
         };
         const seat = req.headers[WORKSPACE_SEAT_HEADER]; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
         const machine = req.headers[WORKSPACE_MACHINE_HEADER]; // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29
-        const res = await runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}) });
+        const sitting = req.headers[WORKSPACE_SITTING_SEAT_HEADER]; // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29
+        const res = await runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) });
         return reply.status(res.status).send(ok(res.data, res.meta));
       },
     });
