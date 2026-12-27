@@ -4,6 +4,9 @@
 
 ## [0.9.16] — 2026-12-27
 
+<!-- [2026-12-27 01:07 PM Johnny Chu - Chu Hoàng Anh] L-255 -->
+- **A module made with `@bizcity/module-sdk` type-checks again as a `ServerModule` (L-255).** Since LANES 142, `ModuleDef.migrations` may list several folders, but `ServerModule.migrations` in `@bizcity/server` still took one, so `createServer({ modules: [m] })` and `installModules([m])` failed to compile in an app (open-cake). One type `ModuleMigrations` (`@bizcity/platform/core/module-plan`) is now used by `LifecycleModule`, `ModuleExtension` and `ServerModule`. Upgrade: nothing to do.
+
 <!-- [2026-12-27 10:43 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.16 -->
 Over 0.9.15. No new core migration. Closes the lane R rows of LANES §6: the open-ketoan investigation desk leaves `@bizcity/contracts` (LANES 953), `devtools:write` guards the one write action of the inspector (LANES 970), site ids use the shared ULID (LANES 132/134), a module may list several migration folders (LANES 142), `bizcity doctor` checks the core version named in the app README (FND-03), and `api-surface --write` refuses a stale build (L-251). Also: the sync inbox matches handlers by event version (BC-02), SSO session limits, `bizcity-evidence run --attach`, and new tools `kiem-dau`, `va-tep`, `test:cache-off`.
 

@@ -14,7 +14,7 @@ import { createRequire } from 'node:module';
 export const CORE_VERSION: string = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 // [2026-11-29 03:28 PM Johnny Chu - Chu Hoàng Anh] S005-ML-2 — semver, kiểu phụ thuộc / vòng đời, planModules, dependentsOf dời xuống @bizcity/platform/core/module-plan
-import { satisfies, validRange, type ModuleLifecycle, type ModuleRequires } from '@bizcity/platform/core/module-plan';
+import { satisfies, validRange, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires } from '@bizcity/platform/core/module-plan';
 export { satisfies, validRange, planModules, dependentsOf } from '@bizcity/platform/core/module-plan';
 export type { ModuleRequires, LifecycleCtx, ModuleLifecycle, PlannableModule } from '@bizcity/platform/core/module-plan';
 
@@ -34,7 +34,8 @@ export interface ModuleExtension {
   permissions?: readonly string[];
   // [2026-12-26 10:35 PM Johnny Chu - Chu Hoàng Anh] LANES 142 — nhận nhiều thư mục (vd gói có nhiều phần), vẫn MỘT dãy: tên tệp không trùng, áp theo tên.
   /** Thư mục migration riêng của module — một thư mục, hoặc nhiều thư mục gộp thành một dãy theo tên tệp (R-CORE-3: mỗi module một dãy). */
-  migrations?: URL | string | readonly (URL | string)[];
+  // [2026-12-27 01:04 PM Johnny Chu - Chu Hoàng Anh] L-255 — MỘT kiểu ModuleMigrations cho LifecycleModule, ModuleExtension và ServerModule: LANES 142 mở rộng hai chỗ, bỏ sót ServerModule ⇒ ModuleDef không còn gán được cho ServerModule (open-cake vỡ kiểu).
+  migrations?: ModuleMigrations;
   lifecycle?: ModuleLifecycle;
   // [2026-12-19 01:09 AM Võ Hoàng] PHASE-008 VFER-019 — danh mục chữ của module (đóng góp)
   /** Chữ giao diện của module: `vi` là nguồn (bắt buộc), `en` dịch; vùng tên = khoá module (`t('<khoá>:<khoá chữ>')`, `labelKey`). */
