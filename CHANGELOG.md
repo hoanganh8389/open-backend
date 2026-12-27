@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 09:47 AM Johnny Chu - Chu Hoàng Anh] LANES 980 -->
+- **The ui-kit stays at `@bizcity/web-shell/ui-kit` for now, and a test keeps it light.** Importing `ui-kit.js` loads 8 of the 104 web-shell files (the ui-kit, its CSS and tokens, `style-el`, the i18n layer and `format`) plus React, so an app can use it without the shell. It is not a separate `@bizcity/ui-kit` package yet because it reads its ~30 strings from the shell's message catalog; splitting now would move the shell's catalog. The new test `ui-kit-doc-lap.test.mjs` fails if the ui-kit starts importing other shell files. No API change.
+
 <!-- [2026-12-27 09:43 AM Johnny Chu - Chu Hoàng Anh] LANES 1009(4) -->
 - **`tools/va-tep.mjs`: patch files from a JSON list and stop when a pattern does not match.** Each entry is `{ tep, tu, thanh, so }` (file, old text, new text, expected count, default 1). If the old text occurs a different number of times (zero, as in L-123 where `sed` changed nothing and nobody noticed), the tool exits 1 and writes no file at all; every edit of every file is checked in memory first. The list is read from a file, not from the shell, so backslashes and quotes stay as written (L-113, L-134). After writing, the file is read back and compared. `--thu` checks without writing. This change was itself applied with the tool. In `docs/LOI-DA-GAP.md`, L-60 and L-95 (future-dated stamps) move to P3 because `kiem-dau` now blocks the whole class; L-123 and L-134 move to P2.
 
