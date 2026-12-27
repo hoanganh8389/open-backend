@@ -1,4 +1,4 @@
-# AGENTS.md — Open Silk (repo `open-silk`)
+# AGENTS.md — Open Backend (repo `open-silk`)
 
 <!-- [2026-11-29 08:14 PM Johnny Chu - Chu Hoàng Anh] BRAND — Open Silk: sợi chỉ đỏ của dữ liệu doanh nghiệp (docs/BRAND.md) -->
 
@@ -9,9 +9,9 @@
 <!-- [2026-12-03 12:00 AM Johnny Chu - Chu Hoàng Anh] TAM-NHIN — chủ chốt ngôn ngữ: open-silk chuẩn tiếng Anh (quốc tế), open-ketoan tiếng Việt (bản địa) -->
 ## Ngôn ngữ (global vs local)
 
-- **Open Silk là lõi quốc tế: tiếng Anh trước.** `README.md` và mọi chữ công khai mới (mô tả repo, release note, tài liệu cho dev) viết bằng tiếng Anh; bản tiếng Việt ở `README.vi.md`, hai bản liên kết qua lại và phải đổi cùng nhau.
+- **Open Backend là lõi quốc tế: tiếng Anh trước.** `README.md` và mọi chữ công khai mới (mô tả repo, release note, tài liệu cho dev) viết bằng tiếng Anh; bản tiếng Việt ở `README.vi.md`, hai bản liên kết qua lại và phải đổi cùng nhau.
 - Tiêu đề README: `# AI HAS INTELLIGENCE. SILKS GIVE IT EXPERIENCE.` (bản Việt `# AI CÓ TRÍ THÔNG MINH. SILKS TRAO CHO AI KINH NGHIỆM.`) dưới ảnh Agent Less; khối `campaign` không lặp lại câu này (opensilk-growth `silkExperience.heroInTitle`) <!-- [2026-12-19 07:12 PM Johnny Chu - Chu Hoàng Anh] EXP — chủ chốt 2026-12-19, thay `# OpenSilk — Agent Less. Build More.` -->, dòng dưới là `marketPosition.description` của opensilk-growth (hiện: "An open-source framework that accumulates real-world business expertise into reusable Silks for AI-built, accounting-connected software, on an ERP core, with Open Neuralese, a draft open standard that helps AI agents find, check and reuse that experience.") <!-- [2026-12-19 06:02 PM Johnny Chu - Chu Hoàng Anh] EXP — câu chuẩn đổi theo chủ 2026-12-19 -->; khối `pitch`, `capabilities`, `faq` sinh từ opensilk-growth, không sửa tay. Câu 90% luôn kèm "design target, not a measured result" / "mục tiêu thiết kế, chưa phải kết quả đo". <!-- [2026-12-15 05:46 PM Johnny Chu - Chu Hoàng Anh] ON-POS — thay dòng "Start with 90% done" đã cũ -->
-- **open-ketoan (xây trên Open Silk) giữ tiếng Việt, bản địa.** Không chuyển tài liệu open-ketoan sang tiếng Anh.
+- **open-ketoan (xây trên Open Backend) giữ tiếng Việt, bản địa.** Không chuyển tài liệu open-ketoan sang tiếng Anh.
 - Tài liệu kỹ thuật cũ trong `docs/` còn tiếng Việt: giữ nguyên, thêm bản tiếng Anh dần; tên bảng, cột, biến vẫn tiếng Anh như cũ.
 
 ## Vị trí
@@ -19,7 +19,7 @@
 <!-- [2026-12-15 05:46 PM Johnny Chu - Chu Hoàng Anh] ON-POS — chủ chốt 2026-12-15 -->**Định vị (opensilk-growth `brand/messaging.json`):** OpenSilk hướng tới là framework Neuralese mã nguồn mở cho phần mềm doanh nghiệp liên thông kế toán do AI xây dựng. **Open Neuralese** = chuẩn ngữ nghĩa mở (bản nháp, [`open_neuralese@1`](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/OPEN-NEURALESE-v1.md)) để agent tìm, hiểu, dùng lại, kiểm chứng và phát triển tri thức, năng lực; **Open Library** = Thư viện tri thức và năng lực cho AI; **Business Silk** = tài sản tri thức nghiệp vụ; **AgentLess Skill** = skill độc lập chọn đường. Repo này không giữ chuẩn Neuralese (ở bizcity-platform, ADR-0007) và không công bố trạng thái nào cao hơn bảng của chuẩn. Thứ tự tra trước khi viết: mục 6 của khối "Lõi trước" ở cuối tệp.
 
 
-**open-platform** (`bizcity-platform`: chuẩn + bộ kiểm) quy định → **Open Silk** (repo `open-silk`, repo này) hiện thực và phải qua bộ kiểm đó → app = open-core + module → **open-setup** cấp instance. Repo này **không** chứa chuẩn (đổi chuẩn ⇒ PR ở open-platform trước) và **không** chứa nghiệp vụ.
+**open-platform** (`bizcity-platform`: chuẩn + bộ kiểm) quy định → **Open Backend** (repo `open-silk`, repo này) hiện thực và phải qua bộ kiểm đó → app = open-core + module → **open-setup** cấp instance. Repo này **không** chứa chuẩn (đổi chuẩn ⇒ PR ở open-platform trước) và **không** chứa nghiệp vụ.
 
 <!-- [2026-11-28 12:24 AM Johnny Chu - Chu Hoàng Anh] NC-004 — trụ cột xuyên doanh nghiệp, open-core bảo đảm (canon R-CANON-18) -->
 ## Trụ cột xuyên doanh nghiệp (lõi phải bảo đảm)

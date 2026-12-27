@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 11:08 PM Johnny Chu - Chu Hoàng Anh] OBM-1 -->
+- **Brand: Open Backend (formerly OpenSilk).** README (EN / VI / 简体中文) opens with the Open Backend line under the experience hero; generated blocks follow opensilk-growth #78 / #79; docs/BRAND.md §0 records the rename and what stays (Silk IDs, `opensilk:*` markers, `OPENSILK_*`, the `opensilk` command, the `opensilk-release` signature namespace, `@bizcity/*`). The repository is still `open-silk` until the cutover in opensilk-growth docs/OPEN-BACKEND-MIGRATION.md.
+
 <!-- [2026-12-27 10:40 PM Johnny Chu - Chu Hoàng Anh] OBM-G5 -->
 - **Release source accepts the new repository name (OBM-G5).** The owner decided on 2026-12-27 to rename `hoanganh8389/open-silk` to `open-backend` (same repository; opensilk-growth `docs/OPEN-BACKEND-MIGRATION.md`, gate G5). `bizcity upgrade plan` now treats a release manifest whose `source.repo` is `hoanganh8389/open-silk` **or** `hoanganh8389/open-backend` as official (`OFFICIAL_REPOS`; `OFFICIAL_REPO` stays as the old name for imports); any other repository is still `UIU_RELEASE_PROVENANCE`. Release pin URLs under either name were already classified as `release` and are now tested. Existing pins, locks, sha256 values, the `opensilk-release` signature namespace and `OPENSILK_*` variables do not change.
 
