@@ -30,7 +30,7 @@ Người viết module trên open-core cần trả lời được, **không cầ
 | Số đo Prometheus | `core/metrics.ts` (`observeDbQuery`, `Counter`…) | tổng theo loại câu | không theo yêu cầu |
 | Ngữ cảnh yêu cầu | `core/request-context.ts` (AsyncLocalStorage: `requestId`, `correlationId`, `siteId`, `tenantId`) | nối log ↔ bằng chứng ↔ sự kiện | đủ dùng |
 | Tự chẩn đoán L1 / L3 | `system/diagnostics.ts` — `registerDiagnostics(checks)` | **phép kiểm toàn vẹn** chạy READ ONLY, lưu lượt | **không phải** móc đo đạc theo yêu cầu (xem §3) |
-| Bàn điều tra (PHASE-019 của open-ketoan) | hợp đồng `contracts/ban-dieu-tra.ts` (`DEV_SCREENS` `/dev/*`), quyền `devtools:read`, vai `developer`, biến `DEVTOOLS_TEMPO_URL` / `DEVTOOLS_LOKI_URL` | tra mã, nhật ký, lỗi theo module, sự kiện — **đọc từ Tempo / Loki** | cần bộ giám sát ngoài; không có SQL theo nơi gọi; phần API / web còn ở open-ketoan |
+| Bàn điều tra (PHASE-019 của open-ketoan) | hợp đồng `ban-dieu-tra.ts` (`DEV_SCREENS` `/dev/*`; <!-- [2026-12-27 09:38 AM Johnny Chu - Chu Hoàng Anh] LANES 953 --> từ LANES 953 nằm ở `@bizcity/accounting-contracts` của open-ketoan, lõi không giữ), quyền `devtools:read`, vai `developer`, biến `DEVTOOLS_TEMPO_URL` / `DEVTOOLS_LOKI_URL` | tra mã, nhật ký, lỗi theo module, sự kiện — **đọc từ Tempo / Loki** | cần bộ giám sát ngoài; không có SQL theo nơi gọi; phần API / web còn ở open-ketoan |
 | Nhật ký JSONL | `core/run-log.ts` | lưu lượt chạy không cần bảng | dùng cho gói truy vết (I-3) |
 | Lỗi trình duyệt | `contracts/loi-trinh-duyet.ts` | lỗi React gửi về máy chủ, đã che dữ liệu | dùng lại luật che |
 
