@@ -9,8 +9,8 @@ keywords: [SI-01, đơn vị, tenant, cô lập, rls, truy cập chéo, multi te
 version: 0.1.0
 language: vi
 repo: hoanganh8389/open-silk
-commit: 8d28cab98cd16dd5b1a71d67e0104069d3e51240
-updated: 2026-12-26
+commit: f9395de1180e79e18581ba9facbb00a59c144448
+updated: 2026-12-27
 origin: retrospective
 spec: proposed
 implementation: partial

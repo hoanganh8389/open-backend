@@ -9,8 +9,8 @@ keywords: [TS-03, thử lại, retry, ghi trùng giao dịch, idempotency, hết
 version: 0.1.0
 language: vi
 repo: hoanganh8389/open-silk
-commit: 733a47fc2108976669779555da7121a5461e6ea2
-updated: 2026-12-24
+commit: f9395de1180e79e18581ba9facbb00a59c144448
+updated: 2026-12-27
 origin: retrospective
 spec: proposed
 implementation: partial

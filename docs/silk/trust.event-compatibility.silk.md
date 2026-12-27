@@ -9,8 +9,8 @@ keywords: [BC-02, sự kiện, phiên bản sự kiện, đồng bộ, event ver
 version: 0.1.0
 language: vi
 repo: hoanganh8389/open-silk
-commit: 3ca8d85300b7d2e574f3862b52e2374e31a0d568
-updated: 2026-12-26
+commit: f9395de1180e79e18581ba9facbb00a59c144448
+updated: 2026-12-27
 origin: retrospective
 spec: proposed
 implementation: partial
