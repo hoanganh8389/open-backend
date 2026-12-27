@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-27 02:52 AM Johnny Chu - Chu Hoàng Anh] L-251 -->
+- **`core.task.create` works on an entity stored in a module schema (L-251).** The task's target was looked up by the bare table name with the API role, so for an entity declared with `storage.module` (table in `mod_<key>`) assigning a task failed with `relation does not exist`; notes on the same entity already worked. The lookup now goes through `onTable` + `tableOf`, like the entity's own note and list actions. Found by open-ketoan BL-05 (exception files in module `tra-cuu`).
+
 <!-- [2026-12-27 09:47 AM Johnny Chu - Chu Hoàng Anh] LANES 980 -->
 - **The ui-kit stays at `@bizcity/web-shell/ui-kit` for now, and a test keeps it light.** Importing `ui-kit.js` loads 8 of the 104 web-shell files (the ui-kit, its CSS and tokens, `style-el`, the i18n layer and `format`) plus React, so an app can use it without the shell. It is not a separate `@bizcity/ui-kit` package yet because it reads its ~30 strings from the shell's message catalog; splitting now would move the shell's catalog. The new test `ui-kit-doc-lap.test.mjs` fails if the ui-kit starts importing other shell files. No API change.
 
