@@ -10,9 +10,15 @@
  *                                               của vé (documents.readAttachment: kiểm băm) ⇒ trả tệp. Tệp đã gỡ ⇒ 404 dù vé còn hạn.
  * Vé = base64url(JSON { v, t: đơn vị, a: tệp, e: hạn (giây), d: 'a' | 'i', s?: site }) + "." + HMAC-SHA256(khoá dẫn xuất, phần đầu).
  * Khoá dẫn xuất từ JWT_SECRET với nhãn riêng (cùng cách bí mật webhook): đổi JWT_SECRET ⇒ mọi vé cũ hết hiệu lực. Không giữ vé, không thu hồi
- * từng vé (hạn tối đa 1 giờ thay cho thu hồi). Header trả về: nosniff, CSP sandbox, Content-Disposition chuẩn RFC 6266 / 5987, cache private ≤ hạn.
+ * từng vé bằng bảng (hạn tối đa 1 giờ). Header trả về: nosniff, CSP sandbox, Content-Disposition chuẩn RFC 6266 / 5987, cache private ≤ hạn.
+ *
+ * [2026-12-28 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB11-R2 THU HỒI: vé mới mang `j` (mã đường dẫn, trả về khi cấp) + `i` (lúc cấp, ms). Thu hồi ghi vào
+ * `tenants.settings.file_links` (cùng cách `cong_cu` của devtools, không bảng mới): `revoked[j] = hạn vé` (một đường dẫn) hoặc
+ * `before[tệp] = mốc` (mọi đường dẫn của tệp cấp tới mốc). Vé sống tối đa 1 giờ nên mục quá hạn tự dọn ở lần ghi sau — danh sách luôn nhỏ.
+ * Tải bằng vé đã thu hồi ⇒ 410 `FILE_LINK_REVOKED`. Vé cũ không có `i` coi như cấp trước mọi mốc (thu hồi cả tệp có hiệu lực).
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { sql } from 'kysely';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { env } from '../config/env.js';
@@ -37,7 +43,7 @@ const nowSec = (): number => Number(BigInt(Date.now()) / 1000n);
  */
 export const FILE_LINK_TTL_MAX = 3600;
 const key = () => createHmac('sha256', env.JWT_SECRET).update('bizcity.file.link.v1').digest();
-interface Ticket { v: 1; t: string; a: string; e: number; d: 'a' | 'i'; s?: string }
+interface Ticket { v: 1; t: string; a: string; e: number; d: 'a' | 'i'; s?: string; j?: string; i?: number }
 
 /**
  * Sign a file download ticket: base64url JSON body plus an HMAC-SHA256 signature keyed from `JWT_SECRET`, joined by a dot.
@@ -51,7 +57,7 @@ export function signFileTicket(t: Omit<Ticket, 'v'>): string {
  * Reason a file download ticket is rejected: `FILE_LINK_INVALID` (bad format or signature) or `FILE_LINK_EXPIRED`.
  * @bizcity-role CTR GRD
  */
-export type TicketProblem = 'FILE_LINK_INVALID' | 'FILE_LINK_EXPIRED';
+export type TicketProblem = 'FILE_LINK_INVALID' | 'FILE_LINK_EXPIRED' | 'FILE_LINK_REVOKED';
 /**
  * Kiểm vé: chữ ký (thời gian hằng) rồi hạn. Không bao giờ giải nội dung trước khi chữ ký đúng.
  * @bizcity-role GRD
@@ -65,8 +71,47 @@ export function verifyFileTicket(token: string, now = nowSec()): { ok: true; tic
   let t: Ticket;
   try { t = JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as Ticket; } catch { return { ok: false, why: 'FILE_LINK_INVALID' }; }
   if (t?.v !== 1 || typeof t.t !== 'string' || typeof t.a !== 'string' || typeof t.e !== 'number') return { ok: false, why: 'FILE_LINK_INVALID' };
+  // [2026-12-28 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB11-R2: mã đường dẫn / lúc cấp (tuỳ chọn) phải đúng dạng
+  if ((t.j !== undefined && (typeof t.j !== 'string' || !LINK_ID_RE.test(t.j))) || (t.i !== undefined && !Number.isSafeInteger(t.i))) return { ok: false, why: 'FILE_LINK_INVALID' };
   if (t.e < now) return { ok: false, why: 'FILE_LINK_EXPIRED' };
   return { ok: true, ticket: t };
+}
+
+const LINK_ID_RE = /^[A-Za-z0-9_-]{16}$/;
+
+// [2026-12-28 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB11-R2: thu hồi đường dẫn ký, lưu ở tenants.settings.file_links (không bảng mới)
+interface Revocations { revoked: Record<string, number>; before: Record<string, number> }
+const readRevocations = async (tx: Db, tenantId: string, lock = false): Promise<Revocations> => {
+  const r = (await sql<{ v: unknown }>`SELECT settings -> 'file_links' AS v FROM tenants WHERE id = ${tenantId} ${lock ? sql`FOR UPDATE` : sql``}`.execute(tx)).rows[0]?.v;
+  const o = (r && typeof r === 'object' ? r : {}) as Partial<Revocations>;
+  return { revoked: { ...(o.revoked ?? {}) }, before: { ...(o.before ?? {}) } };
+};
+/**
+ * Vé đã bị thu hồi chưa: thu hồi riêng đường dẫn (`j`) hoặc thu hồi mọi đường dẫn của tệp cấp tới mốc.
+ * @bizcity-role GRD
+ */
+export async function isFileTicketRevoked(tx: Db, t: Pick<Ticket, 't' | 'a' | 'j' | 'i'>): Promise<boolean> {
+  const r = await readRevocations(tx, t.t);
+  if (t.j && r.revoked[t.j] !== undefined) return true;
+  const cut = r.before[t.a];
+  return cut !== undefined && (t.i ?? 0) <= cut;
+}
+/**
+ * Thu hồi đường dẫn ký của một tệp: `linkId` ⇒ chỉ đường dẫn đó; không có ⇒ mọi đường dẫn đã cấp tới lúc này. Ghi nhật ký `file.link.revoke`.
+ * Mục quá hạn (vé đã hết hạn tự nhiên) được dọn trong cùng lần ghi. Khoá dòng đơn vị để hai lần thu hồi cùng lúc không đè nhau.
+ * @bizcity-role GRD DAT
+ */
+export async function revokeFileLinks(tx: Db, a: { tenantId: string; actor: string; attachmentId: string; linkId?: string | undefined }): Promise<{ revoked: 'link' | 'all'; at: string }> {
+  if (a.linkId !== undefined && !LINK_ID_RE.test(a.linkId)) throw Errors.validation('linkId không đúng dạng');
+  const now = Date.now();
+  const r = await readRevocations(tx, a.tenantId, true);
+  const nowS = Math.floor(now / 1000);
+  for (const [k, exp] of Object.entries(r.revoked)) if (exp < nowS) delete r.revoked[k];
+  for (const [k, cut] of Object.entries(r.before)) if (cut + FILE_LINK_TTL_MAX * 1000 < now) delete r.before[k];
+  if (a.linkId) r.revoked[a.linkId] = nowS + FILE_LINK_TTL_MAX; else r.before[a.attachmentId] = now;
+  await sql`UPDATE tenants SET settings = jsonb_set(COALESCE(settings, '{}'::jsonb), '{file_links}', ${JSON.stringify(r)}::jsonb, true) WHERE id = ${a.tenantId}`.execute(tx);
+  await writeAudit(tx, { tenantId: a.tenantId, actor: a.actor, action: 'file.link.revoke', objectType: 'attachment', objectId: a.attachmentId, after: { linkId: a.linkId ?? null, all: !a.linkId } });
+  return { revoked: a.linkId ? 'link' : 'all', at: new Date(now).toISOString() };
 }
 
 /** Kiểu nội dung được phép mở trong trình duyệt; còn lại tải về dạng nhị phân (chống tệp HTML / SVG chạy mã). */
@@ -97,9 +142,11 @@ export async function mintFileLink(tx: Db, a: { tenantId: string; actor: string;
   const asInline = !!a.inline && INLINE_SAFE.test(String(r.content_type ?? ''));
   const exp = nowSec() + (a.ttlSec ?? FILE_LINK_TTL_DEFAULT);
   const site = currentRequest()?.siteId;
-  const token = signFileTicket({ t: a.tenantId, a: String(r.id), e: exp, d: asInline ? 'i' : 'a', ...(site ? { s: site } : {}) });
+  // [2026-12-28 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB11-R2: vé mang mã đường dẫn (để thu hồi riêng) + lúc cấp (để thu hồi cả tệp)
+  const linkId = randomBytes(12).toString('base64url');
+  const token = signFileTicket({ t: a.tenantId, a: String(r.id), e: exp, d: asInline ? 'i' : 'a', ...(site ? { s: site } : {}), j: linkId, i: Date.now() });
   await writeAudit(tx, { tenantId: a.tenantId, actor: a.actor, action: 'file.link', objectType: 'attachment', objectId: String(r.id), after: { expiresAt: exp, inline: asInline } });
-  return { url: `/api/v1/files/dl?t=${token}`, expiresAt: new Date(exp * 1000).toISOString(), fileName: String(r.file_name), inline: asInline };
+  return { url: `/api/v1/files/dl?t=${token}`, expiresAt: new Date(exp * 1000).toISOString(), fileName: String(r.file_name), inline: asInline, linkId };
 }
 
 /**
@@ -127,7 +174,7 @@ export const filesLinkAction = defineAction({
  */
 export const FILE_ACTIONS: readonly AnyActionDef[] = [filesLinkAction] as AnyActionDef[];
 
-const HTTP_OF: Record<TicketProblem, number> = { FILE_LINK_INVALID: 403, FILE_LINK_EXPIRED: 410 };
+const HTTP_OF: Record<TicketProblem, number> = { FILE_LINK_INVALID: 403, FILE_LINK_EXPIRED: 410, FILE_LINK_REVOKED: 410 };
 
 /**
  * Gắn `GET /api/v1/files/dl?t=<vé>` (công khai — xác thực bằng vé ký).
@@ -141,6 +188,8 @@ export async function mountFileLinks(app: FastifyInstance): Promise<void> {
     const run = () => withRequestContext({ requestId: String(req.id), correlationId: String(req.id), tenantId: t.t, ...(t.s ? { siteId: t.s } : {}) }, () => db.transaction().execute(async (trx) => {
       const live = await trx.selectFrom('document_attachments').select('id').where('tenant_id', '=', t.t).where('id', '=', t.a as never).where('archived_at', 'is', null).executeTakeFirst();
       if (!live) return null;
+      // [2026-12-28 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB11-R2: vé đã thu hồi ⇒ 410 (kiểm sau chữ ký + hạn, trước khi đọc tệp)
+      if (await isFileTicketRevoked(trx, t)) return 'revoked' as const;
       const f = await documents.readAttachment(trx, t.t, t.a);
       await writeAudit(trx, { tenantId: t.t, actor: 'file-link', action: 'file.download', objectType: 'attachment', objectId: t.a, after: { bytes: f.data.length } });
       return f;
@@ -149,6 +198,7 @@ export async function mountFileLinks(app: FastifyInstance): Promise<void> {
     try { f = await (t.s ? withSite(t.s, run) : run()); }
     // nuot-loi: tệp mất trên ổ / băm lệch / site không còn ⇒ người tải chỉ thấy 404 (không lộ lý do nội bộ); lỗi đã có ở nhật ký yêu cầu
     catch (err) { req.log.warn({ err, evt: 'bizcity.file.link.read_failed', attachment: t.a }, 'Không đọc được tệp theo đường dẫn ký'); f = null; }
+    if (f === 'revoked') return reply.status(410).send({ ok: false, error: { code: 'GONE', message: 'Đường dẫn tải đã bị thu hồi — xin đường dẫn mới', details: { reason: 'FILE_LINK_REVOKED' } } });
     if (!f) return reply.status(404).send({ ok: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy tệp (đã gỡ hoặc không còn trên ổ)', details: { reason: 'FILE_NOT_FOUND' } } });
     const type = t.d === 'i' && INLINE_SAFE.test(String(f.contentType ?? '')) ? String(f.contentType) : 'application/octet-stream';
     return reply
