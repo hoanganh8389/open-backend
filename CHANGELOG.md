@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:01 AM Johnny Chu - Chu Hoàng Anh] CER-06A -->
+- **CER-06A: the H2 module lifecycle has a real-Postgres test.** `packages/cli/test/cer-06a-h2-lifecycle.test.mjs` installs a module on a clean database, upgrades it with data kept, checks that reinstall is idempotent and that a downgrade is refused, uninstalls and reinstalls, then backs up and restores into a scratch database and compares the module registry, migrations and per-tenant data. Each step runs as its own CLI process under `oc_app`. The test fixture `backup-op.mjs` now sets `process.exitCode` instead of calling `process.exit()`, which could crash node on Windows right after the pool closed.
+
 <!-- [2026-12-29 11:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **sync-pull passes under the app role (13/0).** Its changelog-prune case now calls `pruneChangelog` and `prunedThrough` in a transaction bound to the tenant, as the daily `core.sync-changelog-prune` schedule does; unbound, row-level security hid every row, so the prune deleted nothing and the final "nothing left to prune" check passed for the wrong reason. Test setup only. The other red cases seen earlier were L-219 under a shared-server load and pass once the load is gone.
 
