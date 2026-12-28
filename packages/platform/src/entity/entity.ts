@@ -31,6 +31,7 @@ import { notifyMentions } from './mentions.js';
 import { asModuleRole, moduleRoles } from '../db/module-db.js';
 import type { Db } from '../db/client.js';
 import type { AuthzResourceContext } from '../core/authz/types.js';
+import { collectionWhere } from '../core/workspace/bind.js'; // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c
 import { refreshTableStats } from '../db/refresh-stats.js'; // [2026-12-19 03:21 PM Johnny Chu - Chu Hoàng Anh] PERF-PS01-R
 
 // [2026-11-30 07:00 PM Johnny Chu - Chu Hoàng Anh] S005-F1-2 — 'ref': trường tham chiếu tới bản ghi của một thực thể khác (lưu id); ô chọn ở giao diện gọi đúng <to>.list (tải lười, phân trang, theo quyền)
@@ -534,6 +535,8 @@ function buildEntity(input: AnyEntityInput): EntityDef {
     id: `${input.key}.list`, label: input.label, permission: acc.list!, exportPermission: acc.list!, from: table, columns, ...(input.storage.module ? { runAs: run as NonNullable<ListDef['runAs']> } : {}),
     defaultSort: [{ field: sortField, dir: 'asc' }], ...(archive ? { defaultWhere: [{ unlessField: 'archived_at', sql: 'archived_at IS NULL' }] } : {}), http: { path },
     ...(decorate ? { decorate } : {}),
+    // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — collection khai access: danh sách / xuất / tìm chỉ trả dòng người gọi xem được theo nơi + người lập (cùng bộ tính với get)
+    ...(rowChecked ? { rowWhere: (ctx) => collectionWhere(ctx, acc.list!, { ...(placeKeys.length ? { place: placeOf } : {}), creatorColumn: 'created_by' }) } : {}),
   });
 
   // [2026-12-02 10:35 PM Johnny Chu - Chu Hoàng Anh] KHUNG-SEARCH-1 — thực thể có cột search ⇒ tự là một nguồn tìm (core.search.query): dòng chính = cột "name" nếu tìm được, không thì cột search đầu
