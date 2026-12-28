@@ -1,0 +1,244 @@
+// @bizcity-layer P master-data
+// [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — bản nháp migration sinh từ khai báo thực thể (defineEntity) bằng cách so với CSDL đang chạy
+/**
+ * MIGRATION DRAFT FROM A COLLECTION DECLARATION (rubric OB05-R2). The core still never runs DDL on its own (ADR-0001 D2): this module only
+ * READS the live schema (information_schema / pg_catalog, in a read-only transaction) and returns the SQL a person reviews, renames and applies
+ * with the normal migration runner (`bizcity migrate apply`).
+ *
+ *   introspectEntityTables(conn, entities)  live columns / indexes / RLS of the entities' tables — SELECT only
+ *   diffEntity(def, live)                   pure: { statements, notes, refusals } for one entity
+ *   renderMigrationDraft(diffs, header)     the draft file text, or null when nothing would change (idempotent)
+ *
+ * Generated (additive or widening only): CREATE TABLE with the defineEntity system columns, ADD COLUMN, CREATE INDEX (unique ⇒ (tenant_id, field)
+ * unique; sort ⇒ (tenant_id, field)), SET / DROP NOT NULL, SET / DROP DEFAULT, safe type widening, and the row-level security block every tenant
+ * table carries in the core migrations (ENABLE + FORCE + policy `tenant_isolation` on `bizcity_tenant_visible(tenant_id)`).
+ * Refused (listed with a reason, never written as SQL): dropping a column (or a rename, which looks the same), type narrowing / changing,
+ * tables of class replica / document / ledger, module-schema tables, tables missing a system column the core cannot add safely.
+ * CHECK constraints are written on CREATE / ADD COLUMN but not compared afterwards.
+ */
+import { sql } from 'kysely';
+import type { Db } from '../db/client.js';
+import type { EntityDef, FieldDef } from './entity.js';
+
+/** One live column as introspected. */
+export interface LiveColumn { name: string; dataType: string; nullable: boolean; default: string | null; precision: number | null; scale: number | null }
+/** One live table: columns, index names and row-level security state. */
+export interface LiveTable { columns: Map<string, LiveColumn>; indexes: Set<string>; rls: boolean; forceRls: boolean; tenantPolicy: boolean }
+/** A change the draft refuses to write as SQL. */
+export interface DraftRefusal { entity: string; table: string; kind: 'drop-column' | 'type-change' | 'unsupported-class' | 'module-schema' | 'system-column'; column?: string; reason: string }
+/** Result of diffing one entity against the live database. */
+export interface EntityDiff { entity: string; table: string; create: boolean; statements: string[]; notes: string[]; refusals: DraftRefusal[] }
+
+const DRAFT_CLASSES = new Set(['config', 'record', 'master']);
+const SYSTEM = ['id', 'tenant_id', 'archived_at', 'created_by', 'created_at', 'updated_at'];
+const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
+const q = (ident: string) => (/^[a-z_][a-z0-9_]*$/.test(ident) ? ident : `"${ident.replace(/"/g, '""')}"`);
+
+/** Desired column type for a field: base type as information_schema names it, plus numeric precision / scale. */
+function typeOf(f: FieldDef): { sql: string; dataType: string; precision: number | null; scale: number | null } {
+  switch (f.kind) {
+    case 'money': { const s = f.scale ?? 2; return { sql: `numeric(18,${s})`, dataType: 'numeric', precision: 18, scale: s }; }
+    case 'number': return { sql: 'numeric', dataType: 'numeric', precision: null, scale: null };
+    case 'bool': return { sql: 'boolean', dataType: 'boolean', precision: null, scale: null };
+    case 'date': return { sql: 'date', dataType: 'date', precision: null, scale: null };
+    case 'ref': return { sql: 'bigint', dataType: 'bigint', precision: null, scale: null };
+    default: return { sql: 'text', dataType: 'text', precision: null, scale: null }; // text · code · enum
+  }
+}
+/** SQL literal of a field default; undefined when the default cannot be written as a constant (then the model owns it, a note says so). */
+function defaultSql(f: FieldDef): string | undefined {
+  const d = f.default;
+  if (d === undefined || d === null) return undefined;
+  if (f.kind === 'bool') return typeof d === 'boolean' ? String(d) : undefined;
+  if (f.kind === 'number' || f.kind === 'money') return (typeof d === 'number' && Number.isFinite(d)) || (typeof d === 'string' && /^-?\d+(\.\d+)?$/.test(d)) ? String(d) : undefined;
+  if (f.kind === 'date') return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${lit(d)}::date` : undefined;
+  return typeof d === 'string' ? lit(d) : undefined;
+}
+function checksOf(n: string, f: FieldDef): string[] {
+  const c = q(n), out: string[] = [];
+  if ((f.kind === 'text' || f.kind === 'code') && typeof f.max === 'number') out.push(`length(${c}) <= ${f.max}`);
+  if (f.kind === 'enum' && f.values?.length) out.push(`${c} IN (${f.values.map(lit).join(', ')})`);
+  if ((f.kind === 'number' || f.kind === 'money') && typeof f.min === 'number') out.push(`${c} >= ${f.min}`);
+  if ((f.kind === 'number' || f.kind === 'money') && typeof f.max === 'number') out.push(`${c} <= ${f.max}`);
+  return out.map((x) => `CHECK (${x})`);
+}
+const required = (f: FieldDef) => !f.optional;
+function columnSql(n: string, f: FieldDef): string {
+  const d = defaultSql(f);
+  return [q(n), typeOf(f).sql, ...(required(f) ? ['NOT NULL'] : []), ...(d !== undefined ? [`DEFAULT ${d}`] : []), ...checksOf(n, f)].join(' ');
+}
+const SYSTEM_DDL: Record<string, string> = {
+  archived_at: 'archived_at timestamptz',
+  created_by: "created_by text NOT NULL DEFAULT 'system'",
+  created_at: 'created_at timestamptz NOT NULL DEFAULT now()',
+  updated_at: 'updated_at timestamptz NOT NULL DEFAULT now()',
+};
+const indexesOf = (def: EntityDef): { name: string; sql: string }[] => {
+  const t = def.storage.table;
+  return Object.entries(def.fields).flatMap(([n, f]) => {
+    if (f.unique) return [{ name: `${t}_${n}_key`, sql: `CREATE UNIQUE INDEX IF NOT EXISTS ${q(`${t}_${n}_key`)} ON ${q(t)} (tenant_id, ${q(n)});` }];
+    if (f.sort) return [{ name: `${t}_${n}_idx`, sql: `CREATE INDEX IF NOT EXISTS ${q(`${t}_${n}_idx`)} ON ${q(t)} (tenant_id, ${q(n)});` }];
+    return [];
+  });
+};
+const rlsSql = (t: string, live?: LiveTable): string[] => [
+  ...(!live?.rls ? [`ALTER TABLE ${q(t)} ENABLE ROW LEVEL SECURITY;`] : []),
+  ...(!live?.forceRls ? [`ALTER TABLE ${q(t)} FORCE ROW LEVEL SECURITY;`] : []),
+  ...(!live?.tenantPolicy ? [`DROP POLICY IF EXISTS tenant_isolation ON ${q(t)};`, `CREATE POLICY tenant_isolation ON ${q(t)} USING (bizcity_tenant_visible(tenant_id)) WITH CHECK (bizcity_tenant_visible(tenant_id));`] : []),
+];
+
+/** Normalise a column default for comparison: drop casts, outer parentheses and the quotes around numbers. */
+export function normDefault(v: string | null | undefined): string | null {
+  if (v === null || v === undefined) return null;
+  let s = v.trim();
+  for (let i = 0; i < 4; i++) s = s.replace(/::[a-z_ ]+(\(\d+(,\s*\d+)?\))?(\[\])?$/i, '').replace(/^\((.*)\)$/s, '$1').trim();
+  const m = /^'(-?\d+(\.\d+)?)'$/.exec(s);
+  return m ? m[1]! : s;
+}
+/** Is changing `live` to `want` a widening the draft may write (no data can be lost)? */
+function widening(live: LiveColumn, want: ReturnType<typeof typeOf>): boolean {
+  const lt = live.dataType;
+  if (want.dataType === 'text') return lt === 'character varying' || lt === 'character';
+  if (want.dataType === 'bigint') return lt === 'integer' || lt === 'smallint';
+  if (want.dataType === 'numeric') {
+    if (['integer', 'smallint', 'bigint'].includes(lt)) return want.precision === null || want.precision - (want.scale ?? 0) >= 19;
+    if (lt !== 'numeric') return false;
+    if (want.precision === null) return true; // numeric(p,s) ⇒ numeric
+    if (live.precision === null) return false; // unconstrained ⇒ constrained narrows
+    return want.scale! >= (live.scale ?? 0) && want.precision - want.scale! >= live.precision - (live.scale ?? 0);
+  }
+  return false;
+}
+const sameType = (live: LiveColumn, want: ReturnType<typeof typeOf>) =>
+  live.dataType === want.dataType && (want.dataType !== 'numeric' || (live.precision === want.precision && (live.scale ?? null) === (want.scale ?? null)));
+const typeLabel = (c: LiveColumn) => (c.dataType === 'numeric' && c.precision !== null ? `numeric(${c.precision},${c.scale ?? 0})` : c.dataType);
+
+/**
+ * Diff one entity against its live table (undefined ⇒ the table does not exist). Pure: no database access.
+ * @bizcity-role DAT
+ */
+export function diffEntity(def: EntityDef, live: LiveTable | undefined): EntityDiff {
+  const t = def.storage.table;
+  const out: EntityDiff = { entity: def.key, table: t, create: false, statements: [], notes: [], refusals: [] };
+  const refuse = (kind: DraftRefusal['kind'], reason: string, column?: string) => out.refusals.push({ entity: def.key, table: t, kind, ...(column ? { column } : {}), reason });
+  if (def.storage.module) { refuse('module-schema', `table lives in schema mod_${def.storage.module}: module tables come from the module's own migrations (runModuleMigrations)`); return out; }
+  if (!DRAFT_CLASSES.has(def.class)) {
+    refuse('unsupported-class', def.class === 'replica' ? 'replica tables are generated by replicaDdl (bảng bản sao)' : `class ${def.class} has its own storage (document spine / ledger gate); not drafted`);
+    return out;
+  }
+  const fields = Object.entries(def.fields);
+  if (!live) {
+    out.create = true;
+    out.statements.push([
+      `CREATE TABLE IF NOT EXISTS ${q(t)} (`,
+      [
+        '  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY',
+        '  tenant_id bigint NOT NULL REFERENCES tenants(id) ON DELETE CASCADE',
+        ...fields.map(([n, f]) => `  ${columnSql(n, f)}`),
+        ...(def.lifecycle === 'archive' ? [`  ${SYSTEM_DDL.archived_at}`] : []),
+        `  ${SYSTEM_DDL.created_by}`, `  ${SYSTEM_DDL.created_at}`, `  ${SYSTEM_DDL.updated_at}`,
+      ].join(',\n'),
+      ');',
+    ].join('\n'));
+    out.statements.push(...rlsSql(t), ...indexesOf(def).map((i) => i.sql));
+    return out;
+  }
+  // system columns: id / tenant_id cannot be added safely; the rest can
+  for (const n of ['id', 'tenant_id']) if (!live.columns.has(n)) refuse('system-column', `column ${n} is missing: add the primary key / tenant column by hand (existing rows need values)`, n);
+  for (const n of ['created_by', 'created_at', 'updated_at', ...(def.lifecycle === 'archive' ? ['archived_at'] : [])]) {
+    if (!live.columns.has(n)) out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${SYSTEM_DDL[n]};`);
+  }
+  for (const [n, f] of fields) {
+    const want = typeOf(f), c = live.columns.get(n), d = defaultSql(f);
+    if (f.default !== undefined && d === undefined) out.notes.push(`${n}: default ${JSON.stringify(f.default)} is not a constant the draft can write — the model applies it on create`);
+    if (!c) {
+      if (required(f) && d === undefined) {
+        out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${columnSql(n, { ...f, optional: true })};`);
+        out.statements.push(`-- REVIEW: ${n} is required but has no default; existing rows get NULL. Backfill, then uncomment:\n-- ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET NOT NULL;`);
+        out.notes.push(`${n}: added as nullable — backfill existing rows, then set NOT NULL (line left commented in the draft)`);
+      } else out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${columnSql(n, f)};`);
+      continue;
+    }
+    if (!sameType(c, want)) {
+      if (widening(c, want)) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} TYPE ${want.sql};`);
+      else { refuse('type-change', `${typeLabel(c)} → ${want.sql} can lose or reject existing values; write the conversion by hand (USING …) after checking the data`, n); continue; }
+    }
+    if (required(f) && c.nullable) {
+      out.statements.push(`-- REVIEW: fails if a row still has NULL in ${n}; backfill first (UPDATE … SET ${q(n)} = … WHERE ${q(n)} IS NULL).\nALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET NOT NULL;`);
+    }
+    if (!required(f) && !c.nullable) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} DROP NOT NULL;`);
+    const ld = normDefault(c.default), wd = normDefault(d);
+    if (ld !== wd) {
+      if (d !== undefined) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET DEFAULT ${d};`);
+      else if (f.default === undefined) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} DROP DEFAULT;`);
+    }
+  }
+  const declared = new Set([...SYSTEM, ...fields.map(([n]) => n)]);
+  const missing = fields.filter(([n]) => !live.columns.has(n)).map(([n]) => n);
+  for (const [n, c] of live.columns) {
+    if (declared.has(n)) continue;
+    refuse('drop-column', `column ${n} (${typeLabel(c)}) is in the database but not in the model — dropping loses data, so the draft does not write DROP COLUMN${missing.length ? `; if it was renamed to ${missing.join(' / ')}, write ALTER TABLE … RENAME COLUMN by hand (the draft cannot tell a rename from drop + add)` : '; remove it by hand after a backup, or keep it'}`, n);
+  }
+  out.statements.push(...rlsSql(t, live));
+  out.statements.push(...indexesOf(def).filter((i) => !live.indexes.has(i.name)).map((i) => i.sql));
+  return out;
+}
+
+/**
+ * Read the live schema of the entities' tables (public schema) — SELECT only. Call it inside a read-only transaction.
+ * @bizcity-role DAT
+ */
+export async function introspectEntityTables(conn: Db, tables: readonly string[]): Promise<Map<string, LiveTable>> {
+  const out = new Map<string, LiveTable>();
+  if (!tables.length) return out;
+  const list = sql.join(tables.map((t) => sql`${t}`));
+  const rels = (await sql<{ relname: string; rls: boolean; force: boolean }>`
+    SELECT c.relname, c.relrowsecurity AS rls, c.relforcerowsecurity AS force FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname IN (${list})`.execute(conn)).rows;
+  for (const r of rels) out.set(r.relname, { columns: new Map(), indexes: new Set(), rls: r.rls, forceRls: r.force, tenantPolicy: false });
+  if (!out.size) return out;
+  const cols = (await sql<{ table_name: string; column_name: string; data_type: string; is_nullable: string; column_default: string | null; numeric_precision: number | null; numeric_scale: number | null }>`
+    SELECT table_name, column_name, data_type, is_nullable, column_default, numeric_precision, numeric_scale FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name IN (${list}) ORDER BY table_name, ordinal_position`.execute(conn)).rows;
+  for (const c of cols) {
+    // information_schema reports precision 32/64 for integer types; keep it only where it means something (numeric(p,s))
+    const numericP = c.data_type === 'numeric' && c.numeric_precision !== null ? Number(c.numeric_precision) : null;
+    out.get(c.table_name)?.columns.set(c.column_name, { name: c.column_name, dataType: c.data_type, nullable: c.is_nullable === 'YES', default: c.column_default, precision: numericP, scale: numericP === null ? null : Number(c.numeric_scale ?? 0) });
+  }
+  for (const i of (await sql<{ tablename: string; indexname: string }>`SELECT tablename, indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename IN (${list})`.execute(conn)).rows) out.get(i.tablename)?.indexes.add(i.indexname);
+  for (const p of (await sql<{ tablename: string }>`SELECT tablename FROM pg_policies WHERE schemaname = 'public' AND policyname = 'tenant_isolation' AND tablename IN (${list})`.execute(conn)).rows) {
+    const lt = out.get(p.tablename); if (lt) lt.tenantPolicy = true;
+  }
+  return out;
+}
+
+/**
+ * Diff every entity against the live database inside ONE read-only transaction (the database refuses any write).
+ * @bizcity-role DAT
+ */
+export async function draftEntityMigration(conn: Db, entities: readonly EntityDef[]): Promise<EntityDiff[]> {
+  return conn.transaction().setAccessMode('read only').execute(async (trx) => {
+    const live = await introspectEntityTables(trx as unknown as Db, entities.filter((e) => !e.storage.module).map((e) => e.storage.table));
+    return entities.map((e) => diffEntity(e, live.get(e.storage.table)));
+  });
+}
+
+/**
+ * The draft file text, or `null` when no entity needs a statement (no diff ⇒ no file). Refusals are listed at the top as comments.
+ * @bizcity-role DAT
+ */
+export function renderMigrationDraft(diffs: readonly EntityDiff[], header: { generatedAt: string; source?: string }): string | null {
+  if (!diffs.some((d) => d.statements.length)) return null;
+  const lines = [
+    `-- DRAFT migration — generated by \`bizcity migrate draft\` at ${header.generatedAt}${header.source ? ` from ${header.source}` : ''}.`,
+    '-- Not applied. Review every statement, then rename this file from .sql.draft to .sql and run `bizcity migrate apply`.',
+    '-- Read from the live database (SELECT only); destructive changes are listed below and never written as SQL.',
+  ];
+  const refusals = diffs.flatMap((d) => d.refusals);
+  if (refusals.length) lines.push('--', '-- REFUSED (do by hand if intended):', ...refusals.map((r) => `--   ${r.table}${r.column ? `.${r.column}` : ''} [${r.kind}]: ${r.reason}`));
+  for (const d of diffs) {
+    if (!d.statements.length) continue;
+    lines.push('', `-- ${d.entity} → ${d.table}${d.create ? ' (new table)' : ''}`, ...d.notes.map((n) => `-- note: ${n}`), ...d.statements);
+  }
+  return `${lines.join('\n')}\n`;
+}

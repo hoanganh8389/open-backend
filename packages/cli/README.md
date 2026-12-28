@@ -55,11 +55,23 @@ An app can turn these actions off with `createServer({ repairActions: false })`.
 export DATABASE_URL=postgres://owner@db/app     # migration role, never the runtime role
 bizcity migrate plan --json                     # migrations not applied yet (core + app)
 bizcity migrate apply [--dry-run]               # advisory lock + checksums; APP_RUNTIME_ROLE creates the runtime role (ADR-0013)
+bizcity migrate draft [<entity>…] [--into <src>] [--dry-run]   # draft a migration from your entity declarations (read only)
 bizcity module install [--dry-run] [--by deploy] [--policy production]
 bizcity module uninstall <key…> [--dry-run]     # soft uninstall: data and schema stay
 ```
 
 The CLI reads modules from `./modules.mjs`, or from the file named in `package.json` `"bizcity.modules"`. That file exports `{ modules, migrations }`, the same shape as `templates/tarball-app`.
+
+<!-- [2026-12-28 07:59 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 -->
+### Drafting a migration from your collections — `migrate draft`
+
+`bizcity migrate draft` compares the entities you declared with `defineEntity` (exported as `entities` from `modules.mjs`, or declared by a module) with the live database and writes a **draft** for you to review. It never changes the database: it reads `information_schema` / `pg_catalog` in a read-only transaction.
+
+- It stops when migrations are pending (`migrate apply` first) or when an earlier draft is still unreviewed.
+- The draft is `<next number>_draft_<table>.sql.draft` in the app's migration folder (`--into <source>` when there are several). The migration runner only picks `NNNN_*.sql`, so nothing runs until you review it, rename it to `.sql` and run `migrate apply`.
+- It writes: a new table with the system columns and row-level security (ENABLE + FORCE + policy `tenant_isolation`, as in the core migrations), added columns, indexes for `unique` / `sort` fields, NOT NULL and default changes, and type widening. A required field without a default is added as nullable, with the `SET NOT NULL` line commented until you backfill.
+- It refuses, and exits 1, on what can lose data: dropping a column (a rename looks the same), narrowing or changing a type, replica / document / ledger tables and module-schema tables. Each refusal says why. Do those by hand.
+- Nothing changed ⇒ no file (`no changes`). `--dry-run` prints the SQL without writing it.
 
 - `module install --dry-run` makes the same decision as a real install for each module (`install` / `reinstall` / `upgrade` / `unchanged`). It runs no migrations or hooks and writes no registry rows.
 - `module uninstall --dry-run` reports what would be uninstalled, and what is blocked, without writing anything.

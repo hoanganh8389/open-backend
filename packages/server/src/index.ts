@@ -549,6 +549,26 @@ export async function closeDatabase(): Promise<void> {
   await closeDb();
 }
 
+// [2026-12-28 07:50 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — cầu cho `bizcity migrate draft` (thêm, không đổi hàm có sẵn): diff khai báo thực thể ↔ CSDL, chỉ đọc
+/**
+ * Diff entity declarations (defineEntity) against the live database in one read-only transaction and return, per entity, the SQL a person reviews
+ * (add table / column / index, nullability, defaults, widening, row-level security) plus the changes refused as destructive. Never runs DDL.
+ * @bizcity-role DAT
+ */
+export async function draftEntityMigration(entities: readonly unknown[]): Promise<import('@bizcity/platform/entity/migration-draft').EntityDiff[]> {
+  await preflightCore();
+  const [{ db }, { draftEntityMigration: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/entity/migration-draft')]);
+  return run(db, entities as never);
+}
+/**
+ * Text of the migration draft file for the diffs of `draftEntityMigration`, or `null` when nothing would change.
+ * @bizcity-role DAT
+ */
+export async function renderMigrationDraft(diffs: readonly import('@bizcity/platform/entity/migration-draft').EntityDiff[], header: { generatedAt: string; source?: string }): Promise<string | null> {
+  const { renderMigrationDraft: render } = await import('@bizcity/platform/entity/migration-draft');
+  return render(diffs, header);
+}
+
 /**
  * List the core and app migration files that are not applied yet (`bizcity migrate plan`). Reads the migration ledger only; an applied file that was edited fails with a checksum error.
  * [2026-12-08 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-35 — `bizcity migrate plan` (và `migrate apply --dry-run`): tệp migration CHƯA áp của lõi + nguồn app, cùng danh sách
