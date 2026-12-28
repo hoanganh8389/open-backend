@@ -272,6 +272,8 @@ export async function runDiagnostics(scope: DiagScope, opts: { layer: DiagLayer;
     try {
       const r = await conn.transaction().execute(async (trx) => {
         await sql`SET TRANSACTION READ ONLY`.execute(trx);
+        // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — gắn đơn vị của phạm vi NGAY TRÊN giao dịch đang dùng (opts.db có thể là kết nối riêng, ngữ cảnh yêu cầu không tới được): RLS đóng ⇒ không gắn thì mọi kiểm xét 0 dòng, báo 'empty' thay vì chỗ sai
+        if (scope.tenantId) await sql`SELECT set_config('bizcity.tenant_id', ${String(scope.tenantId)}, true)`.execute(trx);
         return c.run(trx, scope);
       });
       const level: DiagOutcome = r.count > 0 ? c.level : r.examined === 0 ? 'empty' : 'pass';

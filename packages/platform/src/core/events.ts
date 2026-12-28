@@ -42,6 +42,7 @@ import { currentTraceparent, linksFrom, markError, SpanKind, withSpan, type Span
 import { logError } from './logger.js';
 // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — truy vấn gộp mọi đơn vị (lấy việc đến hạn, đồng hồ, số đo) mở phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 
 /**
  * Kind of actor that caused an event: `user`, `apikey`, `ai` or `system`.
@@ -227,7 +228,8 @@ export function uuidv7(now = Date.now()): string {
  */
 export async function emitEvent(trx: Db, e: EmitInput): Promise<string | null> {
   if (!TYPE_RE.test(e.type)) throw new Error(`Loại sự kiện "${e.type}" sai khuôn <module>.<thực thể>.<việc>`);
-  return withSpan(`event publish ${e.type}`, { kind: SpanKind.PRODUCER, requireParent: true, attributes: { 'bizcity.event.type': e.type, 'bizcity.module': e.source } }, async () => {
+  // [2026-12-28 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh (e.tenantId): gắn cho RLS khi phát ngoài yêu cầu (việc nền, CLI, test; RLS đóng khi thiếu đơn vị, 0039)
+  return withKnownTenant(trx, String(e.tenantId), () => withSpan(`event publish ${e.type}`, { kind: SpanKind.PRODUCER, requireParent: true, attributes: { 'bizcity.event.type': e.type, 'bizcity.module': e.source } }, async () => {
     const req = currentRequest();
     const id = uuidv7();
     const row = await trx
@@ -248,7 +250,7 @@ export async function emitEvent(trx: Db, e: EmitInput): Promise<string | null> {
     const due = e.notBefore ? sql<Date>`greatest(${e.notBefore.toISOString()}::timestamptz, clock_timestamp())` : e.delayMs ? dbAfterMs(e.delayMs) : undefined;
     if (subs.length) await trx.insertInto('event_deliveries').values(subs.map((s) => ({ tenant_id: e.tenantId, consumer: s.id, event_id: id, ...(due ? { next_at: due } : {}) }))).execute();
     return id;
-  });
+  }));
 }
 
 type OutboxRow = { id: string; seq: string; tenant_id: string; type: string; version: number; subject: string; source_module: string; actor_kind: EventActorKind; actor_id: string; correlation_id: string | null; causation_id: string | null; data: unknown; occurred_at: Date };

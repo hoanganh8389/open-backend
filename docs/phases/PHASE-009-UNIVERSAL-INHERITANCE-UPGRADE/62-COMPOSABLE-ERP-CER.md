@@ -51,7 +51,7 @@ Chủ trả lời "đồng ý theo đề xuất" cho cả năm câu; ghi ở [05
 | Host | Lõi | Cài module tgz? | Việc phải làm |
 |---|---|---|---|
 | H1 open-ketoan | 0.9.17 | (nguồn) | §3 |
-| H2 reference host | — | chưa có | dựng trong repo sẵn có (template / example của open-backend), không repo mới |
+| H2 reference host | 0.9.17 (repo này) | Có (CER-A5, `bizcity module install` / `installArtifact`) | `examples/h2-reference-host/`: cổng mẫu `accounting.intake` (chỉ ghi nhận yêu cầu, không phải thẩm quyền kế toán) + `masterdata.read` (bảng gieo sẵn) + cầu outbox → intake |
 | H3 open-kiot | 0.9.17, pnpm 9.15.9, `opensilk.lock.json` | Có, phải sửa mã | thêm vào `MODULES` (`apps/api/src/modules.ts`), migration (`migrate.ts`), lock sửa tay (ADR-0003); nối UI web-shell |
 | H4 open-cake (M3) | **0.9.7** | Chưa | nâng lõi 0.9.17 trước; route tự khai (không `mountActions`); không CI |
 | open-crm | PHP / WordPress | Không | REST / webhook; connector open-kiot mới khai báo, chưa có mã |
@@ -80,13 +80,13 @@ Nguyên văn yêu cầu theo CER-SCOREBOARD của chủ. OBSERVED = có thấy c
 | CER-02A | Conformance chặn import nội bộ, vòng phụ thuộc, ghi DB ngoài ownership (negative / mutation) | OBSERVED |
 | CER-02B | Purchase gọi port công khai; RLS tenant / workspace, ghi trái quyền, Store Day, idempotency | NOT_RUN |
 | CER-03A | SemVer, contract ổn định, checksum migration, chặn cùng phiên bản khác nội dung | OBSERVED |
-| CER-03B | Artifact bất biến, SHA256 / source commit, cài từ tgz, không chứa bản sao lõi | NOT_RUN |
+| CER-03B | Artifact bất biến, SHA256 / source commit, cài từ tgz, không chứa bản sao lõi | OBSERVED (CER-A5: gói dạng Mua hàng, cùng D ở pack / sổ / lock / thư mục trên H2; Mua hàng thật chưa) |
 | CER-04A | Khoá phụ thuộc bắt buộc / tuỳ chọn, core range; `planModules` chặn trên ca thật | OBSERVED |
 | CER-04B | Degradation contract cho phụ thuộc tuỳ chọn; đồ thị phụ thuộc chọn test bị ảnh hưởng | NOT_RUN |
 | CER-05A | Build / test Purchase từ package sạch, fixture độc lập, PostgreSQL thật | NOT_RUN |
 | CER-05B | Chọn hồi quy theo ảnh hưởng + test tích hợp chéo module, phát hiện lỗi cài cắm | OBSERVED |
 | CER-06A | Cài trên DB sạch, nâng N-1 → N có dữ liệu, vòng đời idempotent, backup + khôi phục | NOT_RUN |
-| CER-06B | Host chạy khi Kế toán offline: outbox / replay / dedup, fail-closed với sổ cái và quyền | NOT_RUN |
+| CER-06B | Host chạy khi Kế toán offline: outbox / replay / dedup, fail-closed với sổ cái và quyền | OBSERVED (CER-A5: outbox giao một lần, phát lại / giao lại ⇒ một biên nhận intake; ca Kế toán offline, sổ cái, quyền chưa chạy) |
 | CER-07A | API surface + tương thích ứng viên, npm / pnpm, migration + test trên Kế toán, Kiot, Cake (không SKIP) | OBSERVED |
 | CER-07B | Upgrade plan/apply, lock / artifact / authz / AGENTS đúng, từ chối drift, rollback | OBSERVED |
 | CER-08A | Claim path, chủ module, worktree / DB test riêng, cổng reviewer; negative ngoài phạm vi | OBSERVED |
@@ -95,6 +95,9 @@ Nguyên văn yêu cầu theo CER-SCOREBOARD của chủ. OBSERVED = có thấy c
 | CER-09B | H3 cài đúng SHA256 như H1, API / UI / DB thật, chỉ wiring ở host | NOT_RUN |
 | CER-10A | Một lỗi thật của pilot: ca tái hiện, đỏ-trước / xanh-sau, gắn Trust Silk + run_id | NOT_RUN |
 | CER-10B | Open BA index đúng nguồn / phiên bản, agent consumer khám phá → dùng lại → test thật | NOT_RUN |
+
+<!-- [2026-12-28 08:21 PM Johnny Chu - Chu Hoàng Anh] CER-A5 -->
+> **CER-A5 (2026-12-28, lane T):** H2 có trong repo (`examples/h2-reference-host/`, chỉ gói lõi công khai). Bằng chứng `packages/cli/test/cer-a5-h2-host.test.mjs` (Postgres thật): đóng MỘT gói dạng Mua hàng (băm D) · host thiếu `accounting.intake` từ chối cùng D theo host dẫn xuất, không ghi gì · H2 cài cùng D (`module_registry.build_hash` = lock = băm thư mục = D) · duyệt ⇒ `mua-hang.purchase.approved@1` giao một lần ⇒ một biên nhận intake · gửi lặp / duyệt lại cùng phiên bản / giao lại / mất dấu đã xử lý / cài lại ⇒ không có biên nhận thứ hai (intake trả `duplicate`). Chỉ hai dòng trên lên OBSERVED; CER-09A / CER-09B giữ NOT_RUN (cần H1 open-ketoan, H3 open-kiot — còn là yêu cầu), CER-05A giữ NOT_RUN (module thử, không phải Mua hàng thật). Cầu outbox → intake nằm ở host vì `SubscriberContext` chưa có `ctx.port` (yêu cầu gửi OB-L3).
 
 ## 7. Kế hoạch contract (CER-L1)
 

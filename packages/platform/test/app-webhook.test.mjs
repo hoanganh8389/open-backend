@@ -7,6 +7,9 @@ import http from 'node:http';
 import pg from 'pg';
 import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
 
+// [2026-12-28 11:23 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chạy dưới vai ứng dụng KHÔNG superuser (superuser vượt RLS, che lỗi "skip ⇒ done" của webhook khi chạy ngoài đơn vị)
+process.env.DB_SET_ROLE = 'oc_app';
+
 const url = await csdlMoi('oc_t_app_webhook');
 const { emitEvent, dispatchOnce } = await import('../dist/core/events.js');
 const P = await import('../dist/core/peer-delivery.js');

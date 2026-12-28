@@ -233,6 +233,8 @@ export async function runMigrations(log: (msg: string) => void = console.log, gi
   await client.connect();
   const applied: string[] = [];
   try {
+    // [2026-12-28 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — từ 0039 RLS đóng khi thiếu đơn vị và FORCE áp cả chủ bảng: phiên migration (không phải superuser / BYPASSRLS) phải thấy mọi đơn vị như thiết kế
+    await client.query("SELECT set_config('bizcity.tenant_scope', 'all', false)");
     // [2026-12-06 01:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-19 (LOI-DA-GAP L-173) — job migrate chết giữa một câu lệnh dài ⇒ Postgres mặc định KHÔNG dò khách đã chết tới khi
     //   câu lệnh xong (client_connection_check_interval = 0) ⇒ phiên mồ côi giữ khoá 727001 + giao dịch dở (đo được ~30 s với pg_sleep(30)) ⇒ job chạy lại phải chờ. Bật dò 2 s
     //   cho RIÊNG phiên migrate. PG < 14 không có cài đặt / nền tảng không hỗ trợ ⇒ bỏ qua (hành vi cũ, vẫn an toàn — chỉ chậm).

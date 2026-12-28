@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { sql } from 'kysely';
 import type { Db } from '../db/client.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { writeAudit } from './audit.js';
 import { Errors } from './errors.js';
 import { appRoot } from './app-root.js';
@@ -389,6 +390,11 @@ async function legacyValue(trx: Db, tenantId: string, parts: string[]): Promise<
  * @bizcity-role POL DAT
  */
 export async function getSetting(trx: Db, tenantId: string, key: string, scope: SettingScope = {}): Promise<SettingRead> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(trx, String(tenantId), () => getSettingIn(trx, tenantId, key, scope));
+}
+
+async function getSettingIn(trx: Db, tenantId: string, key: string, scope: SettingScope = {}): Promise<SettingRead> {
   const entry = knownEntry(key);
   const today = settingsToday();
   const date = scope.date ?? today;

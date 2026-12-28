@@ -348,6 +348,18 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         checks.schema = pending.length ? `fail: UAR_SCHEMA_PENDING ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''}) — run the migrate operation` : 'pass';
       } catch (e) { checks.schema = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
     }
+    // [2026-12-28 10:17 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — RLS phải ĐÓNG khi thiếu đơn vị (0039). Kiểm hành vi trên một kết nối, đơn vị + phạm vi đặt rỗng cục bộ rồi ROLLBACK:
+    //   migration app định nghĩa lại bizcity_tenant_visible kiểu mở (chạy sau 0039) ⇒ readiness FAIL ở MỌI hồ sơ (lộ chéo đơn vị không phải cảnh báo).
+    if (checks.database === 'pass' && checks.schema === 'pass') {
+      try {
+        const { checkRlsFailClosed } = await import('@bizcity/platform/core/security/rls-guard');
+        const { pool } = await import('@bizcity/platform/db/client');
+        const c = await pool.connect(); // kết nối của pool lõi (DB_SET_ROLE như runtime); kiểm tự đặt đơn vị rỗng cục bộ rồi ROLLBACK
+        let g: { ok: boolean; detail: string; hint?: string };
+        try { g = await checkRlsFailClosed(c); } finally { c.release(); }
+        checks.rls = g.ok ? 'pass' : `fail: ${g.detail} — ${g.hint}`;
+      } catch (e) { checks.rls = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    }
     if (egress.mode === 'neutral') checks.egress = `pass: neutral${egress.staging ? ' (staging)' : ''} — outbound mail, notifications, peer deliveries and HTTP are blocked; allowed: ${egress.allow.join(', ') || 'none'}`;
     if (opts.lock) checks.lock = lockDrift.length ? `warn: UAR_LOCK_DRIFT ${lockDrift.join('; ')}` : 'pass';
     checks.modules = refused.length ? `warn: ${refused.join('; ')}` : 'pass';

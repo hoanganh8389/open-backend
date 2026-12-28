@@ -12,6 +12,7 @@
  */
 import { sql } from 'kysely';
 import type { Db } from '../../db/client.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 import { Errors } from '../errors.js';
 import { LIBRARY_BINDINGS } from '@bizcity/contracts';
 import { lockedPeriodAt } from '../settings.js';
@@ -96,6 +97,11 @@ export { overrideAt };
  * @bizcity-role DAT
  */
 export async function currentLibraryConfig(db: Db, tenantId: string | number, libraryId: string): Promise<LibraryConfigVersion | null> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => currentLibraryConfigIn(db, tenantId, libraryId));
+}
+
+async function currentLibraryConfigIn(db: Db, tenantId: string | number, libraryId: string): Promise<LibraryConfigVersion | null> {
   const r = await sql<{ version: number; config: LibraryConfig; reason: string; created_by: string; created_at: Date }>`
     SELECT version, config, reason, created_by, created_at FROM library_settings
     WHERE tenant_id = ${String(tenantId)}::bigint AND library_id = ${libraryId} ORDER BY version DESC LIMIT 1`.execute(db);
@@ -108,6 +114,11 @@ export async function currentLibraryConfig(db: Db, tenantId: string | number, li
  * @bizcity-role DAT
  */
 export async function tenantLibraryConfigs(db: Db, tenantId: string | number): Promise<Map<string, LibraryConfigVersion>> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => tenantLibraryConfigsIn(db, tenantId));
+}
+
+async function tenantLibraryConfigsIn(db: Db, tenantId: string | number): Promise<Map<string, LibraryConfigVersion>> {
   const r = await sql<{ library_id: string; version: number; config: LibraryConfig; reason: string; created_by: string; created_at: Date }>`
     SELECT DISTINCT ON (library_id) library_id, version, config, reason, created_by, created_at FROM library_settings
     WHERE tenant_id = ${String(tenantId)}::bigint ORDER BY library_id, version DESC`.execute(db);
@@ -119,6 +130,11 @@ export async function tenantLibraryConfigs(db: Db, tenantId: string | number): P
  * @bizcity-role DAT TRS
  */
 export async function libraryConfigHistory(db: Db, tenantId: string | number, libraryId: string): Promise<LibraryConfigVersion[]> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => libraryConfigHistoryIn(db, tenantId, libraryId));
+}
+
+async function libraryConfigHistoryIn(db: Db, tenantId: string | number, libraryId: string): Promise<LibraryConfigVersion[]> {
   const r = await sql<{ version: number; config: LibraryConfig; reason: string; created_by: string; created_at: Date }>`
     SELECT version, config, reason, created_by, created_at FROM library_settings
     WHERE tenant_id = ${String(tenantId)}::bigint AND library_id = ${libraryId} ORDER BY version DESC LIMIT 100`.execute(db);
@@ -131,6 +147,13 @@ export async function libraryConfigHistory(db: Db, tenantId: string | number, li
  * @bizcity-role DAT GRD
  */
 export async function saveLibraryConfig(
+  db: Db, tenantId: string | number, lib: Library, cfg: LibraryConfig, reason: string, actor: string, basisKeys?: Set<string>,
+): Promise<LibraryConfigVersion> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => saveLibraryConfigIn(db, tenantId, lib, cfg, reason, actor, basisKeys));
+}
+
+async function saveLibraryConfigIn(
   db: Db, tenantId: string | number, lib: Library, cfg: LibraryConfig, reason: string, actor: string, basisKeys?: Set<string>,
 ): Promise<LibraryConfigVersion> {
   const errs = checkLibraryConfig(lib, cfg, basisKeys);

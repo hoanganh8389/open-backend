@@ -42,6 +42,9 @@ Mỗi cổng tái dùng biên nhận CER / MK có sẵn, không biên nhận m�
 
 Baseline W0: PM-01 / PM-02 / PM-03 **OBSERVED** cho cả 15 module trong `modules/`; **PM-04 BLOCKED cho tất cả** (lõi chưa có `pack | verify | install` tgz có digest); PM-05…PM-12 NOT_RUN; mọi ô H2 BLOCKED (H2 chưa có). Tiến độ APR100 = **0 module ở P1 trở lên đã xác minh**.
 
+<!-- [2026-12-28 08:21 PM Johnny Chu - Chu Hoàng Anh] CER-A5 -->
+> **H2 (CER-A5, 2026-12-28):** host tham chiếu có ở `examples/h2-reference-host/`. `packages/cli/test/cer-a5-h2-host.test.mjs` chứng minh, CHỈ trong H2 và với một module thử dạng Mua hàng: cùng gói D từ pack tới sổ module / lock / thư mục cài; host thiếu cổng từ chối cùng D. Đây là bằng chứng tính di động trong một host — không phải PM-06 / PM-10 (cần H1 + H3 cùng D, module thật). Ô của 15 module ở [pm-projection](63-apr100/pm-projection.md) không đổi.
+
 ## 5. Test fail-before ([63-apr100/fail-before.md](63-apr100/fail-before.md))
 
 Sáu test định nghĩa cổng, dự kiến FAIL hôm nay (chưa chạy): F1 đóng gói nhan-su rồi cài vào host sạch · F2 mọi bảng module chạm tới phải được khai · F3 thiếu provider sổ cái phải bị chặn **lúc lập kế hoạch** (hôm nay chỉ chặn lúc gọi, 501) · F4 thư viện bắt buộc vắng / không ghim phải bị chặn · F5 view `bizcity_read.*` khai báo phải có trên host đích · F6 tạo nhân viên không qua route REST của host.
@@ -56,7 +59,7 @@ Bắt đầu với **5 worktree thật**; chỉ tăng 10 / 25 / 50 / 100 khi cla
 | A2 | Kiểm lúc plan: `requires.capabilities`, thư viện bắt buộc, read views tồn tại — chặn hoặc bật profile có degradation (F3, F4, F5) | open-backend | lane T | PM-03, PM-07, PM-08 | A1 |
 | A3 | `bizcity module pack | verify` (tgz + SHA256 + SBOM, tái dùng đường phát hành lõi) (F1) | open-backend cli | CER-L2 (lane T) | PM-04 | A1 |
 | A4 | Nạp production từ artifact đã cài + khai báo thư viện đọc từ artifact, không từ `modulesDir()` | open-backend | CER-L2 | PM-06 | A3 |
-| A5 | H2: host tham chiếu sạch trong `templates/` / `examples/` | open-backend | OB-L4 | PM-06, PM-10 | A3, A4 |
+| A5 | H2: host tham chiếu sạch trong `templates/` / `examples/` — **có**: `examples/h2-reference-host/` (CER-A5, lane T theo điều phối) | open-backend | OB-L4 → lane T | PM-06, PM-10 | A3, A4 |
 | B1 | nhan-su: khai đủ 33 bảng, khai `@ketoan/ledger-port`, ghim thư viện (F2) | open-ketoan | người làm nghiệp vụ open-ketoan | PM-01, PM-02 | — |
 | B2 | nhan-su: DM04 qua cổng master data công khai thay route host (F6) | open-ketoan + lõi (port) | open-ketoan + lane T | PM-03 | A1 |
 | B3 | nhan-su: tách profile HR-S / HR-A trong manifest, HR-A chặn có cấu trúc khi thiếu sổ | open-ketoan | open-ketoan | PM-03, PM-08 | A1, A2 |

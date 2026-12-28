@@ -27,6 +27,8 @@ import { defineAction, type AnyActionDef } from './actions.js';
 import { writeAudit } from './audit.js';
 import { registerSecretsReadPermission, type Permission } from './auth.js';
 import { Errors } from './errors.js';
+import { withSystemScope } from './security/system-scope.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 
 /**
  * Scope level a secret is declared at: whole `tenant`, per `book` (legal entity) or per `branch`.
@@ -235,7 +237,9 @@ export function secretsFor(conn: Db, o: SecretsOptions): SecretsApi {
     if (!o.tenantId) throw Errors.unauthorized();
     return s;
   };
-  return {
+  // [2026-12-28 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh (o.tenantId): mọi lời gọi gắn đơn vị cho RLS; ngoài đơn vị (0039) get / has đọc RỖNG ⇒ "chưa có bí mật" âm thầm
+  const bound = <T>(fn: () => Promise<T>): Promise<T> => (o.tenantId ? withKnownTenant(conn, String(o.tenantId), fn) : fn());
+  const api: SecretsApi = {
     async set(name, value, opts) {
       const s = target(name, opts?.scope);
       if (o.readOnly) throw new Error(`ctx.secrets.set chỉ dùng trong action ghi (${name})`);
@@ -271,6 +275,7 @@ export function secretsFor(conn: Db, o: SecretsOptions): SecretsApi {
       }
     },
   };
+  return { set: (n, v, x) => bound(() => api.set(n, v, x)), get: (n, sc) => bound(() => api.get(n, sc)), has: (n, sc) => bound(() => api.has(n, sc)), delete: (n, sc) => bound(() => api.delete(n, sc)) };
 }
 
 async function readValue(conn: Db, tenantId: string, name: string, s: { type: SecretScopeType; id: string }): Promise<string | null> {
@@ -296,7 +301,13 @@ async function readValue(conn: Db, tenantId: string, name: string, s: { type: Se
 export async function rotateSecretsMasterKey(conn: Db, oldRaw: string, newRaw: string): Promise<{ rewrapped: number; skipped: number; foreign: number }> {
   const oldK = masterKeyFrom(oldRaw);
   const newK = masterKeyFrom(newRaw);
-  const run = async (tx: Db) => {
+  // [2026-12-28 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — gộp mọi đơn vị (tenant_secret_keys FORCE RLS): phạm vi hệ thống có lý do riêng 'secrets.rotate', MỘT giao dịch cho cả bản cài.
+  //   Không bao giờ báo "0" khi thật ra không thấy: hàm RLS phải cho phạm vi hệ thống thấy mọi đơn vị (bản app định nghĩa lại hàm có thể không), không thì dừng.
+  const run = (outer: Db) => withSystemScope(outer, 'secrets.rotate', async (tx) => {
+    const seeAll = (await sql<{ ok: boolean | null }>`SELECT bool_and(public.bizcity_tenant_visible(id)) AS ok FROM tenants`.execute(tx)).rows[0]?.ok;
+    if (seeAll === false || seeAll === null && (await sql<{ n: number }>`SELECT count(*)::int AS n FROM tenants`.execute(tx)).rows[0]!.n > 0) {
+      throw Errors.notReady('Không thấy được khoá dữ liệu của mọi đơn vị (bizcity_tenant_visible không mở cho phạm vi hệ thống — một migration app đã định nghĩa lại hàm?). Không đổi khoá nào; sửa hàm theo migration lõi 0039 rồi chạy lại.', { reason: 'SECRETS_ROTATE_BLIND' });
+    }
     const rows = (await sql<KeyRow & { tenant_id: string }>`SELECT tenant_id, wrapped_key, iv, tag, key_version, master_fingerprint FROM tenant_secret_keys ORDER BY tenant_id FOR UPDATE`.execute(tx)).rows;
     let rewrapped = 0;
     let skipped = 0;
@@ -313,8 +324,8 @@ export async function rotateSecretsMasterKey(conn: Db, oldRaw: string, newRaw: s
       rewrapped++;
     }
     return { rewrapped, skipped, foreign };
-  };
-  return conn.isTransaction ? run(conn) : (conn as Kysely<Database>).transaction().execute((tx) => run(tx));
+  });
+  return run(conn);
 }
 
 // ── App ngoài đọc bí mật ─────────────────────────────────────────────────────────────────────────────────────────────────
