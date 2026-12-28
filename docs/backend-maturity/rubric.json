@@ -358,7 +358,7 @@
       "name": "Realtime (SSE)",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": "lane I",
+      "owner": "lane T",
       "estimatePct": 10,
       "sources": [
         "packages/platform/src/core/events.ts",
@@ -392,7 +392,7 @@
       "name": "Files",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": "lane I",
+      "owner": "lane T",
       "estimatePct": 35,
       "sources": [
         "packages/platform/src/core/documents.ts",
@@ -424,7 +424,7 @@
       "name": "Jobs / schedules",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": "lane I",
+      "owner": "lane T",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/core/jobs.ts",
@@ -456,7 +456,7 @@
       "name": "Notifications",
       "weight": 3,
       "lane": "OB-L3",
-      "owner": "lane R",
+      "owner": "lane T",
       "estimatePct": 40,
       "sources": [
         "packages/platform/src/core/notify.ts",
@@ -488,7 +488,7 @@
       "name": "MCP / agent tools",
       "weight": 4,
       "lane": "OB-L2",
-      "owner": "lane R",
+      "owner": "lane T",
       "estimatePct": 55,
       "sources": [
         "packages/platform/src/core/mcp.ts"
@@ -663,7 +663,7 @@
     },
     {
       "id": "OB-B4",
-      "what": "Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 lane T, OB08–OB12 lane I, OB13–OB16 lane R). A named person per pillar still takes the work with a CLAIMS row before code.",
+      "what": "Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 and OB10–OB14 lane T, OB08–OB09 lane I, OB15–OB16 lane R; OB10–OB14 moved from I / R to T the same day). A named person per pillar still takes the work with a CLAIMS row before code.",
       "ref": "docs/phases/LANES.md"
     }
   ],
