@@ -109,9 +109,16 @@ export interface ListPageResult { data: ListRow[]; meta: { nextCursor: string | 
  */
 export const LIST_COUNT_LIMITS = { exactCap: 100_000, timeoutMs: 2_000, estimateExactBelow: 10_000 } as const;
 
+// [2026-12-29 03:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — SEC-1: bảng nguồn của phép đếm là định danh đã kiểm (IDENT, kiểm lại tại đây), ghép bằng sql.table (có nháy) thay vì sql.raw.
+//   Viết thường trước khi đặt nháy = đúng cách Postgres hiểu định danh không nháy (IDENT chỉ nhận chữ ASCII), nên vẫn là cùng bảng.
+function fromTable(from: string): RawBuilder<unknown> {
+  if (!IDENT.test(from)) throw new Error(`Nguồn danh sách phải là định danh SQL: ${JSON.stringify(from).slice(0, 80)}`);
+  return sql.table(from.toLowerCase());
+}
+
 /** Ước lượng số dòng của bộ lập kế hoạch (EXPLAIN, không chạy truy vấn) — cùng WHERE + RLS của người gọi. */
 async function plannerEstimate(tx: Db, from: string, where: RawBuilder<unknown>): Promise<number> {
-  const r = (await sql<Record<string, unknown>>`EXPLAIN (FORMAT JSON) SELECT 1 FROM ${sql.raw(from)} WHERE ${where}`.execute(tx)).rows[0] ?? {};
+  const r = (await sql<Record<string, unknown>>`EXPLAIN (FORMAT JSON) SELECT 1 FROM ${fromTable(from)} WHERE ${where}`.execute(tx)).rows[0] ?? {};
   const raw = Object.values(r)[0];
   const plan = (typeof raw === 'string' ? JSON.parse(raw) : raw) as { Plan?: { 'Plan Rows'?: number } }[];
   return Math.max(0, Math.round(Number(plan?.[0]?.Plan?.['Plan Rows'] ?? 0)));
@@ -119,7 +126,7 @@ async function plannerEstimate(tx: Db, from: string, where: RawBuilder<unknown>)
 
 /** Đếm thật có trần (đọc tối đa cap + 1 dòng) và có giờ chờ (savepoint + statement_timeout cục bộ; hết giờ ⇒ null, giao dịch vẫn dùng được). */
 async function cappedCount(tx: Db, from: string, where: RawBuilder<unknown>, cap: number, timeoutMs: number): Promise<{ n: number; capped: boolean } | null> {
-  const q = () => sql<{ n: string }>`SELECT count(*) AS n FROM (SELECT 1 FROM ${sql.raw(from)} WHERE ${where} LIMIT ${cap + 1}) s`.execute(tx);
+  const q = () => sql<{ n: string }>`SELECT count(*) AS n FROM (SELECT 1 FROM ${fromTable(from)} WHERE ${where} LIMIT ${cap + 1}) s`.execute(tx);
   const out = (n: number) => ({ n: Math.min(n, cap), capped: n > cap });
   if (!timeoutMs || !tx.isTransaction) return out(Number((await q()).rows[0]!.n));
   const prior = (await sql<{ v: string }>`SELECT current_setting('statement_timeout') AS v`.execute(tx)).rows[0]!.v;
@@ -309,6 +316,9 @@ export function csvCell(v: unknown): string {
  */
 export const listEngine = {
   async run(tx: Db, tenantId: string, def: ListDef, query: ListQuery, scope: ListScope = {}, viewer?: Viewer, opts: { maxLimit?: number; countCap?: number; countTimeoutMs?: number } = {}): Promise<ListPageResult> {
+    // [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — SEC-1: kiểm lại nguồn / id / cột đơn vị là định danh NGAY khi chạy (không chỉ lúc defineListAction): mọi câu
+    //   dưới đây ghép các định danh này vào SQL; một ListDef dựng tay không qua validateListDef cũng bị chặn trước câu SQL đầu tiên.
+    if (!IDENT.test(def.from) || !IDENT.test(def.idSql ?? 'id') || !IDENT.test(def.tenantSql ?? 'tenant_id')) throw new Error(`${def.id}: from / idSql / tenantSql phải là định danh SQL`);
     const limit = Math.min(query.limit ?? 50, opts.maxLimit ?? 200);
     const tenantCol = sql.raw(def.tenantSql ?? 'tenant_id');
     const wheres: RawBuilder<boolean>[] = [sql<boolean>`${tenantCol} = ${tenantId}`];

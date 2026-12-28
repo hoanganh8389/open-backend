@@ -119,3 +119,20 @@ test('OpenAPI: action danh sách khai tham số count (none | exact | estimate) 
   assert.match(p.count.description, /100000 rows/);
   for (const n of ['q', 'sort', 'cursor', 'limit', 'sums']) assert.ok(p[n], `tham số ${n}`);
 });
+
+// [2026-12-29 03:06 AM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — SEC-1: phép đếm ghép bảng nguồn bằng sql.table, không sql.raw. Tên chèn SQL bị từ chối trước khi có câu SQL nào;
+//   định danh viết hoa vẫn là cùng bảng (Postgres hạ chữ thường định danh không nháy, sql.table nhận bản viết thường).
+test('đếm: nguồn chèn SQL bị từ chối (exact và estimate); định danh viết hoa vẫn đếm đúng bảng', { skip }, async () => {
+  await db.transaction().execute(async (tx) => {
+    await sql`SELECT set_config('bizcity.tenant_id', ${String(tA)}, true)`.execute(tx);
+    const base = (await listEngine.run(tx, String(tA), L.Note.listDef, { count: 'exact', limit: 1 })).meta.total;
+    for (const count of ['exact', 'estimate']) {
+      for (const from of ['lean_note; DROP TABLE users', 'lean_note WHERE true --', '(SELECT 1) x']) {
+        await assert.rejects(listEngine.run(tx, String(tA), { ...L.Note.listDef, from }, { count, limit: 1 }), /định danh SQL/, `${count} · ${from}`);
+      }
+    }
+    assert.equal((await sql`SELECT count(*)::int AS n FROM users`.execute(tx)).rows.length, 1, 'bảng users còn nguyên');
+    const upper = await listEngine.run(tx, String(tA), { ...L.Note.listDef, from: 'LEAN_NOTE' }, { count: 'exact', limit: 1 });
+    assert.equal(upper.meta.total, base, 'LEAN_NOTE = lean_note như định danh không nháy');
+  });
+});
