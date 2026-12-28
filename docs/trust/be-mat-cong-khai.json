@@ -1,8 +1,8 @@
 {
   "_note": "Bề mặt công khai của lõi (TE0-6) — hạt giống từ import THẬT của app (tools/be-mat.mjs --ghi). Lane T duyệt; đổi chữ ký có chủ ý = ghi lại với --ly-do (ghi vào changelog). Mục sig null = app import tên không còn ở lõi.",
   "apps": {
-    "open-cake": "3b254a02f8",
-    "open-ketoan": "a004ffe66b"
+    "open-cake": "9bf17592a0",
+    "open-ketoan": "84d52c2de1"
   },
   "changelog": [
     {
@@ -497,6 +497,14 @@
       ],
       "mat": [],
       "goi": "platform"
+    },
+    {
+      "date": "2026-12-29",
+      "reason": "phát hành 0.9.18: khai thêm 20 tên open-ketoan đang dùng; không bỏ tên nào [2026-12-29 03:33 AM Johnny Chu - Chu Hoàng Anh]",
+      "them": 20,
+      "doi": 0,
+      "doiVD": [],
+      "mat": []
     }
   ],
   "entries": [
@@ -1328,6 +1336,14 @@
       "fp": "65033aab1abb"
     },
     {
+      "key": "platform/core/authz/engine#explain",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(input: AuthorizeInput): AuthzExplained",
+      "fp": "95092b559393"
+    },
+    {
       "key": "platform/core/authz/engine#matchPattern",
       "usedBy": [
         "open-ketoan"
@@ -1472,6 +1488,14 @@
       "fp": "b32ca6f90804"
     },
     {
+      "key": "platform/core/authz/scope#explainDocument",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(auth: AuthContext, permission: `${string}:${string}`, resource: AuthzResourceContext, opts?: { purpose?: \"approve\" | \"operate\" | \"report\" | \"export\"; userId?: string; conn?: Db; }): Promise<ScopedDecision>",
+      "fp": "ef9f130b9b35"
+    },
+    {
       "key": "platform/core/authz/scope#LanGanChiNhanh",
       "usedBy": [
         "open-ketoan"
@@ -1486,6 +1510,14 @@
       ],
       "sig": "(conn: Db, tenantId: string, userId?: string): Promise<LanGanChiNhanh[]>",
       "fp": "62b716d271ea"
+    },
+    {
+      "key": "platform/core/authz/scope#permissionCatalog",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(): Promise<Map<string, CatalogEntry>>",
+      "fp": "81fd5256a90b"
     },
     {
       "key": "platform/core/authz/scope#requireScope",
@@ -1552,6 +1584,14 @@
       "fp": "df91087b8140"
     },
     {
+      "key": "platform/core/authz/store#loadAuthzSnapshots",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(conn: Db, tenantId: string, userIds: readonly string[], ask?: <T>(fn: () => Promise<T>) => Promise<T>): Promise<Map<string, AuthzSnapshot>>",
+      "fp": "a836bd53d834"
+    },
+    {
       "key": "platform/core/authz/store#TENANT_ROLE_PREFIX",
       "usedBy": [
         "open-ketoan"
@@ -1582,6 +1622,14 @@
       ],
       "sig": "{ amountMax?: number; id: string; principalId: string; principalKind: \"user\" | \"apikey\" | \"agent\"; purposes: (\"approve\" | \"operate\" | \"report\" | \"export\")[]; revokedAt?: string; roleId: string; scopes: AuthzScope[]; validFrom?: string; validTo?: string }",
       "fp": "91aec097f917"
+    },
+    {
+      "key": "platform/core/authz/types#AuthzRecord",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "{ allowed: boolean; assignment?: { id: string; role: string; scopes: AuthzScope[]; validFrom?: string; validTo?: string; amountMax?: number; }; at: string; authzVersion: number; decisionId: string; permission: string; principal: string; purpose: \"approve\" | \"operate\" | \"report\" | \"export\"; reasonCode: string; trace: AuthzTraceStep[] }",
+      "fp": "2beac54cd05a"
     },
     {
       "key": "platform/core/authz/types#AuthzResourceContext",
@@ -2090,6 +2138,14 @@
       ],
       "sig": "(file: string, opts?: { module?: string; }): string[]",
       "fp": "1bd63e2fca09"
+    },
+    {
+      "key": "platform/core/jobs#defineSchedule",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(def: ScheduleDef): SubscriberDef",
+      "fp": "5f471eb7f538"
     },
     {
       "key": "platform/core/jobs#registerJobs",
@@ -4717,6 +4773,14 @@
       "fp": "77ad8fefd48f"
     },
     {
+      "key": "platform/entity/collab#notifyMentions",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(tx: unknown, tenantId: string, ref: string, body: string, author: string, label: string): Promise<number>",
+      "fp": "dc4b2cc26021"
+    },
+    {
       "key": "platform/entity/collab#refTasksAction",
       "usedBy": [
         "examples"
@@ -4741,6 +4805,14 @@
       "fp": "057d3dbe21cb"
     },
     {
+      "key": "platform/entity/entity#actorNames",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(tx: unknown, tenantId: string, actors: readonly string[]): Promise<Map<string, string>>",
+      "fp": "154c10b74fe8"
+    },
+    {
       "key": "platform/entity/entity#defineEntity",
       "usedBy": [
         "examples"
@@ -4755,6 +4827,14 @@
       ],
       "sig": "{ text: (label: string, o?: Opts) => FieldDef; code: (label: string, o?: Opts) => FieldDef; number: (label: string, o?: Opts) => FieldDef; money: (label: string, o?: Opts) => FieldDef; bool: (label: string, o?: Opts) => FieldDef; enum: (label: string, values: readonly string[], o?: Opts) => FieldDef; date: (label: string, o?: Opts) => FieldDef; ref: (label: string, to: string, o?: Opts) => FieldDef; }",
       "fp": "f745187489f9"
+    },
+    {
+      "key": "platform/entity/entity#getEntity",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(key: string): EntityDef",
+      "fp": "dfb6318073dc"
     },
     {
       "key": "platform/entity/import-jobs#IMPORT_ACTIONS",
@@ -4795,6 +4875,14 @@
       ],
       "sig": "ActionDef<ZodObject<{ key: ZodOptional<ZodString>; }, $strip>, ZodObject<{ screens: ZodArray<ZodRecord<ZodString, ZodUnknown>>; disabled: ZodOptional<ZodArray<ZodObject<{ key: ZodString; module: ZodString; }, $strip>>>; }, $strip>>",
       "fp": "47d978db5959"
+    },
+    {
+      "key": "platform/entity/task-seat#seatsHeld",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "<T extends SeatColumns>(tx: unknown, tenantId: string, userId: string, seats: readonly T[]): Promise<T[]>",
+      "fp": "b672d3281ab6"
     },
     {
       "key": "platform/entity/workspace-duty#reevaluateDuties",
@@ -5176,6 +5264,14 @@
       "fp": "c3925c325517"
     },
     {
+      "key": "web-shell/form-kit#Field",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "({ label, children, full, hint, tip, error, name, required, htmlFor }: { label: string; children?: ReactNode; full?: boolean; hint?: string; tip?: string; error?: string; name?: string; required?: boolean; htmlFor?: string; }): Element",
+      "fp": "57c95ade22c0"
+    },
+    {
       "key": "web-shell/form-kit#isDialogEdit",
       "usedBy": [
         "open-ketoan"
@@ -5192,6 +5288,14 @@
       "fp": "116259a99d70"
     },
     {
+      "key": "web-shell/form-kit#Modal",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(p: ModalProps): Element",
+      "fp": "00ade19243a9"
+    },
+    {
       "key": "web-shell/form-kit#modalCloseAction",
       "usedBy": [
         "open-ketoan"
@@ -5206,6 +5310,62 @@
       ],
       "sig": "(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; inButtonOrText?: boolean; }, locked: boolean): ModalKey",
       "fp": "9b183045f9fa"
+    },
+    {
+      "key": "web-shell/form-kit#Money",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "({ value, blankZero, bold, format }: { value: number; blankZero?: boolean; bold?: boolean; format?: FormatOptions; }): ReactElement<any, string | JSXElementConstructor<any>>",
+      "fp": "b412af665172"
+    },
+    {
+      "key": "web-shell/form-kit#numStep",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(value: number, delta: number, decimals?: number, allowNegative?: boolean): number",
+      "fp": "a6849020bacc"
+    },
+    {
+      "key": "web-shell/form-kit#numText",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(value: number, decimals?: number, blankZero?: boolean, format?: FormatOptions): string",
+      "fp": "efa08b8f5669"
+    },
+    {
+      "key": "web-shell/form-kit#numTyped",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(raw: string, decimals?: number, allowNegative?: boolean, format?: FormatOptions): { text: string; value: number; }",
+      "fp": "3da85539bf4c"
+    },
+    {
+      "key": "web-shell/form-kit#openNextInEdit",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(now?: number): void",
+      "fp": "4267bceb046c"
+    },
+    {
+      "key": "web-shell/form-kit#useViewAgain",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(): ViewAgain",
+      "fp": "56c24ac51cf3"
+    },
+    {
+      "key": "web-shell/form-kit#ViewAgain",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "type = readonly [number, () => void]",
+      "fp": "9f0b1ea35bb0"
     },
     {
       "key": "web-shell/format#intlLocale",
@@ -5334,6 +5494,14 @@
       ],
       "sig": "type = (key: string, params?: Record<string, string | number>) => string",
       "fp": "120657730259"
+    },
+    {
+      "key": "web-shell/i18n#useFormat",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(own?: FormatOptions): FormatOptions",
+      "fp": "1e93c603dc59"
     },
     {
       "key": "web-shell/i18n#useLocale",

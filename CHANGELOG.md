@@ -16,6 +16,8 @@ Over 0.9.17. **Three new core migrations: 0037** (`api_keys.expires_at`, nullabl
 
 **During the deploy:** a 0.9.17 process that is still running against a database already migrated to 0039 has the same problem: API-key sign-in, session refresh and event delivery find nothing until that process is replaced. Migrate and switch the processes in one step, or stop the old ones first.
 
+**After restoring a backup or an instance export:** run `bizcity migrate apply` with `APP_RUNTIME_ROLE` set before you start the server. The dump carries no grants, so until then sign-in fails with 422 `POSTING_FAILED`; the message does not name the cause yet.
+
 <!-- [2026-12-29 03:12 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.18 — L-265, CER-06A -->
 - **`bizcity migrate draft` reads the schema as the table owner (L-265).** With `DB_SET_ROLE` set, the draft read `information_schema` as the application role, which sees only the columns it holds a privilege on, so it proposed adding columns that already existed and refused tables as "missing id / tenant_id". It now opens its own read-only connection from `DATABASE_URL` and fails with `NOT_READY` / `MIGRATION_DRAFT_NO_OWNER_URL` when that is not set.
 - **`bizcity module install` refuses a downgrade (`MODULE_DOWNGRADE`).** Installing an older artifact over a newer one used to be reported as an upgrade: the lock went back to the old version while the schema stayed at the new one. It is now refused at stage `plan`. Known limit: the check compares with `module-artifacts.lock.json` only, so a newer version recorded only in the database is not detected.
