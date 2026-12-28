@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — thêm test lõi chạy dưới oc_app -->
+- **Six more core test files pass under the app role (`DB_SET_ROLE=oc_app`): s046-luot-b-mcp, s046-luot-c, inspect-actions, inspect-sampled, hooks-w24, stab-crash-durability.** These were all test-setup problems. Fake sessions now open a request context and bind the tenant, as `createServer` and authPlugin do. The tests' own checks read inside the tenant, and the tables the tests create are granted to `oc_app`. No product code changed; each failing case was traced to production callers that always bind a tenant.
+
 <!-- [2026-12-29 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 -->
 - **`bizcity migrate draft` reads the schema as the table owner (L-265).** With `DB_SET_ROLE` set, the draft used to read `information_schema` through the core pool as the application role, which sees only the columns it holds a privilege on, so it proposed adding columns that already existed and refused tables as "missing id / tenant_id". `draftEntityMigration` now opens its own read-only connection from `DATABASE_URL` (like the migration runner) and fails with `NOT_READY` / `MIGRATION_DRAFT_NO_OWNER_URL` when `DATABASE_URL` is not set, never falling back to the pool.
 
