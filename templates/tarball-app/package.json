@@ -6,7 +6,9 @@
   "scripts": {
     "migrate": "node ops.mjs migrate",
     "install-modules": "node ops.mjs install",
+    "bootstrap": "node ops.mjs bootstrap",
     "start": "node main.mjs",
+    "up": "node ops.mjs bootstrap && bizcity doctor && node main.mjs",
     "doctor": "bizcity doctor",
     "test": "node --test"
   },

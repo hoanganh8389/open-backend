@@ -1,19 +1,42 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // [2026-12-07 11:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-01 — deploy-time operations, run with the migration role (start never does these).
-//   node ops.mjs migrate   → core + app migrations (advisory lock, checksums)
-//   node ops.mjs install   → record the modules (version + code hash) in module_registry
-import { migrate, installModules } from '@bizcity/server';
+//   node ops.mjs migrate     → core + app migrations (advisory lock, checksums)
+//   node ops.mjs install     → record the modules (version + code hash) in module_registry
+//   node ops.mjs bootstrap   → stop if a migration is not applied (never migrates), then the first tenant + owner once (sign-in in .owner-signin.txt)
+import { migrate, installModules, pendingMigrationFiles, createFirstOwner, closeDatabase } from '@bizcity/server';
+import { writeFileSync } from 'node:fs';
 import { modules, migrations } from './modules.mjs';
 
 const op = process.argv[2];
 // [2026-12-10 09:17 PM Johnny Chu - Chu Hoàng Anh] L-182 — a UAR error (wrong configuration, module plan…) prints one line + the fix, no stack trace
 const uarExit = (e) => { if (e?.name !== 'UarError') throw e; console.error(e.message + (e.remedy ? `\n  ${e.remedy}` : '')); process.exit(1); };
+// [2026-12-28 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — bootstrap is a deploy-time step: it runs as the login (migration) role even when DB_SET_ROLE is set for the app
+if (op === 'bootstrap') delete process.env.DB_SET_ROLE;
+const SIGNIN = '.owner-signin.txt';
 try {
   if (op === 'migrate') console.log(`APPLIED ${(await migrate({ migrations, log: () => {} })).length}`);
   else if (op === 'install') {
     const r = await installModules(modules, { by: process.env.INSTALLED_BY ?? 'deploy', policy: 'production' });
     if (r.errors.length) { console.error(r.errors.join('\n')); process.exit(1); }
     console.log(`INSTALLED ${JSON.stringify({ installed: r.installed, unchanged: r.unchanged })}`);
-  } else { console.error('usage: node ops.mjs migrate|install'); process.exit(2); }
-} catch (e) { uarExit(e); }
+  } else if (op === 'bootstrap') {
+    // [2026-12-28 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — no silent migrate: pending files ⇒ stop with the command to run; the first owner once (ifMissing)
+    const pending = await pendingMigrationFiles({ migrations });
+    if (pending.length) {
+      console.error(`UAR_SCHEMA_PENDING: ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''})\n  Run \`pnpm run migrate\` with the migration role. Start and bootstrap never migrate.`);
+      await closeDatabase(); process.exit(1);
+    }
+    const r = await createFirstOwner({ ifMissing: true, createTenant: true, tenantCode: process.env.TENANT_CODE || undefined, by: process.env.INSTALLED_BY ?? 'bootstrap' });
+    await closeDatabase();
+    if (r.skipped) console.log(`OWNER exists for tenant ${r.tenantCode} — sign in with that account (${SIGNIN} if this machine created it)`);
+    else {
+      writeFileSync(SIGNIN, [`# local sign-in created by node ops.mjs bootstrap — keep out of git`, `tenant=${r.tenantCode}`, `email=${r.email}`, `password=${r.password}`, `must_change_password=${r.mustChangePassword}`, ''].join('\n'), { encoding: 'utf8', mode: 0o600 });
+      console.log(`OWNER created for tenant ${r.tenantCode}: ${r.email} — password in ${SIGNIN} (shown once, change it at the first sign-in)`);
+    }
+  } else { console.error('usage: node ops.mjs migrate|install|bootstrap'); process.exit(2); }
+} catch (e) {
+  // [2026-12-28 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — refusals of createFirstOwner (several tenants, weak password…) print one line + the fix
+  if (op === 'bootstrap' && e?.code && e?.name !== 'UarError') { console.error(`${e.code}: ${e.message}${e.details?.remedy ? `\n  ${e.details.remedy}` : ''}`); process.exit(1); }
+  uarExit(e);
+}
 process.exit(0);

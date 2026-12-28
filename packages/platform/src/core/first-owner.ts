@@ -42,13 +42,24 @@ export function decideFirstOwner(s: { tenantFound: boolean; activeAdmins: number
   return null;
 }
 
+// [2026-12-28 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — cài mới chưa có đơn vị nào: createTenant tạo ĐƠN VỊ ĐẦU TIÊN, chỉ khi CSDL không có đơn vị nào (không bao giờ thêm đơn vị thứ hai)
+/**
+ * Should `createFirstOwner` create the tenant? Only when the tenant is missing, the caller asked (`createTenant`) and the database has no tenant at all.
+ * @bizcity-role GRD
+ */
+export function decideFirstTenant(s: { tenantFound: boolean; tenantsTotal: number; createTenant: boolean }): 'use' | 'create' | 'TENANT_NOT_FOUND' {
+  if (s.tenantFound) return 'use';
+  return s.createTenant && s.tenantsTotal === 0 ? 'create' : 'TENANT_NOT_FOUND';
+}
+
 /**
  * Input of `createFirstOwner`. Only `by` (kept in `users.invited_by`) is required: no `tenantCode` ⇒ the only tenant;
  * no `email` ⇒ `owner@<tenant code>.local`; no `fullName` ⇒ "Owner"; no `password` ⇒ a temporary password the owner must change;
  * `ifMissing` ⇒ return `skipped` instead of refusing when the tenant already has an administrator.
+ * `createTenant` ⇒ on a database with no tenant at all, create it first (`tenantCode`, default `main`; `tenantName`, default the code).
  * @bizcity-role CTR
  */
-export interface FirstOwnerInput { tenantCode?: string; email?: string; fullName?: string; password?: string; ifMissing?: boolean; by: string }
+export interface FirstOwnerInput { tenantCode?: string; email?: string; fullName?: string; password?: string; ifMissing?: boolean; createTenant?: boolean; tenantName?: string; by: string }
 
 /**
  * Result of `createFirstOwner`. `password` is shown once to the operator; `mustChangePassword` says whether the owner changes it
@@ -90,7 +101,20 @@ export async function createFirstOwner(db: Db, input: FirstOwnerInput): Promise<
   if (!fullName || fullName.length > 160) throw Errors.validation('Họ tên cần 1–160 ký tự', { field: 'fullName' });
   const code = input.tenantCode?.trim() || undefined;
   return db.transaction().execute(async (tx) => {
-    const tenant = await pickTenant(tx, code);
+    let tenant = await pickTenant(tx, code);
+    // [2026-12-28 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — đơn vị đầu tiên của cài mới (vai migration, cùng giao dịch với người chủ)
+    if (!tenant && input.createTenant) {
+      const total = Number((await tx.selectFrom('tenants').select((e) => e.fn.countAll<number>().as('n')).executeTakeFirstOrThrow()).n);
+      if (decideFirstTenant({ tenantFound: false, tenantsTotal: total, createTenant: true }) === 'create') {
+        const newCode = code ?? 'main';
+        if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(newCode)) throw Errors.validation('Mã đơn vị: chữ thường, số, - hoặc _, tối đa 40 ký tự', { field: 'tenantCode' });
+        const name = (input.tenantName ?? newCode).trim();
+        if (!name || name.length > 160) throw Errors.validation('Tên đơn vị cần 1–160 ký tự', { field: 'tenantName' });
+        const id = String(Number((await tx.selectFrom('tenants').select((e) => e.fn.max('id').as('m')).executeTakeFirst())?.m ?? 0) + 1);
+        await tx.insertInto('tenants').values({ id, code: newCode, name } as never).execute();
+        tenant = { id, code: newCode, name };
+      }
+    }
     const tenantCode = tenant?.code ?? code ?? '';
     const email = normEmail(input.email?.trim() || `owner@${tenantCode || 'tenant'}.local`);
     if (!/^[^@\s]{1,64}@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) throw Errors.validation('Email không hợp lệ', { field: 'email' });
