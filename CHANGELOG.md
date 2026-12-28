@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — be-mat SubscriberDef -->
+- **Public surface re-recorded: `SubscriberDef`.** `docs/trust/be-mat-cong-khai.json` now records the optional `timeoutMs` field added to `SubscriberDef` in OB12-R2 (#1069), so `be-mat --check` passes again. Only that entry changed (plus a changelog row with the reason); no code change.
+
 <!-- [2026-12-28 07:04 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13R2 -->
 - **Bundled notification senders (OB13-R2).** `registerBundledNotificationSenders()` (or `bundledSendersFromEnv(process.env)`) gives a Lean app email and a signed outgoing webhook for notification rules without writing a sender. Email goes over SMTP (`BIZCITY_SMTP_URL=smtp://user@host[:587]` or `smtps://…`, password only in `BIZCITY_SMTP_PASSWORD`, `BIZCITY_MAIL_FROM`; STARTTLS when offered, `?requireTls=1` to insist) or, in development, as JSON lines appended to `BIZCITY_MAIL_OUTBOX` — nothing is sent. The webhook (`BIZCITY_NOTIFY_WEBHOOK=1`) posts JSON to the tenant's URL with `bizcity-timestamp` and `bizcity-signature: t=…,v1=<HMAC-SHA256>` (same scheme as app webhooks; `verifyNotifySignature` checks it); URL and secret are stored per tenant in the secrets store with `setNotifyWebhook` and never logged. Sends run outside any transaction through peer-delivery: SMTP 4xx / network / webhook 429 / 5xx ⇒ retry, SMTP 5xx / webhook 4xx / bad address ⇒ the delivery ends `dead` while other recipients still get theirs (new `NotifySendError` lets any channel sender say "permanent"). Error details carry only stage and status code. No migration.
 
