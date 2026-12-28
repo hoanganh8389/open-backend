@@ -61,7 +61,8 @@ try {
   await until(`!!document.querySelector('input[name=email]')`, 'o1 sign-in'); await shot('o1-1-sign-in');
   await signIn(who.fresh); await until(`!!document.querySelector('input[name=currentPassword]')`, 'o1 change password'); await shot('o1-2-change-password');
   await signOut();
-  await signIn(who.owner); await until(text('Collections') + ` && ${text('obc.note')}`, 'o2'); await shot('o2-collections');
+  // [2026-12-29 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 waits for the row counts, o5 for the per-role columns
+  await signIn(who.owner); await until(text('Collections') + ` && ${text('obc.note')} && [...document.querySelectorAll('td')].every((t) => t.innerText !== '…')`, 'o2'); await shot('o2-collections');
   await until(`!!document.querySelector('.bz-ins')`, 'inspector bar'); await js(`(document.querySelector('.bz-ins').scrollIntoView(), true)`); await shot('o9-inspector-bar'); await js('(scrollTo(0, 0), true)');
   await goto('#/c/obc.note/records/new'); await until(`!!document.querySelector('[role=dialog]')`, 'o3 sheet'); await shot('o3-records-new');
   await js(`(() => { const el = document.querySelector('[role=dialog] input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, 'Weekly stock check'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -69,7 +70,7 @@ try {
   await sleep(1500);
   await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o3 list'); await shot('o3-records-list');
   await goto('#/c/obc.note/schema'); await until(text('Actions and routes'), 'o4'); await shot('o4-schema');
-  await goto('#/c/obc.note/rules'); await until(text('Who may do what'), 'o5'); await shot('o5-rules');
+  await goto('#/c/obc.note/rules'); await until(text('Who may do what') + ` && ${text('One column per role')}`, 'o5'); await shot('o5-rules');
   await goto('#/modules'); await until(text('Console sample'), 'o6'); await shot('o6-modules');
   await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');
   await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');

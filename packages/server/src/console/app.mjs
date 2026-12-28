@@ -12,7 +12,7 @@ import { ScreenRenderer } from '@bizcity/web-shell/components';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
-import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows } from './model.mjs';
+import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns } from './model.mjs';
 
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -55,6 +55,16 @@ const go = (r) => { location.hash = routeHash(r); };
 const mono = (s) => h('span', { className: 'mono' }, s);
 const small = (s) => h('small', null, s);
 
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 row count: one read of the list route with count=estimate (planner estimate, exact when
+//   small; OB-L2 G2), limit=1, same read permission as the list. A failed read shows '—', never blocks the table.
+function RowCount({ listId }) {
+  const { locale } = useCtx();
+  const [load] = useLoad(() => (listId ? call(listId, { count: 'estimate', limit: 1 }).then((out) => out?.meta ?? null, () => null) : Promise.resolve(null)), [listId]);
+  if (load.status === 'loading') return h('span', { className: 'oc-hint' }, '…');
+  const c = countCell(locale, load.data);
+  return h('span', { className: c.kind === 'exact' ? 'mono' : 'mono oc-hint', title: c.title }, c.text);
+}
+
 // ---- o2 Collections ---------------------------------------------------------------------------------------------------------
 function Collections({ route }) {
   const { t, perms } = useCtx();
@@ -69,10 +79,11 @@ function Collections({ route }) {
     h(Block, { load, reload, isEmpty: (d) => d.entities.length === 0, empty: { title: t('col.empty'), desc: t('col.emptyHint') } }, (d) => {
       const rows = collectionRows(d.entities, d.screens, d.routes, q);
       return h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
-        h('thead', null, h('tr', null, ['collection', 'module', 'fields', 'lifecycle', 'perm', 'http', 'open'].map((k) => h('th', { key: k }, t(`col.h.${k}`))))),
+        h('thead', null, h('tr', null, ['collection', 'module', 'rows', 'fields', 'lifecycle', 'perm', 'http', 'open'].map((k) => h('th', { key: k }, t(`col.h.${k}`))))),
         h('tbody', null, rows.map((r) => h('tr', { key: r.key },
           h('td', { 'data-l': t('col.h.collection') }, h('b', null, r.label), small(mono(r.key))),
           h('td', { 'data-l': t('col.h.module') }, r.module),
+          h('td', { 'data-l': t('col.h.rows') }, h(RowCount, { listId: r.http ? d.entities.find((e) => e.key === r.key)?.actions?.list : null })),
           h('td', { 'data-l': t('col.h.fields') }, String(r.fields.length), small(r.fields.join(', '))),
           h('td', { 'data-l': t('col.h.lifecycle') }, r.lifecycle),
           h('td', { 'data-l': t('col.h.perm') }, mono(r.read), ' / ', mono(r.write)),
@@ -126,15 +137,29 @@ function Schema({ entity, routes }) {
       h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('sch.routesFrom')))));
 }
 
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o5 one column per role (core.roles.effective, users:write, read only) next to "You";
+//   without that route (older core, or not mounted) it stays the "You" column and says why
 function Rules({ entity }) {
   const { t, perms } = useCtx();
   const rows = ruleRows(entity, perms);
+  const [load] = useLoad(async () => {
+    const routes = await client.routes();
+    if (!routes['core.roles.effective']) return null;
+    return call('core.roles.effective').then((out) => out?.roles ?? null, () => null);
+  }, [entity.key]);
+  const roles = load.status === 'done' ? load.data : null;
+  const rc = roles ? roleColumns(entity, roles) : null;
+  const mark = (c) => (c.cell === 'yes' ? h('span', { className: 'oc-yes' }, '✓') : c.cell === 'denied' ? h('span', { className: 'oc-no', title: t('rul.denied', { by: c.deniedBy }) }, '✗', small(c.deniedBy))
+    : c.cell === 'na' ? '—' : h('span', { className: 'oc-no' }, '✗'));
   return h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('rul.who'))),
-    h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, h('th', null, t('rul.h.action')), h('th', null, t('rul.h.needs')), h('th', { className: 'oc-cc' }, t('rul.h.you')))),
-      h('tbody', null, rows.map((r) => h('tr', { key: r.id }, h('td', { 'data-l': t('rul.h.action') }, h('b', null, r.verb), small(mono(r.id))), h('td', { 'data-l': t('rul.h.needs') }, mono(r.needs)),
-        h('td', { className: 'oc-cc', 'data-l': t('rul.h.you') }, r.you ? h('span', { className: 'oc-yes' }, '✓') : h('span', { className: 'oc-no' }, '✗')))))),
+    h('div', { className: 'oc-scroll' }, h('table', { className: 'oc-tb oc-cards' },
+      h('thead', null, h('tr', null, h('th', null, t('rul.h.action')), h('th', null, t('rul.h.needs')), h('th', { className: 'oc-cc' }, t('rul.h.you')),
+        ...(rc ? rc.cols.map((c) => h('th', { key: c.key, className: 'oc-cc', title: c.key }, c.label, c.admin ? ' ' : null, c.admin ? small('admin') : null)) : []))),
+      h('tbody', null, rows.map((r, i) => h('tr', { key: r.id }, h('td', { 'data-l': t('rul.h.action') }, h('b', null, r.verb), small(mono(r.id))), h('td', { 'data-l': t('rul.h.needs') }, mono(r.needs)),
+        h('td', { className: 'oc-cc', 'data-l': t('rul.h.you') }, r.you ? h('span', { className: 'oc-yes' }, '✓') : h('span', { className: 'oc-no' }, '✗')),
+        ...(rc ? rc.cols.map((c) => h('td', { key: c.key, className: 'oc-cc', 'data-l': c.label }, mark(rc.rows[i].by[c.key] ?? { cell: 'no' }))) : [])))))),
     h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('rul.isolation'))),
-    h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('rul.roles'))));
+    load.status === 'loading' ? null : h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t(rc ? 'rul.rolesFrom' : 'rul.roles'))));
 }
 
 // ---- o6 Modules ---------------------------------------------------------------------------------------------------------------

@@ -10,7 +10,9 @@ export const MSG = {
     'nav.collections': 'Collections', 'nav.modules': 'Modules', 'nav.users': 'Users', 'nav.roles': 'Roles', 'nav.rules': 'Rules', 'nav.settings': 'Settings', 'nav.api': 'API (OpenAPI)',
     'col.title': 'Collections', 'col.find': 'Find a collection',
     'col.hint': 'Every collection a module declares with defineEntity and you may read. Source: GET /api/v1/meta/entities (filtered by your read permission; collections of a switched-off module are not listed).',
-    'col.h.collection': 'Collection', 'col.h.module': 'Module', 'col.h.fields': 'Fields', 'col.h.lifecycle': 'Lifecycle', 'col.h.perm': 'Read / write permission', 'col.h.http': 'HTTP', 'col.h.open': 'Open',
+    'col.h.collection': 'Collection', 'col.h.module': 'Module', 'col.h.fields': 'Fields', 'col.h.lifecycle': 'Lifecycle', 'col.h.perm': 'Read / write permission', 'col.h.http': 'HTTP', 'col.h.open': 'Open', 'col.h.rows': 'Rows',
+    // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 row count from the list route (count=estimate, OB-L2 G2) and o5 one column per role (core.roles.effective)
+    'col.rows.est': 'about {n} (planner estimate)', 'col.rows.capped': 'at least {n}', 'col.rows.none': 'no count from this list',
     'col.empty': 'No collection you may read', 'col.emptyHint': 'Add a defineEntity to a module, or ask for a read permission.',
     records: 'Records', schema: 'Schema', rules: 'Rules',
     'rec.noScreen': 'No screen for this collection.', 'rec.noScreenHow': 'Add defineScreen({ entity, views: [\'list\', \'form\', \'detail\'] }) to its module.',
@@ -20,7 +22,8 @@ export const MSG = {
     'sch.routesFrom': 'Routes come from /api/v1/openapi.json (only what you may call).', 'sch.notCallable': 'not callable by you',
     'rul.who': 'Who may do what', 'rul.h.action': 'Action', 'rul.h.needs': 'Needs', 'rul.h.you': 'You',
     'rul.isolation': 'Tenant isolation is always on: every row belongs to one tenant and the database refuses rows of another tenant.',
-    'rul.roles': 'A column per role needs GET /api/v1/roles (users:write). Not available to you here, so only the permission codes are shown.',
+    'rul.roles': 'A column per role needs GET /api/v1/roles/effective (users:write). Not available to you here, so only the permission codes are shown.',
+    'rul.rolesFrom': 'One column per role: GET /api/v1/roles/effective (permissions after implications and Deny rules). Read only; roles are changed elsewhere.', 'rul.denied': 'denied by {by}',
     'mod.title': 'Modules', 'mod.hint': 'Modules this instance runs (GET /api/v1/modules). Installing a module is a deployment step (bizcity module install, then ops install), not done from the browser.',
     'mod.h.module': 'Module', 'mod.h.source': 'Source', 'mod.h.code': 'Code version', 'mod.h.installed': 'Installed', 'mod.h.state': 'State', 'mod.h.tenant': 'For this tenant',
     'mod.pending': 'pending', 'mod.pendingHint': 'Static or packed, lock hash and load errors need a field core.module.list does not return yet (G1).',
@@ -41,7 +44,8 @@ export const MSG = {
     'nav.collections': 'Bộ sưu tập', 'nav.modules': 'Phân hệ', 'nav.users': 'Người dùng', 'nav.roles': 'Vai', 'nav.rules': 'Luật', 'nav.settings': 'Cài đặt', 'nav.api': 'API (OpenAPI)',
     'col.title': 'Bộ sưu tập', 'col.find': 'Tìm bộ sưu tập',
     'col.hint': 'Mọi bộ sưu tập module khai bằng defineEntity mà bạn được đọc. Nguồn: GET /api/v1/meta/entities (lọc theo quyền đọc; module đã tắt không hiện).',
-    'col.h.collection': 'Bộ sưu tập', 'col.h.module': 'Module', 'col.h.fields': 'Trường', 'col.h.lifecycle': 'Vòng đời', 'col.h.perm': 'Quyền đọc / ghi', 'col.h.http': 'HTTP', 'col.h.open': 'Mở',
+    'col.h.collection': 'Bộ sưu tập', 'col.h.module': 'Module', 'col.h.fields': 'Trường', 'col.h.lifecycle': 'Vòng đời', 'col.h.perm': 'Quyền đọc / ghi', 'col.h.http': 'HTTP', 'col.h.open': 'Mở', 'col.h.rows': 'Số dòng',
+    'col.rows.est': 'khoảng {n} (ước lượng của CSDL)', 'col.rows.capped': 'ít nhất {n}', 'col.rows.none': 'list này không trả số dòng',
     'col.empty': 'Không có bộ sưu tập bạn được đọc', 'col.emptyHint': 'Thêm defineEntity vào một module, hoặc xin quyền đọc.',
     records: 'Bản ghi', schema: 'Lược đồ', rules: 'Luật',
     'rec.noScreen': 'Bộ sưu tập này chưa có màn.', 'rec.noScreenHow': 'Thêm defineScreen({ entity, views: [\'list\', \'form\', \'detail\'] }) vào module của nó.',
@@ -51,7 +55,8 @@ export const MSG = {
     'sch.routesFrom': 'Route lấy từ /api/v1/openapi.json (chỉ những gì bạn được gọi).', 'sch.notCallable': 'bạn không gọi được',
     'rul.who': 'Ai được làm gì', 'rul.h.action': 'Action', 'rul.h.needs': 'Cần quyền', 'rul.h.you': 'Bạn',
     'rul.isolation': 'Cách ly đơn vị luôn bật: mỗi dòng thuộc một đơn vị và CSDL từ chối dòng của đơn vị khác.',
-    'rul.roles': 'Cột theo từng vai cần GET /api/v1/roles (users:write). Bạn không dùng được ở đây nên chỉ hiện mã quyền.',
+    'rul.roles': 'Cột theo từng vai cần GET /api/v1/roles/effective (users:write). Bạn không dùng được ở đây nên chỉ hiện mã quyền.',
+    'rul.rolesFrom': 'Mỗi vai một cột: GET /api/v1/roles/effective (quyền sau khi kéo theo và trừ luật Cấm). Chỉ đọc; đổi vai ở chỗ khác.', 'rul.denied': 'bị chặn bởi {by}',
     'mod.title': 'Phân hệ', 'mod.hint': 'Phân hệ bản cài này chạy (GET /api/v1/modules). Cài module là bước triển khai (bizcity module install, rồi ops install), không làm từ trình duyệt.',
     'mod.h.module': 'Phân hệ', 'mod.h.source': 'Nguồn', 'mod.h.code': 'Bản mã', 'mod.h.installed': 'Đã cài', 'mod.h.state': 'Trạng thái', 'mod.h.tenant': 'Ở đơn vị này',
     'mod.pending': 'chờ', 'mod.pendingHint': 'Tĩnh hay đóng gói, băm lock và lỗi nạp cần trường core.module.list chưa trả (G1).',
@@ -172,6 +177,32 @@ export function ruleRows(entity, perms) {
     const needs = READ_VERBS.has(verb) ? entity.permissions?.read : entity.permissions?.write;
     return { verb, id, needs: needs ?? '—', you: can(perms, needs) };
   });
+}
+
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell from a list page's meta (OB-L2 G2): exact · "about" (planner estimate) · "at least" (capped)
+/** Text of the o2 row-count cell from `meta` of a list page read with `count=estimate`; `null` meta (no list route, or read failed) ⇒ '—'. */
+export function countCell(locale, meta) {
+  if (!meta || typeof meta.total !== 'number') return { text: '—', title: tr(locale, 'col.rows.none'), kind: 'none' };
+  const n = meta.total.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
+  if (meta.totalCapped) return { text: `≥ ${n}`, title: tr(locale, 'col.rows.capped', { n }), kind: 'capped' };
+  if (meta.totalExact === false) return { text: `~${n}`, title: tr(locale, 'col.rows.est', { n }), kind: 'estimate' };
+  return { text: n, title: n, kind: 'exact' };
+}
+
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o5 one column per role from core.roles.effective: granted (✓), denied by a Deny rule (✗ + rule), not held (✗)
+/** Columns of o5 from `core.roles.effective` (active roles only) and, per rule row, each role's answer for the permission the row needs. */
+export function roleColumns(entity, roles) {
+  const cols = (roles ?? []).filter((r) => r.isActive !== false).map((r) => ({ key: r.key, label: r.label, admin: !!r.admin }));
+  const rows = Object.entries(entity?.actions ?? {}).map(([verb, id]) => {
+    const needs = READ_VERBS.has(verb) ? entity.permissions?.read : entity.permissions?.write;
+    const by = {};
+    for (const r of (roles ?? []).filter((x) => x.isActive !== false)) {
+      const denied = (r.denied ?? []).find((d) => d.key === needs);
+      by[r.key] = !needs ? { cell: 'na' } : denied ? { cell: 'denied', deniedBy: denied.deniedBy } : (r.permissions ?? []).some((p) => p.key === needs) ? { cell: 'yes' } : { cell: 'no' };
+    }
+    return { verb, id, needs: needs ?? '—', by };
+  });
+  return { cols, rows };
 }
 
 /** Rows of o6 (Modules) from `core.module.list`; Source / State stay pending until the API returns them (G1). Lock reasons for the toggle. */
