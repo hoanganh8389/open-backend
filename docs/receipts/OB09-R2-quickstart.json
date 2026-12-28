@@ -1,9 +1,9 @@
 {
   "schema": "ob09-r2-quickstart@1",
-  "generatedAt": "2026-12-28T15:12:00.675Z",
+  "generatedAt": "2026-12-28T18:56:42.776Z",
   "version": "0.9.17",
   "source": {
-    "commit": "04248b925cfc84e625438d16f16a119b1bf1d44d",
+    "commit": "0cfdbb55683ab55179566171d99870fa0dac491b",
     "dirty": false
   },
   "readme": "templates/tarball-app/README.md#bizcity:quickstart",
@@ -34,7 +34,7 @@
     "postgres": "16.15",
     "superuserLogin": true
   },
-  "packSeconds": 69.4,
+  "packSeconds": 28.4,
   "modes": {
     "cold": {
       "note": "A new empty npm cache folder each run (`npm_config_cache`): every registry package is downloaded.",
@@ -42,41 +42,41 @@
         {
           "ok": true,
           "steps": {
-            "init": 39.3,
-            "install": 32.6,
-            "migrate": 11.2,
-            "install-modules": 3.1,
-            "bootstrap": 3.4,
-            "start-ready": 5.7,
-            "first-crud": 1.2
+            "init": 34.9,
+            "install": 19.8,
+            "migrate": 4.5,
+            "install-modules": 2,
+            "bootstrap": 2.3,
+            "start-ready": 3.1,
+            "first-crud": 0.8
           },
-          "total": 96.5
+          "total": 67.4
         },
         {
           "ok": true,
           "steps": {
-            "init": 37.8,
-            "install": 34.2,
-            "migrate": 6.7,
-            "install-modules": 2.9,
-            "bootstrap": 2.7,
-            "start-ready": 3.8,
-            "first-crud": 1.5
+            "init": 26.6,
+            "install": 18.5,
+            "migrate": 4,
+            "install-modules": 1.7,
+            "bootstrap": 1.9,
+            "start-ready": 3.1,
+            "first-crud": 0.7
           },
-          "total": 89.6
+          "total": 56.4
         },
         {
           "ok": true,
           "steps": {
-            "init": 24.6,
-            "install": 16.8,
-            "migrate": 5.2,
-            "install-modules": 1.5,
-            "bootstrap": 2,
-            "start-ready": 2.5,
-            "first-crud": 0.6
+            "init": 18.1,
+            "install": 15.1,
+            "migrate": 4.1,
+            "install-modules": 1.7,
+            "bootstrap": 1.8,
+            "start-ready": 2.6,
+            "first-crud": 0.5
           },
-          "total": 53.3
+          "total": 44.1
         }
       ],
       "summary": {
@@ -84,24 +84,24 @@
         "passed": 3,
         "failed": 0,
         "median": {
-          "init": 37.8,
-          "install": 32.6,
-          "migrate": 6.7,
-          "install-modules": 2.9,
-          "bootstrap": 2.7,
-          "start-ready": 3.8,
-          "first-crud": 1.2,
-          "total": 89.6
+          "init": 26.6,
+          "install": 18.5,
+          "migrate": 4.1,
+          "install-modules": 1.7,
+          "bootstrap": 1.9,
+          "start-ready": 3.1,
+          "first-crud": 0.7,
+          "total": 56.4
         },
         "max": {
-          "init": 39.3,
-          "install": 34.2,
-          "migrate": 11.2,
-          "install-modules": 3.1,
-          "bootstrap": 3.4,
-          "start-ready": 5.7,
-          "first-crud": 1.5,
-          "total": 96.5
+          "init": 34.9,
+          "install": 19.8,
+          "migrate": 4.5,
+          "install-modules": 2,
+          "bootstrap": 2.3,
+          "start-ready": 3.1,
+          "first-crud": 0.8,
+          "total": 67.4
         }
       }
     },
@@ -111,41 +111,41 @@
         {
           "ok": true,
           "steps": {
-            "init": 3.4,
-            "install": 18.1,
-            "migrate": 7,
-            "install-modules": 2.4,
-            "bootstrap": 2.5,
-            "start-ready": 3.8,
+            "init": 3.3,
+            "install": 15.5,
+            "migrate": 4,
+            "install-modules": 1.9,
+            "bootstrap": 2,
+            "start-ready": 2.5,
             "first-crud": 0.7
           },
-          "total": 38
+          "total": 29.8
         },
         {
           "ok": true,
           "steps": {
-            "init": 4.2,
-            "install": 26.9,
-            "migrate": 8.8,
-            "install-modules": 2.9,
-            "bootstrap": 2.7,
-            "start-ready": 3.6,
-            "first-crud": 0.8
+            "init": 2.7,
+            "install": 14.1,
+            "migrate": 3.5,
+            "install-modules": 1.7,
+            "bootstrap": 2,
+            "start-ready": 2.3,
+            "first-crud": 0.5
           },
-          "total": 49.9
+          "total": 26.7
         },
         {
           "ok": true,
           "steps": {
-            "init": 3.5,
-            "install": 23.9,
-            "migrate": 5.3,
-            "install-modules": 1.8,
-            "bootstrap": 2.1,
-            "start-ready": 2.9,
-            "first-crud": 0.7
+            "init": 2.6,
+            "install": 15,
+            "migrate": 4,
+            "install-modules": 1.9,
+            "bootstrap": 2.2,
+            "start-ready": 2.7,
+            "first-crud": 0.6
           },
-          "total": 40.3
+          "total": 29
         }
       ],
       "summary": {
@@ -153,30 +153,30 @@
         "passed": 3,
         "failed": 0,
         "median": {
-          "init": 3.5,
-          "install": 23.9,
-          "migrate": 7,
-          "install-modules": 2.4,
-          "bootstrap": 2.5,
-          "start-ready": 3.6,
-          "first-crud": 0.7,
-          "total": 40.3
+          "init": 2.7,
+          "install": 15,
+          "migrate": 4,
+          "install-modules": 1.9,
+          "bootstrap": 2,
+          "start-ready": 2.5,
+          "first-crud": 0.6,
+          "total": 29
         },
         "max": {
-          "init": 4.2,
-          "install": 26.9,
-          "migrate": 8.8,
-          "install-modules": 2.9,
-          "bootstrap": 2.7,
-          "start-ready": 3.8,
-          "first-crud": 0.8,
-          "total": 49.9
+          "init": 3.3,
+          "install": 15.5,
+          "migrate": 4,
+          "install-modules": 1.9,
+          "bootstrap": 2.2,
+          "start-ready": 2.7,
+          "first-crud": 0.7,
+          "total": 29.8
         }
       }
     }
   },
   "warmPrime": {
     "ok": true,
-    "total": 55.4
+    "total": 45.9
   }
 }
