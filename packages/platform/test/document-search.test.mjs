@@ -7,12 +7,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_search');
 const { parseListQuery, formatListQuery } = await import('../dist/core/list-query.js');
 const { documentSearch, documentListAction, DOCUMENT_COLUMNS } = await import('../dist/core/document-search.js');
 const { defineDocumentType, documentSpine } = await import('../dist/core/document-spine.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VEC = join(here, '../../../../bizcity-platform/schema/list/vectors/list.vectors.json');
@@ -40,9 +42,10 @@ before(async () => {
   defineDocumentType({ type: 'kho.phieu_thu', label: 'Phiếu thử', mirror: { statuses: { moi: 'draft', duyet: 'approved' } } });
 });
 after(async () => { await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
-const mir = (t, type, key, o) => tx((trx) => documentSpine.mirror(trx, t, type, { key, ...o }, 'user:1'));
-const list = (q, scope, t = t1) => tx((trx) => documentSearch.list(trx, t, typeof q === 'string' ? parseListQuery(q) : q, scope));
+// [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — gọi thẳng hàm lõi ngoài một yêu cầu ⇒ gắn đơn vị như đường thật (withKnownTenant); không gắn ⇒ RLS 0039 đóng
+const tx = (fn, t = t1) => withKnownTenant(db, t, () => db.transaction().execute(fn));
+const mir = (t, type, key, o) => tx((trx) => documentSpine.mirror(trx, t, type, { key, ...o }, 'user:1'), t);
+const list = (q, scope, t = t1) => tx((trx) => documentSearch.list(trx, t, typeof q === 'string' ? parseListQuery(q) : q, scope), t);
 
 test('tìm chứng từ: hai app cùng một danh sách; q, lọc theo loại / nhóm / ngày / tiền; mặc định ẩn lưu trữ', { skip }, async () => {
   // 12 chứng từ: 8 hoá đơn thử (ngày 01..08), 3 phiếu kho, 1 ngoại tệ; đơn vị CN01 / CN02

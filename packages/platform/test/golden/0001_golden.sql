@@ -16,3 +16,5 @@ ALTER TABLE golden_nhom_khach ENABLE ROW LEVEL SECURITY;
 ALTER TABLE golden_nhom_khach FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON golden_nhom_khach;
 CREATE POLICY tenant_isolation ON golden_nhom_khach USING (bizcity_tenant_visible(tenant_id)) WITH CHECK (bizcity_tenant_visible(tenant_id));
+-- [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — app thật cấp quyền cho vai ứng dụng; thiếu dòng này mọi test dùng golden đỏ dưới oc_app (42501)
+GRANT SELECT, INSERT, UPDATE ON golden_nhom_khach TO oc_app;
