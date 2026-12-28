@@ -146,11 +146,9 @@ export interface EntityInput {
   // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — module: bảng ở schema mod_<module> (migration của module, runModuleMigrations), đọc / ghi bằng vai mod_<module>_rw
   storage: { table: string; module?: string };
   fields: Record<string, FieldDef>;
-  /** Quyền cũ: list = view = read; create = update = delete = write. Không khai cùng `access`. */
-  permissions?: { read: Permission; write?: Permission };
-  // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — quyền theo thao tác của collection, đóng mặc định
-  /** Quyền theo thao tác (OB03-R2). Thao tác không nêu ⇒ không sinh (đóng mặc định). `delete` = lưu trữ (cần lifecycle 'archive'; lõi không xoá cứng). */
-  access?: EntityAccess;
+  // [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — giữ nguyên như trước 0.9.18 (bắt buộc): khai theo thao tác dùng EntityAccessInput, không đổi kiểu này
+  /** Quyền đọc / ghi: list = view = read; create = update = delete = write. Khai theo thao tác: `EntityAccessInput`. */
+  permissions: { read: Permission; write?: Permission };
   lifecycle?: 'archive';
   /** Đường REST gốc; mặc định /api/v1/<module>/<thực thể>. */
   path?: string;
@@ -166,16 +164,27 @@ export interface EntityInput {
  */
 export const REPLICA_SYSTEM_COLUMNS = ['peer_instance', 'remote_id', 'version', 'deleted', 'ref_code', 'ref_as_of', 'owner_epoch', 'owner_unverified', 'remote_updated_at', 'applied_at'] as const;
 
+// [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — kiểu vào riêng cho khai theo thao tác ⇒ EntityInput / EntityDef / entityMeta không đổi chữ ký (api-surface 0 phá vỡ)
+/**
+ * Input for `defineEntity` with per-operation permissions (OB03-R2) instead of `permissions`. An operation left out is not generated (deny by default);
+ * `delete` means archive (needs `lifecycle: 'archive'`; the core never hard-deletes app rows).
+ * @bizcity-role CTR DAT
+ */
+export interface EntityAccessInput extends Omit<EntityInput, 'permissions'> {
+  access: EntityAccess;
+  /** Không khai cùng `access`. */
+  permissions?: undefined;
+}
+
 /**
  * Registered entity returned by `defineEntity`: the input plus generated zod schemas, `ListDef`, generated actions (list, get, create, update, import…) and optional importer.
  * @bizcity-role CTR DAT
  */
-export interface EntityDef extends Omit<EntityInput, 'permissions' | 'access'> {
-  /** Quyền đọc / ghi dẫn xuất (đọc = view; ghi = update, không có thì create) — cho màn, trường nhạy cảm, tham chiếu. */
-  permissions: { read: Permission; write?: Permission };
-  // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a
-  /** Quyền của từng thao tác; null = thao tác không có (không sinh action). Khai bằng `permissions` cũ thì dẫn ra từ read / write. */
-  access: Readonly<Record<EntityOperation, Permission | null>>;
+export interface EntityDef extends EntityInput {
+  // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API: tuỳ chọn trong kiểu (thêm, không phá); defineEntity luôn điền.
+  //   Khai bằng access ⇒ `permissions` dẫn ra: read = view; write = update, không có thì create.
+  /** Quyền của từng thao tác; null = thao tác không có (không sinh action). Khai bằng `permissions` thì dẫn ra từ read / write. Luôn có ở thực thể từ `defineEntity`. */
+  access?: Readonly<Record<EntityOperation, Permission | null>>;
   schemas: { create: z.ZodObject; patch: z.ZodObject; output: z.ZodObject };
   listDef: ListDef;
   actions: Record<'list' | 'export' | 'exportStart' | 'get' | 'activities' | 'note', AnyActionDef> & Partial<Record<'create' | 'update' | 'archive' | 'import' | 'importStart' | 'importTemplate', AnyActionDef>>;
@@ -341,13 +350,14 @@ const diff = (before: Record<string, unknown>, after: Record<string, unknown>, n
  * @bizcity-role DAT RNT
  */
 // [2026-12-19 12:20 AM Võ Hoàng] PHASE-008 VFER-014 — kiểm khuôn labelKey của thực thể và từng trường (đóng góp)
-function labelKeyProblems(input: EntityInput): string[] {
+function labelKeyProblems(input: AnyEntityInput): string[] {
   const all: [string, unknown][] = [['', input.labelKey], ...Object.entries(input.fields).map(([n, f]): [string, unknown] => [`trường ${n}: `, f.labelKey])];
   return all.filter(([, k]) => k !== undefined && !isMessageId(k)).map(([n, k]) => `${n}labelKey "${String(k)}" phải dạng <vùng tên>:<khoá>`);
 }
 
 // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — chuẩn hoá quyền: access (theo thao tác) hoặc permissions cũ; báo lỗi khai vào bad
-function accessOf(input: EntityInput, bad: string[]): { acc: Record<EntityOperation, Permission | null>; perms: { read: Permission; write?: Permission } } {
+type AnyEntityInput = Omit<EntityInput, 'permissions'> & { permissions?: EntityInput['permissions']; access?: EntityAccess };
+function accessOf(input: AnyEntityInput, bad: string[]): { acc: Record<EntityOperation, Permission | null>; perms: { read: Permission; write?: Permission } } {
   if (input.access && input.permissions) bad.push('khai access HOẶC permissions, không cả hai');
   if (input.access) {
     const a = input.access;
@@ -364,10 +374,20 @@ function accessOf(input: EntityInput, bad: string[]): { acc: Record<EntityOperat
 }
 
 /**
- * Declare an entity on an app table; generates schemas, the list definition and the actions its `access` (or legacy `permissions`) allows.
+ * Declare an entity on an app table with read / write `permissions`; generates schemas, the list definition and the actions those permissions allow.
  * @bizcity-role CTR DAT
  */
-export function defineEntity(input: EntityInput): EntityDef {
+export function defineEntity(input: EntityInput): EntityDef { return buildEntity(input); }
+
+// [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — export mới thay vì đổi chữ ký defineEntity (api-surface: chồng chữ ký = đổi chữ ký)
+/**
+ * Declare a collection with one permission per operation (`access`, OB03-R2); same result as `defineEntity`, deny by default:
+ * an operation left out is not generated, `delete` means archive (needs `lifecycle: 'archive'`).
+ * @bizcity-role CTR DAT
+ */
+export function defineCollection(input: EntityAccessInput): EntityDef { return buildEntity(input); }
+
+function buildEntity(input: AnyEntityInput): EntityDef {
   const bad: string[] = [];
   // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — một nguồn quyền: access (theo thao tác) HOẶC permissions (cũ); thao tác không nêu ⇒ null ⇒ không sinh
   const { acc, perms } = accessOf(input, bad);
@@ -1131,7 +1151,6 @@ export function entityMeta(def: EntityDef, app?: string) {
     })),
     actions: Object.fromEntries(Object.entries(def.actions).map(([verb, a]) => [verb, a!.id])),
     permissions: def.permissions,
-    access: def.access, // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a
   };
 }
 

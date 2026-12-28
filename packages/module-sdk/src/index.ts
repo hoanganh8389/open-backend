@@ -72,8 +72,9 @@ export { Errors, AppError } from '@bizcity/platform/core/errors';
 export { loadWorkflow, parseWorkflow, Workflow, STATUS_GROUPS } from '@bizcity/platform/core/workflow';
 export type { WorkflowDoc, WorkflowActor, WorkflowStep, StatusGroup } from '@bizcity/platform/core/workflow';
 // [2026-12-25 10:39 PM Johnny Chu - Chu Hoàng Anh] I723 — module khai thực thể / màn / loại chứng từ chỉ cần import SDK (#723, open-kiot P1-11, SC-STD-7); chỉ re-export, không đổi hành vi
-export { defineEntity, field } from '@bizcity/platform/entity/entity';
+export { defineEntity, defineCollection, field } from '@bizcity/platform/entity/entity';
 export type { EntityDef, EntityInput } from '@bizcity/platform/entity/entity';
+export type { EntityAccess, EntityAccessInput } from '@bizcity/platform/entity/entity'; // [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API
 export { defineScreen } from '@bizcity/platform/entity/screen';
 export type { ScreenDef, ScreenInput } from '@bizcity/platform/entity/screen';
 export { defineDocumentType } from '@bizcity/platform/core/document-spine';
