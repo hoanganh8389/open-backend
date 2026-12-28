@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:09 AM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 -->
+- **List count no longer builds raw SQL for its source table (SEC-1).** The `count=exact` / `count=estimate` helpers added in #1104 put the list source in with `sql.raw`; they now use `sql.table` on the lower-cased identifier (the same table Postgres resolves for an unquoted name). `listEngine.run` now checks that `from`, `idSql` and `tenantSql` are SQL identifiers before its first query, so a hand-built list definition cannot inject SQL either. `kiem-bao-mat --check` passes again; the security debt ledger drops from 47 to 46 entries.
+
 <!-- [2026-12-29 03:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — thêm test lõi chạy dưới oc_app -->
 - **Six more core test files pass under the app role (`DB_SET_ROLE=oc_app`): s046-luot-b-mcp, s046-luot-c, inspect-actions, inspect-sampled, hooks-w24, stab-crash-durability.** These were all test-setup problems. Fake sessions now open a request context and bind the tenant, as `createServer` and authPlugin do. The tests' own checks read inside the tenant, and the tables the tests create are granted to `oc_app`. No product code changed; each failing case was traced to production callers that always bind a tenant.
 

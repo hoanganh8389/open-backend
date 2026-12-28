@@ -4,73 +4,67 @@
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 117,
+      "line": 256,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constcol=sql.raw(`(${c.sql})`);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 204,
+      "line": 360,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constk=keys[i]!;constcol=sql.raw(`(${k.expr})`);constv=vals[i];"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 213,
+      "line": 369,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constorder=sql.join(keys.map((k)=>sql`${sql.raw(`(${k.expr})`)}${sql.raw(k.dir==='asc'?'ASCNULLSLAST':'DESCNULLSLAST')}`));"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 233,
+      "line": 398,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constr=(awaitsql<Record<string,string|null>>`SELECT${sql.join(sumCols.map((c)=>sql.raw(`(sum(${c.sql}))::numeric::textAS\"${c.field}\"`)))}FROM${sql.raw(def.from)}WHERE${base}`.execute(tx)).rows[0]!;"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 219,
+      "line": 375,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constrows=(awaitsql<Record<string,unknown>>`SELECT${select}FROM${sql.raw(def.from)}WHERE${where}ORDERBY${order}LIMIT${limit+1}`.execute(tx)).rows;"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 218,
+      "line": 374,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constselect=sql.join([sql.raw(`(${idSql})::textAS\"__id\"`),...def.columns.map((c)=>sql.raw(`${sel(c)}AS\"${alias(c.field)}\"`))]);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 173,
+      "line": 320,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|consttenantCol=sql.raw(def.tenantSql??'tenant_id');"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 180,
+      "line": 336,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|for(constdofdef.defaultWhere??[])if(!filters.some((f)=>f.field===d.unlessField))wheres.push(sql<boolean>`${sql.raw(d.sql)}`);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 177,
+      "line": 324,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|if(allowed)wheres.push(allowed.length?sql<boolean>`${sql.raw(col)}IN(${sql.join([...allowed])})`:sql<boolean>`false`);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 228,
-      "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|if(query.count==='exact')meta.total=Number((awaitsql<{n:string}>`SELECTcount(*)ASnFROM${sql.raw(def.from)}WHERE${base}`.execute(tx)).rows[0]!.n);"
-    },
-    {
-      "rule": "SEC-1.sql-raw",
-      "file": "packages/platform/src/core/list.ts",
-      "line": 185,
+      "line": 341,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|wheres.push(sql<boolean>`(${sql.join(searchCols.map((c)=>sql<boolean>`(${sql.raw(c.sql)})ILIKE${like}`),sql`OR`)})`);"
     },
     {
       "rule": "SEC-3.html",
       "file": "packages/web-shell/src/style-el.ts",
-      "line": 12,
+      "line": 15,
       "fp": "SEC-3.html|packages/web-shell/src/style-el.ts|returncreateElement('style',{'data-bz':name,dangerouslySetInnerHTML:{__html:css}});"
     },
     {
@@ -94,37 +88,37 @@
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/catalog/src/item.ts",
-      "line": 203,
+      "line": 222,
       "fp": "SEC-6.action-ai|packages/catalog/src/item.ts|defineAction`${KEY}.code-add`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/catalog/src/item.ts",
-      "line": 221,
+      "line": 240,
       "fp": "SEC-6.action-ai|packages/catalog/src/item.ts|defineAction`${KEY}.code-close`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/catalog/src/item.ts",
-      "line": 95,
+      "line": 108,
       "fp": "SEC-6.action-ai|packages/catalog/src/item.ts|defineAction`${KEY}.create`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/catalog/src/item.ts",
-      "line": 149,
+      "line": 168,
       "fp": "SEC-6.action-ai|packages/catalog/src/item.ts|defineAction`${KEY}.recode`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/catalog/src/item.ts",
-      "line": 169,
+      "line": 188,
       "fp": "SEC-6.action-ai|packages/catalog/src/item.ts|defineAction`${KEY}.status`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/catalog/src/item.ts",
-      "line": 121,
+      "line": 135,
       "fp": "SEC-6.action-ai|packages/catalog/src/item.ts|defineAction`${KEY}.update`"
     },
     {
@@ -214,73 +208,73 @@
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/core/notify-rules.ts",
-      "line": 226,
+      "line": 340,
       "fp": "SEC-6.action-ai|packages/platform/src/core/notify-rules.ts|defineAction'core.notify.prefs-set'"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/core/notify-rules.ts",
-      "line": 201,
+      "line": 309,
       "fp": "SEC-6.action-ai|packages/platform/src/core/notify-rules.ts|defineAction'core.notify.read'"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/collab.ts",
-      "line": 67,
+      "line": 100,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/collab.ts|defineAction'core.task.complete'"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/collab.ts",
-      "line": 47,
+      "line": 66,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/collab.ts|defineAction'core.task.create'"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/document-screen.ts",
-      "line": 109,
+      "line": 141,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/document-screen.ts|defineAction'core.document.note'"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/document-screen.ts",
-      "line": 98,
+      "line": 126,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/document-screen.ts|defineAction'core.document.transition'"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 875,
+      "line": 1117,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${base}.set`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 454,
+      "line": 619,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.archive`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 417,
+      "line": 582,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.create`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 401,
+      "line": 565,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.note`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 431,
+      "line": 596,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.update`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/money-audit.ts",
-      "line": 80,
+      "line": 92,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/money-audit.ts|defineAction'core.money.audit-record'"
     }
   ]
