@@ -10,19 +10,29 @@
  *   - chỉ liệt kê công cụ người gọi có quyền (STD-MCP-7); danh sách có trần (STD-MCP-8);
  *   - ghi (propose): XÁC NHẬN TRƯỚC (STD-MCP-4). Không kèm confirm_token → chạy thử để xem trước, cấp token (mcp_confirm_tokens, một lần,
  *     900 giây, gắn công cụ + người gọi + băm tham số). Có token → ghi thật với Idempotency-Key = mcp:<token> (STD-MCP-5), bằng chứng via = mcp:<client>.
+ * [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2 XÁC NHẬN BỞI NGƯỜI: tác tử không tự xác nhận token của mình. Gọi lại kèm confirm_token chỉ ghi khi một NGƯỜI đã duyệt:
+ *     POST /api/v1/mcp/approve { confirmToken, tool, arguments }   (mountMcpRoutes gắn cùng /mcp)
+ *   - người duyệt phải là phiên đăng nhập của người dùng (vé Bearer có phiên — sessionId), không phải khoá API / app ⇒ 403;
+ *   - không phải chính phiên đã gọi MCP (token mang dấu băm của phiên / khoá gọi; trùng ⇒ 403 MCP_CONFIRM_SELF);
+ *   - người gọi là người dùng ⇒ chỉ chính người đó (phiên khác, ví dụ trình duyệt) duyệt được; người gọi là khoá API / app ⇒ người dùng của đơn vị
+ *     có quyền của action; mọi trường hợp người duyệt phải có quyền của action;
+ *   - gắn đúng việc đang chờ: cùng đơn vị, cùng công cụ, băm tham số người duyệt gửi = băm lúc xem trước (khác ⇒ MCP_CONFIRM_ARGS_CHANGED);
+ *   - một lần (dòng duyệt `approval:<jti>` trong mcp_confirm_tokens, khoá chính ⇒ duyệt lần hai 409), hết hạn cùng token (900 giây).
+ *   Chưa duyệt ⇒ tools/call trả `status: awaiting_approval` (complete:false, không phải lỗi) để tác tử chờ / nhắc người dùng.
+ *   Không bảng mới: dòng duyệt nằm trong mcp_confirm_tokens (actor = người duyệt).
  * Lõi không gọi LLM ở đây. Phần theo app (lõi không viết chữ nghiệp vụ — R-CORE-8), truyền qua mountMcpRoutes(app, o):
  *   name / title / instructions   serverInfo + lời dẫn cho client (open-ketoan: 'bizcity-core-ketoan', lời dẫn kế toán)
  *   mode.read / mode.write        nhãn _meta.bizcity.mode (open-ketoan: 'accounting' / 'accounting_entry'; mặc định 'read' / 'write')
  *   aliasPrefix                   tiền tố llm_alias (open-ketoan: 'kt_'; mặc định 'bz_')
  * App gắn: mountMcpRoutes(app, o) — lõi không tự mở đường.
  */
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z, ZodError } from 'zod';
 import { ERROR_CATALOG, MCP_ERROR_CATALOG } from '@bizcity/contracts';
 import { db } from '../db/client.js';
-import { requireAuthenticated, type AuthContext } from './auth.js';
-import { AppError } from './errors.js';
+import { authOf, requireAuthenticated, type AuthContext } from './auth.js';
+import { AppError, Errors } from './errors.js';
 import { listActions, requestHash, runAction, type AnyActionDef } from './actions.js';
 import { BUILD_VERSION } from './version.js';
 import { metrics } from './metrics.js';
@@ -61,6 +71,9 @@ const MCP_DEFAULTS = {
 };
 
 const CONFIRM_TTL_MS = 900_000;
+// [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: dấu của thông tin xác thực đã gọi MCP (phiên, hoặc khoá / người khi không có phiên) — gắn vào jti để người duyệt không thể là chính phiên đó
+const credMark = (auth: AuthContext) => createHash('sha256').update(auth.sessionId ? `ssn:${auth.sessionId}` : `actor:${auth.actor}`).digest('base64url').slice(0, 16);
+const APPROVAL = (jti: string) => `approval:${jti}`;
 const LIST_LIMIT = 50;
 const LIST_MAX = 500;
 const PROTOCOL = '2025-06-18';
@@ -157,11 +170,12 @@ async function callTool(req: FastifyRequest, auth: AuthContext, params: CallPara
     if (!confirmToken) {
       // Xem trước = chạy thật trong giao dịch rồi huỷ (bút toán, số chứng từ… đúng như khi ghi); action không hỗ trợ thì xem trước tham số.
       const preview = def.dryRun ? (await runAction(def, args, { ...base, dryRun: true })).data : def.input.parse(args);
-      const jti = randomBytes(24).toString('base64url');
+      // [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: jti = ngẫu nhiên + "." + dấu phiên gọi
+      const jti = `${randomBytes(24).toString('base64url')}.${credMark(auth)}`;
       const expiresAt = new Date(Date.now() + CONFIRM_TTL_MS);
       await db.insertInto('mcp_confirm_tokens').values({ jti, tenant_id: auth.tenantId, tool: name, actor: auth.actor, args_hash: argsHash, expires_at: expiresAt }).execute();
-      return toolOk(def.title, { status: 'needs_confirmation', preview, confirm_token: jti, expires_at: expiresAt.toISOString() }, { requestId: String(req.id) },
-        { complete: false, message: `Cần người dùng xác nhận trước khi ${def.title.toLowerCase()}` });
+      return toolOk(def.title, { status: 'needs_confirmation', preview, confirm_token: jti, expires_at: expiresAt.toISOString(), approve: { method: 'POST', path: '/api/v1/mcp/approve', by: 'signed-in user session, not this caller' } }, { requestId: String(req.id) },
+        { complete: false, message: `Cần người dùng xác nhận trước khi ${def.title.toLowerCase()} — người dùng duyệt ở ứng dụng, rồi gọi lại kèm confirm_token` });
     }
     const tok = await db.selectFrom('mcp_confirm_tokens').selectAll().where('jti', '=', confirmToken).where('tenant_id', '=', auth.tenantId).executeTakeFirst();
     if (!tok || tok.tool !== name || tok.actor !== auth.actor || new Date(tok.expires_at).getTime() < Date.now()) {
@@ -171,6 +185,12 @@ async function callTool(req: FastifyRequest, auth: AuthContext, params: CallPara
     const clientKey = meta.idempotency_key == null ? null : String(meta.idempotency_key);
     // Token một lần: gọi lại chỉ được khi kèm đúng idempotency_key của lần dùng đầu (STD-MCP-5) → trả kết quả cũ.
     if (tok.used_at && (clientKey === null || tok.idempotency_key !== clientKey)) return toolError('MCP_CONFIRM_INVALID', 'Token xác nhận đã dùng');
+    // [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: chỉ ghi khi một người đã duyệt đúng token + đúng tham số
+    const ok = await db.selectFrom('mcp_confirm_tokens').select(['actor', 'args_hash']).where('jti', '=', APPROVAL(confirmToken)).where('tenant_id', '=', auth.tenantId).executeTakeFirst();
+    if (!ok || ok.args_hash !== argsHash) {
+      return toolOk(def.title, { status: 'awaiting_approval', confirm_token: confirmToken, expires_at: new Date(tok.expires_at).toISOString() }, { requestId: String(req.id) },
+        { complete: false, message: 'Người dùng chưa duyệt thao tác này — chờ người dùng duyệt rồi gọi lại' });
+    }
     const r = await runAction(def, args, { ...base, idempotencyKey: `mcp:${confirmToken}` });
     await db.updateTable('mcp_confirm_tokens').set({ used_at: new Date(), idempotency_key: clientKey })
       .where('jti', '=', confirmToken).where('used_at', 'is', null).execute();
@@ -182,6 +202,26 @@ async function callTool(req: FastifyRequest, auth: AuthContext, params: CallPara
     return errorOf(err);
   }
   });
+}
+
+// ── Duyệt bởi người (OB14-R2) ──────────────────────────────────────────────────────────────────────────────────────────────
+// [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: người dùng đăng nhập duyệt một việc ghi MCP đang chờ (xem chú thích đầu tệp)
+const approveBody = z.object({ confirmToken: z.string().min(10).max(200), tool: z.string().min(1).max(200), arguments: z.record(z.string(), z.unknown()).default({}) });
+async function approve(auth: AuthContext, body: unknown): Promise<{ approved: true; tool: string; expiresAt: string }> {
+  if (auth.kind !== 'user' || !auth.sessionId) throw new AppError('FORBIDDEN', 'Chỉ người dùng đăng nhập (phiên) mới duyệt được thao tác của tác tử — khoá API / app không duyệt được', 403, { reason: 'MCP_CONFIRM_NOT_HUMAN' });
+  const b = approveBody.parse(body ?? {});
+  const tok = await db.selectFrom('mcp_confirm_tokens').selectAll().where('jti', '=', b.confirmToken).where('tenant_id', '=', auth.tenantId).executeTakeFirst();
+  if (!tok || b.confirmToken.startsWith('approval:') || new Date(tok.expires_at).getTime() < Date.now() || tok.used_at) throw new AppError('NOT_FOUND', 'Token xác nhận sai, hết hạn hoặc đã dùng', 404, { reason: 'MCP_CONFIRM_INVALID' });
+  if (tok.tool !== b.tool) throw new AppError('NOT_FOUND', 'Token không thuộc công cụ này', 404, { reason: 'MCP_CONFIRM_INVALID' });
+  if (b.confirmToken.split('.')[1] === credMark(auth)) throw new AppError('FORBIDDEN', 'Phiên đã gọi tác tử không tự duyệt được — duyệt từ một phiên đăng nhập khác của người dùng', 403, { reason: 'MCP_CONFIRM_SELF' });
+  if (tok.actor.startsWith('user:') && tok.actor !== auth.actor) throw new AppError('FORBIDDEN', 'Chỉ người đã giao việc cho tác tử mới duyệt được', 403, { reason: 'MCP_CONFIRM_OTHER_USER' });
+  const def = listActions().find((a) => isTool(a) && toolName(a) === tok.tool);
+  if (!def || !canCall(def, auth)) throw new AppError('FORBIDDEN', 'Người duyệt không có quyền của thao tác này', 403, { reason: 'MCP_CONFIRM_NO_PERMISSION' });
+  if (requestHash(b.arguments) !== tok.args_hash) throw Errors.conflict('Tham số khác bản đã xem trước', { reason: 'MCP_CONFIRM_ARGS_CHANGED' });
+  const ins = await db.insertInto('mcp_confirm_tokens').values({ jti: APPROVAL(b.confirmToken), tenant_id: auth.tenantId, tool: tok.tool, actor: auth.actor, args_hash: tok.args_hash, expires_at: tok.expires_at })
+    .onConflict((c) => c.column('jti').doNothing()).returning('jti').executeTakeFirst();
+  if (!ins) throw Errors.conflict('Thao tác này đã được duyệt');
+  return { approved: true, tool: tok.tool, expiresAt: new Date(tok.expires_at).toISOString() };
 }
 
 // ── Endpoint ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -235,4 +275,10 @@ export async function mountMcpRoutes(app: FastifyInstance, opts: McpOptions = {}
       }
     },
   });
+  // [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: người dùng duyệt việc ghi của tác tử (không qua /mcp)
+  // @bizcity-route: duyệt việc ghi MCP — kiểm phiên người, băm tham số, một lần; không phải action (không để tác tử gọi qua MCP)
+  app.post('/api/v1/mcp/approve', {
+    preHandler: requireAuthenticated(),
+    schema: { tags: ['MCP'], summary: 'Người dùng (phiên đăng nhập, không phải khoá API, không phải phiên gọi MCP) duyệt một việc ghi MCP đang chờ' },
+  }, async (req) => ({ ok: true, data: await approve(authOf(req), req.body) }));
 }
