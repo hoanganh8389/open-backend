@@ -17,12 +17,12 @@
     "postpack": "node scripts/bundle-template.mjs clean"
   },
   "dependencies": {
+    "@bizcity/platform": "workspace:*",
     "@bizcity/server": "workspace:*",
     "pg": "8.13.1"
   },
   "devDependencies": {
-    "@bizcity/module-sdk": "workspace:*",
-    "@bizcity/platform": "workspace:*"
+    "@bizcity/module-sdk": "workspace:*"
   },
   "repository": {
     "type": "git",
