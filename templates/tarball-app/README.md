@@ -51,12 +51,21 @@ pnpm run up           # prints READY <state>
 curl http://127.0.0.1:4100/api/v1/system/health/ready
 curl http://127.0.0.1:4100/api/v1/hello/ping
 curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may call (core newer than 0.9.17)
+
+# 7. Sign in as the owner (values from .owner-signin.txt); the temporary password only allows change-password, me and logout
+curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H "content-type: application/json" \
+  -d '{"tenantCode":"main","email":"owner@main.local","password":"<from .owner-signin.txt>"}'
+curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H "authorization: Bearer <accessToken>" -H "content-type: application/json" \
+  -d '{"currentPassword":"<from .owner-signin.txt>","newPassword":"<your own>"}'
+curl http://127.0.0.1:4100/api/v1/modules -H "authorization: Bearer <new accessToken>"
 ```
 
 What you should see, and what it means:
 
 <!-- [2026-12-28 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — steps 5–6: bootstrap (first tenant + owner, local sign-in file) and up (bootstrap, doctor, start); nothing migrates by itself -->
-- `bootstrap` never migrates: with a migration not applied it stops with `UAR_SCHEMA_PENDING` and the command to run. On a database with no tenant it creates the first one (`main`, or `TENANT_CODE`) and its owner `owner@main.local` with a temporary password, changed at the first sign-in. Run again, it only says the owner exists. It runs as the login role, never as `DB_SET_ROLE`. This minimal app does not mount the sign-in routes yet (`AUTH_ACTIONS` of the core, mounted by the app); until it does, the account is ready but nobody can sign in over HTTP.
+- `bootstrap` never migrates: with a migration not applied it stops with `UAR_SCHEMA_PENDING` and the command to run. On a database with no tenant it creates the first one (`main`, or `TENANT_CODE`) and its owner `owner@main.local` with a temporary password, changed at the first sign-in. Run again, it only says the owner exists. It runs as the login role, never as `DB_SET_ROLE`.
+<!-- [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — step 7: sign-in routes of the core (main.mjs sets auth: true) -->
+- Sign-in (step 7) uses the core's own routes (`main.mjs` sets `auth: true`; core newer than 0.9.17): login, refresh, logout, me, change-password, password reset and invites. Self-signup stays off unless the tenant setting `bizcity.auth.self_signup` turns it on.
 - `doctor` ends with `0 fail`. Two warnings are expected on a fresh copy: the README has no `bizcity:core-version` block (add the line `doctor` prints), and the Failure Ledger needs an open-backend checkout (`--core <dir>`), which a standalone app does not have.
 - `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.

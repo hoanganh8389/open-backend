@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a -->
+- **Sign-in in a Lean install (LF-04a).** `createServer({ auth: true })` mounts the core's existing `AUTH_ACTIONS` (`/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites; self-signup off unless the tenant setting allows it). Off by default like `openapi` / `workspace`; an app action with the same id wins. `templates/tarball-app` turns it on and its README adds step 7 (sign in with `.owner-signin.txt`, change the temporary password, call `/api/v1/modules`). No auth code changed.
+
 - OB-L0-03: bảng Lean chấm lại theo việc đã merge — 28.6 / 100 (từ 25.4), M1, 50/50 kiểm; OB04, OB06 lên C2; `backend-maturity --rerun-stale` chỉ chạy lại tệp kiểm đã đổi. <!-- [2026-12-28 06:49 PM Johnny Chu - Chu Hoàng Anh] OB-L0-03 -->
 
 <!-- [2026-12-28 06:37 PM Johnny Chu - Chu Hoàng Anh] CER-A3 -->

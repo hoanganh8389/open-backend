@@ -102,6 +102,9 @@ export interface CreateServerOptions {
   // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — OpenAPI (OB06-R2, #1048) qua cờ: tắt mặc định như workspace (app không tự có đường không xin); mẫu tarball-app bật
   /** Mount the OpenAPI document of the registered actions: `GET /api/v1/meta/openapi` (envelope) and `GET /api/v1/openapi.json` (raw), filtered by what the caller may call. Default `false`. */
   openapi?: boolean;
+  // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
+  /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
+  auth?: boolean;
   // [2026-12-09 07:46 PM Johnny Chu - Chu Hoàng Anh] S045-13 H1/H2 — chủ dự án chọn: health của lõi theo khuôn BIZCITY-API-v1 (vỏ data / error); app góp trường thông tin bản cài
   /** Trường thêm vào `data` của `/system/health` và `/system/health/ready` (vd phiên bản app, chuẩn, chế độ sổ). Không chạm CSDL; gọi mỗi lần hỏi. */
   healthInfo?: () => Record<string, unknown>;
@@ -282,6 +285,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     const actions = [aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
       ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read')),
       ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
+      ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
     mountActions(app, actions as never);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app

@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { csdlMoi, skip } from '../../platform/test/_csdl.mjs';
+import { csdlMoi, themDonVi, skip } from '../../platform/test/_csdl.mjs';
 
 const S = await import('../dist/index.js');
 
@@ -134,6 +134,30 @@ test('openapi: mặc định không gắn (401 / 404); openapi: true ⇒ /api/v1
   const env = await on.app.inject({ method: 'GET', url: '/api/v1/meta/openapi' });
   assert.equal(env.statusCode, 200, env.body);
   assert.deepEqual(env.json().data, doc, 'phong bì và bản thô cùng tài liệu');
+});
+// [2026-12-28 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — cờ auth: tắt mặc định (không có /api/v1/auth/login); bật ⇒ đăng nhập, me, đăng xuất ⇒ vé cũ 401
+test('auth: mặc định không gắn; auth: true ⇒ login / me / logout của lõi, vé sau đăng xuất bị từ chối', { skip }, async () => {
+  await themDonVi(url, 'srv-auth');
+  const pw = 'Srv-auth-chu-2026!';
+  const owner = await S.createFirstOwner({ tenantCode: 'srv-auth', email: 'chu@srv-auth.vn', password: pw, by: 'test' });
+  assert.equal(owner.mustChangePassword, false);
+  const body = { tenantCode: 'srv-auth', email: 'chu@srv-auth.vn', password: pw };
+  const off = await S.createServer({ profile: 'dev' });
+  handles.push(off);
+  assert.notEqual((await off.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: body })).statusCode, 200, 'không xin ⇒ không có đăng nhập');
+  const on = await S.createServer({ profile: 'dev', auth: true });
+  handles.push(on);
+  const login = await on.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: body });
+  assert.equal(login.statusCode, 200, login.body);
+  const token = login.json().data.accessToken;
+  const bearer = { authorization: `Bearer ${token}` };
+  const me = await on.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: bearer });
+  assert.equal(me.statusCode, 200, me.body);
+  assert.equal(me.json().data.user?.email ?? me.json().data.email, 'chu@srv-auth.vn');
+  assert.equal((await on.app.inject({ method: 'GET', url: '/api/v1/auth/me' })).statusCode, 401, 'không vé ⇒ 401');
+  const out = await on.app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers: bearer, payload: {} });
+  assert.equal(out.statusCode, 200, out.body);
+  assert.equal((await on.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: bearer })).statusCode, 401, 'vé của phiên đã đăng xuất');
 });
 // (đặt TRƯỚC ca close(): close() đóng pool CSDL dùng chung của lõi, chẩn đoán sau đó không chạy được vì lý do không liên quan)
 
