@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // WSF-1 (ADR-0024) — W1 seats and W2 scope on a real database. The first three cases reproduce gaps measured on 3df2524f before the change.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { skip, ma } from './_csdl.mjs';
-import { world } from './_workspace.mjs';
+import { world, tenantTest } from './_workspace.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const W = await world('oc_t_wsf1');
+// [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mỗi test là một yêu cầu của đơn vị W.t1 (RLS 0039 dưới DB_SET_ROLE=oc_app)
+const test = tenantTest(W);
 const S = await import('../dist/core/workspace/seats.js');
 const { db } = await import('../dist/db/client.js');
 const { sql } = await import('kysely');
@@ -16,11 +19,12 @@ const { allowedScope } = await import('../dist/core/authz/scope.js');
 const R = (await import('@bizcity/contracts').catch(() => import('../../contracts/dist/index.js'))).WORKSPACE_REASONS;
 
 let keeper, lead, viewer, ban;
-const open = (id, seat, opts = {}) => S.openWorkspace(db, W.auth(id, opts.tenant ?? W.t1, opts.role ?? 'staff'), { seat, ...opts });
+const open = (id, seat, opts = {}) => W.bind(() => S.openWorkspace(db, W.auth(id, opts.tenant ?? W.t1, opts.role ?? 'staff'), { seat, ...opts }), opts.tenant ?? W.t1); // [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mở bàn trong yêu cầu của đơn vị người mở
 before(async () => {
   if (!W.url) return;
   await W.c.query(`CREATE TABLE wst_sales (id bigint, tenant_id bigint, branch_id bigint, warehouse_id bigint, to_warehouse_id bigint, amount numeric, cost numeric);
     INSERT INTO wst_sales VALUES (1, ${W.t1}, 7, 70, NULL, 100, 60), (2, ${W.t1}, 7, 71, NULL, 200, 120), (3, ${W.t1}, 8, 80, NULL, 400, 240), (4, ${W.t1}, 7, 70, 80, 5, 3), (5, ${W.t2}, 7, 70, NULL, 1000, 1)`);
+  await W.grant('wst_sales'); // [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng test tự tạo: cấp cho vai ứng dụng như bảng app qua migrate apply
   keeper = await W.role('keeper', ['wst:read']); lead = await W.role('lead', ['wst:read', 'wst:cost', 'wst:sign']); viewer = await W.role('viewer', ['wst:read']);
   ban = await W.role('ban', ['!wst:read'], 'restriction');
   for (let i = 1; i <= 12; i++) await W.user(i, i === 1 ? 'owner' : 'staff');

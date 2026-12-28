@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **Eleven more core test files pass under the app role (`DB_SET_ROLE=oc_app`), and set it themselves: wsf-1-ban-viec-chot, wsf-1-cua-ghe, wsf-1-ghe-pham-vi, ba-c4-ngay-kinh-doanh, list-action, list-id, document-screen, entity-ref, entity-values, entity-import-file, import-nen.** Test setup only, no runtime change. Direct core calls now bind the tenant where production binds it (`runAction`, the dispatcher); `_workspace.mjs` gains `tenantTest` / `W.bind` (each test is one request of its tenant, a call for another tenant binds its own) and `W.grant`; tables a test creates get a grant (and RLS for app-style tables) for `oc_app`. document-screen only looked green before because it ran as the table owner. import-nen's daily cleanup now runs through `tickClock` and the dispatcher.
+
 <!-- [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB16-R2 biên nhận ngoài đã ghim -->
 - **External Silk-reuse receipts can be pinned and checked.** `node tools/silk-ref.mjs pinned <dir>` verifies a byte-exact copy of another repo's receipt: the file must hash to the sha256 in its `SOURCE.json` (repo, commit, file, coreRef), and its Silk references must pass at `coreRef`. A one-byte change fails with `PIN_HASH_MISMATCH`. The open-kiot receipt for `platform.i18n-locale-invariants` (open-kiot #303, 4960488c) is pinned at `docs/receipts/external/open-kiot@4960488c/` and checked on the maturity board (`ob16-external-receipt.test.mjs`). OB16-R2 stays partial: reuse by an agent independent of the core owner is not shown yet.
 

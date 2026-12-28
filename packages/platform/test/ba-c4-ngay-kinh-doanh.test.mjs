@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // BA-C4 (ADR-0024 amendment 2, L-232) — BA-04 / AC04: the business day of a place follows its own time zone and cut-off. Invented data.
-import { test, before, after, beforeEach } from 'node:test';
+import { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { skip } from './_csdl.mjs';
-import { world } from './_workspace.mjs';
+import { world, tenantTest } from './_workspace.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const W = await world('oc_t_bac4');
+// [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mỗi test là một yêu cầu của đơn vị W.t1 (RLS 0039 dưới DB_SET_ROLE=oc_app)
+const test = tenantTest(W);
 const { db } = await import('../dist/db/client.js');
 const A = await import('../dist/core/actions.js');
 const G = await import('../dist/core/workspace/registry.js');
