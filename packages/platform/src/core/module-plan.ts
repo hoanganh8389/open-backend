@@ -122,18 +122,104 @@ export interface ModuleLifecycle {
  * Đủ để lập kế hoạch: khoá, phiên bản, phụ thuộc. ModuleDef (defineModule) thoả kiểu này.
  * @bizcity-role CTR RNT
  */
-export interface PlannableModule { manifest: { key: string; version: string }; requires?: ModuleRequires }
+// [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — phần manifest 1.x mà kế hoạch đọc (tuỳ chọn — module không khai thì như cũ)
+/**
+ * Manifest fields the install plan reads beyond key / version: required capabilities, ports, degradation, libraries, read views. All optional.
+ * @bizcity-role CTR RNT
+ */
+export interface PlanManifestFields {
+  requires?: { capabilities?: readonly string[] };
+  ports?: { provides?: readonly { name: string; version: string }[]; requires?: readonly { name: string; version: string }[] };
+  degradation?: Readonly<Record<string, 'block' | 'hide' | 'readonly'>>;
+  libraries?: readonly { id: string; required?: boolean; version?: string; contentHash?: string }[];
+  data?: { reads?: readonly string[] };
+}
+export interface PlannableModule { manifest: { key: string; version: string } & PlanManifestFields; requires?: ModuleRequires }
+
+// [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — cái host đang có, để kế hoạch kiểm thứ module cần (F3, F4). Mỗi chiều chỉ kiểm khi được truyền: không truyền ⇒ như trước (tương thích ngược).
+/**
+ * What the target host provides, for plan-time checks. Each dimension is checked only when given:
+ * `capabilities` (capability ids the host declares) checks `requires.capabilities`; `ports` (registered port names, e.g. `listPorts()`) checks `ports.requires`
+ * and also satisfies capabilities named by a port or under it (`ledger` ⇒ `ledger.submit`); `libraries` (id ⇒ version + contentHash) checks `libraries[]`.
+ * Ports listed in another planned module's `ports.provides` count as provided.
+ * @bizcity-role CTR RNT
+ */
+export interface PlanHost {
+  capabilities?: Iterable<string>;
+  ports?: Iterable<string>;
+  libraries?: ReadonlyMap<string, { version: string; contentHash: string }>;
+}
+/**
+ * A module the plan keeps but runs without something it declared optional in `degradation`: each reason names the missing capability / port and its mode.
+ * @bizcity-role CTR RNT
+ */
+export interface DegradedModule { key: string; reasons: { need: string; mode: 'block' | 'hide' | 'readonly'; why: string }[] }
+
+/** Tên đã được cấp (cổng / năng lực) có phủ `need` không: trùng tên, hoặc là tiền tố theo dấu chấm (`ledger` phủ `ledger.submit`). */
+const covers = (have: ReadonlySet<string>, need: string): boolean => {
+  if (have.has(need)) return true;
+  for (let i = need.lastIndexOf('.'); i > 0; i = need.lastIndexOf('.', i - 1)) if (have.has(need.slice(0, i))) return true;
+  return false;
+};
+
+// [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — kiểm thứ module cần mà host không có: lỗi, hoặc suy giảm khi `degradation` khai. Thuần (không đọc tệp / CSDL) — khung nhìn đọc kiểm ở installModules.
+/**
+ * Plan-time requirement check of one module against the host and the other planned modules. Returns errors (module cannot be installed) and
+ * degradation reasons (installed, runs without the part). A required library that is absent or whose pin differs is always an error.
+ * @bizcity-role RNT GRD
+ */
+export function requirementProblems(m: PlannableModule, host: PlanHost, others: readonly PlannableModule[] = []): { errors: string[]; degraded: DegradedModule['reasons'] } {
+  const key = m.manifest.key; const errors: string[] = []; const degraded: DegradedModule['reasons'] = [];
+  const deg = m.manifest.degradation ?? {};
+  const provided = new Map<string, string>();
+  for (const o of others) if (o !== m) for (const p of o.manifest.ports?.provides ?? []) provided.set(p.name, p.version);
+  const hostPorts = host.ports ? new Set(host.ports) : undefined;
+  const portNames = new Set<string>([...(hostPorts ?? []), ...provided.keys()]);
+  const missing = (need: string, why: string): void => {
+    const mode = deg[need];
+    if (mode) degraded.push({ need, mode, why });
+    else errors.push(`${key}: ${why} (CAPABILITY_MISSING)`);
+  };
+  if (host.capabilities) {
+    const caps = new Set(host.capabilities);
+    for (const c of m.manifest.requires?.capabilities ?? []) if (!caps.has(c) && !covers(portNames, c)) missing(c, `cần năng lực "${c}" nhưng host không có (không khai, không cổng nào cấp)`);
+  }
+  if (hostPorts) {
+    for (const r of m.manifest.ports?.requires ?? []) {
+      const v = provided.get(r.name);
+      if (v !== undefined && !satisfies(v, r.version)) missing(r.name, `cần cổng "${r.name}" ${r.version}, module khác cấp bản ${v}`);
+      else if (v === undefined && !hostPorts.has(r.name)) missing(r.name, `cần cổng "${r.name}" (${r.version}) nhưng host chưa gắn nhà cung cấp`);
+    }
+  }
+  if (host.libraries) {
+    for (const l of m.manifest.libraries ?? []) {
+      const have = host.libraries.get(l.id);
+      if (!have) { if (l.required) errors.push(`${key}: thư viện bắt buộc "${l.id}" không có trên host (LIBRARY_MISSING)`); continue; }
+      if (l.version !== undefined && have.version !== l.version) errors.push(`${key}: thư viện "${l.id}" ghim ${l.version}, host có ${have.version} (LIBRARY_PIN_MISMATCH)`);
+      else if (l.contentHash !== undefined && have.contentHash !== l.contentHash) errors.push(`${key}: thư viện "${l.id}" ghim contentHash ${l.contentHash.slice(0, 19)}…, host có ${have.contentHash.slice(0, 19)}… (LIBRARY_PIN_MISMATCH)`);
+    }
+  }
+  return { errors, degraded };
+}
 
 /**
  * Thứ tự cài / nâng theo đồ thị phụ thuộc (phụ thuộc trước). Lỗi: module cần chưa có trong danh sách, phiên bản không thoả khoảng,
- * vòng phụ thuộc, khoá trùng. Có lỗi ⇒ `order` chỉ gồm các module không dính lỗi (theo đúng thứ tự).
+ * vòng phụ thuộc, khoá trùng; khi có `host`: năng lực / cổng / thư viện module cần mà host không có (`requirementProblems`). Có lỗi ⇒ `order` chỉ gồm các module
+ * không dính lỗi (theo đúng thứ tự). `degraded`: module giữ lại nhưng chạy thiếu phần đã khai `degradation`.
  * @bizcity-role RNT
  */
-export function planModules<T extends PlannableModule>(mods: readonly T[]): { order: T[]; errors: string[] } {
+export function planModules<T extends PlannableModule>(mods: readonly T[], host?: PlanHost): { order: T[]; errors: string[]; degraded: DegradedModule[] } {
   const errors: string[] = [];
   const by = new Map<string, T>();
   for (const m of mods) { if (by.has(m.manifest.key)) errors.push(`module "${m.manifest.key}" khai hai lần`); by.set(m.manifest.key, m); }
   const bad = new Set<string>();
+  const degraded: DegradedModule[] = [];
+  // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — host truyền vào ⇒ module thiếu năng lực / cổng / thư viện bị loại như thiếu phụ thuộc (module cần nó cũng bị loại); thiếu thứ đã khai suy giảm ⇒ giữ, ghi lý do
+  if (host) for (const m of by.values()) {
+    const p = requirementProblems(m, host, [...by.values()]);
+    if (p.errors.length) { errors.push(...p.errors); bad.add(m.manifest.key); }
+    if (p.degraded.length) degraded.push({ key: m.manifest.key, reasons: p.degraded });
+  }
   for (const m of by.values()) for (const [dep, range] of Object.entries(m.requires?.modules ?? {})) {
     const d = by.get(dep);
     if (!d) { errors.push(`${m.manifest.key} cần module "${dep}" (${range}) nhưng chưa có`); bad.add(m.manifest.key); }
@@ -151,7 +237,7 @@ export function planModules<T extends PlannableModule>(mods: readonly T[]): { or
     return ok;
   };
   for (const k of [...by.keys()].sort()) visit(k, []);
-  return { order, errors };
+  return { order, errors, degraded: degraded.filter((d) => !bad.has(d.key)) };
 }
 
 /**

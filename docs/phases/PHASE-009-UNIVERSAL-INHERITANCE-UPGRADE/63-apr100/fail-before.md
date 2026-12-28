@@ -1,5 +1,8 @@
 # APR100 · Fail-before tests (define the gates; none run in this audit)
 
+<!-- [2026-12-28 06:22 PM Johnny Chu - Chu Hoàng Anh] CER-A2 -->
+> **Core status (2026-12-28, CER-A2):** the plan-time half of **F3**, **F4** and **F5** is now in the core — `planModules(mods, host)` / `installModules(mods, { host })` refuse missing capabilities / ports / required or mis-pinned libraries / declared read views, or mark the module degraded when its manifest declares `degradation`; declarations are read from the module's own manifest (`registerModules`). Proof: `packages/platform/test/cer-a2-plan-checks.test.mjs` (Postgres, red without a host = the old behaviour, green with one). Still open: hosts must pass a `host` (the CLI `bizcity module install` and the Runner do not yet), the capability catalogue a host declares has no core owner yet, and F3 / F4 / F5 against real nhan-su on H2 / H3 wait for A3–A5 and B1–B3.
+
 Each test below is expected to **FAIL today** for the stated reason. They are written so the same test turns green only when the gate is really implemented. Pins: open-ketoan `f41037403`, open-backend `5bce0227`, open-kiot `220ebbaf`. Status of every test: NOT_RUN (static prediction from the cited lines).
 
 ## F1 — pack nhan-su once, install into a clean host without the open-ketoan workspace (PM-04, PM-02)

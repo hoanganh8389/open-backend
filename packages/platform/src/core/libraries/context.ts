@@ -28,7 +28,7 @@ import { defineCache } from '../../cache/cache.js';
  * Library usage declared in a module's `bizcity.module.json` `libraries[]`: id, fields, date basis (`docDate` or `today`) and whether it is required.
  * @bizcity-role CTR GRD
  */
-export interface LibraryDecl { id: string; fields?: string[]; at?: 'docDate' | 'today'; required?: boolean }
+export interface LibraryDecl { id: string; fields?: string[]; at?: 'docDate' | 'today'; required?: boolean; version?: string; contentHash?: string }
 /**
  * Options for a `ctx.libraries` call: effective date `at` (`YYYY-MM-DD`) and the input field name being checked.
  * @bizcity-role CTR GRD
@@ -61,11 +61,23 @@ const modulesDir = (): string => (env.BIZCITY_MODULES_DIR ? path.resolve(env.BIZ
 //   (tệp manifest của mã, không thuộc site / đơn vị nào), hạn 5 phút ⇒ sửa manifest có hiệu lực không cần khởi động lại; hiện ở listCaches / Bàn soi; CACHE=off đọc thẳng tệp.
 const declCache = defineCache<LibraryDecl[]>({ name: 'core.libraries.module-decls', scope: 'global', max: 500,
   invalidatedBy: ['bizcity.module.json của module đổi (hết hạn 5 phút)', 'resetModuleLibraryDecls (test)'] });
+// [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — khai báo từ manifest của chính module (registerModules ghi) thắng tệp modules/<khoá>/ của host:
+//   module cài từ gói / thư mục ngoài modules/ trước đây không có khai báo nào ⇒ luật at: docDate không áp (F4).
+const registeredDecls = new Map<string, LibraryDecl[]>();
 /**
- * `libraries[]` trong bizcity.module.json của module (theo thư mục modules/<key>); module không có manifest → [].
+ * Record the `libraries[]` of a module's own manifest (called by `registerModules`), so a module loaded from outside the host's `modules/` folder keeps its declarations.
+ * @bizcity-role GRD RNT
+ */
+export function registerModuleLibraryDecls(moduleKey: string, decls: readonly LibraryDecl[]): void {
+  registeredDecls.set(moduleKey, decls.filter((d) => d && typeof d.id === 'string'));
+}
+/**
+ * `libraries[]` của module: manifest đã đăng ký (registerModules) trước, nếu không thì bizcity.module.json ở modules/<key>; không có → [].
  * @bizcity-role GRD
  */
 export function moduleLibraryDecls(moduleKey: string): LibraryDecl[] {
+  const reg = registeredDecls.get(moduleKey);
+  if (reg) return reg;
   const dir = modulesDir();
   return declCache.wrapSync(`${dir}\u0001${moduleKey}`, {}, () => {
     let out: LibraryDecl[] = [];
@@ -85,6 +97,7 @@ export function moduleLibraryDecls(moduleKey: string): LibraryDecl[] {
  */
 export function resetModuleLibraryDecls(): void {
   declCache.forgetAll();
+  registeredDecls.clear();
 }
 
 /** Mã chuẩn của mục đã khớp (sau bí danh); không có khi mã lạ. Không bao giờ ghi giá trị người nhập. */

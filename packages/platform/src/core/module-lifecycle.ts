@@ -15,7 +15,8 @@ import { db, type Db } from '../db/client.js';
 import { runModuleMigrations } from '../db/module-db.js';
 import { defineAction } from './actions.js';
 import { Errors } from './errors.js';
-import { dependentsOf, planModules, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires } from './module-plan.js';
+import { dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
+import { registerModuleLibraryDecls } from './libraries/context.js';
 import { disabledModules, forgetTenantModules, gateModule, hashModuleDir, moduleDirEscapes, resetGatedModules } from './module-registry.js';
 
 /**
@@ -23,7 +24,8 @@ import { disabledModules, forgetTenantModules, gateModule, hashModuleDir, module
  * @bizcity-role CTR RNT
  */
 export interface LifecycleModule {
-  manifest: { key: string; version: string; label?: string };
+  // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — manifest 1.x (năng lực, cổng, degradation, thư viện, khung nhìn đọc) cho kế hoạch cài; ModuleDef.manifest có sẵn các trường này
+  manifest: { key: string; version: string; label?: string } & PlanManifestFields;
   requires?: ModuleRequires;
   // [2026-12-26 10:35 PM Johnny Chu - Chu Hoàng Anh] LANES 142 — một hay nhiều thư mục migration (một dãy).
   // [2026-12-27 01:04 PM Johnny Chu - Chu Hoàng Anh] L-255 — MỘT kiểu ModuleMigrations cho LifecycleModule, ModuleExtension và ServerModule: LANES 142 mở rộng hai chỗ, bỏ sót ServerModule ⇒ ModuleDef không còn gán được cho ServerModule (open-cake vỡ kiểu).
@@ -46,7 +48,9 @@ const registered = new Map<string, LifecycleModule>();
 export function registerModules(mods: readonly LifecycleModule[]): void {
   for (const m of mods) {
     if (registered.has(m.manifest.key) && registered.get(m.manifest.key) !== m) throw new Error(`registerModules: module "${m.manifest.key}" đăng ký hai lần`);
-    registered.set(m.manifest.key, m); gateModule(m.manifest.key); // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — action / màn của module theo bật / tắt ở đơn vị (runAction, core.meta.*)
+    registered.set(m.manifest.key, m); gateModule(m.manifest.key);
+    // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — khai báo thư viện đọc từ manifest của CHÍNH module (thư mục / gói của nó), không chỉ modules/<khoá>/ của host (F4)
+    if (Array.isArray(m.manifest.libraries)) registerModuleLibraryDecls(m.manifest.key, m.manifest.libraries); // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — action / màn của module theo bật / tắt ở đơn vị (runAction, core.meta.*)
   }
 }
 /**
@@ -82,12 +86,19 @@ export interface InstallOptions {
   // [2026-12-08 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-35 — `bizcity module install --dry-run`: cùng kế hoạch + cùng quyết định từng module (decideInstall), KHÔNG chạy migration / hook / ghi sổ
   /** Chỉ lập kế hoạch: `planned` nêu bước của từng module (install / reinstall / upgrade / unchanged / rehash); không ghi gì. */
   dryRun?: boolean;
+  // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — kiểm lúc lập kế hoạch (F3, F4, F5)
+  /**
+   * What the target host provides (`PlanHost`: capabilities, ports, libraries). Given ⇒ the plan refuses a module whose required capability / port / library
+   * is missing (or marks it degraded when its manifest declares `degradation`), and the declared read views (`reads`, `data.reads`) must exist on the
+   * target database before any migration. Not given ⇒ no new check (as before).
+   */
+  host?: PlanHost;
 }
 /**
  * `blocked`: module không cài vì module nó cần (requires.modules) vừa lỗi ở lượt này — `by` là các module đó. Mỗi module bị chặn vẫn có một dòng `errors` mở đầu bằng `<khoá>: `.
  * @bizcity-role CTR RNT
  */
-export interface InstallReport { /** UAR-AT-35: chỉ có khi `dryRun` — bước sẽ làm cho từng module. */ planned?: { key: string; step: InstallStep }[]; order: string[]; installed: string[]; /** UAR-AT-15: dòng đã gỡ được cài lại. */ reinstalled?: string[]; upgraded: { key: string; from: string; to: string }[]; unchanged: string[]; errors: string[]; blocked: { key: string; by: string[] }[] }
+export interface InstallReport { /** UAR-AT-35: chỉ có khi `dryRun` — bước sẽ làm cho từng module. */ planned?: { key: string; step: InstallStep }[]; /** CER-A2: module cài nhưng chạy thiếu phần đã khai `degradation` (chỉ khi có `host`). */ degraded?: DegradedModule[]; order: string[]; installed: string[]; /** UAR-AT-15: dòng đã gỡ được cài lại. */ reinstalled?: string[]; upgraded: { key: string; from: string; to: string }[]; unchanged: string[]; errors: string[]; blocked: { key: string; by: string[] }[] }
 
 // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 (R-PLAT-6) — luật chọn bước cài là hàm thuần có vector (test module-lifecycle-uar); trước đây rải if trong vòng lặp.
 /**
@@ -118,14 +129,23 @@ export function decideInstall(row: { version: string; build_hash: string | null;
 export async function installModules(mods: readonly LifecycleModule[], opts: InstallOptions): Promise<InstallReport> {
   const log = opts.log ?? (() => {});
   const policy = opts.policy ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
-  const { order, errors } = planModules(mods);
-  const rep: InstallReport = { order: order.map((m) => m.manifest.key), installed: [], reinstalled: [], upgraded: [], unchanged: [], errors: [...errors], blocked: [] };
+  const { order, errors, degraded } = planModules(mods, opts.host);
+  const rep: InstallReport = { order: order.map((m) => m.manifest.key), installed: [], reinstalled: [], upgraded: [], unchanged: [], errors: [...errors], blocked: [], ...(opts.host ? { degraded } : {}) };
+  // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — khung nhìn bizcity_read.* module khai phải có trên CSDL đích (F5) — trước đây ensureModuleDb bỏ qua im lặng khi thiếu, lỗi chỉ hiện ở câu SQL đầu tiên
+  const missingViews = opts.host ? await missingReadViews(order) : new Map<string, string[]>();
   // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 L-UAR-2 — tập module hỏng ở lượt này; trước đây `continue` chỉ bỏ module lỗi, module cần nó phía sau vẫn cài.
   const failed = new Set<string>();
   const fail = (key: string, msg: string): void => { failed.add(key); rep.errors.push(`${key}: ${msg}`); };
   const msgOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
   for (const m of order) {
     const key = m.manifest.key, ver = m.manifest.version;
+    const views = missingViews.get(key);
+    if (views?.length) {
+      const mode = m.manifest.degradation?.['data.read-views'];
+      if (!mode) { fail(key, `khung nhìn đọc khai mà CSDL đích không có: ${views.join(', ')} — host phải cấp (migration của host / adapter) (READ_VIEW_MISSING)`); continue; }
+      const d = rep.degraded!.find((x) => x.key === key) ?? (rep.degraded!.push({ key, reasons: [] }), rep.degraded![rep.degraded!.length - 1]!);
+      d.reasons.push({ need: 'data.read-views', mode, why: `khung nhìn đọc không có trên CSDL đích: ${views.join(', ')}` });
+    }
     const by = Object.keys(m.requires?.modules ?? {}).filter((k) => failed.has(k));
     if (by.length) { rep.blocked.push({ key, by }); fail(key, `bị chặn — module cần nó lỗi ở lượt cài này: ${by.join(', ')} (UAR_MODULE_BLOCKED)`); continue; }
     // [2026-12-07 09:35 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-05 L-181 — băm không phủ mã ngoài thư mục (symlink thoát) ⇒ không ghi băm đó vào sổ
@@ -172,6 +192,23 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
     } catch (e) { fail(key, `hook vòng đời lỗi — sổ chưa ghi, lần cài sau chạy lại hook: ${msgOf(e)}`); }
   }
   return rep;
+}
+
+// [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — khung nhìn đọc của module: `reads` (mã) ∪ `data.reads` (manifest), chỉ dạng bizcity_read.<tên>; trả module ⇒ các khung nhìn không có trên CSDL đích (chỉ đọc catalog)
+async function missingReadViews(mods: readonly LifecycleModule[]): Promise<Map<string, string[]>> {
+  const want = new Map<string, string[]>();
+  for (const m of mods) {
+    const all = [...new Set([...(m.reads ?? []), ...(m.manifest.data?.reads ?? [])])].filter((v) => /^bizcity_read\.[a-z_][a-z0-9_]*$/.test(v));
+    if (all.length) want.set(m.manifest.key, all);
+  }
+  const out = new Map<string, string[]>();
+  if (!want.size) return out;
+  const names = [...new Set([...want.values()].flat().map((v) => v.slice('bizcity_read.'.length)))];
+  const rows = await sql<{ n: string }>`SELECT c.relname AS n FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
+    WHERE s.nspname = 'bizcity_read' AND c.relkind IN ('v', 'm', 'r', 'p', 'f') AND c.relname = ANY(${names})`.execute(db);
+  const have = new Set(rows.rows.map((r) => `bizcity_read.${r.n}`));
+  for (const [k, vs] of want) { const miss = vs.filter((v) => !have.has(v)); if (miss.length) out.set(k, miss); }
+  return out;
 }
 
 // [2026-12-07 03:10 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 (ADR-0012 §6, chủ duyệt 2026-12-07) — GỠ MỀM: không DROP schema / bảng / vai / dữ liệu; không có purge ở lõi.
