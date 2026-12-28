@@ -2107,17 +2107,17 @@
       "at": "2026-12-28T20:17:20.930Z"
     },
     "packages/server/test/lean05-restart-restore.test.mjs": {
-      "sha": "206b42a9c2778946d2f29bb1e04bd80694b35e7c93ed97efc051d69c00c9e01c",
+      "sha": "17642d5c3e4b9d17ee5f45353f68e8f4cfa6815790bab79d51884c7e5a656031",
       "exit": 0,
-      "ms": 37326,
+      "ms": 50355,
       "tests": [
         {
           "name": "LEAN-05: restart, backup and restore keep the data and the access rules (server as the runtime role)",
           "status": "pass"
         }
       ],
-      "commit": "df1cf962b1ae667433be0d39735af0998d4632ff",
-      "at": "2026-12-28T20:27:57.902Z"
+      "commit": "ecc66e625bcbf263596fcde196b11e499168efe1",
+      "at": "2026-12-28T20:56:06.316Z"
     },
     "packages/platform/test/ob16-external-receipt.test.mjs": {
       "sha": "5feda82980db6adc0ccb55e1ff9b0c86fd9df2dded3153665b000cba2668b659",
