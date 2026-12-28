@@ -39,6 +39,10 @@ export type { NotifyInput } from '@bizcity/platform/core/notify';
 /** `subscribers: [...defineNotificationRule({ id, module, on, to, title, link, channels })]` — không viết mã gửi. */
 export { defineNotificationRule, registerNotificationChannel, NOTIFY_CHANNELS } from '@bizcity/platform/core/notify-rules';
 export type { NotificationRuleDef, NotifyChannel, ChannelSender, ChannelMessage } from '@bizcity/platform/core/notify-rules';
+// [2026-12-28 07:04 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13R2 — bộ gửi email (SMTP / outbox dev) + webhook ký HMAC có sẵn cho quy tắc thông báo
+export { NotifySendError } from '@bizcity/platform/core/notify-rules';
+export { registerBundledNotificationSenders, bundledSendersFromEnv, setNotifyWebhook, verifyNotifySignature, NOTIFY_WEBHOOK_SECRETS } from '@bizcity/platform/core/notify-senders';
+export type { BundledSendersOptions, SmtpConfig } from '@bizcity/platform/core/notify-senders';
 import type { HookDef } from '@bizcity/platform/core/hooks';
 export type { SubscriberDef, SubscriberContext, EventEnvelope } from '@bizcity/platform/core/events';
 
