@@ -7,6 +7,9 @@ import { allModules, migrations } from './modules.mjs';
 // [2026-12-10 09:17 PM Johnny Chu - Chu Hoàng Anh] L-182 — a UAR error (wrong configuration, module plan…) prints one line + the fix, no stack trace
 const uarExit = (e) => { if (e?.name !== 'UarError') throw e; console.error(e.message + (e.remedy ? `\n  ${e.remedy}` : '')); process.exit(1); };
 // [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — the static modules + the packed ones installed with `bizcity module install <file.tgz>`; a packed module whose code changed since install is not loaded (one line says why)
+// [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: the inspector (Bàn soi, core.inspect.*) is on by default. Development: INSPECTOR=dev
+//   (the core's default there). Production: INSPECTOR=sampled — the core refuses INSPECTOR=dev in production and this never weakens that; set INSPECTOR=off to turn it off.
+if (process.env.NODE_ENV === 'production') process.env.INSPECTOR ??= 'sampled';
 const { modules, skipped } = await allModules();
 for (const x of skipped) console.error(`module ${x.key}: NOT LOADED — ${x.reason}`);
 const server = await createServer({
@@ -16,6 +19,9 @@ const server = await createServer({
   service: 'tarball-app',
   openapi: true, // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — GET /api/v1/openapi.json: the actions a caller may call (core newer than 0.9.17; older cores ignore it)
   auth: true, // [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — sign-in routes of the core: /api/v1/auth/login, refresh, logout, me, change-password (core newer than 0.9.17)
+  // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: /console/ + its inspector bar for the highest role only (devtools:read: the owner role);
+  //   everyone else gets the same 404 as "console off". Sign in at /signin/ (core newer than 0.9.17)
+  console: true,
 }).catch(uarExit);
 // [2026-12-28 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — HOST: 127.0.0.1 by default; the container image sets 0.0.0.0 (compose publishes the port on 127.0.0.1 of the host)
 await server.start({ port: Number(process.env.PORT ?? 4100), host: process.env.HOST ?? '127.0.0.1' }).catch(uarExit);

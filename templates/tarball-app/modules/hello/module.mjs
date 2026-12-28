@@ -20,5 +20,7 @@ const note = sdk.defineEntity ? sdk.defineEntity({
   permissions: { read: 'documents:read', write: 'documents:write' }, path: '/api/v1/hello/notes',
   fields: { title: sdk.field.text('Title', { max: 200, search: true }), body: sdk.field.text('Body', { max: 4000, default: '', list: false }) },
 }) : null;
+// [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — a screen for the collection: the console (and any web-shell app) draws list · form · detail from it; skipped on a core without defineScreen
+const screen = note && sdk.defineScreen ? sdk.defineScreen({ entity: 'hello.note', views: ['list', 'form', 'detail'], actions: ['create', 'update', 'archive'] }) : null;
 // `dir` = the folder whose code hash is recorded at install and checked at start
-export default { ...defineModule({ manifest, actions: [ping, ...Object.values(note?.actions ?? {})], entities: note ? [note] : [] }), dir: fileURLToPath(new URL('.', import.meta.url)) };
+export default { ...defineModule({ manifest, actions: [ping, ...Object.values(note?.actions ?? {})], entities: note ? [note] : [], ...(screen ? { screens: [screen] } : {}) }), dir: fileURLToPath(new URL('.', import.meta.url)) };
