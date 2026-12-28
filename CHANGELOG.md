@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE -->
+- **Lean gates now carry a status from their own check files.** `tools/backend-maturity.mjs` used to print every LEAN gate as NOT_RUN. A gate may now list `checks`; it is PASS only when every listed file passes on current evidence, FAIL when one fails, and NOT_RUN when one is skipped, stale or never run. Gates stay out of the score (the rubric gives them no weight). LEAN-03 maps to `lean03-scoped-external-client` and LEAN-05 to `lean05-restart-restore`; both PASS on real PostgreSQL. Score unchanged: 36 / 100, M1.
+
 <!-- [2026-12-29 03:11 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05 -->
 - **Restart, backup and restore keep the data and the access rules (gate LEAN-05).** `packages/server/test/lean05-restart-restore.test.mjs` runs the operator steps on real PostgreSQL, each in its own process, with the server as the runtime role (`DB_SET_ROLE=oc_app`): first start → restart → `exportInstance` → `restoreInstance` into an empty database → `migrate({ runtimeRole })` → start. At every start the owner signs in, reads and writes, a reader with no permission gets 403 on read and write, a wrong password gets 401, the other tenant's row never shows, and the runtime role sees no row with no tenant bound. Between restore and the grant the server refuses to serve and leaks no row (restore drops ACLs; `migrate` grants the runtime role again). Measured on the dev machine: 22–35 s for the whole drill over 8 green runs.
 

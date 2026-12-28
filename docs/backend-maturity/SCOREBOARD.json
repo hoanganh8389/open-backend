@@ -651,6 +651,72 @@
       ]
     }
   ],
+  "gates": [
+    {
+      "id": "LEAN-01",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-02",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-03",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/platform/test/lean03-scoped-external-client.test.mjs"
+      ]
+    },
+    {
+      "id": "LEAN-04",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-05",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/server/test/lean05-restart-restore.test.mjs"
+      ]
+    },
+    {
+      "id": "LEAN-06",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-07",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-08",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-09",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    },
+    {
+      "id": "LEAN-10",
+      "status": "NOT_RUN",
+      "why": "no check listed",
+      "checks": []
+    }
+  ],
   "m2a": {
     "readiness": 0,
     "pass": 0,

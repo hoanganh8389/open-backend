@@ -628,7 +628,10 @@
       "id": "LEAN-03",
       "stage": "M2",
       "lane": "OB-L2",
-      "what": "authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client"
+      "what": "authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client",
+      "checks": [
+        "packages/platform/test/lean03-scoped-external-client.test.mjs"
+      ]
     },
     {
       "id": "LEAN-04",
@@ -640,7 +643,10 @@
       "id": "LEAN-05",
       "stage": "M2",
       "lane": "OB-L4",
-      "what": "restart, backup and restore keep state and access rules"
+      "what": "restart, backup and restore keep state and access rules",
+      "checks": [
+        "packages/server/test/lean05-restart-restore.test.mjs"
+      ]
     },
     {
       "id": "LEAN-06",

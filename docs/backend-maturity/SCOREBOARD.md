@@ -47,14 +47,16 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 |---|---|---|---|---|
 | LEAN-01 | M2 | OB-L2 | fresh install and run from a pinned artifact without a core checkout | NOT_RUN |
 | LEAN-02 | M2 | OB-L1 | default instance needs only the agreed runtime and PostgreSQL | NOT_RUN |
-| LEAN-03 | M2 | OB-L2 | authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client | NOT_RUN |
+| LEAN-03 | M2 | OB-L2 | authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client | PASS |
 | LEAN-04 | M2 | OB-L1 | collection change produces a reviewed migration; deploy never runs unsafe DDL silently | NOT_RUN |
-| LEAN-05 | M2 | OB-L4 | restart, backup and restore keep state and access rules | NOT_RUN |
+| LEAN-05 | M2 | OB-L4 | restart, backup and restore keep state and access rules | PASS |
 | LEAN-06 | M2 | OB-L4 | time to first backend and to first authenticated CRUD measured, preconditions stated | NOT_RUN |
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | NOT_RUN |
 | LEAN-08 | M5 | OB-L4 | an independent agent uses a canonical Silk with evidence | NOT_RUN |
 | LEAN-09 | M2 | OB-L4 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | NOT_RUN |
 | LEAN-10 | M4 | OB-L4 | required service count, resource footprint and workload measured and published | NOT_RUN |
+
+A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.
 
 M1 is open for: none.
 
