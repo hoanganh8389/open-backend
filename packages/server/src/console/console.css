@@ -26,6 +26,8 @@ body { background: var(--background); color: var(--foreground); font-family: var
 .oc-tb .oc-cc { text-align: center; width: 76px; }
 .oc-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; }
 .oc-yes { color: var(--success); font-weight: 700; } .oc-no { color: var(--destructive); font-weight: 700; }
+/* [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o5 role columns scroll sideways on a narrow screen */
+.oc-scroll { overflow-x: auto; }
 .oc-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 16px; align-items: start; }
 .oc-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
 .oc-field textarea { font: inherit; font-weight: 400; border: 1px solid var(--input); border-radius: 8px; padding: 8px 10px; }

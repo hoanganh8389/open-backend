@@ -62,6 +62,28 @@ test('model: locked buttons say why and how; rows of o2 / o4 / o5 / o6', () => {
   for (const k of Object.keys(M.MSG.en)) assert.ok(k in M.MSG.vi, `vi has ${k}`);
 });
 
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell (exact · estimate · capped · none) and o5 role columns (granted · denied by rule · not held · no permission)
+test('model: o2 row count from list meta; o5 one column per active role', () => {
+  assert.deepEqual(M.countCell('en', { total: 12, totalExact: true }), { text: '12', title: '12', kind: 'exact' });
+  assert.equal(M.countCell('en', { total: 1500, totalExact: false }).text, '~1,500');
+  assert.equal(M.countCell('en', { total: 100000, totalExact: false, totalCapped: true }).text, '≥ 100,000', 'capped wins over estimate: "at least"');
+  assert.equal(M.countCell('vi', { total: 1500, totalExact: false }).title, 'khoảng 1.500 (ước lượng của CSDL)');
+  assert.deepEqual([M.countCell('en', null).text, M.countCell('en', { nextCursor: null }).kind], ['—', 'none']);
+  const entity = { actions: { list: 'x.list', create: 'x.create', remove: 'x.remove' }, permissions: { read: 'x:read', write: 'x:write' } };
+  const roles = [
+    { key: 'owner', label: 'Owner', admin: true, isActive: true, permissions: [{ key: 'x:read' }, { key: 'x:write' }], denied: [] },
+    { key: 'clerk', label: 'Clerk', admin: false, isActive: true, permissions: [{ key: 'x:read' }], denied: [{ key: 'x:write', deniedBy: 'rule-7' }] },
+    { key: 'guest', label: 'Guest', admin: false, isActive: true, permissions: [], denied: [] },
+    { key: 'old', label: 'Old', admin: false, isActive: false, permissions: [{ key: 'x:write' }], denied: [] },
+  ];
+  const rc = M.roleColumns(entity, roles);
+  assert.deepEqual(rc.cols.map((c) => c.key), ['owner', 'clerk', 'guest'], 'archived roles are not a column');
+  assert.deepEqual(rc.rows.map((r) => [r.verb, r.needs, r.by.owner.cell, r.by.clerk.cell, r.by.guest.cell]),
+    [['list', 'x:read', 'yes', 'yes', 'no'], ['create', 'x:write', 'yes', 'denied', 'no'], ['remove', 'x:write', 'yes', 'denied', 'no']]);
+  assert.equal(rc.rows[1].by.clerk.deniedBy, 'rule-7');
+  assert.equal(M.roleColumns({ actions: { list: 'y.list' } }, roles).rows[0].by.owner.cell, 'na', 'no permission declared ⇒ not applicable');
+});
+
 // ---- real Fastify + Postgres -----------------------------------------------------------------------------------------------------
 const url = await csdlMoi('oc_t_console');
 const F = skip ? null : await import('./fixtures/console-fixture.mjs');
@@ -281,4 +303,39 @@ test('production: INSPECTOR=sampled (the template default) boots with the inspec
   const dev = await run({ INSPECTOR: 'dev' });
   assert.equal(dev.booted, false, JSON.stringify(dev));
   assert.match(dev.error, /INSPECTOR=dev/);
+});
+
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — what o2 / o5 read on a real server: count=estimate on the list route (OB-L2 G2); core.roles.effective
+//   mounted with the console, admin only (users:write); the role WRITE actions are not mounted by the console
+test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective for the owner only; no role write route', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer();
+  handles.push(s);
+  const owner = await login(s.app, who.owner);
+  const get = async (h, u) => s.app.inject({ method: 'GET', url: u, headers: h });
+  for (let i = 0; i < 2; i++) {
+    const c = await s.app.inject({ method: 'POST', url: '/api/v1/obc/notes', headers: { ...owner, 'idempotency-key': `ob08-count-${i}` }, payload: { title: `Count ${i}` } });
+    assert.equal(c.statusCode, 200, c.body);
+  }
+  const page = (await get(owner, '/api/v1/obc/notes?count=estimate&limit=1')).json();
+  assert.equal(page.data.length, 1, 'limit=1: the count read moves one row at most');
+  assert.ok(typeof page.meta.total === 'number' && page.meta.total >= 2, JSON.stringify(page.meta));
+  assert.equal(typeof page.meta.totalExact, 'boolean', 'totalExact tells exact from estimate');
+  assert.equal(M.countCell('en', page.meta).kind, page.meta.totalExact ? 'exact' : 'estimate');
+  const eff = await get(owner, '/api/v1/roles/effective');
+  assert.equal(eff.statusCode, 200, eff.body);
+  const roles = eff.json().data.roles;
+  const ownerRole = roles.find((r) => r.key === 'owner');
+  assert.ok(ownerRole?.admin, 'the owner role is listed as admin');
+  const ent = (await get(owner, '/api/v1/meta/entities')).json().data.entities.find((e) => e.key === 'obc.note');
+  const rc = M.roleColumns(ent, roles);
+  assert.ok(rc.rows.every((r) => r.by.owner.cell === 'yes'), 'the owner may do every action of obc.note');
+  for (const u of ['/api/v1/roles', '/api/v1/roles/matrix']) assert.equal((await get(owner, u)).statusCode, 200, `${u}: read role action mounted`);
+  const reader = await login(s.app, who.reader);
+  assert.equal((await get(reader, '/api/v1/roles/effective')).statusCode, 403, 'users:write: a non-admin is refused by the server');
+  const ops = Object.values((await get(owner, '/api/v1/openapi.json')).json().paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id).filter(Boolean);
+  assert.ok(ops.includes('core.roles.effective'));
+  for (const id of ['core.roles.create', 'core.roles.update', 'core.roles.archive', 'core.roles.restore', 'core.roles.assign', 'core.roles.revoke']) assert.ok(!ops.includes(id), `${id}: no role write from the console path`);
+  const create = await s.app.inject({ method: 'POST', url: '/api/v1/roles', headers: { ...owner, 'idempotency-key': 'ob08-role-1' }, payload: { code: 'x', label: 'X' } });
+  assert.equal(create.statusCode, 404, 'POST /api/v1/roles is not mounted');
 });
