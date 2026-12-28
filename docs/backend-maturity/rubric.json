@@ -601,13 +601,14 @@
           "stage": "M3",
           "what": "independent agent reuses a canonical Silk with receipts",
           "status": "partial",
-          "ref": "fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). Not yet: reuse by an agent independent of the core owner, and no check in this repo verifies the external receipt"
+          "ref": "fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner"
         }
       ],
       "checks": [
         "packages/cli/test/uiu10-silk-maturity.test.mjs",
         "packages/cli/test/silk-intake.test.mjs",
-        "packages/platform/test/ob16-silk-ref.test.mjs"
+        "packages/platform/test/ob16-silk-ref.test.mjs",
+        "packages/platform/test/ob16-external-receipt.test.mjs"
       ]
     }
   ],

@@ -1,0 +1,13 @@
+{
+  "schema": "bizcity_external_receipt_pin@1",
+  "note": "[2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB16-R2: bản ghim byte-y-hệt biên nhận dùng lại Silk của open-kiot; tools/silk-ref.mjs pinned kiểm sha256 rồi kiểm tham chiếu Silk ở coreRef. Đổi một byte ⇒ từ chối.",
+  "repo": "hoanganh8389/open-kiot",
+  "commit": "4960488ccbedeefeabf9a6fff4e23bf24274a112",
+  "pr": 303,
+  "path": "docs/receipts/SILK-I18N-R01.json",
+  "file": "SILK-I18N-R01.json",
+  "sha256": "538d3b28aee4749c15a0ae246ba538b962e36e40a6e73b5a40f9d1ef73d34ed4",
+  "coreRef": "v0.9.17",
+  "pinnedAt": "2026-12-29",
+  "independentAgent": false
+}

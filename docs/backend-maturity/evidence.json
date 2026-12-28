@@ -2114,6 +2114,27 @@
       ],
       "commit": "df1cf962b1ae667433be0d39735af0998d4632ff",
       "at": "2026-12-28T20:27:57.902Z"
+    },
+    "packages/platform/test/ob16-external-receipt.test.mjs": {
+      "sha": "5feda82980db6adc0ccb55e1ff9b0c86fd9df2dded3153665b000cba2668b659",
+      "exit": 0,
+      "ms": 1761,
+      "tests": [
+        {
+          "name": "OB16 bản ghim thật: sha256 khớp SOURCE.json, tham chiếu Silk ĐẠT; nguồn ghi đủ repo + commit + PR",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 đỏ trước: lệch một byte ⇒ PIN_HASH_MISMATCH (thoát 1); sửa sha256 ghim ⇒ lệch; thiếu tệp ⇒ PIN_FILE_MISSING",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 bản ghim băm đúng nhưng tham chiếu Silk sai digest (đã sửa cả sha256 ghim) ⇒ vẫn TỪ CHỐI ở bước Silk",
+          "status": "pass"
+        }
+      ],
+      "commit": "4c7ded810f2b48efa489b381b608e1ac1cf4090e",
+      "at": "2026-12-28T20:41:52.473Z"
     }
   }
 }
