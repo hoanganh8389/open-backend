@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 05:30 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF03 -->
+- **Lean collection journey (LF-03).** New sample `examples/lean-notes`: one `defineEntity` (`lean.note`) plus its table with tenant RLS, and a `lean_reader` role (signed-in read, no write). `packages/platform/test/lf03-lean-collection-journey.test.mjs` runs the whole journey over HTTP on real PostgreSQL as the runtime role: sign in, create with `Idempotency-Key` (replay does not duplicate), read, update, archive; guest 401, reader write 403, other tenant empty / 404, signed-out token 401; OpenAPI shows each caller only what it may call. Sample and tests only; per-record owner-only rules still wait on OB03-R2.
+
 <!-- [2026-12-28 05:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
 - **Realtime notifications over SSE (OB10-R2, first slice).** New `@bizcity/platform/core/events-stream`: `mountNotificationStreamRoutes(app, { pollMs?, heartbeatMs?, maxMs? })` adds `GET /api/v1/notifications/stream` (`text/event-stream`), the signed-in user's in-app notifications. Scope is checked at subscribe (users only, API keys get 403, at most `STREAM_MAX_PER_USER` = 5 streams per user, else 429) and on every delivery (user still active, else `event: end` `inactive`; audience permissions recomputed; same tenant). Each message carries `id:` = notification id; reconnect with `Last-Event-ID` (or `?after=`) resumes without gaps or repeats; the stream ends with `reconnect` after `maxMs` (default 15 min) so the ticket is checked again. Delivery polls the database, so it works across several API processes. Apps opt in, like presence. Raw domain events are not streamed yet.
 
