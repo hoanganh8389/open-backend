@@ -104,6 +104,12 @@ defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, 
   - Thêm: nơi lấy từ giá trị đã kiểm. Sửa đổi nơi: kiểm cả nơi cũ lẫn nơi mới (không chuyển dòng sang nơi mình không có quyền).
   - Nhập ngay: từng dòng như một lần thêm (một dòng bị từ chối ⇒ không ghi dòng nào). Nhập nền: không khai `place` thì kiểm một lần lúc bắt đầu; khai `place` thì từ chối (nơi khác nhau theo dòng, việc nền chưa kiểm được) — dùng nhập ngay.
   - Collection khai `permissions` cũ: không đổi (không kiểm theo dòng).
+- **Lọc danh sách (OB03-R2c)** <!-- [2026-12-29 03:48 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c -->: danh sách, xuất ngay và tìm (`core.search.query`) của collection khai `access` chỉ trả dòng người gọi xem được, lọc **trước** đếm, sắp, phân trang (`ListDef.rowWhere`, `collectionWhere` ở `core/workspace/bind.ts`).
+  - Nơi: như `workspaceWhere` (từng ghế của người gọi, hoặc ghế đã chọn; Cấm ở một nơi loại nơi đó). Không khai `place`: ghế toàn đơn vị thấy hết, ghế theo chi nhánh không thấy dòng nào (dòng không nơi).
+  - Người lập: `creatorLimit` ở `core/authz` hỏi bộ tính với một dòng của mình và một dòng của người khác (không chép luật): `creator: self` ⇒ chỉ dòng `created_by` = mình; tách nhiệm `not_creator` ⇒ chỉ dòng người khác lập.
+  - Khoá API, phiên không có danh sách vai trò, ghế toàn đơn vị không điều kiện: không lọc (như trước). Danh sách khớp `get` cho từng người × từng dòng (test `ob03-r2c-list`).
+  - Xuất nền khi người gọi có lọc theo dòng ⇒ `FORBIDDEN`, dùng xuất ngay (≤ 10 000 dòng): việc nền chạy không có người gọi.
+  - Chưa lọc: `view_window_days` (danh sách vẫn hiện dòng quá hạn xem; `get` từ chối).
 - `permissions: { read, write }` cũ giữ nguyên nghĩa: list = view = read; create = update = delete = write. Không khai cùng `access`.
 
 ## 4. Sáu lớp thực thể
