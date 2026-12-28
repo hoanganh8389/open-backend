@@ -48,6 +48,12 @@ test('gỡ module: số đơn vị còn bật KHÔNG gồm đơn vị đã tắt
     total = (await c.query('SELECT count(*)::int AS n FROM tenants')).rows[0].n;
     assert.deepEqual((await c.query("SELECT tenant_id::text AS t, enabled FROM tenant_modules WHERE module_key = 'obb1u'")).rows, [{ t: String(b), enabled: false }], 'setModuleEnabled ghi đúng đơn vị');
   } finally { await c.end(); }
+  // [2026-12-28 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chiều ngược: disabledModules đọc ngoài đơn vị phải THẤY module đã tắt (đọc rỗng ⇒ "bật" ⇒ module tắt vẫn chạy)
+  const { disabledModules, forgetTenantModules } = await import('../dist/core/module-registry.js');
+  forgetTenantModules(b);
+  assert.equal((await disabledModules(b)).has('obb1u'), true, 'ngoài ngữ cảnh, pool gốc');
+  forgetTenantModules(b);
+  assert.equal(await db.transaction().execute(async (trx) => (await disabledModules(b, trx)).has('obb1u')), true, 'ngoài ngữ cảnh, giao dịch không đơn vị');
   const r = await L.uninstallModules([mod], ['obb1u'], { by: 'test' });
   assert.deepEqual(r.uninstalled, ['obb1u'], JSON.stringify(r));
   assert.equal(r.enabledTenants.obb1u, total - 1, `${total} đơn vị, một đã tắt (đơn vị ${a} còn bật)`);
