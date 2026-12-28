@@ -51,6 +51,10 @@ test('sổ giả: bắt mã trùng, trạng thái lạ, Loại sai, P vượt b�
     assert.match(r.stdout, re);
   assert.match(r.stdout, /KHÔNG ĐẠT/);
   assert.equal(run(HEAD + row('L-06', 'GD · P1', 'nhớ', '**đã sửa**'), ['L-06']).status, 0, 'đã có trong sổ nợ ⇒ không chặn');
+  // [2026-12-29 03:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — không --check mà in KHÔNG ĐẠT ⇒ vẫn thoát 1 (mã cũ thoát 0)
+  { const dir = mkdtempSync(path.join(tmpdir(), 'kiem-ldg-')); writeFileSync(path.join(dir, 'a.md'), HEAD + row('L-03', 'HD · P3', '`a.test.mjs`', '**đã sửa**')); writeFileSync(path.join(dir, 'no.json'), '{"fixedNoTest":[]}');
+    const r0 = spawnSync(process.execPath, [TOOL, '--tep', path.join(dir, 'a.md'), '--no', path.join(dir, 'no.json')], { encoding: 'utf8' });
+    assert.match(r0.stdout, /KHÔNG ĐẠT/); assert.equal(r0.status, 1, 'in KHÔNG ĐẠT thì thoát khác 0 cả khi không --check'); }
   assert.equal(run(HEAD.replace('| Loại ', '').replace('|---', '') + '| L-07 | a | b | c | d | luật |\n').status, 1, 'thiếu cột Loại ⇒ chặn');
 });
 

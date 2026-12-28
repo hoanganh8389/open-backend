@@ -746,5 +746,7 @@ if (isMain) {
   }
   const bad = errors.length + fresh.length;
   console.log(`kiem-loi-da-gap: ${rows.length} dòng · lỗi khuôn ${errors.length} · đã sửa chưa test ${fixedNoTest.length} (sổ nợ ${debt.length}, mới ${fresh.length}) — ${bad ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
+  // [2026-12-29 03:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì luôn thoát khác 0, kể cả khi thiếu --check (trước đây thoát 0 ⇒ cổng dựa mã thoát bỏ lọt, ca #1128 / L-265)
+  if (bad && !flag('--ghi')) process.exitCode = 1;
   if (flag('--check') && bad) process.exit(1);
 }

@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:15 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — máy kiểm thoát khác 0 khi KHÔNG ĐẠT -->
+- **Check tools exit non-zero whenever they print KHÔNG ĐẠT, even without `--check`.** This covers `kiem-loi-da-gap`, `kiem-tien`, `kiem-bao-mat`, `kiem-dem`, `kiem-css`, `kiem-man` and `kiem-lean`; `--ghi` runs that write the debt ledger still exit 0. Previously any gate that relied on the exit code missed failures, and new findings reached main that way.
+
 <!-- [2026-12-29 03:19 AM Johnny Chu - Chu Hoàng Anh] OB-L0-05 -->
 - **Lean board rescored: 29.6 → 36 / 100, stage M1, checks 72/72 PASS.** Present now: OB01-R2, OB05-R2, OB07-R1, OB08-R2, OB09-R2, OB10-R2, OB14-R2. Partial: OB03-R2 (slice a), OB15-R2 (rate limit + compose), OB16-R2 (fail-closed Silk reference check + open-kiot reuse receipt). OB-B1 is resolved; LF-04 is in progress. Every criterion points at the check file that proves it; `packages/cli/test/ob09-r2-receipt.test.mjs` (new) checks that the published OB09-R2 quick start timings are a complete, consistent measurement of the current README block.
 
