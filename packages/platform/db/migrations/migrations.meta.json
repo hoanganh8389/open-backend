@@ -255,6 +255,13 @@
       "reversible": true,
       "sha256": "8b753169023b405ceeaf261a9406758f2bf8db88205951562250975e77dfaa31",
       "down": "down/0038_platform_pham_vi_he_thong.sql"
+    },
+    {
+      "file": "0039_platform_dong_khi_thieu_don_vi.sql",
+      "since": "0.9.18",
+      "reversible": true,
+      "sha256": "18304991a4dc369319ad583e68cf022f8b766e8c50222e0f366941158de943d8",
+      "down": "down/0039_platform_dong_khi_thieu_don_vi.sql"
     }
   ]
 }

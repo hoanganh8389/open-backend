@@ -139,6 +139,13 @@ export const CHECKS = [
         : { status: 'pass', message: 'core + app schema up to date' };
     } catch (e) { return { status: 'fail', message: `${e.code ? `${e.code}: ` : ''}${e.message}`, remedy: 'an applied migration file was changed — restore it; never edit applied migrations' }; }
   } },
+  // [2026-12-28 10:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — RLS đóng khi thiếu đơn vị (0039): kiểm HÀNH VI (đơn vị + phạm vi rỗng cục bộ, ROLLBACK), cùng câu với readiness của máy chủ
+  { id: 'rls', title: 'Row-level security denies when the tenant is missing', run: async (ctx) => {
+    if (!ctx.client || !ctx.schemaOk) return { status: 'skip', message: 'needs the database and an up-to-date schema' };
+    const { checkRlsFailClosed } = await import('@bizcity/platform/core/security/rls-guard');
+    const g = await checkRlsFailClosed(ctx.client);
+    return g.ok ? { status: 'pass', message: g.detail } : { status: 'fail', message: g.detail, remedy: g.hint };
+  } },
   { id: 'modules', title: 'Modules installed with matching code', run: async (ctx) => {
     if (!ctx.schemaOk) return { status: 'skip', message: 'needs an up-to-date schema' };
     const policy = ctx.env.NODE_ENV === 'production' ? 'production' : 'dev';
