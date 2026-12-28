@@ -21,8 +21,26 @@ node tools/backend-maturity.mjs --check                                        #
 - **C1** mapped (sources, lane, Lean requirements). **C2** every declared check passes on current evidence and every M2/M3 Lean requirement has code. A pillar whose tests pass but whose Lean feature is missing stays C1. **C3–C5** need evidence from an app outside the core, an operated release, or reuse receipts; the tool cannot grant them yet.
 - Skipped, not run or stale evidence (test file changed after the run) never counts as PASS. The evidence rule is `checkResult` of `tools/trust-scoreboard.mjs`, not a second copy.
 - Score = sum of weight × level / 5. The functional estimate column is an analyst estimate from reading code; it is shown apart and never enters the score.
-- Stage M1 closes only when every pillar is mapped and has an owner. Owner assigned a lane per pillar on 2026-12-28 (OB01–OB07 and OB10–OB14 T, OB08–OB09 I, OB15–OB16 R; OB10–OB14 moved to T the same day <!-- [2026-12-28 10:01 AM Johnny Chu - Chu Hoàng Anh] CER-W0 -->) <!-- [2026-12-28 09:25 AM Johnny Chu - Chu Hoàng Anh] CER-W0 -->.
+- Stage M1 closes only when every pillar is mapped and has an owner. Lanes per pillar: see §Lanes (four parallel lanes, owner 2026-12-28; replaces the T / I / R split of the same day <!-- [2026-12-28 10:01 AM Johnny Chu - Chu Hoàng Anh] CER-W0 -->) <!-- [2026-12-28 09:25 AM Johnny Chu - Chu Hoàng Anh] CER-W0 -->.
 - Deferred items (managed cloud, HA, marketplace…) are outside the Lean roadmap, not counted as pass or N/A.
 - M2A gates pass only on journey evidence (pinned artifact, real PostgreSQL, external consumer); until then they are NOT_RUN and readiness is 0. <!-- [2026-12-28 09:03 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 -->
-- LF routing lanes are proposals; the owner assigns DRIs and work is claimed in `docs/phases/CLAIMS.md` before code.
+- LF lanes follow §Lanes; work is claimed in `docs/phases/CLAIMS.md` before code.
 - Evidence is local while open-silk CI is down (blocker OB-B2).
+
+## Lanes — bốn lane song song
+
+<!-- [2026-12-28 10:46 AM Johnny Chu - Chu Hoàng Anh] OB-LANES — chủ 2026-12-28: "phân bổ lại các lane cho đều để triển khai song song 4 lane cùng lúc"; thay phân công T / I / R theo trụ cùng ngày -->
+
+Mỗi lane = một phiên, một worktree `D:/projects/oc-<lane>`, một nhóm tệp. Phiên nhận lane bằng một dòng CLAIMS trước khi code. Cả bốn lane theo luật lane T (worktree riêng, không bump phiên bản); **lane R vẫn là người phát hành duy nhất** và giữ OB-L0. Sửa tệp của lane khác ⇒ ghi yêu cầu ở LANES §6, không tự sửa.
+
+| Lane | Chủ đề | Trụ (trọng số) | Tổng | Gói việc | Tệp chính (chính xác hoá khi claim) |
+|---|---|---|---|---|---|
+| OB-L1 | Dữ liệu & bảo mật | OB03 Authz / RLS 10 · OB04 Data API 8 · OB05 Migrations 7 | 25 | OB-B1 (P0, đã nhận), LF-09 | `packages/platform/db/migrations/**` (migration mới), `core/{policies,authz/**,security/**,list*,schema-inspector,field-mask}.ts` |
+| OB-L2 | Danh tính & bề mặt API | OB02 Auth 9 · OB06 REST / OpenAPI 8 · OB07 Client SDK 6 · OB13 Notifications 3 | 26 | LF-03, LF-05 | `core/{auth*,step-up,api-key-actions,http,client-errors,notify*,mailer}.ts`, gói SDK client mới, tài liệu quick start |
+| OB-L3 | Dịch vụ chạy & agent | OB10 Realtime 5 · OB11 Files 5 · OB12 Jobs 5 · OB14 MCP 4 · OB16 Silk 4 | 23 | LF-07, LF-10, LF-12 | `core/{events*,jobs*,file-links,presence,mcp}.ts`, `docs/silk/**` |
+| OB-L4 | Cài đặt & vận hành | OB01 Project / instance 8 · OB08 Admin console 6 · OB09 CLI / install 6 · OB15 Ops / trust 6 | 26 | LF-01, LF-02, LF-04, LF-11 | `packages/cli/src/{doctor,template,backup}.mjs`, `templates/**`, `packages/server/src/**`, `core/{instance,first-owner,setup-receipt}.ts`, màn quản trị web-shell (báo lane I) |
+| OB-L0 | Điều phối (lane R) | — | — | LF-00, LF-06, LF-08 | bảng này, cổng M2A, phát hành |
+
+Tệp dùng chung (`packages/cli/src/cli.mjs`, `packages/platform/src/index.ts`, `CHANGELOG.md`): mỗi lane chỉ thêm dòng của mình, rebase trước khi merge. CER-L1 / L2 (module-sdk, `release-*`, `module-*` của CLI) là chương trình riêng, không thuộc bốn lane này.
+
+Thứ tự P0 để không chờ nhau: L1 OB-B1 · L2 LF-03 · L4 LF-01 → LF-02 · L3 kiểm kê LF-10 (audit, chưa tích hợp). LF-04 (L4) chờ LF-03 (L2); LF-05 (L2) chờ LF-01 / LF-02 (L4).

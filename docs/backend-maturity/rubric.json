@@ -20,8 +20,8 @@
       "id": "OB01",
       "name": "Project / instance",
       "weight": 8,
-      "lane": "OB-L1",
-      "owner": "lane T",
+      "lane": "OB-L4",
+      "owner": "OB-L4",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/db/site-provisioner.ts",
@@ -55,8 +55,8 @@
       "id": "OB02",
       "name": "Auth / session / credentials",
       "weight": 9,
-      "lane": "OB-L1",
-      "owner": "lane T",
+      "lane": "OB-L2",
+      "owner": "OB-L2",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/core/auth-actions.ts",
@@ -108,7 +108,7 @@
       "name": "Authorization / RLS / policy",
       "weight": 10,
       "lane": "OB-L1",
-      "owner": "lane T",
+      "owner": "OB-L1",
       "estimatePct": 55,
       "sources": [
         "packages/platform/src/core/authz/engine.ts",
@@ -152,7 +152,7 @@
       "name": "Data API over app-owned tables",
       "weight": 8,
       "lane": "OB-L1",
-      "owner": "lane T",
+      "owner": "OB-L1",
       "estimatePct": 45,
       "sources": [
         "packages/platform/src/db/client.ts",
@@ -187,7 +187,7 @@
       "name": "Schema / migrations",
       "weight": 7,
       "lane": "OB-L1",
-      "owner": "lane T",
+      "owner": "OB-L1",
       "estimatePct": 40,
       "sources": [
         "packages/platform/src/db/migrate.ts",
@@ -222,8 +222,8 @@
       "id": "OB06",
       "name": "REST / OpenAPI",
       "weight": 8,
-      "lane": "OB-L1",
-      "owner": "lane T",
+      "lane": "OB-L2",
+      "owner": "OB-L2",
       "estimatePct": 60,
       "sources": [
         "packages/platform/src/core/actions.ts",
@@ -257,7 +257,7 @@
       "name": "Client SDK (JS/TS)",
       "weight": 6,
       "lane": "OB-L2",
-      "owner": "lane T",
+      "owner": "OB-L2",
       "estimatePct": 15,
       "sources": [
         "packages/web-shell/src/action-client.ts"
@@ -279,8 +279,8 @@
       "id": "OB08",
       "name": "Admin console",
       "weight": 6,
-      "lane": "OB-L2",
-      "owner": "lane I",
+      "lane": "OB-L4",
+      "owner": "OB-L4",
       "estimatePct": 25,
       "sources": [
         "packages/web-shell/src/auth-screen.tsx",
@@ -322,8 +322,8 @@
       "id": "OB09",
       "name": "CLI / install / quickstart",
       "weight": 6,
-      "lane": "OB-L2",
-      "owner": "lane I",
+      "lane": "OB-L4",
+      "owner": "OB-L4",
       "estimatePct": 35,
       "sources": [
         "packages/cli/src/cli.mjs",
@@ -358,7 +358,7 @@
       "name": "Realtime (SSE)",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": "lane T",
+      "owner": "OB-L3",
       "estimatePct": 10,
       "sources": [
         "packages/platform/src/core/events.ts",
@@ -392,7 +392,7 @@
       "name": "Files",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": "lane T",
+      "owner": "OB-L3",
       "estimatePct": 35,
       "sources": [
         "packages/platform/src/core/documents.ts",
@@ -424,7 +424,7 @@
       "name": "Jobs / schedules",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": "lane T",
+      "owner": "OB-L3",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/core/jobs.ts",
@@ -455,8 +455,8 @@
       "id": "OB13",
       "name": "Notifications",
       "weight": 3,
-      "lane": "OB-L3",
-      "owner": "lane T",
+      "lane": "OB-L2",
+      "owner": "OB-L2",
       "estimatePct": 40,
       "sources": [
         "packages/platform/src/core/notify.ts",
@@ -487,8 +487,8 @@
       "id": "OB14",
       "name": "MCP / agent tools",
       "weight": 4,
-      "lane": "OB-L2",
-      "owner": "lane T",
+      "lane": "OB-L3",
+      "owner": "OB-L3",
       "estimatePct": 55,
       "sources": [
         "packages/platform/src/core/mcp.ts"
@@ -518,7 +518,7 @@
       "name": "Operations / trust",
       "weight": 6,
       "lane": "OB-L4",
-      "owner": "lane R",
+      "owner": "OB-L4",
       "estimatePct": 45,
       "sources": [
         "packages/server/src/index.ts",
@@ -553,8 +553,8 @@
       "id": "OB16",
       "name": "Silk experience",
       "weight": 4,
-      "lane": "OB-L4",
-      "owner": "lane R",
+      "lane": "OB-L3",
+      "owner": "OB-L3",
       "estimatePct": 20,
       "sources": [
         "docs/silk/index.json",
@@ -663,7 +663,7 @@
     },
     {
       "id": "OB-B4",
-      "what": "Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 and OB10–OB14 lane T, OB08–OB09 lane I, OB15–OB16 lane R; OB10–OB14 moved from I / R to T the same day). A named person per pillar still takes the work with a CLAIMS row before code.",
+      "what": "Owner direction 2026-12-28: four lanes OB-L1…OB-L4 run in parallel, one session each, weights 25 / 26 / 23 / 26 (README §Lanes). Lane R keeps OB-L0 (baseline, gate harness, release). A named session takes a lane with a CLAIMS row before code.",
       "ref": "docs/phases/LANES.md"
     }
   ],
@@ -834,7 +834,7 @@
       },
       {
         "id": "LF-01",
-        "lane": "OB-L1",
+        "lane": "OB-L4",
         "routing": "R",
         "priority": "P0",
         "what": "one distribution path; Lean artifact from templates/tarball-app + tools/dong-goi.mjs",
@@ -846,7 +846,7 @@
       },
       {
         "id": "LF-02",
-        "lane": "OB-L1",
+        "lane": "OB-L4",
         "routing": "R",
         "priority": "P0",
         "what": "thin bootstrap / preflight / doctor / start wrapper; local admin secret; no silent migrate",
@@ -858,7 +858,7 @@
       },
       {
         "id": "LF-03",
-        "lane": "OB-L1",
+        "lane": "OB-L2",
         "routing": "T + R (auth)",
         "priority": "P0",
         "what": "sample collection on Entity / Action, A/B policy, auth / session",
@@ -870,7 +870,7 @@
       },
       {
         "id": "LF-04",
-        "lane": "OB-L2",
+        "lane": "OB-L4",
         "routing": "I / T",
         "priority": "P0",
         "what": "minimal console (users, collection, API examples) + external JS / HTTP consumer",
@@ -895,7 +895,7 @@
       },
       {
         "id": "LF-06",
-        "lane": "OB-L4",
+        "lane": "OB-L0",
         "routing": "I + code lanes",
         "priority": "P0",
         "what": "gate harness on Trust / UAR / Evidence; external J01–J07 and negative cases; T09 review",
@@ -911,7 +911,7 @@
       },
       {
         "id": "LF-07",
-        "lane": "OB-L4",
+        "lane": "OB-L3",
         "routing": "Silk owner",
         "priority": "P0",
         "what": "find existing Trust / Business Silk, use it in the sample tests, record reuse",
@@ -979,7 +979,7 @@
       },
       {
         "id": "LF-12",
-        "lane": "OB-L4",
+        "lane": "OB-L3",
         "routing": "Silk owner",
         "priority": "P2",
         "what": "M5: independent agent task, failure to Silk to reuse loop, paired measurement",
