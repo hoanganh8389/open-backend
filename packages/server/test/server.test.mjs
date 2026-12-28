@@ -116,6 +116,25 @@ test('L-169: createServer đăng ký nguồn migration ⇒ chẩn đoán L1 MIGR
     assert.equal(after.MIGRATION_CHECKSUM.ran, true);
   } finally { M.resetMigrationDefaults(); }
 });
+
+// [2026-12-28 06:01 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — OpenAPI qua cờ `openapi`: tắt mặc định (không có đường), bật ⇒ tài liệu 3.1 công khai cho khách, thô và có phong bì
+test('openapi: mặc định không gắn (401 / 404); openapi: true ⇒ /api/v1/openapi.json + /api/v1/meta/openapi cho khách', { skip }, async () => {
+  const off = await S.createServer({ profile: 'dev' });
+  handles.push(off);
+  const none = await off.app.inject({ method: 'GET', url: '/api/v1/openapi.json' });
+  assert.ok([401, 404].includes(none.statusCode) && !('openapi' in (none.json() ?? {})), `không xin ⇒ không có đường (được ${none.statusCode})`); // đường lạ không công khai ⇒ lớp xác thực trả 401 trước 404
+  const on = await S.createServer({ profile: 'dev', openapi: true });
+  handles.push(on);
+  const raw = await on.app.inject({ method: 'GET', url: '/api/v1/openapi.json' });
+  assert.equal(raw.statusCode, 200, raw.body);
+  const doc = raw.json();
+  assert.equal(doc.openapi, '3.1.0');
+  assert.ok(doc.paths['/api/v1/meta/openapi'], 'tài liệu liệt kê chính nó (công khai)');
+  assert.ok(doc.paths['/api/v1/meta/about'], 'action công khai của lõi có trong tài liệu');
+  const env = await on.app.inject({ method: 'GET', url: '/api/v1/meta/openapi' });
+  assert.equal(env.statusCode, 200, env.body);
+  assert.deepEqual(env.json().data, doc, 'phong bì và bản thô cùng tài liệu');
+});
 // (đặt TRƯỚC ca close(): close() đóng pool CSDL dùng chung của lõi, chẩn đoán sau đó không chạy được vì lý do không liên quan)
 
 test('start → READY / DEGRADED → close → STOPPED; readiness công khai chỉ trả mã; close lần hai vô hại', { skip }, async () => {

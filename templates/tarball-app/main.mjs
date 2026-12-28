@@ -11,6 +11,7 @@ const server = await createServer({
   migrations,
   root: fileURLToPath(new URL('.', import.meta.url)), // module code must live inside this folder (UAR-AT-05)
   service: 'tarball-app',
+  openapi: true, // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — GET /api/v1/openapi.json: the actions a caller may call (core newer than 0.9.17; older cores ignore it)
 }).catch(uarExit);
 await server.start({ port: Number(process.env.PORT ?? 4100), host: '127.0.0.1' }).catch(uarExit);
 console.log(`READY ${server.status().state}`);

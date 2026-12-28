@@ -130,5 +130,9 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     for (const k of ['database', 'schema', 'modules']) assert.equal(body.data.checks[k], 'pass', JSON.stringify(body.data));
     assert.doesNotMatch(String(body.data.checks.role), /^fail/, `vai runtime: ${body.data.checks.role}`); // login vẫn là superuser của CSDL thử ⇒ warn, không fail
     assert.equal((await fetch(`http://127.0.0.1:${s2.port}/api/v1/hello/ping`)).status, 200);
+    // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — mẫu bật openapi ⇒ cài Lean mặc định có tài liệu OpenAPI 3.1 cho khách
+    const oa = await fetch(`http://127.0.0.1:${s2.port}/api/v1/openapi.json`);
+    assert.equal(oa.status, 200);
+    assert.equal((await oa.json()).openapi, '3.1.0');
   } finally { s2.child.kill(); await s2.done; }
 });
