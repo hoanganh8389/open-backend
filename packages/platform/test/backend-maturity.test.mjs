@@ -49,6 +49,23 @@ test('rubric validation: weights 100, known lanes and stages, paths exist', () =
   assert.match(B.validateRubric(ok, () => false).join(), /path not found/);
 });
 
+// [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A gates never PASS without journey evidence; bad mapping / status / dependency rejected
+test('M2A gates stay NOT_RUN without journey evidence; readiness is PASS / required', () => {
+  const r = { releaseGates: { gates: [{ id: 'FR01', lane: 'OB-L1', what: 'w', mapsTo: ['G01'], journey: ['J01'] }, { id: 'FR02', lane: 'OB-L1', what: 'w', mapsTo: ['LEAN-02'], journey: [] }] } };
+  const m = B.m2aReadiness(r);
+  assert.deepEqual([m.pass, m.required, m.readiness], [0, 2, 0]);
+  assert.ok(m.gates.every((g) => g.status === 'NOT_RUN'));
+});
+
+test('rubric validation: release gate mapping, LF status vocabulary and dependencies', () => {
+  const base = { pillars: [pillar()], gates: [{ id: 'LEAN-02', stage: 'M2', lane: 'OB-L0' }] };
+  const ok = { ...base, releaseGates: { gates: [{ id: 'FR01', lane: 'OB-L1', mapsTo: ['G01', 'LEAN-02'] }] }, workPackages: { items: [{ id: 'LF-00', lane: 'OB-L0', status: 'planned', dependsOn: [] }] } };
+  assert.deepEqual(B.validateRubric(ok, () => true), []);
+  assert.match(B.validateRubric({ ...ok, releaseGates: { gates: [{ id: 'FR01', lane: 'OB-L1', mapsTo: ['G99'] }] } }, () => true).join(), /unknown gate G99/);
+  assert.match(B.validateRubric({ ...ok, workPackages: { items: [{ id: 'LF-00', lane: 'OB-L0', status: 'done', dependsOn: [] }] } }, () => true).join(), /unknown status done/);
+  assert.match(B.validateRubric({ ...ok, workPackages: { items: [{ id: 'LF-01', lane: 'OB-L0', status: 'planned', dependsOn: ['LF-99'] }] } }, () => true).join(), /depends on unknown LF-99/);
+});
+
 test('committed rubric is valid and the board renders the same twice', () => {
   const r = JSON.parse(readFileSync(path.join(ROOT, B.FILES.rubric), 'utf8'));
   assert.deepEqual(B.validateRubric(r), []);

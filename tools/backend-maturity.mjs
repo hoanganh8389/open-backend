@@ -21,6 +21,7 @@ export const FILES = { rubric: `${DIR}/rubric.json`, evidence: `${DIR}/evidence.
 const LANES = ['OB-L0', 'OB-L1', 'OB-L2', 'OB-L3', 'OB-L4'];
 const STAGES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const UPTO_C2 = new Set(['M2', 'M3']);
+const WP_STATUS = ['planned', 'in-progress', 'merged', 'verified', 'blocked'];
 
 /** Rubric errors (empty = valid). `exists(file)` tells whether a repo path exists. */
 export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))) {
@@ -41,7 +42,29 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
   }
   if (total !== 100) bad.push(`weights sum to ${total}, not 100`);
   for (const g of r.gates ?? []) if (!STAGES.includes(g.stage) || !LANES.includes(g.lane)) bad.push(`${g.id}: bad stage or lane`);
+  // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release gates FR01–10 map only to known LEAN / G ids; LF items use one status vocabulary and known dependencies
+  const leanIds = new Set((r.gates ?? []).map((g) => g.id));
+  const frIds = new Set();
+  for (const g of r.releaseGates?.gates ?? []) {
+    if (frIds.has(g.id)) bad.push(`${g.id}: duplicate release gate`);
+    frIds.add(g.id);
+    if (!LANES.includes(g.lane)) bad.push(`${g.id}: unknown lane ${g.lane}`);
+    for (const m of g.mapsTo ?? []) if (!leanIds.has(m) && !/^G(0[1-9]|1\d|2[0-4])$/.test(m)) bad.push(`${g.id}: maps to unknown gate ${m}`);
+  }
+  const lfIds = new Set((r.workPackages?.items ?? []).map((w) => w.id));
+  for (const w of r.workPackages?.items ?? []) {
+    if (!WP_STATUS.includes(w.status)) bad.push(`${w.id}: unknown status ${w.status}`);
+    if (!LANES.includes(w.lane)) bad.push(`${w.id}: unknown lane ${w.lane}`);
+    for (const d of w.dependsOn ?? []) if (!lfIds.has(d)) bad.push(`${w.id}: depends on unknown ${d}`);
+  }
   return bad;
+}
+
+/** M2A readiness: no journey evidence kind exists yet, so every release gate is NOT_RUN; readiness = PASS / required (never estimated). */
+export function m2aReadiness(r) {
+  const gates = (r.releaseGates?.gates ?? []).map((g) => ({ ...g, status: 'NOT_RUN' }));
+  const pass = gates.filter((g) => g.status === 'PASS').length;
+  return { gates, pass, required: gates.length, readiness: gates.length ? Math.round(100 * pass / gates.length) : 0 };
 }
 
 /** Level of one pillar: { level, checks: [{ file, status, reason }], why }. */
@@ -105,6 +128,29 @@ export function render(r, b) {
   L.push('');
   L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
   L.push('');
+  // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release view + LF work packages (status from rubric, never a checkmark typed into the board)
+  const m = m2aReadiness(r);
+  if (m.required) {
+    L.push('## M2A Launchable Preview gates');
+    L.push('');
+    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only on journey evidence (pinned artifact, real PostgreSQL, external consumer); none is recorded yet. M2A is a sub-release gate, not a maturity stage.`);
+    L.push('');
+    L.push('| Gate | Lane | What | Maps to | Journey | Status |');
+    L.push('|---|---|---|---|---|---|');
+    for (const g of m.gates) L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${g.status} |`);
+    L.push('');
+  }
+  const wp = r.workPackages?.items ?? [];
+  if (wp.length) {
+    L.push('## Work packages (LF)');
+    L.push('');
+    L.push('Routing lane is a proposal; the owner assigns the DRI and work is claimed in `docs/phases/CLAIMS.md` before code. Lane R is the only releaser.');
+    L.push('');
+    L.push('| ID | Lane | Routing | P | What | Depends on | Status | Ref |');
+    L.push('|---|---|---|---|---|---|---|---|');
+    for (const w of wp) L.push(`| ${w.id} | ${w.lane} | ${w.routing} | ${w.priority} | ${w.what} | ${w.dependsOn.join(', ') || '—'} | ${w.status} | ${w.ref ?? '—'} |`);
+    L.push('');
+  }
   L.push('## Blockers');
   L.push('');
   for (const x of r.blockers) L.push(`- **${x.id}** ${x.what} (\`${x.ref}\`)`);
@@ -146,7 +192,9 @@ if (isMain) {
   }
   const b = board(rubric, evidence, current);
   const md = render(rubric, b);
-  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p) }, null, 2) + '\n';
+  // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — JSON view carries M2A readiness and LF status too
+  const m2a = m2aReadiness(rubric);
+  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status }) => ({ id, status })) }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     const same = (f, s) => existsSync(path.join(ROOT, f)) && readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n') === s;
     if (!same(FILES.md, md) || !same(FILES.json, json)) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
