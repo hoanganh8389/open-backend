@@ -36,6 +36,8 @@ import { phaseScoreboard, renderScoreboard } from './phase-scoreboard.mjs';
 import { BoardError, phaseBoard, renderBoard } from './phase-board-cmd.mjs';
 import { applyReceipt, applyReceipts, ledgerRegression, planReceipts, toolReceipt, toolReceipts } from './phase-receipts.mjs';
 // [2026-12-17 09:22 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-07b — `migrate meta`: since / reversible / sha256 theo tệp, đọc tĩnh
+// [2026-12-28 07:50 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — migrate draft (bản nháp migration từ khai báo thực thể)
+import { migrateDraft, renderMigrateDraft } from './migrate-draft.mjs';
 import { checkMigrationMeta, CORE_MIGRATION_DIRS, latestRelease, migrationRange, renderMigrationMeta, stableTags, writeMigrationMeta } from './migration-meta.mjs';
 
 export const EXIT = Object.freeze({ OK: 0, FAILED: 1, USAGE: 2 });
@@ -55,7 +57,7 @@ export const REPAIR_ACTIONS = Object.freeze({
   'repair apply': { action: 'core.repair.apply', method: 'POST', path: '/api/v1/system/repair/apply' },
 });
 const READY_PATH = '/api/v1/system/health/ready';
-const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
+const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'migrate draft', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
 const VALUE_FLAGS = new Set(['--dir', '--keep', '--prefix', '--admin-url', '--app', '--url', '--key', '--token', '--reason', '--by', '--policy', '--core', '--limit', '--label', '--id', '--owner', '--into', '--template', '--to', '--param', '--recipe', '--out', '--platform', '--release', '--plan', '--level', '--budget', '--ref', '--base', '--head', '--changed', '--kind', '--apps', '--cohort', '--evidence', '--release-report', '--receipt', '--tool-receipt', '--app-ledger', '--apply-receipt', '--from', '--since',
   // [2026-12-16 01:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b — cờ có giá trị của tool run intake.start / intake.report
   // [2026-12-16 02:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-AT-20 — cờ của tool run silk.new (--rule lặp được)
@@ -98,6 +100,9 @@ Against a running app (HTTP — no SSH, no database access):
 Deploy time, in the app folder, with the migration role (DATABASE_URL):
   migrate plan                             migrations not applied yet (core + app)
   migrate apply [--dry-run]                apply them (advisory lock, checksums)
+  migrate draft [<entity>…] [--into <src>] [--dry-run]
+                                           draft a migration from the entity declarations vs the live DB (read only);
+                                           writes NNNN_draft_*.sql.draft for review, refuses destructive changes
   migrate meta [--dir <d>,…] [--strict] [--from <v> --to <v>] [--write [--since <v> | --from-tags]]
                                            no database: each migration folder's migrations.meta.json (since, reversible, sha256).
                                            Checks every file is listed, released files are unchanged (or the change is in accepted_changes
@@ -372,7 +377,7 @@ async function appModules(dir) {
   const file = path.resolve(dir, rel);
   if (!existsSync(file)) throw new CliError('CLI_APP_NOT_FOUND', `no module list ${file}`, { remedy: 'export { modules, migrations } from ./modules.mjs or set package.json "bizcity.modules"', exit: EXIT.USAGE });
   const m = await import(pathToFileURL(file).href);
-  return { modules: m.modules ?? [], migrations: m.migrations ?? [] };
+  return { modules: m.modules ?? [], migrations: m.migrations ?? [], entities: m.entities ?? [] }; // entities: OB-L2-OB05R2 (Lean apps without modules)
 }
 
 const byOf = (flags, env) => flags.by ?? env.INSTALLED_BY ?? `cli:${(() => { try { return userInfo().username; } catch { return 'unknown'; } })()}`;
@@ -688,6 +693,7 @@ const RENDER = {
   'tool list': (data) => renderTool(data),
   'release check': (data) => renderRelease(data),
   'migrate meta': (data) => renderMigrationMeta(data),
+  'migrate draft': (data) => renderMigrateDraft(data),
   'phase close-check': (data) => renderClosure(data),
   'phase scoreboard': (data) => (data.schema ? renderScoreboard(data) : renderBoard(data)),
   'tool run': (data) => renderTool(data),
@@ -767,6 +773,13 @@ const LOCAL_HANDLERS = {
   'tool list': (rest, flags, env, cwd) => toolListCmd(rest, flags, env, cwd),
   'release check': (rest, flags, env, cwd) => releaseCheckCmd(rest, flags, env, cwd),
   'migrate meta': (rest, flags, env, cwd) => migrateMetaCmd(rest, flags, env, cwd),
+  // [2026-12-28 07:50 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — chỉ đọc CSDL; cùng kiểm DATABASE_URL + cùng @bizcity/server của app như migrate plan
+  'migrate draft': async (rest, flags, env, cwd) => {
+    const dir = appDir(flags, cwd);
+    if (!env.DATABASE_URL?.trim()) throw new CliError('UAR_CONFIG_MISSING', 'required environment variables are not set', { details: ['DATABASE_URL'], remedy: 'Set DATABASE_URL to the database of this app (migration role). The runner never falls back to a default database.' });
+    const [S, app] = await Promise.all([serverOf(dir), appModules(dir)]);
+    return migrateDraft({ S, app, pos: rest, flags, err: (code, message, o) => new CliError(code, message, o) });
+  },
   'phase close-check': (rest, flags, env, cwd) => phaseCloseCmd(rest, flags, env, cwd),
   'phase scoreboard': (rest, flags, env, cwd) => phaseScoreboardCmd(rest, flags, env, cwd),
   'tool run': (rest, flags, env, cwd) => toolRunCmd(rest, flags, env, cwd),
