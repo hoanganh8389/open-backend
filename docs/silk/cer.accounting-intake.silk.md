@@ -15,29 +15,45 @@ implementation: partial
 verification: none
 acceptance: not-recorded
 sharing: repo
-related: [trust.idempotency]
+related: [cer.purchase-approval-idempotency, trust.idempotency]
 contributors: [gh:hoanganh8389]
 ---
 
+<!-- [2026-12-29 02:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — đặt bản nháp CER-L1 mục 6 (#1101) vào docs/silk bằng silk.new, ghim main; thêm cột Loại, khoảng trống, test, dùng lại từ bản nháp -->
 <!-- sinh bằng silk.mjs new (việc CER-L1-6); trạng thái để mức thấp nhất, nâng khi có bằng chứng -->
 
 # Silk — A module asks accounting to post; it never posts
 
 ## Intent
 
-A business module hands an approved document to the accounting host as an idempotent intake request through the public accounting.intake port, and is refused at install on a host that cannot take it.
+A business module (first case: Purchase, `mua-hang`) must not write ledger entries. When a document is approved, it emits a versioned event through the outbox. The accounting host turns the event into an intake **request** through the port `accounting.intake`. The accounting host decides whether and how to post. A host without that port refuses the module at install. Out of scope: how accounting posts (open-ketoan's authority), document lines (the event carries codes and numbers only), and money rounding.
 
 ## Current rules
 
-| ID | Rule | Source |
-|---|---|---|
-| R01 | accounting.intake has one function, request, and it returns a receipt accepted or duplicate. The port has no posting function | `packages/contracts/src/cer-purchase.ts#AccountingIntakePort` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` |
-| R02 | The same idempotency key in the same tenant gives one request; a repeat returns duplicate with the first request id | `examples/h2-reference-host/host.mjs#h2Intake` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
-| R03 | A key reused for a different document is a conflict, not a silent overwrite (no test for this path yet) | `examples/h2-reference-host/host.mjs#h2Intake` |
-| R04 | The approval event mua-hang.purchase.approved@1 carries codes and numbers only (strict schema, unknown fields refused) | `packages/contracts/src/cer-purchase.ts#purchaseApprovedV1Schema` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` |
-| R05 | The intake idempotency key is the event dedupe key mh:<id>@<version> | `packages/contracts/src/cer-purchase.ts#purchaseApprovedDedupeKey` · `examples/h2-reference-host/host.mjs#h2IntakeBridge` |
-| R06 | If the host has no accounting.intake (derived host: registered ports), installing the module is refused before anything is written; degradation rescues only a need it names | `packages/platform/src/core/module-plan.ts` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
-| R07 | masterdata.read is read-only (partner / product / branch by code, unknown gives null) | `packages/contracts/src/cer-purchase.ts#MasterdataReadPort` · `examples/h2-reference-host/host.mjs#h2Masterdata` |
+| ID | Rule | Type | Source |
+|---|---|---|---|
+| R01 | `accounting.intake` has one function, `request`, and it returns a receipt `accepted` or `duplicate`. The port has no posting function | invariant | `packages/contracts/src/cer-purchase.ts#AccountingIntakePort` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` |
+| R02 | The same idempotency key in the same tenant gives one request; a repeat returns `duplicate` with the first request id | invariant | `examples/h2-reference-host/host.mjs#h2Intake` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
+| R03 | A key reused for a different document is a conflict, not a silent overwrite | policy | `examples/h2-reference-host/host.mjs#h2Intake` (no test for this path yet) |
+| R04 | The approval event `mua-hang.purchase.approved@1` carries codes and numbers only (strict schema, unknown fields refused) | invariant | `packages/contracts/src/cer-purchase.ts#purchaseApprovedV1Schema` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` |
+| R05 | The intake idempotency key is the event dedupe key `mh:<id>@<version>` | decision | `packages/contracts/src/cer-purchase.ts#purchaseApprovedDedupeKey` · `examples/h2-reference-host/host.mjs#h2IntakeBridge` |
+| R06 | If the host has no `accounting.intake` (derived host: registered ports), installing the module is refused before anything is written. `degradation` rescues only a need it names | invariant | `packages/platform/src/core/module-plan.ts` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
+| R07 | `masterdata.read` is read-only (`partner` / `product` / `branch` by code, unknown ⇒ `null`) | invariant | `packages/contracts/src/cer-purchase.ts#MasterdataReadPort` · `examples/h2-reference-host/host.mjs#h2Masterdata` |
+
+## Known gaps
+
+- The step from the outbox to the intake still sits in the **host** (`h2-host.accounting-intake`). `ctx.port` on `SubscriberContext` is on main since #1102; a later CER step moves this call into the module's own subscriber; R05 stays.
+- The H2 intake is a **reference** that records requests only. A real accounting host (H1, open-ketoan, CER-L3) has not run this flow.
+- R03 has code but no test.
+
+## Tests
+
+- `packages/platform/test/cer-l1-purchase-contract.test.mjs` (contract, refusal on a host without intake)
+- `packages/cli/test/cer-a5-h2-host.test.mjs` (H2 end to end: one delivery, one receipt; host without intake refuses the same digest)
+
+## Reuse
+
+From another repo, cite `hoanganh8389/open-backend:cer.accounting-intake` with version and pinned commit, provide `accounting.intake` in your host, and run your own tests on your own database. A PASS here does not prove another host.
 
 ## Credits
 
@@ -54,3 +70,4 @@ A business module hands an approved document to the accounting host as an idempo
 - `examples/h2-reference-host/host.mjs`
 - `packages/cli/test/cer-a5-h2-host.test.mjs`
 - `packages/platform/src/core/module-plan.ts`
+- `docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/62-COMPOSABLE-ERP-CER.md` §7 · `packages/contracts/src/cer-purchase.ts` · `examples/h2-reference-host/README.md`
