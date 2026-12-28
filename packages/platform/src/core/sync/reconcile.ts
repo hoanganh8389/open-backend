@@ -19,6 +19,7 @@ import { sql, type Kysely } from 'kysely';
 import { BUCKET_RE, bucketExpr, bucketOf, bucketsQuery, type BucketHash } from './buckets.js';
 import { z } from 'zod';
 import type { Db } from '../../db/client.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 
 const any = (tx: unknown) => tx as Kysely<any>;
 const PEER_RE = /^[a-z0-9][a-z0-9._-]{0,119}$/;
@@ -171,6 +172,11 @@ function mismatchMessage(c: ReturnType<typeof countOf>): string {
  * @bizcity-role EVT TRS
  */
 export async function reconcileAxis(tx: Db, a: { tenantId: string; tenantCode: string; peer: string; axis: string }): Promise<ReconcileResult | null> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(tx, String(a.tenantId), () => reconcileAxisIn(tx, a));
+}
+
+async function reconcileAxisIn(tx: Db, a: { tenantId: string; tenantCode: string; peer: string; axis: string }): Promise<ReconcileResult | null> {
   const src = digestSourceOf(a.peer, a.axis);
   if (!src) return null;
   const t0 = performance.now();
