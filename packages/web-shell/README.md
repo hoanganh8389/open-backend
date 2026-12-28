@@ -30,6 +30,37 @@ Ví dụ chạy được từ đầu tới cuối: [`examples/`](../../examples/
 | `/screen-css` | `ScreenStyles` — CSS các màn, chỉ token |
 | `/auth-screen`, `/auth-model` | <!-- [2026-12-07 10:37 PM Johnny Chu - Chu Hoàng Anh] S003-21 --> `SignInScreen` (u1: đăng nhập · quên mật khẩu · tạm khoá), `ChangePasswordScreen` (u9: bắt đổi mật khẩu tạm), `SignOutButton` (thu hồi phiên ở máy chủ rồi mới báo app), `AuthStyles`; <!-- [2026-12-07 11:09 PM Johnny Chu - Chu Hoàng Anh] S003-21 --> `AcceptInviteScreen` (u9 ①), `ResetPasswordScreen` (u9 ②), `AuthLinkInvalid` (u9 ③), `PasswordMeter`; `parseAuthLink` đọc liên kết trong thư; hàm thuần `signInInput`, `authProblem`, `nextAfterSignIn`. App dùng màn này, không tự vẽ màn đăng nhập |
 
+<!-- [2026-12-28 07:37 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB07R1 — dùng api-client ngoài monorepo -->
+## Dùng khách API ngoài monorepo (`/api-client`)
+
+Dự án Node ≥ 18 hoặc trình duyệt, không cần React, không cần workspace của kho này:
+
+```sh
+npm install https://github.com/hoanganh8389/open-backend/releases/download/v<bản>/<tệp web-shell>.tgz
+```
+
+(Tên tệp đúng của mỗi bản in ra khi đóng gói bằng `node tools/dong-goi.mjs`, cũng có ở trang phát hành.) React là peer **tuỳ chọn**: npm không kéo React vào khi bạn chỉ dùng `api-client`.
+
+```js
+import { createClient, isApiError } from '@bizcity/web-shell/api-client';
+
+const api = createClient({
+  base: 'https://api.example.vn',
+  onSession: (s) => save(s),            // lưu vé mới sau mỗi lần làm mới (null = đã đăng xuất / làm mới hỏng)
+  // token, refreshToken: phiên đã lưu từ lần trước
+});
+await api.login({ tenantCode: 'acme', email, password });
+const n = await api.call('lean.note.create', { title: 'Xin chào' }, { idempotencyKey: 'note-0001' });
+await api.call('lean.note.update', { id: n.id, title: 'Đã sửa' });
+const { items, nextCursor } = await api.list('lean.note.list', { limit: 20 });
+try { await api.call('lean.note.get', { id: '999' }); } catch (e) { if (isApiError(e, 'NOT_FOUND')) { /* e.status, e.requestId */ } }
+await api.logout();
+```
+
+- Tuyến đọc từ `GET /api/v1/openapi.json` của máy chủ (chỉ những action người gọi được gọi); máy chủ phải gắn `mountOpenApi`. Gọi action theo mã, không viết URL tay.
+- Phiên tự làm mới: vé truy cập hết hạn (hoặc 401) ⇒ một lần `core.auth.refresh` chung cho mọi lời gọi đang chạy, rồi gửi lại cùng `Idempotency-Key`. Gọi `api.refresh()` để làm mới chủ động.
+- Bằng chứng: [`packages/platform/test/ob07-r1-packed-client.test.mjs`](../platform/test/ob07-r1-packed-client.test.mjs) đóng gói bằng `pnpm pack`, cài bằng npm vào thư mục tạm ngoài kho, rồi chạy đăng nhập · làm mới · tạo / đọc / sửa / lưu trữ trên máy chủ Fastify + PostgreSQL thật; gói import tên gói không khai trong `dependencies` / `peerDependencies` ⇒ test đỏ.
+
 ## Luật (đọc trước khi sửa gói)
 
 - Mọi đọc / ghi qua `call`; không `fetch` riêng trong thành phần. Giao diện **không tự kiểm quyền** — máy chủ lọc nút / trường trong metadata và chặn khi bị lách.
