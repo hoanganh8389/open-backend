@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { base, csdlMoi } from '../../platform/test/_csdl.mjs';
-import { EVIDENCE, MIN_RUNS, stats, validateEvidence, rtoRun, step } from './ob15-measure.mjs';
+import { EVIDENCE, MIN_RUNS, stats, validateEvidence, rtoRun, step, sizeEvidence, validateSizeEvidence } from './ob15-measure.mjs';
 
 const CT = process.env.TEST_PG_CONTAINER || 'oc-test-pg';
 const coDocker = !!base && spawnSync('docker', ['exec', CT, 'pg_dump', '--version'], { encoding: 'utf8' }).status === 0;
@@ -48,6 +48,18 @@ test('OB15-R2 negative: the validator refuses fewer runs, edited stats, a missin
   has(mut((e) => { e.targets.latency.metOnThisMachine = !e.targets.latency.metOnThisMachine; }), /metOnThisMachine must be/);
   has(mut((e) => { e.runs.rto[0].restorePoint.afterLost = false; }), /restore point is not the backup snapshot/);
   assert.deepEqual(stats([5, 1, 9, 3]), { n: 4, median: 3, max: 9 }, 'nearest-rank median is a measured value');
+});
+
+// [2026-12-29 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — the size-scaled drill (1 GB dump) is too slow for the board: the board only checks its record
+//   (≥ 3 runs, stats recomputed, dump really about 1 GB, restore point, machine profile). Re-measure: node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --write
+test('OB15-R2 size record: RTO on a ~1 GB dump, ≥ 3 runs, consistent (measured off the board)', () => {
+  const f = sizeEvidence(1024);
+  assert.ok(existsSync(f), 'no 1 GB record yet: run node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --write');
+  const ev = JSON.parse(readFileSync(f, 'utf8'));
+  assert.deepEqual(validateSizeEvidence(ev, 1024), []);
+  const e = structuredClone(ev); e.runs[0].dumpBytes = 1000;
+  assert.ok(validateSizeEvidence(e, 1024).some((b) => /is not about 1024 MB/.test(b)), 'a record whose dump is not ~1 GB is refused');
+  console.log(`OB15-R2 size 1 GB on ${ev.machine.profile}: ${ev.data.tables.business_documents} documents, dump median ${(ev.stats.dumpBytes.median / 2 ** 20).toFixed(0)} MB · RTO median ${ev.stats.rtoMs.median} ms / max ${ev.stats.rtoMs.max} ms · export median ${ev.stats.backupMs.median} ms`);
 });
 
 test('OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate', { skip, timeout: 600_000 }, async () => {

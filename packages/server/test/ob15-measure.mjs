@@ -71,12 +71,15 @@ export function validateEvidence(ev, latency = approvedLatency()) {
   return bad;
 }
 
+// [2026-12-29 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — a 1 GB restore outlives the 5-minute step limit of the small drill: the size drill raises it
+let stepTimeout = 300_000;
+export const setStepTimeout = (ms) => { stepTimeout = ms; };
 export const step = (url, arg, role) => {
   const env = { ...process.env, DATABASE_URL: url, NODE_ENV: 'test', OTEL_SDK_DISABLED: 'true' };
   delete env.DB_SET_ROLE; delete env.APP_RUNTIME_ROLE;
   if (role) env.DB_SET_ROLE = role;
   const t = performance.now();
-  const r = spawnSync(process.execPath, [PROBE, JSON.stringify(arg)], { env, encoding: 'utf8', timeout: 300_000 });
+  const r = spawnSync(process.execPath, [PROBE, JSON.stringify(arg)], { env, encoding: 'utf8', timeout: stepTimeout });
   const wall = Math.round(performance.now() - t);
   let o; try { o = JSON.parse(r.stdout); } catch { throw new Error(`${arg.op}: no JSON (exit ${r.status}): ${(r.stderr || r.stdout).slice(-600)}`); }
   if (!o.ok) throw new Error(`${arg.op}: ${JSON.stringify(o.error)}`);
@@ -99,7 +102,11 @@ export async function rtoRun({ base, src, i, dir, admin }) {
     const rdy = step(tgt, { op: 'ready' }, ROLE);
     const seen = step(tgt, { op: 'check' }, ROLE).titles ?? [];
     return { backupMs: exp.wall, restoreMs: rest.wall, migrateMs: mig.wall, firstReadyMs: rdy.wall, rtoMs: rest.wall + mig.wall + rdy.wall, ready: rdy.ready === true && rdy.grants === 'pass', dumpBytes: statSync(file).size, restoredRows: rest.restoredRows, restorePoint: { beforeKept: seen.includes(`${tag} before`), afterLost: !seen.includes(`${tag} after`) } };
-  } finally { await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}); }
+  } finally {
+    await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
+    // [2026-12-29 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — a sized dump is gigabytes: remove it as soon as its run is done
+    rmSync(file, { force: true });
+  }
 }
 
 export function latencyRun(seed) {
@@ -156,10 +163,119 @@ export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
   };
 }
 
+// [2026-12-29 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — size-scaled RTO drill (for Q-OB15-RTO): the same restore steps on a tenant grown to about
+//   `mb` MB of dump. Data goes into REAL core tables (business_documents + document_versions: one document and its first version snapshot per row, 8 lines each),
+//   by bulk INSERT … SELECT generate_series as the login role (the deploy / import role), never into a table made for the test. Calibrated: seed 100 000
+//   documents, measure the compressed dump, scale to the target. Too slow for the board check: the board keeps the small drill.
+export const sizeEvidence = (mb) => path.join(ROOT, `docs/ops/ob15-rto-size-${mb}mb.json`);
+const SIZE_STATS = ['backupMs', 'restoreMs', 'migrateMs', 'firstReadyMs', 'rtoMs', 'dumpBytes'];
+const CALIBRATE = 100_000;
+const BATCH = 50_000;
+const SEED_SQL = `WITH g AS MATERIALIZED (
+    SELECT n, (SELECT jsonb_agg(jsonb_build_object('sku', 'SKU-' || ((n * 7 + i) % 5000), 'qty', (n + i) % 17 + 1, 'price', ((n * i) % 997) * 1000, 'note', md5((n * 31 + i)::text))) FROM generate_series(1, 8) i) AS lines
+    FROM generate_series($2::bigint, $3::bigint) n),
+  d AS (INSERT INTO business_documents (tenant_id, doc_ref, module, doc_type, doc_no, doc_date, title, total, status_raw, status, meta, created_by)
+    SELECT $1, 'ob15.sale:OB15-' || n, 'ob15', 'ob15.sale', 'OB15-' || n, date '2026-01-01' + (n % 365)::int, 'Đơn bán ' || n || ' ' || md5(n::text), (n * 1000) % 99999999, 'approved', 'approved', jsonb_build_object('lines', lines), 'ob15-size-seed' FROM g RETURNING 1)
+  INSERT INTO document_versions (tenant_id, doc_ref, version, snapshot, content_hash, created_by)
+  SELECT $1, 'ob15.sale:OB15-' || n, 1, jsonb_build_object('doc_no', 'OB15-' || n, 'lines', lines), md5(lines::text), 'ob15-size-seed' FROM g`;
+
+/** Compressed custom-format dump size of a database, measured in the test container (nothing kept). */
+function dumpSize(url) {
+  const u = new URL(url);
+  const r = spawnSync('docker', ['exec', '-e', `PGPASSWORD=${decodeURIComponent(u.password)}`, process.env.TEST_PG_CONTAINER || 'oc-test-pg', 'sh', '-c',
+    `pg_dump --format=custom --host=127.0.0.1 --port=5432 --username=${decodeURIComponent(u.username)} ${decodeURIComponent(u.pathname.slice(1))} | wc -c`], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`dump size: ${(r.stderr || '').slice(-300)}`);
+  return Number(r.stdout.trim());
+}
+
+/** Grow tenant "main" of `url` to about `mb` MB of dump. Returns what was written. */
+export async function seedSize(url, mb, log = () => {}) {
+  const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  const t0 = performance.now();
+  try {
+    const tenant = (await c.query("SELECT id FROM tenants WHERE code = 'main'")).rows[0].id;
+    const seed = async (from, to) => { for (let a = from; a <= to; a += BATCH) await c.query(SEED_SQL, [tenant, a, Math.min(to, a + BATCH - 1)]); };
+    const base = dumpSize(url);
+    await seed(1, CALIBRATE);
+    const perDoc = (dumpSize(url) - base) / CALIBRATE;
+    const docs = Math.max(CALIBRATE, Math.round((mb * 2 ** 20 - base) / perDoc));
+    log(`size seed: ${Math.round(perDoc)} B of dump per document ⇒ ${docs} documents for ${mb} MB`);
+    for (let a = CALIBRATE + 1; a <= docs; a += 10 * BATCH) { await seed(a, Math.min(docs, a + 10 * BATCH - 1)); log(`  seeded ${Math.min(docs, a + 10 * BATCH - 1)} / ${docs}`); }
+    await c.query('ANALYZE business_documents; ANALYZE document_versions');
+    const dbBytes = Number((await c.query('SELECT pg_database_size(current_database()) b')).rows[0].b);
+    return { tables: { business_documents: docs, document_versions: docs }, linesPerDocument: 8, perDocDumpBytes: Math.round(perDoc), seedMs: Math.round(performance.now() - t0), dbBytes };
+  } finally { await c.end(); }
+}
+
+/** Problems of a size record; [] = consistent. */
+export function validateSizeEvidence(ev, mb) {
+  const bad = [];
+  if (ev?.schema !== 'ob15-ops-rto-size@1') return ['schema is not ob15-ops-rto-size@1'];
+  if (ev.targetDumpMB !== mb) bad.push(`targetDumpMB ${ev.targetDumpMB} ≠ ${mb}`);
+  for (const k of ['profile', 'os', 'cpu', 'cores', 'memGiB', 'node', 'postgres']) if (ev.machine?.[k] == null || ev.machine[k] === '') bad.push(`machine.${k} missing`);
+  if (!/^[0-9a-f]{40}$/.test(ev.commit ?? '')) bad.push('commit missing');
+  const runs = ev.runs ?? [];
+  if (runs.length < MIN_RUNS) bad.push(`runs: ${runs.length} < ${MIN_RUNS}`);
+  runs.forEach((r, i) => {
+    if (r.rtoMs !== r.restoreMs + r.migrateMs + r.firstReadyMs) bad.push(`runs[${i}]: rtoMs ≠ restore + migrate + first ready`);
+    if (r.ready !== true) bad.push(`runs[${i}]: not ready after migrate`);
+    if (r.restorePoint?.beforeKept !== true || r.restorePoint?.afterLost !== true) bad.push(`runs[${i}]: restore point is not the backup snapshot`);
+    const ratio = r.dumpBytes / (mb * 2 ** 20);
+    if (!(ratio >= 0.75 && ratio <= 1.5)) bad.push(`runs[${i}]: dump ${r.dumpBytes} B is not about ${mb} MB (×${ratio.toFixed(2)})`);
+  });
+  for (const k of SIZE_STATS) { const want = stats(runs.map((r) => r[k])); if (JSON.stringify(ev.stats?.[k]) !== JSON.stringify(want)) bad.push(`stats.${k} does not match the runs (want ${JSON.stringify(want)})`); }
+  if (!(ev.data?.tables?.business_documents > 0)) bad.push('data.tables missing');
+  return bad;
+}
+
+export async function measureSize({ mb, runs = MIN_RUNS, log = () => {} }) {
+  const base = process.env.TEST_DATABASE_URL;
+  if (!base) throw new Error('TEST_DATABASE_URL is not set');
+  setStepTimeout(4 * 3_600_000);
+  const { csdlMoi } = await import('../../platform/test/_csdl.mjs');
+  const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
+  const admin = async (sql) => { const c = new pg.Client({ connectionString: base }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+  const src = await csdlMoi(`oc_t_ob15_size${mb}`);
+  const srcName = decodeURIComponent(new URL(src).pathname.slice(1));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ob15-size-'));
+  const list = [];
+  let data;
+  try {
+    step(src, { op: 'seed' });
+    data = await seedSize(src, mb, log);
+    log(`size seed done: ${JSON.stringify(data)}`);
+    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src, i, dir, admin }); list.push(r); log(`size run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    await admin(`DROP DATABASE IF EXISTS ${srcName} WITH (FORCE)`).catch((e) => log(`could not drop ${srcName}: ${e.message}`));
+  }
+  const git = (a) => spawnSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).stdout.trim();
+  return {
+    schema: 'ob15-ops-rto-size@1', targetDumpMB: mb, measuredAt: new Date().toISOString(), commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', 'packages']) !== '',
+    machine: await machineProfile(base),
+    data: { ...data, how: 'bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant "main" of the sample app' },
+    runs: list, stats: Object.fromEntries(SIZE_STATS.map((k) => [k, stats(list.map((r) => r[k]))])),
+    note: 'RTO = restore + migrate (grants) + first ready, separate processes; the dump file is copied into the PostgreSQL container and back (docker cp) as part of export / restore',
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const ri = process.argv.indexOf('--runs');
   const runs = ri > 0 ? Number(process.argv[ri + 1]) : MIN_RUNS;
   if (!(runs >= MIN_RUNS)) { console.error(`--runs must be ≥ ${MIN_RUNS}`); process.exit(2); }
+  const si = process.argv.indexOf('--size');
+  if (si > 0) {
+    const mb = Number(process.argv[si + 1]);
+    if (!(mb >= 1)) { console.error('--size takes the target dump size in MB (for example 1024)'); process.exit(2); }
+    const ev = await measureSize({ mb, runs, log: (s) => console.error(s) });
+    const bad = validateSizeEvidence(ev, mb);
+    console.log(JSON.stringify({ data: ev.data, stats: ev.stats }, null, 1));
+    if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }
+    else if (process.argv.includes('--write')) { writeFileSync(sizeEvidence(mb), `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, sizeEvidence(mb))}`); }
+    await (await import('../../platform/dist/db/client.js')).db.destroy().catch(() => {});
+    process.exit(process.exitCode ?? 0);
+  }
   const ev = await measure({ runs, log: (s) => console.error(s) });
   const bad = validateEvidence(ev);
   console.log(JSON.stringify(ev.stats, null, 1));
