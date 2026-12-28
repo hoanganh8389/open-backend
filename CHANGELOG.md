@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — cổng trước merge chung -->
+- **One pre-merge gate for every lane: `pnpm run kiem:truoc-merge`.** `tools/kiem-truoc-merge.mjs` runs every tool check (all `kiem-*` with `--check`, `api-surface --check`, `be-mat --check`, `backend-maturity --check`, `scoreboard` and `scoreboard-dx`) in about 10 s, with no database suite. A check fails on a non-zero exit or when it prints KHÔNG ĐẠT, BỊ CHẶN or FAIL; a count such as "0 FAIL" does not trip it. The old `&&` chain in `test:chuoi` looked only at exit codes, so a check that printed KHÔNG ĐẠT and exited 0 slipped through (L-265). `test:chuoi` now calls the gate before and after the build. Checks that need bizcity-platform are SKIP when it is missing, and SKIP is not a pass (`--strict` fails on it). The last line always prints `FAIL chặn <n> · SKIP <n> · PASS <n>`. `kiem-i18n` and `kiem-lean-code` report but do not block yet; `kiem-lean-code` is SKIP until its analyzers are installed with `(cd tools/lean-code && npm ci)`.
+
 <!-- [2026-12-29 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE -->
 - **Lean gates now carry a status from their own check files.** `tools/backend-maturity.mjs` used to print every LEAN gate as NOT_RUN. A gate may now list `checks`; it is PASS only when every listed file passes on current evidence, FAIL when one fails, and NOT_RUN when one is skipped, stale or never run. Gates stay out of the score (the rubric gives them no weight). LEAN-03 maps to `lean03-scoped-external-client` and LEAN-05 to `lean05-restart-restore`; both PASS on real PostgreSQL. Score unchanged: 36 / 100, M1.
 
