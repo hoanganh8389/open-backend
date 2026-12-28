@@ -13,7 +13,7 @@ const N = Number(process.argv[2] ?? 300);
 const url = await csdlMoi('oc_t_do_ps01_create');
 if (!url) { console.error('cần TEST_DATABASE_URL'); process.exit(2); }
 const c0 = new pg.Client({ connectionString: url }); await c0.connect();
-try { await c0.query(readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c0.end(); }
+try { await c0.query((readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('../golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c0.end(); }
 const tenant = await donViTai(url, 'ps01c', 0);
 
 // Đếm câu: bọc Client.prototype.query của pg (cùng bản pg mà dist dùng) — chỉ ghi khi đang đo.
