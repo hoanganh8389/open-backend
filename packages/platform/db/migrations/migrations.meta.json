@@ -260,7 +260,7 @@
       "file": "0039_platform_dong_khi_thieu_don_vi.sql",
       "since": "0.9.18",
       "reversible": true,
-      "sha256": "03ec28e5ae0f1fb7b7b13f89236e3ad728bbf211e91afb0ad0d1a833f2521298",
+      "sha256": "18304991a4dc369319ad583e68cf022f8b766e8c50222e0f366941158de943d8",
       "down": "down/0039_platform_dong_khi_thieu_don_vi.sql"
     }
   ]

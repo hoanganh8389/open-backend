@@ -7,13 +7,15 @@
 --     · bizcity.tenant_scope = 'all' — chỉ qua withSystemScope (core/security/system-scope.ts), có lý do thuộc tập đóng (0038).
 --   Đường đã biết đơn vị mà chạy ngoài yêu cầu gắn đơn vị đó bằng withKnownTenant (core/security/tenant-bind.ts), không mở phạm vi hệ thống.
 --   Vai trò chủ CSDL / superuser bỏ qua RLS như cũ (migration, sao lưu).
+-- [2026-12-28 10:25 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — luôn trả boolean thật: phiên mới chưa từng đặt bizcity.tenant_scope ⇒ current_setting(…, true) là NULL;
+--   không COALESCE thì thân ra NULL (RLS vẫn chặn nhưng hợp đồng hàm + tự kiểm readiness / doctor vỡ). Mọi so sánh current_setting đều COALESCE(…, false).
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.bizcity_tenant_visible(row_tenant bigint)
  RETURNS boolean
  LANGUAGE sql
  STABLE PARALLEL SAFE
 AS $function$
-  SELECT current_setting('bizcity.tenant_scope', true) = 'all'
+  SELECT COALESCE(current_setting('bizcity.tenant_scope', true) = 'all', false)
       OR row_tenant IS NULL
       OR COALESCE(NULLIF(current_setting('bizcity.tenant_id', true), '')::bigint = row_tenant, false)
 $function$;
