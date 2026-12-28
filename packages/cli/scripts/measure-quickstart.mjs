@@ -139,7 +139,8 @@ async function machine(adminUrl) {
   let pgVersion, superuser; try { pgVersion = (await c.query('SHOW server_version')).rows[0].server_version; superuser = (await c.query('SELECT rolsuper FROM pg_roles WHERE rolname = current_user')).rows[0]?.rolsuper ?? null; } finally { await c.end(); }
   const npmV = (await run(WIN ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf8', shell: WIN })).stdout.trim();
   const cpus = os.cpus();
-  return { os: `${os.type()} ${os.release()} ${os.arch()}`, cpu: cpus[0]?.model?.trim(), cores: cpus.length, memGb: Math.round(os.totalmem() / 2 ** 30), node: process.version, npm: npmV, postgres: pgVersion, superuserLogin: superuser };
+  // [2026-12-29 03:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-tien: Math.round ở đây là GB RAM của máy đo, không phải tiền
+  return { os: `${os.type()} ${os.release()} ${os.arch()}`, cpu: cpus[0]?.model?.trim(), cores: cpus.length, memGb: Math.round(os.totalmem() / 2 ** 30), node: process.version, npm: npmV, postgres: pgVersion, superuserLogin: superuser }; // kiem-tien: bỏ qua — làm tròn tổng RAM (GB) để in hồ sơ máy đo, không phải tiền
 }
 
 function summary(runs) {

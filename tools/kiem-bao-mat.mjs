@@ -125,4 +125,6 @@ if (flag('--phu-thuoc')) {
 }
 const byRule = Object.fromEntries(Object.keys(FIX).map((k) => [k, found.filter((f) => f.rule === k).length]));
 console.log(`kiem-bao-mat: ${found.length} phát hiện (${Object.entries(byRule).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ') || 'không'}) · sổ nợ ${ledger.debts.length} · mới ${fresh.length} — ${fresh.length || depFail ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
+// [2026-12-29 03:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì thoát khác 0 cả khi thiếu --check (trừ --ghi đã ghi sổ nợ)
+if (fresh.length) process.exitCode = 1;
 if ((flag('--check') && fresh.length) || depFail) process.exit(1);
