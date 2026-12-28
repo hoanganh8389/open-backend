@@ -4,8 +4,8 @@
 /**
  * KHOÁ API CỦA ĐƠN VỊ (`api_keys`, khoá không gắn app). App gắn `API_KEY_ACTIONS` như các action lõi khác; lõi không tự mở đường.
  *
- *   core.api-key.list     GET    /api/v1/api-keys        danh sách (không bao giờ trả khoá, chỉ tiền tố)
- *   core.api-key.create   POST   /api/v1/api-keys        tạo; khoá đầy đủ chỉ trả một lần ở đây (bằng chứng / bản phản hồi lưu che `key`)
+ *   core.api-key.list     GET    /api/v1/api-keys        danh sách (không bao giờ trả khoá, chỉ tiền tố; hạn dùng + đã hết hạn chưa)
+ *   core.api-key.create   POST   /api/v1/api-keys        tạo, `expiresAt` tuỳ chọn (tương lai); khoá đầy đủ chỉ trả một lần ở đây (bằng chứng / bản phản hồi lưu che `key`)
  *   core.api-key.delete   DELETE /api/v1/api-keys/:id    thu hồi (đặt revoked_at; khoá đã thu hồi ⇒ NOT_FOUND)
  *
  * Phạm vi khoá lấy từ sổ `registerApiScopes` (nền khai `documents:write`, `reports:read`; app cộng thêm, vd open-ketoan `catalog:write`) —
@@ -34,6 +34,8 @@ function assertHolds(auth: AuthContext, permissions: Iterable<string>, what: str
 const KeyRow = z.object({
   id: z.string(), name: z.string(), keyPrefix: z.string(), scopes: z.array(z.string()),
   lastUsedAt: z.date().nullable(), revokedAt: z.date().nullable(), createdAt: z.date(),
+  // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — hạn dùng hiện trong danh sách
+  expiresAt: z.date().nullable(), expired: z.boolean(),
 });
 
 /**
@@ -46,9 +48,11 @@ export const apiKeyListAction = defineAction({
   expose: { http: { method: 'GET', path: '/api/v1/api-keys' }, ...NO_AI },
   async handler(ctx) {
     const rows = await ctx.data.tx.selectFrom('api_keys')
-      .select(['id', 'name', 'key_prefix', 'scopes', 'last_used_at', 'revoked_at', 'created_at'])
+      .select(['id', 'name', 'key_prefix', 'scopes', 'last_used_at', 'revoked_at', 'created_at', 'expires_at'])
       .where('tenant_id', '=', ctx.tenant.id).orderBy('created_at', 'desc').execute();
-    return rows.map((k) => ({ id: String(k.id), name: k.name, keyPrefix: k.key_prefix, scopes: k.scopes, lastUsedAt: k.last_used_at, revokedAt: k.revoked_at, createdAt: k.created_at }));
+    const now = Date.now();
+    return rows.map((k) => ({ id: String(k.id), name: k.name, keyPrefix: k.key_prefix, scopes: k.scopes, lastUsedAt: k.last_used_at, revokedAt: k.revoked_at, createdAt: k.created_at,
+      expiresAt: k.expires_at, expired: k.expires_at !== null && new Date(k.expires_at).getTime() <= now }));
   },
 });
 
@@ -56,6 +60,9 @@ const CreateInput = z.object({
   name: z.string().trim().min(1).max(120),
   scopes: z.array(z.string()).min(1).default(DEFAULT_SCOPES)
     .refine((s) => s.every((x) => listApiScopes().includes(x)), { message: 'Phạm vi khoá không có trong sổ phạm vi (registerApiScopes)' }),
+  // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — hạn dùng (ISO 8601 có múi giờ), phải ở tương lai; bỏ trống = không hạn
+  expiresAt: z.string().datetime({ offset: true }).optional()
+    .refine((v) => v === undefined || Date.parse(v) > Date.now(), { message: 'Hạn dùng của khoá phải ở tương lai' }),
 });
 
 /**
@@ -64,17 +71,17 @@ const CreateInput = z.object({
  */
 export const apiKeyCreateAction = defineAction({
   id: 'core.api-key.create', title: 'Tạo khoá API (khoá chỉ trả về một lần)', ...Meta, effect: 'write', sideEffects: ['settings'], idempotency: 'natural',
-  input: CreateInput, output: z.object({ id: z.string(), key: z.string(), keyPrefix: z.string() }),
+  input: CreateInput, output: z.object({ id: z.string(), key: z.string(), keyPrefix: z.string(), expiresAt: z.date().nullable() }),
   expose: { http: { method: 'POST', path: '/api/v1/api-keys', status: 201 }, ...NO_AI },
   evidence: { objectType: 'api_key' },
   async handler(ctx, input) {
     assertHolds(ctx.legacyAuth, scopePermissions(input.scopes), 'Khoá API');
     const k = generateApiKey();
     const row = await ctx.data.tx.insertInto('api_keys')
-      .values({ tenant_id: ctx.tenant.id, name: input.name, key_prefix: k.prefix, key_hash: k.hash, scopes: input.scopes })
-      .returning(['id']).executeTakeFirstOrThrow();
-    await writeAudit(ctx.data.tx, { tenantId: ctx.tenant.id, actor: ctx.actor.id, action: 'api_key.create', objectType: 'api_key', objectId: String(row.id), after: { name: input.name, scopes: input.scopes } });
-    return { id: String(row.id), key: k.key, keyPrefix: k.prefix };
+      .values({ tenant_id: ctx.tenant.id, name: input.name, key_prefix: k.prefix, key_hash: k.hash, scopes: input.scopes, expires_at: input.expiresAt ?? null })
+      .returning(['id', 'expires_at']).executeTakeFirstOrThrow();
+    await writeAudit(ctx.data.tx, { tenantId: ctx.tenant.id, actor: ctx.actor.id, action: 'api_key.create', objectType: 'api_key', objectId: String(row.id), after: { name: input.name, scopes: input.scopes, expiresAt: input.expiresAt ?? null } });
+    return { id: String(row.id), key: k.key, keyPrefix: k.prefix, expiresAt: row.expires_at };
   },
 });
 

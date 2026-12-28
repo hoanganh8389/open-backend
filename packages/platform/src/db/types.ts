@@ -126,6 +126,9 @@ export interface ApiKeysTable {
   created_at: TimestampDefault;
   /** Khoá của app ngoài tiến trình (0051): quyền theo app_installations. NULL = khoá tích hợp thường. */
   app_key: ColumnType<string | null, string | null | undefined, string | null>;
+  // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4
+  /** Hạn dùng (0037); quá hạn ⇒ 401 AUTH_API_KEY_EXPIRED. NULL = không hạn. */
+  expires_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 }
 
 
