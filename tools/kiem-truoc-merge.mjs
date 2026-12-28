@@ -14,6 +14,9 @@
 //   Máy kiểm cần bizcity-platform (canNen) chạy khi có BIZCITY_PLATFORM_DIR hoặc ../bizcity-platform; không có ⇒ SKIP (SKIP ≠ ĐẠT).
 //   Thoát: 0 ĐẠT · 1 KHÔNG ĐẠT · 2 tham số sai.
 //
+//   kiem-lean-code cần bộ phân tích ở tools/lean-code (ngoài workspace, ADR-0002): cài một lần bằng `(cd tools/lean-code && npm ci)` (eslint, jscpd,
+//   depcruise). Chưa cài ⇒ SKIP, không bao giờ ĐẠT.
+//   Dòng cuối luôn in: `FAIL chặn <n> · SKIP <n> · PASS <n>` (+ số máy kiểm mức báo hỏng).
 //   Không có trong cổng (cần tham số / CSDL / chậm, chỉ báo cáo): kiem-ke-thua, kiem-ban-phat-hanh, kiem-repo-khach (cần app / bản phát hành),
 //   kiem-lean, kiem-luoc-do (cần CSDL), kiem-uif-ung-dung --app (cần app), kiem-thu-vien (chỉ báo cáo, ~17 s).
 import { spawn } from 'node:child_process';
@@ -45,8 +48,8 @@ export const DANH_SACH = [
   { ten: 'backend-maturity --check', tep: T('backend-maturity.mjs'), doi: ['--check'] },
   { ten: 'kiem-uif-ung-dung --self-test', tep: T('kiem-uif-ung-dung.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-chu-thanh-phan --strict', tep: T('kiem-chu-thanh-phan.mjs'), doi: ['--strict'], muc: 'bao', ghiChu: 'chủ chưa cho chặn (ADR-0025 Q-0025-2)' },
-  { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'main còn 2 phát hiện mới (2026-12-29) — chặn sau khi trả' },
-  { ten: 'kiem-lean-code --check', tep: T('kiem-lean-code.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'cần depcruise ở tools/lean-code (máy dev)' },
+  { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'mức báo (OB-L0 2026-12-29): main còn 2 phát hiện mới, chặn sau khi OB-L4 trả' },
+  { ten: 'kiem-lean-code --check', tep: T('kiem-lean-code.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'mức báo; cài bộ phân tích: (cd tools/lean-code && npm ci)' },
   // Cần dist (sau `pnpm run build`).
   { ten: 'kiem-css --check', tep: T('kiem-css.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'kiem-uif', tep: T('kiem-uif.mjs'), nhom: 'sau' },
@@ -102,6 +105,8 @@ async function main() {
       const r = await chay(m, env);
       // Máy kiểm của bizcity-platform thoát 2 = không thấy bộ kiểm (bản sao cũ / thiếu công cụ) ⇒ chưa đo, SKIP (≠ ĐẠT).
       if (m.canNen && r.ma === 2) { kq[k] = { m, r, trang: 'SKIP', lyDo: 'thoát 2: bizcity-platform thiếu bộ kiểm' }; continue; }
+      // [2026-12-29 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — bộ phân tích chưa cài (vd `depcruise: missing`) ⇒ chưa đo: SKIP, không ĐẠT, không KHÔNG ĐẠT.
+      if (m.canNen && /: missing\b/.test(r.chu)) { kq[k] = { m, r, trang: 'SKIP', lyDo: 'bộ phân tích chưa cài — (cd tools/lean-code && npm ci)' }; continue; }
       const lyDo = r.ma !== 0 ? `thoát ${r.ma}` : lyDoTrongChu(r.chu);
       kq[k] = { m, r, trang: lyDo ? 'KHÔNG ĐẠT' : 'ĐẠT', lyDo };
     }
@@ -124,7 +129,8 @@ async function main() {
     else dat++;
   }
   const ketLuan = hong ? 'KHÔNG ĐẠT' : 'ĐẠT';
-  console.log(`kiem-truoc-merge (${nhom}): ${dat} đạt · ${hong} hỏng · ${bo} skip (chưa chứng minh) · ${bao} báo — ${ketLuan}`);
+  // [2026-12-29 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — dòng đếm cuối theo OB-L0: FAIL chặn · SKIP · PASS (SKIP không bao giờ cộng vào PASS).
+  console.log(`kiem-truoc-merge (${nhom}): FAIL chặn ${hong} · SKIP ${bo} · PASS ${dat} · báo hỏng ${bao} — ${ketLuan}`);
   process.exit(hong ? 1 : 0);
 }
 

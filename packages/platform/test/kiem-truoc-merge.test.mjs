@@ -52,16 +52,25 @@ test('mọi máy kiểm đạt ⇒ thoát 0; mức "bao" hỏng chỉ in, không
   const r = chayCong(ds);
   assert.equal(r.status, 0, r.stdout);
   assert.match(r.stdout, /KHÔNG ĐẠT \(báo, không chặn\).*chưa cho chặn/);
-  assert.match(r.stdout, /1 đạt · 0 hỏng · 0 skip .* 1 báo — ĐẠT/);
+  assert.match(r.stdout, /FAIL chặn 0 · SKIP 0 · PASS 1 · báo hỏng 1 — ĐẠT/);
 });
 
 test('thiếu bizcity-platform ⇒ SKIP (không tính đạt); --strict ⇒ hỏng; --nhom lọc nhóm', () => {
   const { ds } = dung([{ chu: 'ok' }, { chu: 'ok', extra: { canNen: true } }, { chu: 'KHÔNG ĐẠT', extra: { nhom: 'sau' } }]);
   const truoc = chayCong(ds, '--nhom', 'truoc');
   assert.equal(truoc.status, 0, truoc.stdout);
-  assert.match(truoc.stdout, /1 đạt · 0 hỏng · 1 skip/);
+  assert.match(truoc.stdout, /FAIL chặn 0 · SKIP 1 · PASS 1/);
   assert.doesNotMatch(truoc.stdout, /may2/);
   assert.equal(chayCong(ds, '--nhom', 'truoc', '--strict').status, 1);
   assert.equal(chayCong(ds, '--nhom', 'sau').status, 1);
   assert.equal(chayCong(ds, '--nhom', 'sai').status, 2);
+});
+
+test('bộ phân tích chưa cài (depcruise: missing) ⇒ SKIP, không ĐẠT', () => {
+  const nen = mkdtempSync(path.join(tmpdir(), 'nen-'));
+  const { ds } = dung([{ chu: 'R-STD-LCQ-8: depcruise: missing — chưa cài\nmới 0 — BỊ CHẶN', ma: 1, extra: { canNen: true, muc: 'bao' } }]);
+  const r = spawnSync(process.execPath, [TOOL, '--danh-sach', ds], { encoding: 'utf8', env: { ...process.env, BIZCITY_PLATFORM_DIR: nen } });
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /· may0 .*SKIP.*npm ci/);
+  assert.match(r.stdout, /FAIL chặn 0 · SKIP 1 · PASS 0/);
 });
