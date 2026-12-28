@@ -21,7 +21,7 @@
       "name": "Project / instance",
       "weight": 8,
       "lane": "OB-L1",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/db/site-provisioner.ts",
@@ -56,7 +56,7 @@
       "name": "Auth / session / credentials",
       "weight": 9,
       "lane": "OB-L1",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/core/auth-actions.ts",
@@ -108,7 +108,7 @@
       "name": "Authorization / RLS / policy",
       "weight": 10,
       "lane": "OB-L1",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 55,
       "sources": [
         "packages/platform/src/core/authz/engine.ts",
@@ -152,7 +152,7 @@
       "name": "Data API over app-owned tables",
       "weight": 8,
       "lane": "OB-L1",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 45,
       "sources": [
         "packages/platform/src/db/client.ts",
@@ -187,7 +187,7 @@
       "name": "Schema / migrations",
       "weight": 7,
       "lane": "OB-L1",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 40,
       "sources": [
         "packages/platform/src/db/migrate.ts",
@@ -223,7 +223,7 @@
       "name": "REST / OpenAPI",
       "weight": 8,
       "lane": "OB-L1",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 60,
       "sources": [
         "packages/platform/src/core/actions.ts",
@@ -257,7 +257,7 @@
       "name": "Client SDK (JS/TS)",
       "weight": 6,
       "lane": "OB-L2",
-      "owner": null,
+      "owner": "lane T",
       "estimatePct": 15,
       "sources": [
         "packages/web-shell/src/action-client.ts"
@@ -280,7 +280,7 @@
       "name": "Admin console",
       "weight": 6,
       "lane": "OB-L2",
-      "owner": null,
+      "owner": "lane I",
       "estimatePct": 25,
       "sources": [
         "packages/web-shell/src/auth-screen.tsx",
@@ -323,7 +323,7 @@
       "name": "CLI / install / quickstart",
       "weight": 6,
       "lane": "OB-L2",
-      "owner": null,
+      "owner": "lane I",
       "estimatePct": 35,
       "sources": [
         "packages/cli/src/cli.mjs",
@@ -358,7 +358,7 @@
       "name": "Realtime (SSE)",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": null,
+      "owner": "lane I",
       "estimatePct": 10,
       "sources": [
         "packages/platform/src/core/events.ts",
@@ -392,7 +392,7 @@
       "name": "Files",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": null,
+      "owner": "lane I",
       "estimatePct": 35,
       "sources": [
         "packages/platform/src/core/documents.ts",
@@ -424,7 +424,7 @@
       "name": "Jobs / schedules",
       "weight": 5,
       "lane": "OB-L3",
-      "owner": null,
+      "owner": "lane I",
       "estimatePct": 65,
       "sources": [
         "packages/platform/src/core/jobs.ts",
@@ -456,7 +456,7 @@
       "name": "Notifications",
       "weight": 3,
       "lane": "OB-L3",
-      "owner": null,
+      "owner": "lane R",
       "estimatePct": 40,
       "sources": [
         "packages/platform/src/core/notify.ts",
@@ -488,7 +488,7 @@
       "name": "MCP / agent tools",
       "weight": 4,
       "lane": "OB-L2",
-      "owner": null,
+      "owner": "lane R",
       "estimatePct": 55,
       "sources": [
         "packages/platform/src/core/mcp.ts"
@@ -518,7 +518,7 @@
       "name": "Operations / trust",
       "weight": 6,
       "lane": "OB-L4",
-      "owner": null,
+      "owner": "lane R",
       "estimatePct": 45,
       "sources": [
         "packages/server/src/index.ts",
@@ -554,7 +554,7 @@
       "name": "Silk experience",
       "weight": 4,
       "lane": "OB-L4",
-      "owner": null,
+      "owner": "lane R",
       "estimatePct": 20,
       "sources": [
         "docs/silk/index.json",
@@ -648,7 +648,7 @@
   "blockers": [
     {
       "id": "OB-B1",
-      "what": "RLS helper bizcity_tenant_visible returns true when bizcity.tenant_id is empty, so a query outside request context sees every tenant. Must be decided before a generic data API exists.",
+      "what": "RLS helper bizcity_tenant_visible returns true when bizcity.tenant_id is empty, so a query outside request context sees every tenant. Must be decided before a generic data API exists. Owner decision 2026-12-28: fail-closed, with an explicit exception for system rows only; fix and two-tenant test are lane T work, claimed in CLAIMS.",
       "ref": "packages/platform/db/migrations/0001_platform_nen_tang.sql:3197"
     },
     {
@@ -663,7 +663,7 @@
     },
     {
       "id": "OB-B4",
-      "what": "Lane owners (DRI) per pillar are not assigned; M1 cannot close.",
+      "what": "Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 lane T, OB08–OB12 lane I, OB13–OB16 lane R). A named person per pillar still takes the work with a CLAIMS row before code.",
       "ref": "docs/phases/LANES.md"
     }
   ],

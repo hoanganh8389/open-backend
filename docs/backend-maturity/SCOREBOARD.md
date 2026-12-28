@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `be3e1fc099` · measured 2026-12-27T16:24:55.696Z
 
-**Verified score 25.4 / 100 · stage M0 · checks 44/44 PASS**
+**Verified score 25.4 / 100 · stage M1 · checks 44/44 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -13,22 +13,22 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Pillar | Weight | Level | Points | Lane | Owner | Estimate | Why |
 |---|---:|---|---:|---|---|---:|---|
-| OB01 Project / instance | 8 | C1 | 1.6 | OB-L1 | unassigned | 65 % | Lean requirement missing: OB01-R2 |
-| OB02 Auth / session / credentials | 9 | C2 | 3.6 | OB-L1 | unassigned | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB03 Authorization / RLS / policy | 10 | C1 | 2 | OB-L1 | unassigned | 55 % | Lean requirement missing: OB03-R2, OB03-R3 |
-| OB04 Data API over app-owned tables | 8 | C1 | 1.6 | OB-L1 | unassigned | 45 % | Lean requirement missing: OB04-R2 |
-| OB05 Schema / migrations | 7 | C1 | 1.4 | OB-L1 | unassigned | 40 % | Lean requirement missing: OB05-R2 |
-| OB06 REST / OpenAPI | 8 | C1 | 1.6 | OB-L1 | unassigned | 60 % | Lean requirement missing: OB06-R2 |
-| OB07 Client SDK (JS/TS) | 6 | C1 | 1.2 | OB-L2 | unassigned | 15 % | Lean requirement missing: OB07-R1 |
-| OB08 Admin console | 6 | C1 | 1.2 | OB-L2 | unassigned | 25 % | Lean requirement missing: OB08-R2, OB08-R3 |
-| OB09 CLI / install / quickstart | 6 | C1 | 1.2 | OB-L2 | unassigned | 35 % | Lean requirement missing: OB09-R2 |
-| OB10 Realtime (SSE) | 5 | C1 | 1 | OB-L3 | unassigned | 10 % | Lean requirement missing: OB10-R2 |
-| OB11 Files | 5 | C1 | 1 | OB-L3 | unassigned | 35 % | Lean requirement missing: OB11-R2 |
-| OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | unassigned | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB13 Notifications | 3 | C2 | 1.2 | OB-L3 | unassigned | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L2 | unassigned | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | unassigned | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB16 Silk experience | 4 | C1 | 0.8 | OB-L4 | unassigned | 20 % | Lean requirement missing: OB16-R2 |
+| OB01 Project / instance | 8 | C1 | 1.6 | OB-L1 | lane T | 65 % | Lean requirement missing: OB01-R2 |
+| OB02 Auth / session / credentials | 9 | C2 | 3.6 | OB-L1 | lane T | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB03 Authorization / RLS / policy | 10 | C1 | 2 | OB-L1 | lane T | 55 % | Lean requirement missing: OB03-R2, OB03-R3 |
+| OB04 Data API over app-owned tables | 8 | C1 | 1.6 | OB-L1 | lane T | 45 % | Lean requirement missing: OB04-R2 |
+| OB05 Schema / migrations | 7 | C1 | 1.4 | OB-L1 | lane T | 40 % | Lean requirement missing: OB05-R2 |
+| OB06 REST / OpenAPI | 8 | C1 | 1.6 | OB-L1 | lane T | 60 % | Lean requirement missing: OB06-R2 |
+| OB07 Client SDK (JS/TS) | 6 | C1 | 1.2 | OB-L2 | lane T | 15 % | Lean requirement missing: OB07-R1 |
+| OB08 Admin console | 6 | C1 | 1.2 | OB-L2 | lane I | 25 % | Lean requirement missing: OB08-R2, OB08-R3 |
+| OB09 CLI / install / quickstart | 6 | C1 | 1.2 | OB-L2 | lane I | 35 % | Lean requirement missing: OB09-R2 |
+| OB10 Realtime (SSE) | 5 | C1 | 1 | OB-L3 | lane I | 10 % | Lean requirement missing: OB10-R2 |
+| OB11 Files | 5 | C1 | 1 | OB-L3 | lane I | 35 % | Lean requirement missing: OB11-R2 |
+| OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | lane I | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB13 Notifications | 3 | C2 | 1.2 | OB-L3 | lane R | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L2 | lane R | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | lane R | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB16 Silk experience | 4 | C1 | 0.8 | OB-L4 | lane R | 20 % | Lean requirement missing: OB16-R2 |
 
 ## Lean requirements still missing
 
@@ -68,7 +68,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-09 | M2 | OB-L4 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | NOT_RUN |
 | LEAN-10 | M4 | OB-L4 | required service count, resource footprint and workload measured and published | NOT_RUN |
 
-M1 is open for: OB01, OB02, OB03, OB04, OB05, OB06, OB07, OB08, OB09, OB10, OB11, OB12, OB13, OB14, OB15, OB16 (owner not assigned or not mapped).
+M1 is open for: none.
 
 ## M2A Launchable Preview gates
 
@@ -109,10 +109,10 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 
 ## Blockers
 
-- **OB-B1** RLS helper bizcity_tenant_visible returns true when bizcity.tenant_id is empty, so a query outside request context sees every tenant. Must be decided before a generic data API exists. (`packages/platform/db/migrations/0001_platform_nen_tang.sql:3197`)
+- **OB-B1** RLS helper bizcity_tenant_visible returns true when bizcity.tenant_id is empty, so a query outside request context sees every tenant. Must be decided before a generic data API exists. Owner decision 2026-12-28: fail-closed, with an explicit exception for system rows only; fix and two-tenant test are lane T work, claimed in CLAIMS. (`packages/platform/db/migrations/0001_platform_nen_tang.sql:3197`)
 - **OB-B2** GitHub CI of open-silk has failed on infrastructure since 2026-12-07; every result here is local evidence. (`docs/adr/ADR-0016`)
 - **OB-B3** No app outside the core uses these pillars through a public surface yet, so no pillar can reach C3. (`docs/backend-maturity/rubric.json levels.C3`)
-- **OB-B4** Lane owners (DRI) per pillar are not assigned; M1 cannot close. (`docs/phases/LANES.md`)
+- **OB-B4** Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 lane T, OB08–OB12 lane I, OB13–OB16 lane R). A named person per pillar still takes the work with a CLAIMS row before code. (`docs/phases/LANES.md`)
 
 ## Check results
 
