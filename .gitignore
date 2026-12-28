@@ -12,6 +12,8 @@ packages/cli/test/fixtures/app/data/
 # [2026-12-19 05:35 PM Johnny Chu - Chu Hoàng Anh] L-216 — cùng lỗi ở thư mục của từng package (test chạy với cwd = package)
 packages/*/data/
 packages/cli/test/.tmp-*/
+# [2026-12-28 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 — bản chép mẫu app do prepack tạo trong gói CLI (nguồn: templates/tarball-app)
+packages/cli/templates/app/
 
 # [2026-12-07 Johnny Chu - Chu Hoàng Anh] EL-P2 (ADR-0016 D3) — Sổ bằng chứng kiểm chứng cục bộ: không commit
 .bizcity/evidence/

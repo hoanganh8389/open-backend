@@ -12,6 +12,35 @@ The CLI runs the **same operations** as the HTTP API and MCP:
 - Remote commands call the core action over HTTP. MCP uses the same action (`expose.mcp`).
 - Deploy commands call the functions of the `@bizcity/server` your app has installed. No second copy of the core is involved.
 
+## A new app in one command — `init` <!-- [2026-12-28 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 -->
+
+No open-backend checkout needed: the app template ships inside this package.
+
+```bash
+npx --package https://github.com/hoanganh8389/open-backend/releases/download/v<version>/bizcity-cli-<version>.tgz bizcity init my-app
+# or, with the CLI installed: bizcity init my-app
+```
+
+`init`:
+
+- copies the app template (`templates/tarball-app` of the repository) as is; only `package.json` changes, to point the `@bizcity/*` packages at the same version as this CLI (the GitHub Release, or `--core-from <folder|url>` for local tarballs);
+- writes `.env` (mode 600 where the OS supports it) with a fresh `JWT_SECRET` and `BIZCITY_SECRETS_KEY` — never a default — plus `NODE_ENV=production`, `PORT` and `APP_RUNTIME_ROLE`. `DATABASE_URL` is copied from your environment if set, otherwise left for you to fill in;
+- writes `.env.run` with `DB_SET_ROLE`, loaded only to start the server, so deploy steps run as the login role and the server as the runtime role;
+- refuses a folder that is not empty (`CLI_INIT_NOT_EMPTY`, exit 1), never prints a secret, fetches nothing and sends nothing.
+
+It prints the next commands:
+
+```bash
+cd my-app
+npm install
+node --env-file=.env ops.mjs migrate      # core + app migrations, creates the runtime role
+node --env-file=.env ops.mjs install      # record the modules
+node --env-file=.env ops.mjs bootstrap    # first tenant + owner; sign-in in .owner-signin.txt
+node --env-file=.env --env-file=.env.run main.mjs
+```
+
+Flags: `--runtime-role <name>` (default `<folder>_runtime`), `--port <n>` (default 4100), `--core-from <folder|url>`.
+
 ## Against a running app — no SSH, no database access
 
 ```bash
