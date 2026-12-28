@@ -58,3 +58,28 @@ test('gỡ module: số đơn vị còn bật KHÔNG gồm đơn vị đã tắt
   assert.deepEqual(r.uninstalled, ['obb1u'], JSON.stringify(r));
   assert.equal(r.enabledTenants.obb1u, total - 1, `${total} đơn vị, một đã tắt (đơn vị ${a} còn bật)`);
 });
+
+// [2026-12-28 11:55 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — runOne luôn gắn đơn vị CỦA DÒNG GIAO (c.tenant_id), không giữ đơn vị của người gọi.
+//   Trước bản sửa: gọi dispatchPeersOnce trong ngữ cảnh đơn vị A ⇒ dòng giao của B chạy dưới đơn vị A ⇒ RLS giấu dòng B ⇒ lost / giao sai đơn vị.
+const CH2 = 'obb1.ab';
+const seenAb = [];
+if (url) P.registerOutboundChannel({ id: CH2, module: 'obb1', on: ['obb1.ab.da-tao'], blockSubjectOnDead: false,
+  async deliver(c) {
+    const { currentRequest } = await import('../dist/core/request-context.js');
+    seenAb.push({ row: String(c.tenant_id), ctx: currentRequest()?.tenantId });
+    return { class: 'done' };
+  } });
+
+test('gọi bộ gửi trong ngữ cảnh đơn vị A, dòng giao của đơn vị B ⇒ B được giao đúng, dưới đơn vị B', { skip }, async () => {
+  const { withRequestContext } = await import('../dist/core/request-context.js');
+  const tA = await themDonVi(url, 'obb1-qa');
+  const tB = await themDonVi(url, 'obb1-qb');
+  const id = await db.transaction().execute((trx) => emitEvent(trx, { tenantId: tB, type: 'obb1.ab.da-tao', subject: 'obb1.ab:1', source: 'obb1', data: {}, actor: { kind: 'system', id: 'obb1' } }));
+  const r = await withRequestContext({ requestId: 'obb1-a', tenantId: String(tA) }, () => P.dispatchPeersOnce({ channels: [CH2] }));
+  assert.equal(r.done, 1, JSON.stringify(r));
+  assert.equal(r.lost ?? 0, 0, JSON.stringify(r));
+  assert.deepEqual(seenAb, [{ row: String(tB), ctx: String(tB) }]);
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  try { assert.equal((await c.query('SELECT status FROM event_deliveries WHERE consumer = $1 AND event_id = $2', [CH2, id])).rows[0].status, 'done'); }
+  finally { await c.end(); }
+});

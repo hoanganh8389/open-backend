@@ -437,9 +437,10 @@ const NEUTRAL_HOLD_MS = 10 * 60_000;
 // [2026-12-28 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — mỗi việc giao chạy TRONG đơn vị của nó (như deliverOne của events.ts): prepare / deliver / chốt của kênh đọc dữ liệu đơn vị
 //   (vd webhook app: activeInstallation, disabledModules). Ngoài đơn vị thì sau 0039 đọc ra rỗng ⇒ "skip ⇒ done" âm thầm, không gửi, không thử lại.
 function runOne(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult): Promise<Signal> {
-  const rc = currentRequest();
-  if (c.tenant_id == null || rc?.tenantId) return runOneInTenant(r, c, out);
-  return withRequestContext({ ...(rc ?? { requestId: `peer-${c.event_id}`, correlationId: c.correlation_id ?? c.event_id }), tenantId: String(c.tenant_id) }, () => runOneInTenant(r, c, out));
+  // [2026-12-28 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — LUÔN gắn đơn vị của việc giao (không giữ đơn vị của người gọi): dispatchPeersOnce nhận việc của mọi đơn vị, gọi trong ngữ cảnh A thì việc của B phải chạy trong B
+  if (c.tenant_id == null) return runOneInTenant(r, c, out);
+  const site = currentRequest()?.siteId;
+  return withRequestContext({ requestId: `peer-${c.event_id}`, correlationId: c.correlation_id ?? c.event_id, tenantId: String(c.tenant_id), ...(site ? { siteId: site } : {}) }, () => runOneInTenant(r, c, out));
 }
 
 async function runOneInTenant(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult): Promise<Signal> {
