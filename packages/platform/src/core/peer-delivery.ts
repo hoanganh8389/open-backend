@@ -27,7 +27,7 @@ import { logError } from './logger.js';
 import { withSystemScope } from './security/system-scope.js';
 import { instanceOrUndefined, selfInstance } from './instance.js';
 import { siteMode } from '../db/site.js';
-import { currentRequest } from './request-context.js';
+import { currentRequest, withRequestContext } from './request-context.js';
 import { egressFetch, egressPermit, egressTarget } from './egress.js';
 import { PING_EVENT_TYPE, RECEIPT_EVENT_TYPE, SYNC_CONTRACT, classifyResponse, signHmac, type DeliveryEnvelope, type PingReceipt, type SendClass, type SendResponse, type SyncEvent, type SyncTarget } from './sync-wire.js';
 
@@ -434,7 +434,15 @@ async function send(lane: Lane, p: Extract<Prepared, { url: string }>): Promise<
 
 const NEUTRAL_HOLD_MS = 10 * 60_000;
 
-async function runOne(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult): Promise<Signal> {
+// [2026-12-28 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — mỗi việc giao chạy TRONG đơn vị của nó (như deliverOne của events.ts): prepare / deliver / chốt của kênh đọc dữ liệu đơn vị
+//   (vd webhook app: activeInstallation, disabledModules). Ngoài đơn vị thì sau 0039 đọc ra rỗng ⇒ "skip ⇒ done" âm thầm, không gửi, không thử lại.
+function runOne(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult): Promise<Signal> {
+  const rc = currentRequest();
+  if (c.tenant_id == null || rc?.tenantId) return runOneInTenant(r, c, out);
+  return withRequestContext({ ...(rc ?? { requestId: `peer-${c.event_id}`, correlationId: c.correlation_id ?? c.event_id }), tenantId: String(c.tenant_id) }, () => runOneInTenant(r, c, out));
+}
+
+async function runOneInTenant(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult): Promise<Signal> {
   const { ch, lane } = r;
   const record = async (o: Outcome, result: 'done' | 'retry' | 'dead' | 'skipped') => {
     if (!(await settle(ch.id, c, o))) { out.lost += 1; return; }

@@ -18,6 +18,7 @@ import { Errors } from './errors.js';
 import { dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
 import { registerModuleLibraryDecls } from './libraries/context.js';
 import { withKnownTenant } from './security/tenant-bind.js';
+import { withSystemScope } from './security/system-scope.js';
 import { disabledModules, forgetTenantModules, gateModule, hashModuleDir, moduleDirEscapes, resetGatedModules } from './module-registry.js';
 
 /**
@@ -276,8 +277,9 @@ export async function uninstallModules(mods: readonly LifecycleModule[], keys: r
         history = history || ${JSON.stringify([{ at, by: opts.by, action: 'uninstall', from: row.version }])}::jsonb WHERE key = ${key}`.execute(db);
       rows.set(key, { ...row, status: 'disabled' });
       rep.uninstalled.push(key);
-      rep.enabledTenants[key] = Number((await sql<{ n: string }>`SELECT count(*) AS n FROM tenants t WHERE NOT EXISTS
-        (SELECT 1 FROM tenant_modules x WHERE x.tenant_id = t.id AND x.module_key = ${key} AND x.enabled = false)`.execute(db)).rows[0]?.n ?? 0);
+      // [2026-12-28 11:23 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đếm GỘP mọi đơn vị (tenant_modules có RLS): ngoài phạm vi hệ thống thì sau 0039 NOT EXISTS luôn đúng ⇒ đếm cả đơn vị đã tắt module
+      rep.enabledTenants[key] = Number((await withSystemScope(db, 'modules.uninstall-count', (tx) => sql<{ n: string }>`SELECT count(*) AS n FROM tenants t WHERE NOT EXISTS
+        (SELECT 1 FROM tenant_modules x WHERE x.tenant_id = t.id AND x.module_key = ${key} AND x.enabled = false)`.execute(tx))).rows[0]?.n ?? 0);
     } catch (e) { rep.errors.push(`${key}: hook gỡ lỗi — sổ chưa ghi, lần gỡ sau chạy lại hook: ${e instanceof Error ? e.message : String(e)}`); }
   }
   return rep;

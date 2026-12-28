@@ -21,7 +21,9 @@ import type { Db } from '../../db/client.js';
 export type SystemScopeReason =
   | 'auth.api-key' | 'auth.refresh' | 'auth.token'
   | 'events.dispatch' | 'events.clock' | 'events.metrics' | 'events.peer'
-  | 'sync.inbox';
+  | 'sync.inbox'
+  // [2026-12-28 11:23 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — số đơn vị còn bật module khi gỡ (uninstallModules, chỉ báo cáo, gộp mọi đơn vị)
+  | 'modules.uninstall-count';
 
 const uses = new Map<SystemScopeReason, number>();
 
