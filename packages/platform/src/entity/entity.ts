@@ -139,6 +139,9 @@ export interface EntityAccess {
   place?: { branch?: string; warehouse?: string };
   /** Table column with the row's creation time, for `edit_window_days`. Without it a rule that has `edit_window_days` refuses (fail closed). */
   createdAt?: string;
+  // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — ngày chứng từ của dòng, cho view_window_days
+  /** Declared `date` field with the row's document date, for `view_window_days`. Without it a rule that has `view_window_days` refuses (fail closed), in `get` and in the list alike. */
+  docDate?: string;
 }
 
 /**
@@ -451,6 +454,8 @@ function buildEntity(input: AnyEntityInput): EntityDef {
   // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — place phải là trường đã khai; createdAt là định danh cột
   for (const [k, f] of Object.entries(input.access?.place ?? {})) if (f !== undefined && !names.includes(f)) bad.push(`access.place.${k}: "${f}" không phải trường đã khai`);
   if (input.access?.createdAt !== undefined && !COL_RE.test(input.access.createdAt)) bad.push(`access.createdAt: "${input.access.createdAt}" không phải định danh cột`);
+  // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — docDate phải là trường kiểu date đã khai (cột date, đọc ra YYYY-MM-DD)
+  if (input.access?.docDate !== undefined && input.fields[input.access.docDate]?.kind !== 'date') bad.push(`access.docDate: "${input.access.docDate}" phải là trường kiểu date đã khai`);
   if (bad.length) throw new Error(`defineEntity ${input.key}: ${bad.join('; ')}`);
 
   const [mod, ent] = input.key.split('.') as [string, string];
@@ -476,6 +481,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
   const rowChecked = !!input.access;
   const placeOf = input.access?.place ?? {};
   const createdAtCol = input.access?.createdAt;
+  const docDateCol = input.access?.docDate; // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — trường date đã khai, có sẵn trong COLS
   const READ_COLS = rowChecked ? [...COLS, 'created_by', ...(createdAtCol ? [createdAtCol] : [])] : COLS;
   const str = (x: unknown) => (x == null || x === '' ? null : String(x));
   const resourceOf = (r: Record<string, unknown>): AuthzResourceContext => ({
@@ -483,6 +489,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
     ...(createdAtCol ? { createdAt: r[createdAtCol] == null ? null : new Date(r[createdAtCol] as string).toISOString() } : {}),
     ...(placeOf.branch ? { branchId: str(r[placeOf.branch]) } : {}),
     ...(placeOf.warehouse ? { warehouseId: str(r[placeOf.warehouse]) } : {}),
+    ...(docDateCol ? { docDate: str(r[docDateCol]) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
   });
   type Gate = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> } };
   const rowGate = async (ctx: Gate, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) await ctx.authz.require(perm, resourceOf(r)); };
@@ -536,7 +543,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
     defaultSort: [{ field: sortField, dir: 'asc' }], ...(archive ? { defaultWhere: [{ unlessField: 'archived_at', sql: 'archived_at IS NULL' }] } : {}), http: { path },
     ...(decorate ? { decorate } : {}),
     // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — collection khai access: danh sách / xuất / tìm chỉ trả dòng người gọi xem được theo nơi + người lập (cùng bộ tính với get)
-    ...(rowChecked ? { rowWhere: (ctx) => collectionWhere(ctx, acc.list!, { ...(placeKeys.length ? { place: placeOf } : {}), creatorColumn: 'created_by' }) } : {}),
+    ...(rowChecked ? { rowWhere: (ctx) => collectionWhere(ctx, acc.list!, { ...(placeKeys.length ? { place: placeOf } : {}), creatorColumn: 'created_by', ...(docDateCol ? { docDate: docDateCol } : {}), createdAt: !!createdAtCol }) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
   });
 
   // [2026-12-02 10:35 PM Johnny Chu - Chu Hoàng Anh] KHUNG-SEARCH-1 — thực thể có cột search ⇒ tự là một nguồn tìm (core.search.query): dòng chính = cột "name" nếu tìm được, không thì cột search đầu
