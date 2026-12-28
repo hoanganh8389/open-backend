@@ -39,7 +39,7 @@ import { bumpSession } from './security/session-state.js';
 // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — tra vé làm mới theo băm trước khi biết đơn vị ⇒ phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
 import {
-  authError, caller, clearRefreshCookie, dummy, enterTenant, issueSession, lockFamily, LoginResultSchema, REFRESH_COOKIE, resolveTenant, revokeFamilyOf, revokeSessions, safeIp,
+  accessTokenFor, authError, caller, clearRefreshCookie, dummy, enterTenant, issueSession, liveSessionOf, lockFamily, LoginResultSchema, REFRESH_COOKIE, resolveTenant, revokeFamilyOf, revokeSessions, safeIp,
   throttleHit, toSec, Transport, UserSummary, weakPassword,
 } from './auth-session.js';
 import { AUTH_TOKEN_ACTIONS, lockoutThresholdOf, USER_ACTIONS as USER_TOKEN_ACTIONS } from './auth-token-actions.js';
@@ -149,13 +149,13 @@ export const authLoginAction = defineAction({
 /* ── core.auth.refresh ── */
 
 /**
- * Action `core.auth.refresh`: rotate a refresh token for a new token pair. A token replaced at most `REFRESH_GRACE_SECONDS` ago still gets a new pair (parallel tabs, lost response);
+ * Action `core.auth.refresh`: rotate a refresh token for a new token pair. A token replaced at most `AUTH_POLICY.refreshGraceSeconds` ago yields one access token only (parallel tabs, lost response);
  * using it later revokes the whole session family (`AUTH_REFRESH_REUSED`).
  * @bizcity-role GRD
  */
 export const authRefreshAction = defineAction({
   id: 'core.auth.refresh', title: 'Làm mới vé đăng nhập', tags: ['auth'],
-  description: 'Đổi vé làm mới lấy vé mới (xoay, bizcity_users@1 §11). Vé vừa được thay còn đổi được trong 30 giây; dùng lại sau đó ⇒ thu hồi cả họ phiên (AUTH_REFRESH_REUSED).',
+  description: 'Đổi vé làm mới lấy vé mới (xoay, bizcity_users@1 §11). Vé vừa được thay còn đổi được trong 30 giây nhưng chỉ lấy vé truy cập (trả lời không có vé làm mới: bỏ vé cũ đi); dùng lại sau đó ⇒ thu hồi cả họ phiên (AUTH_REFRESH_REUSED).',
   permission: 'public', effect: 'write', idempotency: 'natural', sideEffects: ['settings'], secretInput: true,
   publicWrite: { reason: 'mang vé làm mới thay cho vé truy cập đã hết hạn (R-USER-20)' },
   input: z.object({ refreshToken: z.string().max(200).optional(), refreshTransport: Transport }),
@@ -177,12 +177,12 @@ export const authRefreshAction = defineAction({
     const row = found && await tx.selectFrom('user_sessions as s').innerJoin('users as u', 'u.id', 's.user_id')
       .select(['s.id', 's.tenant_id', 's.family_id', 's.family_started_at', 's.session_version as s_sv', 's.expires_at', 's.revoked_reason', 's.granted_perms', 's.family_expires_at',
         'u.id as user_id', 'u.email', 'u.full_name', 'u.role', 'u.is_active', 'u.session_version', 'u.must_change_password',
-        sql<number | null>`extract(epoch FROM clock_timestamp() - s.revoked_at)::float8`.as('revoked_ago'),
-        sql<boolean>`EXISTS (SELECT 1 FROM user_sessions f WHERE f.family_id = s.family_id AND f.revoked_at IS NULL AND f.expires_at > now())`.as('family_live')])
+        sql<number | null>`extract(epoch FROM clock_timestamp() - s.revoked_at)::float8`.as('revoked_ago')])
       .where('s.id', '=', String(found.id)).executeTakeFirst();
+    const live = row?.revoked_reason === 'rotated' ? await liveSessionOf(tx, String(row.family_id)) : undefined;
     const d = P.refreshDecision(row ? {
       revokedReason: row.revoked_reason, expiresAt: toSec(row.expires_at)!, familyStart: toSec(row.family_started_at)!,
-      userActive: row.is_active, sessionVersionOk: Number(row.s_sv) === Number(row.session_version), rotatedAgoSec: row.revoked_ago, familyLive: row.family_live,
+      userActive: row.is_active, sessionVersionOk: Number(row.s_sv) === Number(row.session_version), rotatedAgoSec: row.revoked_ago, familyLive: !!live,
     } : null, now);
     const reuse = async (): Promise<never> => {
       // Thu hồi cả họ + bằng chứng, commit riêng (lỗi ném ra huỷ giao dịch của action).
@@ -202,24 +202,25 @@ export const authRefreshAction = defineAction({
       return fail(d.reason);
     }
     const r = row!;
-    if (d.grace) {
-      // Vé vừa được thay: mở thêm một phiên cùng họ, không động vào phiên đã cấp trước (cửa sổ kia đang dùng). Ghi bằng chứng để soát được.
+    const user = {
+      id: String(r.user_id), tenant_id: String(r.tenant_id), email: r.email, full_name: r.full_name, role: r.role, session_version: Number(r.session_version), must_change_password: r.must_change_password,
+      granted_perms: r.granted_perms, // [2026-12-11 01:07 PM Johnny Chu - Chu Hoàng Anh] SSO-CORE-1 — quyền SSO đi theo cả họ phiên (0026)
+    };
+    if (d.outcome === 'access_only') {
+      // Vé vừa được thay: chỉ một vé truy cập gắn với phiên nối tiếp. Không đụng cookie: cửa sổ kia vừa nhận cookie đúng. Ghi bằng chứng để soát được.
       await writeEvidence(tx, {
         tenantId: String(r.tenant_id), actor: `user:${r.user_id}`, actorKind: 'user', action: 'core.auth.refresh', moduleId: 'core', objectType: 'session-family',
         objectId: String(r.family_id), requestId: ctx.requestId, result: { ok: true }, after: { reason: 'rotated_grace' },
       });
-    } else {
-      // Xoay. Khoá họ phiên đã xếp hàng các lần làm mới; dòng không còn sống ở đây nghĩa là vừa bị thu hồi (khoá người, đổi mật khẩu…).
-      // Lúc xoay lấy giờ hiện tại, không lấy đầu giao dịch: khoảng cho phép không bị thời gian chờ khoá ăn mất.
-      const won = await tx.updateTable('user_sessions').set({ revoked_at: sql`clock_timestamp()`, revoked_reason: 'rotated', last_used_at: sql`now()` })
-        .where('id', '=', String(r.id)).where('revoked_at', 'is', null).returning('id').executeTakeFirst();
-      if (!won) return fail('AUTH_SESSION_REVOKED');
+      return accessTokenFor(user, live!); // access_only chỉ có khi họ phiên còn dòng sống
     }
+    // Xoay. Khoá họ phiên đã xếp hàng các lần làm mới; dòng không còn sống ở đây nghĩa là vừa bị thu hồi (khoá người, đổi mật khẩu…).
+    // Lúc xoay lấy giờ hiện tại, không lấy đầu giao dịch: khoảng cho phép không bị thời gian chờ khoá ăn mất.
+    const won = await tx.updateTable('user_sessions').set({ revoked_at: sql`clock_timestamp()`, revoked_reason: 'rotated', last_used_at: sql`now()` })
+      .where('id', '=', String(r.id)).where('revoked_at', 'is', null).returning('id').executeTakeFirst();
+    if (!won) return fail('AUTH_SESSION_REVOKED');
     const transport = input.refreshTransport ?? (fromCookie && ctx.http ? 'cookie' : 'body');
-    const { result } = await issueSession(tx, ctx, {
-      id: String(r.user_id), tenant_id: String(r.tenant_id), email: r.email, full_name: r.full_name, role: r.role, session_version: Number(r.session_version), must_change_password: r.must_change_password,
-      granted_perms: r.granted_perms, // [2026-12-11 01:07 PM Johnny Chu - Chu Hoàng Anh] SSO-CORE-1 — quyền SSO đi theo cả họ phiên (0026)
-    }, transport, { id: String(r.family_id), startedSec: toSec(r.family_started_at)!, endsSec: toSec(r.family_expires_at) ?? null }); // [2026-12-25 10:47 PM Johnny Chu - Chu Hoàng Anh] SSO-HAN — mốc của họ phiên đi theo khi xoay (0036)
+    const { result } = await issueSession(tx, ctx, user, transport, { id: String(r.family_id), startedSec: toSec(r.family_started_at)!, endsSec: toSec(r.family_expires_at) ?? null }); // [2026-12-25 10:47 PM Johnny Chu - Chu Hoàng Anh] SSO-HAN — mốc của họ phiên đi theo khi xoay (0036)
     return result;
   },
 });
@@ -282,7 +283,7 @@ export const authMeAction = defineAction({
       .select(['users.id', 'users.email', 'users.full_name', 'users.role', 'users.must_change_password', 'users.is_active', 'tenants.id as tid', 'tenants.code', 'tenants.name'])
       .where('users.id', '=', me.userId).executeTakeFirst();
     if (!u || !u.is_active) throw Errors.unauthorized();
-    const s = await tx.selectFrom('user_sessions').select(sql<string>`count(DISTINCT family_id)`.as('n'))
+    const s = await tx.selectFrom('user_sessions').select(sql<string>`count(*)`.as('n'))
       .where('user_id', '=', me.userId).where('revoked_at', 'is', null).where('expires_at', '>', new Date()).executeTakeFirst();
     return {
       user: { id: String(u.id), email: u.email, fullName: u.full_name, role: u.role }, role: me.role ?? u.role,

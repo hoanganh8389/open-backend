@@ -28,7 +28,8 @@ const call = (method, path, { body, token, cookie } = {}) => app.inject({
 });
 const rtOf = (res) => /bizcity_rt=([^;]*)/.exec([].concat(res.headers['set-cookie'] ?? []).join('\n'))?.[1];
 const reasonOf = (res) => `${res.statusCode} ${res.json().error?.details?.reason ?? ''}`.trim();
-const ssnOf = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString('utf8')).ssn;
+const claims = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString('utf8'));
+const ssnOf = (jwt) => claims(jwt).ssn;
 const refresh = (cookie) => call('POST', '/api/v1/auth/refresh', { cookie });
 const use = async (token) => (await call('GET', '/api/v1/thu', { token })).statusCode;
 const tk = (res) => { assert.equal(res.statusCode, 200, res.body); return { at: res.json().data.accessToken, rt: rtOf(res) }; };
@@ -61,15 +62,15 @@ before(async () => {
 });
 after(async () => { await app?.close(); await admin?.end(); await db.destroy(); });
 
-test('hàm quyết định: trong khoảng cho phép chỉ cấp vé khi họ phiên còn sống và người dùng còn hợp lệ; đúng biên 30 giây', () => {
+test('hàm quyết định: trong khoảng cho phép chỉ cấp vé truy cập, và chỉ khi họ phiên còn sống và người dùng còn hợp lệ; đúng biên 30 giây', () => {
   const now = 1796400000;
   const row = { revokedReason: 'rotated', expiresAt: now + 3600, familyStart: now - 3600, userActive: true, sessionVersionOk: true, familyLive: true };
-  const d = (x) => { const r = P.refreshDecision({ ...row, ...x }, now); return r.outcome + (r.grace ? '+grace' : ''); };
-  assert.equal(P.REFRESH_GRACE_SECONDS, 30);
-  assert.equal(d({ rotatedAgoSec: 0 }), 'rotate+grace');
-  assert.equal(d({ rotatedAgoSec: 30 }), 'rotate+grace');
+  const d = (x) => { const r = P.refreshDecision({ ...row, ...x }, now); return r.outcome; };
+  assert.equal(P.AUTH_POLICY.refreshGraceSeconds, 30);
+  assert.equal(d({ rotatedAgoSec: 0 }), 'access_only');
+  assert.equal(d({ rotatedAgoSec: 30 }), 'access_only');
   assert.equal(d({ rotatedAgoSec: 31 }), 'revoke_family');
-  assert.equal(d({}), 'revoke_family', 'không biết lúc xoay ⇒ như chuẩn 1.2.1');
+  assert.equal(d({}), 'revoke_family', 'không biết lúc xoay ⇒ coi như quá hạn');
   assert.equal(d({ rotatedAgoSec: 5, familyLive: false }), 'reject');
   assert.equal(d({ rotatedAgoSec: 5, userActive: false }), 'reject');
   assert.equal(d({ rotatedAgoSec: 5, sessionVersionOk: false }), 'reject');
@@ -77,25 +78,78 @@ test('hàm quyết định: trong khoảng cho phép chỉ cấp vé khi họ ph
   assert.equal(d({ rotatedAgoSec: 5, revokedReason: 'logout' }), 'reject');
 });
 
-test('hai tab làm mới cùng lúc bằng một vé: cả hai vào được, không ai bị văng, làm mới tiếp được', { skip }, async () => {
+/** Trả lời trong khoảng cho phép: đúng một vé truy cập ≤ 30 phút, không vé làm mới, không đụng cookie. */
+function chiVeTruyCap(res) {
+  assert.equal(res.statusCode, 200, res.body);
+  const d = res.json().data;
+  assert.deepEqual(Object.keys(d).sort(), ['accessToken', 'expiresAt', 'mustChangePassword', 'user']);
+  assert.equal(res.headers['set-cookie'], undefined, 'không đặt cũng không xoá cookie');
+  const c = claims(d.accessToken), con = c.exp - Date.now() / 1000;
+  assert.ok(con > 0 && con <= 1801, `hạn ${con} giây`);
+  assert.equal(Date.parse(d.expiresAt) / 1000, c.exp);
+  return d.accessToken;
+}
+const dong = async (fam) => (await q('SELECT count(*)::int AS n FROM user_sessions WHERE family_id = $1', [fam])).rows[0].n;
+const bangChung = async (fam) => (await q("SELECT result_ok, after_data->>'reason' AS ly_do FROM audit_logs WHERE action = 'core.auth.refresh' AND object_id = $1 ORDER BY id", [fam])).rows;
+
+test('hai cửa sổ chung cookie làm mới cùng lúc: cả hai chạy tiếp, và các lần làm mới sau của cả hai vẫn được', { skip }, async () => {
   const s = await phien();
-  const [a, b] = (await Promise.all([refresh(s.rt), refresh(s.rt)])).map(tk);
-  assert.notEqual(a.rt, b.rt);
-  assert.deepEqual([await use(a.at), await use(b.at)], [200, 200]);
-  const a2 = tk(await refresh(a.rt)), b2 = tk(await refresh(b.rt));
-  assert.deepEqual([await use(a2.at), await use(b2.at)], [200, 200]);
-  assert.equal((await call('GET', '/api/v1/auth/me', { token: a2.at })).json().data.sessions, 1, 'nhiều cửa sổ của một lần đăng nhập đếm là một phiên');
+  let hop = s.rt; // cookie chung của trình duyệt
+  for (let vong = 1; vong <= 3; vong += 1) {
+    const kq = await Promise.all([refresh(hop), refresh(hop)]);
+    const xoay = kq.filter((r) => rtOf(r)), kem = kq.filter((r) => !rtOf(r));
+    assert.deepEqual([xoay.length, kem.length], [1, 1], `vòng ${vong}: đúng một cửa sổ được vé làm mới`);
+    const a = tk(xoay[0]).at, b = chiVeTruyCap(kem[0]);
+    assert.deepEqual([await use(a), await use(b)], [200, 200]);
+    hop = rtOf(xoay[0]);
+    assert.equal(await song(s.fam), 1);
+    assert.equal(await dong(s.fam), vong + 1, 'không có phiên sinh thêm');
+    await lui(s.fam, 1700); // tới gần lúc vé truy cập hết hạn
+  }
+  // Lần làm mới sau, lần lượt từng cửa sổ, vẫn bằng cookie chung.
+  for (let lan = 0; lan < 2; lan += 1) { const r = tk(await refresh(hop)); assert.equal(await use(r.at), 200); hop = r.rt; await lui(s.fam, 1700); }
+  const at = tk(await refresh(hop)).at;
+  assert.equal((await call('GET', '/api/v1/auth/me', { token: at })).json().data.sessions, 1);
 });
 
-test('trả lời bị mất: gửi lại vé vừa thay thì nhận vé mới; lần dùng lại đó có bằng chứng', { skip }, async () => {
+test('vé cũ bị người khác cầm: trong 30 giây chỉ đổi được vé truy cập ngắn, không cách nào kéo dài', { skip }, async () => {
+  const s = await phien();
+  const chu = tk(await refresh(s.rt));
+  for (const refreshTransport of ['body', 'cookie', undefined]) {
+    const at = chiVeTruyCap(await call('POST', '/api/v1/auth/refresh', { body: { refreshToken: s.rt, refreshTransport } }));
+    assert.equal(await use(at), 200);
+    assert.equal(ssnOf(at), ssnOf(chu.at), 'gắn với phiên nối tiếp đang sống');
+    // cầm vé truy cập đó thì không đổi được vé nào khác
+    assert.equal((await call('POST', '/api/v1/auth/refresh', { token: at, body: {} })).statusCode, 401);
+  }
+  assert.equal(await dong(s.fam), 2, 'không phiên mới');
+  const tiep = tk(await refresh(chu.rt)); // chủ vẫn làm mới bình thường
+  await lui(s.fam, 31);
+  const lai = await call('POST', '/api/v1/auth/refresh', { body: { refreshToken: s.rt, refreshTransport: 'body' } });
+  assert.equal(reasonOf(lai), '401 AUTH_REFRESH_REUSED');
+  assert.equal(await use(tiep.at), 401, 'phát hiện dùng lại ⇒ thu hồi cả họ');
+});
+
+test('vé truy cập trong khoảng cho phép không dài hơn phiên nối tiếp; không còn phiên sống ⇒ từ chối', { skip }, async () => {
+  const s = await phien();
+  const b = tk(await refresh(s.rt));
+  await q("UPDATE user_sessions SET expires_at = now() + interval '60 seconds' WHERE id = $1", [ssnOf(b.at)]);
+  const at = chiVeTruyCap(await refresh(s.rt));
+  assert.ok(claims(at).exp - Date.now() / 1000 <= 61);
+  await q("UPDATE user_sessions SET expires_at = now() - interval '1 second' WHERE id = $1", [ssnOf(b.at)]);
+  assert.equal(reasonOf(await refresh(s.rt)), '401 AUTH_SESSION_REVOKED');
+});
+
+test('trả lời bị mất: gửi lại trong 30 giây dùng tiếp được tới hết vé truy cập, không bị ghi là dùng lại; sau đó đăng nhập lại', { skip }, async () => {
   const s = await phien();
   tk(await refresh(s.rt)); // máy khách không nhận được trả lời này
-  const again = tk(await refresh(s.rt));
-  assert.equal(await use(again.at), 200);
-  const ev = (await q("SELECT result_ok, after_data FROM audit_logs WHERE action = 'core.auth.refresh' AND object_id = $1", [s.fam])).rows;
-  assert.equal(ev.length, 1);
-  assert.equal(ev[0].result_ok, true);
-  assert.match(JSON.stringify(ev[0].after_data), /rotated_grace/);
+  const at = chiVeTruyCap(await refresh(s.rt));
+  assert.equal(await use(at), 200);
+  assert.deepEqual(await bangChung(s.fam), [{ result_ok: true, ly_do: 'rotated_grace' }]);
+  assert.equal(await song(s.fam), 1, 'không thu hồi gì');
+  await lui(s.fam, 1800); // vé truy cập hết hạn; trình duyệt chỉ còn cookie cũ
+  assert.equal((await refresh(s.rt)).statusCode, 401);
+  assert.equal(await use((await s.login()).at), 200, 'đăng nhập lại được');
 });
 
 test('làm mới ở một cửa sổ không làm hỏng vé truy cập cửa sổ khác đang dùng', { skip }, async () => {
@@ -110,7 +164,7 @@ test('làm mới ở một cửa sổ không làm hỏng vé truy cập cửa s�
 
 test('dùng lại vé cũ sau khoảng cho phép: thu hồi cả họ, mọi vé của họ hết hiệu lực', { skip }, async () => {
   const s = await phien();
-  const b = tk(await refresh(s.rt)), c = tk(await refresh(s.rt));
+  const b = tk(await refresh(s.rt)), c = { at: chiVeTruyCap(await refresh(s.rt)) };
   await lui(s.fam, 31);
   assert.equal(reasonOf(await refresh(s.rt)), '401 AUTH_REFRESH_REUSED');
   assert.equal(await song(s.fam), 0);
@@ -118,14 +172,14 @@ test('dùng lại vé cũ sau khoảng cho phép: thu hồi cả họ, mọi vé
   assert.equal(reasonOf(await refresh(b.rt)), '401 AUTH_SESSION_REVOKED');
 });
 
-test('đăng xuất ở một cửa sổ (kể cả bằng vé đã xoay): vé trong khoảng cho phép và cửa sổ kia hết ngay, máy khác không ảnh hưởng', { skip }, async () => {
-  for (const cu of [false, true]) {
+test('đăng xuất ở một cửa sổ (kể cả bằng vé đã xoay, vé ngắn): vé trong khoảng cho phép và cửa sổ kia hết ngay, máy khác không ảnh hưởng', { skip }, async () => {
+  for (const cu of ['xoay', 'moi', 'ngan']) {
     const s = await phien(), khac = await s.login();
-    const b = tk(await refresh(s.rt)), c = tk(await refresh(s.rt));
-    const out = await call('POST', '/api/v1/auth/logout', { token: cu ? s.at : b.at, body: {} });
+    const b = tk(await refresh(s.rt)), c = { at: chiVeTruyCap(await refresh(s.rt)) };
+    const out = await call('POST', '/api/v1/auth/logout', { token: { xoay: s.at, moi: b.at, ngan: c.at }[cu], body: {} });
     assert.equal(out.statusCode, 200, out.body);
     assert.equal(await song(s.fam), 0);
-    for (const rt of [s.rt, b.rt, c.rt]) assert.equal(reasonOf(await refresh(rt)), '401 AUTH_SESSION_REVOKED');
+    for (const rt of [s.rt, b.rt]) assert.equal(reasonOf(await refresh(rt)), '401 AUTH_SESSION_REVOKED');
     assert.deepEqual([await use(s.at), await use(b.at), await use(c.at)], [401, 401, 401]);
     assert.equal(await use(khac.at), 200);
   }
@@ -148,10 +202,10 @@ test('đổi mật khẩu, đăng xuất mọi máy, khoá tài khoản: vé tro
   };
   for (const [ten, lam] of Object.entries(cat)) {
     const s = await phien();
-    const b = tk(await refresh(s.rt));
+    const b = tk(await refresh(s.rt)), ngan = chiVeTruyCap(await refresh(s.rt));
     const r = await lam(s, b.at);
     assert.equal(r.statusCode, 200, `${ten}: ${r.body}`);
     assert.equal(reasonOf(await refresh(s.rt)), '401 AUTH_SESSION_REVOKED', ten);
-    assert.deepEqual([await use(s.at), await use(b.at)], [401, 401], ten);
+    assert.deepEqual([await use(s.at), await use(b.at), await use(ngan)], [401, 401, 401], ten);
   }
 });

@@ -31,6 +31,7 @@ export const AUTH_POLICY = Object.freeze({
   accessTokenSeconds: 30 * 60,
   refreshIdleSeconds: 14 * 86400,
   refreshAbsoluteSeconds: 30 * 86400,
+  refreshGraceSeconds: 30, // [2026-12-28 11:44 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE — bizcity_users@1 1.3.0 R-USER-39
   lockoutThreshold: 5,
   lockoutBaseSeconds: 15 * 60,
   lockoutMaxSeconds: 24 * 3600,
@@ -278,35 +279,30 @@ export interface RefreshRow {
   /** Whether the family still has a session that is neither revoked nor expired; absent ⇒ treated as no. */
   familyLive?: boolean;
 }
-// [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — chủ duyệt 2026-12-28: vé vừa được thay còn đổi được vé mới trong khoảng này (hai tab cùng lúc, trả lời bị mất)
 /**
- * Seconds during which a refresh token that was just replaced can still be exchanged. After that, using it again revokes the whole family.
- * @bizcity-role GRD POL
- */
-export const REFRESH_GRACE_SECONDS = 30;
-/**
- * Result of `refreshDecision`: rotate with a new expiry, revoke the whole token family on reuse, or reject (optionally marking the token expired or user-state revoked).
+ * Result of `refreshDecision`: rotate with a new expiry, give one short access token and nothing else (the token was just replaced), revoke the whole token family on reuse, or reject (optionally marking the token expired or user-state revoked).
  * @bizcity-role CTR GRD
  */
 export type RefreshDecision =
-  | { outcome: 'rotate'; newExpiresAt: number; /** The token had already been replaced, within the grace period: open a sibling session, revoke nothing. */ grace?: true }
+  | { outcome: 'rotate'; newExpiresAt: number }
+  | { outcome: 'access_only' }
   | { outcome: 'revoke_family'; reason: 'AUTH_REFRESH_REUSED' }
   | { outcome: 'reject'; reason: 'AUTH_SESSION_REVOKED'; revoke?: 'expired' | 'user_state' };
 
 /**
- * Decide a refresh-token use: reject if missing, revoked, expired or user state changed; a replaced token is honoured for `REFRESH_GRACE_SECONDS` while its family is still signed in,
- * and revokes the family after that; otherwise rotate.
+ * Decide a refresh-token use: reject if missing, revoked, expired or user state changed; a token replaced at most `AUTH_POLICY.refreshGraceSeconds` ago yields an access token only (no refresh token, no new session)
+ * while its family is still signed in, and revokes the family after that; otherwise rotate.
  * @bizcity-role GRD
  */
 export function refreshDecision(row: RefreshRow | null, nowSec: number): RefreshDecision {
   if (!row) return { outcome: 'reject', reason: 'AUTH_SESSION_REVOKED' };
-  const grace = row.revokedReason === 'rotated' && row.rotatedAgoSec != null && row.rotatedAgoSec <= REFRESH_GRACE_SECONDS;
+  const grace = row.revokedReason === 'rotated' && row.rotatedAgoSec != null && row.rotatedAgoSec <= AUTH_POLICY.refreshGraceSeconds;
   if (row.revokedReason === 'rotated' && !grace) return { outcome: 'revoke_family', reason: 'AUTH_REFRESH_REUSED' };
   if (grace && !row.familyLive) return { outcome: 'reject', reason: 'AUTH_SESSION_REVOKED' }; // đăng xuất / bị thu hồi rồi: không có khoảng cho phép
   if (row.revokedReason && !grace) return { outcome: 'reject', reason: 'AUTH_SESSION_REVOKED' };
   if (row.expiresAt <= nowSec) return { outcome: 'reject', reason: 'AUTH_SESSION_REVOKED', revoke: 'expired' };
   if (!row.userActive || !row.sessionVersionOk) return { outcome: 'reject', reason: 'AUTH_SESSION_REVOKED', revoke: 'user_state' };
-  return { outcome: 'rotate', newExpiresAt: refreshExpiresAt(row.familyStart, nowSec), ...(grace ? { grace: true as const } : {}) };
+  return grace ? { outcome: 'access_only' } : { outcome: 'rotate', newExpiresAt: refreshExpiresAt(row.familyStart, nowSec) };
 }
 
 /* ── 7. Mã một lần (§12) ── */

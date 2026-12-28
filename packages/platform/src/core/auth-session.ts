@@ -239,6 +239,29 @@ export async function issueSession(tx: Db, ctx: Pick<ActionContext, 'http'>, u: 
   };
 }
 
+// [2026-12-28 11:36 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — vé vừa được thay chỉ đổi được vé truy cập gắn với phiên nối tiếp: không dòng phiên mới, không vé làm mới, không chạm cookie
+/**
+ * The session of a family that is neither revoked nor expired, or `undefined`. A family has at most one: rotation revokes the old row before adding the next.
+ * @bizcity-role GRD DAT
+ */
+export async function liveSessionOf(tx: Db, familyId: string): Promise<{ id: string; expiresSec: number } | undefined> {
+  const s = await tx.selectFrom('user_sessions').select(['id', 'expires_at']).where('family_id', '=', familyId).where('revoked_at', 'is', null)
+    .where('expires_at', '>', sql<Date>`clock_timestamp()`).orderBy('created_at', 'desc').limit(1).executeTakeFirst();
+  return s && { id: String(s.id), expiresSec: toSec(s.expires_at)! };
+}
+
+/**
+ * Sign one access token for an existing live session (never longer than a normal access token or that session). Writes nothing and returns no refresh token.
+ * @bizcity-role GRD
+ */
+export async function accessTokenFor(u: SessionUser, live: { id: string; expiresSec: number }): Promise<LoginResult> {
+  const exp = Math.min(P.unixSec() + ACCESS_TOKEN_SECONDS, live.expiresSec);
+  return {
+    accessToken: await signSession(accessClaims(u, live.id, u.granted_perms ?? null), { expiresAtSec: exp }), expiresAt: iso(exp),
+    user: { id: u.id, email: u.email, fullName: u.full_name, role: u.role }, mustChangePassword: u.must_change_password,
+  };
+}
+
 /**
  * Người gọi đã đăng nhập bằng tài khoản người dùng (khoá API ⇒ FORBIDDEN AUTHZ_USER_ONLY — R-USER-18).
  * @bizcity-role GRD
@@ -262,7 +285,7 @@ export async function revokeSessions(conn: Db, where: { userId?: string; id?: st
   return Number(r.numUpdatedRows ?? 0);
 }
 
-// [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — một lần đăng nhập có thể có vài dòng phiên cùng sống (nhiều cửa sổ), nên thu hồi "phiên này" là thu hồi cả họ
+// [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — vé truy cập của cửa sổ này có thể gắn với dòng đã được thay, nên thu hồi "phiên này" là thu hồi cả họ
 /**
  * Serialize refresh and sign-out of one session family until the transaction ends, so a session opened by a concurrent refresh cannot outlive the sign-out.
  * @bizcity-role GRD DAT
@@ -272,7 +295,7 @@ export async function lockFamily(tx: Db, familyId: string): Promise<void> {
 }
 
 /**
- * Sign out the login a session belongs to: revoke every live session of its family. Returns 1 when something was revoked, else 0.
+ * Sign out the login a session belongs to: revoke the live session of its family, whichever row the caller's token points to. Returns 1 when something was revoked, else 0.
  * @bizcity-role GRD DAT
  */
 export async function revokeFamilyOf(tx: Db, userId: string, sessionId: string, reason: P.RevokedReason): Promise<number> {
