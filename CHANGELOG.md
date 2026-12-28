@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:12 AM Johnny Chu - Chu Hoàng Anh] CER-A5b -->
+- **H2 reference host: the Purchase module calls `accounting.intake` from its own subscriber.** The outbox → intake call moved from the host subscriber `h2-host.accounting-intake` (removed) into the test module's subscriber `mua-hang.accounting-intake`, which uses `subscriberPort(ctx, ACCOUNTING_INTAKE_PORT)`; the H2 host now only provides the two ports. The end-to-end test (`packages/cli/test/cer-a5-h2-host.test.mjs`) runs as the app role `oc_app` with fail-closed RLS, reruns steps 5a–5f and the version-2 case, and adds a second tenant with its own receipt. Example and test only; no core change, no migration.
+
 <!-- [2026-12-28 11:45 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber -->
 - **Subscribers can call ports (`ctx.port`, `subscriberPort`), additive.** `SubscriberContext` gains an optional `port(key)`, always supplied by the core dispatcher and resolved through the same `providePort` registry as an action's `ctx.port`, in the event's tenant and in the delivery transaction (`PortCall.actionId` = the subscriber id, `auth` undefined, `effect: 'write'`). Call it with the new `subscriberPort(ctx, KEY)` (exported by `@bizcity/platform/core/events` and `@bizcity/module-sdk`; typed, no non-null assertion). A module's own subscriber can now call a host port such as `accounting.intake` instead of the host doing it. A missing provider throws `CAPABILITY_MISSING`, so the delivery fails, is retried and goes dead like any handler error (never a silent done); a port owned by a module that is off in the tenant throws `MODULE_DISABLED`; a context without `port` (a test double) throws `CAPABILITY_MISSING` through `subscriberPort`. The member is optional so code that builds a `SubscriberContext` itself keeps compiling: api-surface reports additions only, 0 breaking. No migration.
 

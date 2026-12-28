@@ -38,13 +38,13 @@ A business module (first case: Purchase, `mua-hang`) must not write ledger entri
 | R02 | The same idempotency key in the same tenant gives one request; a repeat returns `duplicate` with the first request id | invariant | `examples/h2-reference-host/host.mjs#h2Intake` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
 | R03 | A key reused for a different document is a conflict, not a silent overwrite | policy | `examples/h2-reference-host/host.mjs#h2Intake` (no test for this path yet) |
 | R04 | The approval event `mua-hang.purchase.approved@1` carries codes and numbers only (strict schema, unknown fields refused) | invariant | `packages/contracts/src/cer-purchase.ts#purchaseApprovedV1Schema` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` |
-| R05 | The intake idempotency key is the event dedupe key `mh:<id>@<version>` | decision | `packages/contracts/src/cer-purchase.ts#purchaseApprovedDedupeKey` · `examples/h2-reference-host/host.mjs#h2IntakeBridge` |
+| R05 | The module's own subscriber sends the intake request through `subscriberPort`, keyed by the event dedupe key `mh:<id>@<version>`, in the event's tenant; the host only provides the port | decision | `packages/contracts/src/cer-purchase.ts#purchaseApprovedDedupeKey` · `packages/platform/src/core/events.ts#subscriberPort` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
 | R06 | If the host has no `accounting.intake` (derived host: registered ports), installing the module is refused before anything is written. `degradation` rescues only a need it names | invariant | `packages/platform/src/core/module-plan.ts` · `packages/platform/test/cer-l1-purchase-contract.test.mjs` · `packages/cli/test/cer-a5-h2-host.test.mjs` |
 | R07 | `masterdata.read` is read-only (`partner` / `product` / `branch` by code, unknown ⇒ `null`) | invariant | `packages/contracts/src/cer-purchase.ts#MasterdataReadPort` · `examples/h2-reference-host/host.mjs#h2Masterdata` |
 
 ## Known gaps
 
-- The step from the outbox to the intake sits in the **host** (`h2-host.accounting-intake`) because `SubscriberContext` has no `ctx.port`. OB-L3 is adding `ctx.port`. A later CER step moves this call into the module's own subscriber; R05 stays.
+- <!-- [2026-12-29 01:57 AM Johnny Chu - Chu Hoàng Anh] CER-A5b --> The step from the outbox to the intake now sits in the module's own subscriber (core #1102 `subscriberPort`); the H2 host only provides ports.
 - The H2 intake is a **reference** that records requests only. A real accounting host (H1, open-ketoan, CER-L3) has not run this flow.
 - R03 has code but no test.
 
