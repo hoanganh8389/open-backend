@@ -69,9 +69,21 @@ export interface OutboundChannel {
   /** Việc đầu của subject chết ⇒ chặn việc sau cùng subject của kênh này (D-3). */
   blockSubjectOnDead: boolean;
   lane?: Partial<Lane>;
-  prepare(c: ClaimedDelivery): Promise<Prepared>;
-  classify(resp: SendResponse, c: ClaimedDelivery, prepared: Extract<Prepared, { url: string }>): SendClass;
+  /** Kênh HTTP: dựng yêu cầu (bước ②) — khai `prepare` + `classify`, HOẶC `deliver`. */
+  prepare?(c: ClaimedDelivery): Promise<Prepared>;
+  classify?(resp: SendResponse, c: ClaimedDelivery, prepared: Extract<Prepared, { url: string }>): SendClass;
+  // [2026-12-28 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh không phải HTTP (vd bộ gửi thông báo của notify-rules): tự gửi ở bước ②, vẫn nhận / chốt theo giữ chỗ như kênh HTTP, không giao dịch nào mở khi gửi
+  /** Bước ② tự làm, không giao dịch. `deadline` (ms epoch) = hạn bắt đầu thêm lần gửi mới (< hạn giữ chỗ): quá hạn ⇒ trả `more` để lượt sau làm tiếp. */
+  deliver?(c: ClaimedDelivery, o: { deadline: number }): Promise<DeliverResult>;
 }
+
+// [2026-12-28 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13
+/**
+ * Result of an `OutboundChannel.deliver` step: done, skipped, `more` (partial progress, continue on the next pass without counting an attempt),
+ * `retry` (transient failure, backoff) or `permanent` (dead).
+ * @bizcity-role CTR EVT
+ */
+export type DeliverResult = { class: 'done' } | { class: 'skipped' } | { class: 'more' } | { class: 'retry'; reason: string; retryAfterSec?: number } | { class: 'permanent'; reason: string };
 
 type Registered = { ch: OutboundChannel; lane: Lane };
 const channels = new Map<string, Registered>();
@@ -81,7 +93,19 @@ const channels = new Map<string, Registered>();
  * @bizcity-role EVT INT
  */
 export function registerOutboundChannel(ch: OutboundChannel): SubscriberDef {
+  const sub = outboundChannel(ch);
+  registerSubscribers([sub]);
+  return sub;
+}
+
+// [2026-12-28 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — như registerOutboundChannel nhưng KHÔNG tự đăng ký subscriber: trả SubscriberDef để module rải vào `subscribers` (notify-rules).
+/**
+ * Declare an outbound channel and return its (external) subscriber without registering it; the app registers it with its module.
+ * @bizcity-role EVT INT
+ */
+export function outboundChannel(ch: OutboundChannel): SubscriberDef {
   const lane = { ...LANE, ...ch.lane };
+  if (!ch.deliver === !(ch.prepare && ch.classify)) throw new Error(`Kênh ${ch.id}: khai prepare + classify (HTTP) hoặc deliver, không cả hai`);
   // Bất biến ADR-0003 §2.3: hạn gọi < hạn giữ chỗ — không thì hai tiến trình cùng gửi một việc.
   if (lane.timeoutMs >= lane.leaseMs) throw new Error(`Kênh ${ch.id}: timeoutMs (${lane.timeoutMs}) phải nhỏ hơn leaseMs (${lane.leaseMs})`);
   if (!(lane.breakerAfter >= 1) || !(lane.breakerBaseMs > 0) || lane.breakerMaxMs < lane.breakerBaseMs) throw new Error(`Kênh ${ch.id}: ngắt mạch cần breakerAfter ≥ 1, 0 < breakerBaseMs ≤ breakerMaxMs`);
@@ -90,7 +114,6 @@ export function registerOutboundChannel(ch: OutboundChannel): SubscriberDef {
     id: ch.id, module: ch.module, on: ch.on, external: true, accepts: ch.accepts,
     handle: async () => { throw new Error(`${ch.id} giao bằng dispatchPeersOnce, không bằng dispatcher nội bộ`); },
   });
-  registerSubscribers([sub]);
   channels.set(ch.id, { ch, lane });
   return sub;
 }
@@ -420,7 +443,24 @@ async function runOne(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult
     await record({ status: 'dead', errorClass: 'crash', error: `đã nhận ${c.started_attempts} lần, chỉ chốt ${c.attempts} lần: tiến trình dừng giữa chừng lặp lại` }, 'dead');
     return { net: 'none' };
   }
-  const p = await ch.prepare(c);
+  // [2026-12-28 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh tự gửi: cùng nhận / chốt, cùng giãn nhịp / dead / ngắt mạch như kênh HTTP
+  if (ch.deliver) {
+    const d = await ch.deliver(c, { deadline: Date.now() + lane.timeoutMs });
+    if (d.class === 'done') { await record({ status: 'done' }, 'done'); return { net: 'ok' }; }
+    if (d.class === 'skipped') { await record({ status: 'skipped' }, 'skipped'); return { net: 'none' }; }
+    if (d.class === 'more') {
+      const r2 = await sql`UPDATE event_deliveries SET started_attempts = started_attempts - 1, locked_until = NULL, lease_token = NULL, next_at = ${dbAfterMs(0)}
+         WHERE consumer = ${ch.id} AND event_id = ${c.event_id}::uuid AND lease_token = ${c.lease_token}::uuid AND status = 'pending'`.execute(db);
+      if (Number(r2.numAffectedRows ?? 0) !== 1) out.lost += 1;
+      return { net: 'ok' };
+    }
+    const n = c.attempts + 1;
+    const dead = d.class === 'permanent' || n >= lane.maxAttempts;
+    const ra = d.class === 'retry' ? d.retryAfterSec : undefined;
+    await record({ status: dead ? 'dead' : 'pending', errorClass: d.class === 'permanent' ? 'permanent' : 'transient', error: `${ch.id}: ${d.reason}`, delayMs: Math.max((ra ?? 0) * 1000, peerRetryDelayMs(lane, n)) }, dead ? 'dead' : 'retry');
+    return d.class === 'permanent' ? { net: 'ok' } : { net: 'fail', ...(ra !== undefined ? { retryAfterSec: ra } : {}) };
+  }
+  const p = await ch.prepare!(c);
   if ('skip' in p) { await record(p.skip === 'done' ? { status: 'done' } : { status: 'skipped' }, p.skip); return { net: 'none' }; }
   // [2026-12-07 06:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-21 — staging trung hoà: KHÔNG gửi; trả việc về như chưa nhận (không tính lần thử, không tính lần nhận ⇒
   //   không tiến tới dead / crash), hẹn lại sau NEUTRAL_HOLD_MS. Dòng giữ nguyên để khi bản này trở thành bản thật (không còn staging) thì giao tiếp.
@@ -431,7 +471,7 @@ async function runOne(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult
     return { net: 'none' };
   }
   const resp = await send(lane, p);
-  const cls = ch.classify(resp, c, p);
+  const cls = ch.classify!(resp, c, p);
   if (cls.class === 'done') { await record({ status: 'done', receipt: 'status' in resp ? resp.receipt : undefined }, 'done'); return { net: 'ok' }; }
   const n = c.attempts + 1;
   const dead = cls.class === 'permanent' || n >= lane.maxAttempts;

@@ -11,6 +11,9 @@ const { emitEvent, registerSubscribers, dispatchOnce } = await import('../dist/c
 const { registerRoles } = await import('../dist/core/roles.js');
 const N = await import('../dist/core/notify-rules.js');
 const { db } = await import('../dist/db/client.js');
+// [2026-12-28 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh ngoài giao bằng dispatchPeersOnce (claim ⇒ gửi ngoài giao dịch ⇒ chốt)
+const { dispatchPeersOnce } = await import('../dist/core/peer-delivery.js');
+const NGOAI = ['thu.don-cho-duyet.email', 'thu.don-cho-duyet.zalo'];
 
 registerRoles('thu', [
   { key: 'thu_duyet', label: 'Duyệt', permissions: ['documents:read', 'documents:write'] },
@@ -67,15 +70,18 @@ test('sự kiện ⇒ chuông theo quyền + email tới người đang có quy�
   assert.deepEqual(await N.holdersOf(db, t1, 'documents:write'), ['1', '2'], 'chủ + vai duyệt; bỏ người đã nghỉ, người xem, đơn vị khác');
   const ev = await phat(t1, 'thu.don.submitted', { id: 7, docNo: 'DH-7' }, 'sub-7');
   const r = await dispatchOnce({ tenantId: t1 });
-  assert.equal(r.done, 3);
+  assert.equal(r.done, 1, 'dispatcher nội bộ chỉ giao chuông; kênh ngoài để dispatchPeersOnce');
+  assert.deepEqual(gui, [], 'chưa gửi gì trong giao dịch giao việc');
+  assert.equal((await dispatchPeersOnce({ channels: NGOAI })).done, 2);
   const nt = (await c.query("SELECT source, recipient_user_id, audience_permission, title, link FROM notifications WHERE tenant_id = $1 ORDER BY id", [t1])).rows;
   assert.deepEqual(nt.map((x) => [x.source, x.recipient_user_id, x.audience_permission, x.title, x.link]), [['thu', null, 'documents:write', 'Đơn DH-7 chờ duyệt', '/app/thu/don/7']]);
   assert.deepEqual(gui, [`1|Đơn DH-7 chờ duyệt|/app/thu/don/7|thu.don-cho-duyet:${ev}:1:email`]);
   const dv = async () => (await c.query('SELECT channel, user_id::text u, status, reason FROM notification_deliveries ORDER BY channel, user_id')).rows.map((x) => `${x.channel}:${x.u}:${x.status}:${x.reason ?? ''}`);
   assert.deepEqual(await dv(), ['email:1:sent:', 'email:2:skipped:opted_out', 'zalo:1:skipped:channel_unconfigured', 'zalo:2:skipped:channel_unconfigured']);
-  // giao lại thẳng vào subscriber (bỏ qua dấu đã xử lý của outbox): khoá chống trùng của lần gửi giữ nguyên một lần
+  // giao lại (chuông: thẳng vào subscriber; kênh ngoài: đưa việc giao về pending rồi chạy lại): khoá chống trùng của lần gửi giữ nguyên một lần
   const env = { id: ev, type: 'thu.don.submitted', version: 1, tenantId: t1, occurredAt: new Date().toISOString(), source: { module: 'thu' }, subject: 'thu.don:7', actor: { kind: 'user', id: 'user:1' }, correlationId: null, causationId: null, data: { id: 7, docNo: 'DH-7' } };
-  await tx((trx) => choDuyet[1].handle({ tx: trx, tenantId: t1 }, env));
+  await c.query("UPDATE event_deliveries SET status = 'pending', next_at = now(), done_at = NULL WHERE consumer = ANY($1) AND event_id = $2", [NGOAI, ev]);
+  assert.equal((await dispatchPeersOnce({ channels: NGOAI })).done, 2);
   await tx((trx) => choDuyet[0].handle({ tx: trx, tenantId: t1 }, env));
   assert.equal(gui.length, 1, 'không gửi email lần hai');
   assert.equal((await c.query('SELECT count(*)::int n FROM notifications WHERE tenant_id = $1', [t1])).rows[0].n, 1, 'chuông không thêm dòng');
@@ -83,6 +89,7 @@ test('sự kiện ⇒ chuông theo quyền + email tới người đang có quy�
   // đơn vị 2: email chưa cấu hình ⇒ skipped, không gửi
   await phat(t2, 'thu.don.submitted', { id: 8, docNo: 'DH-8' }, 'sub-8');
   await dispatchOnce({ tenantId: t2 });
+  await dispatchPeersOnce({ channels: NGOAI });
   assert.equal(gui.length, 1);
   assert.deepEqual((await c.query("SELECT channel, status, reason FROM notification_deliveries WHERE tenant_id = $1 ORDER BY channel", [t2])).rows.map((x) => `${x.channel}:${x.status}:${x.reason}`), ['email:skipped:channel_unconfigured', 'zalo:skipped:channel_unconfigured']);
 });

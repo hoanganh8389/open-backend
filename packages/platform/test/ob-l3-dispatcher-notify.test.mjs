@@ -14,6 +14,9 @@ const url = await csdlMoi('oc_t_ob_l3');
 const { emitEvent, defineSubscriber, registerSubscribers, dispatchOnce, eventStatus } = await import('../dist/core/events.js');
 const N = await import('../dist/core/notify-rules.js');
 const { db } = await import('../dist/db/client.js');
+// [2026-12-28 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh ngoài của notify-rules nay giao bằng dispatchPeersOnce (gửi ngoài giao dịch giao việc)
+const { dispatchPeersOnce } = await import('../dist/core/peer-delivery.js');
+const ngoai = () => dispatchPeersOnce({ channels: ['obl3.bao.webhook'] });
 
 let goiNem = 0;
 const nem = defineSubscriber({ id: 'obl3.nem', module: 'obl3', on: ['obl3.nem.da-tao'], async handle() { goiNem += 1; throw new Error('obl3 luôn hỏng'); } });
@@ -77,20 +80,20 @@ test('(b) giao dịch nghiệp vụ huỷ ⇒ không có sự kiện ⇒ không 
     await emitEvent(trx, { tenantId: t, type: 'obl3.don.da-tao', subject: 'obl3.don:huy', source: 'obl3', data: { id: 'huy' }, actor: { kind: 'system', id: 'obl3' } });
     throw new Error('huỷ giao dịch nghiệp vụ');
   }), /huỷ giao dịch/);
-  await dispatchOnce({ tenantId: t, consumers: ['obl3.bao.webhook'] });
+  await ngoai();
   assert.deepEqual(gui, [], 'không gửi khi giao dịch gốc huỷ');
   assert.equal((await c.query("SELECT count(*)::int n FROM event_outbox WHERE subject = 'obl3.don:huy'")).rows[0].n, 0);
 });
 
 test('(b′) người nhận thứ hai lỗi ⇒ thử lại KHÔNG gửi lại người thứ nhất (dấu "đã gửi" không bị huỷ theo giao dịch giao việc) — L-258', { skip }, async () => {
   const ev = await phat('obl3.don.da-tao', 'obl3.don:1', { id: 1 });
-  const r1 = await dispatchOnce({ tenantId: t, consumers: ['obl3.bao.webhook'] });
-  assert.equal(r1.failed, 1, 'lần đầu: người 12 lỗi ⇒ việc giao hẹn thử lại');
+  const r1 = await ngoai();
+  assert.equal(r1.retry, 1, 'lần đầu: người 12 lỗi ⇒ việc giao hẹn thử lại');
   assert.deepEqual(gui, [`11|obl3.bao:${ev}:11:webhook`]);
   const sauLoi = (await c.query("SELECT user_id::text u, status FROM notification_deliveries WHERE rule_id = 'obl3.bao' ORDER BY user_id")).rows;
   assert.deepEqual(sauLoi, [{ u: '11', status: 'sent' }], 'đã gửi cho 11 thì dấu "sent" phải còn dù giao dịch giao việc huỷ');
   await denHan('obl3.bao.webhook');
-  const r2 = await dispatchOnce({ tenantId: t, consumers: ['obl3.bao.webhook'] });
+  const r2 = await ngoai();
   assert.equal(r2.done, 1);
   assert.deepEqual(gui, [`11|obl3.bao:${ev}:11:webhook`, `12|obl3.bao:${ev}:12:webhook`], 'mỗi người đúng một lần gửi');
   const cuoi = (await c.query("SELECT user_id::text u, status FROM notification_deliveries WHERE rule_id = 'obl3.bao' ORDER BY user_id")).rows;

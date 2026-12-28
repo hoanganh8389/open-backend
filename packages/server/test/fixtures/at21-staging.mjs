@@ -59,6 +59,8 @@ try {
 // ② + ③ một sự kiện ⇒ kênh zalo (subscriber) + hai peer
 const ev = await db.transaction().execute((trx) => emitEvent(trx, { tenantId: t, type: 'at21.don.da-tao', subject: 'at21.don:1', source: 'at21', data: { id: 1 }, actor: { kind: 'system', id: 'at21' } }));
 await dispatchOnce();
+// [2026-12-28 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh zalo của notify-rules nay giao bằng dispatchPeersOnce (gửi ngoài giao dịch giao việc)
+await Pd.dispatchPeersOnce({ channels: ['at21.don-moi.zalo'] });
 out.notifyRows = (await c.query("SELECT count(*)::int AS n FROM notification_deliveries WHERE rule_id = 'at21.don-moi'")).rows[0].n;
 out.peerOut = await Pd.dispatchPeersOnce({ instances: ['p-ngoai'] });
 out.peerSandbox = await Pd.dispatchPeersOnce({ instances: ['p-sandbox'] });
