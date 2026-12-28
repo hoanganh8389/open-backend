@@ -7,7 +7,7 @@ keywords: [idempotency, idempotent, chống trùng, duyệt lại, replay, redel
 version: 0.1.0
 language: en
 repo: hoanganh8389/open-backend
-commit: 198dfcd3a403332c1879f17950d480d3045c0610
+commit: 29fee9c6c364aa4f9c8e8fe77ed3c137d01b29ff
 updated: 2026-12-28
 origin: retrospective
 spec: proposed
@@ -20,8 +20,9 @@ contributors: [Johnny Chu - Chu Hoàng Anh]
 ---
 
 <!-- [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] CER-L1 mục 6 — NHÁP (draft / unverified), chưa đặt vào docs/silk (lane OB-L3). Khác trust.idempotency (TS-03: thử lại subscriber nội bộ) — sợi này là chuỗi bốn lớp của một lần duyệt tới intake. -->
+<!-- [2026-12-29 01:46 AM Johnny Chu - Chu Hoàng Anh] CER-L1 mục 6 — ghim lại theo main sau khi #1089 merge -->
 
-> **DRAFT — not placed, not verified.** This file sits outside `docs/silk/`. To place it, OB-L3 creates it with `silk.mjs new --distinct-from trust.idempotency` after PR #1089 merges. `verification: none`: the test ran on a local Postgres only, with a Purchase-shaped test module on the reference host H2.
+> **DRAFT — not placed, not verified.** This file sits outside `docs/silk/`. To place it, OB-L3 creates it with `silk.mjs new --distinct-from trust.idempotency` (pinned to main after #1089 merged). `verification: none`: the test ran on a local Postgres only, with a Purchase-shaped test module on the reference host H2.
 
 # Silk — One approval, one intake receipt
 

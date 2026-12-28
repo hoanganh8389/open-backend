@@ -7,7 +7,7 @@ keywords: [accounting intake, ghi sổ, yêu cầu ghi sổ, intake, accounting.
 version: 0.1.0
 language: en
 repo: hoanganh8389/open-backend
-commit: 198dfcd3a403332c1879f17950d480d3045c0610
+commit: 29fee9c6c364aa4f9c8e8fe77ed3c137d01b29ff
 updated: 2026-12-28
 origin: retrospective
 spec: proposed
@@ -20,8 +20,9 @@ contributors: [Johnny Chu - Chu Hoàng Anh]
 ---
 
 <!-- [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] CER-L1 mục 6 — NHÁP (draft / unverified), chưa đặt vào docs/silk (lane OB-L3). Ghim commit = head của PR #1089 (CER-A5), nơi mọi nguồn dưới đây tồn tại; khi đặt sau merge thì ghim lại theo main. -->
+<!-- [2026-12-29 01:46 AM Johnny Chu - Chu Hoàng Anh] CER-L1 mục 6 — ghim lại theo main sau khi #1089 merge -->
 
-> **DRAFT — not placed, not verified.** This file sits outside `docs/silk/`, so the Silk index does not see it. To place it, OB-L3 (owner of `docs/silk/**`) creates it with `silk.mjs new` after PR #1089 merges and pins the commit on main. `verification: none`: the tests below ran on a local Postgres only. There is no published run receipt.
+> **DRAFT — not placed, not verified.** This file sits outside `docs/silk/`, so the Silk index does not see it. To place it, OB-L3 (owner of `docs/silk/**`) creates it with `silk.mjs new` and keeps or re-pins the commit (now pinned to main after #1089 merged). `verification: none`: the tests below ran on a local Postgres only. There is no published run receipt.
 
 # Silk — A module asks accounting to post; it never posts
 
