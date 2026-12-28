@@ -15,6 +15,49 @@ modules/hello/        one module: bizcity.module.json + module.mjs (imports only
 migrations/           the app's own SQL migrations, numbered from 0100 (the runner sorts core 00xx and app files together by name)
 ```
 
+<!-- [2026-12-28 05:07 PM Johnny Chu - Chu Hoàng Anh] LF-01 — one documented path to a running Lean preview on one host; same steps as packages/server AT-01 (last stage) -->
+## Lean preview: one path, one host, PostgreSQL
+
+This is the one supported way to get from nothing to a running Open Backend instance on your own machine. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
+
+You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.17` with the release you want; the folder's `package.json` pins the same version.
+
+```bash
+# 1. Get this folder from the release source archive (about 19 MB; nothing else is kept)
+curl -sSL -o open-backend.tgz https://github.com/hoanganh8389/open-backend/archive/refs/tags/v0.9.17.tar.gz
+tar -xzf open-backend.tgz open-backend-0.9.17/templates/tarball-app
+mv open-backend-0.9.17/templates/tarball-app myapp && cd myapp
+
+# 2. Install the core + the CLI from the release tarballs (run it in this folder, not inside another pnpm workspace)
+pnpm install
+
+# 3. Configure (an empty database; the login role must be able to create roles)
+export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
+export JWT_SECRET=<at least 16 random characters>
+export NODE_ENV=production
+
+# 4. Migrate (core + app) and create the runtime role; record the modules
+APP_RUNTIME_ROLE=myapp_runtime pnpm run migrate
+pnpm run install-modules
+
+# 5. Check before running: no line may be ✗
+export DB_SET_ROLE=myapp_runtime
+pnpm run doctor
+
+# 6. Start, then check it answers
+pnpm start            # prints READY <state>
+curl http://127.0.0.1:4100/api/v1/system/health/ready
+curl http://127.0.0.1:4100/api/v1/hello/ping
+```
+
+What you should see, and what it means:
+
+- `doctor` ends with `0 fail`. Two warnings are expected on a fresh copy: the README has no `bizcity:core-version` block (add the line `doctor` prints), and the Failure Ledger needs an open-backend checkout (`--core <dir>`), which a standalone app does not have.
+- `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
+- `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
+
+On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
+
 ## Start a business repository from it
 
 <!-- [2026-12-13 02:41 AM Johnny Chu - Chu Hoàng Anh] BAS-09 — one INIT path: this folder is the runtime, the starter command adds the documents -->

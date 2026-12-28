@@ -39,6 +39,9 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.deepEqual(Object.keys(pj.dependencies).filter((d) => !d.startsWith('@bizcity/')).sort(), ['fastify', 'kysely', 'pg', 'zod'], 'app khai bốn thư viện dùng chung (peer của lõi)');
   // [2026-12-10 08:21 PM Johnny Chu - Chu Hoàng Anh] DK-080 D4 — chỉ gói lõi trỏ sang tarball; fastify / kysely / zod / pg là peer, app khai bản thật
   for (const k of Object.keys(pj.dependencies).filter((d) => d.startsWith('@bizcity/'))) pj.dependencies[k] = `${goc}${k.replace('@bizcity/', 'bizcity-')}-${VER}.tgz`;
+  // [2026-12-28 05:03 PM Johnny Chu - Chu Hoàng Anh] LF-01 — mẫu khai @bizcity/cli (devDependencies) cho bước `pnpm run doctor` của đường Lean preview; trỏ cùng tarball vừa đóng
+  assert.deepEqual(Object.keys(pj.devDependencies ?? {}), ['@bizcity/cli'], 'mẫu chỉ khai @bizcity/cli ở devDependencies');
+  pj.devDependencies['@bizcity/cli'] = `${goc}bizcity-cli-${VER}.tgz`;
   writeFileSync(path.join(app, 'package.json'), JSON.stringify(pj, null, 2));
   const inst = spawnSync('pnpm', ['install', '--offline', '--ignore-workspace', '--reporter=append-only'], { cwd: app, encoding: 'utf8', timeout: 400_000, shell: win });
   assert.equal(inst.status, 0, `pnpm install --offline hỏng (kho pnpm cục bộ thiếu gói?): ${(inst.stdout + inst.stderr).slice(-1500)}`);
@@ -73,9 +76,9 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.equal(mig.status, 0, mig.stdout + mig.stderr);
   assert.ok(Number(/APPLIED (\d+)/.exec(mig.stdout)?.[1]) > 1, `migrate áp lõi + app: ${mig.stdout}`);
 
-  const start = async () => {
+  const start = async (extra = {}) => { // [2026-12-28 05:03 PM Johnny Chu - Chu Hoàng Anh] LF-01 — thêm biến môi trường cho lượt chạy bằng vai runtime
     const port = await freePort();
-    const child = spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, PORT: String(port) } });
+    const child = spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } });
     let out = '';
     child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
     const done = new Promise((ok) => child.on('exit', (code) => ok(code)));
@@ -105,4 +108,27 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
 
   const i2 = op(['install']);
   assert.deepEqual(JSON.parse(/INSTALLED (.*)/.exec(i2.stdout)[1]), { installed: [], unchanged: ['hello'] }, 'cài lại cùng mã ⇒ unchanged');
+
+  // [2026-12-28 05:03 PM Johnny Chu - Chu Hoàng Anh] LF-01 — bước cuối của đường Lean preview (README của mẫu): migrate tạo vai runtime (APP_RUNTIME_ROLE),
+  //   `pnpm run doctor` (CLI cài từ tarball, cùng bản lõi) không có dòng ✗, start bằng vai đó (DB_SET_ROLE) ⇒ readiness 200, vai không còn fail.
+  const RT = 'oc_at01_runtime';
+  const m2 = op(['migrate'], { APP_RUNTIME_ROLE: RT });
+  assert.equal(m2.status, 0, m2.stdout + m2.stderr);
+  const doc = spawnSync('pnpm', ['run', '--silent', 'doctor', '--json'], { cwd: app, env: { ...env, DB_SET_ROLE: RT }, encoding: 'utf8', timeout: 300_000, shell: win });
+  const rep = JSON.parse(doc.stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? 'null');
+  assert.equal(doc.status, 0, `doctor: ${(doc.stdout + doc.stderr).slice(-1500)}`);
+  assert.equal(rep?.ok, true, JSON.stringify(rep));
+  const byId = Object.fromEntries(rep.data.checks.map((c) => [c.id, c.status]));
+  for (const k of ['node', 'core', 'env', 'app', 'db', 'role', 'migrations', 'modules']) assert.equal(byId[k], 'pass', `doctor ${k}: ${JSON.stringify(rep.data.checks.find((c) => c.id === k))}`);
+  assert.equal(rep.data.summary.fail, 0, JSON.stringify(rep.data.summary));
+  const s2 = await start({ DB_SET_ROLE: RT });
+  try {
+    assert.match(s2.out(), /READY/, s2.out().slice(-1200));
+    const r = await fetch(`http://127.0.0.1:${s2.port}/api/v1/system/health/ready`);
+    const body = await r.json();
+    assert.equal(r.status, 200, JSON.stringify(body));
+    for (const k of ['database', 'schema', 'modules']) assert.equal(body.data.checks[k], 'pass', JSON.stringify(body.data));
+    assert.doesNotMatch(String(body.data.checks.role), /^fail/, `vai runtime: ${body.data.checks.role}`); // login vẫn là superuser của CSDL thử ⇒ warn, không fail
+    assert.equal((await fetch(`http://127.0.0.1:${s2.port}/api/v1/hello/ping`)).status, 200);
+  } finally { s2.child.kill(); await s2.done; }
 });
