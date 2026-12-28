@@ -43,6 +43,8 @@ export type { NotificationRuleDef, NotifyChannel, ChannelSender, ChannelMessage 
 export { NotifySendError } from '@bizcity/platform/core/notify-rules';
 export { registerBundledNotificationSenders, bundledSendersFromEnv, setNotifyWebhook, verifyNotifySignature, NOTIFY_WEBHOOK_SECRETS } from '@bizcity/platform/core/notify-senders';
 export type { BundledSendersOptions, SmtpConfig } from '@bizcity/platform/core/notify-senders';
+// [2026-12-28 07:17 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13R3 — action quản trị webhook thông báo (xem che / đặt / xoay / gỡ)
+export { NOTIFY_WEBHOOK_ACTIONS, maskWebhookUrl } from '@bizcity/platform/core/notify-webhook-actions';
 import type { HookDef } from '@bizcity/platform/core/hooks';
 export type { SubscriberDef, SubscriberContext, EventEnvelope } from '@bizcity/platform/core/events';
 
