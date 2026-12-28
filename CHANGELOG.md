@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 -->
+- **Two new `kiem-i18n` findings on main paid off.** The console's row-count cell now writes its number through the shared web-shell formatter (`num` + `intlLocale`, passed in by the app) instead of `toLocaleString`. `calendar.ts` keeps its `Intl.DateTimeFormat`: it reads the wall-clock parts of an instant in a time zone for business-day arithmetic and shows nothing to a user, so the line now carries `// i18n: miễn` with that reason. `kiem-i18n --check`: new 0 (was 2).
+
 <!-- [2026-12-29 03:56 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10 luồng sự kiện miền (thử nghiệm) -->
 - **Experimental: a domain-event SSE stream.** The shape may still change. A module declares which event types may stream with `defineStreamEvent({ type, permission, fields })`; `fields` is an allowlist of top-level `data` keys, and an undeclared type never streams. The app opts in with `mountDomainEventStreamRoutes(app)`, which serves `GET /api/v1/events/stream?types=`. It is session-only (an API key gets 403), the permission is re-checked on every delivery, and `Last-Event-ID` (the outbox `seq`) resumes with no gap; an unknown or too-old cursor gets `event: reset`. There is no per-record filtering, so an event that needs it must not be declared. The core declares no types. The notification stream and this stream now share one SSE server (`serveSse` in `events-stream.ts`).
 

@@ -2029,9 +2029,9 @@
       "at": "2026-12-28T19:55:50.383Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "3ffff8664af69b02142aa21bc9c39256f04e93e9c3a8c4d208fbd64684cad47c",
+      "sha": "b160f3a8a4950e9f404256e80324acdc4f79b4a1f2c2ccaa1de8a9dc779d64d5",
       "exit": 0,
-      "ms": 16254,
+      "ms": 22262,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2082,8 +2082,8 @@
           "status": "pass"
         }
       ],
-      "commit": "6e714b8fbe400e22b06015c42fa7a22a61dcdac7",
-      "at": "2026-12-28T20:17:08.900Z"
+      "commit": "da977e3f99a59ed133a0a309b2bf7538e2192d20",
+      "at": "2026-12-28T21:04:49.626Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
