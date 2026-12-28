@@ -172,14 +172,15 @@
           "id": "OB04-R2",
           "stage": "M2",
           "what": "typed CRUD API generated for a declared collection (no hand-written action per table)",
-          "status": "missing",
-          "ref": "defineEntity generates no routes"
+          "status": "present",
+          "ref": "defineEntity class record generates CRUD routes (packages/platform/src/core/entity.ts); sample examples/lean-notes (#1053)"
         }
       ],
       "checks": [
         "packages/platform/test/list-action.test.mjs",
         "packages/platform/test/search.test.mjs",
-        "packages/platform/test/stab-ps02-query-budget.test.mjs"
+        "packages/platform/test/stab-ps02-query-budget.test.mjs",
+        "packages/platform/test/lf03-lean-collection-journey.test.mjs"
       ]
     },
     {
@@ -242,14 +243,16 @@
           "id": "OB06-R2",
           "stage": "M2",
           "what": "OpenAPI document served from the registered actions",
-          "status": "missing",
-          "ref": "schemas built, no route serves them"
+          "status": "present",
+          "ref": "packages/platform/src/core/openapi.ts (#1048, #1051)"
         }
       ],
       "checks": [
         "packages/platform/test/actions-runtime.test.mjs",
         "packages/platform/test/stab-di02-idempotency.test.mjs",
-        "packages/platform/test/stab-bc01-public-surface.test.mjs"
+        "packages/platform/test/stab-bc01-public-surface.test.mjs",
+        "packages/platform/test/ob06-openapi.test.mjs",
+        "packages/platform/test/ob06-openapi-module-off.test.mjs"
       ]
     },
     {
@@ -267,12 +270,13 @@
           "id": "OB07-R1",
           "stage": "M2",
           "what": "standalone typed JS/TS client usable outside the monorepo, with session refresh",
-          "status": "missing",
-          "ref": "@bizcity/web-shell is private and needs React"
+          "status": "partial",
+          "ref": "@bizcity/web-shell/api-client (#1060): login, call, list, typed errors; session refresh and use outside the monorepo not yet shown"
         }
       ],
       "checks": [
-        "packages/web-shell/test/action-client.test.mjs"
+        "packages/web-shell/test/action-client.test.mjs",
+        "packages/platform/test/ob07-client-sdk.test.mjs"
       ]
     },
     {
@@ -377,14 +381,15 @@
           "id": "OB10-R2",
           "stage": "M3",
           "what": "SSE subscription for clients, scope checked at subscribe and delivery, reconnect cursor",
-          "status": "missing",
-          "ref": "no event-stream / WebSocket in product code"
+          "status": "partial",
+          "ref": "packages/platform/src/core/events-stream.ts (#1055): SSE of in-app notifications with scope checks and resume; domain-event stream not yet"
         }
       ],
       "checks": [
         "packages/platform/test/event-engine-spec.test.mjs",
         "packages/platform/test/app-webhook.test.mjs",
-        "packages/server/test/at25-outbox.test.mjs"
+        "packages/server/test/at25-outbox.test.mjs",
+        "packages/platform/test/ob10-sse.test.mjs"
       ]
     },
     {
@@ -475,12 +480,13 @@
           "id": "OB13-R2",
           "stage": "M4",
           "what": "bundled email / webhook adapter; send outside the database transaction",
-          "status": "missing",
-          "ref": "packages/platform/src/core/notify-rules.ts (send inside transaction)"
+          "status": "partial",
+          "ref": "external channels sent outside the transaction through peer-delivery (#1059, L-258 #1049); bundled email / webhook adapter not yet"
         }
       ],
       "checks": [
-        "packages/platform/test/notify-rules.test.mjs"
+        "packages/platform/test/notify-rules.test.mjs",
+        "packages/platform/test/ob13-notify-outside-tx.test.mjs"
       ]
     },
     {
@@ -841,8 +847,8 @@
         "dependsOn": [
           "LF-00"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "merged",
+        "ref": "#1057, #1058"
       },
       {
         "id": "LF-02",
@@ -853,8 +859,8 @@
         "dependsOn": [
           "LF-01"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "merged",
+        "ref": "#1061"
       },
       {
         "id": "LF-03",
@@ -865,8 +871,8 @@
         "dependsOn": [
           "LF-00"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "merged",
+        "ref": "#1053"
       },
       {
         "id": "LF-04",

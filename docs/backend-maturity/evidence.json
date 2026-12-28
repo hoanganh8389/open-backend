@@ -1,14 +1,14 @@
 {
-  "rubric": "lean-0.1-draft",
-  "commit": "be3e1fc0997041e5576f332a1ccc86a97cde5839",
+  "rubric": "lean-0.2-draft",
+  "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "node": "v24.15.0",
   "db": true,
-  "at": "2026-12-27T16:24:55.696Z",
+  "at": "2026-12-28T11:20:24.736Z",
   "files": {
     "packages/server/test/at16-isolation.test.mjs": {
       "sha": "ef1bca6000b4d43b8512f0bbb28dff10d7783a923231f4e31fca968f70d3c68c",
       "exit": 0,
-      "ms": 79888,
+      "ms": 124803,
       "tests": [
         {
           "name": "AT-16 ca 1: hai đơn vị song song (400 yêu cầu, 40 cùng lúc, pool 10) ⇒ mỗi phản hồi chỉ thấy / ghi được đơn vị mình",
@@ -27,7 +27,7 @@
     "packages/platform/test/site-id-ulid.test.mjs": {
       "sha": "286049dded276478f2300b31bb346c59247744d47402426a59071744955388e0",
       "exit": 0,
-      "ms": 1131,
+      "ms": 1362,
       "tests": [
         {
           "name": "newSiteId: khuôn ULID_RE, thời điểm giải ngược đúng, không trùng",
@@ -46,7 +46,7 @@
     "packages/platform/test/auth-actions.test.mjs": {
       "sha": "cd01430fff3d16df0f5381d4c7c0075b5d8eb1574245107a9eca8dc5a9f5acc9",
       "exit": 0,
-      "ms": 19236,
+      "ms": 24613,
       "tests": [
         {
           "name": "bộ action: 5 id phiên + 6 id mã một lần, không mở cho trợ lý, gắn HTTP được (input.omit — L-138)",
@@ -121,7 +121,7 @@
     "packages/platform/test/auth-token-actions.test.mjs": {
       "sha": "77cbb9f50d14aa4b4de768702bd58b8653d86e00250646b443fa3b5b5302f704",
       "exit": 0,
-      "ms": 22815,
+      "ms": 32266,
       "tests": [
         {
           "name": "bộ action: 6 id mã một lần + core.users.invite, không mở cho trợ lý, input.omit được (L-138); khuôn ra khớp vector chuẩn",
@@ -200,7 +200,7 @@
     "packages/platform/test/session-tokens.test.mjs": {
       "sha": "56182f70456274fccef2347a8fbc64af4602ce4d1b11f4711238166953f78639",
       "exit": 0,
-      "ms": 876,
+      "ms": 1483,
       "tests": [
         {
           "name": "vé đúng ⇒ đọc lại đủ trường (sub, tid, role, name, perms, sv); vé không có perms / sv ⇒ không perms, sv 0",
@@ -223,7 +223,7 @@
     "packages/platform/test/stab-si03-revocation.test.mjs": {
       "sha": "de9412a9febc582d4b372b9aaa6c16866f064c625e42707222fed912e0d9c6a3",
       "exit": 0,
-      "ms": 12454,
+      "ms": 26010,
       "tests": [
         {
           "name": "STAB SI-03 positive: gán owner rồi thu hồi ⇒ yêu cầu kế tiếp không còn owner",
@@ -246,7 +246,7 @@
     "packages/platform/test/api-key-resolver.test.mjs": {
       "sha": "e3b232878be72cd112a32bc973bb935b753688481b70fb91466e3892a3adba43",
       "exit": 0,
-      "ms": 11428,
+      "ms": 14771,
       "tests": [
         {
           "name": "registerApiKeyResolver: khuôn tiền tố + không trùng / chồng tiền tố",
@@ -261,7 +261,7 @@
     "packages/platform/test/stab-si01-tenant-isolation.test.mjs": {
       "sha": "4538aaa8e8c61b572413803e4440edb108150d8377707cef1d17c19b8b1ce50f",
       "exit": 0,
-      "ms": 17447,
+      "ms": 41578,
       "tests": [
         {
           "name": "STAB SI-01 positive: cùng đơn vị thì đọc / ghi chú / chuyển trạng thái được (đầu dò không chặn nhầm)",
@@ -284,7 +284,7 @@
     "packages/platform/test/stab-si02-authorization.test.mjs": {
       "sha": "9e831b921f0cf05aa59b4d68c4023dbdbea73f8cb8ef64941f14149c2fadb8c3",
       "exit": 0,
-      "ms": 15419,
+      "ms": 53757,
       "tests": [
         {
           "name": "STAB SI-02 positive: chỉ có quyền đọc ⇒ lập phiếu bị FORBIDDEN, không thêm phiếu",
@@ -303,7 +303,7 @@
     "packages/platform/test/lint004-tenant-deny.test.mjs": {
       "sha": "11389d45763d94bea8ff359aebb0e983991efa4ee1d3340f539a3795982c2970",
       "exit": 0,
-      "ms": 6715,
+      "ms": 18716,
       "tests": [
         {
           "name": "LINT-004: sửa / xoá theo khoá của đơn vị khác ⇒ 0 dòng, dữ liệu không đổi",
@@ -314,7 +314,7 @@
     "packages/platform/test/action-negative.test.mjs": {
       "sha": "e7d0615685f8f71b855489350a5e76d4a1475312dc88fe1f8a8258cbe7747a66",
       "exit": 0,
-      "ms": 8527,
+      "ms": 20655,
       "tests": [
         {
           "name": "chuyển trạng thái đồng thời: hai lệnh \"gửi\" cùng lúc ⇒ đúng một thắng, một dòng hoạt động",
@@ -349,7 +349,7 @@
     "packages/platform/test/list-action.test.mjs": {
       "sha": "7c50c8e9c6858ec7441c271c29a126f0edb075ef127a00a9ef0f053cb1b442d5",
       "exit": 0,
-      "ms": 14957,
+      "ms": 17199,
       "tests": [
         {
           "name": "ListDef JSON: hợp lệ theo schema bizcity_list@1 của bizcity-platform; khai sai bị chặn ngay lúc khai",
@@ -384,7 +384,7 @@
     "packages/platform/test/search.test.mjs": {
       "sha": "5c076e8bf3d17d2050cbcabc08a1c2ac4635e42833b6c2dd15a4962a273eb35e",
       "exit": 0,
-      "ms": 10002,
+      "ms": 10684,
       "tests": [
         {
           "name": "nguồn: entity có cột search tự là nguồn (dòng chính = name); chứng từ là nguồn; khai sai cột ⇒ lỗi",
@@ -403,7 +403,7 @@
     "packages/platform/test/stab-ps02-query-budget.test.mjs": {
       "sha": "1bcfb8dc43ad49145036255a768ab5ba2f31c2fec37163628096d6a7f878d12f",
       "exit": 0,
-      "ms": 14983,
+      "ms": 33170,
       "tests": [
         {
           "name": "STAB PS-02 positive: đọc hoạt động với 1 và 25 ghi chú ⇒ cùng số câu, không nhóm n1",
@@ -419,10 +419,33 @@
         }
       ]
     },
+    "packages/platform/test/lf03-lean-collection-journey.test.mjs": {
+      "sha": "9b04d10109b237ccddc8732be97cbad73abfcf33b37504afe6f55194fca0b6e1",
+      "exit": 0,
+      "ms": 14824,
+      "tests": [
+        {
+          "name": "collection mẫu: một defineEntity sinh CRUD có HTTP; vai đọc chỉ có documents:read",
+          "status": "pass"
+        },
+        {
+          "name": "hành trình: đăng nhập → tạo (Idempotency-Key, gửi lặp không nhân đôi) → đọc → sửa → lưu trữ; dữ liệu nằm trong bảng của đơn vị",
+          "status": "pass"
+        },
+        {
+          "name": "ca âm: khách 401 mọi route; vai đọc thấy nhưng không ghi (403); đơn vị khác không thấy (rỗng / 404); vé đã đăng xuất 401",
+          "status": "pass"
+        },
+        {
+          "name": "OpenAPI theo người xem: khách không thấy collection; vai đọc thấy GET mà không thấy ghi; chủ thấy đủ",
+          "status": "pass"
+        }
+      ]
+    },
     "packages/platform/test/migrate.test.mjs": {
       "sha": "dda5e028fd0ba6e1fc381f35b776ac8050b697f595d6617c0fcc1eff3004c3f9",
       "exit": 0,
-      "ms": 16638,
+      "ms": 27879,
       "tests": [
         {
           "name": "gộp nhiều nguồn theo tên, bỏ tệp không phải NNNN_*.sql",
@@ -477,7 +500,7 @@
     "packages/platform/test/schema-snapshot.test.mjs": {
       "sha": "95e21155c96b75b36f836be91470d3677e0b84d3233b7247489b010264149322",
       "exit": 0,
-      "ms": 6150,
+      "ms": 6704,
       "tests": [
         {
           "name": "TE-AT-08: hai lược đồ giống ⇒ không khác + cùng dấu vân; đổi mặc định / độ chính xác / chỉ mục / trigger / chính sách / FORCE / view ⇒ báo đúng từng mục",
@@ -488,7 +511,7 @@
     "packages/platform/test/stab-sm01-migration-integrity.test.mjs": {
       "sha": "3a0fadb92a143787c11c805b2fc22c9b604b780cafb3674d0fab50a5119f488e",
       "exit": 0,
-      "ms": 12825,
+      "ms": 11806,
       "tests": [
         {
           "name": "STAB SM-01 positive: một lô migration được duyệt trên dữ liệu biên ⇒ dữ liệu cũ đọc lại y hệt",
@@ -507,7 +530,7 @@
     "packages/cli/test/migration-meta.test.mjs": {
       "sha": "a55eb319e16fa800d4e77f5343b2d490bd81f585b7331d28f651cb5a771364e1",
       "exit": 0,
-      "ms": 19118,
+      "ms": 27176,
       "tests": [
         {
           "name": "versions: pre-release sorts below its release; stable tags only; latest release",
@@ -574,7 +597,7 @@
     "packages/platform/test/actions-runtime.test.mjs": {
       "sha": "5a3fc34b89e9cebea256eae9a59219a4fe91700537df7fe2a7b16a36fcbb271a",
       "exit": 0,
-      "ms": 5268,
+      "ms": 16122,
       "tests": [
         {
           "name": "quyền và khuôn input chặn trước khi chạm CSDL",
@@ -601,7 +624,7 @@
     "packages/platform/test/stab-di02-idempotency.test.mjs": {
       "sha": "bfb8cc4ff3bed53eaf83c18e674eada5b0f501f7d06afd4faf888d892680a779",
       "exit": 0,
-      "ms": 9888,
+      "ms": 19748,
       "tests": [
         {
           "name": "STAB DI-02 positive: gửi lại cùng khoá, cùng người, cùng nội dung ⇒ một phiếu, cùng docRef",
@@ -620,7 +643,7 @@
     "packages/platform/test/stab-bc01-public-surface.test.mjs": {
       "sha": "255e32af4bf899c8d09dc109b21d9015ef71a625154c70fde9ce54e817c1af1b",
       "exit": 0,
-      "ms": 8370,
+      "ms": 15417,
       "tests": [
         {
           "name": "STAB BC-01 positive: bề mặt thật của bản hiện tại khớp bản đã duyệt (không MẤT, không ĐỔI)",
@@ -636,10 +659,56 @@
         }
       ]
     },
+    "packages/platform/test/ob06-openapi.test.mjs": {
+      "sha": "89203106d71184859b6c6aed23ffa42e70d1a06598006ac935a21c5f1c298d73",
+      "exit": 0,
+      "ms": 16288,
+      "tests": [
+        {
+          "name": "buildOpenApi: tài liệu 3.1 hợp lệ; action có HTTP mới vào; khuôn zod → path / query / body / header / phản hồi",
+          "status": "pass"
+        },
+        {
+          "name": "lọc theo người xem: khách chỉ thấy công khai; quyền nào thấy action đó; SIGNED_IN chỉ cho người dùng đăng nhập",
+          "status": "pass"
+        },
+        {
+          "name": "tất định: hai lần sinh, hai thứ tự đăng ký ⇒ cùng một chuỗi JSON",
+          "status": "pass"
+        },
+        {
+          "name": "core.meta.openapi chạy thật trên Postgres: khách / người chỉ đọc / người ghi thấy đúng phần của mình",
+          "status": "pass"
+        },
+        {
+          "name": "HTTP thật: /api/v1/meta/openapi (phong bì) và /api/v1/openapi.json (thô) cùng tài liệu; khách 200 không cần đăng nhập; có vé ⇒ thấy thêm",
+          "status": "pass"
+        },
+        {
+          "name": "action thật của lõi (AUTH_ACTIONS, core.meta.about, core.meta.openapi): tài liệu hợp lệ, mỗi action một thao tác",
+          "status": "pass"
+        }
+      ]
+    },
+    "packages/platform/test/ob06-openapi-module-off.test.mjs": {
+      "sha": "b1fbfdce71576d546d73dc3f61d86224c751f4ddec768afcbddaa06c3c2bae9a",
+      "exit": 0,
+      "ms": 15896,
+      "tests": [
+        {
+          "name": "buildOpenApi: offModules ẩn action theo khoá module (tiền tố mã action)",
+          "status": "pass"
+        },
+        {
+          "name": "core.meta.openapi trên Postgres: đơn vị tắt module ⇒ không thấy; đơn vị khác vẫn thấy; module không nạp ⇒ ẩn ở mọi nơi, kể cả khách",
+          "status": "pass"
+        }
+      ]
+    },
     "packages/web-shell/test/action-client.test.mjs": {
       "sha": "3fd2060467e7f68d45eaf727b2c3252c947371a881f32163c9893543279ce019",
       "exit": 0,
-      "ms": 468,
+      "ms": 1178,
       "tests": [
         {
           "name": "dựng yêu cầu: tham số đường dẫn, truy vấn giữ khoá f.<cột>.<phép>, thân JSON bỏ tham số đã dùng",
@@ -655,10 +724,47 @@
         }
       ]
     },
+    "packages/platform/test/ob07-client-sdk.test.mjs": {
+      "sha": "d9b26c22a4e4d4b0e900a38b0d1498c6840fdf16bb5f380cc70d48c819729ccf",
+      "exit": 0,
+      "ms": 18877,
+      "tests": [
+        {
+          "name": "routesFromOpenApi: {id} ⇒ :id, đọc không phải ghi; bỏ thao tác không có x-bizcity-action",
+          "status": "pass"
+        },
+        {
+          "name": "SDK trên HTTP thật: đăng nhập → tạo (Idempotency-Key) → đọc → sửa → danh sách phân trang → lưu trữ → đăng xuất",
+          "status": "pass"
+        },
+        {
+          "name": "vai đọc: đọc được, ghi bị FORBIDDEN (gọi thẳng tuyến); tuyến ghi không có trong bảng của vai đọc",
+          "status": "pass"
+        },
+        {
+          "name": "làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; vé làm mới cũ dùng lại bị từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "nhiều lời gọi cùng lúc với vé hết hạn ⇒ chung MỘT lần làm mới; ghi gửi lại cùng khoá không nhân đôi",
+          "status": "pass"
+        },
+        {
+          "name": "khoá API / không có vé làm mới: 401 trả thẳng, không gọi refresh; làm mới bằng vé rác ⇒ UNAUTHORIZED, onSession(null)",
+          "status": "pass"
+        },
+        {
+          "name": "401 với vé chưa hết hạn theo exp (máy chủ từ chối) ⇒ làm mới rồi gửi lại đúng một lần",
+          "status": "pass"
+        }
+      ],
+      "commit": "8ec42e69b2550a51527d64314a6ec0e186ad782f",
+      "at": "2026-12-28T11:49:02.833Z"
+    },
     "packages/web-shell/test/dang-nhap.test.mjs": {
       "sha": "9af629f30cfdf3c34f00fbf4ad8bd4e8c51c6760e76da075056927110cab1fb8",
       "exit": 0,
-      "ms": 12688,
+      "ms": 40182,
       "tests": [
         {
           "name": "thuần: mã đơn vị theo tên miền thắng ô nhập; rỗng thì không gửi; email bỏ khoảng trắng, mật khẩu giữ nguyên",
@@ -693,7 +799,7 @@
     "packages/web-shell/test/nguoi-dung.test.mjs": {
       "sha": "60ec9e25157bd25280c9ce4ef4807549b61cdb2c2ff845fc290df0e1e7d751e4",
       "exit": 0,
-      "ms": 10273,
+      "ms": 24800,
       "tests": [
         {
           "name": "nút theo trạng thái: hoạt động ⇒ Mở / Khoá; đã mời ⇒ gửi lại / thu hồi; tạm khoá ⇒ gỡ; đã khoá ⇒ mở khoá; chính mình ⇒ chỉ Mở",
@@ -736,7 +842,7 @@
     "packages/web-shell/test/vai-quyen.test.mjs": {
       "sha": "1c53021ed51c64f163d6c75dc1f2acd7919b05205afba096f0057b648d8ada7f",
       "exit": 0,
-      "ms": 10766,
+      "ms": 18516,
       "tests": [
         {
           "name": "danh sách vai: Chủ sở hữu → hệ thống → vai riêng → ngừng dùng, rồi theo tên; nhãn phụ đúng nhóm",
@@ -771,7 +877,7 @@
     "packages/web-shell/test/cai-dat.test.mjs": {
       "sha": "e54af2a263a69c5e24e31fcffb1e7650bdb69f032bb82d59da198b3cdb89008e",
       "exit": 0,
-      "ms": 12721,
+      "ms": 23728,
       "tests": [
         {
           "name": "settingValueText / settingSourceLabel / settingNote / groupSettings",
@@ -802,7 +908,7 @@
     "packages/cli/test/template.test.mjs": {
       "sha": "5bf87875dce2122cdfc54c97c21ccd6ef0b3900a06e479e786731e5c271d3531",
       "exit": 0,
-      "ms": 28812,
+      "ms": 49615,
       "tests": [
         {
           "name": "template list / check: cùng kết quả với hàm của tools/opensilk-template.mjs",
@@ -823,9 +929,9 @@
       ]
     },
     "packages/cli/test/doctor.test.mjs": {
-      "sha": "616f689f65bf72ab3d4a506562ae9660ecf79256be85b2e6ff9133db4ba3962c",
+      "sha": "f4775e046561876e002980e7fe891e49bc84faaa4e9ed5026952168fc80b6667",
       "exit": 0,
-      "ms": 96707,
+      "ms": 177378,
       "tests": [
         {
           "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
@@ -844,7 +950,7 @@
     "packages/cli/test/module-new.test.mjs": {
       "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
       "exit": 0,
-      "ms": 7929,
+      "ms": 17179,
       "tests": [
         {
           "name": "module new: sinh module qua bộ khám, nạp bằng SDK thả vào, action khớp manifest, không ghi ngoài thư mục mới",
@@ -871,7 +977,7 @@
     "packages/platform/test/event-engine-spec.test.mjs": {
       "sha": "2c6d339e4519ae2dd0e24f1a4a110893169c1448710cacf08b13948fc8c433b4",
       "exit": 0,
-      "ms": 5765,
+      "ms": 9010,
       "tests": [
         {
           "name": "T01 nghiệp vụ huỷ giao dịch ⇒ không có sự kiện ma, không có việc giao",
@@ -898,7 +1004,7 @@
     "packages/platform/test/app-webhook.test.mjs": {
       "sha": "a442650d54ceaf56f7ade848e44c746eda4bdc5447fb810da6784e7b962f4263",
       "exit": 0,
-      "ms": 5605,
+      "ms": 6834,
       "tests": [
         {
           "name": "webhook: thân là phong bì sự kiện 1.3 (có tenantId), header + chữ ký như cũ; 2xx ⇒ xong, không gửi lại",
@@ -933,7 +1039,7 @@
     "packages/server/test/at25-outbox.test.mjs": {
       "sha": "18504620cf17c6fabfd839f0c328b3cf1f2af5c51c2d23f7523140bd841fe6d3",
       "exit": 0,
-      "ms": 16071,
+      "ms": 29752,
       "tests": [
         {
           "name": "chuẩn bị: bảng hiệu ứng + đơn vị",
@@ -957,10 +1063,33 @@
         }
       ]
     },
+    "packages/platform/test/ob10-sse.test.mjs": {
+      "sha": "36680a6cb3e1fd32ee39b3516df40fd6116f6c887e24317fb23492b3aaaf0ca0",
+      "exit": 0,
+      "ms": 12195,
+      "tests": [
+        {
+          "name": "đăng ký: chưa đăng nhập 401, khoá API 403, con trỏ sai 400",
+          "status": "pass"
+        },
+        {
+          "name": "giao: chỉ tin gửi riêng + theo quyền đang có, đúng đơn vị, id tăng dần; nối lại bằng Last-Event-ID không lặp, không sót",
+          "status": "pass"
+        },
+        {
+          "name": "mỗi lần giao kiểm lại: người dùng bị cho nghỉ giữa chừng ⇒ end inactive, luồng đóng, không giao tin sau",
+          "status": "pass"
+        },
+        {
+          "name": "hết đời luồng ⇒ end reconnect; quá số luồng một người ⇒ 429; đóng thì trả chỗ",
+          "status": "pass"
+        }
+      ]
+    },
     "packages/platform/test/file-links.test.mjs": {
       "sha": "29e5d55eca6a1bf9aea44c50ac5509c4d233677b5fea5bb288b7a7439d49cd79",
       "exit": 0,
-      "ms": 5043,
+      "ms": 10739,
       "tests": [
         {
           "name": "vé (thuần): đúng ⇒ đọc được; sửa một ký tự / sai khuôn ⇒ FILE_LINK_INVALID; quá hạn ⇒ FILE_LINK_EXPIRED; không giải nội dung trước khi chữ ký đúng",
@@ -987,7 +1116,7 @@
     "packages/platform/test/import-nen.test.mjs": {
       "sha": "bef2ad3ea006c4800926530fb488a6fbb23047845637c1d9d47bbaeeca63bb00",
       "exit": 0,
-      "ms": 14413,
+      "ms": 43319,
       "tests": [
         {
           "name": "khai báo: import-start có ở thực thể ghi được, input .omit được (gắn HTTP làm vậy — L-138), không mở cho trợ lý / MCP",
@@ -1034,7 +1163,7 @@
     "packages/platform/test/jobs.test.mjs": {
       "sha": "e4889f625507395521d3351932790c35e0f8579f2d6f8da582ec74ba22e94c74",
       "exit": 0,
-      "ms": 5696,
+      "ms": 18479,
       "tests": [
         {
           "name": "scheduleDue (hàm thuần): giờ / ngày / đúng giờ / thứ / ngày trong tháng theo ngày Việt Nam",
@@ -1065,7 +1194,7 @@
     "packages/platform/test/jobs-run-at.test.mjs": {
       "sha": "499208b5b5d5a4db0b0bbba3094c1f09126d424c372de9f896529bafefa3ab89",
       "exit": 0,
-      "ms": 4155,
+      "ms": 14774,
       "tests": [
         {
           "name": "delayMs: chưa tới giờ ⇒ không chạy; việc thường cùng loại vẫn chạy (không bị chặn); tới giờ ⇒ chạy đúng một lần",
@@ -1086,9 +1215,9 @@
       ]
     },
     "packages/platform/test/notify-rules.test.mjs": {
-      "sha": "564334da1c410624ae8ebf54c554a873a2589d82fe3e32b284112586c29ad091",
+      "sha": "3d8bb9c0698763ed25493fe48469335f99409919da3fa7ea62ee109c01122cb1",
       "exit": 0,
-      "ms": 4205,
+      "ms": 12299,
       "tests": [
         {
           "name": "khai báo sai bị chặn ngay lúc nạp; một subscriber mỗi kênh",
@@ -1108,10 +1237,29 @@
         }
       ]
     },
+    "packages/platform/test/ob13-notify-outside-tx.test.mjs": {
+      "sha": "ce953940a06857b29ab0be13fb4dcdb0c1f6fa0349948866847198db4f52ed6a",
+      "exit": 0,
+      "ms": 13927,
+      "tests": [
+        {
+          "name": "(1) bộ gửi treo: không giao dịch nào mở, dòng giao việc không bị khoá; xong thì chốt done",
+          "status": "pass"
+        },
+        {
+          "name": "(2) người giữa lỗi ⇒ thử lại; mỗi người đúng một lần gửi, dấu sent đủ",
+          "status": "pass"
+        },
+        {
+          "name": "(3) giao dịch nghiệp vụ huỷ ⇒ không có việc giao, không gửi gì",
+          "status": "pass"
+        }
+      ]
+    },
     "packages/platform/test/s046-luot-b-mcp.test.mjs": {
       "sha": "1e87f936ff3cac1e8611fb4c053774186ce4a2486149d036294a8f4cd9479128",
       "exit": 0,
-      "ms": 4108,
+      "ms": 14931,
       "tests": [
         {
           "name": "chưa đăng nhập ⇒ 401; initialize trả serverInfo + lời dẫn của app; thông báo không có id ⇒ 202",
@@ -1138,7 +1286,7 @@
     "packages/platform/test/at20-drill-restore.test.mjs": {
       "sha": "3f48719b48dd613d6b151081a31e53bbf81d9ff87bb439831ac7815569053ec4",
       "exit": 0,
-      "ms": 21705,
+      "ms": 77383,
       "tests": [
         {
           "name": "AT-20 compareFingerprints: khớp ⇒ rỗng; lược đồ / số dòng / nội dung / bảng thiếu / bảng lạ ⇒ nêu đúng chỗ",
@@ -1153,7 +1301,7 @@
     "packages/cli/test/backup-cli.test.mjs": {
       "sha": "d79108b100f08880bc7c078f52d6bec9c9cab1829507c33d3f2a32ed7949ca50",
       "exit": 0,
-      "ms": 7119,
+      "ms": 15777,
       "tests": [
         {
           "name": "instance check: bản đúng ⇒ số bảng / dòng; tệp bị sửa ⇒ UAR_BACKUP_INVALID (thoát 1); in chữ có dấu ✓",
@@ -1172,7 +1320,7 @@
     "packages/cli/test/upgrade.test.mjs": {
       "sha": "b86c8ae508c1ba50432bc8bee0cf2bd510e85bb5e7deab3100edb70a3c281aeb",
       "exit": 0,
-      "ms": 30933,
+      "ms": 63450,
       "tests": [
         {
           "name": "UIU-AT-01: plan is read-only (no byte changes, .git included) and inventories every workspace",
@@ -1257,9 +1405,9 @@
       ]
     },
     "packages/server/test/at33-tarball-app-upgrade.test.mjs": {
-      "sha": "1ae335f28e2608e15e12ab6f2f3a6e62ba087254f63376af3255de622514dcf6",
+      "sha": "1051c97fb3a9fa9b4498d366e00fbabbf3926829719e3994aeeec9c2c1950a4c",
       "exit": 0,
-      "ms": 51270,
+      "ms": 185098,
       "tests": [
         {
           "name": "AT-33 cài mới từ bản đã phát hành → nâng cấp lên bộ phát hành mới (đã kiểm checksum / SBOM): dữ liệu còn, module unchanged, chạy production",
@@ -1270,7 +1418,7 @@
     "packages/cli/test/uiu10-silk-maturity.test.mjs": {
       "sha": "e562d13fd2b830b3024b48dd1fdeaaf3cacc9e8c245274bfc271e05827832a79",
       "exit": 0,
-      "ms": 4047,
+      "ms": 11257,
       "tests": [
         {
           "name": "allowlist: maturity only reads; bind writes",
@@ -1301,7 +1449,7 @@
     "packages/cli/test/silk-intake.test.mjs": {
       "sha": "5d36d6cdbe34ab7e2052a0554e988ac07d9f8a87e94a42281cf30c892250bce2",
       "exit": 0,
-      "ms": 18829,
+      "ms": 44944,
       "tests": [
         {
           "name": "setup: app with one Silk, pinned tooling indexes it",

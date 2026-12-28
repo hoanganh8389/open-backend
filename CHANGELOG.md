@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+- OB-L0-03: bảng Lean chấm lại theo việc đã merge — 28.6 / 100 (từ 25.4), M1, 50/50 kiểm; OB04, OB06 lên C2; `backend-maturity --rerun-stale` chỉ chạy lại tệp kiểm đã đổi. <!-- [2026-12-28 06:49 PM Johnny Chu - Chu Hoàng Anh] OB-L0-03 -->
+
 <!-- [2026-12-28 06:37 PM Johnny Chu - Chu Hoàng Anh] CER-A3 -->
 - **`bizcity module pack | verify` (CER-A3, APR100 F1 packing half).** `module pack <key|dir> [--out] [--source-commit]` writes `<key>-<version>.tgz` (deterministic ustar + gzip: same files ⇒ same bytes), `module-artifact.json` (`bizcity_module_artifact@1`: `artifact { file, sha256 = code digest of the unpacked folder = hashModuleDir, integrity sha512, sourceCommit? }`), `sbom.cdx.json` (CycloneDX 1.5) and `SHA256SUMS`, reusing the release path (`release-check.mjs`: sha256, sha512Integrity, tar reader, sums). Refused: symlinks, `node_modules`, install scripts, a manifest that carries `artifact`. `module verify <folder|file.tgz>` checks sums, integrity and the code digest in memory and refuses one changed byte (even with rewritten sums / integrity), path escape, absolute paths, link or odd tar entries, `node_modules`, install scripts. New `tarListing` export in `release-check.mjs` lists every tar entry, links included. Not signed (Q009-24), not published. Test: `packages/cli/test/module-pack.test.mjs`.
 
