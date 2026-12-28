@@ -45,6 +45,18 @@ test('runDiagnostics ngoài yêu cầu, đơn vị có dòng sai ⇒ warn kèm c
   const c = (await D.runDiagnostics({ tenantId: t }, { layer: 'L1', codes: ['OBB1_DIAG'] })).checks[0];
   assert.equal(c.level, 'warn', JSON.stringify(c));
   assert.equal(c.count, 1);
+  // [2026-12-29 12:24 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — opts.db là kết nối RIÊNG (một kết nối, vai oc_app): gắn đơn vị tới được nó, và chỉ cục bộ giao dịch — câu sau trên CÙNG kết nối, ngoài giao dịch, không thấy đơn vị
+  const { Kysely, PostgresDialect, sql } = await import('kysely');
+  const pool = new pg.Pool({ connectionString: url, max: 1 });
+  pool.on('connect', (cl) => cl.query('SET ROLE oc_app'));
+  const own = new Kysely({ dialect: new PostgresDialect({ pool }) });
+  try {
+    const pid = (await sql`SELECT pg_backend_pid() AS p`.execute(own)).rows[0].p;
+    const c2 = (await D.runDiagnostics({ tenantId: t }, { layer: 'L1', codes: ['OBB1_DIAG'], db: own })).checks[0];
+    assert.equal(c2.level, 'warn', JSON.stringify(c2));
+    const after = (await sql`SELECT pg_backend_pid() AS p, current_user AS u, coalesce(current_setting('bizcity.tenant_id', true), '') AS tid`.execute(own)).rows[0];
+    assert.deepEqual(after, { p: pid, u: 'oc_app', tid: '' }, 'cùng kết nối, đơn vị không rò ra ngoài giao dịch');
+  } finally { await own.destroy(); }
 });
 
 test('sendNotification ngoài yêu cầu ⇒ ghi được dòng của đơn vị đã cho', { skip }, async () => {
