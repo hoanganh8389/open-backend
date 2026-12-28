@@ -33,13 +33,16 @@ import { db, readWithTimeout, type Db } from '../db/client.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 // [2026-11-22 11:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B2c (D039-8): việc nền chạy từng site (forEachSite); ngữ cảnh giao sự kiện giữ mã site
 import { forEachSite, siteMode } from '../db/site.js';
-import { disabledModules } from './module-registry.js';
+import { disabledGatedModules, disabledModules } from './module-registry.js';
+// [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber
+import { resolvePort, type PortKey } from './ports.js';
 import { asModuleRole } from '../db/module-db.js';
 import { readSetting } from './settings.js';
 import { sendNotification, type NotifyInput } from './notify.js';
 import { COLLECTOR_TIMEOUT_MS, metrics } from './metrics.js';
 import { currentTraceparent, linksFrom, markError, SpanKind, withSpan, type Span } from './tracing.js';
 import { logError } from './logger.js';
+import { Errors } from './errors.js';
 // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — truy vấn gộp mọi đơn vị (lấy việc đến hạn, đồng hồ, số đo) mở phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
 import { withKnownTenant } from './security/tenant-bind.js';
@@ -111,6 +114,13 @@ export interface SubscriberContext {
   // [2026-11-02 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W4 (G4)
   /** Thông báo trong ứng dụng; nguồn = module của subscriber. Dùng dedupeKey theo sự kiện để giao lại không gửi lần hai. */
   notify: { send(n: NotifyInput): Promise<string | null> };
+  // [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber — trước đây subscriber của module không gọi được cổng (vd accounting.intake), app chủ phải gọi thay
+  /**
+   * Port of the host app (`providePort`), resolved through the same registry as an action's `ctx.port`, in the event's tenant and in this delivery's
+   * transaction (`PortCall.actionId` = the subscriber id, `auth` undefined, `effect: 'write'`). No provider ⇒ `CAPABILITY_MISSING` thrown, so the delivery
+   * fails and is retried / goes dead like any handler error. A port owned by a module that is off in this tenant ⇒ `MODULE_DISABLED`.
+   */
+  port<T>(key: PortKey<T>): T;
 }
 
 /**
@@ -399,6 +409,8 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
         if (fresh) {
           const row = await trx.selectFrom('event_outbox').selectAll().where('id', '=', d.event_id).executeTakeFirstOrThrow();
           const evt = envelope(row as unknown as OutboxRow);
+          // [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber — cùng luật với action: cổng của module đang tắt ở đơn vị ⇒ MODULE_DISABLED (đọc trước vì ctx.port đồng bộ)
+          const portOff = await disabledGatedModules(evt.tenantId, trx);
           const ctx: SubscriberContext = {
             tx: trx,
             tenantId: evt.tenantId,
@@ -409,6 +421,11 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
             module: (fn) => asModuleRole(trx, def.module, fn),
             settings: { get: (key) => readSetting(trx, evt.tenantId, def.module, key) },
             notify: { send: (n) => sendNotification(trx, evt.tenantId, def.module, n) },
+            port: (key) => {
+              const owner = key.name.split('.')[0]!;
+              if (portOff.has(owner)) throw Errors.moduleDisabled(owner);
+              return resolvePort(key, { tx: trx, auth: undefined, tenantId: evt.tenantId, actionId: def.id, effect: 'write', dryRun: false });
+            },
           };
           const run = () => withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
           // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: có timeoutMs ⇒ statement_timeout cục bộ + đua với đồng hồ; quá giờ ⇒ ném lỗi ⇒ giao dịch huỷ, tính một lần thử.
