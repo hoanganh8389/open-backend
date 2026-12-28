@@ -3,7 +3,7 @@
 //   theo chính sách sau khởi động lại".
 //   Mỗi ca: N sự kiện (một phần là sự kiện độc: handler ném lỗi) sinh từ seed; hai dispatcher con A và B chạy song song; CHỈ A bị giết lặp lại ở thời điểm sinh từ seed
 //   rồi dựng lại; B không bao giờ bị giết; cha thăm dò đường API (một câu qua db) mỗi 50 ms suốt thời gian đó. Sau lần giết cuối A không lên lại: B phải tự làm nốt.
-//   Oracle viết tay (chính sách subscriber: thử tối đa 3 lần rồi 'dead'): sự kiện thường đúng một hiệu ứng + 'done'; sự kiện độc 0 hiệu ứng + 'dead';
+//   Oracle viết tay (chính sách subscriber: thử tối đa 9 lần rồi 'dead' — L-259): sự kiện thường đúng một hiệu ứng + 'done'; sự kiện độc 0 hiệu ứng + 'dead';
 //   mọi lần thăm dò API thành công và ≤ 2 s; hồi phục (từ lần giết cuối tới khi hết việc) ≤ 20 s.
 //   Đột biến: worker đánh dấu "đã nhận" bằng kết nối tự commit trước khi làm ⇒ bản bị giết để lại dấu, B từ chối mãi ⇒ sự kiện thường thành 'dead' không hiệu ứng ⇒ phải bị bắt.
 //   Chạy lại: STAB_SEED=<seed> node --test packages/platform/test/stab-rs03-worker-isolation.test.mjs
@@ -27,7 +27,8 @@ if (url) {
 const { emitEvent, defineSubscriber, registerSubscribers } = await import('../dist/core/events.js');
 const { db } = await import('../dist/db/client.js');
 const { sql } = await import('kysely');
-registerSubscribers([defineSubscriber({ id: 'stab.rs03', module: 'stab', on: ['stab.rs03.da-tao'], retry: { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0 }, async handle() { throw new Error('chỉ chạy ở tiến trình con'); } })]);
+// [2026-12-28 05:52 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: từ khi lần bị giết giữa handler cũng mất một lượt, maxAttempts 3 → 9 = số lần giết lớn nhất của ca dương (systematic 8) + 1, để sự kiện thường không thành dead vì bị giết; sự kiện độc vẫn dead (hết 9 lượt ném lỗi).
+registerSubscribers([defineSubscriber({ id: 'stab.rs03', module: 'stab', on: ['stab.rs03.da-tao'], retry: { maxAttempts: 9, baseDelayMs: 0, maxDelayMs: 0 }, async handle() { throw new Error('chỉ chạy ở tiến trình con'); } })]);
 
 const WORKER = fileURLToPath(new URL('./fixtures/stab-crash-worker.mjs', import.meta.url));
 let t, c; const children = new Set();

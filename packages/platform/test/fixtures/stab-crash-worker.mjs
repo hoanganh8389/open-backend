@@ -67,8 +67,9 @@ if (mode === 'emit') {
     if (res.done + res.failed + res.dead === 0) await sleep(20);
   }
 } else if (mode === 'dispatch-rs03') {
+  // [2026-12-28 05:52 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: từ khi lần bị giết giữa handler cũng mất một lượt, maxAttempts 3 → 9 = số lần giết lớn nhất của ca dương (systematic 8) + 1 (khớp stab-rs03-worker-isolation.test.mjs), để sự kiện thường không thành dead vì bị giết; sự kiện độc vẫn dead (hết 9 lượt ném lỗi).
   registerSubscribers([defineSubscriber({
-    id: 'stab.rs03', module: 'stab', on: ['stab.rs03.da-tao'], retry: { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0 },
+    id: 'stab.rs03', module: 'stab', on: ['stab.rs03.da-tao'], retry: { maxAttempts: 9, baseDelayMs: 0, maxDelayMs: 0 },
     async handle(ctx, e) {
       if (e.data?.poison) throw new Error('stab-rs03 sự kiện độc');
       if (mutant) {
