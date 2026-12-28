@@ -15,6 +15,7 @@ const ins = await import('../dist/inspect/collector.js');
 const { inspectSampleAction, inspectTracesAction } = await import('../dist/inspect/actions.js');
 const { defineAction, runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 let t1;
 before(async () => { if (url) t1 = await themDonVi(url, 'smp-1'); });
@@ -77,7 +78,8 @@ test('core.inspect.sample: cổng Vận hành (DEVTOOLS_OPS, chủ đơn vị, m
   const ds = (await runAction(inspectTracesAction, {}, { auth: chu(), requestId: 'r-smp-ds01' })).data;
   assert.deepEqual([ds.mode, ds.sampling?.rate], ['sampled', 0.05]);
   assert.equal((await datCo({ off: true }, viet(), 'khoa-smp-0005')).data.sampling, null);
-  const n = await sql`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'core.inspect.sample' AND result_ok`.execute(db);
+  // [2026-12-29 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: câu kiểm của test đọc audit_logs trong đơn vị (RLS đóng khi chưa gắn), như mã thật đọc trong yêu cầu
+  const n = await withKnownTenant(db, t1, () => sql`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'core.inspect.sample' AND result_ok`.execute(db));
   assert.equal(n.rows[0].n, 2, 'mỗi lần bật / tắt một dòng bằng chứng');
   await themDonVi(url, 'smp-2');
   assert.equal(await ma(datCo({ rate: 0.05, minutes: 10 }, viet(), 'khoa-smp-0006')), 'FORBIDDEN', 'bản cài nhiều đơn vị ⇒ chặn');
