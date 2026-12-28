@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — đặt hai Silk CER -->
+- **Two CER Silks placed in `docs/silk` (draft, unverified).** `cer.accounting-intake` (a module asks accounting to post through `accounting.intake`; it never posts) and `cer.purchase-approval-idempotency` (one approval gives one intake receipt through four layers; distinct from `trust.idempotency`). Created with `silk.new` from the drafts in #1101, origin retrospective, pinned to main; `verification: none`.
+
 <!-- [2026-12-29 02:05 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a -->
 - **Per-operation access for collections (OB03-R2, slice a).** `defineEntity` accepts `access: { list, view, create?, update?, delete? }`, one permission per operation, instead of `permissions: { read, write }`. Deny by default: a write operation that is not named is not generated (no action, no route, no MCP tool) and `entityMeta(...).access` reports it as `null`. `delete` means archive (`<key>.archive`, needs `lifecycle: 'archive'`); the core never hard-deletes app rows. Import follows `create`. Existing `permissions` keep their meaning (list = view = read, create = update = delete = write); `EntityDef.access` is filled for them too. The import-job write step now checks the entity's `create` permission.
 
