@@ -20,7 +20,7 @@ import { computeLock, verifyLock, type AppLock } from './lock.js';
 import { genReqId, registerObservability } from './observability.js';
 import type { AppLoop } from './lease.js';
 import type { InstallOptions, InstallReport, UninstallReport } from '@bizcity/platform/core/module-lifecycle';
-import type { ModuleMigrations } from '@bizcity/platform/core/module-plan';
+import type { ModuleMigrations, PlanHost } from '@bizcity/platform/core/module-plan';
 import { acceptsTraffic, decideInstance, type InstanceEvent, type InstanceState } from './state.js';
 import { egressConfig, installEgressGuard, type EgressConfig, type EgressMode } from '@bizcity/platform/core/egress';
 
@@ -571,7 +571,19 @@ export async function pendingMigrationFiles(opts: { migrations?: readonly { name
 export async function installModules(modules: readonly ServerModule[], opts: Omit<InstallOptions, 'connectionString'> & { connectionString?: string }): Promise<InstallReport> {
   await preflightCore();
   const { installModules: run } = await import('@bizcity/platform/core/module-lifecycle');
-  return run(modules as never, opts);
+  // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — đường cài của Runner / ops / CLI luôn kiểm theo host DẪN XUẤT (cổng đã đăng ký, thư viện đã nạp) khi người gọi không truyền host
+  return run(modules as never, { ...opts, host: opts.host ?? await hostDescription() });
+}
+/**
+ * What this host really provides, derived at call time from the registered ports and the loaded libraries (never a hand-kept list).
+ * `installModules` uses it when no `host` is passed, so a module whose required capability, port, library or read view is missing is refused
+ * (or marked degraded when its manifest says so) before anything is written.
+ * [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — một hàm cho CLI và Runner (lane T sở hữu danh mục năng lực của host, dẫn xuất lúc chạy)
+ * @bizcity-role RNT POL
+ */
+export async function hostDescription(): Promise<PlanHost> {
+  const { hostDescription: derive } = await import('@bizcity/platform/core/host-description');
+  return derive();
 }
 /**
  * Gỡ mềm (Q-UAR-7): dữ liệu + schema còn nguyên, cài lại ⇒ reinstall. Bị chặn khi module khác đang cài cần nó.

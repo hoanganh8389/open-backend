@@ -230,6 +230,20 @@ const { loaded, skipped } = await L.load({ log });            // → registerMod
 - Module nhận `DROP_IN_SDK` (`defineEntity, field, defineScreen, defineModule, defineAction, z, Errors`).
 - `NODE_ENV=production` ⇒ `install` và `load` ném `FORBIDDEN`.
 
+## Module cài từ gói — `@bizcity/module-sdk/artifacts` <!-- [2026-12-28 06:55 PM Johnny Chu - Chu Hoàng Anh] CER-A4 -->
+
+Cho **app**, ở mọi môi trường (production cũng vậy). `bizcity module install <file.tgz|thư mục pack>` kiểm gói, giải nén vào `modules/<khoá>/` và ghi `module-artifacts.lock.json` (`bizcity_module_artifacts@1`). App nạp chúng bằng:
+
+```js
+import { loadModuleArtifacts } from '@bizcity/module-sdk/artifacts';
+const { loaded, skipped } = await loadModuleArtifacts({ appDir: '.', log });   // → thêm vào danh sách module của createServer / installModules
+```
+
+- Băm thư mục phải khớp `sha256` trong lock **trước** khi import. Lệch (mã bị sửa sau khi cài) ⇒ bỏ qua module đó kèm lý do `MODULE_ARTIFACT_CHANGED`, không ném lỗi.
+- `module.mjs` có thể là module tĩnh (`export default { ...defineModule(…), dir }`) hoặc hàm thả vào (`(sdk) => defineModule(…)`, nhận `DROP_IN_SDK`). Khoá và phiên bản phải khớp lock.
+- Cũng xuất: `readArtifactLock`, `writeArtifactLock`, `loadArtifactDir`, `hashModuleDir`, `ARTIFACT_LOCK`.
+- Bất biến phiên bản: cùng phiên bản mà băm khác thì `bizcity module install` từ chối ở production (`MODULE_IMMUTABLE`), lõi cũng từ chối (`decideInstall`). Lúc khởi động, `decideLoad` vẫn so băm với `module_registry`.
+
 ## Hợp đồng chứng từ <!-- [2026-12-12 03:22 PM Johnny Chu - Chu Hoàng Anh] BAS-05 -->
 
 Module lấy schema và kiểu chứng từ ngay từ SDK, không cần thêm `@bizcity/contracts`: `ingestDocumentSchema` và từng loại (`saleDocumentSchema`, `transferDocumentSchema`, `customerPaymentDocumentSchema`…) cùng kiểu tương ứng (`IngestDocument`, `TransferDocument`, `TradeDocument`, `StockDocument`, `CashDocument`…). Đây là khuôn để kiểm dữ liệu; ghi sổ vẫn đi qua cổng của app (§1).

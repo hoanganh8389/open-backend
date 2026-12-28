@@ -178,6 +178,20 @@ It refuses symlinks, `node_modules`, install scripts in `package.json` (`preinst
 
 `module verify` reads the pack in memory, without unpacking it to disk. It checks `SHA256SUMS`, the sha512 integrity, and that the code digest of the files inside equals `artifact.sha256`. One changed byte is refused, even when `SHA256SUMS` and the integrity were rewritten to match. It also refuses tar entries that are links or not plain files, paths that leave the module (`..`, absolute) or are outside `package/`, `node_modules`, and install scripts. A bare `.tgz` gets the structure checks only, because it has no receipt to compare with.
 
+<!-- [2026-12-28 06:55 PM Johnny Chu - Chu Hoàng Anh] CER-A4 -->
+```bash
+bizcity module install ./dist-modules/stockcount-1.0.0.tgz   # or the pack folder (keeps --source-commit); --dry-run plans only
+```
+
+Installs a packed module into the app, with the migration role like `module install`:
+
+1. **Verify first.** The same checks as `module verify`. A failure writes nothing: no folder, no registry row, no lock entry.
+2. **Version rule.** Same version with a different digest is refused in production (`MODULE_IMMUTABLE`); bump the module version instead. A module the app already lists in `modules.mjs`, or a hand-written `modules/<key>` folder, is never overwritten.
+3. **Install.** Unpacked into `modules/<key>/`, then the core `installModules` runs with the host description and records the artifact (`file`, `sha256`, `integrity`, `sourceCommit`) in the `module_registry` history; `build_hash` is the artifact's code digest. If the module fails (missing capability, migration, hook), the previous folder comes back and nothing is recorded.
+4. **Lock.** `module-artifacts.lock.json` gets one entry. Later `module install` / `module uninstall` include these modules; the app serves them with `loadModuleArtifacts` from `@bizcity/module-sdk/artifacts`, which checks the digest before importing.
+
+**Host checks.** `module install` (with or without a file) now checks each module against what this host really provides: the registered ports and the loaded libraries (`hostDescription()` of `@bizcity/server`, derived at run time, never a hand-kept list). A required capability, port, library or `bizcity_read.*` view that is missing is refused, or the module is reported under `degraded` when its manifest lists the requirement in `degradation`.
+
 ```bash
 bizcity dev link-core ../open-backend  # run this app on your local Open Backend checkout
 bizcity dev link-core --undo           # back to the pinned core (pnpm install does the same)

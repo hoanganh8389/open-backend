@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 06:55 PM Johnny Chu - Chu Hoàng Anh] CER-A4 -->
+- **Install packed modules; host checks always on (CER-A4, APR100 F1 install half + F3).** `bizcity module install <file.tgz|pack folder> [--dry-run]` verifies the pack first (failure ⇒ nothing written), refuses same version + different digest in production (`MODULE_IMMUTABLE`) and never overwrites a module of the app's own, unpacks into `modules/<key>/`, runs the core install with the artifact as source (new `InstallOptions.sources`; the `module_registry` history entry gets `source { kind: 'artifact', file, sha256, integrity, sourceCommit }`, a source whose digest differs from the folder is refused, `MODULE_SOURCE_MISMATCH`), puts the previous folder back when the module fails, and records `module-artifacts.lock.json` (`bizcity_module_artifacts@1`). New `@bizcity/module-sdk/artifacts`: `loadModuleArtifacts` (any environment, production included; digest checked before import, `MODULE_ARTIFACT_CHANGED` ⇒ skipped), `loadArtifactDir`, lock read / write. New `hostDescription()` (`@bizcity/platform/core/host-description`, re-exported by `@bizcity/server`): the host's capabilities / ports / libraries derived from what is registered at run time (`providePort`, loaded libraries) — no hand-kept list. `@bizcity/server` `installModules` uses it when the caller passes no `host`, and the CLI passes it explicitly, so the CER-A2 plan checks (capabilities, ports, libraries, read views) now run on every deploy-time install. Test: `packages/cli/test/module-install-artifact.test.mjs` (Postgres).
+
 <!-- [2026-12-28 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — be-mat SubscriberDef -->
 - **Public surface re-recorded: `SubscriberDef`.** `docs/trust/be-mat-cong-khai.json` now records the optional `timeoutMs` field added to `SubscriberDef` in OB12-R2 (#1069), so `be-mat --check` passes again. Only that entry changed (plus a changelog row with the reason); no code change.
 
