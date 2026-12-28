@@ -22,11 +22,11 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB07 Client SDK (JS/TS) | 6 | C1 | 1.2 | OB-L2 | lane T | 15 % | Lean requirement missing: OB07-R1 |
 | OB08 Admin console | 6 | C1 | 1.2 | OB-L2 | lane I | 25 % | Lean requirement missing: OB08-R2, OB08-R3 |
 | OB09 CLI / install / quickstart | 6 | C1 | 1.2 | OB-L2 | lane I | 35 % | Lean requirement missing: OB09-R2 |
-| OB10 Realtime (SSE) | 5 | C1 | 1 | OB-L3 | lane I | 10 % | Lean requirement missing: OB10-R2 |
-| OB11 Files | 5 | C1 | 1 | OB-L3 | lane I | 35 % | Lean requirement missing: OB11-R2 |
-| OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | lane I | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB13 Notifications | 3 | C2 | 1.2 | OB-L3 | lane R | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L2 | lane R | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB10 Realtime (SSE) | 5 | C1 | 1 | OB-L3 | lane T | 10 % | Lean requirement missing: OB10-R2 |
+| OB11 Files | 5 | C1 | 1 | OB-L3 | lane T | 35 % | Lean requirement missing: OB11-R2 |
+| OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | lane T | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB13 Notifications | 3 | C2 | 1.2 | OB-L3 | lane T | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L2 | lane T | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | lane R | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB16 Silk experience | 4 | C1 | 0.8 | OB-L4 | lane R | 20 % | Lean requirement missing: OB16-R2 |
 
@@ -112,7 +112,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 - **OB-B1** RLS helper bizcity_tenant_visible returns true when bizcity.tenant_id is empty, so a query outside request context sees every tenant. Must be decided before a generic data API exists. Owner decision 2026-12-28: fail-closed, with an explicit exception for system rows only; fix and two-tenant test are lane T work, claimed in CLAIMS. (`packages/platform/db/migrations/0001_platform_nen_tang.sql:3197`)
 - **OB-B2** GitHub CI of open-silk has failed on infrastructure since 2026-12-07; every result here is local evidence. (`docs/adr/ADR-0016`)
 - **OB-B3** No app outside the core uses these pillars through a public surface yet, so no pillar can reach C3. (`docs/backend-maturity/rubric.json levels.C3`)
-- **OB-B4** Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 lane T, OB08–OB12 lane I, OB13–OB16 lane R). A named person per pillar still takes the work with a CLAIMS row before code. (`docs/phases/LANES.md`)
+- **OB-B4** Owner assigned a lane to every pillar on 2026-12-28 (OB01–OB07 and OB10–OB14 lane T, OB08–OB09 lane I, OB15–OB16 lane R; OB10–OB14 moved from I / R to T the same day). A named person per pillar still takes the work with a CLAIMS row before code. (`docs/phases/LANES.md`)
 
 ## Check results
 
