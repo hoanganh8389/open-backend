@@ -22,6 +22,7 @@ import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { defineSubscriber, emitEvent, localClock, registerSubscribers, type EventActorKind, type EventEnvelope, type SubscriberContext, type SubscriberDef } from './events.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 
 /**
  * Schedule cadence: `hourly`, `daily`, daily at an hour, weekly on a weekday or monthly on a day, optionally at an hour.
@@ -209,8 +210,9 @@ export function defineJob<I = Record<string, unknown>>(def: JobDef<I>): JobHandl
       });
     },
     async cancel(trx, tenantId, eventId, reason) {
-      const r = await sql`UPDATE event_deliveries SET status = 'skipped', done_at = clock_timestamp(), last_error = ${('huỷ: ' + (reason ?? 'không chạy nữa')).slice(0, 500)}
-         WHERE tenant_id = ${tenantId} AND consumer = ${def.id} AND event_id = ${eventId}::uuid AND status = 'pending' AND attempts = 0 AND consumed_at IS NULL`.execute(trx);
+      // [2026-12-29 02:25 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-264: gắn đơn vị tường minh như enqueue (emitEvent). Trước đây chạy ngoài yêu cầu thì RLS (0039, đóng khi rỗng) lọc hết dòng ⇒ trả false im lặng = "đã chạy rồi", việc vẫn chạy.
+      const r = await withKnownTenant(trx, String(tenantId), () => sql`UPDATE event_deliveries SET status = 'skipped', done_at = clock_timestamp(), last_error = ${('huỷ: ' + (reason ?? 'không chạy nữa')).slice(0, 500)}
+         WHERE tenant_id = ${tenantId} AND consumer = ${def.id} AND event_id = ${eventId}::uuid AND status = 'pending' AND attempts = 0 AND consumed_at IS NULL`.execute(trx));
       return Number(r.numAffectedRows ?? 0) > 0;
     },
   };

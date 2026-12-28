@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — test lõi dưới oc_app; L-264 -->
+- **`JobHandle.cancel` binds the tenant it is given (L-264), and the events/jobs and i18n-invariants suites run under the app role.** Called outside a request, `cancel` used to return `false` silently because fail-closed RLS hid the pending row, so the job still ran. It now binds the tenant with `withKnownTenant`, like `enqueue`. The documents-events, notify-rules, ob12-job-timeout and i18n-invariants tests now bind the tenant the way production code does (no superuser, no BYPASSRLS) and pass under `DB_SET_ROLE=oc_app`.
+
 <!-- [2026-12-28 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
 - **Quick start measured from release artifacts (OB09-R2).** `templates/tarball-app/README.md` opens with one quick start block (`bizcity:quickstart`): `DATABASE_URL` → `npx --yes --package <cli tgz> bizcity init myapp` → `npm install` → migrate · install · bootstrap → start → sign in, change the temporary password, create and list a `hello.note`. A test keeps it equal to what `bizcity init` prints. `packages/cli/scripts/measure-quickstart.mjs` packs the core with `tools/dong-goi.mjs`, runs that block line by line outside the repository on a new empty database, and writes per-step wall times for a cold and a warm npm cache (median + max of N runs, machine / Node / npm / PostgreSQL, failures recorded as failures) to `docs/receipts/OB09-R2-quickstart.{json,md}`.
 <!-- [2026-12-29 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — đặt hai Silk CER -->

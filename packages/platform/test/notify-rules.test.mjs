@@ -11,6 +11,7 @@ const { emitEvent, registerSubscribers, dispatchOnce } = await import('../dist/c
 const { registerRoles } = await import('../dist/core/roles.js');
 const N = await import('../dist/core/notify-rules.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 // [2026-12-28 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh ngoài giao bằng dispatchPeersOnce (claim ⇒ gửi ngoài giao dịch ⇒ chốt)
 const { dispatchPeersOnce } = await import('../dist/core/peer-delivery.js');
 const NGOAI = ['thu.don-cho-duyet.email', 'thu.don-cho-duyet.zalo'];
@@ -67,7 +68,8 @@ test('khai báo sai bị chặn ngay lúc nạp; một subscriber mỗi kênh', 
 
 test('sự kiện ⇒ chuông theo quyền + email tới người đang có quyền; zalo chưa cấu hình ⇒ skipped; người tắt nhận ⇒ skipped; không gửi lại', { skip }, async () => {
   assert.deepEqual((await goi(N.notifyPrefsSetAction, { channel: 'email', enabled: false }, nguoi(t1, 2, 'documents:read'))).data, { channel: 'email', rule: '*', enabled: false });
-  assert.deepEqual(await N.holdersOf(db, t1, 'documents:write'), ['1', '2'], 'chủ + vai duyệt; bỏ người đã nghỉ, người xem, đơn vị khác');
+  // [2026-12-29 02:25 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — chạy dưới vai ứng dụng (oc_app): holdersOf chạy thật trong subscriber (đơn vị đã gắn); gọi thẳng thì gắn đơn vị như vậy
+  assert.deepEqual(await withKnownTenant(db, t1, () => N.holdersOf(db, t1, 'documents:write')), ['1', '2'], 'chủ + vai duyệt; bỏ người đã nghỉ, người xem, đơn vị khác');
   const ev = await phat(t1, 'thu.don.submitted', { id: 7, docNo: 'DH-7' }, 'sub-7');
   const r = await dispatchOnce({ tenantId: t1 });
   assert.equal(r.done, 1, 'dispatcher nội bộ chỉ giao chuông; kênh ngoài để dispatchPeersOnce');
