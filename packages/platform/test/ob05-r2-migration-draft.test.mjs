@@ -142,3 +142,16 @@ test('bảng có sẵn thiếu RLS / chỉ mục ⇒ bổ sung; lớp không h�
   const mod = D.diffEntity({ ...Thing, storage: { table: 'x', module: 'ob05r2' } }, undefined);
   assert.equal(mod.refusals[0].kind, 'module-schema');
 });
+
+// [2026-12-29 02:59 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — L-265: bản nháp đọc schema bằng kết nối riêng của chủ bảng (DATABASE_URL), chỉ đọc; thiếu DATABASE_URL
+//   ⇒ lỗi rõ, KHÔNG lùi về pool lõi (vai trò ứng dụng). Các ca trên chạy dưới DB_SET_ROLE=oc_app phải ra đúng như chạy bằng chủ bảng.
+test('L-265: không có DATABASE_URL ⇒ NOT_READY MIGRATION_DRAFT_NO_OWNER_URL, không lùi về pool / vai trò ứng dụng', async () => {
+  const keep = process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL;
+  try {
+    const e = await D.draftEntityMigration(db, [Thing]).then(() => null, (x) => x);
+    assert.ok(e, 'phải từ chối, không đọc qua pool');
+    assert.deepEqual([e.code, e.details?.reason], ['NOT_READY', 'MIGRATION_DRAFT_NO_OWNER_URL']);
+    assert.match(e.details?.remedy ?? '', /DATABASE_URL/);
+  } finally { process.env.DATABASE_URL = keep; }
+});
