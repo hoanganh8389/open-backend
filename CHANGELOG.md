@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **The sample app (`examples/app.mjs`, `examples/server.mjs`) boots under `DB_SET_ROLE`.** It now grants the runtime role on its tables the way `bizcity migrate apply` does with `APP_RUNTIME_ROLE`, and seeds its sample users and the Kết nối sample row inside its tenant. Before, the sample server stopped at boot with `permission denied for table tenants`, and every web-shell test built on it failed under the app role. Not in any release tarball.
+
 <!-- [2026-12-29 04:28 AM Johnny Chu - Chu Hoàng Anh] OB03-R2d -->
 - **Lean board: OB03-R2 is now present (per-collection rules).** The evidence covers slices a, b and c and the view window (#1109, #1117, #1140, #1144, #1149). `ob03-r2b-rows`, `ob03-r2c-list` and `ob03-r2-view-window` are new checks, run on a clean build under `oc_app`. The score stays 36 / 100, M1, because OB03 is still held back by OB03-R3 (the policy editor). Open outside this criterion: `edit_window_days` on view-permission rules in lists, and the database source of stored conditions, which waits on the owner (B).
 
