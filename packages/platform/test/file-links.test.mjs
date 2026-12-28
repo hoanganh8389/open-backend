@@ -7,9 +7,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import pg from 'pg';
-import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'fl-'));
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_file_links');
 const F = await import('../dist/core/file-links.js');
 const { documents } = await import('../dist/core/documents.js');
@@ -24,7 +25,7 @@ before(async () => {
   if (!url) return;
   t1 = await themDonVi(url, 'tep-1'); t2 = await themDonVi(url, 'tep-2');
   c = new pg.Client({ connectionString: url }); await c.connect();
-  const gan = (t, name, type, s) => db.transaction().execute((trx) => documents.attach(trx, t, 'thu.don:1', { fileName: name, contentType: type, data: Buffer.from(s) }, {}, 'user:1'));
+  const gan = (t, name, type, s) => trongDonVi(db, t, (trx) => documents.attach(trx, t, 'thu.don:1', { fileName: name, contentType: type, data: Buffer.from(s) }, {}, 'user:1'));
   tep.pdf = await gan(t1, 'Hợp đồng số 1.pdf', 'application/pdf', '%PDF-1.4 thu');
   tep.png = await gan(t1, 'anh.png', 'image/png', '\x89PNG thu');
   tep.html = await gan(t1, 'trang.html', 'text/html', '<script>alert(1)</script>');
@@ -80,7 +81,7 @@ test('vé hết hạn ⇒ 410; vé sửa ⇒ 403; tệp đã gỡ (vé còn hạ
   assert.equal((await tai("/api/v1/files/dl")).statusCode, 403, "thiếu vé");
   assert.equal((await tai(ok.slice(0, -2) + (ok.endsWith('AA') ? 'BB' : 'AA'))).statusCode, 403);
   const go = (await xin(tep.go.id)).data.url;
-  await db.transaction().execute((trx) => documents.archiveAttachment(trx, t1, String(tep.go.id), 'user:1'));
+  await trongDonVi(db, t1, (trx) => documents.archiveAttachment(trx, t1, String(tep.go.id), 'user:1'));
   assert.equal((await tai(go)).statusCode, 404, 'gỡ rồi thì vé cũ vô dụng');
   const mat = (await xin(tep.mat.id)).data.url;
   const row = (await c.query('SELECT storage_path FROM document_attachments WHERE id = $1', [tep.mat.id])).rows[0];

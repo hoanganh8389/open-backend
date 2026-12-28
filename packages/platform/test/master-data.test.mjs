@@ -3,8 +3,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { csdlMoi, themDonVi, ma, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, ma, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_master_data');
 const { newId, ulidFrom, ulidTime, ID_KINDS } = await import('@bizcity/contracts');
 const { entityLinks, dataAuthority } = await import('../dist/core/master-data.js');
@@ -13,7 +14,8 @@ const { db } = await import('../dist/db/client.js');
 let t1, t2, c;
 before(async () => { if (!url) return; t1 = await themDonVi(url, 'md-1'); t2 = await themDonVi(url, 'md-2'); c = new pg.Client({ connectionString: url }); await c.connect(); });
 after(async () => { await c?.end(); await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — tx(t, fn): giao dịch gắn đơn vị t như runAction (core/actions.ts:585); tx(fn) như cũ
+const tx = (t, fn) => (typeof t === 'function' ? db.transaction().execute(t) : trongDonVi(db, t, fn));
 
 test('S004-DM-1 newId: vector ULID cố định (bản PHP cùng vector làm ở W1), sắp theo thời gian, trục khoá bằng code bị từ chối', () => {
   // Vector: thời điểm 1469918176385 ms + 10 byte 0x00…0x09 ⇒ phải ra đúng chuỗi này ở mọi hiện thực (bizcity_sync@1 vector, W1).
@@ -35,47 +37,47 @@ test('S004-DM-1 newId: vector ULID cố định (bản PHP cùng vector làm ở
 const L = { entityType: 'item', peerInstance: 'ketoan-01' };
 
 test('S004-DM-2 link: gắn lặp trả dòng cũ; đổi ánh xạ đóng dòng cũ + thêm dòng mới; tra theo thời điểm', { skip }, async () => {
-  const a = await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-1', remoteId: '01ARYZ6S41000G40R40M30E209', remoteCode: 'SUA900' }, 'user:1'));
-  const again = await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-1', remoteId: '01ARYZ6S41000G40R40M30E209', remoteCode: 'SUA900' }, 'user:1'));
+  const a = await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-1', remoteId: '01ARYZ6S41000G40R40M30E209', remoteCode: 'SUA900' }, 'user:1'));
+  const again = await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-1', remoteId: '01ARYZ6S41000G40R40M30E209', remoteCode: 'SUA900' }, 'user:1'));
   assert.equal(again.id, a.id, 'idempotent');
   const mid = (await c.query('SELECT now() AS t')).rows[0].t.toISOString();
   await new Promise((r) => setTimeout(r, 20));
-  const b = await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-1', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVRZ', evidenceRef: 'cake.catalog_proposal:01' }, 'user:2'));
+  const b = await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-1', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVRZ', evidenceRef: 'cake.catalog_proposal:01' }, 'user:2'));
   assert.notEqual(b.id, a.id);
-  const now = await tx((trx) => entityLinks.resolveLocal(trx, t1, { ...L, localId: 'cake-sp-1' }));
+  const now = await tx(t1, (trx) => entityLinks.resolveLocal(trx, t1, { ...L, localId: 'cake-sp-1' }));
   assert.equal(now.remoteId, '01BX5ZZKBKACTAV9WEVGEMMVRZ');
-  const past = await tx((trx) => entityLinks.resolveLocal(trx, t1, { ...L, localId: 'cake-sp-1', at: mid }));
+  const past = await tx(t1, (trx) => entityLinks.resolveLocal(trx, t1, { ...L, localId: 'cake-sp-1', at: mid }));
   assert.equal(past.remoteId, '01ARYZ6S41000G40R40M30E209', 'tra lại ánh xạ cũ tại thời điểm trước khi đổi');
-  const h = await tx((trx) => entityLinks.history(trx, t1, { entityType: 'item', localId: 'cake-sp-1' }));
+  const h = await tx(t1, (trx) => entityLinks.history(trx, t1, { entityType: 'item', localId: 'cake-sp-1' }));
   assert.deepEqual(h.map((x) => [x.remoteId, x.validTo === null]), [['01ARYZ6S41000G40R40M30E209', false], ['01BX5ZZKBKACTAV9WEVGEMMVRZ', true]]);
-  const back = await tx((trx) => entityLinks.resolveRemote(trx, t1, { ...L, remoteId: '01BX5ZZKBKACTAV9WEVGEMMVRZ' }));
+  const back = await tx(t1, (trx) => entityLinks.resolveRemote(trx, t1, { ...L, remoteId: '01BX5ZZKBKACTAV9WEVGEMMVRZ' }));
   assert.equal(back.localId, 'cake-sp-1');
-  const byCode = await tx((trx) => entityLinks.resolveRemote(trx, t1, { ...L, remoteCode: 'SUA900', at: mid }));
+  const byCode = await tx(t1, (trx) => entityLinks.resolveRemote(trx, t1, { ...L, remoteCode: 'SUA900', at: mid }));
   assert.equal(byCode.localId, 'cake-sp-1');
 });
 
 test('S004-DM-2 không gộp ngầm: một remote đã thuộc local khác ⇒ CONFLICT; alias / proposal không chiếm chỗ canonical', { skip }, async () => {
-  await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-2', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS0' }, 'user:1'));
-  assert.equal(await ma(tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-3', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS0' }, 'user:1'))), 'CONFLICT');
-  const p = await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-3', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS0', kind: 'proposal' }, 'system:doi-chieu'));
+  await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-2', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS0' }, 'user:1'));
+  assert.equal(await ma(tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-3', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS0' }, 'user:1'))), 'CONFLICT');
+  const p = await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-3', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS0', kind: 'proposal' }, 'system:doi-chieu'));
   assert.equal(p.kind, 'proposal');
-  assert.equal(await tx((trx) => entityLinks.resolveLocal(trx, t1, { ...L, localId: 'cake-sp-3' })), undefined, 'đề xuất không phải ánh xạ');
-  assert.equal(await ma(tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'x' }, 'user:1'))), 'VALIDATION_ERROR');
-  assert.equal(await ma(tx((trx) => entityLinks.link(trx, t1, { ...L, entityType: 'Hang Hoa', localId: 'x', remoteId: 'y' }, 'user:1'))), 'VALIDATION_ERROR');
+  assert.equal(await tx(t1, (trx) => entityLinks.resolveLocal(trx, t1, { ...L, localId: 'cake-sp-3' })), undefined, 'đề xuất không phải ánh xạ');
+  assert.equal(await ma(tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'x' }, 'user:1'))), 'VALIDATION_ERROR');
+  assert.equal(await ma(tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, entityType: 'Hang Hoa', localId: 'x', remoteId: 'y' }, 'user:1'))), 'VALIDATION_ERROR');
 });
 
 test('S004-DM-2 chỉ thêm ở CSDL: sửa cột / xoá / mở lại dòng đã đóng đều bị trigger chặn; đóng một lần thì được', { skip }, async () => {
-  const l = await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-9', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS9' }, 'user:1'));
+  const l = await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'cake-sp-9', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVS9' }, 'user:1'));
   await assert.rejects(c.query('UPDATE entity_links SET remote_id = $2 WHERE id = $1', [l.id, 'khac']), /chỉ thêm/);
   await assert.rejects(c.query('DELETE FROM entity_links WHERE id = $1', [l.id]), /chỉ thêm/);
-  const closed = await tx((trx) => entityLinks.close(trx, t1, l.id, 'user:1'));
+  const closed = await tx(t1, (trx) => entityLinks.close(trx, t1, l.id, 'user:1'));
   assert.ok(closed.validTo);
   await assert.rejects(c.query('UPDATE entity_links SET valid_to = NULL WHERE id = $1', [l.id]), /chỉ thêm/);
-  assert.equal(await ma(tx((trx) => entityLinks.close(trx, t1, l.id, 'user:1'))), 'NOT_FOUND', 'đóng lần hai');
+  assert.equal(await ma(tx(t1, (trx) => entityLinks.close(trx, t1, l.id, 'user:1'))), 'NOT_FOUND', 'đóng lần hai');
 });
 
 test('S004-DM-2 cô lập đơn vị: RLS — đơn vị khác không thấy, không ghi hộ', { skip }, async () => {
-  await tx((trx) => entityLinks.link(trx, t1, { ...L, localId: 'rls-1', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVSR' }, 'user:1'));
+  await tx(t1, (trx) => entityLinks.link(trx, t1, { ...L, localId: 'rls-1', remoteId: '01BX5ZZKBKACTAV9WEVGEMMVSR' }, 'user:1'));
   const app = new pg.Client({ connectionString: url }); await app.connect();
   try {
     await app.query("SET ROLE oc_app; SELECT set_config('bizcity.tenant_id', $1, false)", [t2]).catch(async () => {
@@ -88,21 +90,21 @@ test('S004-DM-2 cô lập đơn vị: RLS — đơn vị khác không thấy, kh
 });
 
 test('S004-DM-3 data_authority: ensureLocal không giành chủ; cổng ghi theo trạng thái; epoch không giảm; không đi tắt local → replica', { skip }, async () => {
-  const a = await tx((trx) => dataAuthority.ensureLocal(trx, t1, 'item', 'cake-01'));
+  const a = await tx(t1, (trx) => dataAuthority.ensureLocal(trx, t1, 'item', 'cake-01'));
   assert.deepEqual([a.ownerInstance, a.state, a.epoch], ['cake-01', 'local', 1]);
-  const b = await tx((trx) => dataAuthority.ensureLocal(trx, t1, 'item', 'kiot-01'));
+  const b = await tx(t1, (trx) => dataAuthority.ensureLocal(trx, t1, 'item', 'kiot-01'));
   assert.equal(b.ownerInstance, 'cake-01', 'không giành chủ');
-  assert.equal(await ma(tx((trx) => dataAuthority.assertWritable(trx, t1, 'item', 'cake-01'))), 'OK');
-  assert.equal(await ma(tx((trx) => dataAuthority.assertWritable(trx, t1, 'partner', 'cake-01'))), 'OK', 'trục chưa ghi nhận');
-  assert.equal(await ma(tx((trx) => dataAuthority.assertWritable(trx, t1, 'item', 'kiot-01'))), 'CONFLICT');
+  assert.equal(await ma(tx(t1, (trx) => dataAuthority.assertWritable(trx, t1, 'item', 'cake-01'))), 'OK');
+  assert.equal(await ma(tx(t1, (trx) => dataAuthority.assertWritable(trx, t1, 'partner', 'cake-01'))), 'OK', 'trục chưa ghi nhận');
+  assert.equal(await ma(tx(t1, (trx) => dataAuthority.assertWritable(trx, t1, 'item', 'kiot-01'))), 'CONFLICT');
 
   await assert.rejects(c.query("UPDATE data_authority SET state = 'replica', epoch = 2 WHERE tenant_id = $1 AND axis = 'item'", [t1]), /transferring/);
   await c.query("UPDATE data_authority SET state = 'transferring' WHERE tenant_id = $1 AND axis = 'item'", [t1]);
-  const e1 = await tx((trx) => dataAuthority.assertWritable(trx, t1, 'item', 'cake-01')).catch((e) => e);
+  const e1 = await tx(t1, (trx) => dataAuthority.assertWritable(trx, t1, 'item', 'cake-01')).catch((e) => e);
   assert.equal(e1.details.reason, 'AXIS_TRANSFERRING');
   await assert.rejects(c.query("UPDATE data_authority SET state = 'replica' WHERE tenant_id = $1 AND axis = 'item'", [t1]), /tăng epoch/);
   await c.query("UPDATE data_authority SET state = 'replica', epoch = 2, owner_instance = 'ketoan-01' WHERE tenant_id = $1 AND axis = 'item'", [t1]);
-  const e2 = await tx((trx) => dataAuthority.assertWritable(trx, t1, 'item', 'cake-01')).catch((e) => e);
+  const e2 = await tx(t1, (trx) => dataAuthority.assertWritable(trx, t1, 'item', 'cake-01')).catch((e) => e);
   assert.deepEqual([e2.code, e2.details.reason, e2.details.owner, e2.details.epoch], ['CONFLICT', 'AXIS_READ_ONLY', 'ketoan-01', 2]);
   await assert.rejects(c.query("UPDATE data_authority SET epoch = 1 WHERE tenant_id = $1 AND axis = 'item'", [t1]), /không được giảm/);
   await assert.rejects(c.query("UPDATE data_authority SET state = 'local' WHERE tenant_id = $1 AND axis = 'item'", [t1]), /không quay lại/);

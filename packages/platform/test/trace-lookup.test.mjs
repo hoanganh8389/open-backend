@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'oc-trace-'));
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_trace_lookup');
 const { traceLookupAction, TRACE_ACTIONS, nextAppHint, TRACE_LIMITS } = await import('../dist/core/trace-lookup.js');
 const { defineDocumentType, documentSpine } = await import('../dist/core/document-spine.js');
@@ -22,7 +23,8 @@ const A = 'thu.don:A', B = 'thu.don:B', C = 'thu.don:C', D = 'thu.don:D', X = 't
 const P1 = 'pos.order:P1', K1 = 'kho.phieu:K1', N1 = 'ngoai.x:1';
 const TID = 'ab'.repeat(16);
 let t1, c;
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — tx(t, fn): giao dịch gắn đơn vị t như runAction (core/actions.ts:585); tx(fn) như cũ
+const tx = (t, fn) => (typeof t === 'function' ? db.transaction().execute(t) : trongDonVi(db, t, fn));
 let k = 0;
 const goi = (input, auth) => runAction(traceLookupAction, input, { auth, requestId: `r-tl-${++k}` });
 const doc = (input, extra = {}) => goi(input, { ...nguoi(t1, 1, 'documents:read'), ...extra });
@@ -46,7 +48,7 @@ before(async () => {
   t1 = await themDonVi(url, 'truy-1');
   c = new pg.Client({ connectionString: url }); await c.connect();
   defineDocumentType({ type: 'thu.don', label: 'Đơn thử', mirror: { statuses: { moi: 'draft', xong: 'done' } } });
-  await tx(async (trx) => {
+  await tx(t1, async (trx) => {
     for (const [key, cn] of [['A', 'CN01'], ['B', 'CN01'], ['C', 'CN02'], ['D', 'CN01'], ['X', 'CN01']]) {
       await documentSpine.mirror(trx, t1, 'thu.don', { key, status: key === 'D' ? 'xong' : 'moi', orgUnitCode: cn, title: `Đơn ${key}`, total: 100000 }, 'user:1');
     }
