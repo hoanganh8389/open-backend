@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 28.6 / 100 · stage M1 · checks 50/50 PASS**
+**Verified score 29.6 / 100 · stage M1 · checks 56/56 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -23,7 +23,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB08 Admin console | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 25 % | Lean requirement missing: OB08-R2, OB08-R3 |
 | OB09 CLI / install / quickstart | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 35 % | Lean requirement missing: OB09-R2 |
 | OB10 Realtime (SSE) | 5 | C1 | 1 | OB-L3 | OB-L3 | 10 % | Lean requirement missing: OB10-R2 |
-| OB11 Files | 5 | C1 | 1 | OB-L3 | OB-L3 | 35 % | Lean requirement missing: OB11-R2 |
+| OB11 Files | 5 | C2 | 2 | OB-L3 | OB-L3 | 35 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | OB-L3 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB13 Notifications | 3 | C2 | 1.2 | OB-L2 | OB-L2 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
@@ -35,7 +35,6 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | Requirement | Stage | What | Where |
 |---|---|---|---|
 | OB01-R2 | M2 | one-command init of a fresh instance (no core checkout) | templates/tarball-app/README.md (manual steps) |
-| OB02-R4 | M4 | API key expiry; OAuth / MFA only if demand is shown | packages/platform/src/core/api-key-actions.ts |
 | OB03-R2 | M2 | per-collection list/view/create/update/delete rules, deny by default, enforced server side | RLS policies key on tenant_id only |
 | OB03-R3 | M2 | policy editor in the console | packages/web-shell/src/roles-screen.tsx (roles only) |
 | OB05-R2 | M2 | collection declaration generates a reviewed migration draft (diff model vs database) | plan lists pending files only |
@@ -44,9 +43,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB08-R3 | M3 | files, jobs / events, logs, API playground screens | core/jobs-actions.ts has no screen |
 | OB09-R2 | M2 | init → start → first authenticated CRUD from a release artifact, measured | outside path is about 10–12 manual steps |
 | OB10-R2 | M3 | SSE subscription for clients, scope checked at subscribe and delivery, reconnect cursor | packages/platform/src/core/events-stream.ts (#1055): SSE of in-app notifications with scope checks and resume; domain-event stream not yet |
-| OB11-R2 | M3 | authorized multipart upload endpoint, type check, quota, link revoke | files arrive only through module actions as a Buffer |
-| OB12-R2 | M4 | job timeout, crash counter for poison events, cron expressions | packages/platform/src/core/events.ts (attempts only rise in catch) |
-| OB13-R2 | M4 | bundled email / webhook adapter; send outside the database transaction | external channels sent outside the transaction through peer-delivery (#1059, L-258 #1049); bundled email / webhook adapter not yet |
+| OB12-R2 | M4 | job timeout, crash counter for poison events, cron expressions | job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision) |
 | OB14-R2 | M4 | write confirmation bound to a human | same agent can confirm its own token |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | no Dockerfile; CI down since 2026-12-07 (ADR-0016) |
 | OB16-R2 | M3 | independent agent reuses a canonical Silk with receipts | docs/receipts has reused_assets: [] |
@@ -123,6 +120,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB02 | `packages/platform/test/session-tokens.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB02 | `packages/platform/test/stab-si03-revocation.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB02 | `packages/platform/test/api-key-resolver.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
+| OB02 | `packages/platform/test/ob02-api-key-expiry.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/stab-si01-tenant-isolation.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/stab-si02-authorization.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/lint004-tenant-deny.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
@@ -155,10 +153,15 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB10 | `packages/platform/test/ob10-sse.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/file-links.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/import-nen.test.mjs` | PASS | 10 ca: 10 qua · 0 trượt · 0 bỏ qua |
+| OB11 | `packages/platform/test/ob11-upload.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/jobs.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/jobs-run-at.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB12 | `packages/platform/test/ob12-job-timeout.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB12 | `packages/platform/test/ob-l3-dispatcher-notify.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB13 | `packages/platform/test/notify-rules.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB13 | `packages/platform/test/ob13-notify-outside-tx.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
+| OB13 | `packages/platform/test/ob13-r2-bundled-senders.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
+| OB13 | `packages/platform/test/ob13-r3-webhook-admin.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB14 | `packages/platform/test/s046-luot-b-mcp.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/at20-drill-restore.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/cli/test/backup-cli.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |

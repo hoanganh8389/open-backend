@@ -91,8 +91,8 @@
           "id": "OB02-R4",
           "stage": "M4",
           "what": "API key expiry; OAuth / MFA only if demand is shown",
-          "status": "missing",
-          "ref": "packages/platform/src/core/api-key-actions.ts"
+          "status": "present",
+          "ref": "packages/platform/src/core/api-key-actions.ts — key expiry (#1070, migration 0037); OAuth / MFA deferred until demand is shown"
         }
       ],
       "checks": [
@@ -100,7 +100,8 @@
         "packages/platform/test/auth-token-actions.test.mjs",
         "packages/platform/test/session-tokens.test.mjs",
         "packages/platform/test/stab-si03-revocation.test.mjs",
-        "packages/platform/test/api-key-resolver.test.mjs"
+        "packages/platform/test/api-key-resolver.test.mjs",
+        "packages/platform/test/ob02-api-key-expiry.test.mjs"
       ]
     },
     {
@@ -415,13 +416,14 @@
           "id": "OB11-R2",
           "stage": "M3",
           "what": "authorized multipart upload endpoint, type check, quota, link revoke",
-          "status": "missing",
-          "ref": "files arrive only through module actions as a Buffer"
+          "status": "present",
+          "ref": "packages/platform/src/core/file-links-upload.ts — opt-in upload route, sniffed type, per-tenant quota with lock, link revoke (#1076)"
         }
       ],
       "checks": [
         "packages/platform/test/file-links.test.mjs",
-        "packages/platform/test/import-nen.test.mjs"
+        "packages/platform/test/import-nen.test.mjs",
+        "packages/platform/test/ob11-upload.test.mjs"
       ]
     },
     {
@@ -447,13 +449,15 @@
           "id": "OB12-R2",
           "stage": "M4",
           "what": "job timeout, crash counter for poison events, cron expressions",
-          "status": "missing",
-          "ref": "packages/platform/src/core/events.ts (attempts only rise in catch)"
+          "status": "partial",
+          "ref": "job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision)"
         }
       ],
       "checks": [
         "packages/platform/test/jobs.test.mjs",
-        "packages/platform/test/jobs-run-at.test.mjs"
+        "packages/platform/test/jobs-run-at.test.mjs",
+        "packages/platform/test/ob12-job-timeout.test.mjs",
+        "packages/platform/test/ob-l3-dispatcher-notify.test.mjs"
       ]
     },
     {
@@ -480,13 +484,15 @@
           "id": "OB13-R2",
           "stage": "M4",
           "what": "bundled email / webhook adapter; send outside the database transaction",
-          "status": "partial",
-          "ref": "external channels sent outside the transaction through peer-delivery (#1059, L-258 #1049); bundled email / webhook adapter not yet"
+          "status": "present",
+          "ref": "bundled email / webhook senders (#1072), sent outside the transaction (#1059, L-258 #1049); tenant webhook admin actions (#1074)"
         }
       ],
       "checks": [
         "packages/platform/test/notify-rules.test.mjs",
-        "packages/platform/test/ob13-notify-outside-tx.test.mjs"
+        "packages/platform/test/ob13-notify-outside-tx.test.mjs",
+        "packages/platform/test/ob13-r2-bundled-senders.test.mjs",
+        "packages/platform/test/ob13-r3-webhook-admin.test.mjs"
       ]
     },
     {

@@ -1472,6 +1472,180 @@
           "status": "pass"
         }
       ]
+    },
+    "packages/platform/test/ob02-api-key-expiry.test.mjs": {
+      "sha": "232a13cfae82e3bb3b121a613a0952851c7cd07ffe6daa8857b749470d76fa43",
+      "exit": 0,
+      "ms": 11264,
+      "tests": [
+        {
+          "name": "AUTH_API_KEY_EXPIRED là lý do ổn định trong hợp đồng lỗi",
+          "status": "pass"
+        },
+        {
+          "name": "khoá có hạn: còn hạn gọi được; quá hạn ⇒ 401 AUTH_API_KEY_EXPIRED; danh sách hiện hạn; thu hồi vẫn chạy",
+          "status": "pass"
+        },
+        {
+          "name": "tạo khoá với hạn ở quá khứ / sai khuôn ⇒ VALIDATION_ERROR, không ghi dòng",
+          "status": "pass"
+        }
+      ],
+      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
+      "at": "2026-12-28T12:28:46.711Z"
+    },
+    "packages/platform/test/ob12-job-timeout.test.mjs": {
+      "sha": "b6849cd660e53154155947ccf21135ae29b7f6ccff45fea1d0c6f3eea2453147",
+      "exit": 0,
+      "ms": 9606,
+      "tests": [
+        {
+          "name": "khai báo: timeoutMs ngoài 1 – 15 phút hoặc không nguyên ⇒ lỗi ngay",
+          "status": "pass"
+        },
+        {
+          "name": "handler treo ngoài SQL quá timeoutMs ⇒ lượt hỏng đúng giờ, không hiệu ứng, hẹn lại rồi dead; không unhandledRejection",
+          "status": "pass"
+        },
+        {
+          "name": "câu SQL treo ⇒ PostgreSQL huỷ theo statement_timeout, lượt hỏng trong ~timeoutMs",
+          "status": "pass"
+        },
+        {
+          "name": "trong giờ ⇒ xong bình thường; không khai timeoutMs ⇒ như cũ (không trần)",
+          "status": "pass"
+        }
+      ],
+      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
+      "at": "2026-12-28T12:29:03.932Z"
+    },
+    "packages/platform/test/ob-l3-dispatcher-notify.test.mjs": {
+      "sha": "fc4f0e249d0c7721c13d683681b8c607a353b9173158c7f6423b8e8b199aa031",
+      "exit": 0,
+      "ms": 23362,
+      "tests": [
+        {
+          "name": "(a) handler luôn ném: mỗi lần đếm một lượt, hết maxAttempts (mặc định 8) ⇒ dead, không gọi nữa, thấy qua core.events.status",
+          "status": "pass"
+        },
+        {
+          "name": "(a′) handler làm SẬP tiến trình: mỗi lần sập mất một lượt ⇒ sau maxAttempts (5) lần sập thì dead, không chạy handler lần thứ 6 — L-259",
+          "status": "pass"
+        },
+        {
+          "name": "(b) giao dịch nghiệp vụ huỷ ⇒ không có sự kiện ⇒ không gửi gì",
+          "status": "pass"
+        },
+        {
+          "name": "(b′) người nhận thứ hai lỗi ⇒ thử lại KHÔNG gửi lại người thứ nhất (dấu \"đã gửi\" không bị huỷ theo giao dịch giao việc) — L-258",
+          "status": "pass"
+        }
+      ],
+      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
+      "at": "2026-12-28T12:29:27.381Z"
+    },
+    "packages/platform/test/ob13-r2-bundled-senders.test.mjs": {
+      "sha": "9a58b699ac942806f9d2fe1cdb9293963c4ce563e487dd2b69c8406a7d82459d",
+      "exit": 0,
+      "ms": 11306,
+      "tests": [
+        {
+          "name": "cấu hình từ môi trường: mật khẩu trong URL bị từ chối; smtps mặc định cổng 465; outbox",
+          "status": "pass"
+        },
+        {
+          "name": "email SMTP: giao đúng một lần, đúng người, xác thực đúng; giao lại không gửi thêm",
+          "status": "pass"
+        },
+        {
+          "name": "email SMTP: 451 ⇒ thử lại rồi gửi; 550 / không địa chỉ ⇒ dead sau khi người khác xong; mật khẩu không lộ",
+          "status": "pass"
+        },
+        {
+          "name": "email outbox (dev): ghi tệp, không mở kết nối SMTP",
+          "status": "pass"
+        },
+        {
+          "name": "webhook: chữ ký HMAC kiểm được; 500 ⇒ thử lại, gửi được một lần; 400 ⇒ dead; bí mật không lộ",
+          "status": "pass"
+        },
+        {
+          "name": "đơn vị chưa cấu hình webhook ⇒ skipped (channel_unconfigured); giao dịch nghiệp vụ huỷ ⇒ không gửi",
+          "status": "pass"
+        }
+      ],
+      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
+      "at": "2026-12-28T12:29:38.816Z"
+    },
+    "packages/platform/test/ob13-r3-webhook-admin.test.mjs": {
+      "sha": "769a1a005f38d9654efbc0a400a64e94dc038bcfcd793114da387afd624780c3",
+      "exit": 0,
+      "ms": 31839,
+      "tests": [
+        {
+          "name": "che URL: bỏ query và thông tin đăng nhập, giữ host + đường dẫn",
+          "status": "pass"
+        },
+        {
+          "name": "từ chối: chưa đăng nhập, thiếu settings:write, khoá API; URL sai ⇒ VALIDATION",
+          "status": "pass"
+        },
+        {
+          "name": "đặt: phải xác thực lại; bí mật trả một lần; đổi URL không trả bí mật; gửi lại cùng khoá ⇒ đã che; xem chỉ thấy bản che",
+          "status": "pass"
+        },
+        {
+          "name": "xoay: bí mật mới trả một lần; chữ ký bằng bí mật cũ không còn đúng",
+          "status": "pass"
+        },
+        {
+          "name": "nhật ký + bằng chứng + phản hồi lưu: có việc đặt / xoay, không có bí mật",
+          "status": "pass"
+        },
+        {
+          "name": "gỡ: xoá URL + bí mật; gỡ lần nữa ⇒ cleared false; xoay khi chưa đặt ⇒ 404",
+          "status": "pass"
+        }
+      ],
+      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
+      "at": "2026-12-28T12:30:10.734Z"
+    },
+    "packages/platform/test/ob11-upload.test.mjs": {
+      "sha": "85bb1eed902f098fbcacafb897ce864b0eaa09706eb2db908ce0e5bc4b95a811",
+      "exit": 0,
+      "ms": 23569,
+      "tests": [
+        {
+          "name": "đường thuận: PNG ⇒ 201, kiểu lưu theo byte (header trình duyệt nói text/html bị bỏ qua), tải về bằng đường dẫn ký đúng từng byte",
+          "status": "pass"
+        },
+        {
+          "name": "từ chối: khách 401, thiếu quyền 403, đích lạ 400, đơn vị khác 404 (cả tải lên lẫn thu hồi)",
+          "status": "pass"
+        },
+        {
+          "name": "quá cỡ ⇒ 413 FILE_TOO_LARGE; kiểu không cho phép (xét nội dung) ⇒ 415 FILE_TYPE_NOT_ALLOWED; không ghi tệp nào",
+          "status": "pass"
+        },
+        {
+          "name": "hạn mức đơn vị: vượt ⇒ 413 FILE_QUOTA_EXCEEDED (mã ổn định, kèm số đã dùng); gửi lại tệp đã có không tính thêm; đơn vị khác không bị ảnh hưởng; song song chỉ lọt một",
+          "status": "pass"
+        },
+        {
+          "name": "thu hồi: một đường dẫn ⇒ chỉ nó 410; cả tệp ⇒ mọi đường dẫn đã cấp 410, đường dẫn cấp sau vẫn dùng được; tệp đã gỡ ⇒ 404",
+          "status": "pass"
+        },
+        {
+          "name": "đoán kiểu + bộ đọc multipart (thuần)",
+          "status": "pass"
+        },
+        {
+          "name": "khai báo đích sai ⇒ lỗi lúc gắn",
+          "status": "pass"
+        }
+      ],
+      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
+      "at": "2026-12-28T12:33:00.162Z"
     }
   }
 }
