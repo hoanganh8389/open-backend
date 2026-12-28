@@ -5,6 +5,9 @@
 <!-- [2026-12-29 04:26 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SLO -->
 - **OB15-R2: RTO, RPO and the latency SLO, measured where a drill can measure them.** `node packages/server/test/ob15-measure.mjs --runs 3 --write` runs the LEAN-05 restore steps three times and records them in `docs/ops/ob15-slo-evidence.json`: RTO = restore + migrate (grants) + first ready, each in its own process; RPO = the restore gives back exactly the export snapshot (a write before the export is kept, one after it is lost), plus the export time. It also runs the owner-approved PS-01 latency load three times. The record keeps every run, the nearest-rank median and max, and the machine profile. The board check `packages/server/test/ob15-r2-slo.test.mjs` recomputes the stats, requires the latency SLO to equal PS-01's `approved_budget` (it counts only on linux-ref), refuses an RTO / RPO marked approved without the owner, and runs one live drill. The RTO and RPO targets are proposals waiting for the owner (Q-OB15-RTO, Q-OB15-RPO in `docs/ops/OB15-SLO-RTO-RPO.md`), so OB15-R2 stays partial. Also new: L-269 / #1147, `be-mat --ghi` drops other apps' entries on a machine without their checkouts.
 
+<!-- [2026-12-29 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **The sample app (`examples/app.mjs`, `examples/server.mjs`) boots under `DB_SET_ROLE`.** It now grants the runtime role on its tables the way `bizcity migrate apply` does with `APP_RUNTIME_ROLE`, and seeds its sample users and the Kết nối sample row inside its tenant. Before, the sample server stopped at boot with `permission denied for table tenants`, and every web-shell test built on it failed under the app role. Not in any release tarball.
+
 <!-- [2026-12-29 04:28 AM Johnny Chu - Chu Hoàng Anh] OB03-R2d -->
 - **Lean board: OB03-R2 is now present (per-collection rules).** The evidence covers slices a, b and c and the view window (#1109, #1117, #1140, #1144, #1149). `ob03-r2b-rows`, `ob03-r2c-list` and `ob03-r2-view-window` are new checks, run on a clean build under `oc_app`. The score stays 36 / 100, M1, because OB03 is still held back by OB03-R3 (the policy editor). Open outside this criterion: `edit_window_days` on view-permission rules in lists, and the database source of stored conditions, which waits on the owner (B).
 
@@ -92,6 +95,7 @@
 
 <!-- [2026-12-28 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
 - **Quick start measured from release artifacts (OB09-R2).** `templates/tarball-app/README.md` opens with one quick start block (`bizcity:quickstart`): `DATABASE_URL` → `npx --yes --package <cli tgz> bizcity init myapp` → `npm install` → migrate · install · bootstrap → start → sign in, change the temporary password, create and list a `hello.note`. A test keeps it equal to what `bizcity init` prints. `packages/cli/scripts/measure-quickstart.mjs` packs the core with `tools/dong-goi.mjs`, runs that block line by line outside the repository on a new empty database, and writes per-step wall times for a cold and a warm npm cache (median + max of N runs, machine / Node / npm / PostgreSQL, failures recorded as failures) to `docs/receipts/OB09-R2-quickstart.{json,md}`.
+
 <!-- [2026-12-29 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — đặt hai Silk CER -->
 - **Two CER Silks placed in `docs/silk` (draft, unverified).** `cer.accounting-intake` (a module asks accounting to post through `accounting.intake`; it never posts) and `cer.purchase-approval-idempotency` (one approval gives one intake receipt through four layers; distinct from `trust.idempotency`). Created with `silk.new` from the drafts in #1101, origin retrospective, pinned to main; `verification: none`.
 
@@ -155,6 +159,7 @@
 
 <!-- [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2 -->
 - **Notification stream: scope re-checked on every delivery, no gaps, explicit reset (OB10-R2).** `GET /api/v1/notifications/stream` now requires a Bearer session and re-reads the caller's rights on every poll instead of using a snapshot from subscribe time: an expired token ends the stream with `end expired`, a revoked session (password / role change, sign-out everywhere, disabled user) with `end revoked`, and a revoked extra role stops delivery of notifications for that permission at the next poll (L-260). Notifications whose writing transaction commits after a later id are no longer skipped: the stream only delivers rows once no older transaction is still open in the database, and holds at most `settleMaxMs` (30 s) before delivering anyway (L-261). A `Last-Event-ID` that is not a notification of this tenant, or is older than `replayMs` (7 days), now produces `event: reset { reason, cursor }` before `ready` instead of silently skipping; the client reloads its list. Other-tenant notifications are never delivered.
+
 <!-- [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 -->
 - **Lean app loads packed modules (LF-05, after CER-A4).** `templates/tarball-app/modules.mjs` exports `allModules()`: the static list plus every module installed with `bizcity module install <pack>` whose folder still matches `module-artifacts.lock.json` (`loadModuleArtifacts`; skipped on a core without `@bizcity/module-sdk/artifacts`). `main.mjs` and `ops.mjs install` use it, and `bizcity doctor` counts packed modules too (`app` check: a packed module that no longer matches its lock fails). AT-01 packs a module outside the app, installs it in production through the derived host check, and calls its route after a restart. The earlier part of AT-01 covers an app with no packed modules.
 
@@ -178,6 +183,7 @@
 
 <!-- [2026-12-28 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
 - **Job / subscriber timeout (OB12-R2).** `defineSubscriber`, `defineJob` and `defineSchedule` accept `timeoutMs` (integer, 1 ms – `MAX_HANDLER_TIMEOUT_MS` = 15 min). A run that exceeds it fails like a thrown error: the delivery transaction rolls back (no partial effect), one attempt is counted, then retry or `dead` per `retry`. A hanging SQL statement is cancelled by PostgreSQL (`statement_timeout` local to the delivery transaction); a handler stuck outside SQL is cut by a timer, and its late errors are swallowed so they cannot crash the process. Without `timeoutMs` nothing changes. Cron expressions are not added: schedules keep the declared `every` cadences.
+
 <!-- [2026-12-28 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b -->
 - **External JS / HTTP consumer of a Lean install (LF-04b).** `templates/tarball-app` gains one sample collection, `hello.note` (`defineEntity` + `migrations/0101_hello_note.sql`, tenant RLS), and a README section on calling it with the OB07 client `@bizcity/web-shell/api-client`. New `examples/lean-client/run.mjs`: sign in, create with `Idempotency-Key` (a resend returns the same row), page the list, read all rows, sign out. AT-01 runs it as a separate process against the app built from release tarballs; after sign-out the old token gets 401 over plain HTTP. The admin console screens stay with lane I.
 - **Fix: AT-33 broken since LF-02 (#1061).** The template's `ops.mjs` imported names that core 0.8.0-beta.7 (AT-33's starting point) does not have, so `node ops.mjs migrate` failed to load there. `ops.mjs` and the hello module now import the core as a namespace; on an older core migrate / install still run and the sample collection is simply absent.
@@ -482,12 +488,14 @@ Over 0.9.9: apps on 0.9.x move their pins straight up after reading the three be
 
 <!-- [2026-12-21 07:40 PM Johnny Chu - Chu Hoàng Anh] ONE-SILK ATM-4a -->
 - **Runner:** `// @bizcity-impact imports <dir>` names the directory a computed `import(variable)` loads from, so the file is no longer `broad`; the edge is the directory plus every code file under it, followed through their imports. Not in the tree ⇒ still `broad`.
+
 <!-- [2026-12-21 10:12 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) -->
 - **Workspace (ADR-0024 amendment, behaviour change):** a duty can be signed with `carryForward` only after someone has taken the remainder. New `core.duty.carry` offers it to a seat with a reason and a new due time, the receiver takes it with `core.duty.claim`, and `core.duty.settle` closes it when the check no longer reports the difference. Before, signing closed the task and the difference belonged to nobody. New reasons `WS-CARRY-NOT-ACCEPTED`, `WS-CARRY-NOT-SETTLED`; `carry` in a duty and in a queue item. Core migration 0034 (four columns on `entity_tasks`; no existing row changes).
 - **Workspace:** `defineDuty({ escalateRole })`: an overdue duty, or its remainder, moves up through `core.task.escalate`. Coverage reports `NO_ESCALATION` when no role is declared or nobody holds it above that place; the contract kit notes `WSK-ESCALATE`.
 - **Tasks (fix):** `core.task.mine` and the workspace queue no longer lose a person's work behind other people's; `core.task.mine` returns `truncated`. `core.task.escalate` steps over tasks nobody can receive instead of stopping at the first 200.
 <!-- [2026-12-21 11:27 PM Johnny Chu - Chu Hoàng Anh] BA-C4 (ADR-0024) -->
 - **Workspace (ADR-0024 amendment 2):** the business day follows each place. The app provides the port `WORKSPACE_CALENDAR` (time zone and cut-off per place); a desk then opens on the day of the chosen seat, and a duty without its own hour is due when that day ends, instead of at midnight. `context.calendar` says which rule was applied. When the calendar cannot answer, blocks say `WS-CALENDAR-UNAVAILABLE` instead of showing figures of a guessed day, and `core.duty.sync` counts `withoutCalendar`. Modules stamp their records with `placeDay` (also `businessDayOf`, `businessDayStart`). **Without the port nothing changes** (Vietnam, 00:00). No migration.
+
 <!-- [2026-12-21 10:16 PM Võ Hoàng] PHASE-008 SUC-04 (đóng góp) -->
 - **@bizcity/web-shell (additive, VFER-026 #882 / VFER-027 #883 / VFER-028 #884):** `form-kit` `Modal` can protect unsaved input. `dirty?: boolean` (the app knows), or `trackDirty?: boolean` (the core marks the dialog dirty on the first input / change in its body; search boxes, grid filter rows, pickers, nested dialogs and `[data-no-dirty]` do not count; `viewAgain` clears it). While dirty, Esc and a backdrop click go through `closeDecision` and keep the dialog open with a footer hint (`modal.dirty_hint`); ✕ / Exit still close, or ask "Discard changes?" with `confirmDialog` when `askOnClose` is set. New hooks: `bodyProps` / `bodyRef` / `footProps` (app handlers run after the core ones), `buttonClass { primary, secondary }` for the built-in Edit / Exit / Save-and-close buttons, `className` / `maskClassName` added to the core classes, `titleWrap`. `isTopDialog(el)` and `DIALOG_ATTR` (`data-bz-dialog`, value `"min"` = minimized): app sheets that carry the attribute and core modals agree on which one takes Esc. New helpers `isDialogEdit`, `modalCloseAction`. `promptDialog` takes `minLength` (counted after trimming; until met the confirm button is disabled, Enter does nothing, a hint says how many characters are missing, i18n `dlg.min_length`) and `danger` (red confirm button that Enter does not press); `promptShortBy` exported. Nothing changes when the new options are not passed: markup and behaviour stay the same.
 
@@ -508,14 +516,19 @@ Over 0.9.8: apps on 0.9.x move their pins straight up. Signed like 0.9.8 (`relea
 
 <!-- [2026-12-21 11:52 AM Johnny Chu - Chu Hoàng Anh] L1-12 -->
 - **Platform (ADR-0023):** unfinished documents are kept on the server, per person (`core.draft.save / mine / get / discard / handover / accept`, `DRAFT_ACTIONS`, core migration 0032). Versioned, the place is fixed at the first save, a changed source is reported, and a handover moves the draft only when the other person accepts. A draft is not a document: no number, stock or ledger. New `canUserDo(tenantId, userId, permission, place)` asks whether another user may do something at a place.
+
 <!-- [2026-12-21 09:37 AM Johnny Chu - Chu Hoàng Anh] L1-09 -->
 - **Platform (workflow):** three conditions for cases that need follow-up, all optional in a workflow file. `requires: [evidence]` needs evidence references, `requires: [no_open_items]` refuses while `doc.openItems` is not 0, and `other_than: [verb]` needs someone other than whoever did that step (`doc.performedBy`). A refused transition names everything still missing in one error (`details.missing`). `allowed()` ignores the input conditions so buttons still show.
+
 <!-- [2026-12-21 09:07 AM Johnny Chu - Chu Hoàng Anh] L1-08 -->
 - **Platform (ADR-0022):** a task given to a seat can carry an escalation role (`escalateTo`, core migration 0031). `core.task.escalate` moves overdue ones, once, to the nearest level up the unit tree where someone holds that role, and records the reason in the history. The master-data port may now return a unit `path` for a branch.
+
 <!-- [2026-12-21 09:18 AM Johnny Chu - Chu Hoàng Anh] L1-14 -->
 - **Trust Silk (`trust.authorization`):** three more cases tied to tests — a refusal names the step that stopped it (new test), an assignment ends at the exact minute (L1-C01), the authority used at signing is read back (L1-C04). No invariant or oracle change.
+
 <!-- [2026-12-20 11:31 PM Johnny Chu - Chu Hoàng Anh] L1-07 -->
 - **Platform (ADR-0022):** a task can be given to a seat — a role at a scope — instead of one person (`core.task.create` `seat`, core migration 0030). Whoever holds that role there now sees it in "My tasks" and can close it; `dueAt` sets an hourly due time. Task output `assignee` is now nullable.
+
 <!-- [2026-12-20 10:33 PM Johnny Chu - Chu Hoàng Anh] L1-05 -->
 - **Platform (ADR-0021 D5):** every decision made through `authorizeDocument` / `ctx.authz.require` inside a write action is stored in that action's evidence (`audit_logs.after_data.authz`), on success and on refusal: the assignment used at that moment (role, scope, validity, limit) and the engine's steps. New `explainDocument` answers "why can / cannot" without writing; asking about another user needs `users:write`.
 
@@ -527,8 +540,10 @@ Over 0.9.8: apps on 0.9.x move their pins straight up. Signed like 0.9.8 (`relea
 
 <!-- [2026-12-20 08:20 PM Johnny Chu - Chu Hoàng Anh] L1-02 -->
 - **Platform (ADR-0021 D1):** role assignments by the hour. `core.roles.assign` accepts optional `validFromAt` / `validUntil` (core migration 0028); the grant ends at that instant, also for a warm permission cache. An expired assignment no longer blocks granting it again: it is revoked and a new one is written. Additive (K1).
+
 <!-- [2026-12-20 09:23 PM Johnny Chu - Chu Hoàng Anh] L1-06 -->
 - **Platform (server-side field masking):** closes two leaks of a column the viewer may not see — the list totals row summed it, and search could probe it. Filtering or sorting by such a column is now refused with `FORBIDDEN` (the page cursor carried its value). New: `maskFields(value, rules, viewer)` in `core/field-mask` for documents with lines and hand-written routes, and `measurePermissions` on `defineReport` (a measure without permission is left out of columns, rows, totals and exports).
+
 <!-- [2026-12-20 11:26 PM Johnny Chu - Chu Hoàng Anh] BL-03 -->
 - **Contracts:** `payments[]` and `customer_payment` accept an optional `collectionId` (1–64 characters) naming one receipt or refund of money, so an app can tell that two documents report the same money. The core only checks the shape. Documents without it are unchanged. Additive (K1).
 
@@ -555,11 +570,13 @@ Two security fixes change timing only: password reset requests and self sign-up 
 
 <!-- [2026-12-20 11:02 AM Johnny Chu - Chu Hoàng Anh] ONE-SILK ATM-7b -->
 - **Runner:** `run --batch N --retry-of <run>` now works on a run made with `--shadow-since`, without repeating those flags. The retry keeps the proposal of the original run. It was refused before, with a message that blamed `--prioritize`.
+
 <!-- [2026-12-20 11:00 AM Johnny Chu - Chu Hoàng Anh] L-223 -->
 - **Security (platform):** `core.auth.register` (self sign-up, off by default) now answers before any work that depends on the account, like `core.auth.password.forgot`. The new user, the audit entry, the notification and the mail follow in their own transaction, so they may appear a moment after the response. (L-223)
 
 <!-- [2026-12-20 09:17 AM Johnny Chu - Chu Hoàng Anh] PHASE-SCOREBOARD Q-ATM-2 -->
 - **CLI:** `bizcity phase scoreboard PHASE-nnn [--evidence <ledger> | --report <vitest json>] [--write | --check]` generates the scoreboard of any phase from its checklist and real test results. It is the open-ketoan generator moved to the core, with the same `scoreboard.json` format, plus verified `bizcity-test` runs as a source. PHASE-007 is the first core phase to use it. `phase scoreboard PHASE-009 --cohort …` is unchanged.
+
 <!-- [2026-12-20 09:09 AM Johnny Chu - Chu Hoàng Anh] L-221 -->
 - **Security (platform):** `core.auth.password.forgot` now answers before any work that depends on the account: the user lookup, token, evidence and mail run after the response in their own transaction. The answer itself is unchanged. An app or test that reads the token right after the call must wait for the mail (L-221).
 
