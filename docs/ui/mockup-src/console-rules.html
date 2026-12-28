@@ -1,0 +1,245 @@
+<!doctype html>
+<!-- [2026-12-29 04:33 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — mockup "Rules editor" (r1…r5) của Open Backend console — CHỜ DUYỆT, chưa có mã.
+     Khung 1400 × 900; mở #r1 … #r5 để xem / chụp. Cùng khuôn + token với console.html (o1…o8). Đọc trước (r1), sửa qua ActionSheet hai bước (r2 chọn, r3 xác nhận),
+     ghi CHỈ qua action có sẵn core.roles.update (PATCH /api/v1/roles/:key). Không đường ghi mới. Mọi tên, mã, số liệu là MINH HOẠ. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open Backend console — Rules editor mockup r1…r5</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { background: #c9ced8; margin: 0; font-family: Manrope, "Segoe UI", sans-serif; color: var(--foreground); }
+  .fr { width: 1400px; height: 900px; margin: 24px auto; background: var(--background); position: relative; overflow: hidden; display: grid; grid-template-rows: 52px 1fr 24px; }
+  body.one .fr { margin: 0; } body.one .fr:not(:target) { display: none; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .top b { font-size: 16px; } .top span { color: var(--muted-foreground); font-size: 13px; } .top .me { margin-left: auto; font-size: 13px; color: var(--foreground); }
+  .body { display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+  .nav { background: var(--sidebar); padding: 14px 10px; display: grid; align-content: start; gap: 4px; }
+  .nav a { padding: 8px 12px; border-radius: 8px; font-size: 15px; } .nav a.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+  .nav .grp { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px 2px; }
+  .main { padding: 46px 28px 18px; display: grid; gap: 14px; align-content: start; min-height: 0; overflow: hidden; }
+  .foot { display: flex; justify-content: flex-end; align-items: center; padding: 0 16px; font-size: 12px; color: var(--muted-foreground); }
+  .cap { position: absolute; left: 240px; top: 60px; font-size: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; z-index: 5; }
+  .demo { position: absolute; right: 16px; top: 60px; font-size: 12px; color: var(--warning); background: var(--warning-soft); border: 1px solid #ecd9a3; border-radius: 6px; padding: 2px 8px; z-index: 5; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .sheet { width: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); display: grid; align-content: start; }
+  .sheet > header { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); } .sheet > header h2 { margin: 0; font-size: 18px; flex: 1; }
+  .sheet > footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .flds { padding: 14px 20px; display: grid; gap: 12px; align-content: start; }
+  .f { display: grid; gap: 4px; } .f label { font-size: 13px; font-weight: 600; } .f label small { font-weight: 400; color: var(--muted-foreground); }
+  .in { height: 36px; border: 1px solid var(--input); border-radius: 8px; padding: 0 10px; display: flex; align-items: center; font-size: 14px; background: var(--card); }
+  .in.ro { background: var(--muted); color: var(--muted-foreground); } .in.ta { height: auto; min-height: 52px; align-items: flex-start; padding-top: 8px; } .in.bad-in { border-color: var(--destructive); }
+  .btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; } .btn.sm { height: 30px; font-size: 13px; padding: 0 10px; }
+  .btn.dng { background: var(--destructive); border-color: var(--destructive); color: #fff; } .btn.off { opacity: .5; } .btn.wide { justify-content: center; width: 100%; box-sizing: border-box; }
+  .hint { font-size: 13px; color: var(--muted-foreground); } .err { font-size: 13px; color: var(--destructive); }
+  .ok { border: 1px solid var(--success); background: var(--success-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .bad { border: 1px solid var(--destructive); background: var(--destructive-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .warn { border: 1px solid #ecd9a3; background: var(--warning-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .h { display: flex; align-items: center; gap: 10px; } .h h1 { margin: 0; font-size: 24px; flex: 1; }
+  .src { display: inline-flex; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--muted-foreground); align-items: center; white-space: nowrap; }
+  .src.g { background: var(--success-soft); color: var(--success); } .src.y { background: var(--warning-soft); color: var(--warning); } .src.r { background: var(--destructive-soft); color: var(--destructive); } .src.b { background: var(--primary-soft); color: var(--primary); }
+  .chip { display: inline-flex; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 14px; align-items: center; font-size: 13px; background: var(--card); gap: 6px; }
+  .chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .fbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tb { width: 100%; border-collapse: collapse; font-size: 13px; } .tb th, .tb td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  .tb th { color: var(--muted-foreground); font-weight: 600; background: var(--muted); } .tb td small { display: block; color: var(--muted-foreground); font-size: 12px; }
+  .tb tr.sel { background: var(--primary-soft); } .tb tr.dim td { color: var(--muted-foreground); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 16px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .st4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .st { display: grid; gap: 8px; padding: 14px 16px; align-content: start; } .st b { font-size: 14px; }
+  .sk { height: 12px; border-radius: 6px; background: var(--muted); } .sk.w6 { width: 60%; } .sk.w8 { width: 80%; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; } .kv span { color: var(--muted-foreground); }
+  .sec { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); } .sec h3 { margin: 0; font-size: 15px; flex: 1; }
+  .radio { display: grid; gap: 6px; } .radio label { display: flex; gap: 8px; align-items: center; font-size: 14px; } .radio i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--input); display: inline-block; flex: none; } .radio i.on { border: 5px solid var(--primary); }
+  .ck { width: 14px; height: 14px; border: 2px solid var(--input); border-radius: 3px; display: inline-block; flex: none; } .ck.on { background: var(--primary); border-color: var(--primary); }
+  .dlg { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 18px 20px; display: grid; gap: 10px; }
+  .dlg h3 { margin: 0; } .dlg p { margin: 0; font-size: 14px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tb td.cc, .tb th.cc { text-align: center; width: 76px; } .tb .mg td { background: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted-foreground); }
+  .yk { color: var(--success); font-weight: 700; } .nk { color: var(--destructive); font-weight: 700; } .zk { color: var(--subtle-foreground); }
+  /* trang đăng nhập (không có khung app) */
+  .auth { grid-template-rows: 52px 1fr 24px; }
+  .authbody { display: grid; grid-template-columns: repeat(3, 380px); gap: 28px; justify-content: center; align-content: center; }
+  .acard { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 26px 26px 22px; display: grid; gap: 14px; align-content: start; }
+  .acard h2 { margin: 0; font-size: 20px; } .acard .lbl { font-size: 12px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; } .logo i { width: 22px; height: 22px; border-radius: 6px; background: var(--brand); display: inline-block; }
+  .lnk { color: var(--primary); font-size: 13px; font-weight: 600; }
+  .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .meter i { height: 5px; border-radius: 3px; background: var(--muted); } .meter i.on { background: var(--success); }
+  .phone { width: 390px; height: 820px; border-radius: 36px; border: 10px solid #1c2433; background: var(--background); overflow: hidden; display: grid; grid-template-rows: 52px 1fr; }
+  .ptop { display: flex; align-items: center; gap: 8px; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 15px; }
+  .pbody { padding: 12px; display: grid; gap: 10px; align-content: start; }
+  .psheet { margin-top: auto; background: var(--card); border-radius: 16px 16px 0 0; border-top: 1px solid var(--border); padding: 14px; display: grid; gap: 10px; }
+  .psheet .btn, .phone .btn.big { height: 44px; justify-content: center; }
+  .main { grid-template-columns: minmax(0, 1fr); } .st, .sheet, .dlg, .flds, .acard { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .grid2 > *, .grid3 > *, .st4 > *, .main > * { min-width: 0; }
+  .fr.ph { display: flex; gap: 40px; justify-content: center; align-items: center; grid-template-rows: none; }
+  .tb td.ed { cursor: pointer; } .tb td.chg { outline: 2px solid var(--primary); outline-offset: -3px; background: var(--primary-soft); }
+  .diff { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+  .step { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted-foreground); } .step b { color: var(--primary); }
+  .lock { font-size: 12px; color: var(--muted-foreground); }
+  .tb th small { display: block; font-weight: 400; font-size: 11px; }
+</style>
+</head>
+<body>
+<script>if (location.hash) document.body.classList.add('one');</script>
+
+<!-- r1 — policy of one collection (read view): operations × roles, place and creator rules, isolation -->
+<section class="fr" id="r1">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a class="on">Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Rules <small class="hint">· Ticket <span class="mono">support.ticket</span></small></h1><span class="chip">Records</span><span class="chip">Schema</span><span class="chip on">Rules</span><span class="btn pri">Edit rules…</span></div>
+      <div class="hint">Who may list, view, create, update and archive tickets. A rule is a role holding the permission each operation needs; where it holds (whole tenant or one branch) comes from the person's role assignment. Read view: nothing changes until you press <b>Edit rules…</b>.</div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>Operations × roles</h3><span class="src">declared with access (OB03-R2)</span></div>
+          <table class="tb">
+            <thead><tr><th>Operation</th><th>Needs</th><th class="cc">Owner<small>system</small></th><th class="cc">Support lead<small class="mono">r-support-lead</small></th><th class="cc">Support agent<small class="mono">r-support-agent</small></th><th class="cc">Auditor<small class="mono">r-auditor</small></th></tr></thead>
+            <tbody>
+              <tr><td>list</td><td class="mono">support-ticket:read</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td></tr>
+              <tr><td>view</td><td class="mono">support-ticket:read</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td></tr>
+              <tr><td>create</td><td class="mono">support-ticket:create</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc zk">—</td></tr>
+              <tr><td>update</td><td class="mono">support-ticket:update</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc nk">✗ <small>deny rule</small></td></tr>
+              <tr><td>delete <small>= archive</small></td><td class="mono">support-ticket:delete</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc zk">—</td><td class="cc zk">—</td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">✓ granted · — not granted (deny by default) · ✗ removed by a deny rule. Source: <span class="mono">GET /api/v1/roles/matrix</span> (permission × role, with where each grant comes from).</span></div>
+        </div>
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="card st"><b>Where each role holds</b><span class="hint">Support agent: 6 people (<span class="mono">holders</span> of <span class="mono">GET /api/v1/roles</span>). A person given the role at one branch lists and opens only tickets of that branch (place field <span class="mono">store</span>); given it for the whole tenant, all tickets.</span><span class="hint">Assignments are edited on <b>Users</b> (existing screen), not here.</span></div>
+          <div class="card st"><b>Conditions on a rule</b><span class="hint">"Only rows I created" (<span class="mono">creator: self</span>) and "documents of the last N days" (<span class="mono">view_window_days</span>) are understood by the server, in lists and on each row.</span><span class="src y" style="justify-self:start">not editable yet</span><span class="hint">Stored conditions are not allowed in the database today (owner decision pending). Shown as "—" until then.</span></div>
+          <div class="card st"><b>Tenant isolation</b><span class="hint">Database row-level security: only rows of tenant main. Rules here only narrow it, never widen it.</span><span class="src g" style="justify-self:start">always on</span></div>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Rules · read view (core.roles.matrix + collection access)</div>
+  <span class="cap">r1 · Rules of a collection — operations × roles, where roles hold, conditions (read-only), isolation</span><span class="demo">Sample data</span>
+</section>
+
+<!-- r2 — edit sheet, step 1 of 2: mark changes for one role -->
+<section class="fr" id="r2">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a class="on">Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Rules <small class="hint">· Ticket <span class="mono">support.ticket</span></small></h1><span class="chip on">Editing</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>Operations × roles</h3><span class="src b">2 changes not saved</span></div>
+          <table class="tb">
+            <thead><tr><th>Operation</th><th>Needs</th><th class="cc">Owner<small>system</small></th><th class="cc">Support lead</th><th class="cc">Support agent</th><th class="cc">Auditor</th></tr></thead>
+            <tbody>
+              <tr><td>list</td><td class="mono">support-ticket:read</td><td class="cc zk">🔒</td><td class="cc yk ed">✓</td><td class="cc yk ed">✓</td><td class="cc yk ed">✓</td></tr>
+              <tr><td>view</td><td class="mono">support-ticket:read</td><td class="cc zk">🔒</td><td class="cc yk ed">✓</td><td class="cc yk ed">✓</td><td class="cc yk ed">✓</td></tr>
+              <tr><td>create</td><td class="mono">support-ticket:create</td><td class="cc zk">🔒</td><td class="cc yk ed">✓</td><td class="cc yk ed">✓</td><td class="cc zk ed">—</td></tr>
+              <tr><td>update</td><td class="mono">support-ticket:update</td><td class="cc zk">🔒</td><td class="cc yk ed">✓</td><td class="cc yk ed">✓</td><td class="cc nk ed">✗</td></tr>
+              <tr><td>delete <small>= archive</small></td><td class="mono">support-ticket:delete</td><td class="cc zk">🔒</td><td class="cc yk ed">✓</td><td class="cc yk ed chg">✓ <small>add</small></td><td class="cc zk ed">—</td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="lock" style="flex:1">🔒 Owner is a system role defined in code: not editable here. A click only marks a cell; nothing is saved until you confirm.</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Change Support agent</h2><span class="hint mono">r-support-agent · version 7</span></header>
+          <div class="flds">
+            <div class="step"><b>① Choose</b> · ② Confirm</div>
+            <div class="f"><label>Changes</label>
+              <div class="ok">＋ Grant <span class="mono">support-ticket:delete</span> (archive tickets)</div>
+              <div class="bad">－ Remove grant <span class="mono">support-ticket:create</span> <small>(marked in the matrix by clicking ✓)</small></div>
+            </div>
+            <div class="f"><label>Why * <small>3–500 characters, kept in the role history</small></label><div class="in ta">Agents close duplicate tickets themselves; new tickets come only from the portal.</div></div>
+            <div class="hint">Saved through the existing action <span class="mono">core.roles.update</span> (<span class="mono">PATCH /api/v1/roles/r-support-agent</span>: <span class="mono">addRules</span>, <span class="mono">removeRules</span> with a reason each, <span class="mono">version</span>). Needs <span class="mono">users:write</span>. No other write path.</div>
+          </div>
+          <footer><span class="btn">Cancel</span><span class="btn pri">Review 2 changes →</span></footer>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Rules · edit (ActionSheet, step 1)</div>
+  <span class="cap">r2 · Edit — mark cells, one sheet per role, reason required; system roles locked</span><span class="demo">Sample data</span>
+</section>
+
+<!-- r3 — confirm step + result states (saved, conflict, refused) -->
+<section class="fr" id="r3">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a class="on">Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Rules <small class="hint">· Ticket <span class="mono">support.ticket</span></small></h1></div>
+      <div class="grid2">
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="card st"><b class="yk">Saved</b><span class="hint">Support agent is now version 8. The change applies from each person's next request; no one is signed out.</span><span class="mono hint">core.roles.update · evidence ev-7c21</span></div>
+          <div class="card st"><b class="err">Someone else changed this role</b><span class="hint">You were editing version 7; it is now version 8. Nothing was saved. Fix: reload the role, check their change, and mark yours again.</span><span class="mono hint">CONFLICT · VERSION_STALE</span><span class="btn sm" style="justify-self:start">Reload role</span></div>
+          <div class="card st"><b class="err">Not allowed</b><span class="hint">Your role does not hold <span class="mono">users:write</span>, or the permission is high risk and needs a fresh sign-in. The server checked again.</span><span class="mono hint">FORBIDDEN · AUTHZ-NO-ALLOW</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Confirm changes to Support agent</h2><span class="hint mono">version 7 → 8</span></header>
+          <div class="flds">
+            <div class="step">① Choose · <b>② Confirm</b></div>
+            <div class="diff"><b>Before</b><span></span><b>After</b>
+              <span>archive tickets: —</span><span>→</span><span class="yk">archive tickets: ✓</span>
+              <span>create tickets: ✓</span><span>→</span><span class="nk">create tickets: —</span></div>
+            <div class="warn"><b>6 people hold this role.</b> After saving they can archive tickets where their role holds (their branch, or the whole tenant), and can no longer create tickets.</div>
+            <div class="f"><label>Why</label><div class="in ta ro">Agents close duplicate tickets themselves; new tickets come only from the portal.</div></div>
+            <div class="hint">Archive is not a hard delete; archived tickets can be restored.</div>
+          </div>
+          <footer><span class="btn">← Back</span><span class="btn pri">Save 2 changes</span></footer>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Rules · confirm (ActionSheet, step 2) and results</div>
+  <span class="cap">r3 · Confirm — before → after, people affected, then saved · conflict · refused</span><span class="demo">Sample data</span>
+</section>
+
+<!-- r4 — four states + who sees nothing -->
+<section class="fr" id="r4">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">dev@main.local · Developer ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><span class="grp">Access</span><a class="on">Rules</a></div>
+    <main class="main">
+      <div class="h"><h1>States of the Rules screen</h1></div>
+      <div class="st4">
+        <div class="card st"><b>Loading</b><div class="sk w8"></div><div class="sk"></div><div class="sk w6"></div><div class="sk w8"></div><span class="hint">Matrix skeleton; <b>Edit rules…</b> stays locked until roles and the collection arrive.</span></div>
+        <div class="card st"><b>No rules to edit here</b><span class="hint">Note (<span class="mono">hello.note</span>) is declared with read / write permissions, not per operation. Its rule is the two permissions below; edit them on <b>Roles</b>.</span><span class="mono hint">documents:read · documents:write</span></div>
+        <div class="card st"><b class="err">Could not load the rules</b><span class="hint">The roles did not load. Fix: retry; if it keeps failing, give the request id to whoever runs the server.</span><span class="mono hint">INTERNAL_ERROR · req-b9e2</span><span class="btn sm" style="justify-self:start">Retry</span></div>
+        <div class="card st"><b>Read only for you</b><span class="hint">You can open the console but your role lacks <span class="mono">users:write</span>: you see the matrix, <b>Edit rules…</b> is locked with this reason.</span><span class="btn sm off" style="justify-self:start">Edit rules…</span></div>
+      </div>
+      <div class="grid3">
+        <div class="card st"><b>Not an admin: nothing at all</b><span class="hint">Without <span class="mono">devtools:read</span> the console does not exist for you: <span class="mono">GET /console/…</span> answers the core's plain <b>404</b>, the same as a server without a console (decision Q3 of the console mockup). No "forbidden" page that reveals it.</span><span class="mono hint">404 · NOT_FOUND</span></div>
+        <div class="card st"><b>No custom roles yet</b><span class="hint">Only system roles exist; they are defined in code and locked. Create a role on <b>Roles</b>, then give it permissions here.</span><span class="btn sm" style="justify-self:start">Roles ↗</span></div>
+        <div class="card st"><b class="err">Session ended</b><span class="hint">You were signed out while editing; your marks are not saved. Sign in again.</span><span class="mono hint">UNAUTHORIZED · AUTH_SESSION_REVOKED</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Rules</div>
+  <span class="cap">r4 · Loading · empty · error with fix + code · read-only (no users:write) · not an admin ⇒ 404</span><span class="demo">Sample data</span>
+</section>
+
+<!-- r5 — phone -->
+<section class="fr ph" id="r5">
+  <div class="phone"><div class="ptop">← <b>Rules · Ticket</b></div>
+    <div class="pbody">
+      <div class="fbar"><span class="chip on">Support agent ▾</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:6px"><b>list · view</b><small class="mono hint">support-ticket:read</small><span class="yk">✓ granted · 6 people</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:6px"><b>create</b><small class="mono hint">support-ticket:create</small><span class="yk">✓ granted</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:6px"><b>delete = archive</b><small class="mono hint">support-ticket:delete</small><span class="zk">— not granted</span></div>
+      <span class="btn pri big">Edit rules…</span>
+    </div></div>
+  <div class="phone"><div class="ptop">← <b>Support agent</b></div>
+    <div class="pbody" style="background:rgba(20,28,40,.35);height:100%;align-content:end;padding:0">
+      <div class="psheet"><div class="step"><b>① Choose</b> · ② Confirm</div>
+        <label style="display:flex;gap:10px;align-items:center;min-height:44px"><i class="ck on"></i>list · view</label>
+        <label style="display:flex;gap:10px;align-items:center;min-height:44px"><i class="ck"></i>create <small class="nk">remove</small></label>
+        <label style="display:flex;gap:10px;align-items:center;min-height:44px"><i class="ck on"></i>delete = archive <small class="yk">add</small></label>
+        <div class="f"><label>Why *</label><div class="in ta">Agents close duplicates.</div></div>
+        <span class="btn pri">Review 2 changes →</span><span class="btn">Cancel</span></div></div></div>
+  <div class="phone"><div class="ptop">← <b>Support agent</b></div>
+    <div class="pbody" style="background:rgba(20,28,40,.35);height:100%;align-content:end;padding:0">
+      <div class="psheet"><div class="step">① Choose · <b>② Confirm</b></div>
+        <div class="diff"><span>archive: —</span><span>→</span><span class="yk">✓</span><span>create: ✓</span><span>→</span><span class="nk">—</span></div>
+        <div class="warn">6 people hold this role.</div>
+        <span class="btn pri">Save 2 changes</span><span class="btn">← Back</span></div></div></div>
+  <span class="cap" style="left:24px;top:12px">r5 · Phone 390 px: one role at a time as cards · edit in a bottom sheet · confirm step · 44 px targets</span><span class="demo">Sample data</span>
+</section>
+
+</body>
+</html>
