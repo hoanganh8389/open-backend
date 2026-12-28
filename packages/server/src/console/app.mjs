@@ -1,0 +1,234 @@
+// Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
+// [2026-12-28 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — the console app: frames o1…o8 of docs/ui/mockup-src/console.html, built from @bizcity/web-shell
+//   (sign-in, change password, ScreenRenderer, ui-kit State / Btn / Locked / Sheet / Badge / Chip / Search). Only public API routes, with the signed-in user's token,
+//   kept in memory (the refresh token is an HttpOnly cookie of the core). No admin or service key exists in the browser; the server checks every call.
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { createClient } from '@bizcity/web-shell/api-client';
+import { createHttpCall } from '@bizcity/web-shell/action-client';
+import { SignInScreen, ChangePasswordScreen, AuthStyles } from '@bizcity/web-shell/auth-screen';
+import { ScreenRenderer } from '@bizcity/web-shell/components';
+import { ScreenStyles } from '@bizcity/web-shell/screen-css';
+import { I18nProvider } from '@bizcity/web-shell/i18n';
+import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
+import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows } from './model.mjs';
+
+const h = React.createElement;
+const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
+const Ctx = createContext(null);
+const useCtx = () => useContext(Ctx);
+
+// ---- session: one client, token in memory, refresh token in the core's HttpOnly cookie ------------------------------------
+let client = null;
+const newClient = (token) => createClient({ refreshTransport: 'cookie', ...(token ? { token } : {}) });
+// [2026-12-28 11:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — me / change-password go straight to their fixed routes: with a temporary password the core refuses everything else, the OpenAPI document included
+const AUTH = { 'core.auth.me': { method: 'GET', path: '/api/v1/auth/me' }, 'core.auth.change-password': { method: 'POST', path: '/api/v1/auth/change-password' } };
+const authCall = createHttpCall(AUTH, { headers: () => (client?.token() ? { authorization: `Bearer ${client.token()}` } : {}) });
+const call = (id, input = {}) => (id === 'core.auth.login' ? client.login(input) : AUTH[id] ? authCall(id, input) : client.call(id, input));
+
+function useLoad(fn, deps) {
+  const [load, setLoad] = useState({ status: 'loading' });
+  const run = useCallback(() => {
+    let live = true;
+    setLoad({ status: 'loading' });
+    Promise.resolve().then(fn).then((data) => { if (live) setLoad({ status: 'done', data }); }, (error) => { if (live) setLoad({ status: 'failed', error }); });
+    return () => { live = false; };
+  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(run, [run]);
+  return [load, run];
+}
+
+/** One block in one of its states (o7). `children(data)` renders `ready`. */
+function Block({ load, isEmpty, empty, perm, reload, children }) {
+  const { t, signOut } = useCtx();
+  const st = viewState(load, isEmpty);
+  if (st === 'loading') return h(State, { kind: 'loading' });
+  if (st === 'session') return h(State, { kind: 'error', title: t('st.session'), desc: t('st.sessionHint'), error: toUiError(load.error) ?? undefined, action: h(Btn, { tone: 'primary', onClick: signOut }, t('st.signIn')) });
+  if (st === 'denied') return h(State, { kind: 'denied', title: t('st.denied'), desc: perm ? t('st.deniedHint', { p: perm }) : undefined, error: toUiError(load.error) ?? undefined });
+  if (st === 'error') return h(State, { kind: 'error', error: toUiError(load.error) ?? undefined, action: reload ? h(Btn, { onClick: reload }, t('st.retry')) : undefined });
+  if (st === 'empty') return h(State, { kind: 'empty', title: empty?.title, desc: empty?.desc, action: empty?.action });
+  return children(load.data);
+}
+
+const go = (r) => { location.hash = routeHash(r); };
+const mono = (s) => h('span', { className: 'mono' }, s);
+const small = (s) => h('small', null, s);
+
+// ---- o2 Collections ---------------------------------------------------------------------------------------------------------
+function Collections({ route }) {
+  const { t, perms } = useCtx();
+  const [load, reload] = useLoad(async () => {
+    const [ents, scr, routes] = await Promise.all([call('core.meta.entities'), call('core.meta.screens').catch(() => ({ screens: [] })), client.routes()]);
+    return { entities: ents.entities, screens: scr.screens, routes };
+  }, []);
+  const q = route.q ?? '';
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('col.title')), h('div', { className: 'oc-find' }, h(Search, { value: q, onChange: (v) => go({ page: 'collections', q: v }), placeholder: t('col.find'), label: t('col.find') }))),
+    h('p', { className: 'oc-hint' }, t('col.hint')),
+    h(Block, { load, reload, isEmpty: (d) => d.entities.length === 0, empty: { title: t('col.empty'), desc: t('col.emptyHint') } }, (d) => {
+      const rows = collectionRows(d.entities, d.screens, d.routes, q);
+      return h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
+        h('thead', null, h('tr', null, ['collection', 'module', 'fields', 'lifecycle', 'perm', 'http', 'open'].map((k) => h('th', { key: k }, t(`col.h.${k}`))))),
+        h('tbody', null, rows.map((r) => h('tr', { key: r.key },
+          h('td', { 'data-l': t('col.h.collection') }, h('b', null, r.label), small(mono(r.key))),
+          h('td', { 'data-l': t('col.h.module') }, r.module),
+          h('td', { 'data-l': t('col.h.fields') }, String(r.fields.length), small(r.fields.join(', '))),
+          h('td', { 'data-l': t('col.h.lifecycle') }, r.lifecycle),
+          h('td', { 'data-l': t('col.h.perm') }, mono(r.read), ' / ', mono(r.write)),
+          h('td', { 'data-l': t('col.h.http') }, r.http ? mono(r.http) : '—'),
+          h('td', { className: 'oc-acts' },
+            r.screen ? h(Btn, { size: 'sm', tone: 'primary', onClick: () => go({ page: 'collection', entity: r.key, tab: 'records', view: 'list' }) }, t('records'))
+              : h(Locked, { label: t('records'), why: t('rec.noScreen'), how: t('rec.noScreenHow') }),
+            h(Btn, { size: 'sm', onClick: () => go({ page: 'collection', entity: r.key, tab: 'schema' }) }, t('schema')),
+            h(Btn, { size: 'sm', onClick: () => go({ page: 'collection', entity: r.key, tab: 'rules' }) }, t('rules'))))))));
+    }));
+}
+
+// ---- o3 / o4 / o5: one collection ---------------------------------------------------------------------------------------------
+function Collection({ route }) {
+  const { t, perms } = useCtx();
+  const [load, reload] = useLoad(async () => {
+    const [ents, scr, routes] = await Promise.all([call('core.meta.entities'), call('core.meta.screens').catch(() => ({ screens: [] })), client.routes()]);
+    const entity = ents.entities.find((e) => e.key === route.entity) ?? null;
+    if (!entity) throw Object.assign(new Error(`${route.entity}: not found or you may not read it`), { code: 'NOT_FOUND', status: 404 });
+    return { entity, screen: scr.screens.find((s) => s.entity === route.entity || s.key === route.entity) ?? null, routes };
+  }, [route.entity]);
+  const tab = (k) => h(Chip, { key: k, on: route.tab === k, onClick: () => go({ page: 'collection', entity: route.entity, tab: k, view: 'list' }) }, t(k));
+  return h(Block, { load, reload, isEmpty: () => false, perm: null }, (d) => h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, d.entity.label, ' ', h('small', { className: 'mono oc-hint' }, d.entity.key)), tab('records'), tab('schema'), tab('rules')),
+    route.tab === 'schema' ? h(Schema, { entity: d.entity, routes: d.routes })
+      : route.tab === 'rules' ? h(Rules, { entity: d.entity })
+        : d.screen ? h(ScreenRenderer, { meta: d.screen, call, route: { view: route.view ?? 'list', id: route.id, search: route.q ?? '' },
+          onRoute: (r) => go({ page: 'collection', entity: route.entity, tab: 'records', view: r.view, id: r.id, q: r.search }) })
+          : h(State, { kind: 'empty', title: t('rec.noScreen'), desc: t('rec.noScreenHow') })));
+}
+
+function Schema({ entity, routes }) {
+  const { t } = useCtx();
+  const s = schemaRows(entity, routes);
+  const yes = (b) => (b ? t('yes') : '—');
+  const fieldTable = (fields) => h('table', { className: 'oc-tb oc-cards' },
+    h('thead', null, h('tr', null, ['field', 'kind', 'req', 'limit', 'search', 'list', 'flags'].map((k) => h('th', { key: k }, t(`sch.h.${k}`))))),
+    h('tbody', null, fields.map((f) => h('tr', { key: f.name },
+      h('td', { 'data-l': t('sch.h.field') }, h('b', null, f.label), small(mono(f.name))), h('td', { 'data-l': t('sch.h.kind') }, f.kind),
+      h('td', { 'data-l': t('sch.h.req') }, yes(f.required)), h('td', { 'data-l': t('sch.h.limit') }, f.limit ?? '—'), h('td', { 'data-l': t('sch.h.search') }, yes(f.search)),
+      h('td', { 'data-l': t('sch.h.list') }, yes(f.list)), h('td', { 'data-l': t('sch.h.flags') }, f.flags.join(' · ') || '—')))));
+  return h('div', { className: 'oc-grid2' },
+    h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('sch.fields')), h(Badge, null, `class ${entity.class}`), h(Badge, null, `lifecycle ${entity.lifecycle ?? '—'}`)),
+      fieldTable(s.fields),
+      s.extensions.map((x) => h('div', { key: x.app }, h('div', { className: 'oc-sec' }, h('h3', null, t('sch.ext', { app: x.app }))), fieldTable(schemaRows({ fields: x.fields }, routes).fields))),
+      h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('sch.readOnly')))),
+    h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('sch.actions'))),
+      h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['verb', 'action', 'http'].map((k) => h('th', { key: k }, t(`sch.h.${k}`))))),
+        h('tbody', null, s.actions.map((a) => h('tr', { key: a.id }, h('td', { 'data-l': t('sch.h.verb') }, a.verb), h('td', { 'data-l': t('sch.h.action') }, mono(a.id)),
+          h('td', { 'data-l': t('sch.h.http') }, a.route ? mono(a.route) : h('span', { className: 'oc-hint' }, t('sch.notCallable'))))))),
+      h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('sch.routesFrom')))));
+}
+
+function Rules({ entity }) {
+  const { t, perms } = useCtx();
+  const rows = ruleRows(entity, perms);
+  return h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('rul.who'))),
+    h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, h('th', null, t('rul.h.action')), h('th', null, t('rul.h.needs')), h('th', { className: 'oc-cc' }, t('rul.h.you')))),
+      h('tbody', null, rows.map((r) => h('tr', { key: r.id }, h('td', { 'data-l': t('rul.h.action') }, h('b', null, r.verb), small(mono(r.id))), h('td', { 'data-l': t('rul.h.needs') }, mono(r.needs)),
+        h('td', { className: 'oc-cc', 'data-l': t('rul.h.you') }, r.you ? h('span', { className: 'oc-yes' }, '✓') : h('span', { className: 'oc-no' }, '✗')))))),
+    h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('rul.isolation'))),
+    h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('rul.roles'))));
+}
+
+// ---- o6 Modules ---------------------------------------------------------------------------------------------------------------
+function Modules() {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useLoad(() => call('core.module.list'), []);
+  const [sheet, setSheet] = useState(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const open = (m) => { setSheet(m); setReason(''); setErr(null); };
+  const save = async () => {
+    if (reason.trim().length < 3) { setErr(t('mod.reasonShort')); return; }
+    setBusy(true); setErr(null);
+    try { await call(sheet.enabled ? 'core.module.disable' : 'core.module.enable', { key: sheet.key, reason: reason.trim() }); setSheet(null); reload(); }
+    catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('mod.title'))),
+    h('p', { className: 'oc-hint' }, t('mod.hint')),
+    h(Block, { load, reload, perm: 'conformance:read', isEmpty: (d) => d.modules.length === 0 }, (d) => h('div', { className: 'oc-card' },
+      h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['module', 'source', 'code', 'installed', 'state', 'tenant'].map((k) => h('th', { key: k }, t(`mod.h.${k}`))), h('th', null))),
+        h('tbody', null, moduleRows(locale, d.modules, perms).map((m) => h('tr', { key: m.key },
+          h('td', { 'data-l': t('mod.h.module') }, h('b', null, m.label), small(mono(m.key))),
+          h('td', { 'data-l': t('mod.h.source') }, h('span', { title: t('mod.pendingHint') }, h(Badge, null, t('mod.pending')))),
+          h('td', { 'data-l': t('mod.h.code') }, m.version), h('td', { 'data-l': t('mod.h.installed') }, m.installed),
+          h('td', { 'data-l': t('mod.h.state') }, m.registry, ' ', m.health ? h(Badge, { tone: m.health === 'ok' ? 'success' : 'danger' }, t(m.health === 'ok' ? 'mod.healthy' : 'mod.unhealthy')) : null,
+            m.healthDetail ? small(m.healthDetail) : null, small(h('span', { title: t('mod.pendingHint') }, `${t('mod.pending')} (G1)`))),
+          h('td', { 'data-l': t('mod.h.tenant') }, h(Badge, { tone: m.enabled ? 'success' : 'warning' }, t(m.enabled ? 'mod.on' : 'mod.off')), m.required ? ' ' : null, m.required ? h(Badge, null, t('mod.required')) : null),
+          h('td', { className: 'oc-acts' }, m.lock ? h(Locked, { label: t(m.enabled ? 'mod.disable' : 'mod.enable'), why: m.lock.why, how: m.lock.how })
+            : h(Btn, { size: 'sm', tone: m.enabled ? 'danger' : 'primary', onClick: () => open(m) }, t(m.enabled ? 'mod.disable' : 'mod.enable'))))))))),
+    h(Sheet, { open: !!sheet, title: sheet ? t(sheet.enabled ? 'mod.sheetDisable' : 'mod.sheetEnable', { m: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')), h(Btn, { tone: sheet?.enabled ? 'danger' : 'primary', busy, onClick: save }, sheet ? t(sheet.enabled ? 'mod.disable' : 'mod.enable').replace('…', '') : '')) },
+      h('label', { className: 'oc-field' }, t('mod.reason'), h('textarea', { value: reason, onChange: (e) => setReason(e.target.value), rows: 3, maxLength: 500 }))));
+}
+
+// ---- API page and screens this instance does not mount ------------------------------------------------------------------------
+function Api() {
+  const { t } = useCtx();
+  const [load, reload] = useLoad(() => client.routes(), []);
+  return h('div', { className: 'oc-page' }, h('div', { className: 'oc-h' }, h('h1', null, t('api.title'))), h('p', { className: 'oc-hint' }, t('api.hint')),
+    h(Block, { load, reload, isEmpty: (d) => Object.keys(d).length === 0 }, (d) => h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
+      h('tbody', null, apiRows(d).map((r) => h('tr', { key: r.id }, h('td', { 'data-l': 'action' }, mono(r.id)), h('td', { 'data-l': 'HTTP' }, mono(`${r.method} ${r.path}`)))))))));
+}
+function NotMounted({ actions }) {
+  const { t } = useCtx();
+  return h('div', { className: 'oc-page' }, h(State, { kind: 'empty', title: t('na.title'), desc: t('na.hint', { a: actions }) }));
+}
+
+// ---- o1 sign-in · change password; shell with the menu of the mockup -----------------------------------------------------------
+const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+  ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
+
+function Shell({ me, route }) {
+  const { t, signOut, toggleLang } = useCtx();
+  const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
+  const body = route.page === 'collection' ? h(Collection, { route })
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api)
+      : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
+        : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
+  return h('div', { className: 'oc-app' },
+    h('header', { className: 'oc-top' }, h('b', null, 'Open Backend'), h('span', { className: 'oc-hint' }, `${t('title')} · ${t('tenant', { t: me.tenant?.code ?? me.tenantCode ?? '—' })}`),
+      h('span', { className: 'oc-me' }, me.user?.email ?? ''), h(Btn, { size: 'sm', tone: 'ghost', onClick: toggleLang }, t('lang')), h(Btn, { size: 'sm', onClick: signOut }, t('signOut'))),
+    h('div', { className: 'oc-body' },
+      h('nav', { className: 'oc-nav' }, NAV.map(([g, items]) => h(React.Fragment, { key: g }, h('span', { className: 'oc-grp' }, t(g)),
+        items.map(([p, k]) => h('a', { key: p, href: `#/${p}`, className: active === p ? 'on' : undefined }, t(k)))))),
+      h('main', { className: 'oc-main' }, body)));
+}
+
+function App() {
+  const [locale, setLocale] = useState(() => (localStorage.getItem('oc.locale') === 'vi' ? 'vi' : 'en'));
+  const [phase, setPhase] = useState('boot'); // boot · signin · change · in
+  const [me, setMe] = useState(null);
+  const [login, setLogin] = useState(null);
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const enter = useCallback(async () => { const m = await call('core.auth.me'); setMe(m); setPhase(m.mustChangePassword ? 'change' : 'in'); }, []);
+  useEffect(() => {
+    client = newClient();
+    client.refresh().then(enter).catch(() => setPhase('signin')); // a refresh cookie from an earlier sign-in ⇒ back in after F5
+  }, [enter]);
+  const signOut = useCallback(async () => { try { await client.logout(); } catch { /* already gone */ } client = newClient(); setMe(null); setPhase('signin'); }, []);
+  const t = useCallback((k, p) => tr(locale, k, p), [locale]);
+  const toggleLang = useCallback(() => { const n = locale === 'en' ? 'vi' : 'en'; localStorage.setItem('oc.locale', n); setLocale(n); }, [locale]);
+  const ctx = useMemo(() => ({ t, locale, perms: me?.permissions ?? [], signOut, toggleLang }), [t, locale, me, signOut, toggleLang]);
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+  const route = parseRoute(hash);
+  let body;
+  if (phase === 'boot') body = h(State, { kind: 'loading' });
+  else if (phase === 'signin') body = h(SignInScreen, { call, appName: 'Open Backend console', onSignedIn: (r) => { setLogin(r); if (r.mustChangePassword) setPhase('change'); else enter().catch(() => setPhase('signin')); } });
+  else if (phase === 'change') body = h(ChangePasswordScreen, { call, user: login?.user ?? me?.user, onSignedOut: signOut,
+    onChanged: (r) => { client = newClient(r.accessToken); enter().catch(() => setPhase('signin')); } });
+  else body = h(Shell, { me, route });
+  // [2026-12-28 11:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — key = locale: the web-shell provider reads `locale` once, so switching language re-creates it
+  return h(I18nProvider, { key: locale, locale }, h(Ctx.Provider, { value: ctx }, h(UiKitStyles, { tokens: true }), h(AuthStyles), h(ScreenStyles), body));
+}
+
+createRoot(document.getElementById('app')).render(h(App));

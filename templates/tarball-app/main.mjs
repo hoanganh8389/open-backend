@@ -16,6 +16,7 @@ const server = await createServer({
   service: 'tarball-app',
   openapi: true, // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — GET /api/v1/openapi.json: the actions a caller may call (core newer than 0.9.17; older cores ignore it)
   auth: true, // [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — sign-in routes of the core: /api/v1/auth/login, refresh, logout, me, change-password (core newer than 0.9.17)
+  console: true, // [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — /console/: collections, records, schema, rules, modules for any signed-in user (core newer than 0.9.17)
 }).catch(uarExit);
 // [2026-12-28 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — HOST: 127.0.0.1 by default; the container image sets 0.0.0.0 (compose publishes the port on 127.0.0.1 of the host)
 await server.start({ port: Number(process.env.PORT ?? 4100), host: process.env.HOST ?? '127.0.0.1' }).catch(uarExit);

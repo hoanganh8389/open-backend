@@ -193,6 +193,14 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     const oa = await fetch(`http://127.0.0.1:${s2.port}/api/v1/openapi.json`);
     assert.equal(oa.status, 200);
     assert.equal((await oa.json()).openapi, '3.1.0');
+    // [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — mẫu bật console: trang /console/ phục vụ từ gói @bizcity/server (không CDN), hello.note có màn ⇒ nút Records mở được
+    const page = await fetch(`http://127.0.0.1:${s2.port}/console/`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<script type="importmap">/);
+    assert.equal((await fetch(`http://127.0.0.1:${s2.port}/console/web-shell/components.js`)).status, 200, 'web-shell đi trong gói server');
+    const tk = (await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tenantCode: kv.tenant, email: kv.email, password: newPw }) })).json()).data.accessToken;
+    const scr = await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/meta/screens`, { headers: { authorization: `Bearer ${tk}` } })).json();
+    assert.ok(scr.data.screens.some((x) => (x.entity ?? x.key) === 'hello.note'), JSON.stringify(scr).slice(0, 300));
   } finally { s2.child.kill(); await s2.done; }
 
   // [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 (CER-A4) — module đóng gói thả vào app: `bizcity module pack` một module ngoài app ⇒ `bizcity module install <gói>`

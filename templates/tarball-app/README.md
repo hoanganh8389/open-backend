@@ -132,6 +132,17 @@ The same steps run as a script in the open-backend repository, `examples/lean-cl
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
+<!-- [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — the console served by the server (main.mjs sets console: true) -->
+### Open the console
+
+With the server up, open `http://127.0.0.1:4100/console/` and sign in as the owner. Core newer than 0.9.17. You can see:
+
+- **Collections**: every `defineEntity` you may read. **Records** opens the list, form and detail of a collection that has a `defineScreen`; `hello.note` has one.
+- **Schema** and **Rules** of each collection, read only. The schema is code plus a migration, so it is not edited in the browser.
+- **Modules**: what the instance runs. An owner can switch a module off or on for the tenant and must give a reason.
+
+The console is static files shipped inside `@bizcity/server`. It calls only the public API routes, with the session of the person signed in, and the server checks every call. It has no admin key and no service key. Each screen shows only what that person may see. `createServer({ console: { path: '/admin/' } })` serves it under another path; leaving `console` out serves nothing.
+
 ## Start a business repository from it
 
 <!-- [2026-12-13 02:41 AM Johnny Chu - Chu Hoàng Anh] BAS-09 — one INIT path: this folder is the runtime, the starter command adds the documents -->

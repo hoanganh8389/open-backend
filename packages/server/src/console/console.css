@@ -1,0 +1,46 @@
+/* [2026-12-28 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — layout of the console only (top bar, menu, tables → cards on a phone, o8); colours and components come from the
+   web-shell ui-kit tokens (UiKitStyles), no second set of components. Same frame as docs/ui/mockup-src/console.html. */
+html, body { margin: 0; }
+body { background: var(--background); color: var(--foreground); font-family: var(--font-sans, "Segoe UI", sans-serif); }
+.oc-app { min-height: 100vh; display: grid; grid-template-rows: 52px 1fr; }
+.oc-top { display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--border); }
+.oc-top b { font-size: 16px; } .oc-me { margin-left: auto; font-size: 13px; }
+.oc-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; }
+.oc-nav { background: var(--muted); padding: 14px 10px; display: grid; align-content: start; gap: 4px; }
+.oc-nav a { padding: 8px 12px; border-radius: 8px; font-size: 15px; color: var(--foreground); text-decoration: none; }
+.oc-nav a.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.oc-grp { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px 2px; }
+.oc-main { padding: 24px 28px; min-width: 0; }
+.oc-page { display: grid; gap: 14px; align-content: start; }
+.oc-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .oc-h h1 { margin: 0; font-size: 24px; flex: 1; }
+.oc-find { width: 280px; max-width: 100%; }
+.oc-hint { font-size: 13px; color: var(--muted-foreground); margin: 0; }
+.mono { font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-size: 12px; }
+.oc-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.oc-sec { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); } .oc-sec h3 { margin: 0; font-size: 15px; flex: 1; }
+.oc-sec.oc-foot { border-bottom: 0; border-top: 1px solid var(--border); }
+.oc-tb { width: 100%; border-collapse: collapse; font-size: 13px; }
+.oc-tb th, .oc-tb td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+.oc-tb th { color: var(--muted-foreground); font-weight: 600; background: var(--muted); }
+.oc-tb td small { display: block; color: var(--muted-foreground); font-size: 12px; }
+.oc-tb .oc-cc { text-align: center; width: 76px; }
+.oc-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-start; }
+.oc-yes { color: var(--success); font-weight: 700; } .oc-no { color: var(--destructive); font-weight: 700; }
+.oc-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 16px; align-items: start; }
+.oc-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.oc-field textarea { font: inherit; font-weight: 400; border: 1px solid var(--input); border-radius: 8px; padding: 8px 10px; }
+
+/* o8 — phone: the menu becomes a row, tables become cards, buttons 44 px */
+@media (max-width: 720px) {
+  .oc-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .oc-nav { display: flex; overflow-x: auto; padding: 8px; gap: 4px; } .oc-grp { display: none; } .oc-nav a { white-space: nowrap; }
+  .oc-main { padding: 12px; } .oc-h h1 { font-size: 20px; } .oc-find { width: 100%; }
+  .oc-top .oc-hint { display: none; }
+  .oc-grid2 { grid-template-columns: minmax(0, 1fr); }
+  .oc-cards thead { display: none; }
+  .oc-cards, .oc-cards tbody, .oc-cards tr, .oc-cards td { display: block; width: auto; }
+  .oc-cards tr { border-top: 1px solid var(--border); padding: 10px 12px; }
+  .oc-cards td { border: 0; padding: 3px 0; text-align: left; }
+  .oc-cards td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .03em; }
+  .oc-app .bz-btn { min-height: 44px; }
+}

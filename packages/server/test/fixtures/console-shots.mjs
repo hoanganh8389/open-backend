@@ -1,0 +1,78 @@
+// Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
+// [2026-12-28 11:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — browser evidence of the BUILT console next to the mockup frames: starts the sample app on a fresh
+//   test database, drives headless Edge / Chrome over the DevTools protocol (sign in through the real form, no token in a URL) and writes PNGs.
+//   Dev machine only:  TEST_DATABASE_URL=… BROWSER=<msedge or chrome> node packages/server/test/fixtures/console-shots.mjs <out dir>
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { csdlMoi } from '../../../platform/test/_csdl.mjs';
+
+const out = path.resolve(process.argv[2] ?? 'console-shots');
+const BROWSER = process.env.BROWSER ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+mkdirSync(out, { recursive: true });
+const url = await csdlMoi('oc_t_console_shots');
+const F = await import('./console-fixture.mjs');
+const who = await F.seedConsoleApp(url);
+const server = await F.consoleServer();
+await server.start({ port: 0, host: '127.0.0.1' });
+const base = `http://127.0.0.1:${server.app.server.address().port}/console/`;
+
+const profile = mkdtempSync(path.join(tmpdir(), 'oc-shots-'));
+const port = 9300 + Math.floor(Math.random() * 500);
+const br = spawn(BROWSER, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', 'about:blank'], { stdio: 'ignore' });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let ver = null;
+for (let i = 0; i < 50 && !ver; i++) { await sleep(200); ver = await fetch(`http://127.0.0.1:${port}/json/version`).then((r) => r.json(), () => null); }
+const page = (await fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json())).find((t) => t.type === 'page');
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r, { once: true }));
+let n = 0; const wait = new Map();
+const problems = [];
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); }
+  if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push(`${m.params.entry.text} ${m.params.entry.url ?? ''}`);
+});
+const cdp = (method, params = {}) => new Promise((res, rej) => { const id = ++n; wait.set(id, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result))); ws.send(JSON.stringify({ id, method, params })); });
+const js = async (expr) => { const r = await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception?.description ?? '')); return r.result.value; };
+const until = async (expr, what, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(expr).catch(() => false)) return; await sleep(150); } throw new Error(`timeout: ${what}\n${problems.slice(-5).join('\n')}\n${await js('document.body.innerText').catch(() => '?')}`.slice(0, 2000)); };
+const size = (w, h, mobile = false) => cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
+const shot = async (name) => { await sleep(400); const r = await cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(out, `${name}.png`), Buffer.from(r.data, 'base64')); console.log(`shot ${name}`); };
+const text = (s) => `document.body.innerText.includes(${JSON.stringify(s)})`;
+const fill = (sel, v) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const set = Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set; set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+const submit = () => js(`(document.querySelector('form button[type=submit]').click(), true)`);
+const goto = async (hash) => { await js(`(location.hash = ${JSON.stringify(hash)}, true)`); };
+const signIn = async (p) => {
+  await until(`!!document.querySelector('input[name=email]')`, 'sign-in form');
+  if (await js(`!!document.querySelector('input[name=tenantCode]')`)) await fill('input[name=tenantCode]', p.tenantCode);
+  await fill('input[name=email]', p.email); await fill('input[name=password]', p.password); await submit();
+};
+const signOut = async () => { await js(`([...document.querySelectorAll('button')].find((b) => /Sign out|Đăng xuất/.test(b.innerText))?.click(), true)`); await until(`!!document.querySelector('input[name=email]')`, 'signed out'); };
+
+try {
+  await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Log.enable');
+  await size(1400, 900);
+  await cdp('Page.navigate', { url: base });
+  await until(`!!document.querySelector('input[name=email]')`, 'o1 sign-in'); await shot('o1-1-sign-in');
+  await signIn(who.fresh); await until(`!!document.querySelector('input[name=currentPassword]')`, 'o1 change password'); await shot('o1-2-change-password');
+  await signOut();
+  await signIn(who.owner); await until(text('Collections') + ` && ${text('obc.note')}`, 'o2'); await shot('o2-collections');
+  await goto('#/c/obc.note/records/new'); await until(`!!document.querySelector('[role=dialog]')`, 'o3 sheet'); await shot('o3-records-new');
+  await js(`(() => { const el = document.querySelector('[role=dialog] input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, 'Weekly stock check'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await js(`([...document.querySelectorAll('[role=dialog] .bz-btn-primary')].pop()?.click(), true)`);
+  await sleep(1500);
+  await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o3 list'); await shot('o3-records-list');
+  await goto('#/c/obc.note/schema'); await until(text('Actions and routes'), 'o4'); await shot('o4-schema');
+  await goto('#/c/obc.note/rules'); await until(text('Who may do what'), 'o5'); await shot('o5-rules');
+  await goto('#/modules'); await until(text('Console sample'), 'o6'); await shot('o6-modules');
+  await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');
+  await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');
+  await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o8 records'); await shot('o8-2-phone-records');
+  await size(1400, 900); await signOut();
+  await goto('#/collections'); await signIn(who.reader); await until(text('No collection you may read'), 'o7 empty'); await shot('o7-2-empty');
+  await goto('#/modules'); await until(text('You do not have permission'), 'o7 denied'); await shot('o7-3-denied');
+} finally {
+  ws.close(); br.kill(); await server.close().catch(() => {}); await sleep(800); try { rmSync(profile, { recursive: true, force: true }); } catch { /* the browser may still hold the profile */ }
+}
