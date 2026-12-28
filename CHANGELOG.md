@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:19 AM Johnny Chu - Chu Hoàng Anh] OB-L0-05 -->
+- **Lean board rescored: 29.6 → 36 / 100, stage M1, checks 72/72 PASS.** Present now: OB01-R2, OB05-R2, OB07-R1, OB08-R2, OB09-R2, OB10-R2, OB14-R2. Partial: OB03-R2 (slice a), OB15-R2 (rate limit + compose), OB16-R2 (fail-closed Silk reference check + open-kiot reuse receipt). OB-B1 is resolved; LF-04 is in progress. Every criterion points at the check file that proves it; `packages/cli/test/ob09-r2-receipt.test.mjs` (new) checks that the published OB09-R2 quick start timings are a complete, consistent measurement of the current README block.
+
 <!-- [2026-12-29 02:40 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-COND -->
 - **Stored rule conditions are read, never ignored (defence in depth, no current exposure).** `loadRoles` now selects `tenant_role_rules.conditions` and validates it against `AuthzConditions` (`parseRuleConditions`): `{}` means no conditions (today's only possible value, kept by the `tenant_role_rules_conditions_check` CHECK), valid conditions apply to the rule and the permissions it implies, invalid ones make that allow rule grant nothing (engine and permission set) while a deny rule still denies, with a `BIZCITY_AUTHZ_RULE_CONDITIONS_INVALID` warning. The CHECK stays; storing conditions (bước 2) waits for the owner.
 
