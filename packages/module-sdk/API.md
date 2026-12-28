@@ -87,7 +87,8 @@ export default defineModule({
 
 | Hàm | Chữ ký rút gọn | Hợp đồng | Năng lực |
 |---|---|---|---|
-| `defineModule(def)` | `{ manifest, actions, subscribers?, hooks?, migrations? } → ModuleDef` | MODULE §3 | thay `ApiModule` (`phan-he/types.ts`) + `defineAddIn` |
+| `defineModule(def)` | `{ manifest, actions, subscribers?, hooks?, migrations?, dir? } → ModuleDef` (`dir`: thư mục mã, đường dẫn hoặc URL file:, để installModules băm) | MODULE §3 | thay `ApiModule` (`phan-he/types.ts`) + `defineAddIn` |
+| `manifestFieldErrors(manifest)` <!-- [2026-12-28 05:41 PM Johnny Chu - Chu Hoàng Anh] CER-A1 --> | trường 1.x tuỳ chọn: `artifact { file, sha256, integrity?, sourceCommit? }`, `owns.paths[]`, `ports { provides[], requires[] }` (`{ name, version }`), `degradation { <năng lực \| cổng>: block \| hide \| readonly }`, `requires.core`, `libraries[].version / contentHash` → lỗi (rỗng = đúng); `inspectModuleDir` và `defineModule` dùng chung | MODULE 1.x (CER-A1) | — |
 | `defineAction(def)` | `{ id, title, input, output, permission, effect, idempotency, dryRun?, expose, errors, handler(ctx, input) }` | ACTION §3 | `actions.runtime` ⏳ |
 | `defineSubscriber(def)` | `{ id, on: EventType \| EventType[], handler(ctx, event) }`; idempotent theo `(consumer, event_id)` | EVENT §5 | `events.subscribe` ⏳ |
 | `defineHook(def)` | `{ id: 'masterdata.referenceCheck' \| 'document.beforeTransition' \| 'ledger.previewSource', handler }`, có `timeoutMs` từ registry | EXTENSION §4 | — ⏳ |

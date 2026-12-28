@@ -70,7 +70,12 @@ export interface PortCall {
   dryRun: boolean;
 }
 
-const PORT_NAME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$/;
+// [2026-12-28 05:33 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — xuất khuôn tên cổng: manifest 1.x (ports.provides / requires) kiểm theo đúng khuôn definePort, không chép luật thứ hai
+/**
+ * Port name pattern used by `definePort` and by the module manifest `ports` block.
+ * @bizcity-role CTR INT
+ */
+export const PORT_NAME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$/;
 const providers = new Map<string, (c: PortCall) => unknown>();
 
 /**

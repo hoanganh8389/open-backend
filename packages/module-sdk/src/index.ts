@@ -19,7 +19,8 @@ import type { AnyActionDef } from '@bizcity/platform/core/actions';
 import type { SubscriberDef } from '@bizcity/platform/core/events';
 import type { ModuleManifestLike } from './manifest.js';
 import { extensionErrors, type ModuleExtension, type ModuleLifecycle, type ModuleMessages, type ModuleRequires } from './vong-doi.js';
-import { moduleSecrets, screenErrors, secretsErrors } from './manifest.js';
+import { manifestFieldErrors, moduleSecrets, screenErrors, secretsErrors } from './manifest.js';
+import { fileURLToPath } from 'node:url';
 import { defineSecretsReadAction, registerModuleSecrets } from '@bizcity/platform/core/secrets';
 import { defineMessages, messageErrors } from '@bizcity/platform/core/i18n';
 
@@ -128,12 +129,18 @@ export function docRef(type: string, id: string | number): string {
   return ref;
 }
 
+// [2026-12-28 05:34 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — thư mục mã nhận đường dẫn hoặc URL file: (giống migrations)
+const dirPath = (x: URL | string): string => (x instanceof URL || x.startsWith('file:') ? fileURLToPath(x) : x);
+
 // ── Module ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type { ModuleManifestLike, ModuleScreen, ModuleScreenOperation, ModuleScreenKind } from './manifest.js';
 // [2026-11-17 05:30 PM khanhtd] NT-HT-003 — GĐ4: kiểm khai màn × thao tác (dùng ở defineModule và bộ kiểm module)
 export { moduleScreens, screenErrors } from './manifest.js';
 // [2026-11-25 08:55 PM Võ Hoàng] FLOW — platform.secrets: đọc / kiểm khai secrets[] của manifest (đóng góp)
 export { moduleSecrets, secretsErrors } from './manifest.js';
+// [2026-12-28 05:34 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — trường 1.x additive của bizcity_module@1 (artifact, owns.paths, ports, degradation, requires.core, libraries pin): kiểu + một hàm kiểm
+export { manifestFieldErrors, ownedPathError, DEGRADATION_MODES } from './manifest.js';
+export type { ModuleArtifact, ModulePorts, ModulePortRef, ModuleLibraryDecl, DegradationMode } from './manifest.js';
 
 // [2026-11-29 02:28 PM Johnny Chu - Chu Hoàng Anh] S005-ML-1 — vòng đời + phụ thuộc + kế hoạch cài (PHASE-005 · 50)
 export { CORE_VERSION, satisfies, validRange, planModules, dependentsOf, extensionErrors } from './vong-doi.js';
@@ -163,6 +170,9 @@ export interface ModuleDef {
   migrations?: URL | string | readonly (URL | string)[];
   lifecycle: ModuleLifecycle;
   messages?: ModuleMessages; // [2026-12-19 01:09 AM Võ Hoàng] PHASE-008 VFER-019 (đóng góp)
+  // [2026-12-28 05:34 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — thư mục mã của module (đường dẫn) — installModules băm được mã (UIU-08: thiếu ⇒ "thiếu băm thư mục mã")
+  /** Folder of the module's code; `installModules` hashes it (`hashModuleDir`) and `decideLoad` compares that hash at boot. */
+  dir?: string;
 }
 
 // [2026-12-19 01:09 AM Võ Hoàng] PHASE-008 VFER-019 — danh mục chữ của module: kiểm (không đăng ký) và đăng ký vùng tên = khoá module (đóng góp)
@@ -185,7 +195,7 @@ function registerModuleMessages(key: string, msgs: ModuleMessages | undefined): 
  * Schema đầy đủ, năng lực, docType: bộ kiểm (SC-CON-2) — không lặp ở đây.
  * @bizcity-role RNT GRD
  */
-export function defineModule(def: { manifest: ModuleManifestLike; actions?: AnyActionDef[]; subscribers?: SubscriberDef[]; hooks?: HookDef[] } & ModuleExtension): ModuleDef {
+export function defineModule(def: { manifest: ModuleManifestLike; actions?: AnyActionDef[]; subscribers?: SubscriberDef[]; hooks?: HookDef[]; /** Folder of the module's code: a path, or a file: URL (`new URL('.', import.meta.url)`). */ dir?: URL | string } & ModuleExtension): ModuleDef {
   const m = def.manifest;
   const bad: string[] = [];
   if (m.contract !== 'bizcity_module@1') bad.push(`contract "${m.contract}" (cần bizcity_module@1)`);
@@ -210,7 +220,12 @@ export function defineModule(def: { manifest: ModuleManifestLike; actions?: AnyA
   // [2026-11-25 08:55 PM Võ Hoàng] FLOW — platform.secrets: bí mật khai sai (tên ngoài tiền tố module, phạm vi lạ, thiếu nhãn) → không nạp module (đóng góp)
   bad.push(...secretsErrors(m));
   // [2026-11-29 02:28 PM Johnny Chu - Chu Hoàng Anh] S005-ML-1 — khai báo mở rộng: tiền tố khoá module, requires.core khớp bản lõi đang chạy, requires.modules đúng khuôn, lifecycle là hàm
-  bad.push(...extensionErrors(m.key, def));
+  // [2026-12-28 05:34 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — trường 1.x của manifest sai ⇒ không nạp; requires.core đọc từ manifest khi mã không khai, khai cả hai thì phải giống nhau
+  bad.push(...manifestFieldErrors(m as Record<string, unknown>));
+  const mCore = typeof m.requires?.core === 'string' ? m.requires.core : undefined;
+  if (mCore !== undefined && def.requires?.core !== undefined && def.requires.core !== mCore) bad.push(`requires.core trong mã "${def.requires.core}" khác manifest "${mCore}"`);
+  const requires: ModuleRequires = mCore !== undefined && def.requires?.core === undefined ? { ...(def.requires ?? {}), core: mCore } : (def.requires ?? {});
+  bad.push(...extensionErrors(m.key, { ...def, requires }));
   bad.push(...moduleMessageErrors(m.key, def.messages)); // [2026-12-19 01:09 AM Võ Hoàng] PHASE-008 VFER-019 — chữ sai ⇒ không nạp module (đóng góp)
   if (bad.length) throw new Error(`Module ${m.id ?? m.key}: ${bad.join('; ')}`);
   // [2026-11-25 11:32 PM Võ Hoàng] FLOW — platform.secrets: khai secrets[] → ctx.secrets nhận tên đã khai; tự thêm action đọc cho khoá app <key>.secrets.read (GET /api/v1/m/<key>/secrets/read, quyền secrets:read:<key>) (đóng góp)
@@ -223,8 +238,9 @@ export function defineModule(def: { manifest: ModuleManifestLike; actions?: AnyA
   }
   return Object.freeze({
     manifest: m, actions, subscribers: def.subscribers ?? [], hooks: def.hooks ?? [],
-    requires: def.requires ?? {}, entities: def.entities ?? [], screens: def.screens ?? [], settings: def.settings ?? [], permissions: def.permissions ?? [],
+    requires, entities: def.entities ?? [], screens: def.screens ?? [], settings: def.settings ?? [], permissions: def.permissions ?? [],
     ...(def.migrations !== undefined ? { migrations: def.migrations } : {}), lifecycle: def.lifecycle ?? {},
+    ...(def.dir !== undefined ? { dir: dirPath(def.dir) } : {}),
     ...messages,
   });
 }

@@ -23,6 +23,9 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import path from 'node:path';
 import { hashModuleDir } from '@bizcity/platform/core/module-registry';
 import { planModules, satisfies, validRange, type PlannableModule } from '@bizcity/platform/core/module-plan';
+// [2026-12-28 05:34 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — trường 1.x additive (artifact, owns.paths, ports, degradation, requires.core, libraries pin) kiểm bằng cùng hàm defineModule dùng
+import { manifestFieldErrors } from './manifest.js';
+import { CORE_VERSION } from './vong-doi.js';
 
 /**
  * File name of a module manifest (`bizcity.module.json`).
@@ -166,6 +169,10 @@ export function inspectModuleDir(dirIn: string, ctx: InspectContext = {}): Inspe
       else reqModules[depId] = range;
     }
   }
+  // [2026-12-28 05:34 PM Johnny Chu - Chu Hoàng Anh] CER-A1 — trường 1.x; requires.core khai trong manifest ⇒ kiểm ngay bản lõi (trước chỉ kiểm khi nạp mã)
+  errors.push(...manifestFieldErrors(m));
+  const core = req && typeof req.core === 'string' && validRange(req.core) ? req.core : undefined;
+  if (core) { notChecked.shift(); if (!satisfies(CORE_VERSION, core)) errors.push(`requires.core "${core}" không khớp bản lõi ${CORE_VERSION} của app`); }
   if (errors.length || !key || !id || !version || !label) return out({ ...(key && id && version ? { manifest: { ...m, id, key, version, label: label ?? '' } } : {}) });
   const manifest = { ...m, id, key, version, label };
 
