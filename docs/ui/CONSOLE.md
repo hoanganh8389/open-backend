@@ -2,11 +2,12 @@
 
 <!-- [2026-12-28 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — tài liệu giao diện trước: mockup o1…o8 CHỜ DUYỆT; chưa có mã màn -->
 
-**Mockup (CHỜ DUYỆT):** [`mockup-src/console.html`](mockup-src/console.html). Mở `#o1` … `#o8` để xem từng khung.
+<!-- [2026-12-28 10:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — chủ DUYỆT mockup o1…o8 và Q1…Q5 theo đề xuất (2026-12-28) -->
+**Mockup (chủ DUYỆT 2026-12-28):** [`mockup-src/console.html`](mockup-src/console.html). Mở `#o1` … `#o8` để xem từng khung.
 Ảnh: [o1 đăng nhập](mockup-shots/o1-console-dang-nhap.png) · [o2 collections](mockup-shots/o2-console-collections.png) · [o3 bản ghi + tạo mới](mockup-shots/o3-console-ban-ghi-tao-moi.png) · [o4 schema](mockup-shots/o4-console-schema.png) · [o5 rules](mockup-shots/o5-console-rules.png) · [o6 module đóng gói](mockup-shots/o6-console-modules-dong-goi.png) · [o7 bốn trạng thái](mockup-shots/o7-console-bon-trang-thai.png) · [o8 điện thoại](mockup-shots/o8-console-dien-thoai.png).
 Chụp lại bằng Edge headless 1400 × 900, như các mockup khác: `msedge --headless=new --window-size=1400,900 --screenshot=<ảnh> "file:///…/docs/ui/mockup-src/console.html?one#o1"`.
 
-**Người đọc:** điều phối / chủ (duyệt mockup, trả lời Q1…Q5), lane OB-L4 (làm sau khi duyệt), lane I (chủ của các màn web-shell được dùng lại).
+**Người đọc:** điều phối / chủ (đã duyệt mockup và Q1…Q5), lane OB-L4 (làm sau khi duyệt), lane I (chủ của các màn web-shell được dùng lại).
 
 ## 1. Vì sao
 
@@ -40,13 +41,13 @@ Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) 
 - **G2 — không có số bản ghi.** `meta/entities` không đếm; o2 không có cột đếm. Không đề xuất action mới ở bước này.
 - **G3 — tên chính sách RLS không có trong API công khai.** o5 dùng một câu cố định "cách ly đơn vị luôn bật".
 
-## 5. Câu hỏi mở (đề xuất in đậm)
+## 5. Quyết định (chủ duyệt 2026-12-28, cả năm câu theo đề xuất)
 
 - **Q1 — Ngôn ngữ màn:** **tiếng Anh mặc định** (Open Backend hướng dev quốc tế), tiếng Việt qua i18n của web-shell (`shell-messages`). Mockup viết tiếng Anh.
 - **Q2 — Đường dẫn:** **`/console/`**, đổi được bằng `console: { path }`.
 - **Q3 — Ai mở được console:** **mọi người đã đăng nhập**; mỗi màn tự lọc theo quyền (o7 "không có quyền"), không có vai "admin console" riêng.
 - **Q4 — Sửa schema trên màn:** **không** ở bước này (schema là mã + migration; o4 nói cách sửa).
-- **Q5 — Phục vụ tệp tĩnh:** **bản build của web-shell đi kèm gói `@bizcity/server`** (hoặc gói con), không tải từ CDN; cần lane R xác nhận cách đóng gói trước khi làm mã.
+- **Q5 — Phục vụ tệp tĩnh:** **bản build của console đi kèm gói `@bizcity/server`**, không tải từ CDN. Lane R vẫn quyết cách đóng vào bản phát hành; mã giữ bước đóng gói ở một chỗ.
 
 ## 6. Checklist (sau khi duyệt)
 
