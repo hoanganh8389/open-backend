@@ -119,8 +119,22 @@ export interface SubscriberContext {
    * Port of the host app (`providePort`), resolved through the same registry as an action's `ctx.port`, in the event's tenant and in this delivery's
    * transaction (`PortCall.actionId` = the subscriber id, `auth` undefined, `effect: 'write'`). No provider ⇒ `CAPABILITY_MISSING` thrown, so the delivery
    * fails and is retried / goes dead like any handler error. A port owned by a module that is off in this tenant ⇒ `MODULE_DISABLED`.
+   * The core dispatcher always supplies it. Optional only so that code which builds a `SubscriberContext` itself (test doubles) keeps compiling:
+   * call it through `subscriberPort(ctx, KEY)` (typed, no `!`).
    */
-  port<T>(key: PortKey<T>): T;
+  // [2026-12-28 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port thêm vào, không phá (phương án a) — thành viên TUỲ CHỌN: dựng SubscriberContext thiếu port vẫn biên dịch (api-surface: thêm, không phá)
+  port?<T>(key: PortKey<T>): T;
+}
+
+// [2026-12-28 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port thêm vào, không phá (phương án a)
+/**
+ * Call a host port from a subscriber: `subscriberPort(ctx, INTAKE).submit(…)`. Same as `ctx.port(key)`, typed, without a non-null assertion.
+ * A context without `port` (not built by the core dispatcher, e.g. a test double) ⇒ `CAPABILITY_MISSING` naming the port, like a missing provider.
+ * @bizcity-role EVT INT
+ */
+export function subscriberPort<T>(ctx: Pick<SubscriberContext, 'port'>, key: PortKey<T>): T {
+  if (!ctx.port) throw Errors.capabilityMissing(`port:${key.name}`);
+  return ctx.port(key);
 }
 
 /**

@@ -43,12 +43,12 @@ before(async () => {
   }));
   EV.registerSubscribers([
     EV.defineSubscriber({ id: 'cerm.gui-so', module: 'cerm', on: ['cerm.order.placed'], async handle(ctx, e) {
-      const seen = await ctx.port(INTAKE).submit(e.subject);
+      const seen = await EV.subscriberPort(ctx, INTAKE).submit(e.subject);
       seenBy.push({ tenantId: ctx.tenantId, seen });
       if (boom) throw new Error('lỗi sau khi gọi cổng');
     } }),
     EV.defineSubscriber({ id: 'cerm.thieu-cong', module: 'cerm', on: ['cerm.order.lost'], retry: { maxAttempts: 2, baseDelayMs: 0, maxDelayMs: 0 }, async handle(ctx) {
-      ctx.port(MISSING);
+      ctx.port(MISSING); // gọi thẳng ctx.port (lõi luôn cấp) — cùng nghĩa với subscriberPort
     } }),
   ]);
   c = new pg.Client({ connectionString: url }); await c.connect();
@@ -98,4 +98,12 @@ test('cổng chưa có nhà cung cấp ⇒ CAPABILITY_MISSING, hẹn lại rồi
   const v2 = await viec('cerm.thieu-cong', 'don-mat');
   assert.equal(v2.status, 'dead');
   assert.equal(v2.attempts, 2);
+});
+
+// [2026-12-28 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port thêm vào, không phá (phương án a)
+test('subscriberPort: ngữ cảnh không có port (test tự dựng) ⇒ CAPABILITY_MISSING nêu tên cổng; có port ⇒ gọi đúng cổng', async () => {
+  const E = await import('../dist/core/events.js');
+  const K = { name: 'accounting.intake' };
+  assert.throws(() => E.subscriberPort({}, K), (e) => e.code === 'CAPABILITY_MISSING' && /accounting\.intake/.test(e.message + JSON.stringify(e.details ?? '')));
+  assert.equal(E.subscriberPort({ port: (k) => ({ name: k.name }) }, K).name, 'accounting.intake');
 });
