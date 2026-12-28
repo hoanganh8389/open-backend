@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // WSF-1 (ADR-0024) — the seat gate of a business action (`seat: 'required' | 'optional'`): who gets in, what a handler that forgets its place costs, what a lost seat still sees. Invented data.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { skip } from './_csdl.mjs';
-import { world } from './_workspace.mjs';
+import { world, tenantTest } from './_workspace.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const W = await world('oc_t_wsf1c');
+// [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mỗi test là một yêu cầu của đơn vị W.t1 (RLS 0039 dưới DB_SET_ROLE=oc_app)
+const test = tenantTest(W);
 const { db } = await import('../dist/db/client.js');
 const A = await import('../dist/core/actions.js');
 const { workspaceWhere } = await import('../dist/core/workspace/bind.js');
@@ -27,6 +30,7 @@ before(async () => {
   if (!W.url) return;
   await W.c.query(`CREATE TABLE wst_sales (id bigserial, tenant_id bigint, branch_id bigint, warehouse_id bigint, amount numeric, cost numeric);
     INSERT INTO wst_sales (tenant_id, branch_id, warehouse_id, amount) VALUES (${W.t1}, 7, 70, 100), (${W.t1}, 7, 71, 200), (${W.t1}, 8, 80, 400), (${W.t2}, 7, 70, 9999)`);
+  await W.grant('wst_sales'); // [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng test tự tạo: cấp cho vai ứng dụng như bảng app qua migrate apply
   keeper = await W.role('keeper', ['wst:read']); for (const i of [1, 2, 3, 4, 5]) await W.user(i, i === 1 ? 'owner' : 'staff');
   await W.give(2, keeper, 'warehouse', 70); await W.give(3, keeper, 'warehouse', 70); await W.give(3, keeper, 'warehouse', 71);
 });

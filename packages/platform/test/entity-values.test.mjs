@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_entity_values');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
@@ -20,6 +21,7 @@ if (url) {
 const E = await import('../dist/entity/entity.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 const MatHang = E.defineEntity({
   key: 'thu.mat-hang', label: 'Mặt hàng thử', class: 'master', storage: { table: 'thu_mat_hang' }, permissions: { read: 'documents:read' },
@@ -47,7 +49,8 @@ before(async () => {
   id = String((await c.query("INSERT INTO thu_mat_hang (tenant_id, code, name, created_by) VALUES ($1, 'SUA900', 'Sữa 900g', 'user:1') RETURNING id", [t1])).rows[0].id);
 });
 after(async () => { await c?.end(); await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gọi lõi trực tiếp: gắn đơn vị như hook meta của thực thể trong runAction (entity/entity.ts:1112, :1126 ← core/actions.ts:585)
+const tx = (fn) => db.transaction().execute((trx) => withKnownTenant(trx, String(t1), () => fn(trx)));
 let k = 0;
 const goi = (def, input, t = t1) => runAction(def, input, { auth: nguoi(t, 1, 'documents:read', 'documents:write'), requestId: `r-val-${++k}`, idempotencyKey: `val-khoa-${String(k).padStart(4, '0')}` });
 

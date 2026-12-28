@@ -1,11 +1,14 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // WSF-1 (ADR-0024) — W3 desk, W4 work, W5 closing, W6 coverage, through the real actions on a real database. Invented data.
-import { test, before, after } from 'node:test';
+import { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { skip } from './_csdl.mjs';
-import { world } from './_workspace.mjs';
+import { world, tenantTest } from './_workspace.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const W = await world('oc_t_wsf1b');
+// [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mỗi test là một yêu cầu của đơn vị W.t1 (RLS 0039 dưới DB_SET_ROLE=oc_app)
+const test = tenantTest(W);
 const { db } = await import('../dist/db/client.js');
 const A = await import('../dist/core/actions.js');
 const G = await import('../dist/core/workspace/registry.js');
@@ -40,7 +43,7 @@ G.defineDuty({ type: 'wst.close-day', ruleVersion: 3, titleKey: 'wst:d.day', sea
 G.defineDuty({ type: 'wst.close-all', ruleVersion: 1, titleKey: 'wst:d.region', seatRole: 'chief', escalateRole: 'owner', permission: 'wst:read', signPermission: 'wst:sign', expected: async () => [{ place: { type: 'tenant' } }],
   check: async (c) => ({ result: 'match', madeBy: ['user:90'], sources: [await D.dutyAsSource(c.tx, c.tenantId, { type: 'wst.close-day', place: { type: 'branch', id: '7' }, businessDate: c.businessDate, step: 'close' }, 'store-7')] }) });
 
-const act = (def, input, id, { perms = [], role = 'staff', key, tenant = W.t1 } = {}) => A.runAction(def, input, { auth: W.auth(id, tenant, role, perms), requestId: `ws-${++n}`, idempotencyKey: key ?? `wsf1-key-${String(n).padStart(5, '0')}` }).then((r) => r.data);
+const act = (def, input, id, { perms = [], role = 'staff', key, tenant = W.t1 } = {}) => W.bind(() => A.runAction(def, input, { auth: W.auth(id, tenant, role, perms), requestId: `ws-${++n}`, idempotencyKey: key ?? `wsf1-key-${String(n).padStart(5, '0')}` }), tenant).then((r) => r.data); // [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — yêu cầu của đơn vị người gọi
 const queue = (id) => act(X.workspaceQueueAction, {}, id).then((q) => q.items);
 const dutyId = async (type, place) => String((await W.c.query('SELECT id FROM workspace_duties WHERE duty_type = $1 AND coalesce(place_id, 0) = $2 AND business_date = $3', [type, place ?? 0, DAY])).rows[0].id);
 const sync = () => act(X.dutySyncAction, { businessDate: DAY }, 1, { perms: ['documents:write'], role: 'owner' });
@@ -48,6 +51,7 @@ before(async () => {
   if (!W.url) return;
   await W.c.query(`CREATE TABLE wst_sales (id bigint, tenant_id bigint, branch_id bigint, warehouse_id bigint, amount numeric, cost numeric);
     INSERT INTO wst_sales VALUES (1, ${W.t1}, 7, 70, 100, 60), (2, ${W.t1}, 7, 71, 200, 120), (3, ${W.t1}, 8, 80, 400, 240)`);
+  await W.grant('wst_sales'); // [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng test tự tạo: cấp cho vai ứng dụng như bảng app qua migrate apply
   keeper = await W.role('keeper', ['wst:read']); lead = await W.role('lead', ['wst:read', 'wst:sign', 'wst:cost', 'wst:reopen']); chief = await W.role('chief', ['wst:read', 'wst:sign']);
   for (let i = 1; i <= 20; i++) await W.user(i, i === 1 ? 'owner' : 'staff');
   k70 = `tenant:${keeper}@warehouse:70`; lead7 = `tenant:${lead}@branch:7`; chiefAll = `tenant:${chief}@tenant`;
