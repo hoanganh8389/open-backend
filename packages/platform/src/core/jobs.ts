@@ -11,7 +11,7 @@
  *       có `at` ⇒ nghe đồng hồ giờ và chỉ chạy đúng giờ đó; không ⇒ nghe đồng hồ ngày. "Chạy ngay" = sự kiện `<id>.run-requested`.
  *       Các lượt của một lịch trong một đơn vị đi chung subject `clock` ⇒ GIỮ THỨ TỰ: lượt lỗi đang chờ thử lại thì lượt sau của đơn vị đó chờ
  *       (không chạy vượt); thử lại xong ⇒ lượt sau chạy tiếp. Lượt dead ⇒ lượt sau bị chặn tới khi phát lại / xử lý (xem core.jobs.list: dead).
- *   defineJob({ id, module, input?, retry?, handle }) ⇒ { enqueue(trx, { tenantId, data, key?, subject? }) }
+ *   defineJob({ id, module, input?, retry?, timeoutMs?, handle }) ⇒ { enqueue(trx, { tenantId, data, key?, subject? }) }
  *       việc nền theo yêu cầu, ghi CÙNG giao dịch của người gọi (giao dịch huỷ ⇒ không có việc); `key` chống xếp trùng trong đơn vị;
  *       `subject` giữ thứ tự giữa các việc cùng subject (mặc định mỗi việc một subject ⇒ chạy song song được).
  *   registerJobs([...])          đăng ký subscriber của các việc (app gọi lúc khởi động, như registerSubscribers).
@@ -44,6 +44,9 @@ export interface ScheduleDef {
   every: ScheduleEvery;
   label?: string;
   retry?: SubscriberDef['retry'];
+  // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
+  /** Trần thời gian một lượt (ms) — xem SubscriberDef.timeoutMs. */
+  timeoutMs?: number;
   handle(ctx: SubscriberContext, run: ScheduleRun): Promise<void>;
 }
 /**
@@ -57,6 +60,9 @@ export interface JobDef<I> {
   /** Khuôn dữ liệu của việc (kiểm lúc xếp việc VÀ lúc chạy). */
   input?: z.ZodType<I>;
   retry?: SubscriberDef['retry'];
+  // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
+  /** Trần thời gian một lượt (ms) — xem SubscriberDef.timeoutMs. */
+  timeoutMs?: number;
   handle(ctx: SubscriberContext, data: I, event: EventEnvelope): Promise<void>;
 }
 // [2026-12-02 11:41 PM Johnny Chu - Chu Hoàng Anh] KHUNG-JOB-2 — runAt (mốc tuyệt đối) / delayMs (trễ): chạy không sớm hơn mốc; tối đa 366 ngày tới; không đồng thời cả hai
@@ -144,7 +150,7 @@ export function defineSchedule(def: ScheduleDef): SubscriberDef {
   const clockType = def.every === 'hourly' || hourOf(def.every) !== null ? HOURLY : DAILY;
   const manual = `${def.id}.run-requested`;
   const sub = defineSubscriber({
-    id: def.id, module: def.module, on: [clockType, manual], ...(def.retry ? { retry: def.retry } : {}),
+    id: def.id, module: def.module, on: [clockType, manual], ...(def.retry ? { retry: def.retry } : {}), ...(def.timeoutMs !== undefined ? { timeoutMs: def.timeoutMs } : {}), // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
     async handle(ctx, e) {
       const d = e.data as { at?: string; date?: string; hour?: number; by?: string };
       if (e.type === manual) {
@@ -175,7 +181,7 @@ export function defineJob<I = Record<string, unknown>>(def: JobDef<I>): JobHandl
     return r.data;
   };
   const sub = defineSubscriber({
-    id: def.id, module: def.module, on: [type], ...(def.retry ? { retry: def.retry } : {}),
+    id: def.id, module: def.module, on: [type], ...(def.retry ? { retry: def.retry } : {}), ...(def.timeoutMs !== undefined ? { timeoutMs: def.timeoutMs } : {}), // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
     handle: (ctx, e) => def.handle(ctx, parse(e.data), e),
   });
   defs.set(def.id, { info: { id: def.id, module: def.module, kind: 'job', label: def.label ?? def.id, every: null, on: [type] }, sub });
