@@ -111,6 +111,13 @@ defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, 
   - Xuất nền khi người gọi có lọc theo dòng ⇒ `FORBIDDEN`, dùng xuất ngay (≤ 10 000 dòng): việc nền chạy không có người gọi.
   - Chưa lọc: `view_window_days` (danh sách vẫn hiện dòng quá hạn xem; `get` từ chối).
 - `permissions: { read, write }` cũ giữ nguyên nghĩa: list = view = read; create = update = delete = write. Không khai cùng `access`.
+- **Ghép với RLS và các điểm còn lại của thiết kế #1108** <!-- [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — chuyển phần còn lại của #1108 vào đây trước khi đóng -->:
+  - RLS (0038 / 0039) là ranh giới đơn vị, luôn bật, đóng khi thiếu đơn vị. Luật collection chỉ **thu hẹp** trong đơn vị, không bao giờ mở rộng RLS: hai lớp đều phải cho phép. Mọi bước chạy trong giao dịch của action (đơn vị đã gắn từ ngữ cảnh yêu cầu), không dùng `withSystemScope`.
+  - Quyền khai trong `access` phải được đăng ký vào danh mục quyền (`registerModulePermissions`): quyền lạ ⇒ bộ tính trả `AUTHZ-PERM-UNKNOWN` ở mọi kiểm theo dòng.
+  - Cột người lập cố định là `created_by` (lõi ghi lúc thêm); thiết kế có ý `owner` khai được, chưa làm vì chưa có collection cần cột khác.
+  - Khoá API: chỉ quyền toàn đơn vị, không ghế, không lọc người lập (khoá không phải người), như mọi nơi trong lõi.
+  - Điều kiện người lập lưu ở `tenant_role_rules.conditions`: CHECK của 0001 chỉ cho `{}`, nên hôm nay `creator: self` chưa có nguồn trong CSDL; nới CHECK là việc chờ chủ quyết, và chỉ nới cùng PR thực thi điều kiện (#1134 đã đọc và kiểm khuôn điều kiện).
+  - Mã: lát a #1109 + #1117, lát b #1140, lát c #1144. Bảng trưởng thành OB03-R2 (lát d): điều phối.
 
 ## 4. Sáu lớp thực thể
 
