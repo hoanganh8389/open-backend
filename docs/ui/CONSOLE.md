@@ -45,7 +45,12 @@ Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) 
 
 - **Q1 — Ngôn ngữ màn:** **tiếng Anh mặc định** (Open Backend hướng dev quốc tế), tiếng Việt qua i18n của web-shell (`shell-messages`). Mockup viết tiếng Anh.
 - **Q2 — Đường dẫn:** **`/console/`**, đổi được bằng `console: { path }`.
-- **Q3 — Ai mở được console:** **mọi người đã đăng nhập**; mỗi màn tự lọc theo quyền (o7 "không có quyền"), không có vai "admin console" riêng.
+- **Q3 — Ai mở được console:** ~~mọi người đã đăng nhập~~ — **đổi theo chủ 2026-12-28:** "bật sẵn console và inspector với quyền cao nhất, các quyền khác không phải role admin tự động không hiện". <!-- [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — chủ chốt lại: chỉ vai cao nhất, người khác không thấy -->
+  - Mẫu `tarball-app` bật sẵn `console: true` và Bàn soi (`core.inspect.*`): máy dev `INSPECTOR=dev` như cũ; bản thật `main.mjs` đặt `INSPECTOR=sampled` khi chưa đặt (lõi vẫn cấm `dev` ở bản thật, không nới).
+  - Quyền mở: **`devtools:read`** (quyền lõi có sẵn, mức rủi ro cao). Vai quản trị (`owner`, vai `admin: true`) có mọi quyền nên có nó; vai khác không có trừ khi app cấp rõ. Không thêm quyền mới: Bàn soi đã gác bằng đúng quyền này, một quyền cho cả hai thì không lệch. Đổi được bằng `console: { permission }`.
+  - Người khác **không thấy gì**, chặn ở máy chủ: mọi GET dưới `/console` trả đúng 404 của lõi như khi console tắt (cùng mã, cùng thân, không cookie, không CSP), trừ khi yêu cầu mang **vé console** — cookie HttpOnly · Secure · SameSite=Strict · `Path=/console/`, ký bằng khoá dẫn từ `JWT_SECRET`, sống 1 giờ, console tự gia hạn khi đang mở.
+  - Đăng nhập dời sang trang trung tính **`/signin/`** (o1): trang này không nhắc tới console; đăng nhập xong nó hỏi `POST /api/v1/signin/next` — máy chủ trả `/console/` + vé cho người có quyền, `null` cho người khác (cùng dạng 200). Route này không phải action nên không có trong OpenAPI. Thanh Bàn soi chỉ vẽ trong console; `core.inspect.*` trả 403 cho người không có `devtools:read`, 401 cho khách, và vắng khỏi OpenAPI của họ.
+  - Hệ quả: o7 "không có quyền" của console giờ chỉ gặp khi một vai có `devtools:read` mà thiếu quyền của từng màn.
 - **Q4 — Sửa schema trên màn:** **không** ở bước này (schema là mã + migration; o4 nói cách sửa).
 - **Q5 — Phục vụ tệp tĩnh:** **bản build của console đi kèm gói `@bizcity/server`**, không tải từ CDN. Lane R vẫn quyết cách đóng vào bản phát hành; mã giữ bước đóng gói ở một chỗ.
 
