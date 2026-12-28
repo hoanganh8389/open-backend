@@ -93,7 +93,16 @@ export interface InstallOptions {
    * target database before any migration. Not given ⇒ no new check (as before).
    */
   host?: PlanHost;
+  // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — nguồn của module cài từ gói (artifact): ghi vào history của module_registry
+  /** Where a module's code came from (an installed artifact: file, code digest, integrity, source commit), by module key. Recorded in the registry history entry of that install. */
+  sources?: Readonly<Record<string, ModuleSource>>;
 }
+/**
+ * Origin of a module installed from a packed artifact (`bizcity module install <file.tgz>`): the manifest 1.x `artifact` block.
+ * `sha256` equals the code digest recorded as `build_hash`.
+ * @bizcity-role CTR RNT
+ */
+export interface ModuleSource { kind: 'artifact'; file: string; sha256: string; integrity?: string; sourceCommit?: string }
 /**
  * `blocked`: module không cài vì module nó cần (requires.modules) vừa lỗi ở lượt này — `by` là các module đó. Mỗi module bị chặn vẫn có một dòng `errors` mở đầu bằng `<khoá>: `.
  * @bizcity-role CTR RNT
@@ -165,24 +174,28 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
       catch (e) { fail(key, msgOf(e)); continue; }
     }
     const at = new Date().toISOString();
+    // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — nguồn khai phải khớp băm thật của thư mục (không ghi nguồn giả)
+    const src = opts.sources?.[key];
+    if (src && src.sha256 !== hash) { fail(key, `nguồn khai sha256 ${src.sha256} khác băm thư mục ${hash} (MODULE_SOURCE_MISMATCH)`); continue; }
+    const srcOf = src ? { source: src } : {};
     // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 L-UAR-1 — hook chạy TRƯỚC khi ghi sổ: hook ném ⇒ sổ giữ nguyên ⇒ lần sau chạy lại hook (hook phải idempotent,
     //   PHASE-005 · 50). Trước đây ghi sổ trước ⇒ hook lỗi để lại "đã cài" giả và không bao giờ chạy lại.
     try {
       if (step === 'install') {
         await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
-        await db.insertInto('module_registry').values({ key, kind: 'module', version: ver, build_hash: hash, history: JSON.stringify([{ at, by: opts.by, action: 'install', to: ver }]) }).execute();
+        await db.insertInto('module_registry').values({ key, kind: 'module', version: ver, build_hash: hash, history: JSON.stringify([{ at, by: opts.by, action: 'install', to: ver, ...srcOf }]) }).execute();
         rep.installed.push(key);
       } else if (step === 'reinstall') {
         // [2026-12-07 03:10 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 — cài lại module đã gỡ: hook trước, sổ sau (như install)
         await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
         await sql`UPDATE module_registry SET status = 'active', version = ${ver}, build_hash = ${hash}, updated_at = now(),
-          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'reinstall', from: row!.version, to: ver }])}::jsonb WHERE key = ${key}`.execute(db);
+          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'reinstall', from: row!.version, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
         rep.reinstalled!.push(key);
       } else if (step === 'upgrade') {
         const from = row!.version;
         await m.lifecycle?.onUpgrade?.(ctxOf(m, db, log), { from, to: ver });
         await sql`UPDATE module_registry SET version = ${ver}, build_hash = ${hash}, updated_at = now(),
-          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'upgrade', from, to: ver }])}::jsonb WHERE key = ${key}`.execute(db);
+          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'upgrade', from, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
         rep.upgraded.push({ key, from, to: ver });
       } else {
         if (step === 'rehash') await sql`UPDATE module_registry SET build_hash = ${hash}, updated_at = now(),

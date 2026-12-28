@@ -1221,6 +1221,7 @@
    "withRemedy": {"kind":"function","sig":"a2b9f87c606f073f","params":["!b1b889e0a6a2ea91","?b23a6a8439c0dde5","?faff79752d35672e"]}
   },
   "@bizcity/platform/core/events": {
+   "CLAIM_LEASE_MS": {"kind":"const","sig":"789a9243bf5564cf"},
    "CLOCK_TZ": {"kind":"const","sig":"0a696d014af1f53b"},
    "collectOutboxMetrics": {"kind":"function","sig":"5aa8fec59bbad43f","params":[]},
    "dbAfterMs": {"kind":"const","sig":"a60932cda7d3b1ef","params":["!12886f9d00055adf"]},
@@ -2402,6 +2403,7 @@
    "exportInstance": {"kind":"function","sig":"36ccf9138a39c706","params":["!a253d11625cdfcdd"]},
    "ExportInstanceOptions": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"file":"!473287f8298dba71","lock":"?3552480f1d6cba44","now":"?0f45dfd56ad619f7","tools":"?def3a3d9dda47616"}},
    "genReqId": {"kind":"function","sig":"547d1852bdb26d96","params":["!655bd66a5cda1996"]},
+   "hostDescription": {"kind":"function","sig":"a3cb3cba75e56eeb","params":[]},
    "installModules": {"kind":"function","sig":"72eeec81b86ac4b7","params":["!e83c7074b3d831e2","!6db0890e084b8b87"]},
    "INSTANCE_EXPORT_FORMAT": {"kind":"const","sig":"6f14d4dac136b386"},
    "instanceArtifact": {"kind":"function","sig":"1e9850a3f5933e39","params":["?3552480f1d6cba44"]},

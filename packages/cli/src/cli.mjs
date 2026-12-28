@@ -19,6 +19,8 @@ import { moduleNew } from './module-new.mjs';
 import { moduleCheck, moduleDirOf } from './module-check.mjs';
 // [2026-12-28 06:31 PM Johnny Chu - Chu Hoàng Anh] CER-A3 — module pack | verify (tgz tất định + SHA256SUMS + SBOM + biên nhận; không ký, không đăng)
 import { packModule, verifyModule } from './module-pack.mjs';
+// [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — module install <file.tgz|folder> (cài từ gói) + host dẫn xuất
+import { installArtifact } from './module-install-artifact.mjs';
 // [2026-12-07 10:38 AM Johnny Chu - Chu Hoàng Anh] S005-ML-3 đợt 4 — `template list | check | digest | create`: hàm của tools/opensilk-template.mjs (lane I) qua bản open-silk
 import { template } from './template.mjs';
 // [2026-12-15 11:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02a (ADR-0019) — `upgrade plan`: kế hoạch nâng cấp chỉ đọc, sáu chiều kế thừa
@@ -103,7 +105,12 @@ Deploy time, in the app folder, with the migration role (DATABASE_URL):
                                            owner-approved plan is a warning; --strict makes it an error (release check). --from/--to lists the files an
                                            upgrade runs and which are irreversible. --write adds new files (version from --since or the
                                            release tags) and never rewrites a released entry. Default folders: the core's. Exit 1 on a problem.
-  module install [--dry-run]               record the app's modules (order, code hash, lifecycle hooks)
+  module install [--dry-run]               record the app's modules (order, code hash, lifecycle hooks), checked against what this host
+                                           really provides (registered ports, loaded libraries): a missing requirement is refused, or degraded
+                                           when the module's manifest says so
+  module install <file.tgz|pack folder>    install a packed module (bizcity module pack): verified first (nothing written when it fails), unpacked
+                                           into modules/<key>, recorded in module_registry with its artifact (history) and in module-artifacts.lock.json.
+                                           Same version + different digest is refused in production (MODULE_IMMUTABLE). [--dry-run]
   module uninstall <key…> [--dry-run]      soft uninstall: data and schema stay
   owner create [--tenant <code>] [--email <e>] [--name "<full name>"] [--password <p>] [--if-missing] [--out <file>]
                                            first owner of a tenant that has no active administrator yet. No flags on a fresh
@@ -392,7 +399,7 @@ async function local(cmd, pos, flags, env, cwd) {
   if (cmd === 'migrate apply') return { applied: await S.migrate({ migrations: app.migrations }) };
   // [2026-12-11 05:46 PM Johnny Chu - Chu Hoàng Anh] T09-NO — lệnh instance / module tách khỏi local() (độ phức tạp 19 > 14 của sổ nợ ở 0.8.0-beta.19); cùng hành vi
   if (cmd.startsWith('instance ')) return instanceCmd({ S, cmd, pos, flags, dir, cwd, env });
-  if (cmd.startsWith('module ')) return moduleCmd({ S, app, cmd, pos, flags, env });
+  if (cmd.startsWith('module ')) return moduleCmd({ S, app, cmd, pos, flags, env, dir, cwd });
   throw usage(`unknown command ${cmd}`);
 }
 
@@ -414,15 +421,32 @@ async function instanceCmd({ S, cmd, pos, flags, dir, cwd, env }) {
   return INSTANCE_COMMANDS[cmd]({ S, pkg: pkgOf(dir), cmd, pos, flags, dir, cwd, env, lock, file, usage, fail });
 }
 
-async function moduleCmd({ S, app, cmd, pos, flags, env }) {
+// [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — module của app = danh sách tĩnh + module cài từ gói (module-artifacts.lock.json, băm khớp trước khi import)
+async function artifactsOf(dir) {
+  try { return await corePackageOf(dir, 'module-sdk', './artifacts'); } catch { return null; } // nuot-loi: lõi cũ chưa có ./artifacts ⇒ không có module cài từ gói
+}
+async function moduleCmd({ S, app, cmd, pos, flags, env, dir, cwd }) {
   const dry = flags['dry-run'] ? { dryRun: true } : {};
+  const A = await artifactsOf(dir);
+  // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — host DẪN XUẤT (cổng đã đăng ký + thư viện đã nạp) truyền tường minh; lõi cũ không có hostDescription ⇒ như trước
+  const host = typeof S.hostDescription === 'function' ? await S.hostDescription() : undefined;
+  if (cmd === 'module install' && pos.length) {
+    if (pos.length !== 1) throw usage('module install takes at most one packed module (file.tgz or pack folder)', 'bizcity module install [<file.tgz|folder>] [--dry-run]');
+    if (!A || typeof S.hostDescription !== 'function') throw new CliError('CLI_CORE_TOO_OLD', 'the core installed for this app cannot install packed modules', { remedy: 'upgrade @bizcity/server and @bizcity/module-sdk' });
+    const rep = await installArtifact({ appDir: dir, target: path.resolve(cwd, pos[0]), by: byOf(flags, env), policy: policyOf(flags, env), dryRun: Boolean(flags['dry-run']) },
+      { artifacts: A, hashDir: A.hashModuleDir, host, appModules: async () => app, install: (mods, o) => S.installModules(mods, o) });
+    return reportOrFail('module install', { ...rep, ...dry });
+  }
+  const packed = A ? (await A.loadModuleArtifacts({ appDir: dir })) : { loaded: [], skipped: [] };
+  if (packed.skipped.length) throw new CliError('CLI_OPERATION_FAILED', `installed artifact(s) cannot load: ${packed.skipped.map((x) => `${x.key}: ${x.reason}`).join('; ')}`, { details: packed });
+  const mods = [...app.modules, ...packed.loaded];
   if (cmd === 'module install') {
-    const rep = await S.installModules(app.modules, { by: byOf(flags, env), policy: policyOf(flags, env), dryRun: Boolean(flags['dry-run']) });
+    const rep = await S.installModules(mods, { by: byOf(flags, env), policy: policyOf(flags, env), dryRun: Boolean(flags['dry-run']), ...(host ? { host } : {}) });
     return reportOrFail('module install', { ...rep, ...dry });
   }
   if (cmd !== 'module uninstall') throw usage(`unknown command ${cmd}`);
   if (!pos.length) throw usage('module uninstall needs at least one module key', 'bizcity module uninstall <key…>');
-  const rep = flags['dry-run'] ? await S.planUninstallModules(app.modules, pos) : await S.uninstallModules(app.modules, pos, { by: byOf(flags, env) });
+  const rep = flags['dry-run'] ? await S.planUninstallModules(mods, pos) : await S.uninstallModules(mods, pos, { by: byOf(flags, env) });
   return reportOrFail('module uninstall', { ...rep, ...dry });
 }
 
