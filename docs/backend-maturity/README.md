@@ -25,7 +25,7 @@ node tools/backend-maturity.mjs --check                                        #
 - Deferred items (managed cloud, HA, marketplace…) are outside the Lean roadmap, not counted as pass or N/A.
 - M2A gates pass only on journey evidence (pinned artifact, real PostgreSQL, external consumer); until then they are NOT_RUN and readiness is 0. <!-- [2026-12-28 09:03 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 -->
 - LF lanes follow §Lanes; work is claimed in `docs/phases/CLAIMS.md` before code.
-- Evidence is local while open-silk CI is down (blocker OB-B2).
+- Evidence is local while Open Backend CI (repo `open-backend`) is down (blocker OB-B2). <!-- [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
 ## Lanes — bốn lane song song
 

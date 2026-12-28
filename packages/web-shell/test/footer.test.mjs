@@ -9,8 +9,9 @@ process.env.NODE_ENV = 'test';
 const { OpenSilkFooter, openSilkLabel } = await import('../dist/footer.js');
 const { readAbout } = await import('../../platform/dist/core/about.js');
 
-test('nhãn: "Open Silk phiên bản x"; thiếu số ⇒ rỗng, không hiện undefined', () => {
-  assert.equal(openSilkLabel({ openSilk: { version: '0.7.0' } }), 'Open Silk phiên bản 0.7.0');
+// [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — nhãn đổi sang Open Backend
+test('nhãn: "Open Backend phiên bản x"; thiếu số ⇒ rỗng, không hiện undefined', () => {
+  assert.equal(openSilkLabel({ openSilk: { version: '0.7.0' } }), 'Open Backend phiên bản 0.7.0');
   assert.equal(openSilkLabel({}), '');
   assert.equal(openSilkLabel(null), '');
 });
@@ -21,8 +22,8 @@ test('vẽ: một dòng chữ nhỏ, căn phải, đúng số của lõi đang c
   assert.match(out, /^<footer class="bz-footer"/);
   assert.match(out, /justify-content:flex-end/);
   assert.match(out, /font-size:12px/);
-  assert.ok(out.includes(`Open Silk phiên bản ${about.openSilk.version}`));
-  assert.ok(!/Open Cake|Phiên bản [0-9]/.test(out), 'không ghi tên / phiên bản app — chủ chốt chỉ Open Silk');
+  assert.ok(out.includes(`Open Backend phiên bản ${about.openSilk.version}`));
+  assert.ok(!/Open Cake|Phiên bản [0-9]/.test(out), 'không ghi tên / phiên bản app — chủ chốt chỉ tên lõi (Open Backend)');
 });
 
 test('chưa có số ⇒ giữ chỗ, không chữ lỗi', () => {

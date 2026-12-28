@@ -1280,7 +1280,8 @@ const vi = {
   'setup.note': 'Biên nhận thiết lập chỉ nêu điều các tệp ghi. Việc kiểm chứng nằm ở Trung tâm tin cậy.',
   'setup.open': 'Xem biên nhận thiết lập',
   // chân trang
-  'footer.version': 'Open Silk phiên bản {version}',
+  // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — nhãn chân trang theo tên Open Backend (trước đây Open Silk); khoá và hàm giữ nguyên
+  'footer.version': 'Open Backend phiên bản {version}',
   // [2026-12-04 10:24 AM Johnny Chu - Chu Hoàng Anh] S005-F8-3 — sheet "Nhập từ tệp" (mockup n1…n7)
   'import.open': 'Nhập…',
   'import.title': 'Nhập {label} từ tệp',
@@ -2779,7 +2780,8 @@ const en: Record<ShellMessageKey, string> = {
   'setup.state.no_source': 'No measuring source yet',
   'setup.note': 'The setup receipt only states what the files record. Verification lives in the Trust Center.',
   'setup.open': 'View setup receipt',
-  'footer.version': 'Open Silk version {version}',
+  // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — footer label uses Open Backend (formerly Open Silk)
+  'footer.version': 'Open Backend version {version}',
   // [2026-12-04 10:24 AM Johnny Chu - Chu Hoàng Anh] S005-F8-3 — import sheet
   'import.open': 'Import…',
   'import.title': 'Import {label} from a file',

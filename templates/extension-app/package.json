@@ -2,7 +2,7 @@
   "name": "opensilk-computer-shop-extension",
   "private": true,
   "type": "module",
-  "description": "A customer repository on the released Open Silk core: it only adds item attributes, actions and its own tables (UAR-AT-30).",
+  "description": "A customer repository on the released Open Backend core: it only adds item attributes, actions and its own tables (UAR-AT-30).",
   "scripts": {
     "migrate": "node ops.mjs migrate",
     "install-modules": "node ops.mjs install",

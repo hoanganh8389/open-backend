@@ -31,7 +31,7 @@ import { styleEl } from './style-el.js';
 
 // [2026-11-30 06:14 PM Johnny Chu - Chu Hoàng Anh] S006-I5-3 — ô Môi trường (#i1) từ core.inspect.traces.env
 /**
- * Runtime environment summary shown by the inspector: Open Silk version, app, module versions, last migration and tenant.
+ * Runtime environment summary shown by the inspector: Open Backend version, app, module versions, last migration and tenant.
  * @bizcity-role CTR DEV
  */
 export interface EnvLike { openSilk: string; app: string | null; modules: { key: string; version: string }[]; lastMigration: string | null; tenant: string }

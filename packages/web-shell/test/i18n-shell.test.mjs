@@ -63,8 +63,8 @@ test('không provider ⇒ tiếng Việt như trước (chữ trên màn giữ n
   assert.match(text(html(h(W.FormSheet, { meta, call, mode: 'create' }))), /Thêm nhóm khách.*Esc để đóng.*Huỷ/);
   assert.match(html(h(ui.State, { kind: 'denied' })), /Bạn chưa có quyền/);
   assert.match(html(h(ui.Pager, { page: 2, total: 5, onPage() {} })), /aria-label="Trang 2 \/ 5".*aria-label="Trang trước"/);
-  assert.match(html(h(foot.OpenSilkFooter, { call, initial: { openSilk: { version: '0.7.8' } } })), /Open Silk phiên bản 0\.7\.8/);
-  assert.equal(foot.openSilkLabel({ openSilk: { version: '1' } }), 'Open Silk phiên bản 1');
+  assert.match(html(h(foot.OpenSilkFooter, { call, initial: { openSilk: { version: '0.7.8' } } })), /Open Backend phiên bản 0\.7\.8/); // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2
+  assert.equal(foot.openSilkLabel({ openSilk: { version: '1' } }), 'Open Backend phiên bản 1');
   // module thuần: lời gọi cũ (không `t`) ra câu cũ
   assert.equal(W.validateForm(meta.form.fields, {}).code, 'Mã nhóm bắt buộc — Cách sửa: nhập mã nhóm');
   assert.equal(W.bulkSummary([{ id: '1', ok: true }, { id: '2', ok: false, code: 'CONFLICT', message: 'x' }]).text, '1 xong · 1 lỗi (CONFLICT: x) — các dòng lỗi vẫn được chọn để làm lại');
@@ -85,7 +85,7 @@ test('provider tiếng Anh (bộ chuỗi máy chủ trả locale "en") ⇒ chữ
   assert.match(text(wrap(h(W.FormSheet, { meta, call, mode: 'create' }))), /Add nhóm khách.*Press Esc to close.*Cancel/);
   assert.match(wrap(h(ui.State, { kind: 'denied' })), /You do not have permission/);
   assert.match(wrap(h(dash.DashboardScreen, { title: 'Hi', call, cards: [], initial: {} })), /⟳ Reload/);
-  assert.match(text(wrap(h(foot.OpenSilkFooter, { call, initial: { openSilk: { version: '0.7.8' } } }))), /Open Silk version 0\.7\.8/);
+  assert.match(text(wrap(h(foot.OpenSilkFooter, { call, initial: { openSilk: { version: '0.7.8' } } }))), /Open Backend version 0\.7\.8/);
   // vùng tên của máy chủ dùng được qua "ns:khoá"
   const T = () => { const { t } = W.useT(); return h('b', null, t('core:action.save')); };
   assert.equal(wrap(h(T)), '<b>Save</b>');
