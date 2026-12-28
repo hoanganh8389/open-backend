@@ -135,13 +135,15 @@ On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `
 <!-- [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — the console served by the server (main.mjs sets console: true) -->
 ### Open the console
 
-With the server up, open `http://127.0.0.1:4100/console/` and sign in as the owner. Core newer than 0.9.17. You can see:
+<!-- [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: admin only, hidden for everyone else -->
+With the server up, open `http://127.0.0.1:4100/signin/` and sign in as the owner; the owner is taken to `/console/`. Core newer than 0.9.17. Only a role with `devtools:read` gets the console (in this template: the owner). For anyone else `/console/` answers the same 404 as a server without a console, and the sign-in page shows nothing more. You can see:
 
 - **Collections**: every `defineEntity` you may read. **Records** opens the list, form and detail of a collection that has a `defineScreen`; `hello.note` has one.
 - **Schema** and **Rules** of each collection, read only. The schema is code plus a migration, so it is not edited in the browser.
 - **Modules**: what the instance runs. An owner can switch a module off or on for the tenant and must give a reason.
+- **Inspector** (Bàn soi) at the bottom: recent requests, their SQL and events. Development runs `INSPECTOR=dev`; in production `main.mjs` sets `INSPECTOR=sampled` (the core refuses `dev` there). Set `INSPECTOR=off` to turn it off.
 
-The console is static files shipped inside `@bizcity/server`. It calls only the public API routes, with the session of the person signed in, and the server checks every call. It has no admin key and no service key. Each screen shows only what that person may see. `createServer({ console: { path: '/admin/' } })` serves it under another path; leaving `console` out serves nothing.
+The console is static files shipped inside `@bizcity/server`. It calls only the public API routes, with the session of the person signed in, and the server checks every call. It has no admin key and no service key. Each screen shows only what that person may see. `createServer({ console: { path: '/admin/' } })` serves it under another path, `signinPath` moves the sign-in page and `permission` picks the permission that opens it; leaving `console` out serves nothing.
 
 ## Start a business repository from it
 

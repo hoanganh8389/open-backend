@@ -108,7 +108,7 @@ export interface CreateServerOptions {
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
   auth?: boolean;
   // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console (docs/ui/CONSOLE.md, mockup o1…o8): static files + public API only; off by default like openapi / auth
-  /** Serve the Open Backend console (static files, sign-in with the core auth routes) under `/console/` or `console.path`. Default `false`. Needs `auth: true` and `openapi: true` to be useful. */
+  /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Default `false`. Needs `auth: true` and `openapi: true`. */
   console?: boolean | ConsoleOptions;
 
   // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
@@ -303,7 +303,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
     if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
     // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console off ⇒ no route under /console/ at all
-    if (opts.console) (await import('./console.js')).mountConsole(app, opts.console === true ? {} : opts.console);
+    // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the console pass is signed with a key derived from JWT_SECRET (admin-only console, hidden for others)
+    if (opts.console) (await import('./console.js')).mountConsole(app, opts.console === true ? {} : opts.console, (await import('@bizcity/platform/config/env')).env.JWT_SECRET);
   } catch (e) { await app.close().catch(() => {}); await closeDb().catch(() => {}); throw e; }
 
   const sources = [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])];

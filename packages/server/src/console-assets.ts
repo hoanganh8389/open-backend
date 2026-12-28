@@ -8,8 +8,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — + signin.html / signin.mjs: the neutral sign-in page (public), the rest is served only with a console pass
 /** Files of the console app itself (packages/server/src/console). */
-export const CONSOLE_APP_FILES = ['index.html', 'app.mjs', 'model.mjs', 'console.css', 'vendor/react.mjs', 'vendor/jsx-runtime.mjs', 'vendor/react-dom-client.mjs'] as const;
+export const CONSOLE_APP_FILES = ['index.html', 'signin.html', 'signin.mjs', 'app.mjs', 'model.mjs', 'console.css', 'vendor/react.mjs', 'vendor/jsx-runtime.mjs', 'vendor/react-dom-client.mjs'] as const;
 
 /** Content type by extension; a file whose extension is not listed is never served. */
 export const CONSOLE_TYPES: Readonly<Record<string, string>> = {

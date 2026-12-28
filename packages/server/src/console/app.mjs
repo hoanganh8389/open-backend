@@ -6,7 +6,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@bizcity/web-shell/api-client';
 import { createHttpCall } from '@bizcity/web-shell/action-client';
-import { SignInScreen, ChangePasswordScreen, AuthStyles } from '@bizcity/web-shell/auth-screen';
+// [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in moved to the neutral sign-in page; the console only ever runs for a user the server let in
+import { InspectorBar } from '@bizcity/web-shell/inspector-bar';
 import { ScreenRenderer } from '@bizcity/web-shell/components';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
@@ -183,7 +184,7 @@ function NotMounted({ actions }) {
   return h('div', { className: 'oc-page' }, h(State, { kind: 'empty', title: t('na.title'), desc: t('na.hint', { a: actions }) }));
 }
 
-// ---- o1 sign-in · change password; shell with the menu of the mockup -----------------------------------------------------------
+// ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
 const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
   ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
 
@@ -203,32 +204,43 @@ function Shell({ me, route }) {
       h('main', { className: 'oc-main' }, body)));
 }
 
+// [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the server served this page only with a console pass (admin role). Boot: refresh the session from the
+//   core's cookie; no session, a temporary password, or the server no longer naming the console ⇒ back to the sign-in page. The pass is renewed while the page is open.
+const SIGNIN = document.querySelector('meta[name="ob-signin"]')?.content || '/';
+const toSignin = () => location.replace(SIGNIN);
+async function renewPass() {
+  const r = await fetch('/api/v1/signin/next', { method: 'POST', credentials: 'same-origin', headers: { authorization: `Bearer ${client.token()}` } });
+  return r.ok && (await r.json())?.data?.next === location.pathname;
+}
+
 function App() {
   const [locale, setLocale] = useState(() => (localStorage.getItem('oc.locale') === 'vi' ? 'vi' : 'en'));
-  const [phase, setPhase] = useState('boot'); // boot · signin · change · in
   const [me, setMe] = useState(null);
-  const [login, setLogin] = useState(null);
   const [hash, setHash] = useState(location.hash);
   useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  const enter = useCallback(async () => { const m = await call('core.auth.me'); setMe(m); setPhase(m.mustChangePassword ? 'change' : 'in'); }, []);
   useEffect(() => {
     client = newClient();
-    client.refresh().then(enter).catch(() => setPhase('signin')); // a refresh cookie from an earlier sign-in ⇒ back in after F5
-  }, [enter]);
-  const signOut = useCallback(async () => { try { await client.logout(); } catch { /* already gone */ } client = newClient(); setMe(null); setPhase('signin'); }, []);
+    client.refresh().then(() => call('core.auth.me')).then((m) => { if (m.mustChangePassword) toSignin(); else setMe(m); }).catch(toSignin);
+  }, []);
+  useEffect(() => {
+    if (!me) return undefined;
+    const id = setInterval(() => { renewPass().then((ok) => { if (!ok) toSignin(); }, () => { /* offline: try again next time */ }); }, 20 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [me]);
+  const signOut = useCallback(async () => {
+    try { await client.logout(); } catch { /* already gone */ }
+    await fetch('/api/v1/signin/end', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    toSignin();
+  }, []);
   const t = useCallback((k, p) => tr(locale, k, p), [locale]);
   const toggleLang = useCallback(() => { const n = locale === 'en' ? 'vi' : 'en'; localStorage.setItem('oc.locale', n); setLocale(n); }, [locale]);
   const ctx = useMemo(() => ({ t, locale, perms: me?.permissions ?? [], signOut, toggleLang }), [t, locale, me, signOut, toggleLang]);
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const route = parseRoute(hash);
-  let body;
-  if (phase === 'boot') body = h(State, { kind: 'loading' });
-  else if (phase === 'signin') body = h(SignInScreen, { call, appName: 'Open Backend console', onSignedIn: (r) => { setLogin(r); if (r.mustChangePassword) setPhase('change'); else enter().catch(() => setPhase('signin')); } });
-  else if (phase === 'change') body = h(ChangePasswordScreen, { call, user: login?.user ?? me?.user, onSignedOut: signOut,
-    onChanged: (r) => { client = newClient(r.accessToken); enter().catch(() => setPhase('signin')); } });
-  else body = h(Shell, { me, route });
+  // the inspector bar (Bàn soi) reads core.inspect.* with the same token; it draws nothing when the inspector is off
+  const body = me ? h(React.Fragment, null, h(Shell, { me, route }), h(InspectorBar, { call })) : h(State, { kind: 'loading' });
   // [2026-12-28 11:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — key = locale: the web-shell provider reads `locale` once, so switching language re-creates it
-  return h(I18nProvider, { key: locale, locale }, h(Ctx.Provider, { value: ctx }, h(UiKitStyles, { tokens: true }), h(AuthStyles), h(ScreenStyles), body));
+  return h(I18nProvider, { key: locale, locale }, h(Ctx.Provider, { value: ctx }, h(UiKitStyles, { tokens: true }), h(ScreenStyles), body));
 }
 
 createRoot(document.getElementById('app')).render(h(App));

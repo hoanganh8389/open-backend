@@ -11,12 +11,15 @@ import { csdlMoi } from '../../../platform/test/_csdl.mjs';
 const out = path.resolve(process.argv[2] ?? 'console-shots');
 const BROWSER = process.env.BROWSER ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 mkdirSync(out, { recursive: true });
+// [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the inspector bar in the shots (csdlMoi sets NODE_ENV=test, where the core leaves it off)
+process.env.INSPECTOR = 'dev';
 const url = await csdlMoi('oc_t_console_shots');
 const F = await import('./console-fixture.mjs');
 const who = await F.seedConsoleApp(url);
 const server = await F.consoleServer();
 await server.start({ port: 0, host: '127.0.0.1' });
-const base = `http://127.0.0.1:${server.app.server.address().port}/console/`;
+const origin = `http://127.0.0.1:${server.app.server.address().port}`;
+const base = `${origin}/signin/`; // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in is the neutral page; the server sends only an admin on to /console/
 
 const profile = mkdtempSync(path.join(tmpdir(), 'oc-shots-'));
 const port = 9300 + Math.floor(Math.random() * 500);
@@ -59,6 +62,7 @@ try {
   await signIn(who.fresh); await until(`!!document.querySelector('input[name=currentPassword]')`, 'o1 change password'); await shot('o1-2-change-password');
   await signOut();
   await signIn(who.owner); await until(text('Collections') + ` && ${text('obc.note')}`, 'o2'); await shot('o2-collections');
+  await until(`!!document.querySelector('.bz-ins')`, 'inspector bar'); await js(`(document.querySelector('.bz-ins').scrollIntoView(), true)`); await shot('o9-inspector-bar'); await js('(scrollTo(0, 0), true)');
   await goto('#/c/obc.note/records/new'); await until(`!!document.querySelector('[role=dialog]')`, 'o3 sheet'); await shot('o3-records-new');
   await js(`(() => { const el = document.querySelector('[role=dialog] input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(el, 'Weekly stock check'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await js(`([...document.querySelectorAll('[role=dialog] .bz-btn-primary')].pop()?.click(), true)`);
@@ -71,8 +75,9 @@ try {
   await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');
   await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o8 records'); await shot('o8-2-phone-records');
   await size(1400, 900); await signOut();
-  await goto('#/collections'); await signIn(who.reader); await until(text('No collection you may read'), 'o7 empty'); await shot('o7-2-empty');
-  await goto('#/modules'); await until(text('You do not have permission'), 'o7 denied'); await shot('o7-3-denied');
+  // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — a non-admin signs in and sees nothing more; /console/ answers the 404 of a server without a console
+  await signIn(who.reader); await until(text('nothing else'), 'not shown'); await shot('o7-2-non-admin-signed-in');
+  await cdp('Page.navigate', { url: `${origin}/console/` }); await until(`document.body.innerText.includes('NOT_FOUND')`, 'console hidden'); await shot('o7-3-non-admin-console-404');
 } finally {
   ws.close(); br.kill(); await server.close().catch(() => {}); await sleep(800); try { rmSync(profile, { recursive: true, force: true }); } catch { /* the browser may still hold the profile */ }
 }

@@ -194,11 +194,20 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     assert.equal(oa.status, 200);
     assert.equal((await oa.json()).openapi, '3.1.0');
     // [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — mẫu bật console: trang /console/ phục vụ từ gói @bizcity/server (không CDN), hello.note có màn ⇒ nút Records mở được
-    const page = await fetch(`http://127.0.0.1:${s2.port}/console/`);
+    // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — chủ 2026-12-28: console chỉ cho vai cao nhất; khách nhận 404 như console tắt, đăng nhập ở /signin/ trung tính
+    const B = `http://127.0.0.1:${s2.port}`;
+    for (const u of ['/console/', '/console/web-shell/components.js']) assert.equal((await fetch(B + u)).status, 404, `khách: ${u} ⇒ 404`);
+    assert.equal((await fetch(`${B}/signin/`)).status, 200, 'trang đăng nhập trung tính');
+    const tk = (await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tenantCode: kv.tenant, email: kv.email, password: newPw }) })).json()).data.accessToken;
+    const nx = await fetch(`${B}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${tk}` } });
+    assert.equal((await nx.json()).data.next, '/console/', 'chủ được đưa vào console');
+    const cookie = nx.headers.getSetCookie().find((c) => c.startsWith('bizcity_console=')).split(';')[0];
+    const page = await fetch(`${B}/console/`, { headers: { cookie } });
     assert.equal(page.status, 200);
     assert.match(await page.text(), /<script type="importmap">/);
-    assert.equal((await fetch(`http://127.0.0.1:${s2.port}/console/web-shell/components.js`)).status, 200, 'web-shell đi trong gói server');
-    const tk = (await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tenantCode: kv.tenant, email: kv.email, password: newPw }) })).json()).data.accessToken;
+    assert.equal((await fetch(`${B}/console/web-shell/components.js`, { headers: { cookie } })).status, 200, 'web-shell đi trong gói server');
+    const ins = await (await fetch(`${B}/api/v1/system/inspect/traces`, { headers: { authorization: `Bearer ${tk}` } })).json();
+    assert.equal(typeof ins.data?.enabled, 'boolean', 'Bàn soi gắn sẵn cho chủ: ' + JSON.stringify(ins).slice(0, 200));
     const scr = await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/meta/screens`, { headers: { authorization: `Bearer ${tk}` } })).json();
     assert.ok(scr.data.screens.some((x) => (x.entity ?? x.key) === 'hello.note'), JSON.stringify(scr).slice(0, 300));
   } finally { s2.child.kill(); await s2.done; }

@@ -77,6 +77,17 @@ const login = async (app, p) => {
   return { authorization: `Bearer ${r.json().data.accessToken}` };
 };
 
+// [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the console pass of a user: sign in, then ask /api/v1/signin/next (what signin.mjs does)
+const passOf = async (app, p) => {
+  const h = await login(app, p);
+  const r = await app.inject({ method: 'POST', url: '/api/v1/signin/next', headers: h });
+  assert.equal(r.statusCode, 200, r.body);
+  const sc = [r.headers['set-cookie']].flat().find((c) => c?.startsWith('bizcity_console=')) ?? '';
+  const v = sc.split(';')[0].slice('bizcity_console='.length);
+  return { next: r.json().data.next, cookie: v ? `bizcity_console=${v}` : null, setCookie: sc, headers: h };
+};
+const noId = (r) => { try { const j = JSON.parse(r.body); delete j.error?.requestId; return JSON.stringify(j); } catch { return r.body; } };
+
 test('console off (default) ⇒ no route under /console/, not even the page', { skip }, async () => {
   await seed();
   const off = await F.consoleServer({ console: undefined });
@@ -92,9 +103,13 @@ test('console on ⇒ fixed files with a strict CSP; no listing, no path escape, 
   await seed();
   const s = await F.consoleServer();
   handles.push(s);
-  const red = await s.app.inject({ method: 'GET', url: '/console' });
+  const pass = await passOf(s.app, who.owner);
+  assert.equal(pass.next, '/console/', 'the owner is sent to the console');
+  assert.match(pass.setCookie, /HttpOnly/); assert.match(pass.setCookie, /Secure/); assert.match(pass.setCookie, /SameSite=Strict/); assert.match(pass.setCookie, /Path=\/console\//);
+  const ck = { cookie: pass.cookie };
+  const red = await s.app.inject({ method: 'GET', url: '/console', headers: ck });
   assert.deepEqual([red.statusCode, red.headers.location], [302, '/console/']);
-  const page = await s.app.inject({ method: 'GET', url: '/console/' });
+  const page = await s.app.inject({ method: 'GET', url: '/console/', headers: ck });
   assert.equal(page.statusCode, 200);
   assert.match(page.headers['content-type'], /text\/html/);
   assert.equal(page.headers['cache-control'], 'no-store');
@@ -106,12 +121,12 @@ test('console on ⇒ fixed files with a strict CSP; no listing, no path escape, 
   const imports = JSON.parse(map).imports;
   assert.equal(imports['@bizcity/web-shell/i18n'], imports['@bizcity/web-shell/i18n.js'], 'one URL per web-shell module (one React context)');
   // every served file, through HTTP
-  const files = [...A.consoleAssets().keys()];
+  const files = [...A.consoleAssets().keys()].filter((f) => !f.startsWith('signin.'));
   assert.ok(files.includes('app.mjs') && files.includes('vendor/react.js') && files.some((f) => f.startsWith('web-shell/')), files.slice(0, 5).join(','));
   const secrets = [process.env.DATABASE_URL, process.env.JWT_SECRET, process.env.BIZCITY_SECRETS_KEY, new URL(url).password].filter((x) => x && x.length >= 6);
   let bytes = 0;
   for (const f of files) {
-    const r = await s.app.inject({ method: 'GET', url: `/console/${f}` });
+    const r = await s.app.inject({ method: 'GET', url: `/console/${f}`, headers: ck });
     assert.equal(r.statusCode, 200, f);
     assert.equal(r.headers['x-content-type-options'], 'nosniff', f);
     bytes += r.rawPayload.length;
@@ -122,16 +137,19 @@ test('console on ⇒ fixed files with a strict CSP; no listing, no path escape, 
   }
   assert.ok(bytes > 100_000, `served ${bytes} bytes`);
   for (const bad of ['/console/../package.json', '/console/..%2fpackage.json', '/console/web-shell/index.d.ts', '/console/web-shell/', '/console/nope.js', '/console/vendor/', '/console/web-shell/components.js.map', '/console/web-shell/components']) {
-    const r = await s.app.inject({ method: 'GET', url: bad });
+    const r = await s.app.inject({ method: 'GET', url: bad, headers: ck });
     assert.notEqual(r.statusCode, 200, bad);
   }
   const other = await F.consoleServer({ console: { path: '/admin-ui/' } });
   handles.push(other);
-  assert.equal((await other.app.inject({ method: 'GET', url: '/admin-ui/' })).statusCode, 200, 'console.path');
+  const otherPass = await passOf(other.app, who.owner);
+  assert.equal(otherPass.next, '/admin-ui/');
+  assert.equal((await other.app.inject({ method: 'GET', url: '/admin-ui/', headers: { cookie: otherPass.cookie } })).statusCode, 200, 'console.path');
   assert.notEqual((await other.app.inject({ method: 'GET', url: '/console/' })).statusCode, 200);
   // a bad path is refused when mounting (checked here without createServer: a failed createServer closes the shared pool of the core)
   const C = await import('../dist/console.js');
-  for (const bad of ['console', '/console', '/Console/', '/a/b/']) assert.throws(() => C.mountConsole({ get() {} }, { path: bad }), /console\.path/, bad);
+  for (const bad of ['console', '/console', '/Console/', '/a/b/']) assert.throws(() => C.mountConsole({ get() {} }, { path: bad }, 'x'.repeat(32)), /console\.path/, bad);
+  assert.throws(() => C.mountConsole({ get() {} }, {}, ''), /signing secret/, 'no secret, no console');
 });
 
 test('what the console reads: an owner sees collections, screens, modules, routes; a reader with no permission is refused by the server', { skip }, async () => {
@@ -168,4 +186,99 @@ test('what the console reads: an owner sees collections, screens, modules, route
     for (const x of secrets) assert.ok(!body.includes(x), `${u} carries no secret`);
     assert.doesNotMatch(body, /password_hash|\$argon2|\$scrypt/i, `${u}: no password hash`);
   }
+});
+
+// [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: console + inspector for the highest role only; NOT SHOWN to anyone else.
+test('not shown: a guest, a signed-in non-admin, a forged or stale pass get the same 404 as "console off" for /console and every console file', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer();
+  const off = await F.consoleServer({ console: undefined });
+  handles.push(s, off);
+  const reader = await passOf(s.app, who.reader);
+  assert.equal(reader.next, null, 'the server names no place for a non-admin');
+  assert.equal(reader.cookie, null, 'and gives no pass');
+  assert.match(reader.setCookie, /Max-Age=0/, 'a pass left in the browser from before is cleared');
+  const owner = await passOf(s.app, who.owner);
+  const [p, m] = owner.cookie.slice('bizcity_console='.length).split('.');
+  const C = await import('../dist/console.js');
+  const stale = C.consolePassCodec(process.env.JWT_SECRET ?? '').sign('user:1', '1', Math.floor(Date.now() / 1000) - 2 * C.CONSOLE_PASS_TTL_SEC);
+  const visitors = {
+    guest: {}, readerBearer: reader.headers, readerWithOwnerBearerNoCookie: { ...owner.headers },
+    forged: { cookie: `bizcity_console=${p}.${Buffer.from('x'.repeat(32)).toString('base64url')}` }, tampered: { cookie: `bizcity_console=${Buffer.from('{"u":"user:9","t":"1","e":9999999999}').toString('base64url')}.${m}` },
+    stale: { cookie: `bizcity_console=${stale}` }, junk: { cookie: 'bizcity_console=a.b.c' },
+  };
+  const urls = ['/console', '/console/', '/console/index.html', '/console/nope.js', ...[...A.consoleAssets().keys()].map((f) => `/console/${f}`)];
+  let checked = 0;
+  for (const [who2, headers] of Object.entries(visitors)) {
+    for (const u of urls) {
+      const r = await s.app.inject({ method: 'GET', url: u, headers });
+      const o = await off.app.inject({ method: 'GET', url: u, headers });
+      assert.equal(r.statusCode, 404, `${who2} ${u}`);
+      assert.equal(r.statusCode, o.statusCode, `${who2} ${u}: same status as console off`);
+      assert.equal(noId(r), noId(o), `${who2} ${u}: same body as console off`);
+      assert.equal(r.headers['content-type'], o.headers['content-type'], `${who2} ${u}: same content type`);
+      assert.ok(!r.headers['set-cookie'] && !r.headers['content-security-policy'], `${who2} ${u}: nothing that tells a console is there`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 100, `${checked} requests compared`);
+  // the owner with the pass does get it (the same request that a guest is refused)
+  assert.equal((await s.app.inject({ method: 'GET', url: '/console/', headers: { cookie: owner.cookie } })).statusCode, 200);
+  // after sign-out the pass is gone
+  const end = await s.app.inject({ method: 'POST', url: '/api/v1/signin/end' });
+  assert.match([end.headers['set-cookie']].flat()[0], /^bizcity_console=; Max-Age=0; Path=\/console\//);
+});
+
+test('the sign-in page is neutral: it names no console and serves none of the console code', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer();
+  handles.push(s);
+  const page = await s.app.inject({ method: 'GET', url: '/signin/' });
+  assert.equal(page.statusCode, 200);
+  const script = await s.app.inject({ method: 'GET', url: '/signin/signin.mjs' });
+  assert.equal(script.statusCode, 200);
+  for (const r of [page, script]) assert.doesNotMatch(r.body.replace(/^\s*\/\/.*$/gm, '').replace(/<!--[\s\S]*?-->/g, ''), /console/i, 'no word "console" in what a stranger can read');
+  for (const f of ['app.mjs', 'model.mjs', 'console.css', 'index.html']) assert.equal((await s.app.inject({ method: 'GET', url: `/signin/${f}` })).statusCode, 404, `/signin/${f}`);
+  assert.equal((await s.app.inject({ method: 'GET', url: '/signin/vendor/react.js' })).statusCode, 200);
+  assert.equal((await s.app.inject({ method: 'POST', url: '/api/v1/signin/next' })).statusCode, 401, 'next needs a session');
+  const doc = (await s.app.inject({ method: 'GET', url: '/api/v1/openapi.json', headers: await login(s.app, who.owner) })).body;
+  assert.doesNotMatch(doc, /signin\/next|\/console\//, 'the OpenAPI document names neither');
+});
+
+test('inspector: the owner reads core.inspect.*; a non-admin and a guest are refused by the server', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer();
+  handles.push(s);
+  const owner = await login(s.app, who.owner);
+  const reader = await login(s.app, who.reader);
+  for (const u of ['/api/v1/system/inspect/traces', '/api/v1/system/inspect/caches', '/api/v1/system/inspect/traces/0123456789abcdef0123456789abcdef', '/api/v1/system/inspect/traces/0123456789abcdef0123456789abcdef/links']) {
+    const o = await s.app.inject({ method: 'GET', url: u, headers: owner });
+    assert.ok(o.statusCode !== 401 && o.statusCode !== 403, `owner ${u} ⇒ ${o.statusCode}`);
+    assert.equal((await s.app.inject({ method: 'GET', url: u, headers: reader })).statusCode, 403, `reader ${u}`);
+    assert.equal((await s.app.inject({ method: 'GET', url: u })).statusCode, 401, `guest ${u}`);
+  }
+  assert.equal((await s.app.inject({ method: 'GET', url: '/api/v1/system/inspect/traces', headers: owner })).statusCode, 200);
+  const rOps = Object.values((await s.app.inject({ method: 'GET', url: '/api/v1/openapi.json', headers: reader })).json().paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id);
+  assert.ok(!rOps.some((id) => id?.startsWith('core.inspect.')), "the reader's OpenAPI leaves the inspector out (the bar has nothing to call)");
+  const me = (await s.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: reader })).json().data;
+  assert.ok(!me.permissions.includes('devtools:read'), 'a non-admin role does not get devtools:read by default');
+  assert.ok((await s.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: owner })).json().data.permissions.includes('devtools:read'), 'the owner role does');
+});
+
+test('production: INSPECTOR=sampled (the template default) boots with the inspector on; INSPECTOR=dev is still refused', { skip, timeout: 240_000 }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const run = async (extra) => {
+    const db = await csdlMoi(`oc_t_console_prod_${extra.INSPECTOR ?? 'unset'}`); // made here: csdlMoi in the child would set NODE_ENV=test
+    const env = { ...process.env, JWT_SECRET: 'prod-like-secret-for-the-console-test-0123456789', ...extra };
+    if (extra.INSPECTOR === undefined) delete env.INSPECTOR;
+    const r = spawnSync(process.execPath, [new URL('./fixtures/console-prod.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), db], { env, encoding: 'utf8', timeout: 200_000 });
+    const line = r.stdout.trim().split('\n').pop();
+    assert.ok(line, `child printed nothing: ${r.stderr.slice(-400)}`);
+    return JSON.parse(line);
+  };
+  const def = await run({ INSPECTOR: undefined });
+  assert.deepEqual([def.booted, def.nodeEnv, def.mode, def.inspector, def.next], [true, 'production', 'sampled', { status: 200, enabled: true, mode: 'sampled' }, '/console/'], JSON.stringify(def));
+  const dev = await run({ INSPECTOR: 'dev' });
+  assert.equal(dev.booted, false, JSON.stringify(dev));
+  assert.match(dev.error, /INSPECTOR=dev/);
 });
