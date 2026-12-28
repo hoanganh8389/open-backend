@@ -41,6 +41,9 @@ node --env-file=.env --env-file=.env.run main.mjs
 
 Flags: `--runtime-role <name>` (default `<folder>_runtime`), `--port <n>` (default 4100), `--core-from <folder|url>`.
 
+<!-- [2026-12-28 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
+The whole path, from the database to a first record, is the quick start of the app template ([templates/tarball-app/README.md](../../templates/tarball-app/README.md), copied into your app as `README.md`). `node packages/cli/scripts/measure-quickstart.mjs --admin-url <postgres url>` runs that block from packed artifacts and times each step; the latest numbers are in [docs/receipts/OB09-R2-quickstart.md](../../docs/receipts/OB09-R2-quickstart.md).
+
 ## Against a running app — no SSH, no database access
 
 ```bash

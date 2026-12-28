@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
+- **Quick start measured from release artifacts (OB09-R2).** `templates/tarball-app/README.md` opens with one quick start block (`bizcity:quickstart`): `DATABASE_URL` → `npx --yes --package <cli tgz> bizcity init myapp` → `npm install` → migrate · install · bootstrap → start → sign in, change the temporary password, create and list a `hello.note`. A test keeps it equal to what `bizcity init` prints. `packages/cli/scripts/measure-quickstart.mjs` packs the core with `tools/dong-goi.mjs`, runs that block line by line outside the repository on a new empty database, and writes per-step wall times for a cold and a warm npm cache (median + max of N runs, machine / Node / npm / PostgreSQL, failures recorded as failures) to `docs/receipts/OB09-R2-quickstart.{json,md}`.
 <!-- [2026-12-29 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — đặt hai Silk CER -->
 - **Two CER Silks placed in `docs/silk` (draft, unverified).** `cer.accounting-intake` (a module asks accounting to post through `accounting.intake`; it never posts) and `cer.purchase-approval-idempotency` (one approval gives one intake receipt through four layers; distinct from `trust.idempotency`). Created with `silk.new` from the drafts in #1101, origin retrospective, pinned to main; `verification: none`.
 

@@ -15,12 +15,52 @@ modules/hello/        one module: bizcity.module.json + module.mjs (imports only
 migrations/           the app's own SQL migrations, numbered from 0100 (the runner sorts core 00xx and app files together by name)
 ```
 
+<!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the quick start a new developer follows; packages/cli/scripts/measure-quickstart.mjs runs exactly this block (timed) and checks it against what `bizcity init` prints -->
+## Quick start: `bizcity init`, no core checkout
+
+From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.17` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
+
+<!-- bizcity:quickstart:start -->
+```bash
+# 1. The empty database (init copies it into .env; nothing else goes there by hand)
+export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
+
+# 2. Create the app with the CLI of the release: this folder, core pinned to the same release, .env with fresh secrets (mode 600)
+npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp
+cd myapp
+
+# 3. Install the core from the release tarballs
+npm install
+
+# 4. Deploy-time steps, as the login role: migrations (core + app, creates the runtime role), record the modules, first tenant + owner
+node --env-file=.env ops.mjs migrate
+node --env-file=.env ops.mjs install
+node --env-file=.env ops.mjs bootstrap
+
+# 5. Start as the runtime role (DB_SET_ROLE from .env.run); prints READY <state>. Leave it running; use a second terminal below
+node --env-file=.env --env-file=.env.run main.mjs
+
+# 6. Ready, then sign in as the owner (tenant, email and temporary password are in .owner-signin.txt) and change the password
+curl http://127.0.0.1:4100/api/v1/system/health/ready
+curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H "content-type: application/json" -d '{"tenantCode":"main","email":"owner@main.local","password":"<from .owner-signin.txt>"}'
+curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H "authorization: Bearer <accessToken>" -H "content-type: application/json" -d '{"currentPassword":"<from .owner-signin.txt>","newPassword":"<your own>"}'
+curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H "content-type: application/json" -d '{"tenantCode":"main","email":"owner@main.local","password":"<your own>"}'
+
+# 7. First record of the sample collection, then read it back
+curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new accessToken>" -H "idempotency-key: first-note-0001" -H "content-type: application/json" -d '{"title":"first note"}'
+curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new accessToken>"
+```
+<!-- bizcity:quickstart:end -->
+
+The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
+
 <!-- [2026-12-28 05:07 PM Johnny Chu - Chu Hoàng Anh] LF-01 — one documented path to a running Lean preview on one host; same steps as packages/server AT-01 (last stage) -->
 ## Lean preview: one path, one host, PostgreSQL
 
 <!-- [2026-12-28 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — step 6 also shows the OpenAPI document (main.mjs sets openapi: true) -->
 
-This is the one supported way to get from nothing to a running Open Backend instance on your own machine. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
+<!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the same instance without `bizcity init` -->
+The same instance without the CLI's `init`: you take this folder from the source archive and set the variables yourself. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
 
 You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.17` with the release you want; the folder's `package.json` pins the same version.
 
