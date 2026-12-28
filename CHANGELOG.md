@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 06:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB07 -->
+- **Client SDK (OB07).** `@bizcity/web-shell/api-client`: `createClient({ base })` with `login` / `logout`, `call(actionId, input, { idempotencyKey })`, `list` (cursor page `{ items, nextCursor }`) and `listAll`, and a typed `ApiError` (`code`, `status`, `requestId`, `details`; `isApiError(e, code)`). Built on the existing `createHttpCall`; routes come from the server's OpenAPI document for the current caller (`routesFromOpenApi`), reloaded after login / logout. No React import. `packages/platform/test/ob07-client-sdk.test.mjs` runs it over real HTTP against `examples/lean-notes` on PostgreSQL (idempotent replay, key conflict, paging, 401 / 403 / 404 / 400, signed-out token).
+
 <!-- [2026-12-28 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b -->
 - **OpenAPI in a Lean install (LF-01b).** `createServer({ openapi: true })` mounts the OpenAPI 3.1 document of #1048 (`GET /api/v1/openapi.json` raw, `GET /api/v1/meta/openapi` in the envelope, filtered by what the caller may call). Off by default, like `workspace`: an app gains no route it did not ask for. `templates/tarball-app` turns it on, so the Lean preview path serves it once a core newer than 0.9.17 is released (0.9.17 ignores the option). API surface: one new member (`CreateServerOptions.openapi`), no break.
 
