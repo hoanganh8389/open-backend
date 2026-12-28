@@ -368,7 +368,7 @@ export const importsWriteAction = defineAction({
     const cur = await mine(ctx, id);
     const ent = getEntity(cur.entity_key);
     // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — ghi lần nhập = thao tác create của collection (không phải 'ghi' chung)
-    if (!ent?.access.create || !ctx.can(ent.access.create)) throw Errors.forbidden(`Chưa có quyền ghi ${ent?.label.toLowerCase() ?? cur.entity_key}`);
+    if (!ent?.access?.create || !ctx.can(ent.access.create)) throw Errors.forbidden(`Chưa có quyền ghi ${ent?.label.toLowerCase() ?? cur.entity_key}`);
     if (cur.status === 'checked' && cur.write_requested) return toJob(cur); // bấm lặp
     if (cur.status !== 'checked' || cur.error_count > 0) {
       throw Errors.conflict(cur.status === 'checked' ? `Việc nhập ${id} còn ${cur.error_count} lỗi — sửa tệp rồi nhập lại` : `Việc nhập ${id} chưa chạy thử xong (đang ${cur.status})`, { status: cur.status });

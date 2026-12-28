@@ -25,7 +25,7 @@ after(async () => { await db?.destroy(); });
 
 const fields = { title: E.field.text('Tiêu đề') };
 const base = { label: 'Ghi chú thử', class: 'record', storage: { table: 'obr2_ghi_chu' }, lifecycle: 'archive', fields };
-const loi = (input) => { try { E.defineEntity(input); return 'OK'; } catch (e) { return e.message; } };
+const loi = (input) => { try { (input.access ? E.defineCollection : E.defineEntity)(input); return 'OK'; } catch (e) { return e.message; } }; // [2026-12-29 02:26 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — khai theo thao tác: defineCollection
 
 test('khai access sai bị chặn lúc nạp', () => {
   assert.match(loi({ ...base, key: 'obr2.a', access: { list: 'obr2:list' } }), /access cần list và view/);
@@ -36,7 +36,7 @@ test('khai access sai bị chặn lúc nạp', () => {
 });
 
 test('đóng mặc định: chỉ sinh thao tác đã nêu, mỗi action mang quyền của đúng thao tác', () => {
-  const chiThem = E.defineEntity({ ...base, key: 'obr2.chi-them', access: { list: 'obr2:list', view: 'obr2:view', create: 'obr2:create' } });
+  const chiThem = E.defineCollection({ ...base, key: 'obr2.chi-them', access: { list: 'obr2:list', view: 'obr2:view', create: 'obr2:create' } });
   assert.deepEqual(Object.keys(chiThem.actions).sort(), ['activities', 'create', 'export', 'exportStart', 'get', 'import', 'importStart', 'importTemplate', 'list', 'note']);
   assert.equal(chiThem.actions.update, undefined, 'không có update');
   assert.equal(chiThem.actions.archive, undefined, 'không có delete (lưu trữ)');
@@ -45,12 +45,12 @@ test('đóng mặc định: chỉ sinh thao tác đã nêu, mỗi action mang qu
   assert.equal(chiThem.actions.get.permission, 'obr2:view');
   assert.equal(chiThem.actions.create.permission, 'obr2:create');
   assert.equal(chiThem.actions.import.permission, 'obr2:create', 'nhập = thêm hàng loạt');
-  assert.deepEqual(E.entityMeta(chiThem).access, chiThem.access);
+  assert.equal('access' in E.entityMeta(chiThem), false, 'entityMeta giữ chữ ký cũ (api-surface 0 phá vỡ); quyền theo thao tác đọc ở def.access');
 
-  const chiXem = E.defineEntity({ ...base, key: 'obr2.chi-xem', access: { list: 'obr2:list', view: 'obr2:view' } });
+  const chiXem = E.defineCollection({ ...base, key: 'obr2.chi-xem', access: { list: 'obr2:list', view: 'obr2:view' } });
   assert.deepEqual(Object.keys(chiXem.actions).sort(), ['activities', 'export', 'exportStart', 'get', 'list', 'note'], 'không thao tác ghi nào');
 
-  const du = E.defineEntity({ ...base, key: 'obr2.du', access: { list: 'obr2:list', view: 'obr2:view', create: 'obr2:create', update: 'obr2:update', delete: 'obr2:delete' } });
+  const du = E.defineCollection({ ...base, key: 'obr2.du', access: { list: 'obr2:list', view: 'obr2:view', create: 'obr2:create', update: 'obr2:update', delete: 'obr2:delete' } });
   assert.deepEqual([du.actions.update.permission, du.actions.archive.permission], ['obr2:update', 'obr2:delete']);
 });
 
