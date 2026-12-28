@@ -68,6 +68,9 @@ try {
 } catch (e) {
   out = { ok: false, error: { code: e.code ?? e.name, message: String(e.message).slice(0, 400), details: e.details ?? [] } };
 }
-await S.closeDatabase().catch(() => {});
+// [2026-12-29 03:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05 — the answer goes out FIRST, then the pool closes and the process ends by itself: process.exit while a
+//   pool handle is still closing crashed Node on Windows with 0xC0000409 (1 run in 5, after the JSON was lost). The unref'd timer only ends a process that would hang.
 process.stdout.write(JSON.stringify(out));
-process.exit(out.ok ? 0 : 1);
+process.exitCode = out.ok ? 0 : 1;
+await S.closeDatabase().catch(() => {});
+setTimeout(() => process.exit(process.exitCode), 5000).unref();
