@@ -26,7 +26,7 @@
       "acceptance": "not-recorded",
       "requires": [],
       "repo": "hoanganh8389/open-backend",
-      "commit": "99916cc793f862843907f56f94b66a0de8a92858",
+      "commit": "c64bda40619c1e1baf5ede20d7e2f9e472546f65",
       "path": "docs/silk/cer.accounting-intake.silk.md",
       "relations": {
         "requires": [],
@@ -76,7 +76,7 @@
       "acceptance": "not-recorded",
       "requires": [],
       "repo": "hoanganh8389/open-backend",
-      "commit": "99916cc793f862843907f56f94b66a0de8a92858",
+      "commit": "c64bda40619c1e1baf5ede20d7e2f9e472546f65",
       "path": "docs/silk/cer.purchase-approval-idempotency.silk.md",
       "relations": {
         "requires": [],
