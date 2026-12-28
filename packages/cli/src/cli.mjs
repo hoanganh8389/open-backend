@@ -474,7 +474,8 @@ async function doctor(pos, flags, env, cwd) {
   if (pos.length) throw usage(`doctor takes no arguments (got "${pos.join(' ')}")`, 'bizcity doctor [--json]  ·  bizcity doctor --tim <words…>');
   const dir = appDir(flags, cwd);
   let server;
-  const ctx = { env, app: dir, corePkg: corePkgOf(dir), coreDir: findCoreDir(flags, env, dir), loadApp: () => appModules(dir), server: () => (server ??= serverOf(dir)) };
+  // [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — doctor also loads the packed modules of the app (loadArtifacts)
+  const ctx = { env, app: dir, corePkg: corePkgOf(dir), coreDir: findCoreDir(flags, env, dir), loadApp: () => appModules(dir), loadArtifacts: async () => { const A = await artifactsOf(dir); return A ? A.loadModuleArtifacts({ appDir: dir }) : { loaded: [], skipped: [] }; }, server: () => (server ??= serverOf(dir)) };
   const rel = pkgOf(dir).bizcity?.doctor;
   let extra = [];
   if (rel) {

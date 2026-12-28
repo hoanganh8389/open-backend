@@ -3,5 +3,16 @@
 import { fileURLToPath } from 'node:url';
 import hello from './modules/hello/module.mjs';
 
+/** Modules written in this repository (the CLI reads this list; packed modules are added by `allModules`). */
 export const modules = [hello];
 export const migrations = [{ name: 'tarball-app', dir: fileURLToPath(new URL('./migrations', import.meta.url)) }];
+
+// [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — packed modules installed with `bizcity module install <file.tgz>` (module-artifacts.lock.json): the static
+//   list plus every artifact whose folder digest still matches the lock (checked before import; a changed one is skipped with the reason). A core without
+//   `@bizcity/module-sdk/artifacts` (0.9.17 and older) has no packed modules, so the list is the static one.
+export async function allModules({ log = () => {} } = {}) {
+  const A = await import('@bizcity/module-sdk/artifacts').catch(() => null);
+  if (!A) return { modules, skipped: [] };
+  const { loaded, skipped } = await A.loadModuleArtifacts({ appDir: fileURLToPath(new URL('.', import.meta.url)), log });
+  return { modules: [...modules, ...loaded], skipped };
+}

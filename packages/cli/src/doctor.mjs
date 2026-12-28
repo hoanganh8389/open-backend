@@ -94,8 +94,12 @@ export const CHECKS = [
     if (!ctx.corePkg) return { status: 'skip', message: 'needs the core' };
     try {
       const app = await ctx.loadApp();
-      ctx.mods = app.modules; ctx.migrations = app.migrations;
-      return { status: 'pass', message: `${app.modules.length} module(s): ${app.modules.map((m) => `${m.manifest.key}@${m.manifest.version}`).join(', ') || '—'}` };
+      // [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — packed modules (module-artifacts.lock.json) count as app modules; one that no longer matches its lock fails here
+      const packed = ctx.loadArtifacts ? await ctx.loadArtifacts() : { loaded: [], skipped: [] };
+      if (packed.skipped.length) return { status: 'fail', message: `packed module(s) cannot load: ${packed.skipped.map((x) => `${x.key}: ${x.reason}`).join('; ')}`, remedy: 'reinstall the packed module (bizcity module install <file.tgz>) — never edit an installed artifact' };
+      const mods = [...app.modules, ...packed.loaded];
+      ctx.mods = mods; ctx.migrations = app.migrations;
+      return { status: 'pass', message: `${mods.length} module(s): ${mods.map((m) => `${m.manifest.key}@${m.manifest.version}${m.artifact ? ' (packed)' : ''}`).join(', ') || '—'}` };
     } catch (e) {
       if (e?.name === 'EnvError') return { status: 'fail', message: `core configuration: ${e.message}`, remedy: 'set the environment variables named above' };
       return { status: 'fail', message: `cannot load the app modules: ${e?.message ?? e}`, remedy: 'export { modules, migrations } from ./modules.mjs (or package.json "bizcity.modules")' };

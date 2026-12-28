@@ -13,7 +13,10 @@ const read = (...p) => readFileSync(path.join(APP, ...p), 'utf8');
 
 test('every module folder has a manifest named after it and is listed in modules.mjs', () => {
   const list = read('modules.mjs');
-  const dirs = readdirSync(path.join(APP, 'modules'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  // [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — folders of packed modules (module-artifacts.lock.json) are loaded by allModules(), not listed in modules.mjs
+  const lockFile = path.join(APP, 'module-artifacts.lock.json');
+  const packed = new Set(existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')).modules.map((m) => m.dir.replace(/^modules\//, '')) : []);
+  const dirs = readdirSync(path.join(APP, 'modules'), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.') && !packed.has(e.name)).map((e) => e.name);
   assert.ok(dirs.length > 0, 'at least one module');
   for (const d of dirs) {
     const file = path.join(APP, 'modules', d, 'bizcity.module.json');
