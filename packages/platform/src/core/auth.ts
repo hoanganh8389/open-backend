@@ -32,8 +32,10 @@ import { AppError, Errors } from './errors.js';
 import { hashApiKey } from './security/password.js';
 import { getAppManifest } from './apps.js';
 import { verifySession } from './security/tokens.js';
-import { currentRequest } from './request-context.js';
+import { currentRequest, withRequestContext } from './request-context.js';
 import { checkSession } from './security/session-state.js';
+// [2026-12-28 05:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — tra khoá API theo băm trước khi biết đơn vị ⇒ phạm vi hệ thống tường minh
+import { withSystemScope } from './security/system-scope.js';
 import { extraAuthz, type ExtraAuthz } from './security/role-assignments.js';
 import { matchPattern } from './authz/engine.js';
 
@@ -391,7 +393,8 @@ declare module 'fastify' {
  * @bizcity-role DAT GRD
  */
 export function touchApiKeyLastUsed(id: string): Promise<void> {
-  return db.updateTable('api_keys').set({ last_used_at: new Date() }).where('id', '=', id).execute().then(() => undefined, () => undefined);
+  // [2026-12-28 05:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — ghi nền ngoài ngữ cảnh đơn vị ⇒ phạm vi hệ thống (theo khoá chính của khoá vừa tra)
+  return withSystemScope(db, 'auth.api-key', (tx) => tx.updateTable('api_keys').set({ last_used_at: new Date() }).where('id', '=', id).execute()).then(() => undefined, () => undefined);
 }
 
 async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
@@ -400,13 +403,14 @@ async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
     // [2026-11-23 09:10 AM Johnny Chu - Chu Hoàng Anh] OKT-SET-1 — ADR-0037: khoá cài đặt open-pos (okti_) — (khoá, X-OKT-Blog đã nối) → đúng một tenant; không có blog → chỉ route của bản cài
     const custom = apiKeyResolvers.find((r) => apiKey.startsWith(r.prefix)); // [2026-11-28 11:54 PM Johnny Chu - Chu Hoàng Anh] S004-W2-2 — móc của app (trước: resolveInstallation cứng)
     if (custom) return custom.resolve(req, apiKey);
-    const row = await db
+    // [2026-12-28 05:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chưa biết đơn vị: tra theo băm khoá ⇒ phạm vi hệ thống, chỉ cho câu tra này
+    const row = await withSystemScope(db, 'auth.api-key', (tx) => tx
       .selectFrom('api_keys as k')
       .leftJoin('app_installations as i', (j) => j.onRef('i.tenant_id', '=', 'k.tenant_id').onRef('i.app_key', '=', 'k.app_key'))
       .select(['k.id', 'k.tenant_id', 'k.name', 'k.scopes', 'k.app_key', 'k.expires_at', 'i.status as app_status', 'i.permissions as app_permissions'])
       .where('k.key_hash', '=', hashApiKey(apiKey))
       .where('k.revoked_at', 'is', null)
-      .executeTakeFirst();
+      .executeTakeFirst());
     if (!row) return null;
     // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — khoá quá hạn ⇒ 401 với lý do ổn định (khác khoá sai / đã thu hồi: null ⇒ 401 chung, không lộ khoá có hay không)
     if (row.expires_at !== null && new Date(row.expires_at).getTime() <= Date.now()) {
@@ -437,7 +441,9 @@ async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
     // Vé cấp trước khi có cơ chế không ghi sv → 0 = mặc định users.session_version (0029): dùng được tới lần thu hồi đầu.
     // [2026-11-09 02:30 PM kiennt] PHASE-028 — S028-16: kiểm phiên không đệm + authz_version làm khoá đệm quyền (thu hồi có hiệu lực từ yêu cầu kế tiếp)
     // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B5 (R-USER-19): vé có ssn ⇒ phiên phải còn (cùng truy vấn, không đệm); vé không ssn đi đường cũ tới hết hạn
-    const session = await checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn);
+    // [2026-12-28 05:32 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — kiểm phiên / vai bổ sung chạy TRƯỚC khi yêu cầu gắn đơn vị: chạy trong đơn vị của vé (đã ký) — ngữ cảnh con, không lộ ra ngoài nếu vé hỏng
+    const inTenant = <T>(fn: () => Promise<T>): Promise<T> => withRequestContext({ ...(currentRequest() ?? { requestId: 'auth', correlationId: 'auth' }), tenantId: claims.tid }, fn);
+    const session = await inTenant(() => checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn));
     if (!session.valid) return null;
     const sess = claims.ssn ? { sessionId: claims.ssn, ...(session.mustChangePassword ? { mustChangePassword: true } : {}) } : {};
     const role = claims.role as Role;
@@ -447,7 +453,7 @@ async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
       return { tenantId: claims.tid, actor: `user:${claims.sub}`, actorName: claims.name, kind: 'user', role, permissions: withImplied(new Set(claims.perms.filter(isKnownPermission))), ...sess };
     }
     // [2026-11-05 06:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-028 — W1: quyền hiệu lực = vai trò chính ∪ vai trò bổ sung còn hiệu lực (đệm 15 giây, xoá khi gán / thu hồi)
-    const extra = await extraAuthz(claims.sub, db, session.authzVersion);
+    const extra = await inTenant(() => extraAuthz(claims.sub, db, session.authzVersion));
     const roles = [...new Set<Role>([role, ...extra.roles])];
     return {
       tenantId: claims.tid,

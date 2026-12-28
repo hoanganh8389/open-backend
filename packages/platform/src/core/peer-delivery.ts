@@ -23,6 +23,8 @@ import { db, type Db } from '../db/client.js';
 import { dbAfterMs, defineSubscriber, registerEventLoop, registerSubscribers, eachSite, type EventEnvelope, type SubscriberDef } from './events.js';
 import { metrics } from './metrics.js';
 import { logError } from './logger.js';
+// [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — nhận / chốt việc giao ra ngoài của MỌI đơn vị, không ngữ cảnh đơn vị ⇒ phạm vi hệ thống tường minh
+import { withSystemScope } from './security/system-scope.js';
 import { instanceOrUndefined, selfInstance } from './instance.js';
 import { siteMode } from '../db/site.js';
 import { currentRequest } from './request-context.js';
@@ -363,7 +365,8 @@ async function claim(r: Registered, limit: number): Promise<ClaimedDelivery[]> {
   const notPaused = peer === null ? sql`TRUE` : sql`NOT COALESCE((SELECT sv.value ? ${peer} FROM setting_values sv
        WHERE sv.tenant_id = o.tenant_id AND sv.key = ${PEERS_PAUSED_KEY} AND sv.scope_type = 'tenant' AND sv.scope_id = ''
          AND sv.valid_from <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date ORDER BY sv.valid_from DESC, sv.version DESC LIMIT 1), FALSE)`;
-  const res = await sql<ClaimedDelivery>`
+  // [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — nhận việc của mọi đơn vị ⇒ phạm vi hệ thống
+  const res = await withSystemScope(db, 'events.peer', (tx) => sql<ClaimedDelivery>`
     WITH cand AS (
       SELECT d.consumer, d.event_id
         FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id
@@ -386,7 +389,7 @@ async function claim(r: Registered, limit: number): Promise<ClaimedDelivery[]> {
            o.tenant_id::text, t.code AS tenant_code, o.type, o.version, o.subject, o.source_module, o.actor_kind, o.actor_id,
            o.correlation_id, o.causation_id::text, o.data, o.occurred_at, o.trace_parent
       FROM upd JOIN event_outbox o ON o.id = upd.event_id JOIN tenants t ON t.id = o.tenant_id
-     ORDER BY o.seq`.execute(db);
+     ORDER BY o.seq`.execute(tx));
   return res.rows;
 }
 
@@ -405,8 +408,9 @@ async function settle(consumer: string, c: ClaimedDelivery, o: Outcome): Promise
     : o.status === 'skipped'
       ? sql`${base}, status = 'skipped', done_at = now(), last_error = NULL, error_class = NULL`
       : sql`${base}, status = ${o.status}, last_error = ${o.error.slice(0, 500)}, error_class = ${o.errorClass}, next_at = ${dbAfterMs(o.delayMs ?? 0)}`;
-  const r = await sql`UPDATE event_deliveries SET ${set}
-     WHERE consumer = ${consumer} AND event_id = ${c.event_id}::uuid AND lease_token = ${c.lease_token}::uuid AND status = 'pending'`.execute(db);
+  // [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chốt theo lease_token, ngoài ngữ cảnh đơn vị ⇒ phạm vi hệ thống
+  const r = await withSystemScope(db, 'events.peer', (tx) => sql`UPDATE event_deliveries SET ${set}
+     WHERE consumer = ${consumer} AND event_id = ${c.event_id}::uuid AND lease_token = ${c.lease_token}::uuid AND status = 'pending'`.execute(tx));
   return Number(r.numAffectedRows ?? 0) === 1;
 }
 
@@ -465,8 +469,9 @@ async function runOne(r: Registered, c: ClaimedDelivery, out: PeerDispatchResult
   // [2026-12-07 06:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-21 — staging trung hoà: KHÔNG gửi; trả việc về như chưa nhận (không tính lần thử, không tính lần nhận ⇒
   //   không tiến tới dead / crash), hẹn lại sau NEUTRAL_HOLD_MS. Dòng giữ nguyên để khi bản này trở thành bản thật (không còn staging) thì giao tiếp.
   if (!egressPermit('peer', egressTarget(p.url))) {
-    const r2 = await sql`UPDATE event_deliveries SET started_attempts = started_attempts - 1, locked_until = NULL, lease_token = NULL, next_at = ${dbAfterMs(NEUTRAL_HOLD_MS)}
-       WHERE consumer = ${ch.id} AND event_id = ${c.event_id}::uuid AND lease_token = ${c.lease_token}::uuid AND status = 'pending'`.execute(db);
+    // [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — trả việc về theo lease_token, ngoài ngữ cảnh đơn vị ⇒ phạm vi hệ thống
+    const r2 = await withSystemScope(db, 'events.peer', (tx) => sql`UPDATE event_deliveries SET started_attempts = started_attempts - 1, locked_until = NULL, lease_token = NULL, next_at = ${dbAfterMs(NEUTRAL_HOLD_MS)}
+       WHERE consumer = ${ch.id} AND event_id = ${c.event_id}::uuid AND lease_token = ${c.lease_token}::uuid AND status = 'pending'`.execute(tx));
     if (Number(r2.numAffectedRows ?? 0) === 1) out.neutralized = (out.neutralized ?? 0) + 1; else out.lost += 1;
     return { net: 'none' };
   }

@@ -25,6 +25,8 @@ import { dbAfterMs, emitEvent, registerEventLoop, eachSite } from './events.js';
 import { selfInstance } from './instance.js';
 import { dataAuthority } from './master-data.js';
 import { logError } from './logger.js';
+// [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — lấy gói đến hạn của MỌI đơn vị ⇒ phạm vi hệ thống tường minh; xử lý từng gói vẫn trong đơn vị của gói
+import { withSystemScope } from './security/system-scope.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 import { RECEIPT_EVENT_TYPE, SYNC_CONTRACT, type BusinessReceipt, type SyncEvent } from './sync-wire.js';
 
@@ -191,14 +193,15 @@ async function processOne(id: string, tenantId: string, out: InboxResult): Promi
  */
 export async function processInboxOnce(opts: { limit?: number; tenantId?: string } = {}): Promise<InboxResult> {
   const out: InboxResult = { processed: 0, buffered: 0, quarantined: 0, failed: 0, retry: 0 };
-  const due = await sql<{ id: string; tenant_id: string }>`
+  // [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — gói của mọi đơn vị ⇒ phạm vi hệ thống
+  const due = await withSystemScope(db, 'sync.inbox', (tx) => sql<{ id: string; tenant_id: string }>`
     SELECT i.id::text, i.tenant_id::text FROM event_inbox i
      WHERE i.state IN ('received', 'buffered') AND i.conflict_of IS NULL AND (i.next_check_at IS NULL OR i.next_check_at <= now())
        AND (${opts.tenantId ?? null}::bigint IS NULL OR i.tenant_id = ${opts.tenantId ?? null}::bigint)
        AND NOT EXISTS (SELECT 1 FROM event_inbox j WHERE j.tenant_id = i.tenant_id AND j.source_instance = i.source_instance AND j.subject = i.subject
                         AND j.conflict_of IS NULL AND j.state IN ('received', 'buffered') AND j.id < i.id)
      ORDER BY i.id
-     LIMIT ${opts.limit ?? 100}`.execute(db);
+     LIMIT ${opts.limit ?? 100}`.execute(tx));
   for (const d of due.rows) await processOne(d.id, d.tenant_id, out);
   return out;
 }
