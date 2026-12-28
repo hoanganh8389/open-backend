@@ -182,7 +182,7 @@
           "stage": "M2",
           "what": "typed CRUD API generated for a declared collection (no hand-written action per table)",
           "status": "present",
-          "ref": "defineEntity class record generates CRUD routes (packages/platform/src/core/entity.ts); sample examples/lean-notes (#1053)"
+          "ref": "defineEntity class record generates CRUD routes (packages/platform/src/entity/entity.ts); sample examples/lean-notes (#1053)"
         }
       ],
       "checks": [
