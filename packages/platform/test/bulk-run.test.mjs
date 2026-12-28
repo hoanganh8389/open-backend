@@ -11,7 +11,7 @@ const url = await csdlMoi('oc_t_bulk_run');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
   try {
-    await c0.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8'));
+    await c0.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8')));
     await c0.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO oc_app');
   } finally { await c0.end(); }
 }
