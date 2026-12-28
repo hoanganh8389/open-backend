@@ -4,6 +4,7 @@
 
 <!-- [2026-12-29 04:12 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW -->
 - **Collection lists respect the view window (OB03-R2, view_window_days).** A collection may now declare `access.docDate`, a declared `date` field holding the row's document date. `get` reads it from the stored row. The list, export and search keep only rows within the caller's `view_window_days`. `listLimits` in `core/authz` finds the window, separately for the caller's own rows and for others', by asking `explain`; it copies no rules. A test checks that list == get for every person and row. Without `docDate`, a rule with a view window refuses every row, in `get` and in the list alike.
+
 <!-- [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n chặn trong cổng -->
 - **`kiem-i18n` now blocks the pre-merge gate.** Main is clean after #1146, so `pnpm run kiem:truoc-merge` fails on a new i18n finding. The checker comes from bizcity-platform: set `BIZCITY_PLATFORM_DIR` to a checkout of its main (default `../bizcity-platform`). If the checker is missing the line is SKIP, never a pass; `--strict` turns it into a failure.
 
