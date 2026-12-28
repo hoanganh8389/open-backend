@@ -4,11 +4,11 @@ id: platform.i18n-locale-invariants
 title: Two languages, one set of business facts
 intent: Switch an app between Vietnamese and English without changing any stored data, money, permission or audit record.
 keywords: [i18n, ngôn ngữ, đổi ngôn ngữ, dịch, tiếng Anh, locale, language, translation, vietnamese, english, đa ngôn ngữ, defineMessages, useT, parseNum, number format]
-version: 0.1.0
+version: 0.2.0
 language: en
 repo: hoanganh8389/open-silk
-commit: 663f935f249814028510d857c5067fe0128f02b1
-updated: 2026-12-14
+commit: 0b72d02b2444c400feacfc92034d9aa3d988fb7c
+updated: 2026-12-28
 origin: retrospective
 spec: mixed
 implementation: partial
@@ -35,24 +35,24 @@ One app, two languages on screen, one set of records. The engine lives in the co
 | R03 | No provider, or a failed catalog call, means Vietnamese | invariant | `packages/web-shell/src/i18n.tsx#I18nProvider` · `packages/web-shell/test/i18n-shell.test.mjs` |
 | R04 | Language is resolved in this order: requested, person, workspace, browser, Vietnamese | policy | `packages/platform/src/core/i18n.ts#resolveLocale` |
 | R05 | Server decimal formatting works on text, not floating point, so large amounts keep every digit | invariant | `packages/platform/src/core/i18n.ts#formatDecimal` |
-| R06 | Number inputs read Vietnamese format only. They must show Vietnamese format in every language | exception | `packages/web-shell/src/format.ts#parseNum` · `packages/web-shell/src/form-kit.tsx#NumInput` |
+| R06 | Number inputs show and read the number format of the screen language: Vietnamese `1.234,5`, English `1,234.5`. With no provider and no `format`, Vietnamese. What is read back is the number that was shown, in both languages | policy | `packages/web-shell/src/format.ts#parseNum` · `packages/web-shell/src/format.ts#intlLocale` · `packages/web-shell/src/i18n.tsx#useFormat` · `packages/web-shell/src/form-kit.tsx#NumInput` · `packages/web-shell/test/i18n-invariants.test.mjs` |
 | R07 | Changing language changes only the setting `bizcity.ui.locale` | policy | `packages/platform/src/core/i18n.ts#LOCALE_KEY` |
 
 ## Warnings
 
-- `1,234` typed or pasted into a number input becomes 1.234. Showing English number format before this is fixed would save wrong amounts.
+<!-- [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — R06 theo parseNum hiện tại (VFER-013, VFER-017; Q-I18N-3 số theo ngôn ngữ, Q-I18N-2 ngày dd/MM/yyyy) -->
+- A number read without the screen format (`parseNum(text)` with no `format`, `Number()`, `toLocaleString`) reads Vietnamese: on an English screen `1,234` becomes 1.234. Pass the format of the screen (`useFormat()`) to every read and every display.
 - A condition on displayed text (`state === 'Đang áp dụng'`) breaks the moment that text is translated. Replace it with a code first, and keep reading values already stored.
 - Help keys derived from a dialog title change with the language.
 
 ## Tests
 
-At the pinned commit: `packages/platform/test/i18n.test.mjs`, `packages/web-shell/test/i18n-shell.test.mjs`.
+At the pinned commit: `packages/platform/test/i18n.test.mjs`, `packages/web-shell/test/i18n-shell.test.mjs`, `packages/web-shell/test/i18n-invariants.test.mjs` (the same data in both languages: codes, document numbers, amounts and names stay the same; number inputs read back what they show, R06).
 
-Tests that compare records written under both languages are written in the same change as this thread, so they are not in the pinned commit. Pin them, and only then consider a higher status, after that change is committed.
+The status fields are not raised by this revision.
 
 ## Unresolved
 
-- Whether English screens should show dates as `14/12/2026` and money as `1,234,567` is waiting for the project owner.
 - Ledger postings are owned by open-ketoan; nobody has compared them under two languages yet.
 
 ## Reuse
@@ -61,4 +61,4 @@ Declare a message catalog and call `t()`. Do not copy the engine, the resolver o
 
 ## Sources
 
-`CHANGELOG.md` (KHUNG-I18N-1, KHUNG-I18N-2, KHUNG-I18N-3) · `packages/platform/src/core/i18n.ts` · `packages/web-shell/src/i18n.tsx`
+`CHANGELOG.md` (KHUNG-I18N-1, KHUNG-I18N-2, KHUNG-I18N-3, VFER-013, VFER-017) · `packages/platform/src/core/i18n.ts` · `packages/web-shell/src/i18n.tsx`

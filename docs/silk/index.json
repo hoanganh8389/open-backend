@@ -23,14 +23,14 @@
         "parseNum",
         "number format"
       ],
-      "version": "0.1.0",
+      "version": "0.2.0",
       "spec": "mixed",
       "implementation": "partial",
       "verification": "reported",
       "acceptance": "not-recorded",
       "requires": [],
       "repo": "hoanganh8389/open-silk",
-      "commit": "663f935f249814028510d857c5067fe0128f02b1",
+      "commit": "0b72d02b2444c400feacfc92034d9aa3d988fb7c",
       "path": "docs/silk/platform.i18n-locale-invariants.silk.md",
       "relations": {
         "requires": [],

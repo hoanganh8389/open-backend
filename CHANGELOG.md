@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 11:48 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — Silk i18n R06 -->
+- **Silk `platform.i18n-locale-invariants` 0.1.0 → 0.2.0 (rule R06 matches the code).** R06 said number inputs read Vietnamese format only; since VFER-013 / VFER-017 (`parseNum` with a format, `useFormat`, `intlLocale`) they show and read the number format of the screen language, Vietnamese when there is no provider. The rule, the warning, the tests list (adds `i18n-invariants.test.mjs`) and the pinned commit are updated, the decided question on number / date format is dropped from Unresolved, and `docs/silk/index.json` is regenerated with the pinned Platform tool. Status fields are unchanged. A reuse receipt that pins 0.1.0 stays valid at the open-backend version it pins (e.g. open-kiot at v0.9.17) and must move to 0.2.0 with its next core upgrade.
+
 <!-- [2026-12-28 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB16-R2 -->
 - **Fail-closed check for reused canonical Silks (OB16-R2 slice A).** New `tools/silk-ref.mjs`: `ref <id> --at <version>` prints the full reference `<repo>:<id>@<version>#sha256:<digest>` of a Silk in `docs/silk/index.json`; `check <ref>…` and `receipt <docs/receipts/…json>` verify that the id and repo are in the catalog at that open-backend version, the version matches, and the digest is the sha256 of the `.silk.md` file at that version. An unknown id, a wrong version or digest, a malformed reference or a ref missing from the clone is refused with its own code, and a receipt with no valid Silk reference fails. This is the checker that another app uses to record that it reused a Silk (owner decision Q009-28, option 1: reuse inside open-backend does not count). The receipt format and catalog ids are unchanged. Read-only, no migration.
 
