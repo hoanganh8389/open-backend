@@ -106,6 +106,10 @@ export type {
   IngestDocument, SaleDocument, SaleReturnDocument, PurchaseDocument, PurchaseReturnDocument, TransferDocument, StockAdjustmentDocument, CashTransferDocument, CustomerPaymentDocument, SupplierPaymentDocument, ManualJournalDocument, TradeDocument, StockDocument, CashDocument,
 } from '@bizcity/contracts';
 
+// [2026-12-28 07:29 PM Johnny Chu - Chu Hoàng Anh] CER-L1 — mặt hợp đồng Mua hàng di động: cổng accounting.intake / masterdata.read (khoá cổng dùng với ctx.port / providePort) + sự kiện mua-hang.purchase.approved@1
+export { ACCOUNTING_INTAKE_PORT, MASTERDATA_READ_PORT, PURCHASE_APPROVED_EVENT, PURCHASE_DOC_KEY_RE, purchaseApprovedV1Schema, purchaseApprovedDedupeKey } from '@bizcity/contracts';
+export type { AccountingIntakePort, AccountingIntakeReceipt, MasterdataReadPort, MasterdataRecord, PurchaseApprovedV1, ContractPortKey } from '@bizcity/contracts';
+
 // ── Tiện ích thuần ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export { z } from 'zod';
 // [2026-11-02 09:33 PM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W1: sql — câu SQL có tham số cho bảng của chính module (mod_<key>.*) trong ctx.data.module(tx => …); kiểu Database của Core không biết bảng module.
