@@ -1,0 +1,3540 @@
+{
+ "counts": {
+  "manifest": {
+   "actions": 173,
+   "tables": 28,
+   "permissions": 39,
+   "settings": 46,
+   "capabilities": 13,
+   "reads": 5,
+   "libraries": [
+    "vn.tham-so-phap-ly"
+   ]
+  },
+  "code": {
+   "actionFiles": 173,
+   "notInManifest": []
+  }
+ },
+ "split": {
+  "HR-S": 139,
+  "HR-A": 34
+ },
+ "hrP0": [
+  "nhan-su.bang-cong.chot",
+  "nhan-su.bang-cong.get",
+  "nhan-su.bang-cong.huy",
+  "nhan-su.bang-cong.lap",
+  "nhan-su.bang-cong.list",
+  "nhan-su.bang-cong.mo-lai",
+  "nhan-su.bang-cong.ngay",
+  "nhan-su.bang-cong.sua",
+  "nhan-su.ca.list",
+  "nhan-su.ca.save",
+  "nhan-su.danh-muc.get",
+  "nhan-su.don-tu.duyet",
+  "nhan-su.don-tu.huy",
+  "nhan-su.don-tu.lap",
+  "nhan-su.don-tu.list",
+  "nhan-su.don-tu.tu-choi",
+  "nhan-su.hop-dong.duyet",
+  "nhan-su.hop-dong.huy",
+  "nhan-su.hop-dong.list",
+  "nhan-su.hop-dong.save",
+  "nhan-su.nhan-vien.get",
+  "nhan-su.nhan-vien.list",
+  "nhan-su.nhan-vien.ngung",
+  "nhan-su.nhan-vien.save",
+  "nhan-su.nhap.hop-dong",
+  "nhan-su.nhap.ngay-cong",
+  "nhan-su.nhap.nhan-vien"
+ ],
+ "openKiotCandidates": [
+  "nhan-su.bang-cong.chot",
+  "nhan-su.bang-cong.get",
+  "nhan-su.bang-cong.huy",
+  "nhan-su.bang-cong.mo-lai",
+  "nhan-su.bang-cong.sua",
+  "nhan-su.bang-luong.duyet",
+  "nhan-su.bang-luong.get",
+  "nhan-su.bang-luong.gui-duyet",
+  "nhan-su.bang-luong.huy",
+  "nhan-su.bang-luong.tra-lai",
+  "nhan-su.bao-cao.bang-ke-20",
+  "nhan-su.bao-cao.bien-dong-luong",
+  "nhan-su.bao-cao.nguoi-phu-thuoc",
+  "nhan-su.bao-cao.quy-luong",
+  "nhan-su.bao-cao.trich-bh",
+  "nhan-su.ca.list",
+  "nhan-su.ca.save",
+  "nhan-su.cai-dat.get",
+  "nhan-su.chi-ctv.duyet",
+  "nhan-su.chi-ctv.get",
+  "nhan-su.chi-ctv.gui-duyet",
+  "nhan-su.chi-ctv.huy",
+  "nhan-su.chi-ctv.tra-lai",
+  "nhan-su.chi-luong.list",
+  "nhan-su.chuc-vu.dong-bo",
+  "nhan-su.chuc-vu.list",
+  "nhan-su.chuc-vu.save",
+  "nhan-su.chung-tu-kt.huy",
+  "nhan-su.chung-tu-kt.lap",
+  "nhan-su.chung-tu-kt.list",
+  "nhan-su.don-tu.duyet",
+  "nhan-su.don-tu.huy",
+  "nhan-su.don-tu.tu-choi",
+  "nhan-su.dot-tra-luong.list",
+  "nhan-su.dot-tra-luong.save",
+  "nhan-su.hop-dong.huy",
+  "nhan-su.lenh-chi.duyet",
+  "nhan-su.lenh-chi.gui-duyet",
+  "nhan-su.lenh-chi.huy",
+  "nhan-su.lenh-chi.list",
+  "nhan-su.lenh-chi.tra-lai",
+  "nhan-su.lenh-chi.xem",
+  "nhan-su.nang-suat.bo-duyet",
+  "nhan-su.nang-suat.duyet",
+  "nhan-su.nang-suat.get",
+  "nhan-su.nang-suat.huy",
+  "nhan-su.nghi-viec.ban-giao",
+  "nhan-su.nghi-viec.dong",
+  "nhan-su.nghi-viec.duyet",
+  "nhan-su.nghi-viec.get",
+  "nhan-su.nghi-viec.huy",
+  "nhan-su.nghi-viec.lap",
+  "nhan-su.nghi-viec.list",
+  "nhan-su.nghi-viec.quyet-toan-duyet",
+  "nhan-su.nghi-viec.quyet-toan-gui-duyet",
+  "nhan-su.nghi-viec.quyet-toan-huy",
+  "nhan-su.nghi-viec.quyet-toan-tra-lai",
+  "nhan-su.nghi-viec.sua",
+  "nhan-su.nhan-vien.khoa-tai-khoan",
+  "nhan-su.nhan-vien.ngung",
+  "nhan-su.nhan-vien.tai-khoan",
+  "nhan-su.nhap.c12",
+  "nhan-su.nhap.tra-thay",
+  "nhan-su.nop-bh.xem",
+  "nhan-su.phep-nam.chot",
+  "nhan-su.phep-nam.get",
+  "nhan-su.phep-nam.list",
+  "nhan-su.phep-nam.mo-lai",
+  "nhan-su.phieu-phep.duyet",
+  "nhan-su.phieu-phep.huy",
+  "nhan-su.phieu-phep.lap",
+  "nhan-su.phieu-phep.list",
+  "nhan-su.quyet-toan.get",
+  "nhan-su.quyet-toan.huy",
+  "nhan-su.quyet-toan.list",
+  "nhan-su.so-tai-khoan.duyet",
+  "nhan-su.so-tai-khoan.huy",
+  "nhan-su.so-tai-khoan.list",
+  "nhan-su.so-tai-khoan.tu-choi",
+  "nhan-su.thue-nam.list",
+  "nhan-su.thue-nam.save",
+  "nhan-su.thue-tncn.bang-ke",
+  "nhan-su.thuong.duyet",
+  "nhan-su.thuong.get",
+  "nhan-su.thuong.gui-duyet",
+  "nhan-su.thuong.huy",
+  "nhan-su.thuong.tra-lai",
+  "nhan-su.to-khai-qtt.nop",
+  "nhan-su.to-khai-qtt.phu-luc",
+  "nhan-su.to-khai-qtt.xem",
+  "nhan-su.to-khai-tncn.huy",
+  "nhan-su.tra-thay.huy",
+  "nhan-su.tra-thay.list",
+  "nhan-su.tra-thay.luu",
+  "nhan-su.trich-truoc.goi-y",
+  "nhan-su.vung-luong.list"
+ ],
+ "actions": [
+  {
+   "id": "nhan-su.bang-cong.chot",
+   "file": "api/actions/bang-cong-chot.ts",
+   "effect": "write",
+   "permission": "P.ccDuyet",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/cham-cong.ts#chotCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-cong.get",
+   "file": "api/actions/bang-cong-get.ts",
+   "effect": "read",
+   "permission": "P.ccXem",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/cham-cong.ts#chiTietBangCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-cong.huy",
+   "file": "api/actions/bang-cong-huy.ts",
+   "effect": "write",
+   "permission": "P.ccDuyet",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/cham-cong.ts#huyBangCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-cong.lap",
+   "file": "api/actions/bang-cong-lap.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#lapBangCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.bang-cong.list",
+   "file": "api/actions/bang-cong-list.ts",
+   "effect": "read",
+   "permission": "P.ccXem",
+   "calls": [
+    "api/cham-cong.ts#dsBangCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.bang-cong.mo-lai",
+   "file": "api/actions/bang-cong-mo-lai.ts",
+   "effect": "write",
+   "permission": "P.ccDuyet",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/cham-cong.ts#moLaiCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-cong.ngay",
+   "file": "api/actions/bang-cong-ngay.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/cham-cong.ts#ngayCong",
+    "api/domain/cham-cong.ts#DAY_CODES",
+    "api/domain/cham-cong.ts#HALF_CODES",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.bang-cong.sua",
+   "file": "api/actions/bang-cong-sua.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/cham-cong.ts#suaBangCong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-cong",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-luong.bo-ghi-so",
+   "file": "api/actions/bang-luong-bo-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.blBoDuyet",
+   "calls": [
+    "api/duyet-luong.ts#boGhiSo",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:293 boGhiSo"
+   },
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.bang-luong.duyet",
+   "file": "api/actions/bang-luong-duyet.ts",
+   "effect": "write",
+   "permission": "P.blDuyet",
+   "calls": [
+    "api/duyet-luong.ts#duyetBangLuong",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-luong.get",
+   "file": "api/actions/bang-luong-get.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bang-luong.ts#branchOfRun",
+    "api/bang-luong.ts#chiTietBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-luong.ghi-so",
+   "file": "api/actions/bang-luong-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.blDuyet",
+   "calls": [
+    "api/duyet-luong.ts#ghiSo",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "PARTNERS",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/actions/bang-luong-ghi-so.ts",
+    "LEDGER_QUERY": "api/duyet-luong.ts:175 ghiSo",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "PARTNERS": "api/store-chia.ts:23 activePartners"
+   },
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.bang-luong.gui-duyet",
+   "file": "api/actions/bang-luong-gui-duyet.ts",
+   "effect": "write",
+   "permission": "P.blLap",
+   "calls": [
+    "api/duyet-luong.ts#guiDuyet",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:64 approvalLevels"
+   },
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-luong.huy",
+   "file": "api/actions/bang-luong-huy.ts",
+   "effect": "write",
+   "permission": "P.blHuy",
+   "calls": [
+    "api/bang-luong.ts#branchOfRun",
+    "api/bang-luong.ts#huyBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bang-luong.lap",
+   "file": "api/actions/bang-luong-lap.ts",
+   "effect": "write",
+   "permission": "P.blLap",
+   "calls": [
+    "api/bang-luong.ts#lapBangLuong",
+    "api/service.ts#P",
+    "api/bang-luong-schema.ts#policySchema"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches",
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.bang-luong.list",
+   "file": "api/actions/bang-luong-list.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bang-luong.ts#dsBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.bang-luong.tinh",
+   "file": "api/actions/bang-luong-tinh.ts",
+   "effect": "write",
+   "permission": "P.blLap",
+   "calls": [
+    "api/bang-luong.ts#branchOfRun",
+    "api/bang-luong.ts#tinhBangLuong",
+    "api/service.ts#P",
+    "api/bang-luong-schema.ts#lineSchema",
+    "api/bang-luong-schema.ts#policySchema"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode",
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.bang-luong.tra-lai",
+   "file": "api/actions/bang-luong-tra-lai.ts",
+   "effect": "write",
+   "permission": "P.blDuyet",
+   "calls": [
+    "api/duyet-luong.ts#traLai",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bang-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bao-cao.bang-ke-20",
+   "file": "api/actions/bao-cao-bang-ke-20.ts",
+   "effect": "read",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/bao-cao.ts#bangKe20",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bao-cao",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bao-cao.bien-dong-luong",
+   "file": "api/actions/bao-cao-bien-dong-luong.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bao-cao.ts#bienDongLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bao-cao",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bao-cao.chi-phi-nhan-su",
+   "file": "api/actions/bao-cao-chi-phi-nhan-su.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bao-cao.ts#chiPhiNhanSu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_QUERY": "api/bao-cao.ts:66 chiPhiNhanSu",
+    "SETTINGS": "api/cai-dat.ts:60 settingText"
+   },
+   "group": "bao-cao",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.bao-cao.nguoi-phu-thuoc",
+   "file": "api/actions/bao-cao-nguoi-phu-thuoc.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/bao-cao.ts#dsNguoiPhuThuoc",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bao-cao",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bao-cao.quy-luong",
+   "file": "api/actions/bao-cao-quy-luong.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bao-cao.ts#quyLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bao-cao",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.bao-cao.trich-bh",
+   "file": "api/actions/bao-cao-trich-bh.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bao-cao.ts#bangTrichBh",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "bao-cao",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.c12.chap-nhan",
+   "file": "api/actions/c12-chap-nhan.ts",
+   "effect": "write",
+   "permission": "P.chiHuy",
+   "calls": [
+    "api/c12.ts#chapNhanC12",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post",
+    "LEDGER_QUERY": "api/c12.ts:60 xemC12"
+   },
+   "group": "c12",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.c12.luu",
+   "file": "api/actions/c12-luu.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/c12.ts#luuC12",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_QUERY": "api/c12.ts:60 xemC12",
+    "BRANCHES": "api/store.ts:68 branches",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "c12",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.c12.xem",
+   "file": "api/actions/c12-xem.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/c12.ts#xemC12",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_QUERY": "api/c12.ts:60 xemC12",
+    "BRANCHES": "api/store.ts:68 branches",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "c12",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.ca.list",
+   "file": "api/actions/ca-list.ts",
+   "effect": "read",
+   "permission": "P.ccXem",
+   "calls": [
+    "api/cham-cong.ts#dsCa",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "ca",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.ca.save",
+   "file": "api/actions/ca-save.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#luuCa",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "ca",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.cai-dat.get",
+   "file": "api/actions/cai-dat-get.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/cai-dat.ts#allSettings",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:114 allSettings"
+   },
+   "group": "cai-dat",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.bo-ghi-so",
+   "file": "api/actions/chi-ctv-bo-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.blBoDuyet",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#chiTietChiCtv",
+    "api/duyet-luong.ts#boGhiSo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:293 boGhiSo"
+   },
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.duyet",
+   "file": "api/actions/chi-ctv-duyet.ts",
+   "effect": "write",
+   "permission": "P.blDuyet",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#chiTietChiCtv",
+    "api/duyet-luong.ts#duyetBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.get",
+   "file": "api/actions/chi-ctv-get.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#chiTietChiCtv",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.ghi-so",
+   "file": "api/actions/chi-ctv-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.blDuyet",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#chiTietChiCtv",
+    "api/duyet-luong.ts#ghiSo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "PARTNERS",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:175 ghiSo",
+    "LEDGER_QUERY": "api/duyet-luong.ts:175 ghiSo",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "PARTNERS": "api/store-chia.ts:23 activePartners"
+   },
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.gui-duyet",
+   "file": "api/actions/chi-ctv-gui-duyet.ts",
+   "effect": "write",
+   "permission": "P.blLap",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#chiTietChiCtv",
+    "api/duyet-luong.ts#guiDuyet",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:64 approvalLevels"
+   },
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.huy",
+   "file": "api/actions/chi-ctv-huy.ts",
+   "effect": "write",
+   "permission": "P.blHuy",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/bang-luong.ts#huyBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.lap",
+   "file": "api/actions/chi-ctv-lap.ts",
+   "effect": "write",
+   "permission": "P.blLap",
+   "calls": [
+    "api/chi-ctv.ts#lapChiCtv",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode",
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.list",
+   "file": "api/actions/chi-ctv-list.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/chi-ctv.ts#dsChiCtv",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.tinh",
+   "file": "api/actions/chi-ctv-tinh.ts",
+   "effect": "write",
+   "permission": "P.blLap",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#tinhChiCtv",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.chi-ctv.tra-lai",
+   "file": "api/actions/chi-ctv-tra-lai.ts",
+   "effect": "write",
+   "permission": "P.blDuyet",
+   "calls": [
+    "api/chi-ctv.ts#branchOfCtv",
+    "api/chi-ctv.ts#chiTietChiCtv",
+    "api/duyet-luong.ts#traLai",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chi-ctv",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-luong.con-phai-chi",
+   "file": "api/actions/chi-luong-con-phai-chi.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/chi-luong.ts#conPhaiChi",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-luong.doi-chieu",
+   "file": "api/actions/chi-luong-doi-chieu.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/chi-luong.ts#doiChieu334",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_QUERY": "api/chi-luong.ts:361 doiChieu334",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-luong.huy",
+   "file": "api/actions/chi-luong-huy.ts",
+   "effect": "write",
+   "permission": "P.chiHuy",
+   "calls": [
+    "api/chi-luong.ts#huyPhieuChi",
+    "api/store-chi.ts#branchOfPayment",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/chi-luong.ts:331 huyPhieuChi",
+    "LEDGER_QUERY": "api/chi-luong.ts:331 huyPhieuChi",
+    "SETTINGS": "api/cai-dat.ts:60 settingText"
+   },
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-luong.list",
+   "file": "api/actions/chi-luong-list.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/chi-luong.ts#dsPhieuChi",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chi-luong.nop",
+   "file": "api/actions/chi-luong-nop.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/chi-luong.ts#nopCoQuan",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "PARTNERS",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post",
+    "PARTNERS": "api/store-chi.ts:104 partnerExists"
+   },
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-luong.tam-ung-nhieu",
+   "file": "api/actions/chi-luong-tam-ung-nhieu.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/chi-luong.ts#chiTamUngNhieu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chi-luong.tam-ung",
+   "file": "api/actions/chi-luong-tam-ung.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/chi-luong.ts#chiTamUng",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "chi-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.chuc-vu.dong-bo",
+   "file": "api/actions/chuc-vu-dong-bo.ts",
+   "effect": "write",
+   "permission": "P.cdSua",
+   "calls": [
+    "api/chuc-vu.ts#dongBoChucVu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chuc-vu",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chuc-vu.list",
+   "file": "api/actions/chuc-vu-list.ts",
+   "effect": "read",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/chuc-vu.ts#dsChucVu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chuc-vu",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chuc-vu.save",
+   "file": "api/actions/chuc-vu-save.ts",
+   "effect": "write",
+   "permission": "P.cdSua",
+   "calls": [
+    "api/chuc-vu.ts#luuChucVu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chuc-vu",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chung-tu-kt.huy",
+   "file": "api/actions/chung-tu-kt-huy.ts",
+   "effect": "write",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/chung-tu-kt.ts#huyChungTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chung-tu-kt",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chung-tu-kt.lap",
+   "file": "api/actions/chung-tu-kt-lap.ts",
+   "effect": "write",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/chung-tu-kt.ts#lapChungTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText"
+   },
+   "group": "chung-tu-kt",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.chung-tu-kt.list",
+   "file": "api/actions/chung-tu-kt-list.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/chung-tu-kt.ts#dsChungTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "chung-tu-kt",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.danh-muc.get",
+   "file": "api/actions/danh-muc-get.ts",
+   "effect": "read",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#danhMuc"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "danh-muc",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.don-tu.duyet",
+   "file": "api/actions/don-tu-duyet.ts",
+   "effect": "write",
+   "permission": "P.ccDuyet",
+   "calls": [
+    "api/cham-cong.ts#branchOfRequest",
+    "api/cham-cong.ts#duyetDonTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "don-tu",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.don-tu.huy",
+   "file": "api/actions/don-tu-huy.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#branchOfRequest",
+    "api/cham-cong.ts#huyDonTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "don-tu",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.don-tu.lap",
+   "file": "api/actions/don-tu-lap.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#lapDonTu",
+    "api/service.ts#P",
+    "api/store.ts#getEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "don-tu",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.don-tu.list",
+   "file": "api/actions/don-tu-list.ts",
+   "effect": "read",
+   "permission": "P.ccXem",
+   "calls": [
+    "api/cham-cong.ts#dsDonTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "don-tu",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.don-tu.tu-choi",
+   "file": "api/actions/don-tu-tu-choi.ts",
+   "effect": "write",
+   "permission": "P.ccDuyet",
+   "calls": [
+    "api/cham-cong.ts#branchOfRequest",
+    "api/cham-cong.ts#tuChoiDonTu",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "don-tu",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.don-vi-bhxh.list",
+   "file": "api/actions/don-vi-bhxh-list.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/bao-hiem.ts#dsDonVi",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "don-vi-bhxh",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.don-vi-bhxh.save",
+   "file": "api/actions/don-vi-bhxh-save.ts",
+   "effect": "write",
+   "permission": "P.dvBhSua",
+   "calls": [
+    "api/bao-hiem.ts#luuDonVi",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "PARTNERS"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches",
+    "PARTNERS": "api/store-chi.ts:104 partnerExists"
+   },
+   "group": "don-vi-bhxh",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+PARTNERS which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.dot-tra-luong.list",
+   "file": "api/actions/dot-tra-luong-list.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/viec-can-lam.ts#dsDotTra"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber"
+   },
+   "group": "dot-tra-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.dot-tra-luong.save",
+   "file": "api/actions/dot-tra-luong-save.ts",
+   "effect": "write",
+   "permission": "P.cdSua",
+   "calls": [
+    "api/service.ts#P",
+    "api/viec-can-lam.ts#luuDotTra"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "dot-tra-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.hop-dong.duyet",
+   "file": "api/actions/hop-dong-duyet.ts",
+   "effect": "write",
+   "permission": "P.hdDuyet",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#branchOfContract",
+    "api/service.ts#duyetHopDong"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB"
+   ],
+   "evidence": {
+    "LIB": "api/service.ts:76 param"
+   },
+   "group": "hop-dong",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.hop-dong.huy",
+   "file": "api/actions/hop-dong-huy.ts",
+   "effect": "write",
+   "permission": "P.hdHuy",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#branchOfContract",
+    "api/service.ts#huyHopDong"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "hop-dong",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.hop-dong.list",
+   "file": "api/actions/hop-dong-list.ts",
+   "effect": "read",
+   "permission": "P.hdXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#dsHopDong"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "hop-dong",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.hop-dong.save",
+   "file": "api/actions/hop-dong-save.ts",
+   "effect": "write",
+   "permission": "P.hdLap",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee",
+    "api/service.ts#luuHopDong"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB"
+   ],
+   "evidence": {
+    "LIB": "api/service.ts:76 param"
+   },
+   "group": "hop-dong",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.da-chuyen",
+   "file": "api/actions/lenh-chi-da-chuyen.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/lenh-chi.ts#daChuyenLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.duyet",
+   "file": "api/actions/lenh-chi-duyet.ts",
+   "effect": "write",
+   "permission": "P.lcDuyet",
+   "calls": [
+    "api/lenh-chi.ts#duyetLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.goi-y",
+   "file": "api/actions/lenh-chi-goi-y.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/lenh-chi.ts#goiYLenhChi",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.gui-duyet",
+   "file": "api/actions/lenh-chi-gui-duyet.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/lenh-chi.ts#guiDuyetLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.huy",
+   "file": "api/actions/lenh-chi-huy.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/lenh-chi.ts#huyLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.lap",
+   "file": "api/actions/lenh-chi-lap.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/lenh-chi.ts#lapLenhChi",
+    "api/bang-luong.ts#branchOfRun",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.list",
+   "file": "api/actions/lenh-chi-list.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/lenh-chi.ts#dsLenhChi",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.sua",
+   "file": "api/actions/lenh-chi-sua.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/lenh-chi.ts#suaLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.tra-lai",
+   "file": "api/actions/lenh-chi-tra-lai.ts",
+   "effect": "write",
+   "permission": "P.lcDuyet",
+   "calls": [
+    "api/lenh-chi.ts#traLaiLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.tra-ve",
+   "file": "api/actions/lenh-chi-tra-ve.ts",
+   "effect": "write",
+   "permission": "P.chiHuy",
+   "calls": [
+    "api/lenh-chi.ts#traVeLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/lenh-chi.ts:278 traVeLenhChi",
+    "SETTINGS": "api/cai-dat.ts:60 settingText"
+   },
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.lenh-chi.xem",
+   "file": "api/actions/lenh-chi-xem.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/lenh-chi.ts#xemLenhChi",
+    "api/store-lenh-chi.ts#branchOfOrder",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "lenh-chi",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.luong-treo.list",
+   "file": "api/actions/luong-treo-list.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/luong-treo.ts#dsLuongTreo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "luong-treo",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.nang-suat.bo-duyet",
+   "file": "api/actions/nang-suat-bo-duyet.ts",
+   "effect": "write",
+   "permission": "P.nsDuyet",
+   "calls": [
+    "api/nang-suat.ts#boDuyetNangSuat",
+    "api/service.ts#P",
+    "api/store-ns.ts#branchOfFund"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nang-suat.duyet",
+   "file": "api/actions/nang-suat-duyet.ts",
+   "effect": "write",
+   "permission": "P.nsDuyet",
+   "calls": [
+    "api/nang-suat.ts#duyetNangSuat",
+    "api/service.ts#P",
+    "api/store-ns.ts#branchOfFund"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nang-suat.get",
+   "file": "api/actions/nang-suat-get.ts",
+   "effect": "read",
+   "permission": "P.nsXem",
+   "calls": [
+    "api/nang-suat.ts#chiTietNangSuat",
+    "api/service.ts#P",
+    "api/store-ns.ts#branchOfFund"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nang-suat.huy",
+   "file": "api/actions/nang-suat-huy.ts",
+   "effect": "write",
+   "permission": "P.nsLap",
+   "calls": [
+    "api/nang-suat.ts#huyNangSuat",
+    "api/service.ts#P",
+    "api/store-ns.ts#branchOfFund"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nang-suat.lap",
+   "file": "api/actions/nang-suat-lap.ts",
+   "effect": "write",
+   "permission": "P.nsLap",
+   "calls": [
+    "api/nang-suat.ts#lapNangSuat",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches",
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nang-suat.list",
+   "file": "api/actions/nang-suat-list.ts",
+   "effect": "read",
+   "permission": "P.nsXem",
+   "calls": [
+    "api/nang-suat.ts#dsNangSuat",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nang-suat.sua",
+   "file": "api/actions/nang-suat-sua.ts",
+   "effect": "write",
+   "permission": "P.nsLap",
+   "calls": [
+    "api/nang-suat.ts#suaNangSuat",
+    "api/service.ts#P",
+    "api/store-ns.ts#branchOfFund"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "nang-suat",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.ban-giao",
+   "file": "api/actions/nghi-viec-ban-giao.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#banGiaoNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.dong",
+   "file": "api/actions/nghi-viec-dong.ts",
+   "effect": "write",
+   "permission": "P.nvViecDuyet",
+   "calls": [
+    "api/nghi-viec.ts#dongNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.duyet",
+   "file": "api/actions/nghi-viec-duyet.ts",
+   "effect": "write",
+   "permission": "P.nvViecDuyet",
+   "calls": [
+    "api/nghi-viec.ts#duyetNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.get",
+   "file": "api/actions/nghi-viec-get.ts",
+   "effect": "read",
+   "permission": "P.nvViecXem",
+   "calls": [
+    "api/nghi-viec.ts#chiTietNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.huy",
+   "file": "api/actions/nghi-viec-huy.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#huyNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.lap",
+   "file": "api/actions/nghi-viec-lap.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#lapNghiViec",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.list",
+   "file": "api/actions/nghi-viec-list.ts",
+   "effect": "read",
+   "permission": "P.nvViecXem",
+   "calls": [
+    "api/nghi-viec.ts#dsNghiViec",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-bo-ghi-so",
+   "file": "api/actions/nghi-viec-quyet-toan-bo-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.nvViecDuyet",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#chiTietQuyetToanRun",
+    "api/duyet-luong.ts#boGhiSo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:293 boGhiSo"
+   },
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-duyet",
+   "file": "api/actions/nghi-viec-quyet-toan-duyet.ts",
+   "effect": "write",
+   "permission": "P.nvViecDuyet",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#chiTietQuyetToanRun",
+    "api/duyet-luong.ts#duyetBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-ghi-so",
+   "file": "api/actions/nghi-viec-quyet-toan-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.nvViecDuyet",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#chiTietQuyetToanRun",
+    "api/duyet-luong.ts#ghiSo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "PARTNERS",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:175 ghiSo",
+    "LEDGER_QUERY": "api/duyet-luong.ts:175 ghiSo",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "PARTNERS": "api/store-chia.ts:23 activePartners"
+   },
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-gui-duyet",
+   "file": "api/actions/nghi-viec-quyet-toan-gui-duyet.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#chiTietQuyetToanRun",
+    "api/duyet-luong.ts#guiDuyet",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:64 approvalLevels"
+   },
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-huy",
+   "file": "api/actions/nghi-viec-quyet-toan-huy.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#chiTietQuyetToanRun",
+    "api/bang-luong.ts#huyBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-lap",
+   "file": "api/actions/nghi-viec-quyet-toan-lap.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#lapQuyetToanNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-tinh",
+   "file": "api/actions/nghi-viec-quyet-toan-tinh.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#tinhQuyetToanNghiViec",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.quyet-toan-tra-lai",
+   "file": "api/actions/nghi-viec-quyet-toan-tra-lai.ts",
+   "effect": "write",
+   "permission": "P.nvViecDuyet",
+   "calls": [
+    "api/nghi-viec.ts#branchOfTermRun",
+    "api/nghi-viec.ts#chiTietQuyetToanRun",
+    "api/duyet-luong.ts#traLai",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nghi-viec.sua",
+   "file": "api/actions/nghi-viec-sua.ts",
+   "effect": "write",
+   "permission": "P.nvViecLap",
+   "calls": [
+    "api/nghi-viec.ts#suaNghiViec",
+    "api/service.ts#P",
+    "api/store-nv.ts#branchOfTermination"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nghi-viec",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.get",
+   "file": "api/actions/nhan-vien-get.ts",
+   "effect": "read",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee",
+    "api/service.ts#chiTietNhanVien"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nhan-vien",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.khoa-tai-khoan",
+   "file": "api/actions/nhan-vien-khoa-tai-khoan.ts",
+   "effect": "write",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/chuc-vu.ts#ghiKhoaTaiKhoan",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nhan-vien",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.list",
+   "file": "api/actions/nhan-vien-list.ts",
+   "effect": "read",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#dsNhanVien"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nhan-vien",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.ngung",
+   "file": "api/actions/nhan-vien-ngung.ts",
+   "effect": "write",
+   "permission": "P.nvSua",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee",
+    "api/service.ts#ngungNhanVien"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nhan-vien",
+   "hrP0": true,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.quyen",
+   "file": "api/actions/nhan-vien-quyen.ts",
+   "effect": "write",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/chuc-vu.ts#luuQuyenNhanVien",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store-cv.ts:89 unitCodes"
+   },
+   "group": "nhan-vien",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.save",
+   "file": "api/actions/nhan-vien-save.ts",
+   "effect": "write",
+   "permission": "P.nvLap",
+   "calls": [
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee",
+    "api/service.ts#luuNhanVien"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "DM04",
+    "LIB"
+   ],
+   "evidence": {
+    "LIB": "api/service.ts:76 param",
+    "BRANCHES": "api/store.ts:68 branches",
+    "DM04": "api/store.ts:74 dm04"
+   },
+   "group": "nhan-vien",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES+DM04+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhan-vien.tai-khoan",
+   "file": "api/actions/nhan-vien-tai-khoan.ts",
+   "effect": "write",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/chuc-vu.ts#ghiCapTaiKhoan",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nhan-vien",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nhap.c12",
+   "file": "api/actions/nhap-c12.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/nhap-excel.ts#nhapC12",
+    "api/nhap-excel.ts#nhapRows",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nhap",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nhap.hop-dong",
+   "file": "api/actions/nhap-hop-dong.ts",
+   "effect": "write",
+   "permission": "P.hdLap",
+   "calls": [
+    "api/nhap-excel.ts#nhapHopDong",
+    "api/nhap-excel.ts#nhapRows",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "LIB"
+   ],
+   "evidence": {
+    "LIB": "api/service.ts:76 param",
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nhap",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhap.ngay-cong",
+   "file": "api/actions/nhap-ngay-cong.ts",
+   "effect": "write",
+   "permission": "P.ccLap",
+   "calls": [
+    "api/cham-cong.ts#branchOfTimesheet",
+    "api/nhap-excel.ts#nhapNgayCong",
+    "api/nhap-excel.ts#nhapRows",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nhap",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhap.nguoi-phu-thuoc",
+   "file": "api/actions/nhap-nguoi-phu-thuoc.ts",
+   "effect": "write",
+   "permission": "P.nvSua",
+   "calls": [
+    "api/nhap-excel.ts#nhapNguoiPhuThuoc",
+    "api/nhap-excel.ts#nhapRows",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "DM04",
+    "LIB"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches",
+    "DM04": "api/store.ts:74 dm04",
+    "LIB": "api/service.ts:76 param"
+   },
+   "group": "nhap",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+DM04+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhap.nhan-vien",
+   "file": "api/actions/nhap-nhan-vien.ts",
+   "effect": "write",
+   "permission": "P.nvLap",
+   "calls": [
+    "api/nhap-excel.ts#nhapNhanVien",
+    "api/nhap-excel.ts#nhapRows",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "DM04",
+    "LIB"
+   ],
+   "evidence": {
+    "LIB": "api/service.ts:76 param",
+    "BRANCHES": "api/store.ts:68 branches",
+    "DM04": "api/store.ts:74 dm04"
+   },
+   "group": "nhap",
+   "hrP0": true,
+   "onOpenKiot": "NO as-is (needs BRANCHES+DM04+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nhap.tra-thay",
+   "file": "api/actions/nhap-tra-thay.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/nhap-excel.ts#nhapRows",
+    "api/nhap-excel.ts#nhapTraThay",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nhap",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.nop-bh.d02",
+   "file": "api/actions/nop-bh-d02.ts",
+   "effect": "read",
+   "permission": "P.blXem",
+   "calls": [
+    "api/bao-hiem.ts#d02",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nop-bh",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nop-bh.huy",
+   "file": "api/actions/nop-bh-huy.ts",
+   "effect": "write",
+   "permission": "P.chiHuy",
+   "calls": [
+    "api/bao-hiem.ts#huyNopBh",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/bao-hiem.ts:250 huyNopBh"
+   },
+   "group": "nop-bh",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.nop-bh.list",
+   "file": "api/actions/nop-bh-list.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/bao-hiem.ts#dsNopBh",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "nop-bh",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.nop-bh.nop",
+   "file": "api/actions/nop-bh-nop.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/bao-hiem.ts#nopBhDonVi",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_WRITE",
+    "PARTNERS",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "BRANCHES": "api/store.ts:68 branches",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post",
+    "PARTNERS": "api/store-chi.ts:104 partnerExists"
+   },
+   "group": "nop-bh",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.nop-bh.phai-nop",
+   "file": "api/actions/nop-bh-phai-nop.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/bao-hiem.ts#phaiNopBh",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber",
+    "BRANCHES": "api/store.ts:68 branches",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post"
+   },
+   "group": "nop-bh",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.nop-bh.xem",
+   "file": "api/actions/nop-bh-xem.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/bao-hiem.ts#xemNopBh",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "nop-bh",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phep-nam.chot",
+   "file": "api/actions/phep-nam-chot.ts",
+   "effect": "write",
+   "permission": "P.pnDuyet",
+   "calls": [
+    "api/phep-nam.ts#chotNamPhep",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/phep-nam.ts:269 chotNamPhep"
+   },
+   "group": "phep-nam",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phep-nam.get",
+   "file": "api/actions/phep-nam-get.ts",
+   "effect": "read",
+   "permission": "P.pnXem",
+   "calls": [
+    "api/phep-nam.ts#chiTietPhep",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phep-nam",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phep-nam.list",
+   "file": "api/actions/phep-nam-list.ts",
+   "effect": "read",
+   "permission": "P.pnXem",
+   "calls": [
+    "api/phep-nam.ts#soPhep",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phep-nam",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phep-nam.mo-lai",
+   "file": "api/actions/phep-nam-mo-lai.ts",
+   "effect": "write",
+   "permission": "P.pnDuyet",
+   "calls": [
+    "api/phep-nam.ts#moLaiNamPhep",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phep-nam",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phieu-phep.duyet",
+   "file": "api/actions/phieu-phep-duyet.ts",
+   "effect": "write",
+   "permission": "P.pnDuyet",
+   "calls": [
+    "api/phep-nam.ts#branchOfEntry",
+    "api/phep-nam.ts#duyetPhieuPhep",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phieu-phep",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phieu-phep.huy",
+   "file": "api/actions/phieu-phep-huy.ts",
+   "effect": "write",
+   "permission": "P.pnLap",
+   "calls": [
+    "api/phep-nam.ts#branchOfEntry",
+    "api/phep-nam.ts#huyPhieuPhep",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phieu-phep",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phieu-phep.lap",
+   "file": "api/actions/phieu-phep-lap.ts",
+   "effect": "write",
+   "permission": "P.pnLap",
+   "calls": [
+    "api/phep-nam.ts#lapPhieuPhep",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phieu-phep",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.phieu-phep.list",
+   "file": "api/actions/phieu-phep-list.ts",
+   "effect": "read",
+   "permission": "P.pnXem",
+   "calls": [
+    "api/phep-nam.ts#dsPhieuPhep",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "phieu-phep",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.bo-ghi-so",
+   "file": "api/actions/quyet-toan-bo-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/thue-tncn.ts#boGhiSoQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/thue-tncn.ts:257 boGhiSoQuyetToan"
+   },
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.get",
+   "file": "api/actions/quyet-toan-get.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/thue-tncn.ts#chiTietQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.ghi-so",
+   "file": "api/actions/quyet-toan-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/thue-tncn.ts#ghiSoQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/thue-tncn.ts:207 ghiSoQuyetToan",
+    "LEDGER_QUERY": "api/thue-tncn.ts:207 ghiSoQuyetToan",
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.huy",
+   "file": "api/actions/quyet-toan-huy.ts",
+   "effect": "write",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/thue-tncn.ts#huyQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.lap",
+   "file": "api/actions/quyet-toan-lap.ts",
+   "effect": "write",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/thue-tncn.ts#lapQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.list",
+   "file": "api/actions/quyet-toan-list.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/thue-tncn.ts#dsQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.quyet-toan.tinh",
+   "file": "api/actions/quyet-toan-tinh.ts",
+   "effect": "write",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/thue-tncn.ts#tinhQuyetToan",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "quyet-toan",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.so-tai-khoan.duyet",
+   "file": "api/actions/so-tai-khoan-duyet.ts",
+   "effect": "write",
+   "permission": "P.stkDuyet",
+   "calls": [
+    "api/service.ts#P",
+    "api/so-tai-khoan.ts#branchOfBankChange",
+    "api/so-tai-khoan.ts#duyetDoiStk"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "so-tai-khoan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.so-tai-khoan.huy",
+   "file": "api/actions/so-tai-khoan-huy.ts",
+   "effect": "write",
+   "permission": "P.nvSua",
+   "calls": [
+    "api/service.ts#P",
+    "api/so-tai-khoan.ts#branchOfBankChange",
+    "api/so-tai-khoan.ts#huyDoiStk"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "so-tai-khoan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.so-tai-khoan.list",
+   "file": "api/actions/so-tai-khoan-list.ts",
+   "effect": "read",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/so-tai-khoan.ts#dsDoiStk"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "so-tai-khoan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.so-tai-khoan.tu-choi",
+   "file": "api/actions/so-tai-khoan-tu-choi.ts",
+   "effect": "write",
+   "permission": "P.stkDuyet",
+   "calls": [
+    "api/service.ts#P",
+    "api/so-tai-khoan.ts#branchOfBankChange",
+    "api/so-tai-khoan.ts#tuChoiDoiStk"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "so-tai-khoan",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thue-nam.list",
+   "file": "api/actions/thue-nam-list.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/thue-tncn.ts#dsThueNam",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thue-nam",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thue-nam.save",
+   "file": "api/actions/thue-nam-save.ts",
+   "effect": "write",
+   "permission": "P.tncnLap",
+   "calls": [
+    "api/thue-tncn.ts#luuThueNam",
+    "api/service.ts#P",
+    "api/service.ts#branchOfEmployee"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thue-nam",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thue-tncn.bang-ke",
+   "file": "api/actions/thue-tncn-bang-ke.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/thue-tncn.ts#bangKe",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thue-tncn",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thuong.bo-ghi-so",
+   "file": "api/actions/thuong-bo-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.thDuyet",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#chiTietDotThuong",
+    "api/duyet-luong.ts#boGhiSo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:293 boGhiSo"
+   },
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.thuong.duyet",
+   "file": "api/actions/thuong-duyet.ts",
+   "effect": "write",
+   "permission": "P.thDuyet",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#chiTietDotThuong",
+    "api/duyet-luong.ts#duyetBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thuong.get",
+   "file": "api/actions/thuong-get.ts",
+   "effect": "read",
+   "permission": "P.thXem",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#chiTietDotThuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thuong.ghi-so",
+   "file": "api/actions/thuong-ghi-so.ts",
+   "effect": "write",
+   "permission": "P.thDuyet",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#chiTietDotThuong",
+    "api/duyet-luong.ts#ghiSo",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "PARTNERS",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/duyet-luong.ts:175 ghiSo",
+    "LEDGER_QUERY": "api/duyet-luong.ts:175 ghiSo",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "PARTNERS": "api/store-chia.ts:23 activePartners"
+   },
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.thuong.gui-duyet",
+   "file": "api/actions/thuong-gui-duyet.ts",
+   "effect": "write",
+   "permission": "P.thLap",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#chiTietDotThuong",
+    "api/duyet-luong.ts#guiDuyet",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:64 approvalLevels"
+   },
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thuong.huy",
+   "file": "api/actions/thuong-huy.ts",
+   "effect": "write",
+   "permission": "P.thLap",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/bang-luong.ts#huyBangLuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.thuong.lap",
+   "file": "api/actions/thuong-lap.ts",
+   "effect": "write",
+   "permission": "P.thLap",
+   "calls": [
+    "api/thuong.ts#lapDotThuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches",
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES+LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.thuong.list",
+   "file": "api/actions/thuong-list.ts",
+   "effect": "read",
+   "permission": "P.thXem",
+   "calls": [
+    "api/thuong.ts#dsDotThuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.thuong.tinh",
+   "file": "api/actions/thuong-tinh.ts",
+   "effect": "write",
+   "permission": "P.thLap",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#tinhDotThuong",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LIB": "api/bang-luong.ts:65 payParams",
+    "SETTINGS": "api/cai-dat.ts:70 otExemptMode"
+   },
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.thuong.tra-lai",
+   "file": "api/actions/thuong-tra-lai.ts",
+   "effect": "write",
+   "permission": "P.thDuyet",
+   "calls": [
+    "api/thuong.ts#branchOfBonus",
+    "api/thuong.ts#chiTietDotThuong",
+    "api/duyet-luong.ts#traLai",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "thuong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.to-khai-qtt.nop",
+   "file": "api/actions/to-khai-qtt-nop.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/to-khai-qtt.ts#nopQtt",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "to-khai-qtt",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.to-khai-qtt.phu-luc",
+   "file": "api/actions/to-khai-qtt-phu-luc.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/phu-luc-qtt.ts#xemPhuLucQtt",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "to-khai-qtt",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.to-khai-qtt.xem",
+   "file": "api/actions/to-khai-qtt-xem.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/to-khai-qtt.ts#xemQtt",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber"
+   },
+   "group": "to-khai-qtt",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.to-khai-tncn.doi-chieu",
+   "file": "api/actions/to-khai-tncn-doi-chieu.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/to-khai.ts#doiChieu3335",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_QUERY"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store-tk.ts:116 branchTaxInfo",
+    "LEDGER_QUERY": "api/to-khai.ts:202 ledgerOf"
+   },
+   "group": "to-khai-tncn",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.to-khai-tncn.dong-bo-sung",
+   "file": "api/actions/to-khai-tncn-dong-bo-sung.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/to-khai.ts#dongKhaiBoSung",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "BRANCHES": "api/store-tk.ts:116 branchTaxInfo"
+   },
+   "group": "to-khai-tncn",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.to-khai-tncn.huy",
+   "file": "api/actions/to-khai-tncn-huy.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/to-khai.ts#huyToKhai",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "to-khai-tncn",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.to-khai-tncn.mo-bo-sung",
+   "file": "api/actions/to-khai-tncn-mo-bo-sung.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/to-khai.ts#moKhaiBoSung",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber",
+    "BRANCHES": "api/store-tk.ts:116 branchTaxInfo"
+   },
+   "group": "to-khai-tncn",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.to-khai-tncn.nop",
+   "file": "api/actions/to-khai-tncn-nop.ts",
+   "effect": "write",
+   "permission": "P.tncnDuyet",
+   "calls": [
+    "api/to-khai.ts#nopToKhai",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "BRANCHES": "api/store-tk.ts:116 branchTaxInfo"
+   },
+   "group": "to-khai-tncn",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.to-khai-tncn.xem",
+   "file": "api/actions/to-khai-tncn-xem.ts",
+   "effect": "read",
+   "permission": "P.tncnXem",
+   "calls": [
+    "api/to-khai.ts#xemToKhai",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber",
+    "BRANCHES": "api/store-tk.ts:116 branchTaxInfo"
+   },
+   "group": "to-khai-tncn",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.tra-thay.doi-chieu",
+   "file": "api/actions/tra-thay-doi-chieu.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/tra-thay.ts#doiChieuTraThay"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_VIEW"
+   ],
+   "evidence": {
+    "LEDGER_VIEW": "api/store-tt.ts:113 receiptsOn"
+   },
+   "group": "tra-thay",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.tra-thay.huy",
+   "file": "api/actions/tra-thay-huy.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/service.ts#P",
+    "api/store-tt.ts#branchOfBenefit",
+    "api/tra-thay.ts#huyTraThay"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "tra-thay",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.tra-thay.list",
+   "file": "api/actions/tra-thay-list.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/tra-thay.ts#dsTraThay"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "tra-thay",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.tra-thay.luu",
+   "file": "api/actions/tra-thay-luu.ts",
+   "effect": "write",
+   "permission": "P.chiLap",
+   "calls": [
+    "api/service.ts#P",
+    "api/tra-thay.ts#luuTraThay"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "tra-thay",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.trich-truoc.goi-y",
+   "file": "api/actions/trich-truoc-goi-y.ts",
+   "effect": "read",
+   "permission": "P.thXem",
+   "calls": [
+    "api/thuong.ts#goiYTrichTruoc",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "trich-truoc",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.trich-truoc.huy",
+   "file": "api/actions/trich-truoc-huy.ts",
+   "effect": "write",
+   "permission": "P.thDuyet",
+   "calls": [
+    "api/thuong.ts#branchOfAccrual",
+    "api/thuong.ts#huyTrichTruoc",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "LEDGER_WRITE"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/thuong.ts:277 huyTrichTruoc"
+   },
+   "group": "trich-truoc",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.trich-truoc.lap",
+   "file": "api/actions/trich-truoc-lap.ts",
+   "effect": "write",
+   "permission": "P.thLap",
+   "calls": [
+    "api/thuong.ts#lapTrichTruoc",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "LEDGER_WRITE": "api/thuong.ts:236 lapTrichTruoc",
+    "SETTINGS": "api/cai-dat.ts:60 settingText",
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "trich-truoc",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.trich-truoc.list",
+   "file": "api/actions/trich-truoc-list.ts",
+   "effect": "read",
+   "permission": "P.thXem",
+   "calls": [
+    "api/thuong.ts#dsTrichTruoc",
+    "api/service.ts#P"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "BRANCHES"
+   ],
+   "evidence": {
+    "BRANCHES": "api/store.ts:68 branches"
+   },
+   "group": "trich-truoc",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs BRANCHES which open-kiot does not provide)"
+  },
+  {
+   "id": "nhan-su.viec-can-lam.list",
+   "file": "api/actions/viec-can-lam.ts",
+   "effect": "read",
+   "permission": "P.chiXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/viec-can-lam.ts#viecCanLam"
+   ],
+   "profile": "HR-A",
+   "signals": [
+    "BRANCHES",
+    "LEDGER_QUERY",
+    "LEDGER_WRITE",
+    "SETTINGS"
+   ],
+   "evidence": {
+    "SETTINGS": "api/cai-dat.ts:76 settingNumber",
+    "BRANCHES": "api/store.ts:68 branches",
+    "LEDGER_WRITE": "api/chi-luong.ts:56 post",
+    "LEDGER_QUERY": "api/to-khai.ts:202 ledgerOf"
+   },
+   "group": "viec-can-lam",
+   "hrP0": false,
+   "onOpenKiot": "NO (needs LEDGER port + payroll/manual_journal posting rule)"
+  },
+  {
+   "id": "nhan-su.vung-luong.list",
+   "file": "api/actions/vung-luong-list.ts",
+   "effect": "read",
+   "permission": "P.nvXem",
+   "calls": [
+    "api/service.ts#P",
+    "api/viec-can-lam.ts#dsVung"
+   ],
+   "profile": "HR-S",
+   "signals": [],
+   "evidence": {},
+   "group": "vung-luong",
+   "hrP0": false,
+   "onOpenKiot": "CANDIDATE (own schema + core runtime only; unverified)"
+  },
+  {
+   "id": "nhan-su.vung-luong.save",
+   "file": "api/actions/vung-luong-save.ts",
+   "effect": "write",
+   "permission": "P.cdSua",
+   "calls": [
+    "api/service.ts#P",
+    "api/viec-can-lam.ts#luuVung"
+   ],
+   "profile": "HR-S",
+   "signals": [
+    "LIB"
+   ],
+   "evidence": {
+    "LIB": "api/service.ts:76 param"
+   },
+   "group": "vung-luong",
+   "hrP0": false,
+   "onOpenKiot": "NO as-is (needs LIB which open-kiot does not provide)"
+  }
+ ]
+}
