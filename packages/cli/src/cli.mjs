@@ -16,7 +16,9 @@ import { supportText } from './support.mjs'; // [2026-12-26 12:15 PM Johnny Chu 
 // [2026-12-07 10:11 AM Johnny Chu - Chu Hoàng Anh] S005-ML-3 đợt 3 — `dev link-core` (chỉ máy dev) + `module new` (khuôn module thả vào): ADR-0014 §4 hai mục còn lại.
 import { linkCore, unlinkCore } from './link-core.mjs';
 import { moduleNew } from './module-new.mjs';
-import { moduleCheck } from './module-check.mjs';
+import { moduleCheck, moduleDirOf } from './module-check.mjs';
+// [2026-12-28 06:31 PM Johnny Chu - Chu Hoàng Anh] CER-A3 — module pack | verify (tgz tất định + SHA256SUMS + SBOM + biên nhận; không ký, không đăng)
+import { packModule, verifyModule } from './module-pack.mjs';
 // [2026-12-07 10:38 AM Johnny Chu - Chu Hoàng Anh] S005-ML-3 đợt 4 — `template list | check | digest | create`: hàm của tools/opensilk-template.mjs (lane I) qua bản open-silk
 import { template } from './template.mjs';
 // [2026-12-15 11:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02a (ADR-0019) — `upgrade plan`: kế hoạch nâng cấp chỉ đọc, sáu chiều kế thừa
@@ -51,12 +53,14 @@ export const REPAIR_ACTIONS = Object.freeze({
   'repair apply': { action: 'core.repair.apply', method: 'POST', path: '/api/v1/system/repair/apply' },
 });
 const READY_PATH = '/api/v1/system/health/ready';
-const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
+const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
 const VALUE_FLAGS = new Set(['--dir', '--keep', '--prefix', '--admin-url', '--app', '--url', '--key', '--token', '--reason', '--by', '--policy', '--core', '--limit', '--label', '--id', '--owner', '--into', '--template', '--to', '--param', '--recipe', '--out', '--platform', '--release', '--plan', '--level', '--budget', '--ref', '--base', '--head', '--changed', '--kind', '--apps', '--cohort', '--evidence', '--release-report', '--receipt', '--tool-receipt', '--app-ledger', '--apply-receipt', '--from', '--since',
   // [2026-12-16 01:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b — cờ có giá trị của tool run intake.start / intake.report
   // [2026-12-16 02:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-AT-20 — cờ của tool run silk.new (--rule lặp được)
   // [2026-12-20 09:14 AM Johnny Chu - Chu Hoàng Anh] PHASE-SCOREBOARD — phase scoreboard --report <vitest json>
   '--report',
+  // [2026-12-28 06:31 PM Johnny Chu - Chu Hoàng Anh] CER-A3 — module pack --source-commit <sha>
+  '--source-commit',
   '--title', '--intent', '--rule', '--keywords', '--related', '--distinct-from', '--language', '--repo-name', '--origin',
   '--task', '--target', '--query', '--decision', '--ids', '--pr', '--contributor', '--attribution', '--mode', '--runs', '--compare', '--required-skipped', '--review', '--manual', '--body', '--rules-used', '--changed-reason', '--profile', '--agent',
   // [2026-12-18 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05c SCG-7 — silk.shadow --business-path (trước đây parser coi là công tắc ⇒ luôn bị từ chối)
@@ -128,6 +132,12 @@ Build (on your machine):
     --label "<name>"  --id <ns>.<key>  --into <folder> (default modules)
   module check <key|dir>                   check a module without a database: the install-time manifest rules, module.mjs loads and matches
                                            its manifest, and it is in the app's module list (warning if not)
+  module pack <key|dir> [--out <folder>] [--source-commit <sha>]
+                                           pack a module folder: <key>-<version>.tgz (same files ⇒ same bytes), SHA256SUMS, sbom.cdx.json and
+                                           module-artifact.json (artifact: file, sha256 = code digest of the unpacked folder, integrity sha512).
+                                           Refused: symlinks, node_modules, install scripts, a manifest that carries "artifact". Not signed, not published.
+  module verify <folder|file.tgz>          check a packed module without running or unpacking it to disk: sums, integrity, code digest, and
+                                           the same refusals (also path escape and non-file tar entries)
   dev link-core <open-silk dir>            run this app on a local open-silk checkout: node_modules/@bizcity/* become links to its packages.
                                            package.json and the lockfile stay as they are; refused when CI is set or NODE_ENV=production.
   dev link-core --undo                     put the pinned core packages back (pnpm install does too)
@@ -659,6 +669,8 @@ const RENDER = {
   'tool run': (data) => renderTool(data),
   'module new': (data) => [`created ${data.dir} (${data.id}, requires core ${data.requiresCore})`, ...data.files.map((f) => `  ${f}`), 'next:', ...data.next.map((n) => `  ${n}`)].join('\n'),
   'module check': (data) => [`module check ${data.module?.id ?? data.dir}: PASS`, ...data.warnings.map((w) => `  ⚠ ${w}`)].join('\n'),
+  'module pack': (data) => [`packed ${data.module.key}@${data.module.version} (${data.files} files) → ${data.out}`, `  ${data.artifact.file}`, `  sha256    ${data.artifact.sha256}`, `  integrity ${data.artifact.integrity}`, ...data.written.slice(1).map((w) => `  ${w}`)].join('\n'),
+  'module verify': (data) => `module verify ${data.module ? `${data.module.key}@${data.module.version}` : data.target}: PASS — ${data.files} files, ${data.digest}${data.receipt ? '' : ' (bare .tgz: no receipt, structure only)'}`,
   'repair list': (data) => data.recipes.length ? data.recipes.map((r) => `${r.risk} ${r.id}@${r.version}  fixes ${r.matchChecks.join(', ')}  changes ${r.mutates.join(', ')}  (${r.permission})`).join('\n') : 'no repair recipes',
   'repair apply': (data) => `${data.state} ${data.recipeId}: ${data.before.count} → ${data.after?.count ?? '?'} finding(s) (re-checked on ${data.instance})`,
   'module list': (data) => data.modules.map((m) => `${m.enabled ? '●' : '○'} ${m.key.padEnd(24)} ${m.version.padEnd(14)} installed ${m.installed ?? '—'}${m.requiredBy.length ? `  needed by ${m.requiredBy.join(', ')}` : ''}`).join('\n'),
@@ -716,6 +728,14 @@ const LOCAL_HANDLERS = {
   'owner create': (rest, flags, env, cwd) => ownerCreateCmd(rest, flags, env, cwd),
   'uif check': (rest, flags, env, cwd) => uifCheck(rest, flags, env, cwd),
   'module check': (rest, flags, env, cwd) => moduleCheckCmd(rest, flags, cwd),
+  'module pack': (rest, flags, env, cwd) => {
+    if (rest.length !== 1) throw usage('module pack needs exactly one module key or folder', 'bizcity module pack <key|dir> [--out <folder>] [--source-commit <sha>]');
+    return reportOrFail('module pack', packModule(moduleDirOf(appDir(flags, cwd), rest[0]), { out: flags.out ? path.resolve(cwd, flags.out) : undefined, sourceCommit: flags['source-commit'] }));
+  },
+  'module verify': (rest, flags, env, cwd) => {
+    if (rest.length !== 1) throw usage('module verify needs exactly one folder or .tgz', 'bizcity module verify <folder|file.tgz>');
+    return reportOrFail('module verify', verifyModule(path.resolve(cwd, rest[0])));
+  },
   'dev link-core': (rest, flags, env, cwd) => devLinkCore(rest, flags, env, cwd),
   'upgrade plan': (rest, flags, env, cwd) => upgradePlanCmd(rest, flags, env, cwd),
   'upgrade apply': (rest, flags, env, cwd) => upgradeApplyCmd(rest, flags, env, cwd),

@@ -47,6 +47,22 @@ export function tarEntries(tar) {
   }
   return out;
 }
+// [2026-12-28 06:31 PM Johnny Chu - Chu Hoàng Anh] CER-A3 — liệt kê MỌI mục của tar (kể cả liên kết / mục lạ mà tarEntries bỏ qua) để `module verify` từ chối chúng
+/** Mọi mục của một tar chưa nén, không bỏ mục nào: [{ name, type (ký tự cờ tar: '0' tệp, '5' thư mục, '1' / '2' liên kết, 'L' / 'x' / 'g' đầu mục…), size }]. */
+export function tarListing(tar) {
+  const out = [];
+  let longName = null;
+  for (let off = 0; off + 512 <= tar.length;) {
+    const h = tar.subarray(off, off + 512);
+    if (h.every((x) => x === 0)) break;
+    const { size, type, name } = tarHeader(h);
+    const body = tar.subarray(off + 512, off + 512 + size);
+    if (!LONG_NAME[type] && type !== 'g') out.push({ name: longName ?? name, type: type === '\0' ? '0' : type, size });
+    longName = LONG_NAME[type]?.(body) ?? null;
+    off += 512 + Math.ceil(size / 512) * 512;
+  }
+  return out;
+}
 /** Tệp thường trong một .tgz: [{ name, body }]. */
 export function tgzEntries(tgz) {
   return tarEntries(gunzipSync(readFileSync(tgz))).filter((e) => e.type === 'file').map(({ name, body }) => ({ name, body }));
