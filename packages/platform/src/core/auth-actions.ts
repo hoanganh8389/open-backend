@@ -36,6 +36,8 @@ import { defineSchedule } from './jobs.js';
 import * as P from './security/auth-policy.js';
 import { hashPassword, verifyPassword } from './security/password.js';
 import { bumpSession } from './security/session-state.js';
+// [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — tra vé làm mới theo băm trước khi biết đơn vị ⇒ phạm vi hệ thống tường minh
+import { withSystemScope } from './security/system-scope.js';
 import {
   authError, caller, clearRefreshCookie, dummy, enterTenant, issueSession, LoginResultSchema, REFRESH_COOKIE, resolveTenant, revokeSessions, safeIp,
   throttleHit, toSec, Transport, UserSummary, weakPassword,
@@ -167,10 +169,11 @@ export const authRefreshAction = defineAction({
     const fail = (reason: ErrorReason): never => { if (fromCookie) clearRefreshCookie(ctx); throw authError(reason); };
     if (!raw || !P.RAW_TOKEN.test(raw)) return fail('AUTH_SESSION_REVOKED');
     const now = P.unixSec();
-    const row = await tx.selectFrom('user_sessions as s').innerJoin('users as u', 'u.id', 's.user_id')
+    // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chưa biết đơn vị: tra theo băm vé ⇒ phạm vi hệ thống chỉ cho câu tra; enterTenant ngay sau
+    const row = await withSystemScope(tx, 'auth.refresh', (st) => st.selectFrom('user_sessions as s').innerJoin('users as u', 'u.id', 's.user_id')
       .select(['s.id', 's.tenant_id', 's.family_id', 's.family_started_at', 's.session_version as s_sv', 's.expires_at', 's.revoked_reason', 's.granted_perms', 's.family_expires_at',
         'u.id as user_id', 'u.email', 'u.full_name', 'u.role', 'u.is_active', 'u.session_version', 'u.must_change_password'])
-      .where('s.refresh_hash', '=', P.tokenHash(raw)).executeTakeFirst();
+      .where('s.refresh_hash', '=', P.tokenHash(raw)).executeTakeFirst());
     if (row) await enterTenant(tx, String(row.tenant_id));
     const d = P.refreshDecision(row ? {
       revokedReason: row.revoked_reason, expiresAt: toSec(row.expires_at)!, familyStart: toSec(row.family_started_at)!,

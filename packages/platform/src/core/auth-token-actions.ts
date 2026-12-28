@@ -39,6 +39,8 @@ import { isKnownRole, roleDef, ROLE_KEY_RE } from './roles.js';
 import * as P from './security/auth-policy.js';
 import { hashPassword } from './security/password.js';
 import { bumpSession } from './security/session-state.js';
+// [2026-12-28 05:22 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — tra mã một lần theo băm trước khi biết đơn vị ⇒ phạm vi hệ thống tường minh
+import { withSystemScope } from './security/system-scope.js';
 import { getSetting, registerCoreSetting } from './settings.js';
 import {
   authError, caller, enforceThrottle, enterTenant, issueSession, LoginResultSchema, resolveTenant, revokeSessions, safeIp, toSec, Transport, weakPassword,
@@ -187,7 +189,8 @@ export async function issueToken(tx: Db, tenantId: string, userId: string, kind:
 /** Tra mã bằng băm (trước khi biết đơn vị — chưa đặt ngữ cảnh RLS), quyết bằng hàm thuần. Hỏng ⇒ AUTH_TOKEN_INVALID. */
 async function lookupToken(tx: Db, raw: unknown, kind: P.OneTimeKind): Promise<TokenRow> {
   const row = typeof raw === 'string' && P.RAW_TOKEN.test(raw)
-    ? await tx.selectFrom('user_tokens').select(['id', 'tenant_id', 'user_id', 'kind', 'expires_at', 'used_at', 'revoked_at']).where('token_hash', '=', P.tokenHash(raw)).executeTakeFirst()
+    // [2026-12-28 05:22 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — phạm vi hệ thống chỉ cho câu tra theo băm; enterTenant ngay sau khi biết đơn vị
+    ? await withSystemScope(tx, 'auth.token', (st) => st.selectFrom('user_tokens').select(['id', 'tenant_id', 'user_id', 'kind', 'expires_at', 'used_at', 'revoked_at']).where('token_hash', '=', P.tokenHash(raw)).executeTakeFirst())
     : undefined;
   const d = P.oneTimeTokenDecision(row ? { kind: row.kind, expiresAt: toSec(row.expires_at)!, usedAt: toSec(row.used_at), revokedAt: toSec(row.revoked_at) } : null, kind, P.unixSec());
   if (!d.ok || !row) throw authError('AUTH_TOKEN_INVALID');

@@ -40,6 +40,8 @@ import { sendNotification, type NotifyInput } from './notify.js';
 import { COLLECTOR_TIMEOUT_MS, metrics } from './metrics.js';
 import { currentTraceparent, linksFrom, markError, SpanKind, withSpan, type Span } from './tracing.js';
 import { logError } from './logger.js';
+// [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — truy vấn gộp mọi đơn vị (lấy việc đến hạn, đồng hồ, số đo) mở phạm vi hệ thống tường minh
+import { withSystemScope } from './security/system-scope.js';
 
 /**
  * Kind of actor that caused an event: `user`, `apikey`, `ai` or `system`.
@@ -292,7 +294,8 @@ export async function dispatchOnce(opts: { limit?: number; consumers?: string[];
   const consumers = (opts.consumers ?? [...registry.keys()]).filter((c) => registry.has(c) && !registry.get(c)!.external);
   if (!consumers.length) return out;
   // Việc đến hạn, bỏ việc còn việc cũ hơn (cùng consumer, đơn vị, subject) chưa xong — giữ thứ tự trong một subject.
-  const due = await sql<{ consumer: string; event_id: string; tenant_id: string; type: string; trace_parent: string | null }>`
+  // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — lấy việc của MỌI đơn vị trước khi biết đơn vị ⇒ phạm vi hệ thống; mỗi lần giao vẫn chạy trong đơn vị của sự kiện
+  const due = await withSystemScope(db, 'events.dispatch', (tx) => sql<{ consumer: string; event_id: string; tenant_id: string; type: string; trace_parent: string | null }>`
     SELECT d.consumer, d.event_id::text, d.tenant_id::text, o.type, o.trace_parent
       FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id
      WHERE d.status = 'pending' AND d.next_at <= now() AND d.consumer = ANY(${consumers}::text[])
@@ -302,7 +305,7 @@ export async function dispatchOnce(opts: { limit?: number; consumers?: string[];
                         WHERE d2.consumer = d.consumer AND d2.status = 'pending' AND o2.tenant_id = o.tenant_id
                           AND o2.subject = o.subject AND o2.seq < o.seq)
      ORDER BY o.seq
-     LIMIT ${opts.limit ?? 100}`.execute(db);
+     LIMIT ${opts.limit ?? 100}`.execute(tx));
   for (const d of due.rows) {
     const def = registry.get(d.consumer)!;
     // Span giao (S7, ADR-0010): trace MỚI (việc giao chạy sau, có thể thử lại nhiều lần), NỐI (link) về span phát đã lưu ở outbox.
@@ -453,12 +456,13 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
  * @bizcity-role TRS EVT
  */
 export async function collectOutboxMetrics(): Promise<void> {
-  const r = await readWithTimeout(COLLECTOR_TIMEOUT_MS, (tx) => sql<{ pending: number; dead: number; oldest: number | null }>`
+  // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — số đo gộp mọi đơn vị (không nhãn đơn vị) ⇒ phạm vi hệ thống
+  const r = await readWithTimeout(COLLECTOR_TIMEOUT_MS, (rt) => withSystemScope(rt, 'events.metrics', (tx) => sql<{ pending: number; dead: number; oldest: number | null }>`
     SELECT count(*) FILTER (WHERE d.status = 'pending')::int AS pending,
            count(*) FILTER (WHERE d.status = 'dead')::int AS dead,
            extract(epoch FROM now() - min(o.occurred_at) FILTER (WHERE d.status = 'pending'))::float AS oldest
       FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id
-     WHERE d.status IN ('pending', 'dead')`.execute(tx));
+     WHERE d.status IN ('pending', 'dead')`.execute(tx)));
   const row = r.rows[0];
   metrics.outboxDeliveries.set({ status: 'pending' }, row?.pending ?? 0);
   metrics.outboxDeliveries.set({ status: 'dead' }, row?.dead ?? 0);
@@ -485,7 +489,8 @@ export async function tickClock(now = new Date(), opts: { tenantIds?: string[] }
   if (subscribersOf('bizcity.clock.hourly').length) due.push({ type: 'bizcity.clock.hourly', key: `${date}T${String(hour).padStart(2, '0')}` });
   if (hour >= 1 && subscribersOf('bizcity.clock.daily').length) due.push({ type: 'bizcity.clock.daily', key: date });
   if (!due.length) return 0;
-  return db.transaction().execute(async (trx) => {
+  // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đồng hồ ghi outbox cho MỌI đơn vị trong một giao dịch, không ngữ cảnh đơn vị ⇒ phạm vi hệ thống
+  return withSystemScope(db, 'events.clock', async (trx) => {
     let q = trx.selectFrom('tenants').select('id').where('is_active', '=', true);
     if (opts.tenantIds) q = q.where('id', 'in', opts.tenantIds.length ? opts.tenantIds : ['0']);
     const tenants = await q.execute();

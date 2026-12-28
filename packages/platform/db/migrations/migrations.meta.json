@@ -248,6 +248,13 @@
       "reversible": true,
       "sha256": "a318096e0d002d24575c1fd1fad991f341802ce31cdaab110c5cdbd38806453b",
       "down": "down/0037_platform_han_khoa_api.sql"
+    },
+    {
+      "file": "0038_platform_pham_vi_he_thong.sql",
+      "since": "0.9.18",
+      "reversible": true,
+      "sha256": "8b753169023b405ceeaf261a9406758f2bf8db88205951562250975e77dfaa31",
+      "down": "down/0038_platform_pham_vi_he_thong.sql"
     }
   ]
 }
