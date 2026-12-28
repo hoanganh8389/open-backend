@@ -50,6 +50,7 @@ function rulesHold(c, what) {
   assert.equal(c.readerWrite, 403, `${what}: reader with no permission cannot write`);
   assert.equal(c.wrongPassword, 401, `${what}: wrong password refused`);
   assert.deepEqual(c.raw, { role: ROLE, super: false, bypassrls: false, rowsWithoutTenant: 0 }, `${what}: runtime role is plain and sees no row with no tenant bound`);
+  assert.equal(c.readyGrants, 'pass', `${what}: readiness grants check passes`);
 }
 
 test('LEAN-05: restart, backup and restore keep the data and the access rules (server as the runtime role)', { skip, timeout: 900_000 }, async () => {
@@ -81,6 +82,13 @@ test('LEAN-05: restart, backup and restore keep the data and the access rules (s
   assert.equal(served, false, `restored, runtime role not granted yet: the server must not serve (${JSON.stringify(t1).slice(0, 300)})`);
   assert.ok(!t1.ok || !(t1.data.titles ?? []).length, 'and it leaks no row');
   const before = t1.ok ? `owner sign-in ${t1.data.ownerLogin} (${t1.data.ownerLoginCode})` : `${t1.error.code}`;
+  // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 (LOI-DA-GAP) — the answer names the cause and the fix: NOT_READY 503, reason RUNTIME_ROLE_NO_GRANTS,
+  //   remedy "bizcity migrate apply … APP_RUNTIME_ROLE" (was 422 POSTING_FAILED); readiness says the same
+  assert.equal(t1.ok, true, `pre-grant check ran: ${JSON.stringify(t1.error)}`);
+  assert.deepEqual([t1.data.ownerLogin, t1.data.ownerLoginCode, t1.data.ownerLoginReason], [503, 'NOT_READY', 'RUNTIME_ROLE_NO_GRANTS'], 'pre-grant sign-in: NOT_READY with the reason');
+  assert.match(String(t1.data.ownerLoginRemedy), /bizcity migrate apply.*APP_RUNTIME_ROLE/, 'pre-grant sign-in: the remedy names the command');
+  assert.equal(t1.data.ready, false, 'pre-grant readiness: not ready');
+  assert.match(String(t1.data.readyGrants), /^fail/, 'pre-grant readiness: the grants check fails');
 
   const mig = ok(step(tgt, { op: 'migrate', role: ROLE }), 'migrate (grants the runtime role again)');
   assert.deepEqual(mig.applied, [], 'restore brought every migration; migrate only grants');
@@ -89,5 +97,14 @@ test('LEAN-05: restart, backup and restore keep the data and the access rules (s
   assert.equal(b1.write, 200, 'after restore: owner writes');
   rulesHold(b1, 'after restore');
   assert.deepEqual(b1.titles, ['after restart', 'after restore', 'before restart'], 'after restore: the rows from before the backup are there');
+
+  // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — not every 42501 is "no grants": a role that keeps its other grants and loses ONE table
+  //   must not get the restore remedy (the readiness grants check also stays pass)
+  ok(step(tgt, { op: 'revoke-one', table: 'obc_note', role: ROLE }), 'revoke one table');
+  const c1 = ok(step(tgt, { op: 'check' }, ROLE), 'one table revoked');
+  assert.equal(c1.ownerLogin, 200, 'one table revoked: sign-in still works');
+  assert.notEqual(c1.list, 200, 'one table revoked: that table cannot be read');
+  assert.notEqual(c1.listCode, 'NOT_READY', 'one table revoked: the 42501 keeps its own answer, not the restore remedy');
+  assert.equal(c1.readyGrants, 'pass', 'one table revoked: not reported as "no grants"');
   console.log(`LEAN-05 drill: ${((Date.now() - t0) / 1000).toFixed(1)} s · export ${(man.rows['public.obc_note'] ?? man.rows.obc_note)} note row(s) · restored ${rest.restoredTables} table(s), ${rest.restoredRows} row(s) · before the grant: ${before}`);
 });

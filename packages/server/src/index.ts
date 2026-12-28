@@ -345,6 +345,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
     } catch (e) { checks.database = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
+    //   with the fix, instead of every request answering a misleading error
+    if (checks.database === 'pass') {
+      const g = await import('@bizcity/platform/db/runtime-grants');
+      const s = await g.runtimeGrantState();
+      checks.grants = !s ? 'warn: could not read the runtime role\'s grants'
+        : s.tables > 0 && s.readable === 0 ? `fail: RUNTIME_ROLE_NO_GRANTS ${g.RUNTIME_ROLE_NO_GRANTS_REMEDY}` : 'pass';
+    }
     if (checks.database === 'pass') {
       try {
         const pending = await pendingMigrations(undefined, { sources });

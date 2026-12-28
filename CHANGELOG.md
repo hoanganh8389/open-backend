@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 -->
+- **Restored database whose runtime role has no grants: a clear answer (L-267).** After `instance restore` and before `migrate apply` with `APP_RUNTIME_ROLE`, sign-in and every request used to answer 422 `POSTING_FAILED`. They now answer 503 `NOT_READY` with reason `RUNTIME_ROLE_NO_GRANTS` and the remedy (run `bizcity migrate apply` with `APP_RUNTIME_ROLE`). This happens only when a probe on the same pool and role (`@bizcity/platform/db/runtime-grants`) confirms the runtime role can read no table; any other 42501 keeps its answer. Readiness has a `grants` check, and `bizcity doctor` reports it under `role`. No data in the answer and no other role is tried.
+
 <!-- [2026-12-29 03:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **Eleven more core test files pass under the app role (`DB_SET_ROLE=oc_app`), and set it themselves: wsf-1-ban-viec-chot, wsf-1-cua-ghe, wsf-1-ghe-pham-vi, ba-c4-ngay-kinh-doanh, list-action, list-id, document-screen, entity-ref, entity-values, entity-import-file, import-nen.** Test setup only, no runtime change. Direct core calls now bind the tenant where production binds it (`runAction`, the dispatcher); `_workspace.mjs` gains `tenantTest` / `W.bind` (each test is one request of its tenant, a call for another tenant binds its own) and `W.grant`; tables a test creates get a grant (and RLS for app-style tables) for `oc_app`. document-screen only looked green before because it ran as the table owner. import-nen's daily cleanup now runs through `tickClock` and the dispatcher.
 
