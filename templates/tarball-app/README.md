@@ -70,6 +70,26 @@ What you should see, and what it means:
 - `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
 
+<!-- [2026-12-28 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — external JS / HTTP consumer through the OB07 client -->
+### Call it from JavaScript
+
+`modules/hello` has one sample collection, `hello.note` (`/api/v1/hello/notes`): a `defineEntity` plus the table in `migrations/0101_hello_note.sql`. The core generates list · get · create · update · archive, each with a permission check (`documents:read` / `documents:write`), input validation, `Idempotency-Key` and tenant isolation. Replace it with your own collection.
+
+Any program can use it over HTTP. With the JS / TS client of the release (`@bizcity/web-shell/api-client`, no React needed), which reads the routes from `/api/v1/openapi.json`:
+
+```js
+import { createClient, isApiError } from '@bizcity/web-shell/api-client';
+
+const api = createClient({ base: 'http://127.0.0.1:4100' });
+await api.login({ tenantCode: 'main', email: 'owner@main.local', password });   // after the first password change
+const note = await api.call('hello.note.create', { title: 'Hi' }, { idempotencyKey: 'note-0001' }); // resend the same key to retry safely
+const page = await api.list('hello.note.list', { limit: 20 });                                    // { items, nextCursor }
+for await (const n of api.listAll('hello.note.list', { limit: 50 })) console.log(n.title);
+await api.logout();
+```
+
+The same steps run as a script in the open-backend repository, `examples/lean-client/run.mjs` (`BASE`, `TENANT`, `EMAIL`, `PASSWORD` from the environment), and in its automated test against this template. Core newer than 0.9.17.
+
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
 ## Start a business repository from it

@@ -51,7 +51,8 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   for (const f of files) {
     const s = readFileSync(f, 'utf8');
     assert.doesNotMatch(s, /\.\.\/\.\.\/|packages\/(platform|server|module-sdk)\//, `${path.relative(app, f)} trỏ ra ngoài app / vào mã lõi`);
-    for (const m of s.matchAll(/from '(@bizcity\/[^']+)'/g)) assert.ok(['@bizcity/server', '@bizcity/module-sdk'].includes(m[1]), `${path.relative(app, f)} import ${m[1]} — app chỉ dùng mặt tiền server + module-sdk`);
+    // [2026-12-28 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — luật import chỉ cho mã của app; README được nêu ví dụ người gọi ngoài (SDK khách)
+    if (/\.(mjs|js|cjs|ts)$/.test(f)) for (const m of s.matchAll(/from '(@bizcity\/[^']+)'/g)) assert.ok(['@bizcity/server', '@bizcity/module-sdk'].includes(m[1]), `${path.relative(app, f)} import ${m[1]} — app chỉ dùng mặt tiền server + module-sdk`);
   }
   for (const k of ['server', 'module-sdk']) {
     const real = realpathSync(path.join(app, 'node_modules', '@bizcity', k));
@@ -175,6 +176,19 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     const l2 = await post('/auth/login', { tenantCode: kv.tenant, email: kv.email, password: newPw });
     assert.equal(l2.status, 200, 'mật khẩu mới đăng nhập được');
     assert.equal((await l2.json()).data.mustChangePassword, false);
+    // [2026-12-28 06:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — người gọi ngoài bằng SDK OB07 (examples/lean-client/run.mjs, tiến trình riêng): đăng nhập, tạo 3 ghi chú
+    //   với Idempotency-Key (gửi lại ⇒ cùng dòng), phân trang 2 dòng / trang, đọc hết, đăng xuất ⇒ 401
+    const cli = spawnSync(process.execPath, [path.join(REPO, 'examples', 'lean-client', 'run.mjs')], { encoding: 'utf8', timeout: 120_000,
+      env: { ...process.env, BASE: `http://127.0.0.1:${s2.port}`, TENANT: kv.tenant, EMAIL: kv.email, PASSWORD: newPw, RUN_TAG: 'at01' } });
+    assert.equal(cli.status, 0, cli.stdout + cli.stderr);
+    const sum = JSON.parse(cli.stdout.trim().split('\n').pop());
+    assert.equal(sum.signedIn, true);
+    assert.equal(sum.created.length, 3);
+    assert.equal(sum.resendSameId, true, 'cùng Idempotency-Key ⇒ cùng dòng');
+    assert.ok(sum.pages.length >= 2 && sum.pages.every((n) => n <= 2), `phân trang: ${JSON.stringify(sum.pages)}`);
+    assert.equal(sum.pages.reduce((a, n) => a + n, 0), 3);
+    assert.equal(sum.all, 3);
+    assert.match(sum.afterLogout, /^401 /);
     // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — mẫu bật openapi ⇒ cài Lean mặc định có tài liệu OpenAPI 3.1 cho khách
     const oa = await fetch(`http://127.0.0.1:${s2.port}/api/v1/openapi.json`);
     assert.equal(oa.status, 200);

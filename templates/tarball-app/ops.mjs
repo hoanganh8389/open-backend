@@ -3,7 +3,8 @@
 //   node ops.mjs migrate     → core + app migrations (advisory lock, checksums)
 //   node ops.mjs install     → record the modules (version + code hash) in module_registry
 //   node ops.mjs bootstrap   → stop if a migration is not applied (never migrates), then the first tenant + owner once (sign-in in .owner-signin.txt)
-import { migrate, installModules, pendingMigrationFiles, createFirstOwner, closeDatabase } from '@bizcity/server';
+// [2026-12-28 07:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — namespace import: bootstrap needs core 0.9.17 exports; migrate / install must still load on an older core (AT-33 starts from 0.8.0-beta.7)
+import * as server from '@bizcity/server';
 import { writeFileSync } from 'node:fs';
 import { modules, migrations } from './modules.mjs';
 
@@ -14,20 +15,20 @@ const uarExit = (e) => { if (e?.name !== 'UarError') throw e; console.error(e.me
 if (op === 'bootstrap') delete process.env.DB_SET_ROLE;
 const SIGNIN = '.owner-signin.txt';
 try {
-  if (op === 'migrate') console.log(`APPLIED ${(await migrate({ migrations, log: () => {} })).length}`);
+  if (op === 'migrate') console.log(`APPLIED ${(await server.migrate({ migrations, log: () => {} })).length}`);
   else if (op === 'install') {
-    const r = await installModules(modules, { by: process.env.INSTALLED_BY ?? 'deploy', policy: 'production' });
+    const r = await server.installModules(modules, { by: process.env.INSTALLED_BY ?? 'deploy', policy: 'production' });
     if (r.errors.length) { console.error(r.errors.join('\n')); process.exit(1); }
     console.log(`INSTALLED ${JSON.stringify({ installed: r.installed, unchanged: r.unchanged })}`);
   } else if (op === 'bootstrap') {
     // [2026-12-28 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — no silent migrate: pending files ⇒ stop with the command to run; the first owner once (ifMissing)
-    const pending = await pendingMigrationFiles({ migrations });
+    const pending = await server.pendingMigrationFiles({ migrations });
     if (pending.length) {
       console.error(`UAR_SCHEMA_PENDING: ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''})\n  Run \`pnpm run migrate\` with the migration role. Start and bootstrap never migrate.`);
-      await closeDatabase(); process.exit(1);
+      await server.closeDatabase(); process.exit(1);
     }
-    const r = await createFirstOwner({ ifMissing: true, createTenant: true, tenantCode: process.env.TENANT_CODE || undefined, by: process.env.INSTALLED_BY ?? 'bootstrap' });
-    await closeDatabase();
+    const r = await server.createFirstOwner({ ifMissing: true, createTenant: true, tenantCode: process.env.TENANT_CODE || undefined, by: process.env.INSTALLED_BY ?? 'bootstrap' });
+    await server.closeDatabase();
     if (r.skipped) console.log(`OWNER exists for tenant ${r.tenantCode} — sign in with that account (${SIGNIN} if this machine created it)`);
     else {
       writeFileSync(SIGNIN, [`# local sign-in created by node ops.mjs bootstrap — keep out of git`, `tenant=${r.tenantCode}`, `email=${r.email}`, `password=${r.password}`, `must_change_password=${r.mustChangePassword}`, ''].join('\n'), { encoding: 'utf8', mode: 0o600 });
