@@ -1,6 +1,6 @@
 # ADR-0027 — Refresh tokens across several windows, and the client address behind a proxy
 
-<!-- [2026-12-28 10:33 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (L-265, L-264) -->
+<!-- [2026-12-28 10:33 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (L-266, L-267) -->
 
 <!-- [2026-12-28 11:44 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE — tightened: the grace period yields an access token only -->
 **Status:** Approved by the owner on 2026-12-28, on condition that a token used in the grace period can only yield a short access token (point 1).
@@ -21,7 +21,7 @@ Two problems, both seen from shops with several counters:
 4. **"This session" means the login, not one row.** Sign-out and `core.users.sessions.revoke` with a `sessionId` end every session of the family. The caller's access token may point to a row that was already replaced, so the family is what identifies the login.
 5. **Refresh and sign-out of one family run one after the other** (transaction-level advisory lock). Before, a refresh running at the same moment as a sign-out could leave a live session behind.
 6. **Each use of the grace period is recorded** in `audit_logs` (`core.auth.refresh`, reason `rotated_grace`), so its frequency can be measured. It is a successful use, not a detected reuse.
-7. **Trusted proxies are listed explicitly, off by default:** `createServer({ trustedProxies })` or `BIZCITY_TRUSTED_PROXIES`. Only IP addresses and CIDR ranges are accepted (IPv4 at least /8, IPv6 at least /32). Names, `*`, `true`, hop counts, and ranges that amount to "everyone" stop the start. The address is the right-most `X-Forwarded-For` entry that is not a listed proxy; the header is ignored when the connection comes from anywhere else.
+7. **Trusted proxies are listed explicitly, off by default:** `createServer({ trustedProxies })` or `BIZCITY_TRUSTED_PROXIES`. Only exact IP addresses and IPv4 CIDR ranges of at least /8 are accepted. Names, `*`, `true`, hop counts, IPv6 ranges and wider ranges stop the start. It is one list for the whole server: the general rate limit (OB15-R2, `core/rate-limit`) uses it too, and `req.ip` is computed by that module's `clientIp`. An app that only sets `rateLimit.trustedProxies` gets that list for `req.ip` as well. The address is the right-most `X-Forwarded-For` entry that is not a listed proxy; the header is ignored when the connection comes from anywhere else.
 8. **Only the address is taken from the proxy.** Fastify's own `trustProxy` is not used, because it also starts trusting `X-Forwarded-Host`, which decides the tenant at sign-in for apps that resolve it by host name.
 
 ### What each window sees
@@ -41,4 +41,3 @@ No migration: the decision uses columns that exist since 0021.
 - An access token given in the grace period shares the live session, including a password re-confirmation made there (10 minutes). This is the same as for any copy of that session's access token.
 - **What detection still misses.** If somebody uses a stolen token first and the owner's client uses the same token within 30 seconds, the owner's client gets the access token only and the other side holds the new refresh token. A browser sends the old cookie again when its access token expires, which signs the family out. A client that drops the token (`refreshTransport: 'body'`) does not, so that session lasts until sign-out of all devices, password change, account lock or its own limit. The `rotated_grace` record is the trace. Later than 30 seconds, detection works as before.
 - The grace period is a constant, not a tenant setting.
-- PR #1088 (general request limit) has its own `trustedProxies` option. Whichever merges second should use `core/security/trusted-proxy.ts` so there is one list.

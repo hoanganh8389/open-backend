@@ -203,6 +203,7 @@ Phân hệ hiện có không viết lại một lần. Theo thứ tự:
 | Core hỏi "khách này còn dùng không" | `defineHook({ id: '<key>.…', module: '<key>', hook: 'masterdata.referenceCheck', handle: async (ctx, { kind, code }) => câu | null })`, khai ở `defineModule({ hooks })` và `extensions.hooks` |
 | Thông báo | `ctx.notify.send({ to: { permission: '<key>:…' }, title, link, dedupeKey })` (action, subscriber) |
 | Subscriber đọc / ghi bảng module | `ctx.module(tx => …)` (vai trò `mod_<key>_rw`), `ctx.settings.get`, `ctx.notify` |
+| Subscriber gọi cổng của app <!-- [2026-12-28 11:42 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber --> | `ctx.port(KEY)` như action: cùng registry `providePort`, đúng đơn vị của sự kiện, trong giao dịch giao việc (`PortCall.actionId` = id subscriber, `auth` không có, `effect: 'write'`). Thiếu nhà cung cấp ⇒ `CAPABILITY_MISSING` ⇒ lượt hỏng, thử lại rồi dead; cổng của module đang tắt ⇒ `MODULE_DISABLED`. Gọi bằng `subscriberPort(ctx, KEY)` (có kiểu, không cần `!`). <!-- [2026-12-28 11:52 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: phương án a --> **Thêm, không phá:** `SubscriberContext.port` là thành viên **tuỳ chọn** (lõi luôn cấp), nên code tự dựng `SubscriberContext` (test giả) vẫn biên dịch; ngữ cảnh không có `port` gọi qua `subscriberPort` ⇒ `CAPABILITY_MISSING`. |
 
 ## Phân quyền theo màn và theo chi nhánh (NT-HT-003 GĐ4) <!-- [2026-11-17 05:30 PM khanhtd] NT-HT-003 — GĐ4: screens[], branchOf, ctx.branchScope -->
 
@@ -251,3 +252,20 @@ const { loaded, skipped } = await loadModuleArtifacts({ appDir: '.', log });   /
 ## Hợp đồng chứng từ <!-- [2026-12-12 03:22 PM Johnny Chu - Chu Hoàng Anh] BAS-05 -->
 
 Module lấy schema và kiểu chứng từ ngay từ SDK, không cần thêm `@bizcity/contracts`: `ingestDocumentSchema` và từng loại (`saleDocumentSchema`, `transferDocumentSchema`, `customerPaymentDocumentSchema`…) cùng kiểu tương ứng (`IngestDocument`, `TransferDocument`, `TradeDocument`, `StockDocument`, `CashDocument`…). Đây là khuôn để kiểm dữ liệu; ghi sổ vẫn đi qua cổng của app (§1).
+
+## Phạm vi hệ thống cho app — `registerSystemScopeReason` <!-- [2026-12-29 01:47 AM Johnny Chu - Chu Hoàng Anh] OB-B1 -->
+
+RLS của lõi đóng khi chưa biết đơn vị (0039). Việc của app phải nhìn mọi đơn vị trước khi biết đơn vị (tra khoá / mã của riêng app, việc nền gộp mọi đơn vị) mở phạm vi hệ thống bằng **lý do của chính app**, không mượn lý do của lõi:
+
+```ts
+import { registerSystemScopeReason, withSystemScope } from '@bizcity/platform/core/security/system-scope';
+
+const TRA_MA = registerSystemScopeReason('app:ketoan.tra-ma-api'); // lúc nạp module; sai khuôn ⇒ ném SYSTEM_SCOPE_REASON_INVALID
+const row = await withSystemScope(db, TRA_MA, (tx) => tx.selectFrom('…').where('hash', '=', h).executeTakeFirst());
+// có đơn vị rồi ⇒ gắn đơn vị (enterTenant / withKnownTenant) rồi mới làm tiếp
+```
+
+- Khuôn: `app:<module>.<việc>` — chữ thường, số, `-` `_`; việc được có `.`.
+- Lý do chưa đăng ký (kể cả chuỗi lạ) ⇒ `withSystemScope` ném `SYSTEM_SCOPE_REASON_UNREGISTERED` trước khi mở, không đếm.
+- Đếm riêng: `systemScopeUses()` (lõi), `appSystemScopeUses()` (app). Mỗi lần mở gắn sự kiện span `bizcity.system_scope` với lý do.
+- Đã biết đơn vị thì không mở phạm vi hệ thống: dùng `withKnownTenant(conn, tenantId, fn)` (`@bizcity/platform/core/security/tenant-bind`).

@@ -17,6 +17,9 @@ const { runAction } = await import('../dist/core/actions.js');
 const { documentSpine } = await import('../dist/core/document-spine.js');
 const py = await import('./golden/phieu-yeu-cau.mjs');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
+// [2026-12-29 02:25 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — chạy dưới vai ứng dụng (oc_app): ghi cài đặt trong ngữ cảnh đơn vị, như settings-actions chạy trong runAction
+const setLocale = (t, value) => withKnownTenant(db, t, () => ST.setSetting(db, { tenantId: t, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value }));
 
 let c; const dv = {};
 before(async () => {
@@ -24,7 +27,7 @@ before(async () => {
   for (const [i, loc] of ['vi', 'en'].entries()) {
     dv[loc] = await themDonVi(url, `i18n-${loc}`);
     await c.query("INSERT INTO users (id, tenant_id, email, full_name, password_hash, role, is_active) VALUES ($1, $2, $3, 'An', 'x', 'staff', true)", [i + 1, dv[loc], `u${i}@i18n.vn`]);
-    await ST.setSetting(db, { tenantId: dv[loc], actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: loc });
+    await setLocale(dv[loc], loc);
   }
 });
 after(async () => { await c?.end(); await db.destroy(); });
@@ -48,7 +51,8 @@ test('I18N-INV-1…5: cùng nghiệp vụ ở vi và en ⇒ cùng chứng từ, 
     const doc = (await go(py.createPhieu, { date: '2026-12-14', title: 'Phiếu chị Thu', total: 1234567, meta: { nhomKhach: 'VIP', kenh: 'zalo' } }, 'documents:read', 'documents:write')).data;
     const denied = await ma(go(py.createPhieu, { date: '2026-12-14', title: 'x', total: 1, meta: { nhomKhach: 'VIP', kenh: 'zalo' } }, 'documents:read'));
     const invalid = await ma(go(py.createPhieu, { date: '2026-12-14', title: 'x', total: '1,234,567', meta: { nhomKhach: 'VIP', kenh: 'zalo' } }, 'documents:read', 'documents:write'));
-    await db.transaction().execute((trx) => documentSpine.update(trx, dv[loc], doc.docRef, { total: 2345678 }, `user:${uid}`));
+    // [2026-12-29 02:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: documentSpine.update chạy thật trong action (đơn vị đã gắn) ⇒ gắn đơn vị như vậy
+    await withKnownTenant(db, dv[loc], () => db.transaction().execute((trx) => documentSpine.update(trx, dv[loc], doc.docRef, { total: 2345678 }, `user:${uid}`)));
     const sent = (await go(py.transitionPhieu, { docRef: doc.docRef, verb: 'submit' }, 'documents:read', 'documents:write')).data;
     seen[loc] = { docRef: doc.docRef, status: sent.status, denied, invalid };
     for (const tb of ['business_documents', 'document_activities', 'audit_logs']) seen[loc][tb] = await rows(tb, dv[loc], uid);
@@ -63,7 +67,7 @@ test('I18N-INV-1…5: cùng nghiệp vụ ở vi và en ⇒ cùng chứng từ, 
 test('I18N-INV-6: action bộ chuỗi chỉ đọc; đổi ngôn ngữ chỉ ghi khoá cài đặt ngôn ngữ, không chạm chứng từ', { skip }, async () => {
   assert.equal(I.i18nCatalogAction.effect, 'read');
   const t = dv.en; const before = await rows('business_documents', t, 2); const acts = await rows('document_activities', t, 2);
-  await ST.setSetting(db, { tenantId: t, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'vi' });
+  await setLocale(t, 'vi');
   assert.deepEqual(await rows('business_documents', t, 2), before); assert.deepEqual(await rows('document_activities', t, 2), acts);
 });
 

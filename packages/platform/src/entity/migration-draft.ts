@@ -16,8 +16,11 @@
  * tables of class replica / document / ledger, module-schema tables, tables missing a system column the core cannot add safely.
  * CHECK constraints are written on CREATE / ADD COLUMN but not compared afterwards.
  */
-import { sql } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import pg from 'pg';
+import { Errors } from '../core/errors.js';
 import type { Db } from '../db/client.js';
+import type { Database } from '../db/types.js';
 import type { EntityDef, FieldDef } from './entity.js';
 
 /** One live column as introspected. */
@@ -212,15 +215,36 @@ export async function introspectEntityTables(conn: Db, tables: readonly string[]
   return out;
 }
 
+// [2026-12-29 02:58 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — L-265: đọc schema bằng kết nối RIÊNG của chủ bảng (DATABASE_URL), chỉ đọc, không mượn pool
+//   lõi. Pool chuyển sang vai trò ứng dụng (DB_SET_ROLE); information_schema.columns chỉ liệt kê cột vai đó có quyền ⇒ bản nháp đề xuất thêm cột đã có
+//   và từ chối "thiếu cột id / tenant_id". Không có DATABASE_URL ⇒ lỗi rõ, KHÔNG lùi về pool / vai trò ứng dụng.
 /**
- * Diff every entity against the live database inside ONE read-only transaction (the database refuses any write).
+ * Read-only connection as the table owner from `DATABASE_URL` (like the migration runner), never the core pool: pool connections may run as the
+ * application role (`DB_SET_ROLE`), and information_schema lists only the columns that role holds a privilege on. Throws NOT_READY without
+ * `DATABASE_URL`; it never falls back to the pool.
+ */
+function ownerReadOnly(): Kysely<Database> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw Errors.notReady('Bản nháp migration cần DATABASE_URL (kết nối của chủ bảng) để đọc schema', { reason: 'MIGRATION_DRAFT_NO_OWNER_URL', remedy: 'set DATABASE_URL to the owner connection used by `bizcity migrate apply`' });
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: url, max: 1, options: '-c default_transaction_read_only=on' }) }) });
+}
+
+/**
+ * Diff every entity against the live database inside ONE read-only transaction (the database refuses any write), read on a dedicated owner
+ * connection from `DATABASE_URL`. `conn` is kept for API compatibility and is not used to read the schema (L-265).
  * @bizcity-role DAT
  */
 export async function draftEntityMigration(conn: Db, entities: readonly EntityDef[]): Promise<EntityDiff[]> {
-  return conn.transaction().setAccessMode('read only').execute(async (trx) => {
-    const live = await introspectEntityTables(trx as unknown as Db, entities.filter((e) => !e.storage.module).map((e) => e.storage.table));
-    return entities.map((e) => diffEntity(e, live.get(e.storage.table)));
-  });
+  void conn;
+  const owner = ownerReadOnly();
+  try {
+    return await owner.transaction().setAccessMode('read only').execute(async (trx) => {
+      const live = await introspectEntityTables(trx as unknown as Db, entities.filter((e) => !e.storage.module).map((e) => e.storage.table));
+      return entities.map((e) => diffEntity(e, live.get(e.storage.table)));
+    });
+  } finally {
+    await owner.destroy();
+  }
 }
 
 /**

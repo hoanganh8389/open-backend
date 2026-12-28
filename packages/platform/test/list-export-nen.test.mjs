@@ -28,6 +28,7 @@ const J = await import('../dist/core/jobs.js');
 const EV = await import('../dist/core/events.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const RC = await import('../dist/core/request-context.js');
 
 const Xuat = L.defineListAction({
   id: 'thu.xuat.list', label: 'Phiếu xuất thử', permission: 'documents:read', exportPermission: 'documents:read', from: 'thu_xuat',
@@ -131,11 +132,12 @@ test('12 000 dòng: xuất ngay từ chối kèm gợi ý nền; export-start �
   assert.ok(Date.parse(mine.items[0].expiresAt) - Date.parse(mine.items[0].createdAt) === 7 * 86_400_000);
   assert.deepEqual(mine.pending, []);
   // giao lại cùng việc (phát lại / tiến trình khác) ⇒ không làm lại
-  await db.transaction().execute(async (trx) => {
-    const data = (await c.query('SELECT data FROM event_outbox WHERE id = $1', [st.jobEventId])).rows[0].data;
+  // [2026-12-29 02:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — giao lại trong ngữ cảnh đơn vị của sự kiện, như dispatcher (events.ts) — RLS đóng khi thiếu đơn vị
+  const data = (await c.query('SELECT data FROM event_outbox WHERE id = $1', [st.jobEventId])).rows[0].data;
+  await RC.withRequestContext({ requestId: 'r-xn-replay', correlationId: st.jobEventId, tenantId: String(t1) }, () => db.transaction().execute(async (trx) => {
     const ctx = { tx: trx, tenantId: t1, notify: { send: async () => { throw new Error('không được gửi lại'); } }, emit: async () => null };
     await LX.listExportJob.subscriber.handle(ctx, { id: st.jobEventId, type: LX.listExportJob.type, data });
-  });
+  }));
   assert.equal((await tepCua('user:11')).length, 1, 'không thêm tệp');
 });
 
@@ -204,10 +206,13 @@ test('dọn hằng ngày: tệp quá 7 ngày ⇒ gỡ + xoá khỏi ổ; không 
   const ids = await tepCua('user:11');
   const [cu, ...con] = ids;
   await c.query("UPDATE document_attachments SET created_at = now() - interval '8 days' WHERE id = $1", [cu]);
-  await db.transaction().execute(async (trx) => {
-    const ctx = { tx: trx, tenantId: t1, notify: { send: async () => null }, emit: async () => null };
-    await LX.listExportCleanup.handle(ctx, { id: 'x', type: `${LX.listExportCleanup.id}.run-requested`, data: { by: 'test' }, occurredAt: new Date().toISOString(), actor: { kind: 'system', id: 'test' } });
-  });
+  // [2026-12-29 02:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy đúng đường thật: đồng hồ ngày (tickClock, phạm vi hệ thống) ⇒ outbox của đơn vị ⇒ dispatcher gắn đơn vị ⇒ lịch dọn.
+  //   Dưới oc_app (RLS đóng khi thiếu đơn vị) phải gỡ được tệp, không im lặng bỏ qua.
+  const now = new Date(); const vn2h = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 19, 0)); // 02:00 giờ VN hôm sau
+  assert.equal(await EV.tickClock(vn2h, { tenantIds: [String(t1)] }) >= 1, true, 'đồng hồ ngày phát cho đơn vị');
+  for (let i = 0; i < 10; i++) { const r = await EV.dispatchOnce({ consumers: [LX.listExportCleanup.id], limit: 10 }); if (!r.done && !r.failed && !r.dead && !r.duplicate && !r.skipped) break; }
+  const gd = (await c.query("SELECT d.status FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id WHERE d.consumer = $1 AND o.tenant_id = $2 AND o.type = 'bizcity.clock.daily'", [LX.listExportCleanup.id, t1])).rows;
+  assert.deepEqual(gd.map((r) => r.status), ['done'], 'lịch dọn đã chạy xong qua dispatcher');
   const f = await tep(cu);
   assert.deepEqual([f.archived, f.onDisk], [true, false]);
   for (const id of con) assert.deepEqual([(await tep(id)).archived, (await tep(id)).onDisk], [false, true], `tệp ${id} còn hạn`);

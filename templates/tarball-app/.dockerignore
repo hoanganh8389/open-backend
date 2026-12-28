@@ -1,0 +1,9 @@
+# [2026-12-28 10:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — never send secrets, local data or installed modules into the image build
+node_modules
+data
+.env
+.env.*
+!.env.example
+.owner-signin.txt
+.git
+test

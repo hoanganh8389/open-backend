@@ -114,6 +114,24 @@ export const ENTITY_CLASSES = ['config', 'record', 'master', 'replica', 'documen
 export type EntityClass = (typeof ENTITY_CLASSES)[number];
 const WRITABLE: readonly EntityClass[] = ['config', 'record'];
 
+// [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — năm thao tác của một collection; mỗi thao tác = một quyền trong danh mục quyền hiện có (không bộ chính sách thứ hai)
+/**
+ * Operations of a collection, each guarded by one permission: list, view, create, update, delete (delete = archive; the core never hard-deletes app rows).
+ * @bizcity-role CTR GRD
+ */
+export const ENTITY_OPERATIONS = ['list', 'view', 'create', 'update', 'delete'] as const;
+/**
+ * One of `ENTITY_OPERATIONS`.
+ * @bizcity-role CTR GRD
+ */
+export type EntityOperation = (typeof ENTITY_OPERATIONS)[number];
+/**
+ * Per-operation permissions of a collection (OB03-R2). `list` and `view` are required; a write operation left out is not generated (deny by default).
+ * Who may use a permission, where, and on whose rows stays in the roles (rules, conditions, scoped assignments).
+ * @bizcity-role CTR GRD
+ */
+export interface EntityAccess { list: Permission; view: Permission; create?: Permission; update?: Permission; delete?: Permission }
+
 /**
  * Input for `defineEntity`: `<module>.<entity>` key, label, class, storage table (optionally in a module schema), fields, read / write permissions, lifecycle, REST path and replica axis.
  * @bizcity-role CTR DAT
@@ -128,6 +146,8 @@ export interface EntityInput {
   // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — module: bảng ở schema mod_<module> (migration của module, runModuleMigrations), đọc / ghi bằng vai mod_<module>_rw
   storage: { table: string; module?: string };
   fields: Record<string, FieldDef>;
+  // [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — giữ nguyên như trước 0.9.18 (bắt buộc): khai theo thao tác dùng EntityAccessInput, không đổi kiểu này
+  /** Quyền đọc / ghi: list = view = read; create = update = delete = write. Khai theo thao tác: `EntityAccessInput`. */
   permissions: { read: Permission; write?: Permission };
   lifecycle?: 'archive';
   /** Đường REST gốc; mặc định /api/v1/<module>/<thực thể>. */
@@ -144,11 +164,27 @@ export interface EntityInput {
  */
 export const REPLICA_SYSTEM_COLUMNS = ['peer_instance', 'remote_id', 'version', 'deleted', 'ref_code', 'ref_as_of', 'owner_epoch', 'owner_unverified', 'remote_updated_at', 'applied_at'] as const;
 
+// [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — kiểu vào riêng cho khai theo thao tác ⇒ EntityInput / EntityDef / entityMeta không đổi chữ ký (api-surface 0 phá vỡ)
+/**
+ * Input for `defineEntity` with per-operation permissions (OB03-R2) instead of `permissions`. An operation left out is not generated (deny by default);
+ * `delete` means archive (needs `lifecycle: 'archive'`; the core never hard-deletes app rows).
+ * @bizcity-role CTR DAT
+ */
+export interface EntityAccessInput extends Omit<EntityInput, 'permissions'> {
+  access: EntityAccess;
+  /** Không khai cùng `access`. */
+  permissions?: undefined;
+}
+
 /**
  * Registered entity returned by `defineEntity`: the input plus generated zod schemas, `ListDef`, generated actions (list, get, create, update, import…) and optional importer.
  * @bizcity-role CTR DAT
  */
 export interface EntityDef extends EntityInput {
+  // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API: tuỳ chọn trong kiểu (thêm, không phá); defineEntity luôn điền.
+  //   Khai bằng access ⇒ `permissions` dẫn ra: read = view; write = update, không có thì create.
+  /** Quyền của từng thao tác; null = thao tác không có (không sinh action). Khai bằng `permissions` thì dẫn ra từ read / write. Luôn có ở thực thể từ `defineEntity`. */
+  access?: Readonly<Record<EntityOperation, Permission | null>>;
   schemas: { create: z.ZodObject; patch: z.ZodObject; output: z.ZodObject };
   listDef: ListDef;
   actions: Record<'list' | 'export' | 'exportStart' | 'get' | 'activities' | 'note', AnyActionDef> & Partial<Record<'create' | 'update' | 'archive' | 'import' | 'importStart' | 'importTemplate', AnyActionDef>>;
@@ -314,13 +350,47 @@ const diff = (before: Record<string, unknown>, after: Record<string, unknown>, n
  * @bizcity-role DAT RNT
  */
 // [2026-12-19 12:20 AM Võ Hoàng] PHASE-008 VFER-014 — kiểm khuôn labelKey của thực thể và từng trường (đóng góp)
-function labelKeyProblems(input: EntityInput): string[] {
+function labelKeyProblems(input: AnyEntityInput): string[] {
   const all: [string, unknown][] = [['', input.labelKey], ...Object.entries(input.fields).map(([n, f]): [string, unknown] => [`trường ${n}: `, f.labelKey])];
   return all.filter(([, k]) => k !== undefined && !isMessageId(k)).map(([n, k]) => `${n}labelKey "${String(k)}" phải dạng <vùng tên>:<khoá>`);
 }
 
-export function defineEntity(input: EntityInput): EntityDef {
+// [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — chuẩn hoá quyền: access (theo thao tác) hoặc permissions cũ; báo lỗi khai vào bad
+type AnyEntityInput = Omit<EntityInput, 'permissions'> & { permissions?: EntityInput['permissions']; access?: EntityAccess };
+function accessOf(input: AnyEntityInput, bad: string[]): { acc: Record<EntityOperation, Permission | null>; perms: { read: Permission; write?: Permission } } {
+  if (input.access && input.permissions) bad.push('khai access HOẶC permissions, không cả hai');
+  if (input.access) {
+    const a = input.access;
+    if (!a.list || !a.view) bad.push('access cần list và view (thao tác ghi bỏ trống = không có)');
+    if (a.delete && input.lifecycle !== 'archive') bad.push("access.delete = lưu trữ: cần lifecycle: 'archive' (lõi không xoá cứng bản ghi)");
+    const acc = { list: a.list ?? null, view: a.view ?? null, create: a.create ?? null, update: a.update ?? null, delete: a.delete ?? null };
+    const write = a.update ?? a.create;
+    return { acc, perms: { read: a.view, ...(write ? { write } : {}) } };
+  }
+  const p = input.permissions;
+  if (!p) { bad.push('cần access (theo thao tác) hoặc permissions'); return { acc: { list: null, view: null, create: null, update: null, delete: null }, perms: { read: '' as Permission } }; }
+  const w = p.write ?? null;
+  return { acc: { list: p.read, view: p.read, create: w, update: w, delete: input.lifecycle === 'archive' ? w : null }, perms: p };
+}
+
+/**
+ * Declare an entity on an app table with read / write `permissions`; generates schemas, the list definition and the actions those permissions allow.
+ * @bizcity-role CTR DAT
+ */
+export function defineEntity(input: EntityInput): EntityDef { return buildEntity(input); }
+
+// [2026-12-29 02:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — export mới thay vì đổi chữ ký defineEntity (api-surface: chồng chữ ký = đổi chữ ký)
+/**
+ * Declare a collection with one permission per operation (`access`, OB03-R2); same result as `defineEntity`, deny by default:
+ * an operation left out is not generated, `delete` means archive (needs `lifecycle: 'archive'`).
+ * @bizcity-role CTR DAT
+ */
+export function defineCollection(input: EntityAccessInput): EntityDef { return buildEntity(input); }
+
+function buildEntity(input: AnyEntityInput): EntityDef {
   const bad: string[] = [];
+  // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — một nguồn quyền: access (theo thao tác) HOẶC permissions (cũ); thao tác không nêu ⇒ null ⇒ không sinh
+  const { acc, perms } = accessOf(input, bad);
   if (!KEY_RE.test(input.key)) bad.push(`key "${input.key}" phải dạng <module>.<thực-thể>`);
   if (!ENTITY_CLASSES.includes(input.class)) bad.push(`class "${input.class}" lạ`);
   // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — thực thể của module: khoá dạng <module>.<thực thể>; chưa nhận trường ref (nhãn / kiểm ref đọc bảng của app khác, vai module không có quyền)
@@ -351,16 +421,16 @@ export function defineEntity(input: EntityInput): EntityDef {
     if (f.kind === 'ref' && (!f.to || !KEY_RE.test(f.to))) bad.push(`trường ${n}: ref cần to dạng <module>.<thực-thể>`);
     if (f.kind !== 'ref' && (f.to !== undefined || f.display !== undefined)) bad.push(`trường ${n}: to / display chỉ dùng cho ref`);
     // [2026-11-29 06:53 PM Johnny Chu - Chu Hoàng Anh] S005-F4-1 — che trường sensitive (TP-17)
-    if (f.sensitive === true && !input.permissions.write) bad.push(`trường ${n}: sensitive: true cần permissions.write — thực thể chỉ đọc phải nêu tên quyền xem`);
+    if (f.sensitive === true && !perms.write) bad.push(`trường ${n}: sensitive: true cần permissions.write — thực thể chỉ đọc phải nêu tên quyền xem`);
     if (typeof f.sensitive === 'string' && !isKnownPermission(f.sensitive)) bad.push(`trường ${n}: quyền sensitive "${f.sensitive}" chưa đăng ký`);
     // [2026-12-03 07:38 PM Johnny Chu - Chu Hoàng Anh] DX-P0 — sum sai chỗ báo lúc khai, không lặng lẽ bỏ qua
     if (f.sum && f.kind !== 'number' && f.kind !== 'money') bad.push(`trường ${n}: sum chỉ dùng cho number / money`);
     if (f.sum && f.sensitive) bad.push(`trường ${n}: sum không dùng cho trường sensitive (tổng sẽ lộ giá trị đã che)`);
     if (f.sum && f.list === false) bad.push(`trường ${n}: sum cần cột trong danh sách (bỏ list: false)`);
   }
-  if (WRITABLE.includes(input.class) && !input.permissions.write) bad.push(`lớp ${input.class} cần permissions.write`);
+  if (WRITABLE.includes(input.class) && !input.access && !perms.write) bad.push(`lớp ${input.class} cần permissions.write`);
   // SC-ENT-1: lớp master / replica / document / ledger không có ghi sinh tự động — khai quyền ghi ở đây là nhầm chỗ.
-  if (!WRITABLE.includes(input.class) && input.permissions.write) {
+  if (!WRITABLE.includes(input.class) && (acc.create || acc.update || acc.delete)) {
     bad.push(`SC-ENT-1: lớp ${input.class} không sinh ghi tự động — bỏ permissions.write, viết action của chủ (master) / dùng documentSpine (document) / cổng sổ (ledger)`);
   }
   // [2026-12-01 08:56 PM Johnny Chu - Chu Hoàng Anh] S004-DM-4b — lớp replica cần trục; trường không trùng cột đồng bộ
@@ -390,7 +460,7 @@ export function defineEntity(input: EntityInput): EntityDef {
   const output = z.object(outShape);
   const COLS = ['id', ...names, ...(archive ? ['archived_at'] : [])];
   // [2026-11-29 06:53 PM Johnny Chu - Chu Hoàng Anh] S005-F4-1 — che trường sensitive (TP-17)
-  const seeing = (n: string): Permission | null => { const x = F[n]!.sensitive; return x === true ? input.permissions.write! : x || null; };
+  const seeing = (n: string): Permission | null => { const x = F[n]!.sensitive; return x === true ? perms.write! : x || null; };
   const sensitiveNames = names.filter((n) => seeing(n));
   const maskFor = (o: Record<string, unknown>, can: (p: Permission) => boolean) => { for (const n of sensitiveNames) if (!can(seeing(n)!)) o[n] = maskValue(o[n]); return o; };
   const assertMayWrite = (v: Record<string, unknown>, can: (p: Permission) => boolean) => {
@@ -432,7 +502,7 @@ export function defineEntity(input: EntityInput): EntityDef {
     }
   } : undefined;
   const listed = defineListAction({
-    id: `${input.key}.list`, label: input.label, permission: input.permissions.read, exportPermission: input.permissions.read, from: table, columns, ...(input.storage.module ? { runAs: run as NonNullable<ListDef['runAs']> } : {}),
+    id: `${input.key}.list`, label: input.label, permission: acc.list!, exportPermission: acc.list!, from: table, columns, ...(input.storage.module ? { runAs: run as NonNullable<ListDef['runAs']> } : {}),
     defaultSort: [{ field: sortField, dir: 'asc' }], ...(archive ? { defaultWhere: [{ unlessField: 'archived_at', sql: 'archived_at IS NULL' }] } : {}), http: { path },
     ...(decorate ? { decorate } : {}),
   });
@@ -481,19 +551,19 @@ export function defineEntity(input: EntityInput): EntityDef {
   }
 
   const get = defineAction({
-    id: `${input.key}.get`, title: `Xem ${input.label.toLowerCase()}`, permission: input.permissions.read, effect: 'read', idempotency: 'natural',
+    id: `${input.key}.get`, title: `Xem ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural',
     input: z.object({ id: z.string() }), output, expose: { http: { method: 'GET', path: `${path}/:id` }, mcp: true, ai: 'read' },
     async handler(ctx, { id }) { return maskFor(toOut(await findById(ctx.data.tx, ctx.tenant.id, id)), ctx.can); },
   });
   // [2026-11-29 02:48 PM Johnny Chu - Chu Hoàng Anh] S005-F7-1 — <key>.activities (đọc) + <key>.note (ghi chú; chỉ thêm dòng hoạt động, không đổi dữ liệu thực thể ⇒ có cả ở lớp master)
   const Activity = z.object({ kind: z.string(), body: z.string(), data: z.record(z.string(), z.unknown()), actor: z.string(), actorName: z.string().nullable(), at: z.string() }); // DX-UI-DETAIL: actorName
   const activities = defineAction({
-    id: `${input.key}.activities`, title: `Hoạt động của ${input.label.toLowerCase()}`, permission: input.permissions.read, effect: 'read', idempotency: 'natural',
+    id: `${input.key}.activities`, title: `Hoạt động của ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural',
     input: z.object({ id: z.string() }), output: z.object({ activities: z.array(Activity) }), expose: { http: { method: 'GET', path: `${path}/:id/activities` }, mcp: true, ai: 'read' },
     async handler(ctx, { id }) { await findById(ctx.data.tx, ctx.tenant.id, id); return { activities: await listActivities(ctx.data.tx, ctx.tenant.id, input.key, id) }; },
   });
   const note = defineAction({
-    id: `${input.key}.note`, title: `Ghi chú ${input.label.toLowerCase()}`, permission: input.permissions.write ?? input.permissions.read, effect: 'write', idempotency: 'required',
+    id: `${input.key}.note`, title: `Ghi chú ${input.label.toLowerCase()}`, permission: perms.write ?? perms.read, effect: 'write', idempotency: 'required',
     sideEffects: ['documents'], input: z.object({ id: z.string(), body: z.string().trim().min(1).max(2000) }), output: z.object({ ok: z.boolean() }),
     expose: { http: { method: 'POST', path: `${path}/:id/notes` }, mcp: true },
     async handler(ctx, { id, body }) { await findById(ctx.data.tx, ctx.tenant.id, id); await logActivity(ctx.data.tx, ctx.tenant.id, input.key, id, 'note', ctx.actor.id, { body }); await notifyMentions(ctx.data.tx, ctx.tenant.id, `${input.key}:${id}`, body, ctx.actor.id, `${input.label} ${id}`); return { ok: true }; }, // [2026-11-29 03:06 PM Johnny Chu - Chu Hoàng Anh] S005-F7-2 — @nhắc ⇒ thông báo
@@ -503,14 +573,14 @@ export function defineEntity(input: EntityInput): EntityDef {
   let importer: EntityImporter | undefined; // [2026-12-03 10:55 PM Johnny Chu - Chu Hoàng Anh] S005-F8-3 nhập nền — chỉ lớp có ghi sinh ra (config / record)
 
   if (WRITABLE.includes(input.class)) {
-    const write = input.permissions.write!;
+    // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — mỗi action ghi mang quyền của đúng thao tác; thao tác không có ⇒ không sinh
     const changed = (ctx: { events: { emit: (t: string, d: Record<string, unknown>, o: { subject: string }) => Promise<unknown> } }, id: string, op: string) =>
       ctx.events.emit(`${input.key}.changed`, { id, op }, { subject: `${input.key}:${id}` });
     const insert = async (tx: unknown, tenantId: string, actor: string, v: Record<string, unknown>) =>
       (await run(tx, (tx) => any(tx).insertInto(table).values({ tenant_id: tenantId, ...v, created_by: actor }).returning(COLS).executeTakeFirstOrThrow())) as Record<string, unknown>;
 
-    actions.create = defineAction({
-      id: `${input.key}.create`, title: `Thêm ${input.label.toLowerCase()}`, permission: write, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true,
+    if (acc.create) actions.create = defineAction({
+      id: `${input.key}.create`, title: `Thêm ${input.label.toLowerCase()}`, permission: acc.create, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true,
       input: create, output, expose: { http: { method: 'POST', path }, mcp: true },
       async handler(ctx, v) {
         assertMayWrite(v, ctx.can);
@@ -523,8 +593,8 @@ export function defineEntity(input: EntityInput): EntityDef {
         return maskFor(toOut(r), ctx.can);
       },
     });
-    actions.update = defineAction({
-      id: `${input.key}.update`, title: `Sửa ${input.label.toLowerCase()}`, permission: write, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true,
+    if (acc.update) actions.update = defineAction({
+      id: `${input.key}.update`, title: `Sửa ${input.label.toLowerCase()}`, permission: acc.update, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true,
       input: patch, output, expose: { http: { method: 'PATCH', path: `${path}/:id` }, mcp: true },
       // [2026-11-29 01:30 AM Johnny Chu - Chu Hoàng Anh] S005-F1-2 — sửa: tham số tên `body` (trước là `input`, đè biến khai báo ⇒ câu báo in "undefined")
       async handler(ctx, body) {
@@ -545,9 +615,9 @@ export function defineEntity(input: EntityInput): EntityDef {
         return maskFor(toOut(r as Record<string, unknown>), ctx.can);
       },
     });
-    if (archive) {
+    if (archive && acc.delete) {
       actions.archive = defineAction({
-        id: `${input.key}.archive`, title: `Lưu trữ / khôi phục ${input.label.toLowerCase()}`, permission: write, effect: 'write', idempotency: 'natural', sideEffects: ['documents'],
+        id: `${input.key}.archive`, title: `Lưu trữ / khôi phục ${input.label.toLowerCase()}`, permission: acc.delete, effect: 'write', idempotency: 'natural', sideEffects: ['documents'],
         input: z.object({ id: z.string(), restore: z.boolean().default(false) }), output, expose: { http: { method: 'POST', path: `${path}/:id/archive` }, mcp: true },
         async handler(ctx, { id, restore }) {
           await findById(ctx.data.tx, ctx.tenant.id, id);
@@ -559,6 +629,8 @@ export function defineEntity(input: EntityInput): EntityDef {
         },
       });
     }
+    if (acc.create) { // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — nhập = thêm hàng loạt: chỉ khi có thao tác create
+    const write = acc.create;
     // TP-06: nhập = cùng kiểm của "thêm" cho từng dòng; chạy thử mặc định; lỗi theo dòng + trường; có lỗi ⇒ không ghi dòng nào
     const ImportErr = z.object({ row: z.number(), field: z.string(), message: z.string() });
     // [2026-12-03 08:51 PM Johnny Chu - Chu Hoàng Anh] S005-F8-3 nhập — nhận tệp CSV / XLSX (core/sheet-read.ts) ngoài mảng chuỗi; ghép cột tay (mapping: trường ⇒ tiêu đề trong tệp,
@@ -739,9 +811,10 @@ export function defineEntity(input: EntityInput): EntityDef {
         return { filename: `${input.key.split('.').join('-')}-mau-nhap.xlsx`, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', content: book.toString('base64'), encoding: 'base64' as const, columns: cols };
       },
     });
+    }
   }
 
-  const def: EntityDef = { ...input, schemas: { create, patch, output }, listDef: listed.def, actions, ...(importer ? { importer } : {}) };
+  const def: EntityDef = { ...input, permissions: perms, access: acc, schemas: { create, patch, output }, listDef: listed.def, actions, ...(importer ? { importer } : {}) };
   registry.set(input.key, def);
   return def;
 }

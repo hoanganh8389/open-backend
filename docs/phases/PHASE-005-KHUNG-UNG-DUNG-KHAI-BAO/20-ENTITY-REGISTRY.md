@@ -90,6 +90,18 @@ Các kiểu trường: `text`, `code`, `number`, `money` (R-MONEY), `qty` (đơn
 - action ghi cho lớp không an toàn (§5).
 - logic nghiệp vụ.
 
+## 3b. Quyền theo thao tác — `access` (OB03-R2) <!-- [2026-12-29 02:05 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a -->
+
+```ts
+defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, // 2026-12-29 02:26 AM Johnny Chu - Chu Hoàng Anh — export riêng, defineEntity giữ chữ ký
+  access: { list: 'crm-lead:read', view: 'crm-lead:read', create: 'crm-lead:create', update: 'crm-lead:update', delete: 'crm-lead:delete' } });
+```
+- Mỗi thao tác của collection cần **một quyền** của danh mục quyền hiện có. `list` và `view` bắt buộc; thao tác ghi **không nêu thì không sinh** (đóng mặc định): không action, không route, không công cụ MCP; `def.access` ghi `null`. <!-- [2026-12-29 02:26 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — `defineCollection` (kiểu vào `EntityAccessInput`) thay vì đổi chữ ký `defineEntity`; `EntityInput`, `EntityDef`, `entityMeta` giữ nguyên (api-surface 0 phá vỡ) -->
+- **`delete` = lưu trữ** (`<key>.archive`, cả khôi phục) và cần `lifecycle: 'archive'`. Lõi không xoá cứng bản ghi của app.
+- Nhập (`import`, `import-start`, tệp mẫu) là thêm hàng loạt ⇒ theo quyền `create`. Ghi chú (`note`) theo quyền ghi dẫn xuất (`update`, không có thì `create`), không có thì `view`.
+- Ai được dùng quyền, ở đâu, chỉ dòng của mình hay cả chi nhánh: việc của **vai trò** (luật + điều kiện + lần gán có phạm vi), không khai ở collection. Kiểm theo dòng và lọc danh sách theo nơi / người lập: OB03-R2b, R2c.
+- `permissions: { read, write }` cũ giữ nguyên nghĩa: list = view = read; create = update = delete = write. Không khai cùng `access`.
+
 ## 4. Sáu lớp thực thể
 
 | `class` | Là gì | Ví dụ | Ai ghi |

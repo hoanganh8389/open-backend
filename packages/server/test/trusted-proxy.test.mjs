@@ -1,4 +1,4 @@
-// [2026-12-28 10:21 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-264) — địa chỉ khách sau máy chủ web: mặc định không tin X-Forwarded-For; chỉ tin khi kết nối đến từ địa chỉ đã khai.
+// [2026-12-28 10:21 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-267) — địa chỉ khách sau máy chủ web: mặc định không tin X-Forwarded-For; chỉ tin khi kết nối đến từ địa chỉ đã khai.
 //   Bộ hãm đăng nhập (login.ip) đếm theo địa chỉ đó ⇒ chưa khai thì mọi cửa hàng sau cùng một máy chủ web chung một mức hãm; khai rồi thì mỗi khách một mức.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,7 @@ test('mặc định: X-Forwarded-For bị bỏ qua', { skip }, async () => {
 });
 
 test('đã khai: lấy địa chỉ khách do máy chủ web ghi; phần khách tự thêm và kết nối ngoài danh sách bị bỏ qua', { skip }, async () => {
-  const app = await may({ trustedProxies: [PROXY, '172.18.0.0/16', 'fd00:1::/64'] });
+  const app = await may({ trustedProxies: [PROXY, '172.18.0.0/16', 'FD00:1:0::9'] });
   assert.equal((await ipCua(app, PROXY, '203.0.113.7')).ip, '203.0.113.7');
   assert.equal((await ipCua(app, PROXY, '1.2.3.4, 203.0.113.7')).ip, '203.0.113.7', 'phần bên trái do khách tự gửi');
   assert.equal((await ipCua(app, PROXY, '203.0.113.7, 172.18.0.9')).ip, '203.0.113.7', 'hai lớp máy chủ web đều khai');
@@ -53,8 +53,19 @@ test('khai qua biến môi trường; tuỳ chọn trong mã thắng', { skip },
   } finally { delete process.env.BIZCITY_TRUSTED_PROXIES; }
 });
 
+test('một danh sách cho cả giới hạn tốc độ và req.ip; khai ở rateLimit cũng bị kiểm như nhau', { skip }, async () => {
+  const lim = { limits: { anonymousIp: 2 } };
+  const goi = async (app, xff) => (await app.inject({ url: '/api/v1/ai', remoteAddress: PROXY, headers: { 'x-forwarded-for': xff } })).statusCode;
+  for (const opts of [{ trustedProxies: [PROXY], rateLimit: lim }, { rateLimit: { ...lim, trustedProxies: [PROXY] } }]) {
+    const app = await may(opts);
+    assert.equal((await ipCua(app, PROXY, '203.0.113.7')).ip, '203.0.113.7');
+    assert.deepEqual([await goi(app, '203.0.113.7'), await goi(app, '203.0.113.7'), await goi(app, '203.0.113.8')], [200, 429, 200]);
+  }
+  await assert.rejects(may({ rateLimit: { ...lim, trustedProxies: ['0.0.0.0/0'] } }), /trustedProxies/);
+});
+
 test('từ chối khai kiểu "tin tất cả": sai là không khởi động', { skip }, async () => {
-  for (const x of ['*', 'true', 'all', 'loopback', 'proxy.local', '', '0.0.0.0/0', '0.0.0.0/1', '::/0', '::ffff:0:0/96', '::ffff:10.0.0.5', '2000::/3', '10.0.0.0/33', '10.0.0.0/8.0', '10.0.0/8', '10.0.0.0/', 1, true, null]) {
+  for (const x of ['*', 'true', 'all', 'loopback', 'proxy.local', '', '0.0.0.0/0', '0.0.0.0/1', '::/0', '::ffff:0:0/96', '::ffff:10.0.0.5', '2000::/3', 'fd00:1::/64', '10.0.0.0/33', '10.0.0.0/8.0', '10.0.0/8', '10.0.0.0/', 1, true, null]) {
     await assert.rejects(may({ trustedProxies: [x] }), (e) => e.code === 'UAR_CONFIG_MISSING' && /trustedProxies/.test(e.message), String(x));
   }
   await assert.rejects(may({ trustedProxies: true }), /trustedProxies/);

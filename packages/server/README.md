@@ -59,7 +59,7 @@ By default `X-Forwarded-For` is ignored and `req.ip` is the address that opened 
 await createServer({ trustedProxies: ['10.0.0.5', '172.18.0.0/16'] });   // or BIZCITY_TRUSTED_PROXIES=10.0.0.5,172.18.0.0/16
 ```
 
-- Exact IP addresses or CIDR ranges only (IPv4 at least `/8`, IPv6 at least `/32`). `*`, `true`, host names and invalid entries stop the start with `UAR_CONFIG_MISSING`.
+- Exact IP addresses, or IPv4 CIDR ranges of at least `/8`. One list for the whole server: `rateLimit` uses it too. `*`, `true`, host names and invalid entries stop the start with `UAR_CONFIG_MISSING`.
 - List only proxies you run, and make sure clients cannot reach the app from those addresses without going through the proxy.
 - The proxy must append the client address to `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
 - Only the address changes. `X-Forwarded-Host` and `X-Forwarded-Proto` are still not trusted.
