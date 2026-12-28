@@ -22,13 +22,13 @@ migrations/           the app's own SQL migrations, numbered from 0100 (the runn
 
 This is the one supported way to get from nothing to a running Open Backend instance on your own machine. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
 
-You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.17` with the release you want; the folder's `package.json` pins the same version.
+You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.18` with the release you want; the folder's `package.json` pins the same version.
 
 ```bash
 # 1. Get this folder from the release source archive (about 19 MB; nothing else is kept)
-curl -sSL -o open-backend.tgz https://github.com/hoanganh8389/open-backend/archive/refs/tags/v0.9.17.tar.gz
-tar -xzf open-backend.tgz open-backend-0.9.17/templates/tarball-app
-mv open-backend-0.9.17/templates/tarball-app myapp && cd myapp
+curl -sSL -o open-backend.tgz https://github.com/hoanganh8389/open-backend/archive/refs/tags/v0.9.18.tar.gz
+tar -xzf open-backend.tgz open-backend-0.9.18/templates/tarball-app
+mv open-backend-0.9.18/templates/tarball-app myapp && cd myapp
 
 # 2. Install the core + the CLI from the release tarballs (run it in this folder, not inside another pnpm workspace)
 pnpm install
@@ -42,7 +42,7 @@ export NODE_ENV=production
 APP_RUNTIME_ROLE=myapp_runtime pnpm run migrate
 pnpm run install-modules
 
-# 5. First tenant + owner, once (core newer than 0.9.17): the sign-in goes to .owner-signin.txt (mode 600, git-ignored)
+# 5. First tenant + owner, once (core 0.9.18 or newer): the sign-in goes to .owner-signin.txt (mode 600, git-ignored)
 pnpm run bootstrap
 
 # 6. Start: bootstrap again (stops if a migration is not applied), doctor (stops on a ✗ line), then the server
@@ -50,7 +50,7 @@ export DB_SET_ROLE=myapp_runtime
 pnpm run up           # prints READY <state>
 curl http://127.0.0.1:4100/api/v1/system/health/ready
 curl http://127.0.0.1:4100/api/v1/hello/ping
-curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may call (core newer than 0.9.17)
+curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may call (core 0.9.18 or newer)
 
 # 7. Sign in as the owner (values from .owner-signin.txt); the temporary password only allows change-password, me and logout
 curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H "content-type: application/json" \
@@ -65,7 +65,7 @@ What you should see, and what it means:
 <!-- [2026-12-28 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — steps 5–6: bootstrap (first tenant + owner, local sign-in file) and up (bootstrap, doctor, start); nothing migrates by itself -->
 - `bootstrap` never migrates: with a migration not applied it stops with `UAR_SCHEMA_PENDING` and the command to run. On a database with no tenant it creates the first one (`main`, or `TENANT_CODE`) and its owner `owner@main.local` with a temporary password, changed at the first sign-in. Run again, it only says the owner exists. It runs as the login role, never as `DB_SET_ROLE`.
 <!-- [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — step 7: sign-in routes of the core (main.mjs sets auth: true) -->
-- Sign-in (step 7) uses the core's own routes (`main.mjs` sets `auth: true`; core newer than 0.9.17): login, refresh, logout, me, change-password, password reset and invites. Self-signup stays off unless the tenant setting `bizcity.auth.self_signup` turns it on.
+- Sign-in (step 7) uses the core's own routes (`main.mjs` sets `auth: true`; core 0.9.18 or newer): login, refresh, logout, me, change-password, password reset and invites. Self-signup stays off unless the tenant setting `bizcity.auth.self_signup` turns it on.
 - `doctor` ends with `0 fail`. Two warnings are expected on a fresh copy: the README has no `bizcity:core-version` block (add the line `doctor` prints), and the Failure Ledger needs an open-backend checkout (`--core <dir>`), which a standalone app does not have.
 - `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
@@ -88,7 +88,7 @@ for await (const n of api.listAll('hello.note.list', { limit: 50 })) console.log
 await api.logout();
 ```
 
-The same steps run as a script in the open-backend repository, `examples/lean-client/run.mjs` (`BASE`, `TENANT`, `EMAIL`, `PASSWORD` from the environment), and in its automated test against this template. Core newer than 0.9.17.
+The same steps run as a script in the open-backend repository, `examples/lean-client/run.mjs` (`BASE`, `TENANT`, `EMAIL`, `PASSWORD` from the environment), and in its automated test against this template. Core newer than 0.9.18.
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
@@ -129,7 +129,7 @@ The core writes run logs, attachments and evidence seals under `DATA_DIR` (defau
 Add a module by creating `modules/<key>/`, adding one import line in `modules.mjs`, and running `node ops.mjs install` again.
 
 <!-- [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 -->
-A module someone else packed (`bizcity module pack`) needs no import line. With a core newer than 0.9.17:
+A module someone else packed (`bizcity module pack`) needs no import line. With a core 0.9.18 or newer:
 
 ```bash
 pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into modules/greet, recorded in module-artifacts.lock.json

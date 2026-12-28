@@ -2,6 +2,20 @@
 
 ## [Chưa phát hành]
 
+## [0.9.18] — 2026-12-29
+
+<!-- [2026-12-29 01:39 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.18 -->
+Over 0.9.17. **Three new core migrations: 0037** (`api_keys.expires_at`, nullable column), **0038 and 0039** (redefine `public.bizcity_tenant_visible(bigint)`; no table or data change). No public export was removed. Two behaviour changes need work in the app before you upgrade:
+
+1. **Row-level security denies when the tenant is missing (0039).** A connection with no tenant used to see every tenant's rows; it now sees none and cannot write any. Reads do not fail, they return zero rows, so check every path that runs outside a signed-in request: password sign-in and SSO written by the app, installation or webhook keys, tenant creation (triggers on `tenants` too), start-up jobs, CLI scripts, and metrics over all tenants. When the tenant is known, run the work in it (`withKnownTenant`, or `withRequestContext` with `tenantId`). Only when it cannot be known yet, or the work really covers every tenant, use `withSystemScope(conn, reason, fn)`.
+2. **An agent can no longer confirm its own MCP write (OB14-R2).** A person approves it from another signed-in session with `POST /api/v1/mcp/approve`. An app that offers MCP writes needs a place for people to approve.
+
+**Upgrade an app that has its own migrations:** if one of them runs `CREATE OR REPLACE FUNCTION public.bizcity_tenant_visible`, core 0038 and 0039 must be applied after it, or the open version wins on a fresh database while the ledger still lists 0039 as applied. Readiness (`checks.rls`) and `bizcity doctor` (`rls`) fail with `UAR_RLS_FAIL_OPEN` in that case. open-ketoan declares 0037–0039 as "run last" in its migration hooks.
+
+**Rollback:** the down files of 0039, 0038 and 0037 restore the previous function and drop the column. Rolling back only the packages leaves the function closed, and 0.9.17 does not open the system scope for its own cross-tenant reads (sign-in by API key, refresh, event dispatcher), so roll the migrations back together with the packages.
+
+**During the deploy:** a 0.9.17 process that is still running against a database already migrated to 0039 has the same problem: API-key sign-in, session refresh and event delivery find nothing until that process is replaced. Migrate and switch the processes in one step, or stop the old ones first.
+
 <!-- [2026-12-29 12:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 -->
 - **AT-30 customer-repo check: the `bizcity init` starter is not core.** Since the CLI package carries the starter app (`package/templates/app`, OB01-R2), `tools/kiem-repo-khach.mjs` counted its files and migrations as core. As a result, a repo that shares starter files (`bizcity.lint.json`, `pnpm-workspace.yaml`, `tools/lint/no.json`) failed, and the starter's `0101_hello_note.sql` became the "last core migration". The starter files of the CLI package are now counted apart (`stats.starterFiles`); every other file of every package is still core, and all checks are unchanged. AT-30 adds two cases: copying starter files passes, copying the CLI's own code is still caught.
 
