@@ -7,8 +7,8 @@ keywords: [accounting intake, ghi sổ, yêu cầu ghi sổ, intake, accounting.
 version: 0.1.0
 language: en
 repo: hoanganh8389/open-backend
-commit: 29fee9c6c364aa4f9c8e8fe77ed3c137d01b29ff
-updated: 2026-12-28
+commit: 739f6abf829e1cce7063727d94c0d701e3179466
+updated: 2026-12-29
 origin: retrospective
 spec: proposed
 implementation: partial
