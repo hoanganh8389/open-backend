@@ -21,7 +21,7 @@ node tools/backend-maturity.mjs --check                                        #
 - **C1** mapped (sources, lane, Lean requirements). **C2** every declared check passes on current evidence and every M2/M3 Lean requirement has code. A pillar whose tests pass but whose Lean feature is missing stays C1. **C3–C5** need evidence from an app outside the core, an operated release, or reuse receipts; the tool cannot grant them yet.
 - Skipped, not run or stale evidence (test file changed after the run) never counts as PASS. The evidence rule is `checkResult` of `tools/trust-scoreboard.mjs`, not a second copy.
 - Score = sum of weight × level / 5. The functional estimate column is an analyst estimate from reading code; it is shown apart and never enters the score.
-- Stage M1 closes only when every pillar is mapped and has an owner.
+- Stage M1 closes only when every pillar is mapped and has an owner. Owner assigned a lane per pillar on 2026-12-28 (OB01–OB07 T, OB08–OB12 I, OB13–OB16 R) <!-- [2026-12-28 09:25 AM Johnny Chu - Chu Hoàng Anh] CER-W0 -->.
 - Deferred items (managed cloud, HA, marketplace…) are outside the Lean roadmap, not counted as pass or N/A.
 - M2A gates pass only on journey evidence (pinned artifact, real PostgreSQL, external consumer); until then they are NOT_RUN and readiness is 0. <!-- [2026-12-28 09:03 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 -->
 - LF routing lanes are proposals; the owner assigns DRIs and work is claimed in `docs/phases/CLAIMS.md` before code.
