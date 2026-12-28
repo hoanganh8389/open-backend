@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 12:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 -->
+- **AT-30 customer-repo check: the `bizcity init` starter is not core.** Since the CLI package carries the starter app (`package/templates/app`, OB01-R2), `tools/kiem-repo-khach.mjs` counted its files and migrations as core. As a result, a repo that shares starter files (`bizcity.lint.json`, `pnpm-workspace.yaml`, `tools/lint/no.json`) failed, and the starter's `0101_hello_note.sql` became the "last core migration". The starter files of the CLI package are now counted apart (`stats.starterFiles`); every other file of every package is still core, and all checks are unchanged. AT-30 adds two cases: copying starter files passes, copying the CLI's own code is still caught.
+
 <!-- [2026-12-28 10:15 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI -->
 - **Shared filters for tenant roles (BL-28, open-ketoan UAT80).** `core.views.shared.save` now accepts the code of an active tenant role (job position such as `vitri_ke_toan_tong_hop`, or a variant like `cua-hang-truong`; restriction roles are refused) besides system roles, and `core.views.shared.list` counts the tenant roles the caller holds anywhere (tenant, branch, warehouse or org-unit scope; operate purpose, inside the validity window, role active). The saved-views value check accepts role codes with `-` up to 60 characters, the same shape as the role key of `core.roles.assign`. No migration, no API surface change.
 

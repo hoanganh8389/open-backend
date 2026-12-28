@@ -4,7 +4,8 @@
 //   ② cài offline từ tgz, CSDL trống: CSDL A chỉ migrate lõi, CSDL B migrate lõi + repo ⇒ vân lược đồ của MỌI đối tượng lõi (cột, ràng buộc, chỉ mục,
 //      trigger, policy, hàm) ở B = A; B có thêm đúng schema mod_computer_specs; cài module, chạy production: 2 action trả lời, lõi READY;
 //   ③ đột biến (mỗi cái phải bị bắt): chép một tệp lõi (CRLF) vào repo · migration ALTER bảng lõi (và chạy thật: vân lõi đổi) · INSERT vào bảng lõi ·
-//      khoá module của lõi · action ngoài tiền tố · defineEntity thực thể lõi · migration đánh số 0001_ (xếp trước lõi, L-187); giấy phép trùng lõi và tệp tí hon KHÔNG tính; dùng sai thoát 2.
+//      khoá module của lõi · action ngoài tiền tố · defineEntity thực thể lõi · migration đánh số 0001_ (xếp trước lõi, L-187) · chép mã gói CLI;
+//   [2026-12-29 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 — mẫu app `bizcity init` trong gói CLI (package/templates/app) là tệp để chép, không là lõi: chép nó vào repo ĐẠT; giấy phép trùng lõi và tệp tí hon KHÔNG tính; dùng sai thoát 2.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -58,6 +59,8 @@ test('AT-30 repo khách chỉ thêm thuộc tính / action / bảng của mình;
   assert.equal(r.stats.compared, walk(app).length, 'mọi tệp của repo đều được so (không tệp nào nhỏ / giấy phép trong mẫu)');
   assert.ok(r.stats.coreFiles > 300 && r.stats.coreTables > 30, `so với đủ bộ phát hành: ${JSON.stringify(r.stats)}`);
   assert.deepEqual(r.stats.modules, ['computer-specs']);
+  // [2026-12-29 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 — gói CLI mang mẫu app của `bizcity init` (package/templates/app): tệp để chép vào repo khách, đếm riêng, không là lõi
+  assert.ok(r.stats.starterFiles > 10, `mẫu khởi đầu trong gói CLI được nhận ra: ${JSON.stringify(r.stats)}`);
   for (const f of walk(app)) {
     for (const m of readFileSync(f, 'utf8').matchAll(/from '(@bizcity\/[^']+)'/g)) assert.ok(['@bizcity/server', '@bizcity/module-sdk'].includes(m[1]), `${path.relative(app, f)} import ${m[1]}`);
   }
@@ -150,6 +153,18 @@ test('AT-30 repo khách chỉ thêm thuộc tính / action / bảng của mình;
   const v8 = errs(variant('thu-tu', (d) => cpSync(path.join(d, 'migrations', '0100_computer_specs.sql'), path.join(d, 'migrations', '0001_computer_specs.sql'))));
   assert.equal(v8.errors.length, 1, v8.errors.join('\n'));
   assert.match(v8.errors[0], /^migrations\/0001_computer_specs\.sql: tên xếp trước migration cuối của lõi 00\d\d_.*\.sql — .*đánh số từ 0100$/);
+
+  // [2026-12-29 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 — mẫu khởi đầu: chép tệp của mẫu `bizcity init` (và migration 0101 của nó) vào repo là ĐẠT; chép mã của chính gói CLI vẫn bị bắt
+  const cli = path.join(tgz, `bizcity-cli-${VER}.tgz`);
+  const ent = tgzEntries(cli);
+  const starterOps = ent.find((e) => e.name === 'package/templates/app/ops.mjs');
+  const starterSql = ent.find((e) => /^package\/templates\/app\/migrations\/0101_.*\.sql$/.test(e.name));
+  const cliMain = ent.find((e) => e.name === 'package/src/cli.mjs');
+  assert.ok(starterOps && starterSql && cliMain, 'gói CLI có mẫu app + mã CLI');
+  const v9 = errs(variant('mau-khoi-dau', (d) => { writeFileSync(path.join(d, 'ops.mjs'), starterOps.body); writeFileSync(path.join(d, 'migrations', path.posix.basename(starterSql.name)), starterSql.body); }));
+  assert.deepEqual(v9, { status: 0, errors: [] }, 'tệp của mẫu khởi đầu là tệp của repo khách');
+  const v10 = errs(variant('chep-cli', (d) => { mkdirSync(path.join(d, 'vendor')); writeFileSync(path.join(d, 'vendor', 'cli.mjs'), cliMain.body); }));
+  assert.deepEqual(v10.errors, [`vendor/cli.mjs: trùng băm với lõi bizcity-cli-${VER}.tgz:package/src/cli.mjs — chép lõi vào repo; dùng gói phát hành thay vì chép`]);
 
   // không phải bản chép: giấy phép trùng lõi, tệp tí hon
   //   (gói phát hành không kèm LICENSE ⇒ nguồn thứ hai là thư mục chỉ có LICENSE của lõi: cũng là cách dùng nhiều --loi)
