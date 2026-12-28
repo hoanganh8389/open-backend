@@ -2164,6 +2164,97 @@
       ],
       "commit": "bc674d3440fbe58a879723d23079a8d09bc13e50",
       "at": "2026-12-28T20:57:17.982Z"
+    },
+    "packages/platform/test/ob03-r2b-rows.test.mjs": {
+      "sha": "8c2443e3d7b1f479b937b79c610abed71ff71f646ffaf0865c66b3434fccfa1e",
+      "exit": 0,
+      "ms": 5869,
+      "tests": [
+        {
+          "name": "xem: dòng chi nhánh mình ⇒ được; chi nhánh khác (thấy qua RLS) ⇒ FORBIDDEN kèm mã lý do; đơn vị khác ⇒ NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "thêm: nơi lấy từ giá trị đã kiểm; chi nhánh không có quyền ⇒ FORBIDDEN, không ghi",
+          "status": "pass"
+        },
+        {
+          "name": "sửa: kiểm dòng đã lưu; chuyển sang chi nhánh không có quyền ⇒ FORBIDDEN; đơn vị / người lập trong thân yêu cầu bị bỏ qua",
+          "status": "pass"
+        },
+        {
+          "name": "xoá = lưu trữ: chi nhánh khác ⇒ FORBIDDEN; chi nhánh mình ⇒ lưu trữ (không xoá cứng)",
+          "status": "pass"
+        },
+        {
+          "name": "nhập: từng dòng như một lần thêm (một dòng sai nơi ⇒ không ghi dòng nào); nhập nền với place ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "collection khai permissions cũ: không kiểm theo dòng (như trước)",
+          "status": "pass"
+        },
+        {
+          "name": "khai place sai ⇒ chặn lúc nạp",
+          "status": "pass"
+        }
+      ],
+      "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
+      "at": "2026-12-28T21:28:35.220Z"
+    },
+    "packages/platform/test/ob03-r2c-list.test.mjs": {
+      "sha": "70f665027e4e6917ad22986c26ef12eed2a61caef6904ebe51d61b7e9616898c",
+      "exit": 0,
+      "ms": 5830,
+      "tests": [
+        {
+          "name": "danh sách: toàn đơn vị thấy hết; chi nhánh chỉ thấy chi nhánh mình; \"chỉ của mình\" chỉ thấy dòng mình lập; đơn vị khác không thấy",
+          "status": "pass"
+        },
+        {
+          "name": "danh sách khớp get (requireDocument) cho từng người × từng dòng",
+          "status": "pass"
+        },
+        {
+          "name": "xuất ngay và tìm qua cùng lọc; xuất nền có lọc theo dòng ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "collection khai permissions cũ: danh sách không lọc theo dòng (như trước)",
+          "status": "pass"
+        },
+        {
+          "name": "creatorLimit: hỏi bộ tính — không điều kiện ⇒ any; creator self ⇒ self; tách nhiệm ⇒ not_self; không luật ⇒ none",
+          "status": "pass"
+        },
+        {
+          "name": "toàn đơn vị không điều kiện: không lọc theo dòng ⇒ xuất nền không bị chặn vì lọc",
+          "status": "pass"
+        }
+      ],
+      "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
+      "at": "2026-12-28T21:28:41.111Z"
+    },
+    "packages/platform/test/ob03-r2-view-window.test.mjs": {
+      "sha": "8ea205c02c881f120722b0359613bdc8381596be28933117cdf12c2f6a29f465",
+      "exit": 0,
+      "ms": 7616,
+      "tests": [
+        {
+          "name": "danh sách == get cho từng người × từng dòng, có cửa sổ xem (biên 30 / 31 ngày, dòng không ngày, hai cửa sổ, cửa sổ + của mình)",
+          "status": "pass"
+        },
+        {
+          "name": "đúng dòng mong đợi theo cửa sổ (không chỉ \"khớp nhau\")",
+          "status": "pass"
+        },
+        {
+          "name": "listLimits: tuổi lớn nhất theo người lập, từ explain",
+          "status": "pass"
+        }
+      ],
+      "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
+      "at": "2026-12-28T21:28:48.783Z"
     }
   }
 }

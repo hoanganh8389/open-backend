@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 04:28 AM Johnny Chu - Chu Hoàng Anh] OB03-R2d -->
+- **Lean board: OB03-R2 is now present (per-collection rules).** The evidence covers slices a, b and c and the view window (#1109, #1117, #1140, #1144, #1149). `ob03-r2b-rows`, `ob03-r2c-list` and `ob03-r2-view-window` are new checks, run on a clean build under `oc_app`. The score stays 36 / 100, M1, because OB03 is still held back by OB03-R3 (the policy editor). Open outside this criterion: `edit_window_days` on view-permission rules in lists, and the database source of stored conditions, which waits on the owner (B).
+
 <!-- [2026-12-29 04:12 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW -->
 - **Collection lists respect the view window (OB03-R2, view_window_days).** A collection may now declare `access.docDate`, a declared `date` field holding the row's document date. `get` reads it from the stored row. The list, export and search keep only rows within the caller's `view_window_days`. `listLimits` in `core/authz` finds the window, separately for the caller's own rows and for others', by asking `explain`; it copies no rules. A test checks that list == get for every person and row. Without `docDate`, a rule with a view window refuses every row, in `get` and in the list alike.
 
