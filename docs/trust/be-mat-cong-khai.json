@@ -497,6 +497,15 @@
       ],
       "mat": [],
       "goi": "platform"
+    },
+    {
+      "date": "2026-12-28",
+      "reason": "CER-A5: H2 reference host (examples/h2-reference-host) dùng resolvePort (cầu outbox → intake), registerSubscribers (gắn cầu), hostDescription (host dẫn xuất CER-A4) — chỉ thêm 3 tên, không đổi chữ ký nào (lane T duyệt)",
+      "them": 3,
+      "doi": 0,
+      "doiVD": [],
+      "mat": [],
+      "goi": "platform"
     }
   ],
   "entries": [
@@ -1754,6 +1763,14 @@
       "fp": "3be7ce1b541b"
     },
     {
+      "key": "platform/core/events#registerSubscribers",
+      "usedBy": [
+        "examples"
+      ],
+      "sig": "(defs: SubscriberDef[]): void",
+      "fp": "179258983803"
+    },
+    {
       "key": "platform/core/events#SubscriberDef",
       "usedBy": [
         "open-ketoan"
@@ -1920,6 +1937,14 @@
       ],
       "sig": "(defs: readonly HookDef[]): void",
       "fp": "d6685513dcdc"
+    },
+    {
+      "key": "platform/core/host-description#hostDescription",
+      "usedBy": [
+        "examples"
+      ],
+      "sig": "(): PlanHost",
+      "fp": "b8b07b8b2d80"
     },
     {
       "key": "platform/core/http#idParamSchema",
@@ -2961,6 +2986,14 @@
       ],
       "sig": "<T>(key: PortKey<T>, make: (c: PortCall) => T, opts?: { replaces?: string; }): void",
       "fp": "5bdb09c6dab0"
+    },
+    {
+      "key": "platform/core/ports#resolvePort",
+      "usedBy": [
+        "examples"
+      ],
+      "sig": "<T>(key: PortKey<T>, call: PortCall): T",
+      "fp": "5cda98c77a36"
     },
     {
       "key": "platform/core/presence#agentLabel",
