@@ -2139,6 +2139,31 @@
       ],
       "commit": "4c7ded810f2b48efa489b381b608e1ac1cf4090e",
       "at": "2026-12-28T20:41:52.473Z"
+    },
+    "packages/platform/test/ob10-domain-stream.test.mjs": {
+      "sha": "96d97b3a522ce49e654327730c8fc6646e439f534aec0809ac213e162deef782",
+      "exit": 0,
+      "ms": 20051,
+      "tests": [
+        {
+          "name": "khai báo: loại sai khuôn / quyền sai khuôn / fields rỗng, trùng, sai khuôn / khai lại khác ⇒ ném; khai lại y hệt được",
+          "status": "pass"
+        },
+        {
+          "name": "đăng ký: 401 chưa đăng nhập; khoá API (dù có quyền) ⇒ 403; loại chưa khai ⇒ 400; không quyền đọc loại nào ⇒ 403; con trỏ sai ⇒ 400",
+          "status": "pass"
+        },
+        {
+          "name": "chỉ khoá trong danh sách trắng ra luồng; loại chưa khai và đơn vị khác không ra; nối lại bằng Last-Event-ID không hổng, không lặp",
+          "status": "pass"
+        },
+        {
+          "name": "quyền tính lại mỗi lần giao: vai bổ sung bị thu hồi giữa luồng ⇒ ngừng giao (luồng vẫn mở)",
+          "status": "pass"
+        }
+      ],
+      "commit": "bc674d3440fbe58a879723d23079a8d09bc13e50",
+      "at": "2026-12-28T20:57:17.982Z"
     }
   }
 }

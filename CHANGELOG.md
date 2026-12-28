@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:56 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10 luồng sự kiện miền (thử nghiệm) -->
+- **Experimental: a domain-event SSE stream.** The shape may still change. A module declares which event types may stream with `defineStreamEvent({ type, permission, fields })`; `fields` is an allowlist of top-level `data` keys, and an undeclared type never streams. The app opts in with `mountDomainEventStreamRoutes(app)`, which serves `GET /api/v1/events/stream?types=`. It is session-only (an API key gets 403), the permission is re-checked on every delivery, and `Last-Event-ID` (the outbox `seq`) resumes with no gap; an unknown or too-old cursor gets `event: reset`. There is no per-record filtering, so an event that needs it must not be declared. The core declares no types. The notification stream and this stream now share one SSE server (`serveSse` in `events-stream.ts`).
+
 <!-- [2026-12-29 03:48 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c -->
 - **Collection lists filtered by place and creator (OB03-R2, slice c).** For a collection declared with `defineCollection({ access })`, the list, the immediate export and search now return only the rows the caller may view. The filter is applied before counting, sorting and paging. Place works as in `workspaceWhere`. Creator comes from the new `creatorLimit` in `core/authz`, which asks the engine instead of copying rule matching. The list agrees with `get` for every person and row. Callers with a row filter get `FORBIDDEN` from the background export; they use the immediate export. API keys, sessions without a role list and tenant-wide seats without conditions are unchanged.
 

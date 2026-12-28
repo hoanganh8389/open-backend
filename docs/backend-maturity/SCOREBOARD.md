@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 36 / 100 · stage M1 · checks 73/73 PASS**
+**Verified score 36 / 100 · stage M1 · checks 74/74 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -159,6 +159,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB10 | `packages/platform/test/app-webhook.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/server/test/at25-outbox.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/ob10-sse.test.mjs` | PASS | 8 ca: 8 qua · 0 trượt · 0 bỏ qua |
+| OB10 | `packages/platform/test/ob10-domain-stream.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/file-links.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/import-nen.test.mjs` | PASS | 10 ca: 10 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/ob11-upload.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
