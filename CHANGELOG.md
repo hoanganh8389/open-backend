@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 04:12 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW -->
+- **Collection lists respect the view window (OB03-R2, view_window_days).** A collection may now declare `access.docDate`, a declared `date` field holding the row's document date. `get` reads it from the stored row. The list, export and search keep only rows within the caller's `view_window_days`. `listLimits` in `core/authz` finds the window, separately for the caller's own rows and for others', by asking `explain`; it copies no rules. A test checks that list == get for every person and row. Without `docDate`, a rule with a view window refuses every row, in `get` and in the list alike.
+
 <!-- [2026-12-29 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 -->
 - **Two new `kiem-i18n` findings on main paid off.** The console's row-count cell now writes its number through the shared web-shell formatter (`num` + `intlLocale`, passed in by the app) instead of `toLocaleString`. `calendar.ts` keeps its `Intl.DateTimeFormat`: it reads the wall-clock parts of an instant in a time zone for business-day arithmetic and shows nothing to a user, so the line now carries `// i18n: miễn` with that reason. `kiem-i18n --check`: new 0 (was 2).
 

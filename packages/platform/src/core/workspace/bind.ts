@@ -7,7 +7,7 @@ import type { Db } from '../../db/client.js';
 import type { ActionContext } from '../actions.js';
 import { listModulePermissions, type AuthContext, type Permission } from '../auth.js';
 import { AUTHZ_PURPOSES, type AuthzPurpose, type AuthzResourceContext } from '../authz/types.js';
-import { creatorLimit } from '../authz/engine.js';
+import { listLimits, localDayBefore, type ListSide } from '../authz/engine.js';
 import { permissionCatalog } from '../authz/scope.js';
 import { openWorkspace, requireSeatAccess, requireSeatOf, seatScope, seatWhere, workspaceError, type PlaceColumns, type ServerSeat, type Workspace } from './seats.js';
 
@@ -102,9 +102,11 @@ export async function workspaceWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 
  * sees only rows whose `creatorColumn` is the caller. Without `place` a seat that covers the whole tenant sees every row and a branch seat none,
  * as `requireDocument` decides for a row with no place. Returns null when no row filter applies: an API key or a session without its role list,
  * which `requireDocument` also judges by its permission set alone, or a seat that sees every row of the tenant.
+ * With `docDate` (a `date` column) each seat also keeps only rows whose document date is within the rule's `view_window_days` (`listLimits`);
+ * `createdAt` says the rows carry a creation time, so the probes match what `get` sees.
  * @bizcity-role GRD DAT
  */
-export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 'legacyAuth'>, permission: Permission, opts: { place?: PlaceColumns; creatorColumn: string }, purpose: AuthzPurpose = 'operate'): Promise<RawBuilder<boolean> | null> {
+export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 'legacyAuth'>, permission: Permission, opts: { place?: PlaceColumns; creatorColumn: string; docDate?: string; createdAt?: boolean }, purpose: AuthzPurpose = 'operate'): Promise<RawBuilder<boolean> | null> {
   const auth = ctx.legacyAuth;
   if (auth.kind !== 'user' || !auth.roles) return null;
   const ws = ctx.seat?.workspace ?? await openWorkspace(ctx.data.tx, auth);
@@ -114,12 +116,17 @@ export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' |
   for (const s of seats) {
     const scope = await seatScope(ws, s, permission, purpose);
     if (scope.kind === 'empty') continue;
-    const limit = creatorLimit({ ...base, assignments: s.assignments });
-    if (limit === 'none') continue;
+    // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — người lập + tuổi ngày chứng từ của từng ghế (listLimits) thay cho creatorLimit
+    const { mine, others } = listLimits({ ...base, assignments: s.assignments }, { createdAt: !!opts.createdAt, docDate: !!opts.docDate });
+    if (!mine && !others) continue;
+    const open = (x: ListSide) => !!x && x.docMaxAgeDays === null;
     // A seat that sees every row of the tenant needs no filter: the list stays as before (and a background export can run).
-    if (limit === 'any' && scope.kind === 'all' && !scope.except.branchIds.length && !scope.except.warehouseIds.length && !scope.except.orgPaths.length) { checked.add(ctx.data.tx); return null; }
-    const place = seatWhere(scope, opts.place ?? {});
-    parts.push(limit === 'self' ? sql<boolean>`(${place} AND ${col} = ${me})` : limit === 'not_self' ? sql<boolean>`(${place} AND ${col} IS DISTINCT FROM ${me})` : place);
+    if (open(mine) && open(others) && scope.kind === 'all' && !scope.except.branchIds.length && !scope.except.warehouseIds.length && !scope.except.orgPaths.length) { checked.add(ctx.data.tx); return null; }
+    const dated = (x: NonNullable<ListSide>) => (x.docMaxAgeDays === null || !opts.docDate ? null : sql<boolean>`${sql.ref(opts.docDate)} >= ${localDayBefore(ws.now, x.docMaxAgeDays)}::date`);
+    const sideSql = (x: ListSide, who: RawBuilder<boolean>): RawBuilder<boolean> | null => { if (!x) return null; const d = dated(x); return d ? sql<boolean>`(${who} AND ${d})` : who; };
+    const both = mine && others && mine.docMaxAgeDays === others.docMaxAgeDays ? sideSql(mine, sql<boolean>`true`) : null;
+    const who = both ?? sql<boolean>`(${sql.join([sideSql(mine, sql<boolean>`${col} = ${me}`), sideSql(others, sql<boolean>`${col} IS DISTINCT FROM ${me}`)].filter((x): x is RawBuilder<boolean> => !!x), sql` OR `)})`;
+    parts.push(sql<boolean>`(${seatWhere(scope, opts.place ?? {})} AND ${who})`);
   }
   checked.add(ctx.data.tx);
   return parts.length ? sql<boolean>`(${sql.join(parts, sql` OR `)})` : sql<boolean>`false`;
