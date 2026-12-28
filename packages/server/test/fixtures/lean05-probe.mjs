@@ -15,6 +15,8 @@ const url = process.env.DATABASE_URL;
 const q = async (sql, args = []) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(sql, args)).rows; } finally { await c.end(); } };
 
 let out;
+// [2026-12-29 04:16 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — `ms`: time of the op inside the process (the caller also times the whole process, Node start included)
+const t0 = performance.now();
 try {
   let data;
   if (arg.op === 'seed') {
@@ -72,8 +74,14 @@ try {
   // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — negative case: take ONE table away from a role that keeps its other grants
   else if (arg.op === 'revoke-one') { await q(`REVOKE SELECT ON ${arg.table} FROM ${arg.role}`); data = { revoked: arg.table }; }
   else if (arg.op === 'migrate') data = { applied: await S.migrate({ runtimeRole: arg.role }) };
+  // [2026-12-29 04:16 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — first ready of a server start (the end of an RTO): build the sample app's server and run readiness once
+  else if (arg.op === 'ready') {
+    const F = await import('./console-fixture.mjs');
+    const s = await F.consoleServer({ console: false });
+    try { const r = await s.readiness(); data = { ready: r.ok, grants: r.checks.grants ?? null }; } finally { await s.close(); }
+  }
   else throw new Error(`unknown op ${arg.op}`);
-  out = { ok: true, data };
+  out = { ok: true, data, ms: Math.round(performance.now() - t0) };
 } catch (e) {
   out = { ok: false, error: { code: e.code ?? e.name, message: String(e.message).slice(0, 400), details: e.details ?? [] } };
 }
