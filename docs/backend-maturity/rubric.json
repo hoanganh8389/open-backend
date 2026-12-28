@@ -131,8 +131,8 @@
           "id": "OB03-R2",
           "stage": "M2",
           "what": "per-collection list/view/create/update/delete rules, deny by default, enforced server side",
-          "status": "partial",
-          "ref": "packages/platform/src/entity/entity.ts — slice a: per-operation access (list / view / create / update / delete), deny by default, enforced at runAction (#1109, c64bda40; API record #1117); record-level rules (slices b, c of design #1108) not yet"
+          "status": "present",
+          "ref": "packages/platform/src/entity/entity.ts + core/authz/engine.ts (creatorLimit, listLimits) + core/workspace/bind.ts (collectionWhere) — slice a: per-operation access, deny by default, enforced at runAction (#1109, #1117); slice b: view / update / archive / note / import checked on the stored row through the authz engine (#1140); slice c: list / export / search filtered by place and creator before count and paging (#1144); view window: list == get with view_window_days (#1149). Open, outside this criterion: edit_window_days on a view-permission rule is not filtered in lists; stored rule conditions have no database source until the owner decides (B) (CHECK on tenant_role_rules.conditions allows only {})"
         },
         {
           "id": "OB03-R3",
@@ -149,6 +149,9 @@
         "packages/platform/test/action-negative.test.mjs",
         "packages/platform/test/ob03-r2a-access.test.mjs",
         "packages/platform/test/ob03-r2a-api.test.mjs",
+        "packages/platform/test/ob03-r2b-rows.test.mjs",
+        "packages/platform/test/ob03-r2c-list.test.mjs",
+        "packages/platform/test/ob03-r2-view-window.test.mjs",
         "packages/platform/test/ob-b1-system-scope.test.mjs",
         "packages/platform/test/ob-b1-explicit-tenant.test.mjs"
       ]

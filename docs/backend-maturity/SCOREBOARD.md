@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 36 / 100 · stage M1 · checks 74/74 PASS**
+**Verified score 36 / 100 · stage M1 · checks 77/77 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -15,7 +15,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 |---|---:|---|---:|---|---|---:|---|
 | OB01 Project / instance | 8 | C2 | 3.2 | OB-L4 | OB-L4 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB02 Auth / session / credentials | 9 | C2 | 3.6 | OB-L2 | OB-L2 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB03 Authorization / RLS / policy | 10 | C1 | 2 | OB-L1 | OB-L1 | 55 % | Lean requirement missing: OB03-R2, OB03-R3 |
+| OB03 Authorization / RLS / policy | 10 | C1 | 2 | OB-L1 | OB-L1 | 55 % | Lean requirement missing: OB03-R3 |
 | OB04 Data API over app-owned tables | 8 | C2 | 3.2 | OB-L1 | OB-L1 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB05 Schema / migrations | 7 | C2 | 2.8 | OB-L1 | OB-L1 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB06 REST / OpenAPI | 8 | C2 | 3.2 | OB-L2 | OB-L2 | 60 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
@@ -34,7 +34,6 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Requirement | Stage | What | Where |
 |---|---|---|---|
-| OB03-R2 | M2 | per-collection list/view/create/update/delete rules, deny by default, enforced server side | packages/platform/src/entity/entity.ts — slice a: per-operation access (list / view / create / update / delete), deny by default, enforced at runAction (#1109, c64bda40; API record #1117); record-level rules (slices b, c of design #1108) not yet |
 | OB03-R3 | M2 | policy editor in the console | packages/web-shell/src/roles-screen.tsx (roles only) |
 | OB08-R3 | M3 | files, jobs / events, logs, API playground screens | core/jobs-actions.ts has no screen |
 | OB12-R2 | M4 | job timeout, crash counter for poison events, cron expressions | job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision) |
@@ -123,6 +122,9 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB03 | `packages/platform/test/action-negative.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/ob03-r2a-access.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/ob03-r2a-api.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
+| OB03 | `packages/platform/test/ob03-r2b-rows.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
+| OB03 | `packages/platform/test/ob03-r2c-list.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
+| OB03 | `packages/platform/test/ob03-r2-view-window.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/ob-b1-system-scope.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/ob-b1-explicit-tenant.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/list-action.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
