@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 -->
+- **OpenAPI 3.1 from the registered actions (OB06-R2).** New `packages/platform/src/core/openapi.ts`: `buildOpenApi(defs, viewer)` (pure, deterministic) turns every action with `expose.http` into an operation — path params, query or JSON body, `Idempotency-Key` header, `dryRun`, success envelope with the output schema, shared error envelope, bearer / `x-api-key` security — from the same zod schemas via zod 4 `z.toJSONSchema` (no new dependency). `mountOpenApi(app)` serves it as action `core.meta.openapi` (`GET /api/v1/meta/openapi`, standard envelope) and raw at `GET /api/v1/openapi.json`; both public, and the document lists only actions the caller may run (guest: public actions only; `SIGNED_IN`: signed-in people only). Apps opt in; core does not open the route by itself.
+
 <!-- [2026-12-28 09:03 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 -->
 - **Lean board: M2A gates and LF work packages (OB-L0-02).** `docs/backend-maturity/rubric.json` (now `lean-0.2-draft`) adds the M2A Launchable Preview gates FR01–FR10, each mapped to LEAN-01…10 / G01…G24 and journey steps J01–J08, and the work packages LF-00…LF-12 with proposed routing lane, priority, dependencies and status. `tools/backend-maturity.mjs` validates the mapping, status vocabulary and dependencies, and prints M2A readiness (PASS / required; every gate is NOT_RUN until journey evidence exists) and the LF table in `SCOREBOARD.md` / `SCOREBOARD.json`. Tools, docs and tests only.
 
