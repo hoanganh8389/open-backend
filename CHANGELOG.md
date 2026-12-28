@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:39 AM Johnny Chu - Chu Hoàng Anh] CER-L1 / CER-A2 -->
+- **CER tests pass under the app role `oc_app`.** `cer-l1-purchase-contract` now reads `event_outbox` with the tenant bound (`withKnownTenant`, as production does; `emitEvent` already binds it) instead of an unbound `db` that fail-closed RLS hides. `cer-a2-plan-checks` creates its `bizcity_read.branches` fixture view on the owner connection (production views come from migrations), since `oc_app` has no CREATE on the database. Tests only; no runtime change. The CER Silk draft copies under `docs/phases/PHASE-009-…/64-cer-silk-drafts/` are removed; `docs/silk/` (#1111) is the only copy.
+
 <!-- [2026-12-29 02:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **Handover and background-export tests pass under the app role (`DB_SET_ROLE=oc_app`).** The tests now bind the tenant the way production does (`withKnownTenant` for direct calls, the event tenant context for a redelivered export job), and the daily export cleanup is exercised through the real path: daily clock → tenant outbox → dispatcher. Test-only; the production paths already bind the tenant.
 
