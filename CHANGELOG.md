@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:44 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN03 -->
+- **Lean gate LEAN-03 has a test.** `packages/platform/test/lean03-scoped-external-client.test.mjs` packs `@bizcity/web-shell`, installs it with plain npm outside the repository and runs a client process that only knows the server address and a user email / password (no `JWT_SECRET`, `DATABASE_URL` or API key in its environment; the installed package does not read them). Under a scoped role (`documents:read` + `documents:write`) it creates, reads, updates, lists and archives a `lean.note` on a real Fastify server and real PostgreSQL as `oc_app`. Admin actions (list roles, create an API key, assign itself `owner`) are not offered to it and return 403 when called directly with the same token; another tenant's note is 404 for read and update; a read-only role lists but gets 403 on create / update / archive; the database shows no key, no role assignment and the other tenant's note untouched.
+
 <!-- [2026-12-29 02:39 AM Johnny Chu - Chu Hoàng Anh] CER-L1 / CER-A2 -->
 - **CER tests pass under the app role `oc_app`.** `cer-l1-purchase-contract` now reads `event_outbox` with the tenant bound (`withKnownTenant`, as production does; `emitEvent` already binds it) instead of an unbound `db` that fail-closed RLS hides. `cer-a2-plan-checks` creates its `bizcity_read.branches` fixture view on the owner connection (production views come from migrations), since `oc_app` has no CREATE on the database. Tests only; no runtime change. The CER Silk draft copies under `docs/phases/PHASE-009-…/64-cer-silk-drafts/` are removed; `docs/silk/` (#1111) is the only copy.
 
