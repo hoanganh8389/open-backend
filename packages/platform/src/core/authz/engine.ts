@@ -274,6 +274,28 @@ export function batchAuthorize(input: Omit<AuthorizeInput, 'permission'>, permis
   return new Map(permissions.map((permission) => [permission, authorize({ ...input, permission })]));
 }
 
+// [2026-12-29 03:38 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — điều kiện người lập hiệu lực cho một danh sách: hỏi explain hai lần (dòng của mình / của người khác), không chép luật khớp
+/**
+ * Which rows by creator the given assignments allow for one permission, wherever they hold (their places are ignored; filter places separately):
+ * `any` every creator, `self` only rows the principal made, `not_self` only rows made by others (separation of duty), `none` no row.
+ * Answered by asking `explain` about a row of the principal and a row of someone else, with the other conditions met, so a list filtered with it
+ * agrees with `requireDocument` on the creator.
+ * @bizcity-role GRD
+ */
+export type CreatorLimit = 'any' | 'self' | 'not_self' | 'none';
+/**
+ * See `CreatorLimit`. Same input as `explain` without the resource.
+ * @bizcity-role GRD
+ */
+export function creatorLimit(input: Omit<AuthorizeInput, 'resource'>): CreatorLimit {
+  const me = `${input.principal.kind}:${input.principal.id}`;
+  const at = input.now.toISOString();
+  const assignments = input.assignments.map((a) => ({ ...a, scopes: [{ kind: 'all' as const }] }));
+  const ask = (createdBy: string) => explain({ ...input, assignments, resource: { createdBy, createdAt: at, docDate: at, amount: 0 } }).allowed;
+  const mine = ask(me), others = ask(`${me}#other`);
+  return mine && others ? 'any' : mine ? 'self' : others ? 'not_self' : 'none';
+}
+
 /**
  * Phạm vi được phép cho truy vấn báo cáo / xuất: hợp các phạm vi của lần gán sống có luật Cho khớp (không điều kiện tài nguyên),
  * trừ khi có luật Cấm khớp: Cấm ở BẤT KỲ nơi nào cũng làm rỗng cả kết quả (hàm thuần, không có cây đơn vị để loại đúng nơi). Route gọi `allowedScope`. Route dùng `requested ∩ allowed`; rỗng là rỗng — không bao giờ "rỗng = tất cả".

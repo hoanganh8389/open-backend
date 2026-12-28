@@ -153,6 +153,8 @@ export const EXPORT_JOBS = [listExportJob, listExportCleanup] as const;
  * @bizcity-role RNT GRD
  */
 export async function startListExport(ctx: ActionContext, def: ListDef, format: ListExportFormat, query: ListQuery, scope: ListScope, viewer: Viewer): Promise<{ jobEventId: string; format: string; estimatedRows: number }> {
+  // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — việc nền không có người gọi để lọc theo dòng: danh sách có lọc theo dòng cho người này ⇒ xuất ngay (≤ 10 000 dòng) thay vì xuất nền
+  if (await def.rowWhere?.(ctx)) throw Errors.forbidden(`Danh sách ${def.label} lọc theo nơi / người lập của bạn nên chưa xuất nền được — dùng xuất ngay (tối đa 10 000 dòng) hoặc thu hẹp bộ lọc`);
   if (!listSubscribers().some((s) => s.id === listExportJob.id)) throw Errors.notReady('Ứng dụng chưa bật xuất nền — gọi registerJobs(EXPORT_JOBS) lúc khởi động', { job: listExportJob.id });
   const tx = ctx.data.tx as Db;
   const tenantId = ctx.tenant.id;

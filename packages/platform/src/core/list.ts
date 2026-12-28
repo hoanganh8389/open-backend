@@ -78,6 +78,9 @@ export interface ListDef {
   // [2026-11-30 10:36 PM Johnny Chu - Chu Hoàng Anh] L-36 — móc chạy SAU truy vấn trang: gắn thêm trường suy ra theo lô (vd nhãn của cột tham chiếu, một truy vấn / cột / trang — không N+1).
   /** Chỉ thêm khoá mới vào dòng (không sửa cột đã khai); xuất (export) chỉ ghi cột đã khai nên không mang các khoá này. */
   decorate?: (tx: Db, tenantId: string, rows: ListRow[], viewer: Viewer | undefined) => Promise<void>;
+  // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng của người gọi (nơi + người lập), tính trong action
+  /** Row filter of the caller (places, creator), computed in the action: null = none. List, export and search apply it before totals and paging; a background export refuses when it is not null. */
+  rowWhere?: (ctx: ActionContext) => Promise<RawBuilder<boolean> | null>;
 }
 /**
  * Row scope for a list query: scope name to allowed values; null or missing means unrestricted, an empty array means no rows.
@@ -170,7 +173,8 @@ export const exportBgMaxRows = (format: ListExportFormat): number => (format ===
  * Tuỳ chọn của bước dựng tệp xuất: trần dòng, cỡ trang đọc, lỗi khi vượt trần.
  * @bizcity-role CTR DAT
  */
-export interface ExportOpts { maxRows?: number; pageSize?: number; tooLarge?: (max: number) => Error }
+// [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — where: lọc theo dòng của người gọi
+export interface ExportOpts { maxRows?: number; pageSize?: number; tooLarge?: (max: number) => Error; where?: RawBuilder<boolean> }
 /**
  * Tệp xuất dạng byte (xuất nền lưu thẳng vào kho tệp, không qua base64).
  * @bizcity-role CTR DAT
@@ -315,13 +319,15 @@ export function csvCell(v: unknown): string {
  * @bizcity-role DAT GRD
  */
 export const listEngine = {
-  async run(tx: Db, tenantId: string, def: ListDef, query: ListQuery, scope: ListScope = {}, viewer?: Viewer, opts: { maxLimit?: number; countCap?: number; countTimeoutMs?: number } = {}): Promise<ListPageResult> {
+  async run(tx: Db, tenantId: string, def: ListDef, query: ListQuery, scope: ListScope = {}, viewer?: Viewer, opts: { maxLimit?: number; countCap?: number; countTimeoutMs?: number; where?: RawBuilder<boolean> } = {}): Promise<ListPageResult> {
     // [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — SEC-1: kiểm lại nguồn / id / cột đơn vị là định danh NGAY khi chạy (không chỉ lúc defineListAction): mọi câu
     //   dưới đây ghép các định danh này vào SQL; một ListDef dựng tay không qua validateListDef cũng bị chặn trước câu SQL đầu tiên.
     if (!IDENT.test(def.from) || !IDENT.test(def.idSql ?? 'id') || !IDENT.test(def.tenantSql ?? 'tenant_id')) throw new Error(`${def.id}: from / idSql / tenantSql phải là định danh SQL`);
     const limit = Math.min(query.limit ?? 50, opts.maxLimit ?? 200);
     const tenantCol = sql.raw(def.tenantSql ?? 'tenant_id');
     const wheres: RawBuilder<boolean>[] = [sql<boolean>`${tenantCol} = ${tenantId}`];
+    // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng (ListDef.rowWhere) trước đếm, sắp, phân trang
+    if (opts.where) wheres.push(opts.where);
     for (const [name, col] of Object.entries(def.scope ?? {})) {
       const allowed = scope[name];
       if (allowed) wheres.push(allowed.length ? sql<boolean>`${sql.raw(col)} IN (${sql.join([...allowed])})` : sql<boolean>`false`);
@@ -439,7 +445,7 @@ export const listEngine = {
     const rows: ListRow[] = []; let masked: string[] | undefined; let cursor: string | undefined;
     const q: ListQuery = { ...query, cursor: undefined, limit: pageSize, sums: false, count: 'none' };
     for (;;) {
-      const p = await listEngine.run(tx, tenantId, def, { ...q, ...(cursor ? { cursor } : {}) }, scope, viewer, { maxLimit: pageSize });
+      const p = await listEngine.run(tx, tenantId, def, { ...q, ...(cursor ? { cursor } : {}) }, scope, viewer, { maxLimit: pageSize, ...(opts.where ? { where: opts.where } : {}) }); // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — where
       // [2026-11-30 07:59 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-LIST-ID — xuất chỉ ghi cột đã khai (dòng danh sách có thêm `id` cho màn)
       for (const r of p.data) rows.push(Object.fromEntries(def.columns.map((c) => [c.field, r[c.field]])) as ListRow);
       masked = p.meta.masked;
@@ -523,7 +529,9 @@ export function defineListAction(def: ListDef): { list: AnyActionDef; export?: A
     input: LIST_QUERY_INPUT, output: z.object({ data: z.array(z.record(z.string(), z.unknown())), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
     expose: { http: { method: 'GET', path, query: LIST_QUERY_INPUT }, mcp: true, ai: 'read' },
     async handler(ctx, input) {
-      const go = (tx: Db) => listEngine.run(tx, ctx.tenant.id, def, parseListQuery(input as Record<string, string>), scopeOf(def, ctx), viewerOf(ctx));
+      // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng của người gọi
+      const where = (await def.rowWhere?.(ctx)) ?? undefined;
+      const go = (tx: Db) => listEngine.run(tx, ctx.tenant.id, def, parseListQuery(input as Record<string, string>), scopeOf(def, ctx), viewerOf(ctx), where ? { where } : {});
       const page = def.runAs ? await def.runAs(ctx.data.tx, go) : await go(ctx.data.tx); // DX-P1
       return page as unknown as { data: ListRow[]; meta: Record<string, unknown> };
     },
@@ -545,7 +553,8 @@ export function defineListAction(def: ListDef): { list: AnyActionDef; export?: A
       const t = await ctx.data.tx.selectFrom('tenants').select('code').where('id', '=', ctx.tenant.id).executeTakeFirstOrThrow();
       // [2026-12-05 12:24 PM Johnny Chu - Chu Hoàng Anh] LIST-EXPORT-NEN — quá 10 000 dòng ⇒ vẫn từ chối, kèm details.background + tên action xuất nền (như nhập nền)
       const tooLarge = (max: number) => Errors.notReady(`Danh sách có hơn ${max} dòng — xuất ở nền (${startId}) hoặc thu hẹp bộ lọc`, { reason: 'EXPORT_TOO_LARGE', max, background: true, action: startId });
-      const go = (tx: Db) => listEngine.export(tx, ctx.tenant.id, def, parseListQuery(rest), scopeOf(def, ctx), viewerOf(ctx), format, { tenant: t.code, actor: ctx.actor.id }, { tooLarge });
+      const where = (await def.rowWhere?.(ctx)) ?? undefined; // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng
+      const go = (tx: Db) => listEngine.export(tx, ctx.tenant.id, def, parseListQuery(rest), scopeOf(def, ctx), viewerOf(ctx), format, { tenant: t.code, actor: ctx.actor.id }, { tooLarge, ...(where ? { where } : {}) });
       const r = def.runAs ? await def.runAs(ctx.data.tx, go) : await go(ctx.data.tx); // DX-P1
       ctx.evidence.note('list', def.id); ctx.evidence.note('format', format); ctx.evidence.note('rows', r.rowCount); ctx.evidence.note('filterHash', r.filterHash);
       return r;

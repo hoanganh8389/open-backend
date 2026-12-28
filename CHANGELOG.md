@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:48 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c -->
+- **Collection lists filtered by place and creator (OB03-R2, slice c).** For a collection declared with `defineCollection({ access })`, the list, the immediate export and search now return only the rows the caller may view. The filter is applied before counting, sorting and paging. Place works as in `workspaceWhere`. Creator comes from the new `creatorLimit` in `core/authz`, which asks the engine instead of copying rule matching. The list agrees with `get` for every person and row. Callers with a row filter get `FORBIDDEN` from the background export; they use the immediate export. API keys, sessions without a role list and tenant-wide seats without conditions are unchanged.
+
 <!-- [2026-12-29 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 -->
 - **Restored database whose runtime role has no grants: a clear answer (L-267).** After `instance restore` and before `migrate apply` with `APP_RUNTIME_ROLE`, sign-in and every request used to answer 422 `POSTING_FAILED`. They now answer 503 `NOT_READY` with reason `RUNTIME_ROLE_NO_GRANTS` and the remedy (run `bizcity migrate apply` with `APP_RUNTIME_ROLE`). This happens only when a probe on the same pool and role (`@bizcity/platform/db/runtime-grants`) confirms the runtime role can read no table; any other 42501 keeps its answer. Readiness has a `grants` check, and `bizcity doctor` reports it under `role`. No data in the answer and no other role is tried.
 
