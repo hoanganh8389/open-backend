@@ -1,0 +1,164 @@
+{
+  "schema": "ob15-ops-slo@1",
+  "measuredAt": "2026-12-28T21:44:27.150Z",
+  "commit": "25fce99aaf22ca04162c71807722ba1d09680b93",
+  "dirty": false,
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGiB": 64,
+    "node": "v24.15.0",
+    "postgres": "16.15",
+    "pgTools": "docker exec ob-baseline-pg (pg_dump / pg_restore)"
+  },
+  "data": {
+    "app": "console-fixture sample app (2 tenants, a few notes)",
+    "dumpBytes": {
+      "n": 3,
+      "median": 440850,
+      "max": 442196
+    },
+    "latencyLoad": "PS-01 approved load: 1000 rounds × 4 workers, 10000 seed rows"
+  },
+  "runs": {
+    "rto": [
+      {
+        "backupMs": 8424,
+        "restoreMs": 11076,
+        "migrateMs": 1378,
+        "firstReadyMs": 2933,
+        "rtoMs": 15387,
+        "ready": true,
+        "dumpBytes": 439483,
+        "restoredRows": 56,
+        "restorePoint": {
+          "beforeKept": true,
+          "afterLost": true
+        }
+      },
+      {
+        "backupMs": 7867,
+        "restoreMs": 10233,
+        "migrateMs": 1596,
+        "firstReadyMs": 3179,
+        "rtoMs": 15008,
+        "ready": true,
+        "dumpBytes": 440850,
+        "restoredRows": 74,
+        "restorePoint": {
+          "beforeKept": true,
+          "afterLost": true
+        }
+      },
+      {
+        "backupMs": 7932,
+        "restoreMs": 11914,
+        "migrateMs": 1502,
+        "firstReadyMs": 2835,
+        "rtoMs": 16251,
+        "ready": true,
+        "dumpBytes": 442196,
+        "restoredRows": 92,
+        "restorePoint": {
+          "beforeKept": true,
+          "afterLost": true
+        }
+      }
+    ],
+    "latency": [
+      {
+        "n": 1000,
+        "errors": 0,
+        "p50": 34.2,
+        "p95": 58.4,
+        "p99": 110.5
+      },
+      {
+        "n": 1000,
+        "errors": 0,
+        "p50": 31.5,
+        "p95": 54.4,
+        "p99": 85.8
+      },
+      {
+        "n": 1000,
+        "errors": 0,
+        "p50": 30.3,
+        "p95": 59.5,
+        "p99": 101.4
+      }
+    ]
+  },
+  "stats": {
+    "backupMs": {
+      "n": 3,
+      "median": 7932,
+      "max": 8424
+    },
+    "restoreMs": {
+      "n": 3,
+      "median": 11076,
+      "max": 11914
+    },
+    "migrateMs": {
+      "n": 3,
+      "median": 1502,
+      "max": 1596
+    },
+    "firstReadyMs": {
+      "n": 3,
+      "median": 2933,
+      "max": 3179
+    },
+    "rtoMs": {
+      "n": 3,
+      "median": 15387,
+      "max": 16251
+    },
+    "p95": {
+      "n": 3,
+      "median": 58.4,
+      "max": 59.5
+    },
+    "p99": {
+      "n": 3,
+      "median": 101.4,
+      "max": 110.5
+    },
+    "errors": {
+      "n": 3,
+      "median": 0,
+      "max": 0
+    }
+  },
+  "targets": {
+    "latency": {
+      "by": "hoanganh8389 (Johnny Chu - Chu Hoàng Anh)",
+      "date": "2026-12-18",
+      "decision": "Q-STAB-2 A",
+      "p95MsMax": 50,
+      "p99MsMax": 100,
+      "errorRateMax": 0,
+      "countsOn": "linux-ref",
+      "approved": true,
+      "source": "docs/trust/stability-properties.json PS-01 approved_budget",
+      "counts": false,
+      "metOnThisMachine": false
+    },
+    "rto": {
+      "approved": false,
+      "question": "Q-OB15-RTO",
+      "proposed": "RTO ≤ 5 min from \"restore starts\" to \"first ready\" for a database of the size measured here; a size-scaled drill is needed before quoting larger databases",
+      "measures": "restore + migrate (grants) + first ready, separate processes"
+    },
+    "rpo": {
+      "approved": false,
+      "question": "Q-OB15-RPO",
+      "proposed": "export once every 24 h ⇒ RPO ≤ 24 h + export time; hourly exports where the business needs a tighter point",
+      "measures": "restore point = the export snapshot (write before kept, write after lost); export time"
+    }
+  }
+}
