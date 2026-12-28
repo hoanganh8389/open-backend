@@ -16,9 +16,9 @@
  *   Chống trùng bằng dedupeKey `rule:<quy tắc>:<sự kiện>[:<người>]` — giao lại sự kiện không thêm. Chuông luôn bật (không tắt bằng tuỳ chọn).
  * - email / zalo / webhook: người nhận là NGƯỜI DÙNG đang hoạt động (quyền ⇒ giải ra người đang có quyền, tối đa MAX_RECIPIENTS).
  *   Mỗi (quy tắc, sự kiện, người, kênh) một dòng `notification_deliveries`: sent, hoặc skipped (kênh chưa cấu hình ở đơn vị / người tắt nhận).
- *   Lỗi gửi ⇒ ném lỗi ⇒ outbox thử lại cả lần giao của kênh đó. Dòng `sent` ghi NGAY sau khi gửi được, bằng kết nối riêng tự commit (L-258): giao dịch
- *   giao việc huỷ (người nhận sau lỗi, commit hỏng) không xoá dấu "đã gửi", lần thử lại bỏ qua người đã nhận. Dòng `skipped` vẫn cùng giao dịch
- *   (tính lại được). Còn một cửa sổ (gửi xong mà chưa ghi được dấu) nên bộ gửi VẪN nên chống trùng theo `idempotencyKey`.
+ *   Mỗi (quy tắc, kênh ngoài) là một kênh outbound giao bằng dispatchPeersOnce (OB13): nhận chỗ ⇒ gửi KHÔNG trong giao dịch nào ⇒ chốt. Dòng
+ *   `sent` / `skipped` ghi ngay sau từng người, tự commit (L-258) ⇒ lỗi gửi ⇒ thử lại có giãn nhịp, bỏ qua người đã xong. Còn một cửa sổ (gửi xong
+ *   mà chưa ghi được dấu) nên bộ gửi VẪN nên chống trùng theo `idempotencyKey`.
  * - Nội dung là câu chữ + đường dẫn mở màn, không dữ liệu nhạy cảm (75 §4). Người nhận mở đường dẫn thì quyền đọc được kiểm lại.
  */
 import { z } from 'zod';
@@ -32,7 +32,9 @@ import { audiencesOf, markNotificationsRead, myNotifications, sendNotification }
 import { extraAuthz } from './security/role-assignments.js';
 import { egressPermit } from './egress.js';
 import { db } from '../db/client.js';
-import { currentRequest, withRequestContext } from './request-context.js';
+import { withRequestContext } from './request-context.js';
+import { disabledModules } from './module-registry.js';
+import { legacyEnvelope, outboundChannel, type DeliverResult } from './peer-delivery.js';
 
 /**
  * Supported notification channels: `in_app`, `email`, `zalo` and `webhook`.
@@ -75,9 +77,9 @@ export interface ChannelMessage {
  */
 export interface ChannelSender {
   channel: ExternalChannel;
-  /** Kênh đã cấu hình ở đơn vị này chưa (khoá, địa chỉ webhook…). false ⇒ ghi skipped, không thử lại. */
+  /** Kênh đã cấu hình ở đơn vị này chưa (khoá, địa chỉ webhook…). false ⇒ ghi skipped, không thử lại. `trx` là kết nối tự commit (không giao dịch, OB13). */
   configured(trx: Db, tenantId: string): Promise<boolean>;
-  /** Gửi; tự tìm địa chỉ của người nhận (email, Zalo…). Ném lỗi ⇒ outbox thử lại. PHẢI chống trùng theo msg.idempotencyKey. */
+  /** Gửi; tự tìm địa chỉ của người nhận (email, Zalo…). Ném lỗi ⇒ outbox thử lại. PHẢI chống trùng theo msg.idempotencyKey. Chạy NGOÀI giao dịch (OB13). */
   send(trx: Db, msg: ChannelMessage): Promise<void>;
 }
 const senders = new Map<ExternalChannel, ChannelSender>();
@@ -196,49 +198,66 @@ export function defineNotificationRule(rule: NotificationRuleDef): SubscriberDef
     return holdersOf(trx, e.tenantId, rule.to.permission);
   };
 
-  return rule.channels.map((channel) => defineSubscriber({
+  // [2026-12-28 05:46 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13 — kênh ngoài gửi NGOÀI giao dịch giao việc: mỗi (quy tắc, kênh ngoài) là một kênh outbound của peer-delivery
+  //   (nhận chỗ bằng giao dịch ngắn ⇒ gửi không giao dịch ⇒ chốt bằng giao dịch ngắn có mã giữ chỗ). Không còn khoá dòng event_deliveries
+  //   hay giữ giao dịch mở trong lúc bộ gửi chờ nhà cung cấp. in_app vẫn là subscriber nội bộ (chỉ ghi DB, cùng giao dịch).
+  return rule.channels.map((channel) => channel === 'in_app' ? defineSubscriber({
     id: `${rule.id}.${slug(channel)}`, module: rule.module, on,
     async handle(ctx, e) {
       if (rule.when && !rule.when(e)) return;
       const msg = render(e);
       if (!msg.title) return;
-      if (channel === 'in_app') {
-        const base = { title: msg.title, ...(msg.body ? { body: msg.body } : {}), ...(msg.link ? { link: msg.link } : {}) };
-        if (typeof rule.to === 'object' && 'permission' in rule.to) {
-          await sendNotification(ctx.tx, ctx.tenantId, rule.module, { to: { permission: rule.to.permission }, ...base, dedupeKey: `rule:${rule.id}:${e.id}` });
-          return;
-        }
-        for (const u of await users(ctx.tx, e)) await sendNotification(ctx.tx, ctx.tenantId, rule.module, { to: { userId: u }, ...base, dedupeKey: `rule:${rule.id}:${e.id}:${u}` });
+      const base = { title: msg.title, ...(msg.body ? { body: msg.body } : {}), ...(msg.link ? { link: msg.link } : {}) };
+      if (typeof rule.to === 'object' && 'permission' in rule.to) {
+        await sendNotification(ctx.tx, ctx.tenantId, rule.module, { to: { permission: rule.to.permission }, ...base, dedupeKey: `rule:${rule.id}:${e.id}` });
         return;
       }
-      // [2026-12-07 06:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-21 — staging trung hoà: không gửi ra kênh ngoài, không ghi dòng gửi (bảng chỉ nhận sent | skipped có lý do cũ);
-      //   việc giao của outbox vẫn chốt xong ⇒ không thử lại, không gửi bù khi bật lại. Đếm ở egressStats().
-      if (!egressPermit('notify', channel)) return;
-      const sender = senders.get(channel);
-      const ready = !!sender && await sender.configured(ctx.tx, ctx.tenantId);
-      for (const userId of await users(ctx.tx, e)) {
-        const idempotencyKey = `${rule.id}:${e.id}:${userId}:${channel}`;
-        const done = await any(ctx.tx).selectFrom('notification_deliveries').select('id').where('tenant_id', '=', ctx.tenantId).where('idempotency_key', '=', idempotencyKey).executeTakeFirst();
-        if (done) continue;
-        let status: 'sent' | 'skipped' = 'sent';
-        let reason: string | null = null;
-        if (!ready) { status = 'skipped'; reason = 'channel_unconfigured'; }
-        else if (await optedOut(ctx.tx, ctx.tenantId, userId, channel, rule.id)) { status = 'skipped'; reason = 'opted_out'; }
-        else {
-          await sender!.send(ctx.tx, { tenantId: ctx.tenantId, userId, ruleId: rule.id, eventId: e.id, ...msg, idempotencyKey });
-          // [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-258: dấu "đã gửi" ghi bằng kết nối riêng tự commit, NGAY sau khi gửi. Trước đây ghi trong ctx.tx ⇒ người nhận sau lỗi làm huỷ
-          //   cả giao dịch giao việc ⇒ mất dấu của người đã nhận ⇒ lần thử lại gửi lần hai. Kết nối riêng mang đơn vị của sự kiện (RLS).
-          const row = { tenant_id: ctx.tenantId, rule_id: rule.id, event_id: e.id, user_id: userId, channel, status, reason, idempotency_key: idempotencyKey };
-          const cur = currentRequest();
-          await withRequestContext({ ...(cur ?? { requestId: `notify-${e.id}`, correlationId: e.id }), tenantId: ctx.tenantId },
-            () => any(db).insertInto('notification_deliveries').values(row).onConflict((oc) => oc.columns(['tenant_id', 'idempotency_key']).doNothing()).execute());
-          continue;
-        }
-        await any(ctx.tx).insertInto('notification_deliveries')
-          .values({ tenant_id: ctx.tenantId, rule_id: rule.id, event_id: e.id, user_id: userId, channel, status, reason, idempotency_key: idempotencyKey }).execute();
-      }
+      for (const u of await users(ctx.tx, e)) await sendNotification(ctx.tx, ctx.tenantId, rule.module, { to: { userId: u }, ...base, dedupeKey: `rule:${rule.id}:${e.id}:${u}` });
     },
+  }) : outboundChannel({
+    id: `${rule.id}.${slug(channel)}`, module: rule.module, on, blockSubjectOnDead: false,
+    // Gửi nhiều người có thể lâu: giữ chỗ 2 phút, mỗi lượt chỉ BẮT ĐẦU gửi người mới trong 60 giây đầu (quá ⇒ 'more', lượt sau làm tiếp).
+    lane: { leaseMs: 120_000, timeoutMs: 60_000 },
+    deliver: (c, { deadline }) => withRequestContext({ requestId: `notify-${c.event_id}`, correlationId: c.correlation_id ?? c.event_id, tenantId: String(c.tenant_id) },
+      () => deliverExternal(rule, channel as ExternalChannel, legacyEnvelope(c), deadline, render, users)),
   }));
+}
+
+/**
+ * Giao một sự kiện qua một kênh ngoài cho mọi người nhận, KHÔNG trong giao dịch nào: đọc và ghi bằng kết nối tự commit (RLS theo đơn vị
+ * của ngữ cảnh). Dòng notification_deliveries (sent | skipped) ghi ngay sau từng người ⇒ lần thử lại bỏ qua người đã xong; lỗi gửi ⇒ 'retry'.
+ */
+async function deliverExternal(rule: NotificationRuleDef, channel: ExternalChannel, e: EventEnvelope, deadline: number,
+  render: (e: EventEnvelope) => { title: string; body: string | null; link: string | null },
+  users: (trx: Db, e: EventEnvelope) => Promise<string[]>): Promise<DeliverResult> {
+  if ((await disabledModules(e.tenantId, db)).has(rule.module)) return { class: 'skipped' };
+  if (rule.when && !rule.when(e)) return { class: 'done' };
+  const msg = render(e);
+  if (!msg.title) return { class: 'done' };
+  // [2026-12-07 06:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-21 — staging trung hoà: không gửi ra kênh ngoài, không ghi dòng gửi (bảng chỉ nhận sent | skipped có lý do cũ);
+  //   việc giao của outbox vẫn chốt xong ⇒ không thử lại, không gửi bù khi bật lại. Đếm ở egressStats().
+  if (!egressPermit('notify', channel)) return { class: 'done' };
+  const sender = senders.get(channel);
+  const ready = !!sender && await sender.configured(db, e.tenantId);
+  const mark = (userId: string, idempotencyKey: string, status: 'sent' | 'skipped', reason: string | null) => any(db).insertInto('notification_deliveries')
+    .values({ tenant_id: e.tenantId, rule_id: rule.id, event_id: e.id, user_id: userId, channel, status, reason, idempotency_key: idempotencyKey })
+    .onConflict((oc) => oc.columns(['tenant_id', 'idempotency_key']).doNothing()).execute();
+  for (const userId of await users(db, e)) {
+    const idempotencyKey = `${rule.id}:${e.id}:${userId}:${channel}`;
+    const done = await any(db).selectFrom('notification_deliveries').select('id').where('tenant_id', '=', e.tenantId).where('idempotency_key', '=', idempotencyKey).executeTakeFirst();
+    if (done) continue;
+    if (!ready) { await mark(userId, idempotencyKey, 'skipped', 'channel_unconfigured'); continue; }
+    if (await optedOut(db, e.tenantId, userId, channel, rule.id)) { await mark(userId, idempotencyKey, 'skipped', 'opted_out'); continue; }
+    if (Date.now() >= deadline) return { class: 'more' };
+    try {
+      await sender!.send(db, { tenantId: e.tenantId, userId, ruleId: rule.id, eventId: e.id, ...msg, idempotencyKey });
+    } catch (err) {
+      return { class: 'retry', reason: (err instanceof Error ? err.message : String(err)).slice(0, 300) };
+    }
+    // L-258 (OB-L3): dấu "đã gửi" ghi NGAY sau khi gửi, tự commit ⇒ lỗi ở người sau không xoá dấu của người trước.
+    await mark(userId, idempotencyKey, 'sent', null);
+  }
+  return { class: 'done' };
 }
 
 // ── Chuông + tuỳ chọn nhận (người gọi phải là người dùng) ─────────────────────────────────────────────────────────────
