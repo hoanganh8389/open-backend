@@ -161,6 +161,23 @@ Checks a module without a database:
 
 Any error exits 1 with `CLI_OPERATION_FAILED` and lists every error.
 
+<!-- [2026-12-28 06:37 PM Johnny Chu - Chu Hoàng Anh] CER-A3 -->
+```bash
+bizcity module pack stockcount --out ./dist-modules [--source-commit <40-hex sha>]
+bizcity module verify ./dist-modules     # or one file: bizcity module verify ./dist-modules/stockcount-1.0.0.tgz
+```
+
+`module pack` turns a module folder into files you can ship. It runs no module code and needs no database:
+
+- `<key>-<version>.tgz`: the module's files under `package/`. Same files in, same bytes out, on any machine (fixed order, times, owners and gzip header).
+- `module-artifact.json` (`bizcity_module_artifact@1`): the manifest's `artifact` block. `sha256` is the code digest of the unpacked folder, the same value as `hashModuleDir` and `module_registry.build_hash`. `integrity` is the npm-style sha512 of the .tgz. `sourceCommit` only when you pass `--source-commit`.
+- `sbom.cdx.json` (CycloneDX 1.5): declared libraries, required modules, and the npm dependencies of the module's `package.json` if it has one.
+- `SHA256SUMS` of those three files.
+
+It refuses symlinks, `node_modules`, install scripts in `package.json` (`preinstall`, `install`, `postinstall`, `prepare`…) and a manifest that already has `artifact` (that block describes the pack, so it lives next to it). Nothing is signed and nothing is published.
+
+`module verify` reads the pack in memory, without unpacking it to disk. It checks `SHA256SUMS`, the sha512 integrity, and that the code digest of the files inside equals `artifact.sha256`. One changed byte is refused, even when `SHA256SUMS` and the integrity were rewritten to match. It also refuses tar entries that are links or not plain files, paths that leave the module (`..`, absolute) or are outside `package/`, `node_modules`, and install scripts. A bare `.tgz` gets the structure checks only, because it has no receipt to compare with.
+
 ```bash
 bizcity dev link-core ../open-backend  # run this app on your local Open Backend checkout
 bizcity dev link-core --undo           # back to the pinned core (pnpm install does the same)
