@@ -45,6 +45,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@bizcity/platform':
+        specifier: workspace:*
+        version: link:../platform
       '@bizcity/server':
         specifier: workspace:*
         version: link:../server
@@ -55,9 +58,6 @@ importers:
       '@bizcity/module-sdk':
         specifier: workspace:*
         version: link:../module-sdk
-      '@bizcity/platform':
-        specifier: workspace:*
-        version: link:../platform
 
   packages/contracts:
     devDependencies:
