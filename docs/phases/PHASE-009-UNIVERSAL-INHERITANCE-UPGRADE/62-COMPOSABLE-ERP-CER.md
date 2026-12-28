@@ -105,6 +105,9 @@ Nguyên văn yêu cầu theo CER-SCOREBOARD của chủ. OBSERVED = có thấy c
 5. Sự kiện `mua-hang.purchase.approved@1` (dedupeKey = docKey `mh:<id>` + version).
 6. Silk cần có: idempotency, accounting-intake (chưa tồn tại).
 
+<!-- [2026-12-28 07:39 PM Johnny Chu - Chu Hoàng Anh] CER-L1 -->
+> **Trạng thái (2026-12-28, lane T):** mục 1–2 đã merge (CER-A1 #1056, bizcity-platform #328). Mục 4–5 có trong lõi: `ACCOUNTING_INTAKE_PORT` (`request` = yêu cầu ghi sổ có khoá idempotency, không có hàm ghi sổ), `MASTERDATA_READ_PORT` (`partner` / `product` / `branch`, chỉ đọc), `PURCHASE_APPROVED_EVENT` + `purchaseApprovedV1Schema` (chỉ mã và số) + `purchaseApprovedDedupeKey` (`mh:<id>@<phiên bản>`) trong `@bizcity/contracts`, xuất lại qua `@bizcity/module-sdk`. Cài Mua hàng lên host chưa gắn `accounting.intake` bị từ chối theo host dẫn xuất (CER-A4); `degradation` chỉ cứu phần manifest khai. Bằng chứng: `packages/platform/test/cer-l1-purchase-contract.test.mjs` (Postgres; đỏ-trước trên main 0/4). Còn mở: mục 3 (tài liệu `bizcity_release_manifest@1`), mục 6 (Silk), host kế toán gắn cổng thật (CER-L3, open-ketoan) — lõi chỉ gửi yêu cầu.
+
 ## 8. Lát P0 (CER-L3, theo quyết định 2)
 
 `modules/mua-hang/bizcity.module.json` (kind `module`), một bảng `purchase_documents` do module migrate, 4 action (upsert, submit, approve, cancel), workflow draft / pending_approval / approved / cancelled, phát `mua-hang.purchase.approved@1` qua outbox, đọc master data qua port. Không đụng `@ketoan/kernel`, không ghi sổ trực tiếp.

@@ -175,7 +175,11 @@ export function requirementProblems(m: PlannableModule, host: PlanHost, others: 
   for (const o of others) if (o !== m) for (const p of o.manifest.ports?.provides ?? []) provided.set(p.name, p.version);
   const hostPorts = host.ports ? new Set(host.ports) : undefined;
   const portNames = new Set<string>([...(hostPorts ?? []), ...provided.keys()]);
+  // [2026-12-28 07:29 PM Johnny Chu - Chu Hoàng Anh] CER-L1 — một nhu cầu chỉ báo MỘT lần: Mua hàng khai cùng tên ở requires.capabilities và ports.requires ⇒ trước đây hai lý do / hai lỗi trùng
+  const seenNeed = new Set<string>();
   const missing = (need: string, why: string): void => {
+    if (seenNeed.has(need)) return;
+    seenNeed.add(need);
     const mode = deg[need];
     if (mode) degraded.push({ need, mode, why });
     else errors.push(`${key}: ${why} (CAPABILITY_MISSING)`);

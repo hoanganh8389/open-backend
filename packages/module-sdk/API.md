@@ -230,6 +230,10 @@ const { loaded, skipped } = await L.load({ log });            // → registerMod
 - Module nhận `DROP_IN_SDK` (`defineEntity, field, defineScreen, defineModule, defineAction, z, Errors`).
 - `NODE_ENV=production` ⇒ `install` và `load` ném `FORBIDDEN`.
 
+## Hợp đồng Mua hàng di động <!-- [2026-12-28 07:39 PM Johnny Chu - Chu Hoàng Anh] CER-L1 -->
+
+`ACCOUNTING_INTAKE_PORT` (`accounting.intake`) và `MASTERDATA_READ_PORT` (`masterdata.read`) là khoá cổng: module gọi `ctx.port(ACCOUNTING_INTAKE_PORT).request({ document, idempotencyKey, source })` để GỬI phiếu đã duyệt sang kế toán — không ghi sổ; host kế toán gắn bản thật bằng `providePort`. Manifest khai cả hai ở `requires.capabilities` / `ports.requires`; host thiếu ⇒ cài bị từ chối, trừ phần đã khai `degradation`. Sự kiện `PURCHASE_APPROVED_EVENT` (`mua-hang.purchase.approved`, version 1), dữ liệu theo `purchaseApprovedV1Schema`, `dedupeKey: purchaseApprovedDedupeKey(docKey, version)`.
+
 ## Module cài từ gói — `@bizcity/module-sdk/artifacts` <!-- [2026-12-28 06:55 PM Johnny Chu - Chu Hoàng Anh] CER-A4 -->
 
 Cho **app**, ở mọi môi trường (production cũng vậy). `bizcity module install <file.tgz|thư mục pack>` kiểm gói, giải nén vào `modules/<khoá>/` và ghi `module-artifacts.lock.json` (`bizcity_module_artifacts@1`). App nạp chúng bằng:
