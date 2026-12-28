@@ -1,0 +1,2060 @@
+{
+ "source": {
+  "open-ketoan": "origin/main f41037403c1aeba479d30d7090415ef4a8c2efcf",
+  "open-backend": "origin/main 5bce0227ad827675edb31cbb91f4a27f6c7d0948",
+  "open-kiot": "origin/main 220ebbafde65267e94ae921b201b20b56b23bedf",
+  "generated": "2026-12-28T10:14:08.089Z",
+  "method": "static read of git archive of origin/main; regex-based import/SQL scan; OBSERVED only, nothing executed"
+ },
+ "snapshotClaim": {
+  "modulesDirs": 15,
+  "rootManifests": 14,
+  "muaHangWithoutManifest": true
+ },
+ "recomputed": {
+  "modulesDirs": 15,
+  "rootManifestsInModules": 14,
+  "withoutManifest": [
+   "modules/mua-hang"
+  ],
+  "manifestsTotal": 37,
+  "productManifests": 27,
+  "nonProductManifests": [
+   "apps/api/test/fixtures/sdk-modules/ghi-chu/bizcity.module.json",
+   "templates/starter-module/bizcity.module.json",
+   "tests/conformance/fixtures/authz-bad/modules/x/bizcity.module.json",
+   "tests/conformance/fixtures/module-bad/app-xau/bizcity.module.json",
+   "tests/conformance/fixtures/module-bad/xau/bizcity.module.json",
+   "tests/conformance/fixtures/module-good/hop-dong-mini/bizcity.module.json",
+   "tests/conformance/fixtures/module-libraries-bad/modules/lech/bizcity.module.json",
+   "tests/conformance/fixtures/module-libraries-bad/modules/sach/bizcity.module.json",
+   "tests/conformance/fixtures/repo-bad/apps/api/src/phan-he/alpha/bizcity.module.json",
+   "tests/conformance/fixtures/repo-bad/apps/api/src/ung-dung/gamma/bizcity.module.json"
+  ]
+ },
+ "entries": [
+  {
+   "id": "modules/de-nghi-dieu-chuyen",
+   "key": "de-nghi-dieu-chuyen",
+   "family": "modules",
+   "path": "modules/de-nghi-dieu-chuyen",
+   "manifest": "modules/de-nghi-dieu-chuyen/bizcity.module.json",
+   "manifestId": "bizcity.de-nghi-dieu-chuyen",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/de-nghi-dieu-chuyen",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 11,
+    "tables": 2,
+    "schema": "mod_de_nghi_dieu_chuyen",
+    "permissions": 4,
+    "settings": 0,
+    "capabilities": [
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt"
+    ],
+    "reads": [
+     "bizcity_read.branches",
+     "bizcity_read.warehouses",
+     "bizcity_read.products",
+     "bizcity_read.stock_on_hand",
+     "bizcity_read.partners",
+     "bizcity_read.lot_on_hand"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 11,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/de-nghi-dieu-chuyen/migrations",
+    "count": 2
+   },
+   "tests": {
+    "moduleLocal": 2,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 7,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/de-nghi-dieu-chuyen.json",
+   "files": 33,
+   "codeFiles": 22
+  },
+  {
+   "id": "modules/doi-soat-qr",
+   "key": "doi-soat-qr",
+   "family": "modules",
+   "path": "modules/doi-soat-qr",
+   "manifest": "modules/doi-soat-qr/bizcity.module.json",
+   "manifestId": "bizcity.doi-soat-qr",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/doi-soat-qr",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript"
+    ]
+   },
+   "kind": "integration",
+   "kindReason": "wraps an external provider (e-invoice / bank QR reconciliation)",
+   "declared": {
+    "actions": 6,
+    "tables": 3,
+    "schema": "mod_doi_soat_qr",
+    "permissions": 3,
+    "settings": 0,
+    "capabilities": [
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt"
+    ],
+    "reads": [
+     "bizcity_read.money_in_transit",
+     "bizcity_read.branches"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 6,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/doi-soat-qr/migrations",
+    "count": 2
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 4,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/doi-soat-qr.json",
+   "files": 19,
+   "codeFiles": 11
+  },
+  {
+   "id": "modules/hoa-don-dien-tu",
+   "key": "hoa-don-dien-tu",
+   "family": "modules",
+   "path": "modules/hoa-don-dien-tu",
+   "manifest": "modules/hoa-don-dien-tu/bizcity.module.json",
+   "manifestId": "bizcity.hoa-don-dien-tu",
+   "manifestVersion": "0.2.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/hoa-don-dien-tu",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript"
+    ]
+   },
+   "kind": "integration",
+   "kindReason": "wraps an external provider (e-invoice / bank QR reconciliation)",
+   "declared": {
+    "actions": 7,
+    "tables": 3,
+    "schema": "mod_hoa_don_dien_tu",
+    "permissions": 2,
+    "settings": 0,
+    "capabilities": [
+     "platform.secrets",
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt"
+    ],
+    "reads": [
+     "bizcity_read.branches"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 6,
+   "actionsOnlyInManifest": [
+    "hoa-don-dien-tu.secrets.read"
+   ],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/hoa-don-dien-tu/migrations",
+    "count": 2
+   },
+   "tests": {
+    "moduleLocal": 1,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 4,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/hoa-don-dien-tu.json",
+   "files": 25,
+   "codeFiles": 14
+  },
+  {
+   "id": "modules/loyalty",
+   "key": "loyalty",
+   "family": "modules",
+   "path": "modules/loyalty",
+   "manifest": "modules/loyalty/bizcity.module.json",
+   "manifestId": "bizcity.loyalty",
+   "manifestVersion": "0.5.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/loyalty",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 24,
+    "tables": 6,
+    "schema": "mod_loyalty",
+    "permissions": 6,
+    "settings": 0,
+    "capabilities": [
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt",
+     "events.subscribe",
+     "events.clock",
+     "documents.versions",
+     "documents.links"
+    ],
+    "reads": [
+     "bizcity_read.partners",
+     "bizcity_read.branches",
+     "bizcity_read.products"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": {
+     "subscribes": [
+      {
+       "type": "pos.order.recorded",
+       "version": 1
+      },
+      {
+       "type": "pos.return.recorded",
+       "version": 1
+      },
+      {
+       "type": "bizcity.clock.daily",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.recorded",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.cancelled",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 24,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/loyalty/migrations",
+    "count": 4
+   },
+   "tests": {
+    "moduleLocal": 9,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 19,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/loyalty.json",
+   "files": 82,
+   "codeFiles": 65
+  },
+  {
+   "id": "modules/mua-hang",
+   "key": "mua-hang",
+   "family": "modules",
+   "path": "modules/mua-hang",
+   "manifest": null,
+   "manifestId": null,
+   "manifestVersion": null,
+   "manifestKind": null,
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "no root manifest; only a domain/ folder",
+   "declared": null,
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/mua-hang-25-tinh-huong.test.ts",
+     "apps/api/test/mua-hang-chinh-sach-phien-ban.test.ts",
+     "apps/api/test/mua-hang-dieu-chinh.test.ts",
+     "apps/api/test/mua-hang-dinh-kem.test.ts",
+     "apps/api/test/mua-hang-duong-thue.test.ts",
+     "apps/api/test/mua-hang-kb.test.ts",
+     "apps/api/test/mua-hang-log.test.ts",
+     "apps/api/test/mua-hang-loi-28-10.test.ts",
+     "apps/api/test/mua-hang-loi-30-10.test.ts",
+     "apps/api/test/mua-hang-luong-hien-tai-25th.test.ts",
+     "apps/api/test/mua-hang-luong-moi.test.ts",
+     "apps/api/test/mua-hang-ncc.test.ts",
+     "apps/api/test/mua-hang-tk-dong.test.ts",
+     "apps/api/test/mua-hang-tk-tien.test.ts",
+     "apps/api/test/mua-hang.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": "apps/web/src/screens/mua-hang.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/mua-hang.json",
+   "files": 22,
+   "codeFiles": 20
+  },
+  {
+   "id": "modules/nhan-su",
+   "key": "nhan-su",
+   "family": "modules",
+   "path": "modules/nhan-su",
+   "manifest": "modules/nhan-su/bizcity.module.json",
+   "manifestId": "bizcity.nhan-su",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/nhan-su",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 173,
+    "tables": 28,
+    "schema": "mod_nhan_su",
+    "permissions": 39,
+    "settings": 46,
+    "capabilities": [
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt",
+     "ledger.submit",
+     "ledger.cancel",
+     "ledger.query",
+     "settings.registry",
+     "events.subscribe",
+     "events.clock",
+     "notify.inapp"
+    ],
+    "reads": [
+     "bizcity_read.branches",
+     "bizcity_read.dimensions",
+     "bizcity_read.partners",
+     "bizcity_read.ledger_entries",
+     "bizcity_read.ledger_lines"
+    ],
+    "libraries": [
+     "vn.tham-so-phap-ly"
+    ],
+    "ledgerSubmits": [
+     "payroll",
+     "manual_journal"
+    ],
+    "events": {
+     "subscribes": [
+      {
+       "type": "bizcity.clock.daily",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 173,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/nhan-su/migrations",
+    "count": 32
+   },
+   "tests": {
+    "moduleLocal": 31,
+    "host": [
+     "apps/api/test/nhan-su-b1.test.ts",
+     "apps/api/test/nhan-su-b10.test.ts",
+     "apps/api/test/nhan-su-b11.test.ts",
+     "apps/api/test/nhan-su-b2.test.ts",
+     "apps/api/test/nhan-su-b4-b5.test.ts",
+     "apps/api/test/nhan-su-b6.test.ts",
+     "apps/api/test/nhan-su-b7.test.ts",
+     "apps/api/test/nhan-su-b8.test.ts",
+     "apps/api/test/nhan-su-b9.test.ts",
+     "apps/api/test/nhan-su-chuc-vu.test.ts",
+     "apps/api/test/nhan-su-g03-g07.test.ts",
+     "apps/api/test/nhan-su-g04-g05.test.ts",
+     "apps/api/test/nhan-su-g08.test.ts",
+     "apps/api/test/nhan-su-g09.test.ts",
+     "apps/api/test/nhan-su-g10.test.ts",
+     "apps/api/test/nhan-su-g12.test.ts",
+     "apps/api/test/nhan-su-g14.test.ts",
+     "apps/api/test/nhan-su-g15.test.ts",
+     "apps/api/test/nhan-su-g16.test.ts",
+     "apps/api/test/nhan-su-g17.test.ts",
+     "apps/api/test/nhan-su-g18.test.ts",
+     "apps/api/test/nhan-su-g19.test.ts",
+     "apps/api/test/nhan-su-g20.test.ts",
+     "apps/api/test/nhan-su-g21.test.ts",
+     "apps/api/test/nhan-su-g22.test.ts",
+     "apps/api/test/nhan-su-g24.test.ts",
+     "apps/api/test/nhan-su-nhap-bhxh.test.ts",
+     "apps/api/test/nhan-su-nhap-excel.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 91,
+    "hostScreen": "apps/web/src/screens/nhan-su.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/nhan-su.json",
+   "files": 415,
+   "codeFiles": 345
+  },
+  {
+   "id": "modules/nhap-ton-khoi-dau",
+   "key": "nhap-ton-khoi-dau",
+   "family": "modules",
+   "path": "modules/nhap-ton-khoi-dau",
+   "manifest": "modules/nhap-ton-khoi-dau/bizcity.module.json",
+   "manifestId": "bizcity.nhap-ton-khoi-dau",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/nhap-ton-khoi-dau",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "platform_contribution",
+   "kindReason": "no actions/tables in manifest; UI/setup contribution to the host",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/nhap-ton-khoi-dau/migrations",
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 1,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 5,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 15,
+   "codeFiles": 6
+  },
+  {
+   "id": "modules/phan-quyen",
+   "key": "phan-quyen",
+   "family": "modules",
+   "path": "modules/phan-quyen",
+   "manifest": "modules/phan-quyen/bizcity.module.json",
+   "manifestId": "bizcity.phan-quyen",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/phan-quyen",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "platform_contribution",
+   "kindReason": "no actions/tables in manifest; UI/setup contribution to the host",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 2,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/phan-quyen/migrations",
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 6,
+    "host": [
+     "apps/api/test/phan-quyen-ban-hang.test.ts",
+     "apps/api/test/phan-quyen-bao-cao-lenh.test.ts",
+     "apps/api/test/phan-quyen-chi-nhanh.test.ts",
+     "apps/api/test/phan-quyen-dang-ky.test.ts",
+     "apps/api/test/phan-quyen-danh-muc.test.ts",
+     "apps/api/test/phan-quyen-gac-bao-cao-man.test.ts",
+     "apps/api/test/phan-quyen-ke-toan.test.ts",
+     "apps/api/test/phan-quyen-man-hinh.test.ts",
+     "apps/api/test/phan-quyen-module.test.ts",
+     "apps/api/test/phan-quyen-mua-hang.test.ts",
+     "apps/api/test/phan-quyen-noi-lam-viec.test.ts",
+     "apps/api/test/phan-quyen-pham-vi-chi-nhanh.test.ts",
+     "apps/api/test/phan-quyen-phan-cong-ds.test.ts",
+     "apps/api/test/phan-quyen-quy.test.ts",
+     "apps/api/test/phan-quyen-sua-loi.test.ts",
+     "apps/api/test/phan-quyen-tgs.test.ts",
+     "apps/api/test/phan-quyen-vung.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 26,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 63,
+   "codeFiles": 33
+  },
+  {
+   "id": "modules/phieu-ban",
+   "key": "phieu-ban",
+   "family": "modules",
+   "path": "modules/phieu-ban",
+   "manifest": "modules/phieu-ban/bizcity.module.json",
+   "manifestId": "bizcity.phieu-ban",
+   "manifestVersion": "0.10.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/phieu-ban",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit",
+     "@ketoan/ledger-port"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 39,
+    "tables": 5,
+    "schema": "mod_phieu_ban",
+    "permissions": 9,
+    "settings": 6,
+    "capabilities": [
+     "ledger.submit",
+     "ledger.cancel",
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt",
+     "events.outbox",
+     "settings.registry",
+     "actions.call",
+     "documents.versions",
+     "documents.links"
+    ],
+    "reads": [
+     "bizcity_read.branches",
+     "bizcity_read.products",
+     "bizcity_read.tax_codes",
+     "bizcity_read.payment_methods",
+     "bizcity_read.partners",
+     "bizcity_read.branch_prices",
+     "bizcity_read.stock_on_hand",
+     "bizcity_read.stock_on_hand_z",
+     "bizcity_read.warehouses",
+     "bizcity_read.item_kinds"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [
+     "sale",
+     "sale_return",
+     "transfer"
+    ],
+    "events": {
+     "emits": [
+      {
+       "type": "phieu-ban.doc.recorded",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.cancelled",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.einvoice.requested",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 39,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/phieu-ban/migrations",
+    "count": 6
+   },
+   "tests": {
+    "moduleLocal": 11,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 8,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/phieu-ban.json",
+   "files": 89,
+   "codeFiles": 72
+  },
+  {
+   "id": "modules/pos",
+   "key": "pos",
+   "family": "modules",
+   "path": "modules/pos",
+   "manifest": "modules/pos/bizcity.module.json",
+   "manifestId": "bizcity.pos",
+   "manifestVersion": "0.11.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/pos",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ledger-port"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 145,
+    "tables": 24,
+    "schema": "mod_pos",
+    "permissions": 21,
+    "settings": 36,
+    "capabilities": [
+     "ledger.submit",
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt",
+     "ledger.cancel",
+     "events.outbox",
+     "settings.registry",
+     "actions.call",
+     "events.subscribe",
+     "documents.versions",
+     "documents.links",
+     "ledger.query"
+    ],
+    "reads": [
+     "bizcity_read.branches",
+     "bizcity_read.products",
+     "bizcity_read.tax_codes",
+     "bizcity_read.payment_methods",
+     "bizcity_read.partners",
+     "bizcity_read.branch_prices",
+     "bizcity_read.stock_on_hand",
+     "bizcity_read.stock_on_hand_z",
+     "bizcity_read.warehouses",
+     "bizcity_read.item_kinds",
+     "bizcity_read.item_groups",
+     "bizcity_read.document_lots",
+     "bizcity_read.monthly_unit_costs",
+     "bizcity_read.lot_on_hand",
+     "bizcity_read.stock_moves",
+     "bizcity_read.cash_transfers",
+     "bizcity_read.unit_names"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [
+     "sale",
+     "sale_return",
+     "manual_journal",
+     "customer_payment"
+    ],
+    "events": {
+     "emits": [
+      {
+       "type": "pos.order.recorded",
+       "version": 1
+      },
+      {
+       "type": "pos.return.recorded",
+       "version": 1
+      },
+      {
+       "type": "pos.order.cancelled",
+       "version": 1
+      },
+      {
+       "type": "pos.online.updated",
+       "version": 1
+      },
+      {
+       "type": "pos.einvoice.requested",
+       "version": 1
+      }
+     ],
+     "subscribes": [
+      {
+       "type": "phieu-ban.doc.recorded",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.cancelled",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 144,
+   "actionsOnlyInManifest": [
+    "pos.report.data-completeness"
+   ],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/pos/migrations",
+    "count": 30
+   },
+   "tests": {
+    "moduleLocal": 68,
+    "host": [
+     "apps/api/test/pos-chot-ngay.test.ts",
+     "apps/api/test/pos-dot-23-12-chot-ca-online.test.ts",
+     "apps/api/test/pos-ghi-chu-don.test.ts",
+     "apps/api/test/pos-installation.test.ts",
+     "apps/api/test/pos-settings-read.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 52,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/pos.json",
+   "files": 348,
+   "codeFiles": 303
+  },
+  {
+   "id": "modules/thiet-lap",
+   "key": "thiet-lap",
+   "family": "modules",
+   "path": "modules/thiet-lap",
+   "manifest": "modules/thiet-lap/bizcity.module.json",
+   "manifestId": "bizcity.thiet-lap",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/thiet-lap",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "platform_contribution",
+   "kindReason": "no actions/tables in manifest; UI/setup contribution to the host",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/thiet-lap/migrations",
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 2,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 7,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 18,
+   "codeFiles": 9
+  },
+  {
+   "id": "modules/thu-vien",
+   "key": "thu-vien",
+   "family": "modules",
+   "path": "modules/thu-vien",
+   "manifest": "modules/thu-vien/bizcity.module.json",
+   "manifestId": "bizcity.thu-vien",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/thu-vien",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "platform_contribution",
+   "kindReason": "no actions/tables in manifest; UI/setup contribution to the host",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/thu-vien/migrations",
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 1,
+    "host": [
+     "apps/api/test/thu-vien-can-cu.test.ts",
+     "apps/api/test/thu-vien-cau-hinh.test.ts",
+     "apps/api/test/thu-vien-danh-muc.test.ts",
+     "apps/api/test/thu-vien-module.test.ts",
+     "apps/api/test/thu-vien-su-dung.test.ts",
+     "apps/api/test/thu-vien.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 12,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 22,
+   "codeFiles": 13
+  },
+  {
+   "id": "modules/tra-cuu",
+   "key": "tra-cuu",
+   "family": "modules",
+   "path": "modules/tra-cuu",
+   "manifest": "modules/tra-cuu/bizcity.module.json",
+   "manifestId": "bizcity.tra-cuu",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/tra-cuu",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "platform_contribution",
+   "kindReason": "host/lookup surface with 4 actions",
+   "declared": {
+    "actions": 4,
+    "tables": 3,
+    "schema": "mod_tra_cuu",
+    "permissions": 3,
+    "settings": 0,
+    "capabilities": [
+     "ui.web-module",
+     "ui.kit",
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt"
+    ],
+    "reads": [
+     "bizcity_read.transfer_pending_lines"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 4,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/tra-cuu/migrations",
+    "count": 2
+   },
+   "tests": {
+    "moduleLocal": 4,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 8,
+    "hostScreen": "apps/web/src/screens/tra-cuu.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/tra-cuu.json",
+   "files": 27,
+   "codeFiles": 15
+  },
+  {
+   "id": "modules/voucher",
+   "key": "voucher",
+   "family": "modules",
+   "path": "modules/voucher",
+   "manifest": "modules/voucher/bizcity.module.json",
+   "manifestId": "bizcity.voucher",
+   "manifestVersion": "0.2.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/voucher",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript",
+     "vitest"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 15,
+    "tables": 3,
+    "schema": "mod_voucher",
+    "permissions": 3,
+    "settings": 0,
+    "capabilities": [
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt",
+     "events.subscribe",
+     "documents.versions",
+     "documents.links"
+    ],
+    "reads": [
+     "bizcity_read.partners",
+     "bizcity_read.products",
+     "bizcity_read.payment_methods"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": {
+     "subscribes": [
+      {
+       "type": "pos.order.recorded",
+       "version": 1
+      },
+      {
+       "type": "pos.order.cancelled",
+       "version": 1
+      },
+      {
+       "type": "pos.return.recorded",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.recorded",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.cancelled",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 15,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/voucher/migrations",
+    "count": 3
+   },
+   "tests": {
+    "moduleLocal": 1,
+    "host": [
+     "apps/api/test/voucher-extended.test.ts",
+     "apps/api/test/voucher-templates.test.ts",
+     "apps/api/test/voucher.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 4,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/voucher.json",
+   "files": 37,
+   "codeFiles": 26
+  },
+  {
+   "id": "modules/xuat-dieu-chinh",
+   "key": "xuat-dieu-chinh",
+   "family": "modules",
+   "path": "modules/xuat-dieu-chinh",
+   "manifest": "modules/xuat-dieu-chinh/bizcity.module.json",
+   "manifestId": "bizcity.xuat-dieu-chinh",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": {
+    "name": "@bizcity-module/xuat-dieu-chinh",
+    "version": "0.1.0",
+    "private": true,
+    "license": null,
+    "deps": [
+     "@ketoan/ui-kit",
+     "@ketoan/ledger-port"
+    ],
+    "peer": [
+     "@bizcity/module-sdk"
+    ],
+    "dev": [
+     "@types/react",
+     "react",
+     "typescript"
+    ]
+   },
+   "kind": "business",
+   "kindReason": "own schema + actions for a business process",
+   "declared": {
+    "actions": 7,
+    "tables": 2,
+    "schema": "mod_xuat_dieu_chinh",
+    "permissions": 3,
+    "settings": 0,
+    "capabilities": [
+     "ledger.submit",
+     "ledger.cancel",
+     "data.tenant-tx",
+     "data.read-views",
+     "data.migrations.module",
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt"
+    ],
+    "reads": [
+     "bizcity_read.branches",
+     "bizcity_read.warehouses",
+     "bizcity_read.products",
+     "bizcity_read.branch_prices",
+     "bizcity_read.stock_on_hand",
+     "bizcity_read.tax_codes",
+     "bizcity_read.partners",
+     "bizcity_read.monthly_unit_costs"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [
+     "stock_adjustment",
+     "sale"
+    ],
+    "events": null
+   },
+   "codeActions": 7,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": "modules/xuat-dieu-chinh/migrations",
+    "count": 1
+   },
+   "tests": {
+    "moduleLocal": 1,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 8,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/xuat-dieu-chinh.json",
+   "files": 30,
+   "codeFiles": 18
+  },
+  {
+   "id": "phan-he/api",
+   "key": "api",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/api",
+   "manifest": "apps/api/src/phan-he/api/bizcity.module.json",
+   "manifestId": "bizcity.api",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/api-examples.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 2,
+   "codeFiles": 1
+  },
+  {
+   "id": "phan-he/ban-hang",
+   "key": "ban-hang",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/ban-hang",
+   "manifest": "apps/api/src/phan-he/ban-hang/bizcity.module.json",
+   "manifestId": "bizcity.ban-hang",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 2,
+    "tables": 0,
+    "schema": null,
+    "permissions": 32,
+    "settings": 0,
+    "capabilities": [
+     "data.read-views",
+     "masterdata.read"
+    ],
+    "reads": [
+     "bizcity_read.ledger_entries"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [
+    "ban-hang.cash-movement.list",
+    "ban-hang.cash-fund.get"
+   ],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/ban-hang-viec-can-lam.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": "apps/web/src/screens/ban-hang.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/ban-hang.json",
+   "files": 4,
+   "codeFiles": 3
+  },
+  {
+   "id": "phan-he/he-thong",
+   "key": "he-thong",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/he-thong",
+   "manifest": "apps/api/src/phan-he/he-thong/bizcity.module.json",
+   "manifestId": "bizcity.he-thong",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 62,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": "apps/web/src/screens/he-thong.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/he-thong.json",
+   "files": 2,
+   "codeFiles": 1
+  },
+  {
+   "id": "phan-he/ke-toan",
+   "key": "ke-toan",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/ke-toan",
+   "manifest": "apps/api/src/phan-he/ke-toan/bizcity.module.json",
+   "manifestId": "bizcity.ke-toan",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 38,
+    "tables": 7,
+    "schema": null,
+    "permissions": 211,
+    "settings": 0,
+    "capabilities": [
+     "ledger.query",
+     "data.read-views",
+     "masterdata.read",
+     "actions.runtime",
+     "mcp.read"
+    ],
+    "reads": [
+     "bizcity_read.ledger_entries",
+     "bizcity_read.ledger_lines",
+     "bizcity_read.ledger_balances_daily"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": {
+     "subscribes": [
+      {
+       "type": "quy.payment-request.paid",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 37,
+   "actionsOnlyInManifest": [
+    "ke-toan.desk.open",
+    "ke-toan.desk.my-tasks",
+    "ke-toan.desk.scope",
+    "ke-toan.desk.layout-get",
+    "ke-toan.desk.layout-save",
+    "ke-toan.desk.hide",
+    "ke-toan.phan-bo.chay-thu",
+    "ke-toan.phan-bo.giai-trinh",
+    "ke-toan.phan-bo.gui-duyet",
+    "ke-toan.phan-bo.duyet",
+    "ke-toan.phan-bo.tra-lai",
+    "ke-toan.phan-bo.ghi-so",
+    "ke-toan.phan-bo.huy",
+    "ke-toan.phan-bo.cai-dat",
+    "ke-toan.chi-phi-chua-gan.chap-nhan",
+    "ke-toan.chi-phi-chua-gan.bo-chap-nhan"
+   ],
+   "actionsOnlyInCode": [
+    "ke-toan.store-day.close",
+    "ke-toan.store-day.reopen",
+    "ke-toan.store-day.transfer",
+    "ke-toan.store-day.get",
+    "ke-toan.store-day.transfer-get",
+    "ke-toan.consolidation-run.prepare",
+    "ke-toan.consolidation-run.recalculate",
+    "ke-toan.consolidation-run.submit",
+    "ke-toan.consolidation-run.approve",
+    "ke-toan.consolidation-run.return",
+    "ke-toan.period.lock-unit",
+    "ke-toan.combined-report.prepare",
+    "ke-toan.combined-report.submit",
+    "ke-toan.combined-report.approve",
+    "ke-toan.combined-report.return"
+   ],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/ke-toan.json",
+   "files": 36,
+   "codeFiles": 35
+  },
+  {
+   "id": "phan-he/kho",
+   "key": "kho",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/kho",
+   "manifest": "apps/api/src/phan-he/kho/bizcity.module.json",
+   "manifestId": "bizcity.kho",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 28,
+    "tables": 0,
+    "schema": null,
+    "permissions": 45,
+    "settings": 0,
+    "capabilities": [
+     "masterdata.read",
+     "ledger.submit",
+     "documents.numbering"
+    ],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 23,
+   "actionsOnlyInManifest": [
+    "kho.stock-count.create",
+    "kho.stock-count.update",
+    "kho.stock-count.record",
+    "kho.stock-count.unrecord",
+    "kho.stock-count.verify",
+    "kho.stock-count.decide",
+    "kho.stock-count.undecide"
+   ],
+   "actionsOnlyInCode": [
+    "kho.transfer.return",
+    "kho.transfer.settle"
+   ],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": "apps/web/src/screens/kho.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/kho.json",
+   "files": 9,
+   "codeFiles": 8
+  },
+  {
+   "id": "phan-he/mua-hang",
+   "key": "mua-hang",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/mua-hang",
+   "manifest": "apps/api/src/phan-he/mua-hang/bizcity.module.json",
+   "manifestId": "bizcity.mua-hang",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 104,
+    "tables": 12,
+    "schema": null,
+    "permissions": 90,
+    "settings": 1,
+    "capabilities": [
+     "ledger.submit",
+     "masterdata.read",
+     "masterdata.write",
+     "documents.numbering",
+     "documents.attachments",
+     "documents.workflow"
+    ],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [
+     "purchase",
+     "purchase_return",
+     "stock_adjustment"
+    ],
+    "events": {
+     "emits": [
+      {
+       "type": "mua-hang.receipt.asset-cards-posted",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 93,
+   "actionsOnlyInManifest": [
+    "mua-hang.transfer-request.done",
+    "mua-hang.transfer-request.cancel",
+    "mua-hang.transfer-request.reopen",
+    "mua-hang.policy.create",
+    "mua-hang.policy.update",
+    "mua-hang.purchase.contract-application-submit",
+    "mua-hang.purchase.contract-application-approve",
+    "mua-hang.purchase.contract-application-reject",
+    "mua-hang.purchase.contract-application-cancel",
+    "mua-hang.purchase.contract-appendix-submit",
+    "mua-hang.purchase.contract-appendix-approve",
+    "mua-hang.purchase.contract-appendix-reject",
+    "mua-hang.purchase.contract-appendix-cancel",
+    "mua-hang.purchase.contract-submit",
+    "mua-hang.purchase.contract-approve",
+    "mua-hang.purchase.contract-reject",
+    "mua-hang.purchase.contract-cancel"
+   ],
+   "actionsOnlyInCode": [
+    "mua-hang.purchase.documents-step",
+    "mua-hang.policy.comment",
+    "mua-hang.policy.lifecycle",
+    "mua-hang.purchase.settings.approval",
+    "mua-hang.purchase.contract-term-template-save",
+    "mua-hang.transfer-schedule.save"
+   ],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/mua-hang-25-tinh-huong.test.ts",
+     "apps/api/test/mua-hang-chinh-sach-phien-ban.test.ts",
+     "apps/api/test/mua-hang-dieu-chinh.test.ts",
+     "apps/api/test/mua-hang-dinh-kem.test.ts",
+     "apps/api/test/mua-hang-duong-thue.test.ts",
+     "apps/api/test/mua-hang-kb.test.ts",
+     "apps/api/test/mua-hang-log.test.ts",
+     "apps/api/test/mua-hang-loi-28-10.test.ts",
+     "apps/api/test/mua-hang-loi-30-10.test.ts",
+     "apps/api/test/mua-hang-luong-hien-tai-25th.test.ts",
+     "apps/api/test/mua-hang-luong-moi.test.ts",
+     "apps/api/test/mua-hang-ncc.test.ts",
+     "apps/api/test/mua-hang-tk-dong.test.ts",
+     "apps/api/test/mua-hang-tk-tien.test.ts",
+     "apps/api/test/mua-hang.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": "apps/web/src/screens/mua-hang.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/mua-hang.json",
+   "files": 63,
+   "codeFiles": 62
+  },
+  {
+   "id": "phan-he/quy",
+   "key": "quy",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/quy",
+   "manifest": "apps/api/src/phan-he/quy/bizcity.module.json",
+   "manifestId": "bizcity.quy",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 12,
+    "tables": 2,
+    "schema": null,
+    "permissions": 63,
+    "settings": 0,
+    "capabilities": [
+     "actions.runtime",
+     "actions.idempotency",
+     "evidence.receipt",
+     "data.tenant-tx",
+     "documents.numbering",
+     "documents.workflow"
+    ],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": {
+     "emits": [
+      {
+       "type": "quy.payment-request.paid",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 7,
+   "actionsOnlyInManifest": [
+    "quy.payment-request.submit",
+    "quy.payment-request.approve",
+    "quy.payment-request.reject",
+    "quy.payment-request.cancel",
+    "quy.payment-request.pay"
+   ],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/quy-dinh-danh-muc.test.ts",
+     "apps/api/test/quy-tac-hach-toan.test.ts",
+     "apps/api/test/quy-tac-mat-hang.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/quy.json",
+   "files": 4,
+   "codeFiles": 3
+  },
+  {
+   "id": "phan-he/tai-san",
+   "key": "tai-san",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/tai-san",
+   "manifest": "apps/api/src/phan-he/tai-san/bizcity.module.json",
+   "manifestId": "bizcity.tai-san",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 0,
+    "tables": 6,
+    "schema": null,
+    "permissions": 23,
+    "settings": 0,
+    "capabilities": [
+     "masterdata.read"
+    ],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": {
+     "subscribes": [
+      {
+       "type": "mua-hang.receipt.asset-cards-posted",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/tai-san.json",
+   "files": 2,
+   "codeFiles": 1
+  },
+  {
+   "id": "phan-he/thue",
+   "key": "thue",
+   "family": "phan-he",
+   "path": "apps/api/src/phan-he/thue",
+   "manifest": "apps/api/src/phan-he/thue/bizcity.module.json",
+   "manifestId": "bizcity.thue",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "module",
+   "package": null,
+   "kind": "legacy_business",
+   "kindReason": "business area inside the host apps/api/src/phan-he (not a separate package)",
+   "declared": {
+    "actions": 12,
+    "tables": 6,
+    "schema": null,
+    "permissions": 32,
+    "settings": 0,
+    "capabilities": [
+     "data.read-views",
+     "masterdata.read"
+    ],
+    "reads": [
+     "bizcity_read.ledger_entries",
+     "bizcity_read.ledger_lines",
+     "bizcity_read.ledger_balances_daily"
+    ],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 12,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": "apps/web/src/screens/thue.ts"
+   },
+   "permissionsFile": "modules/phan-quyen/permissions/thue.json",
+   "files": 11,
+   "codeFiles": 10
+  },
+  {
+   "id": "addins/excel-export",
+   "key": "excel-export",
+   "family": "addins",
+   "path": "apps/api/src/addins/excel-export",
+   "manifest": "apps/api/src/addins/excel-export/bizcity.module.json",
+   "manifestId": "bizcity.excel-export",
+   "manifestVersion": "1.0.0",
+   "manifestKind": "addin",
+   "package": null,
+   "kind": "integration",
+   "kindReason": "add-in under apps/api/src/addins (manifest kind=addin), host-internal",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/excel-export-all.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 2,
+   "codeFiles": 1
+  },
+  {
+   "id": "addins/spreadsheet-ai",
+   "key": "spreadsheet-ai",
+   "family": "addins",
+   "path": "apps/api/src/addins/spreadsheet-ai",
+   "manifest": "apps/api/src/addins/spreadsheet-ai/bizcity.module.json",
+   "manifestId": "bizcity.spreadsheet-ai",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "addin",
+   "package": null,
+   "kind": "integration",
+   "kindReason": "add-in under apps/api/src/addins (manifest kind=addin), host-internal",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": null
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 2,
+   "codeFiles": 1
+  },
+  {
+   "id": "addins/tro-ly",
+   "key": "tro-ly",
+   "family": "addins",
+   "path": "apps/api/src/addins/tro-ly",
+   "manifest": "apps/api/src/addins/tro-ly/bizcity.module.json",
+   "manifestId": "bizcity.tro-ly",
+   "manifestVersion": "0.1.0",
+   "manifestKind": "addin",
+   "package": null,
+   "kind": "integration",
+   "kindReason": "add-in under apps/api/src/addins (manifest kind=addin), host-internal",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [
+     "ledger.submit"
+    ],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [
+     "transfer",
+     "stock_adjustment",
+     "cash_transfer"
+    ],
+    "events": null
+   },
+   "codeActions": 6,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [
+    "tro-ly.knowledge.create",
+    "tro-ly.knowledge.update",
+    "tro-ly.knowledge.delete",
+    "tro-ly.knowledge.import",
+    "tro-ly.image.upload",
+    "tro-ly.posting.simulate"
+   ],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": [
+     "apps/api/test/tro-ly.test.ts"
+    ]
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 3,
+   "codeFiles": 2
+  },
+  {
+   "id": "ung-dung/tgs-wp",
+   "key": "tgs-wp",
+   "family": "ung-dung",
+   "path": "apps/api/src/ung-dung/tgs-wp",
+   "manifest": "apps/api/src/ung-dung/tgs-wp/bizcity.module.json",
+   "manifestId": "tgs.tgs-wp",
+   "manifestVersion": "0.2.2",
+   "manifestKind": "app",
+   "package": null,
+   "kind": "integration",
+   "kindReason": "app adapter (manifest kind=app) for an external system",
+   "declared": {
+    "actions": 0,
+    "tables": 0,
+    "schema": null,
+    "permissions": 0,
+    "settings": 0,
+    "capabilities": [],
+    "reads": [],
+    "libraries": [],
+    "ledgerSubmits": [],
+    "events": {
+     "subscribes": [
+      {
+       "type": "pos.order.recorded",
+       "version": 1
+      },
+      {
+       "type": "pos.return.recorded",
+       "version": 1
+      },
+      {
+       "type": "pos.order.cancelled",
+       "version": 1
+      },
+      {
+       "type": "pos.einvoice.requested",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.recorded",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.doc.cancelled",
+       "version": 1
+      },
+      {
+       "type": "phieu-ban.einvoice.requested",
+       "version": 1
+      },
+      {
+       "type": "bizcity.masterdata.catalog.changed",
+       "version": 1
+      }
+     ]
+    }
+   },
+   "codeActions": 0,
+   "actionsOnlyInManifest": [],
+   "actionsOnlyInCode": [],
+   "migrations": {
+    "dir": null,
+    "count": 0
+   },
+   "tests": {
+    "moduleLocal": 0,
+    "host": []
+   },
+   "ui": {
+    "moduleLocalWebFiles": 0,
+    "hostScreen": null
+   },
+   "permissionsFile": null,
+   "files": 2,
+   "codeFiles": 0
+  }
+ ]
+}
