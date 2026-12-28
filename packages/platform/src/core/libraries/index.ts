@@ -69,6 +69,15 @@ export function listLibraries(): Omit<Library, 'items' | 'rules' | 'itemSchema'>
   return [...load().libs.values()].map(({ items: _i, rules: _r, itemSchema: _s, ...env }) => env);
 }
 
+// [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — thư viện host đang phục vụ (id ⇒ version + contentHash) cho kế hoạch cài (PlanHost.libraries); thư viện băm lệch không phục vụ nên không có ở đây
+/**
+ * Libraries the host serves, as id ⇒ `{ version, contentHash }` — the `libraries` part of a plan-time `PlanHost`.
+ * @bizcity-role DAT RNT
+ */
+export function libraryPins(): Map<string, { version: string; contentHash: string }> {
+  return new Map([...load().libs.values()].map((l) => [l.id, { version: l.version, contentHash: l.contentHash }]));
+}
+
 /**
  * Return the loaded library with the given id, or `undefined`; libraries are loaded once and cached.
  * @bizcity-role DAT
