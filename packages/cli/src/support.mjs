@@ -8,12 +8,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-/** Mọi lời mời Star dẫn về open-silk; "báo lỗi" về repo người đọc đang dùng — ở đây cũng là open-silk (CLI là của lõi). */
-export const SUPPORT_REPO = 'hoanganh8389/open-silk';
+// [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — repo đổi tên open-silk → open-backend (2026-12-27; URL cũ vẫn chuyển hướng); chữ theo messaging.json › support.en.short
+/** Mọi lời mời Star dẫn về open-backend; "báo lỗi" về repo người đọc đang dùng — ở đây cũng là open-backend (CLI là của lõi). */
+export const SUPPORT_REPO = 'hoanganh8389/open-backend';
 /** Khoá trong support-seen.json: dùng chung tệp với các sản phẩm khác (preflight của open-setup), mỗi sản phẩm một khoá. */
 export const SUPPORT_KEY = `${SUPPORT_REPO}#cli`;
 export const SUPPORT_LINES = [
-  `Built in the open by the OpenSilk maintainers — star it or report an issue: https://github.com/${SUPPORT_REPO}`,
+  `Built in the open by the Open Backend maintainers — star it or report an issue: https://github.com/${SUPPORT_REPO}`,
   '(hide: OPENSILK_NO_SUPPORT=1)',
 ];
 

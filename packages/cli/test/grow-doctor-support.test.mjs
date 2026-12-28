@@ -30,7 +30,7 @@ test('GROW-DOCTOR-2 supportText: một lần, nhớ ở thư mục cấu hình n
     const args = { rep: CLEAN, json: false, isTTY: true, env: {}, file, now: NOW };
     const out = supportText(args);
     assert.equal(out, `\n  ${SUPPORT_LINES[0]}\n  ${SUPPORT_LINES[1]}\n`);
-    assert.match(out, /https:\/\/github\.com\/hoanganh8389\/open-silk\n/); assert.match(out, /OPENSILK_NO_SUPPORT=1/);
+    assert.match(out, /https:\/\/github\.com\/hoanganh8389\/open-backend\n/); // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 assert.match(out, /OPENSILK_NO_SUPPORT=1/);
     const m = JSON.parse(readFileSync(file, 'utf8'));
     assert.equal(m[SUPPORT_KEY], new Date(NOW).toISOString()); assert.ok(m['hoanganh8389/bizcity-open-setup'], 'giữ dấu của sản phẩm khác');
     assert.equal(supportText(args), '', 'lần hai không in');
@@ -44,8 +44,8 @@ test('GROW-DOCTOR-2 supportText: một lần, nhớ ở thư mục cấu hình n
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('GROW-DOCTOR-3 chữ: link thường tới open-silk, không số Star, không lợi ích / bắt buộc, không gọi mạng', () => {
-  assert.equal(SUPPORT_REPO, 'hoanganh8389/open-silk');
+test('GROW-DOCTOR-3 chữ: link thường tới open-backend, không số Star, không lợi ích / bắt buộc, không gọi mạng', () => {
+  assert.equal(SUPPORT_REPO, 'hoanganh8389/open-backend');
   for (const l of SUPPORT_LINES) assert.doesNotMatch(l, /\d+\s*(stars?|sao)\b|90\s?%|required|must|unlock|bắt buộc|mở khoá/i, l);
   const src = readFileSync(new URL('../src/support.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /fetch\(|https?\.request|api\.github\.com|node:(https?|net)\b/, 'không mạng');

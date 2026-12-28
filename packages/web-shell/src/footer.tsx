@@ -33,7 +33,8 @@ import { useT } from './i18n.js';
 export interface AboutLike { openSilk?: { version?: string } }
 
 /**
- * Hàm thuần: "Open Silk phiên bản 0.7.0"; thiếu số ⇒ chuỗi rỗng (không hiện "phiên bản undefined").
+ * [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — nhãn hiển thị nay là "Open Backend phiên bản x"; tên `OpenSilkFooter` / `openSilkLabel` / trường `openSilk` giữ nguyên (API).
+ * Hàm thuần: "Open Backend phiên bản 0.7.0"; thiếu số ⇒ chuỗi rỗng (không hiện "phiên bản undefined").
  * @bizcity-role UIX
  */
 export function openSilkLabel(about: AboutLike | null | undefined, t: ShellT = shellT): string {
@@ -44,7 +45,7 @@ export function openSilkLabel(about: AboutLike | null | undefined, t: ShellT = s
 const STYLE = { display: 'flex', justifyContent: 'flex-end', padding: '4px 16px', fontSize: 12, lineHeight: '16px', color: 'var(--muted-foreground, #5c6b84)' } as const;
 
 /**
- * Page footer showing the Open Silk version read from `core.meta.about` (or `initial`), preceded by the inspector bar unless `inspector` is false.
+ * Page footer showing the Open Backend version read from `core.meta.about` (or `initial`), preceded by the inspector bar unless `inspector` is false.
  * Renders exactly one root element (`<footer class="bz-footer">`) that holds both, so a grid layout only has to span `footer`.
  * `inspectorInitial` pre-renders the bar (server render, snapshots, tests), like `InspectorBar`'s `initial`.
  * @bizcity-role UIX TRS

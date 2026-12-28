@@ -93,7 +93,7 @@ test('doctor theo vòng đời triển khai: trống → migrate → cài; khôn
   const asJson = await tty(['doctor', '--json']);
   assert.equal(asJson.code, 0, asJson.out); assert.equal(asJson.out.trim().split('\n').length, 1, '--json ⇒ đúng một dòng JSON'); assert.doesNotMatch(asJson.out, /star it/);
   const first = await tty(['doctor']);
-  assert.equal(first.code, 0); assert.match(first.out, /10 pass · 0 warn · 0 fail · 1 skip — OK\n\n {2}Built in the open by the OpenSilk maintainers — star it or report an issue: https:\/\/github\.com\/hoanganh8389\/open-silk\n {2}\(hide: OPENSILK_NO_SUPPORT=1\)\n$/);
+  assert.equal(first.code, 0); assert.match(first.out, /10 pass · 0 warn · 0 fail · 1 skip — OK\n\n {2}Built in the open by the Open Backend maintainers — star it or report an issue: https:\/\/github\.com\/hoanganh8389\/open-backend\n {2}\(hide: OPENSILK_NO_SUPPORT=1\)\n$/);
   assert.ok(existsSync(seen));
   const second = await tty(['doctor']);
   assert.equal(second.code, 0); assert.doesNotMatch(second.out, /star it/, 'lần hai không in');
