@@ -5,8 +5,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_ban_chieu_3');
 const { dataAuthority } = await import('../dist/core/master-data.js');
 const { syncReceiver } = await import('../dist/core/sync/receiver.js');
@@ -14,7 +15,8 @@ const { db } = await import('../dist/db/client.js');
 
 const AXIS = 'items';
 let tA, tK, tR, c;
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — tx(t, fn): giao dịch gắn đơn vị t như runAction (core/actions.ts:585); tx(fn) như cũ
+const tx = (t, fn) => (typeof t === 'function' ? db.transaction().execute(t) : trongDonVi(db, t, fn));
 before(async () => {
   if (!url) return;
   tA = await themDonVi(url, 'ban-a'); tK = await themDonVi(url, 'ban-k'); tR = await themDonVi(url, 'ban-r');
@@ -32,35 +34,35 @@ const openQ = async () => (await c.query('SELECT remote_id, reason FROM sync_qua
 
 test('L-98: bản chiếu thứ ba cách ly chủ mới (không mất dòng) ⇒ theo chủ ⇒ áp lại đủ, đóng cách ly; chủ cũ bị cách ly', { skip }, async () => {
   // chuyển chủ A ⇒ K đúng giao thức (L-96): A đóng băng · K nhận chủ (epoch 2) · A kích hoạt với epoch K công bố
-  await tx((trx) => dataAuthority.ensureLocal(trx, tA, AXIS, 'cake-1'));
-  await tx((trx) => dataAuthority.freeze(trx, tA, AXIS, { instance: 'cake-1', to: 'ketoan-1', actor: 'user:1' }));
-  const k = await tx((trx) => dataAuthority.acceptOwnership(trx, tK, AXIS, { instance: 'ketoan-1', from: 'cake-1', fromEpoch: 1, actor: 'user:2' }));
-  await tx((trx) => dataAuthority.activate(trx, tA, AXIS, { instance: 'cake-1', to: 'ketoan-1', actor: 'user:1', ownerEpoch: k.epoch, eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }));
+  await tx(tA, (trx) => dataAuthority.ensureLocal(trx, tA, AXIS, 'cake-1'));
+  await tx(tA, (trx) => dataAuthority.freeze(trx, tA, AXIS, { instance: 'cake-1', to: 'ketoan-1', actor: 'user:1' }));
+  const k = await tx(tK, (trx) => dataAuthority.acceptOwnership(trx, tK, AXIS, { instance: 'ketoan-1', from: 'cake-1', fromEpoch: 1, actor: 'user:2' }));
+  await tx(tA, (trx) => dataAuthority.activate(trx, tA, AXIS, { instance: 'cake-1', to: 'ketoan-1', actor: 'user:1', ownerEpoch: k.epoch, eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }));
 
   // R kéo trang đầu của K: dòng đầu bị cách ly NOT_OWNER, trang dừng, con trỏ đứng yên
   const p1 = page([row('i1', 10), row('i2', 20)], 'k1', { instance: 'ketoan-1', epoch: k.epoch });
-  const r1 = await tx((trx) => syncReceiver.applyPage(trx, tR, fromK, p1));
+  const r1 = await tx(tR, (trx) => syncReceiver.applyPage(trx, tR, fromK, p1));
   assert.deepEqual([r1.quarantined, r1.applied.insert, r1.blockedAt, r1.cursor], [1, 0, 'i1', null]);
   assert.deepEqual(await openQ(), [{ remote_id: 'i1', reason: 'NOT_OWNER' }]);
 
   // theo chủ sai: epoch không vượt / theo chính mình ⇒ từ chối, không đổi gì
   for (const [x, reason] of [[{ to: 'ketoan-1', ownerEpoch: 1 }, 'EPOCH_NOT_AHEAD'], [{ to: 'kiot-1', ownerEpoch: 5 }, 'SAME_OWNER']]) {
-    const e = await tx((trx) => dataAuthority.follow(trx, tR, AXIS, { instance: 'kiot-1', actor: 'user:3', ...x })).catch((err) => err);
+    const e = await tx(tR, (trx) => dataAuthority.follow(trx, tR, AXIS, { instance: 'kiot-1', actor: 'user:3', ...x })).catch((err) => err);
     assert.equal(e.details?.reason, reason);
   }
 
   // người quản trị R theo chủ mới với epoch K công bố
-  const f = await tx((trx) => dataAuthority.follow(trx, tR, AXIS, { instance: 'kiot-1', to: 'ketoan-1', ownerEpoch: k.epoch, actor: 'user:3' }));
+  const f = await tx(tR, (trx) => dataAuthority.follow(trx, tR, AXIS, { instance: 'kiot-1', to: 'ketoan-1', ownerEpoch: k.epoch, actor: 'user:3' }));
   assert.deepEqual([f.ownerInstance, f.state, f.epoch], ['ketoan-1', 'replica', k.epoch]);
 
   // kéo lại đúng trang đó: áp đủ, dòng cách ly đóng là applied, con trỏ tiến
-  const r2 = await tx((trx) => syncReceiver.applyPage(trx, tR, fromK, p1));
+  const r2 = await tx(tR, (trx) => syncReceiver.applyPage(trx, tR, fromK, p1));
   assert.deepEqual([r2.quarantined, r2.applied.insert, r2.blockedAt, r2.cursor], [0, 2, null, 'k1']);
   assert.deepEqual(await openQ(), []);
   assert.deepEqual((await c.query("SELECT resolution, resolved_by FROM sync_quarantine WHERE tenant_id = $1 AND remote_id = 'i1'", [tR])).rows, [{ resolution: 'applied', resolved_by: 'sync' }]);
 
   // chủ cũ còn phát (epoch 1) ⇒ R cách ly NOT_OWNER, không ghi đè dữ liệu của chủ mới
-  const r3 = await tx((trx) => syncReceiver.applyPage(trx, tR, fromA, page([row('i1', 30)], 'a9', { instance: 'cake-1', epoch: 1 })));
+  const r3 = await tx(tR, (trx) => syncReceiver.applyPage(trx, tR, fromA, page([row('i1', 30)], 'a9', { instance: 'cake-1', epoch: 1 })));
   assert.deepEqual([r3.quarantined, r3.applied.update], [1, 0]);
   assert.equal((await c.query("SELECT version FROM sync_inbox WHERE tenant_id = $1 AND peer_instance = 'ketoan-1' AND remote_id = 'i1'", [tR])).rows[0].version, '10');
   const hist = (await c.query('SELECT history FROM data_authority WHERE tenant_id = $1 AND axis = $2', [tR, AXIS])).rows[0].history;

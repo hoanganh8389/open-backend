@@ -108,3 +108,11 @@ export const nguoi = (tenantId, id, ...perms) => ({ tenantId, actor: `user:${id}
 
 /** Mã lỗi của một lời gọi (OK nếu không lỗi). */
 export async function ma(p) { try { await p; return 'OK'; } catch (e) { return e?.code ?? (e?.issues ? 'ZOD' : e?.message); } }
+
+// [2026-12-29 04:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gọi lõi trực tiếp (ngoài runAction) trong MỘT giao dịch gắn đơn vị `tenantId`, như runAction gắn đơn vị của auth
+//   (core/actions.ts:585, SI-01) và dispatcher gắn đơn vị của sự kiện. Dưới DB_SET_ROLE=oc_app RLS đóng khi chưa gắn đơn vị (0039) — không bao giờ mở phạm vi hệ thống.
+/** Chạy `fn(trx)` trong giao dịch của `db` với RLS gắn vào `tenantId`. */
+export async function trongDonVi(db, tenantId, fn) {
+  const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
+  return db.transaction().execute((trx) => withKnownTenant(trx, String(tenantId), () => fn(trx)));
+}

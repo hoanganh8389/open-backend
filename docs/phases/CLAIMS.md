@@ -16,6 +16,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| T | OB-L2 quét oc_app lô 1: 9 tệp test lõi gắn đơn vị khi gọi lõi trực tiếp (trongDonVi), tự đặt DB_SET_ROLE <!-- [2026-12-29 05:02 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP --> | `packages/platform/test/{_csdl.mjs,bat-tay/nut-nhan.mjs,ban-chieu-thu-ba,bat-tay-*,file-links,master-data,money-invariants,stab-di03-*,stab-ps02-*,trace-lookup}`, `docs/backend-maturity/*`, `CHANGELOG.md` | `test/ob-l2-oc-app-batch1` | xong (PR này) | 2026-12-29 |
 | T | OB-L2 app mẫu chạy được dưới DB_SET_ROLE: cấp quyền vai chạy như migrate apply, gieo dữ liệu thử trong đơn vị <!-- [2026-12-29 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP --> | `examples/app.mjs`, `CHANGELOG.md` | `fix/examples-seed-tenant` | xong (PR này) | 2026-12-29 |
 | T | OB-L2 L-268: pool chủ bảng của bản nháp migration có trình nghe error (guardClient); chặn phát hành 0.9.18 <!-- [2026-12-29 04:35 AM Johnny Chu - Chu Hoàng Anh] L-268 --> | `packages/platform/src/entity/migration-draft.ts`, `docs/LOI-DA-GAP.md`, `CHANGELOG.md` | `fix/l268-migration-draft-pool-errors` | xong (PR này) | 2026-12-29 |
 | T | OB-L3 (OB-L0 giao) kiem-i18n chặn trong cổng trước merge (bỏ mức báo), thiếu bộ kiểm ⇒ SKIP; LANES ghi cách đặt BIZCITY_PLATFORM_DIR <!-- [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 --> | `tools/kiem-truoc-merge.mjs`, `docs/phases/LANES.md` §7.4, CHANGELOG | `feat/gate-i18n-blocking` · #1148 | xong trong #1148 | 2026-12-29 |

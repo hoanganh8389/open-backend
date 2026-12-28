@@ -417,9 +417,9 @@
       "at": "2026-12-28T20:33:52.673Z"
     },
     "packages/platform/test/stab-ps02-query-budget.test.mjs": {
-      "sha": "1bcfb8dc43ad49145036255a768ab5ba2f31c2fec37163628096d6a7f878d12f",
+      "sha": "fde32598f62c77cc2f982393282928a8dc99724225393050db6f43b030b3226b",
       "exit": 0,
-      "ms": 33170,
+      "ms": 8829,
       "tests": [
         {
           "name": "STAB PS-02 positive: đọc hoạt động với 1 và 25 ghi chú ⇒ cùng số câu, không nhóm n1",
@@ -433,7 +433,9 @@
           "name": "STAB PS-02 negative: đột biến đọc hoạt động kiểu N+1 ⇒ số câu tăng theo N, thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "0e4cabe95b8cd085354f00c0c8975fe86b7a93c4",
+      "at": "2026-12-28T22:02:17.449Z"
     },
     "packages/platform/test/lf03-lean-collection-journey.test.mjs": {
       "sha": "9b04d10109b237ccddc8732be97cbad73abfcf33b37504afe6f55194fca0b6e1",
@@ -1127,9 +1129,9 @@
       "at": "2026-12-28T19:55:24.442Z"
     },
     "packages/platform/test/file-links.test.mjs": {
-      "sha": "29e5d55eca6a1bf9aea44c50ac5509c4d233677b5fea5bb288b7a7439d49cd79",
+      "sha": "eaa6982dac7c1fbd59e08f14928e1d68f040744868705fd1f73692a3fb6ae77a",
       "exit": 0,
-      "ms": 10739,
+      "ms": 5970,
       "tests": [
         {
           "name": "vé (thuần): đúng ⇒ đọc được; sửa một ký tự / sai khuôn ⇒ FILE_LINK_INVALID; quá hạn ⇒ FILE_LINK_EXPIRED; không giải nội dung trước khi chữ ký đúng",
@@ -1151,7 +1153,9 @@
           "name": "quyền: không có documents:read ⇒ FORBIDDEN; trợ lý không xin được; hạn ngoài khung ⇒ lỗi",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "0e4cabe95b8cd085354f00c0c8975fe86b7a93c4",
+      "at": "2026-12-28T22:02:23.473Z"
     },
     "packages/platform/test/import-nen.test.mjs": {
       "sha": "b0e3de6b1c1a13932a1e43684dea1f6984f0e504dd713d50ea12dea0b2f81775",

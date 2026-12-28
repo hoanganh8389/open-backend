@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 05:02 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **Nine more core test files pass under the app role and set `DB_SET_ROLE=oc_app` themselves (oc_app sweep, batch 1): ban-chieu-thu-ba, bat-tay-chuyen-chu, bat-tay-hai-tien-trinh, file-links, master-data, money-invariants, stab-di03, stab-ps02, trace-lookup.** Test setup only. Direct core calls now run in a transaction bound to their tenant through the new `_csdl.mjs` helper `trongDonVi(db, tenantId, fn)`, the way `runAction` binds the caller's tenant; the handover fixture process binds the tenant on its operator routes.
+
 <!-- [2026-12-29 04:26 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SLO -->
 - **OB15-R2: RTO, RPO and the latency SLO, measured where a drill can measure them.** `node packages/server/test/ob15-measure.mjs --runs 3 --write` runs the LEAN-05 restore steps three times and records them in `docs/ops/ob15-slo-evidence.json`: RTO = restore + migrate (grants) + first ready, each in its own process; RPO = the restore gives back exactly the export snapshot (a write before the export is kept, one after it is lost), plus the export time. It also runs the owner-approved PS-01 latency load three times. The record keeps every run, the nearest-rank median and max, and the machine profile. The board check `packages/server/test/ob15-r2-slo.test.mjs` recomputes the stats, requires the latency SLO to equal PS-01's `approved_budget` (it counts only on linux-ref), refuses an RTO / RPO marked approved without the owner, and runs one live drill. The RTO and RPO targets are proposals waiting for the owner (Q-OB15-RTO, Q-OB15-RPO in `docs/ops/OB15-SLO-RTO-RPO.md`), so OB15-R2 stays partial. Also new: L-269 / #1147, `be-mat --ghi` drops other apps' entries on a machine without their checkouts.
 
