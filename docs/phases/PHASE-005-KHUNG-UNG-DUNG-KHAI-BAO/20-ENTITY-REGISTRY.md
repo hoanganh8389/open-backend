@@ -99,7 +99,11 @@ defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, 
 - Mỗi thao tác của collection cần **một quyền** của danh mục quyền hiện có. `list` và `view` bắt buộc; thao tác ghi **không nêu thì không sinh** (đóng mặc định): không action, không route, không công cụ MCP; `def.access` ghi `null`. <!-- [2026-12-29 02:26 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a-API — `defineCollection` (kiểu vào `EntityAccessInput`) thay vì đổi chữ ký `defineEntity`; `EntityInput`, `EntityDef`, `entityMeta` giữ nguyên (api-surface 0 phá vỡ) -->
 - **`delete` = lưu trữ** (`<key>.archive`, cả khôi phục) và cần `lifecycle: 'archive'`. Lõi không xoá cứng bản ghi của app.
 - Nhập (`import`, `import-start`, tệp mẫu) là thêm hàng loạt ⇒ theo quyền `create`. Ghi chú (`note`) theo quyền ghi dẫn xuất (`update`, không có thì `create`), không có thì `view`.
-- Ai được dùng quyền, ở đâu, chỉ dòng của mình hay cả chi nhánh: việc của **vai trò** (luật + điều kiện + lần gán có phạm vi), không khai ở collection. Kiểm theo dòng và lọc danh sách theo nơi / người lập: OB03-R2b, R2c.
+- Ai được dùng quyền, ở đâu, chỉ dòng của mình hay cả chi nhánh: việc của **vai trò** (luật + điều kiện + lần gán có phạm vi), không khai ở collection. Lọc danh sách theo nơi / người lập: OB03-R2c.
+- **Kiểm theo dòng (OB03-R2b)** <!-- [2026-12-29 03:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b -->: collection khai `access` thì xem, hoạt động, ghi chú, sửa, lưu trữ đều qua bộ tính quyền (`ctx.authz.require` ⇒ `requireDocument` / ghế) trên dòng **đã lưu**: người lập = `created_by` (lõi ghi), nơi = trường khai ở `access.place: { branch?, warehouse? }`, giờ lập = cột `access.createdAt` (không khai thì luật có `edit_window_days` từ chối). Thân yêu cầu không quyết đơn vị, người lập hay nơi. Dòng thấy qua RLS mà luật không cho ⇒ `FORBIDDEN` kèm mã lý do (`AUTHZ-*`); dòng đơn vị khác ⇒ `NOT_FOUND`.
+  - Thêm: nơi lấy từ giá trị đã kiểm. Sửa đổi nơi: kiểm cả nơi cũ lẫn nơi mới (không chuyển dòng sang nơi mình không có quyền).
+  - Nhập ngay: từng dòng như một lần thêm (một dòng bị từ chối ⇒ không ghi dòng nào). Nhập nền: không khai `place` thì kiểm một lần lúc bắt đầu; khai `place` thì từ chối (nơi khác nhau theo dòng, việc nền chưa kiểm được) — dùng nhập ngay.
+  - Collection khai `permissions` cũ: không đổi (không kiểm theo dòng).
 - `permissions: { read, write }` cũ giữ nguyên nghĩa: list = view = read; create = update = delete = write. Không khai cùng `access`.
 
 ## 4. Sáu lớp thực thể

@@ -30,6 +30,7 @@ import { notifyMentions } from './mentions.js';
 // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — bảng của module ở schema mod_<khoá>; SQL trên bảng đó chạy bằng vai mod_<khoá>_rw (ADR-0011 D4)
 import { asModuleRole, moduleRoles } from '../db/module-db.js';
 import type { Db } from '../db/client.js';
+import type { AuthzResourceContext } from '../core/authz/types.js';
 import { refreshTableStats } from '../db/refresh-stats.js'; // [2026-12-19 03:21 PM Johnny Chu - Chu Hoàng Anh] PERF-PS01-R
 
 // [2026-11-30 07:00 PM Johnny Chu - Chu Hoàng Anh] S005-F1-2 — 'ref': trường tham chiếu tới bản ghi của một thực thể khác (lưu id); ô chọn ở giao diện gọi đúng <to>.list (tải lười, phân trang, theo quyền)
@@ -130,7 +131,14 @@ export type EntityOperation = (typeof ENTITY_OPERATIONS)[number];
  * Who may use a permission, where, and on whose rows stays in the roles (rules, conditions, scoped assignments).
  * @bizcity-role CTR GRD
  */
-export interface EntityAccess { list: Permission; view: Permission; create?: Permission; update?: Permission; delete?: Permission }
+export interface EntityAccess {
+  list: Permission; view: Permission; create?: Permission; update?: Permission; delete?: Permission;
+  // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — nơi và giờ lập của một dòng, đọc từ dòng ĐÃ LƯU để bộ tính quyền kiểm theo dòng
+  /** Fields that place a row, checked against scoped assignments (a branch-only role sees and edits only its branch). */
+  place?: { branch?: string; warehouse?: string };
+  /** Table column with the row's creation time, for `edit_window_days`. Without it a rule that has `edit_window_days` refuses (fail closed). */
+  createdAt?: string;
+}
 
 /**
  * Input for `defineEntity`: `<module>.<entity>` key, label, class, storage table (optionally in a module schema), fields, read / write permissions, lifecycle, REST path and replica axis.
@@ -439,6 +447,9 @@ function buildEntity(input: AnyEntityInput): EntityDef {
     for (const n of names) if ((REPLICA_SYSTEM_COLUMNS as readonly string[]).includes(n)) bad.push(`trường "${n}" trùng cột đồng bộ của bảng bản sao`);
   } else if (input.replica) bad.push(`replica chỉ dùng cho class 'replica' (đang là ${input.class})`);
   if (registry.has(input.key)) bad.push(`thực thể ${input.key} đã khai`);
+  // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — place phải là trường đã khai; createdAt là định danh cột
+  for (const [k, f] of Object.entries(input.access?.place ?? {})) if (f !== undefined && !names.includes(f)) bad.push(`access.place.${k}: "${f}" không phải trường đã khai`);
+  if (input.access?.createdAt !== undefined && !COL_RE.test(input.access.createdAt)) bad.push(`access.createdAt: "${input.access.createdAt}" không phải định danh cột`);
   if (bad.length) throw new Error(`defineEntity ${input.key}: ${bad.join('; ')}`);
 
   const [mod, ent] = input.key.split('.') as [string, string];
@@ -459,6 +470,24 @@ function buildEntity(input: AnyEntityInput): EntityDef {
   if (archive) outShape.archived = z.boolean();
   const output = z.object(outShape);
   const COLS = ['id', ...names, ...(archive ? ['archived_at'] : [])];
+  // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — collection khai access ⇒ mọi thao tác trên một dòng qua bộ tính quyền (ctx.authz.require ⇒ requireDocument / ghế),
+  //   tài nguyên dựng từ dòng ĐÃ LƯU (người lập = created_by do lõi ghi, nơi = trường place), không từ thân yêu cầu. Khai permissions cũ ⇒ như trước.
+  const rowChecked = !!input.access;
+  const placeOf = input.access?.place ?? {};
+  const createdAtCol = input.access?.createdAt;
+  const READ_COLS = rowChecked ? [...COLS, 'created_by', ...(createdAtCol ? [createdAtCol] : [])] : COLS;
+  const str = (x: unknown) => (x == null || x === '' ? null : String(x));
+  const resourceOf = (r: Record<string, unknown>): AuthzResourceContext => ({
+    type: input.key, ...(r.id != null ? { id: String(r.id) } : {}), createdBy: str(r.created_by),
+    ...(createdAtCol ? { createdAt: r[createdAtCol] == null ? null : new Date(r[createdAtCol] as string).toISOString() } : {}),
+    ...(placeOf.branch ? { branchId: str(r[placeOf.branch]) } : {}),
+    ...(placeOf.warehouse ? { warehouseId: str(r[placeOf.warehouse]) } : {}),
+  });
+  type Gate = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> } };
+  const rowGate = async (ctx: Gate, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) await ctx.authz.require(perm, resourceOf(r)); };
+  /** Dòng sắp thêm: người lập = người gọi, giờ lập = bây giờ, nơi = giá trị đã kiểm. */
+  const newRow = (actor: string, v: Record<string, unknown>) => ({ ...v, created_by: actor, ...(createdAtCol ? { [createdAtCol]: new Date().toISOString() } : {}) });
+  const placeKeys = [placeOf.branch, placeOf.warehouse].filter((x): x is string => !!x);
   // [2026-11-29 06:53 PM Johnny Chu - Chu Hoàng Anh] S005-F4-1 — che trường sensitive (TP-17)
   const seeing = (n: string): Permission | null => { const x = F[n]!.sensitive; return x === true ? perms.write! : x || null; };
   const sensitiveNames = names.filter((n) => seeing(n));
@@ -518,7 +547,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
   }
 
   async function findById(tx: unknown, tenantId: string, id: string) {
-    const r = await run(tx, (tx) => any(tx).selectFrom(table).select(COLS).where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst());
+    const r = await run(tx, (tx) => any(tx).selectFrom(table).select(READ_COLS).where('tenant_id', '=', tenantId).where('id', '=', id).executeTakeFirst()); // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — + created_by, giờ lập
     if (!r) throw Errors.notFound(`${input.label.toLowerCase()} ${id}`);
     return r as Record<string, unknown>;
   }
@@ -553,20 +582,24 @@ function buildEntity(input: AnyEntityInput): EntityDef {
   const get = defineAction({
     id: `${input.key}.get`, title: `Xem ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural',
     input: z.object({ id: z.string() }), output, expose: { http: { method: 'GET', path: `${path}/:id` }, mcp: true, ai: 'read' },
-    async handler(ctx, { id }) { return maskFor(toOut(await findById(ctx.data.tx, ctx.tenant.id, id)), ctx.can); },
+    async handler(ctx, { id }) {
+      const r = await findById(ctx.data.tx, ctx.tenant.id, id);
+      await rowGate(ctx, acc.view!, r); // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — thấy dòng (RLS) mà luật không cho ⇒ FORBIDDEN kèm mã lý do; dòng đơn vị khác ⇒ NOT_FOUND ở findById
+      return maskFor(toOut(r), ctx.can);
+    },
   });
   // [2026-11-29 02:48 PM Johnny Chu - Chu Hoàng Anh] S005-F7-1 — <key>.activities (đọc) + <key>.note (ghi chú; chỉ thêm dòng hoạt động, không đổi dữ liệu thực thể ⇒ có cả ở lớp master)
   const Activity = z.object({ kind: z.string(), body: z.string(), data: z.record(z.string(), z.unknown()), actor: z.string(), actorName: z.string().nullable(), at: z.string() }); // DX-UI-DETAIL: actorName
   const activities = defineAction({
     id: `${input.key}.activities`, title: `Hoạt động của ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural',
     input: z.object({ id: z.string() }), output: z.object({ activities: z.array(Activity) }), expose: { http: { method: 'GET', path: `${path}/:id/activities` }, mcp: true, ai: 'read' },
-    async handler(ctx, { id }) { await findById(ctx.data.tx, ctx.tenant.id, id); return { activities: await listActivities(ctx.data.tx, ctx.tenant.id, input.key, id) }; },
+    async handler(ctx, { id }) { await rowGate(ctx, acc.view!, await findById(ctx.data.tx, ctx.tenant.id, id)); /* [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b */ return { activities: await listActivities(ctx.data.tx, ctx.tenant.id, input.key, id) }; },
   });
   const note = defineAction({
     id: `${input.key}.note`, title: `Ghi chú ${input.label.toLowerCase()}`, permission: perms.write ?? perms.read, effect: 'write', idempotency: 'required',
     sideEffects: ['documents'], input: z.object({ id: z.string(), body: z.string().trim().min(1).max(2000) }), output: z.object({ ok: z.boolean() }),
     expose: { http: { method: 'POST', path: `${path}/:id/notes` }, mcp: true },
-    async handler(ctx, { id, body }) { await findById(ctx.data.tx, ctx.tenant.id, id); await logActivity(ctx.data.tx, ctx.tenant.id, input.key, id, 'note', ctx.actor.id, { body }); await notifyMentions(ctx.data.tx, ctx.tenant.id, `${input.key}:${id}`, body, ctx.actor.id, `${input.label} ${id}`); return { ok: true }; }, // [2026-11-29 03:06 PM Johnny Chu - Chu Hoàng Anh] S005-F7-2 — @nhắc ⇒ thông báo
+    async handler(ctx, { id, body }) { await rowGate(ctx, perms.write ?? perms.read, await findById(ctx.data.tx, ctx.tenant.id, id)); /* [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b */ await logActivity(ctx.data.tx, ctx.tenant.id, input.key, id, 'note', ctx.actor.id, { body }); await notifyMentions(ctx.data.tx, ctx.tenant.id, `${input.key}:${id}`, body, ctx.actor.id, `${input.label} ${id}`); return { ok: true }; }, // [2026-11-29 03:06 PM Johnny Chu - Chu Hoàng Anh] S005-F7-2 — @nhắc ⇒ thông báo
   });
   // [2026-12-05 12:24 PM Johnny Chu - Chu Hoàng Anh] LIST-EXPORT-NEN — exportStart: xuất nền danh sách thực thể (core/list-export.ts)
   const actions: EntityDef['actions'] = { list: listed.list, export: listed.export!, exportStart: listed.exportStart!, get, activities, note };
@@ -584,6 +617,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
       input: create, output, expose: { http: { method: 'POST', path }, mcp: true },
       async handler(ctx, v) {
         assertMayWrite(v, ctx.can);
+        await rowGate(ctx, acc.create!, newRow(ctx.actor.id, v)); // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — nơi lấy từ giá trị đã kiểm, người lập = người gọi
         await assertUnique(ctx.data.tx, ctx.tenant.id, v);
         await assertRefs(ctx.data.tx, ctx.tenant.id, v, ctx.can);
         await runValidators(input.key, owner, v, { tenantId: ctx.tenant.id, op: 'create', tx: ctx.data.tx });
@@ -602,6 +636,9 @@ function buildEntity(input: AnyEntityInput): EntityDef {
         const id = String(rawId);
         assertMayWrite(v, ctx.can);
         const cur = await findById(ctx.data.tx, ctx.tenant.id, id);
+        // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — kiểm trên dòng đã lưu; đổi nơi ⇒ kiểm thêm nơi mới (không chuyển dòng sang nơi mình không có quyền)
+        await rowGate(ctx, acc.update!, cur);
+        if (placeKeys.some((k) => v[k] !== undefined)) await rowGate(ctx, acc.update!, { ...cur, ...v });
         if (archive && cur.archived_at) throw Errors.conflict(`${input.label} đã lưu trữ: khôi phục trước khi sửa`);
         await assertUnique(ctx.data.tx, ctx.tenant.id, v, id);
         await assertRefs(ctx.data.tx, ctx.tenant.id, v, ctx.can);
@@ -620,7 +657,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
         id: `${input.key}.archive`, title: `Lưu trữ / khôi phục ${input.label.toLowerCase()}`, permission: acc.delete, effect: 'write', idempotency: 'natural', sideEffects: ['documents'],
         input: z.object({ id: z.string(), restore: z.boolean().default(false) }), output, expose: { http: { method: 'POST', path: `${path}/:id/archive` }, mcp: true },
         async handler(ctx, { id, restore }) {
-          await findById(ctx.data.tx, ctx.tenant.id, id);
+          await rowGate(ctx, acc.delete!, await findById(ctx.data.tx, ctx.tenant.id, id)); // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b
           const r = await run(ctx.data.tx, (tx) => any(tx).updateTable(table).set({ archived_at: restore ? null : sql`now()`, updated_at: sql`now()` })
             .where('tenant_id', '=', ctx.tenant.id).where('id', '=', id).returning(COLS).executeTakeFirstOrThrow());
           await changed(ctx, id, restore ? 'restore' : 'archive');
@@ -774,6 +811,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
         if (rows.length < 2) throw Errors.validation('Tệp không có dòng dữ liệu nào dưới dòng tiêu đề', { field: 'file' });
         const { col, columns, unmatched } = imp.plan(rows[0]!, mapping, ctx.can);
         const { good, errors } = await imp.check(ctx.data.tx, ctx.tenant.id, rows, { col, columns, unmatched }, ctx.can);
+        for (const v of good) await rowGate(ctx, write, newRow(ctx.actor.id, v as Record<string, unknown>)); // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — từng dòng nhập như một lần thêm
         const preview = JSON.parse(JSON.stringify(good.slice(0, 20))) as Record<string, unknown>[];
         if (dryRun || errors.length) return { ok: good.length, errors, written: false, columns, unmatched, preview };
         await imp.insert(ctx.data.tx, ctx.tenant.id, ctx.actor.id, good);
@@ -797,7 +835,13 @@ function buildEntity(input: AnyEntityInput): EntityDef {
       }),
       output: ImportJobSchema,
       expose: { http: { method: 'POST', path: `${path}/import-jobs`, bodyLimit: Math.ceil(SHEET_BG_MAX_BYTES * 4 / 3) + 64 * 1024 }, mcp: false, ai: 'deny' },
-      handler: (ctx, i) => startImportJob(ctx, { key: input.key, label: input.label, importer: imp }, i),
+      async handler(ctx, i) {
+        // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — nhập nền kiểm quyền lúc bắt đầu (việc nền không có người gọi). Không khai place: mọi dòng mới cùng một tài nguyên ⇒ kiểm một lần.
+        //   Có place: nơi khác nhau theo dòng ⇒ chưa kiểm được ở nền ⇒ từ chối, dùng nhập ngay (kiểm từng dòng).
+        if (rowChecked && placeKeys.length) throw Errors.forbidden(`${input.label} kiểm quyền theo nơi từng dòng: nhập nền chưa hỗ trợ — dùng ${input.key}.import (tối đa ${SHEET_MAX_ROWS - 1} dòng)`);
+        await rowGate(ctx, write, newRow(ctx.actor.id, {}));
+        return startImportJob(ctx, { key: input.key, label: input.label, importer: imp }, i);
+      },
     });
     // [2026-12-03 08:52 PM Johnny Chu - Chu Hoàng Anh] S005-F8-3 nhập — tệp mẫu .xlsx: dòng tiêu đề = nhãn các trường người gọi được nhập (trường nhạy cảm chỉ khi có quyền xem)
     actions.importTemplate = defineAction({
