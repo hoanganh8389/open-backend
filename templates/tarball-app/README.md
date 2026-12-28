@@ -177,6 +177,33 @@ pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into 
 
 `allModules()` in `modules.mjs` adds every packed module to the static list, and `main.mjs`, `ops.mjs install` and `bizcity doctor` use it. Before importing a packed module it checks that the folder still has the code digest recorded in the lock. A folder edited after install is not loaded: start prints one line naming the module, and `ops.mjs install` and doctor fail. Commit `module-artifacts.lock.json` and the unpacked folder together. With no lock file the app runs on its static list.
 
+## Run it in containers (Docker Compose)
+
+<!-- [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 -->
+`Dockerfile` and `compose.yaml` run the app and PostgreSQL 16 on one host.
+
+```bash
+cp .env.example .env          # then replace every value; .env stays out of git
+docker compose up -d --build  # db → setup (migrate · install · bootstrap, once) → app
+docker compose run --rm setup cat /run/setup/owner-signin.txt   # first owner's one-time sign-in
+curl -s http://127.0.0.1:4100/api/v1/system/health/ready
+```
+
+- **Image.** Two stages. The runtime stage runs as the non-root `node` user and has no pnpm. Secrets are not baked in: `DATABASE_URL` and `JWT_SECRET` come from the environment at run time. `HEALTHCHECK` calls the core readiness route.
+- **setup** is a one-shot service that uses the database owner (migration) role. It applies migrations, records the modules, and creates the first tenant and owner once. It writes the sign-in file to the `setup` volume. Running it again changes nothing.
+- **app** runs with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, the role migrate created. It starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
+- **Data** lives in named volumes: `pgdata` for the database, `appdata` for `DATA_DIR` (run logs and attachments), and `setup` for the sign-in file. `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `pgdata` with `pg_dump` (or `bizcity instance backup`), not by copying the volume while it runs.
+- **Upgrading.** Change the core version in `package.json`, then run `docker compose up -d --build`. setup runs again and applies the new migrations before the app starts.
+- **Limits of this profile.** The database login is the Postgres superuser that the image creates, so the readiness `role` check reports a warning, not a failure. For production, give the app a login role of its own. This profile is one host. It has no replication, and nothing here sets a service objective (see the TODO table in `docs/guides/COMPOSE.md` of Open Backend).
+
+The real-stack test (`ob15-compose.test.mjs` in the server package of the Open Backend repository) checks this profile end to end:
+
+1. Build the image and bring the stack up, then wait for healthy.
+2. Check that the port is bound to 127.0.0.1 only, and that the image runs as a non-root user with no secrets inside.
+3. Sign in as the first owner and change the temporary password.
+4. Create, read, update and archive a note.
+5. Run `down` and then `up`. The note and the new password are still there.
+
 ## Runtime role and idempotency
 
 <!-- [2026-12-12 02:55 PM Johnny Chu - Chu Hoàng Anh] BAS-05 — pilot findings 9 and 10: the two role variables and the key length -->
