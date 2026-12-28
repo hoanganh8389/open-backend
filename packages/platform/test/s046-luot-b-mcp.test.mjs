@@ -47,7 +47,8 @@ before(async () => {
   // Phiên giả: header x-thu = "<người>|<quyền,quyền>"; không header ⇒ chưa đăng nhập.
   app.addHook('onRequest', async (req) => {
     const h = req.headers['x-thu'];
-    if (h) { const [who, perms] = String(h).split('|'); req.auth = nguoi(t1, Number(who), ...perms.split(',')); }
+    // [2026-12-28 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: phần thứ ba (tuỳ chọn) = sessionId của phiên đăng nhập (người duyệt)
+    if (h) { const [who, perms, ssn] = String(h).split('|'); req.auth = { ...nguoi(t1, Number(who), ...perms.split(',')), ...(ssn ? { sessionId: ssn } : {}) }; }
   });
   mountActions(app, [doc, ghi, an]);
   await mountMcpRoutes(app, { name: 'bizcity-core-ketoan', title: 'Kế toán thử', instructions: 'Lời dẫn của app', mode: { read: 'accounting', write: 'accounting_entry' }, aliasPrefix: 'kt_' });
@@ -99,6 +100,11 @@ test('ghi: xem trước cấp token, xác nhận ghi một lần; đổi tham s�
   const tok = p.structuredContent.data.confirm_token;
   assert.equal((await goi('thu_mcp.nhap.lap', { ten: 'Phiếu B' }, { confirm_token: tok })).structuredContent.code, 'MCP_CONFIRM_ARGS_CHANGED');
   assert.equal((await goi('thu_mcp.nhap.lap', { ten: 'Phiếu A' }, { confirm_token: tok }, '3|reports:read,documents:write')).structuredContent.code, 'MCP_CONFIRM_INVALID');
+  // [2026-12-28 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: chưa có người duyệt ⇒ chờ, không ghi; người dùng duyệt từ phiên đăng nhập ⇒ mới ghi
+  const cho = await goi('thu_mcp.nhap.lap', { ten: 'Phiếu A' }, { confirm_token: tok });
+  assert.equal(cho.structuredContent.data.status, 'awaiting_approval'); assert.equal(ghiLan, truoc);
+  const duyet = await app.inject({ method: 'POST', url: '/api/v1/mcp/approve', headers: { 'x-thu': '1|reports:read,documents:write|7b3c3f0e-0000-4000-8000-000000000001' }, payload: { confirmToken: tok, tool: 'thu_mcp.nhap.lap', arguments: { ten: 'Phiếu A' } } });
+  assert.equal(duyet.statusCode, 200, duyet.body);
   const ok = await goi('thu_mcp.nhap.lap', { ten: 'Phiếu A' }, { confirm_token: tok, idempotency_key: 'k-1' });
   assert.equal(ok.structuredContent.data.status, 'done'); assert.equal(ok.structuredContent.data.result.ten, 'Phiếu A');
   assert.equal(ghiLan, truoc + 1);
