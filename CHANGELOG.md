@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b -->
+- **OpenAPI in a Lean install (LF-01b).** `createServer({ openapi: true })` mounts the OpenAPI 3.1 document of #1048 (`GET /api/v1/openapi.json` raw, `GET /api/v1/meta/openapi` in the envelope, filtered by what the caller may call). Off by default, like `workspace`: an app gains no route it did not ask for. `templates/tarball-app` turns it on, so the Lean preview path serves it once a core newer than 0.9.17 is released (0.9.17 ignores the option). API surface: one new member (`CreateServerOptions.openapi`), no break.
+
 <!-- [2026-12-28 05:12 PM Johnny Chu - Chu Hoàng Anh] LF-01 -->
 - **Lean preview: one documented path (LF-01).** `templates/tarball-app/README.md` gains the one supported way from nothing to a running instance on one host with PostgreSQL: release source archive ⇒ `pnpm install` (core + CLI tarballs of the release) ⇒ `pnpm run migrate` with `APP_RUNTIME_ROLE` ⇒ `pnpm run install-modules` ⇒ `pnpm run doctor` ⇒ `pnpm start` + `health/ready`. The template now declares `@bizcity/cli` (release tarball, devDependencies, kept in step by `tools/kiem-mau-ghim.mjs`) and a `doctor` script, because `pnpm dlx` of the CLI tarball fails on pnpm 11 (`ERR_PNPM_EXOTIC_SUBDEP`). AT-01 runs the same last steps on a real database (runtime role, doctor without ✗, readiness 200); AT-33 / AT-34 drop the CLI devDependency. No runtime code changed.
 

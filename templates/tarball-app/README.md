@@ -18,6 +18,8 @@ migrations/           the app's own SQL migrations, numbered from 0100 (the runn
 <!-- [2026-12-28 05:07 PM Johnny Chu - Chu Hoàng Anh] LF-01 — one documented path to a running Lean preview on one host; same steps as packages/server AT-01 (last stage) -->
 ## Lean preview: one path, one host, PostgreSQL
 
+<!-- [2026-12-28 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — step 6 also shows the OpenAPI document (main.mjs sets openapi: true) -->
+
 This is the one supported way to get from nothing to a running Open Backend instance on your own machine. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
 
 You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.17` with the release you want; the folder's `package.json` pins the same version.
@@ -48,6 +50,7 @@ pnpm run doctor
 pnpm start            # prints READY <state>
 curl http://127.0.0.1:4100/api/v1/system/health/ready
 curl http://127.0.0.1:4100/api/v1/hello/ping
+curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may call (core newer than 0.9.17)
 ```
 
 What you should see, and what it means:
