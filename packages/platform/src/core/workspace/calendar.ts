@@ -36,6 +36,7 @@ const clocks = new Map<string, Intl.DateTimeFormat>();
 /** Local wall clock of an instant, written as if it were UTC. Throws on an unknown zone. */
 function wall(timeZone: string, t: number): number {
   let f = clocks.get(timeZone);
+  // [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — i18n: miễn — reads the wall-clock parts of an instant in a time zone (numbers fed to Date.UTC), fixed en-US/latn/gregory on purpose; nothing is shown to a user
   if (!f) clocks.set(timeZone, f = new Intl.DateTimeFormat('en-US', { timeZone, calendar: 'gregory', numberingSystem: 'latn', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
   const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, Number(x.value)]));
   return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);

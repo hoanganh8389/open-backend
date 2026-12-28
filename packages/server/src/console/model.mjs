@@ -180,10 +180,11 @@ export function ruleRows(entity, perms) {
 }
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell from a list page's meta (OB-L2 G2): exact · "about" (planner estimate) · "at least" (capped)
-/** Text of the o2 row-count cell from `meta` of a list page read with `count=estimate`; `null` meta (no list route, or read failed) ⇒ '—'. */
-export function countCell(locale, meta) {
+// [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — the number is written by the caller's shared formatter (web-shell `num`), never toLocaleString here (R-STD-I18N-10)
+/** Text of the o2 row-count cell from `meta` of a list page read with `count=estimate`; `null` meta (no list route, or read failed) ⇒ '—'. `fmt` writes the number in the UI language. */
+export function countCell(locale, meta, fmt) {
   if (!meta || typeof meta.total !== 'number') return { text: '—', title: tr(locale, 'col.rows.none'), kind: 'none' };
-  const n = meta.total.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
+  const n = fmt(meta.total);
   if (meta.totalCapped) return { text: `≥ ${n}`, title: tr(locale, 'col.rows.capped', { n }), kind: 'capped' };
   if (meta.totalExact === false) return { text: `~${n}`, title: tr(locale, 'col.rows.est', { n }), kind: 'estimate' };
   return { text: n, title: n, kind: 'exact' };

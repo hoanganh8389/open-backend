@@ -9,6 +9,8 @@ import { createHttpCall } from '@bizcity/web-shell/action-client';
 // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in moved to the neutral sign-in page; the console only ever runs for a user the server let in
 import { InspectorBar } from '@bizcity/web-shell/inspector-bar';
 import { ScreenRenderer } from '@bizcity/web-shell/components';
+// [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — numbers go through the shared web-shell formatter (R-STD-I18N-10), not toLocaleString
+import { num, intlLocale } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
@@ -61,7 +63,7 @@ function RowCount({ listId }) {
   const { locale } = useCtx();
   const [load] = useLoad(() => (listId ? call(listId, { count: 'estimate', limit: 1 }).then((out) => out?.meta ?? null, () => null) : Promise.resolve(null)), [listId]);
   if (load.status === 'loading') return h('span', { className: 'oc-hint' }, '…');
-  const c = countCell(locale, load.data);
+  const c = countCell(locale, load.data, (n) => num(n, { locale: intlLocale(locale) }));
   return h('span', { className: c.kind === 'exact' ? 'mono' : 'mono oc-hint', title: c.title }, c.text);
 }
 

@@ -8,6 +8,9 @@ import { createHash } from 'node:crypto';
 import { csdlMoi, skip } from '../../platform/test/_csdl.mjs';
 
 const M = await import('../src/console/model.mjs');
+// [2026-12-29 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — the count cell is fed the same shared formatter the console app passes (web-shell num + intlLocale)
+const { num, intlLocale } = await import('../../web-shell/dist/format.js');
+const fmt = (l) => (n) => num(n, { locale: intlLocale(l) });
 
 test('model: route ⇄ hash, the URL is the only source of where the user is', () => {
   const cases = [
@@ -64,11 +67,11 @@ test('model: locked buttons say why and how; rows of o2 / o4 / o5 / o6', () => {
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell (exact · estimate · capped · none) and o5 role columns (granted · denied by rule · not held · no permission)
 test('model: o2 row count from list meta; o5 one column per active role', () => {
-  assert.deepEqual(M.countCell('en', { total: 12, totalExact: true }), { text: '12', title: '12', kind: 'exact' });
-  assert.equal(M.countCell('en', { total: 1500, totalExact: false }).text, '~1,500');
-  assert.equal(M.countCell('en', { total: 100000, totalExact: false, totalCapped: true }).text, '≥ 100,000', 'capped wins over estimate: "at least"');
-  assert.equal(M.countCell('vi', { total: 1500, totalExact: false }).title, 'khoảng 1.500 (ước lượng của CSDL)');
-  assert.deepEqual([M.countCell('en', null).text, M.countCell('en', { nextCursor: null }).kind], ['—', 'none']);
+  assert.deepEqual(M.countCell('en', { total: 12, totalExact: true }, fmt('en')), { text: '12', title: '12', kind: 'exact' });
+  assert.equal(M.countCell('en', { total: 1500, totalExact: false }, fmt('en')).text, '~1,500');
+  assert.equal(M.countCell('en', { total: 100000, totalExact: false, totalCapped: true }, fmt('en')).text, '≥ 100,000', 'capped wins over estimate: "at least"');
+  assert.equal(M.countCell('vi', { total: 1500, totalExact: false }, fmt('vi')).title, 'khoảng 1.500 (ước lượng của CSDL)');
+  assert.deepEqual([M.countCell('en', null, fmt('en')).text, M.countCell('en', { nextCursor: null }, fmt('en')).kind], ['—', 'none']);
   const entity = { actions: { list: 'x.list', create: 'x.create', remove: 'x.remove' }, permissions: { read: 'x:read', write: 'x:write' } };
   const roles = [
     { key: 'owner', label: 'Owner', admin: true, isActive: true, permissions: [{ key: 'x:read' }, { key: 'x:write' }], denied: [] },
@@ -323,7 +326,7 @@ test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective 
   assert.equal(page.data.length, 1, 'limit=1: the count read moves one row at most');
   assert.ok(typeof page.meta.total === 'number' && page.meta.total >= 2, JSON.stringify(page.meta));
   assert.equal(typeof page.meta.totalExact, 'boolean', 'totalExact tells exact from estimate');
-  assert.equal(M.countCell('en', page.meta).kind, page.meta.totalExact ? 'exact' : 'estimate');
+  assert.equal(M.countCell('en', page.meta, fmt('en')).kind, page.meta.totalExact ? 'exact' : 'estimate');
   const eff = await get(owner, '/api/v1/roles/effective');
   assert.equal(eff.statusCode, 200, eff.body);
   const roles = eff.json().data.roles;
