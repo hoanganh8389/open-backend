@@ -128,6 +128,15 @@ The core writes run logs, attachments and evidence seals under `DATA_DIR` (defau
 
 Add a module by creating `modules/<key>/`, adding one import line in `modules.mjs`, and running `node ops.mjs install` again.
 
+<!-- [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 -->
+A module someone else packed (`bizcity module pack`) needs no import line. With a core newer than 0.9.17:
+
+```bash
+pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into modules/greet, recorded in module-artifacts.lock.json
+```
+
+`allModules()` in `modules.mjs` adds every packed module to the static list, and `main.mjs`, `ops.mjs install` and `bizcity doctor` use it. Before importing a packed module it checks that the folder still has the code digest recorded in the lock. A folder edited after install is not loaded: start prints one line naming the module, and `ops.mjs install` and doctor fail. Commit `module-artifacts.lock.json` and the unpacked folder together. With no lock file the app runs on its static list.
+
 ## Runtime role and idempotency
 
 <!-- [2026-12-12 02:55 PM Johnny Chu - Chu Hoàng Anh] BAS-05 — pilot findings 9 and 10: the two role variables and the key length -->

@@ -2,10 +2,13 @@
 // [2026-12-07 11:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-01 — the whole bootstrap of an app on the released core. No copy of the core, no Fastify setup.
 import { createServer } from '@bizcity/server';
 import { fileURLToPath } from 'node:url';
-import { modules, migrations } from './modules.mjs';
+import { allModules, migrations } from './modules.mjs';
 
 // [2026-12-10 09:17 PM Johnny Chu - Chu Hoàng Anh] L-182 — a UAR error (wrong configuration, module plan…) prints one line + the fix, no stack trace
 const uarExit = (e) => { if (e?.name !== 'UarError') throw e; console.error(e.message + (e.remedy ? `\n  ${e.remedy}` : '')); process.exit(1); };
+// [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — the static modules + the packed ones installed with `bizcity module install <file.tgz>`; a packed module whose code changed since install is not loaded (one line says why)
+const { modules, skipped } = await allModules();
+for (const x of skipped) console.error(`module ${x.key}: NOT LOADED — ${x.reason}`);
 const server = await createServer({
   modules,
   migrations,

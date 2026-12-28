@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer as netServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -194,4 +194,54 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     assert.equal(oa.status, 200);
     assert.equal((await oa.json()).openapi, '3.1.0');
   } finally { s2.child.kill(); await s2.done; }
+
+  // [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 (CER-A4) — module đóng gói thả vào app: `bizcity module pack` một module ngoài app ⇒ `bizcity module install <gói>`
+  //   (production, host dẫn xuất) ⇒ modules/<khoá> + module-artifacts.lock.json; ops install / doctor / start của mẫu nạp nó qua allModules(); action của nó trả lời.
+  //   Phần trên của test là "app không có gói vẫn chạy" (không có lock).
+  const bz = (args, extra = {}) => spawnSync('pnpm', ['exec', 'bizcity', ...args, '--json'], { cwd: app, env: { ...env, ...extra }, encoding: 'utf8', timeout: 300_000, shell: win });
+  const last = (r) => { try { return JSON.parse(r.stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop()); } catch { return null; } };
+  const src = path.join(tmp, 'packed-src', 'greet');
+  mkdirSync(src, { recursive: true });
+  writeFileSync(path.join(src, 'bizcity.module.json'), JSON.stringify({ contract: 'bizcity_module@1', id: 'tarball.greet', key: 'greet', kind: 'module', version: '1.0.0', label: 'Greet',
+    description: 'Packed module dropped into the Lean app (AT-01 LF-05).', owners: ['@opensilk-examples'], standard: '^1.0', requires: { capabilities: [] }, actions: ['greet.ping.get'] }, null, 2));
+  writeFileSync(path.join(src, 'module.mjs'), [
+    "import { readFileSync } from 'node:fs';",
+    "import { fileURLToPath } from 'node:url';",
+    "import { defineModule, defineAction, z } from '@bizcity/module-sdk';",
+    "const manifest = JSON.parse(readFileSync(new URL('./bizcity.module.json', import.meta.url), 'utf8'));",
+    "const ping = defineAction({ id: 'greet.ping.get', title: 'Greet', permission: 'public', effect: 'read', idempotency: 'natural', input: z.object({}),",
+    "  output: z.object({ ok: z.boolean(), module: z.string() }), expose: { http: { method: 'GET', path: '/api/v1/greet/ping' } }, async handler() { return { ok: true, module: 'greet' }; } });",
+    "export default { ...defineModule({ manifest, actions: [ping] }), dir: fileURLToPath(new URL('.', import.meta.url)) };",
+    '',
+  ].join('\n'));
+  const packOut = path.join(tmp, 'packed-out');
+  const pk = bz(['module', 'pack', src, '--out', packOut]);
+  assert.equal(pk.status, 0, pk.stdout + pk.stderr);
+  const mi = bz(['module', 'install', packOut, '--by', 'at01']);
+  const mir = last(mi);
+  assert.equal(mi.status, 0, mi.stdout + mi.stderr);
+  assert.deepEqual(mir.data.installed, ['greet'], JSON.stringify(mir.data));
+  assert.deepEqual(mir.data.degraded ?? [], [], 'host dẫn xuất: không thiếu năng lực');
+  assert.ok(existsSync(path.join(app, 'modules', 'greet', 'module.mjs')), 'giải nén vào modules/greet');
+  const lockA = JSON.parse(readFileSync(path.join(app, 'module-artifacts.lock.json'), 'utf8'));
+  assert.deepEqual(lockA.modules.map((m) => [m.key, m.dir]), [['greet', 'modules/greet']]);
+  const i3 = op(['install']);
+  assert.equal(i3.status, 0, i3.stdout + i3.stderr);
+  const r3 = JSON.parse(/INSTALLED (.*)/.exec(i3.stdout)[1]);
+  assert.deepEqual({ installed: r3.installed, unchanged: [...r3.unchanged].sort() }, { installed: [], unchanged: ['greet', 'hello'] }, 'ops install của mẫu thấy cả module đóng gói');
+  const doc3 = spawnSync('pnpm', ['run', '--silent', 'doctor', '--json'], { cwd: app, env: { ...env, DB_SET_ROLE: RT }, encoding: 'utf8', timeout: 300_000, shell: win });
+  const rep3 = JSON.parse(doc3.stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? 'null');
+  const chk3 = Object.fromEntries((rep3?.data?.checks ?? []).map((c) => [c.id, c]));
+  assert.equal(chk3.app?.status, 'pass', JSON.stringify(chk3.app));
+  assert.match(chk3.app.message, /greet@1\.0\.0 \(packed\)/);
+  assert.equal(chk3.modules?.status, 'pass', JSON.stringify(chk3.modules));
+  const s3 = await start({ DB_SET_ROLE: RT });
+  try {
+    assert.match(s3.out(), /READY/, s3.out().slice(-1200));
+    const g = await fetch(`http://127.0.0.1:${s3.port}/api/v1/greet/ping`);
+    assert.equal(g.status, 200, await g.text());
+    assert.equal((await fetch(`http://127.0.0.1:${s3.port}/api/v1/hello/ping`)).status, 200);
+    const rd = await (await fetch(`http://127.0.0.1:${s3.port}/api/v1/system/health/ready`)).json();
+    assert.equal(rd.data.checks.modules, 'pass', JSON.stringify(rd.data));
+  } finally { s3.child.kill(); await s3.done; }
 });

@@ -6,7 +6,7 @@
 // [2026-12-28 07:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — namespace import: bootstrap needs core 0.9.17 exports; migrate / install must still load on an older core (AT-33 starts from 0.8.0-beta.7)
 import * as server from '@bizcity/server';
 import { writeFileSync } from 'node:fs';
-import { modules, migrations } from './modules.mjs';
+import { allModules, migrations } from './modules.mjs';
 
 const op = process.argv[2];
 // [2026-12-10 09:17 PM Johnny Chu - Chu Hoàng Anh] L-182 — a UAR error (wrong configuration, module plan…) prints one line + the fix, no stack trace
@@ -17,6 +17,9 @@ const SIGNIN = '.owner-signin.txt';
 try {
   if (op === 'migrate') console.log(`APPLIED ${(await server.migrate({ migrations, log: () => {} })).length}`);
   else if (op === 'install') {
+    // [2026-12-28 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 — static modules + packed ones (module-artifacts.lock.json); an artifact that no longer matches its lock stops the install
+    const { modules, skipped } = await allModules();
+    if (skipped.length) { console.error(skipped.map((x) => `${x.key}: ${x.reason}`).join('\n')); process.exit(1); }
     const r = await server.installModules(modules, { by: process.env.INSTALLED_BY ?? 'deploy', policy: 'production' });
     if (r.errors.length) { console.error(r.errors.join('\n')); process.exit(1); }
     console.log(`INSTALLED ${JSON.stringify({ installed: r.installed, unchanged: r.unchanged })}`);
