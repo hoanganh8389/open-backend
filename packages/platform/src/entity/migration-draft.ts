@@ -20,6 +20,7 @@ import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { Errors } from '../core/errors.js';
 import type { Db } from '../db/client.js';
+import { guardClient } from '../db/site.js'; // [2026-12-29 04:33 AM Johnny Chu - Chu Hoàng Anh] L-268 — pool chủ bảng có trình nghe error (L-204)
 import type { Database } from '../db/types.js';
 import type { EntityDef, FieldDef } from './entity.js';
 
@@ -226,7 +227,9 @@ export async function introspectEntityTables(conn: Db, tables: readonly string[]
 function ownerReadOnly(): Kysely<Database> {
   const url = process.env.DATABASE_URL;
   if (!url) throw Errors.notReady('Bản nháp migration cần DATABASE_URL (kết nối của chủ bảng) để đọc schema', { reason: 'MIGRATION_DRAFT_NO_OWNER_URL', remedy: 'set DATABASE_URL to the owner connection used by `bizcity migrate apply`' });
-  return new Kysely<Database>({ dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: url, max: 1, options: '-c default_transaction_read_only=on' }) }) });
+  // [2026-12-29 04:33 AM Johnny Chu - Chu Hoàng Anh] L-268 — guardClient như migrate.ts:232: kết nối rảnh bị CSDL ngắt ⇒ phát error trên pool; không ai nghe ⇒ uncaughtException, tiến trình thoát
+  const pool = guardClient(new pg.Pool({ connectionString: url, max: 1, options: '-c default_transaction_read_only=on' }));
+  return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
 
 /**
