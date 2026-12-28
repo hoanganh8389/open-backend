@@ -317,7 +317,9 @@ test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective 
     const c = await s.app.inject({ method: 'POST', url: '/api/v1/obc/notes', headers: { ...owner, 'idempotency-key': `ob08-count-${i}` }, payload: { title: `Count ${i}` } });
     assert.equal(c.statusCode, 200, c.body);
   }
-  const page = (await get(owner, '/api/v1/obc/notes?count=estimate&limit=1')).json();
+  const pageR = await get(owner, '/api/v1/obc/notes?count=estimate&limit=1');
+  const page = pageR.json().data; // the envelope's data = what client.call returns to the console
+  assert.equal(pageR.statusCode, 200, pageR.body.slice(0, 400));
   assert.equal(page.data.length, 1, 'limit=1: the count read moves one row at most');
   assert.ok(typeof page.meta.total === 'number' && page.meta.total >= 2, JSON.stringify(page.meta));
   assert.equal(typeof page.meta.totalExact, 'boolean', 'totalExact tells exact from estimate');

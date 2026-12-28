@@ -154,7 +154,7 @@ function Rules({ entity }) {
   return h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('rul.who'))),
     h('div', { className: 'oc-scroll' }, h('table', { className: 'oc-tb oc-cards' },
       h('thead', null, h('tr', null, h('th', null, t('rul.h.action')), h('th', null, t('rul.h.needs')), h('th', { className: 'oc-cc' }, t('rul.h.you')),
-        ...(rc ? rc.cols.map((c) => h('th', { key: c.key, className: 'oc-cc', title: c.key }, c.label, c.admin ? small('admin') : null)) : []))),
+        ...(rc ? rc.cols.map((c) => h('th', { key: c.key, className: 'oc-cc', title: c.key }, c.label, c.admin ? ' ' : null, c.admin ? small('admin') : null)) : []))),
       h('tbody', null, rows.map((r, i) => h('tr', { key: r.id }, h('td', { 'data-l': t('rul.h.action') }, h('b', null, r.verb), small(mono(r.id))), h('td', { 'data-l': t('rul.h.needs') }, mono(r.needs)),
         h('td', { className: 'oc-cc', 'data-l': t('rul.h.you') }, r.you ? h('span', { className: 'oc-yes' }, '✓') : h('span', { className: 'oc-no' }, '✗')),
         ...(rc ? rc.cols.map((c) => h('td', { key: c.key, className: 'oc-cc', 'data-l': c.label }, mark(rc.rows[i].by[c.key] ?? { cell: 'no' }))) : [])))))),
