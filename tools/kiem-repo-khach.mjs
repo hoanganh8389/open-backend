@@ -11,6 +11,8 @@
 //        CREATE INDEX / TRIGGER / POLICY / RULE trên bảng lõi, GRANT / REVOKE trên bảng lõi, CREATE OR REPLACE / DROP hàm lõi. Tham chiếu (REFERENCES, SELECT) được phép;
 //     ③ module: khoá không trùng khoá dành cho lõi (CORE_KEYS) hay module của nguồn lõi; action khai trong manifest có tiền tố `<khoá>.`;
 //        defineEntity chỉ cho thực thể của module trong repo — thực thể lõi chỉ được mở rộng (extendEntity).
+//   Mẫu khởi đầu: gói CLI mang mẫu app mà `bizcity init` CHÉP vào repo mới (package/templates/app, OB01-R2). Đó là tệp của repo khách, không phải lõi:
+//     không đưa vào ① ② ③ (một repo dựng bằng `bizcity init` phải đạt), đếm riêng ở stats.starterFiles. Mọi tệp khác của mọi gói vẫn là lõi.
 //   Giới hạn: so băm là so NGUYÊN tệp (sau chuẩn hoá xuống dòng); chép rồi sửa vài dòng không bị bắt ở ①, nhưng ② / ③ vẫn bắt việc sửa lõi qua SQL / khoá.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -21,6 +23,11 @@ import { sha256, tgzEntries } from './ban-phat-hanh.mjs';
 export const CORE_KEYS = ['core', 'catalog', 'system', 'platform', 'server', 'bizcity'];
 export const MIN_BYTES = 64;
 const SKIP_DIRS = new Set(['node_modules', '.git']);
+// [2026-12-29 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 — tệp mẫu app trong gói CLI (scripts/bundle-template.mjs của CLI chép templates/tarball-app vào đây) — mẫu để chép, không phải lõi
+const STARTER_TGZ_RE = /^bizcity-cli-.*\.tgz$/;
+const STARTER_ENTRY_RE = /^package\/templates\/app\//;
+/** Tệp của mẫu khởi đầu `bizcity init` trong gói CLI (không phải lõi). */
+export const isStarterEntry = (tgzName, entryName) => STARTER_TGZ_RE.test(tgzName) && STARTER_ENTRY_RE.test(entryName);
 const LICENSE_RE = /^(LICEN[CS]E|COPYING|NOTICE)(\.[A-Za-z0-9]+)?$/i;
 
 function walk(dir, base = dir, out = []) {
@@ -45,9 +52,10 @@ export function contentHash(name, body) {
 function sourceFiles(src) {
   const abs = path.resolve(src);
   if (!existsSync(abs)) throw new Error(`không có ${src}`);
-  if (statSync(abs).isFile()) return tgzEntries(abs).map((e) => ({ where: `${path.basename(abs)}:${e.name}`, name: e.name, body: e.body }));
+  // [2026-12-29 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 — đánh dấu tệp mẫu khởi đầu (starter) để checkCustomerRepo để riêng
+  if (statSync(abs).isFile()) return tgzEntries(abs).map((e) => ({ where: `${path.basename(abs)}:${e.name}`, name: e.name, body: e.body, starter: isStarterEntry(path.basename(abs), e.name) }));
   const tgzs = readdirSync(abs).filter((f) => f.endsWith('.tgz')).sort();
-  if (tgzs.length) return tgzs.flatMap((f) => tgzEntries(path.join(abs, f)).map((e) => ({ where: `${f}:${e.name}`, name: e.name, body: e.body })));
+  if (tgzs.length) return tgzs.flatMap((f) => tgzEntries(path.join(abs, f)).map((e) => ({ where: `${f}:${e.name}`, name: e.name, body: e.body, starter: isStarterEntry(f, e.name) })));
   return walk(abs).map((e) => ({ where: `${path.basename(abs)}/${e.name}`, name: e.name, body: e.body }));
 }
 
@@ -92,7 +100,10 @@ export function sqlTouchesCore(text, core) {
 export function checkCustomerRepo(repo, sources) {
   const errors = [];
   const files = walk(path.resolve(repo));
-  const core = sources.flatMap(sourceFiles);
+  const all = sources.flatMap(sourceFiles);
+  // [2026-12-29 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 — mẫu khởi đầu của `bizcity init` không phải lõi (xem đầu tệp); mọi tệp khác của gói vẫn so
+  const core = all.filter((f) => !f.starter);
+  const starterFiles = all.length - core.length;
   const coreHash = new Map();
   for (const f of core) { const h = contentHash(f.name, f.body); if (h && !coreHash.has(h)) coreHash.set(h, f.where); }
   let compared = 0;
@@ -132,7 +143,7 @@ export function checkCustomerRepo(repo, sources) {
       if (!ownKeys.includes(owner)) errors.push(`${f.name}: defineEntity "${m[1]}" — thực thể không thuộc module của repo; thực thể lõi chỉ được mở rộng bằng extendEntity`);
     }
   }
-  return { errors, stats: { files: files.length, compared, coreFiles: core.length, coreTables: objs.tables.size, sql: sqlFiles.length, modules: ownKeys } };
+  return { errors, stats: { files: files.length, compared, coreFiles: core.length, starterFiles, coreTables: objs.tables.size, sql: sqlFiles.length, modules: ownKeys } };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
