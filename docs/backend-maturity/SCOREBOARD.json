@@ -3,12 +3,12 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 28.6,
+  "score": 29.6,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 50,
-  "checksTotal": 50,
+  "checksPass": 56,
+  "checksTotal": 56,
   "pillars": [
     {
       "id": "OB01",
@@ -75,6 +75,12 @@
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
+        },
+        {
+          "file": "packages/platform/test/ob02-api-key-expiry.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
         }
       ]
     },
@@ -368,9 +374,9 @@
       "weight": 5,
       "lane": "OB-L3",
       "owner": "OB-L3",
-      "level": 1,
-      "points": 1,
-      "why": "Lean requirement missing: OB11-R2",
+      "level": 2,
+      "points": 2,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 35,
       "checks": [
         {
@@ -384,6 +390,12 @@
           "status": "PASS",
           "reason": "10 ca: 10 qua · 0 trượt · 0 bỏ qua",
           "tests": 10
+        },
+        {
+          "file": "packages/platform/test/ob11-upload.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
         }
       ]
     },
@@ -406,6 +418,18 @@
         },
         {
           "file": "packages/platform/test/jobs-run-at.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/platform/test/ob12-job-timeout.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/platform/test/ob-l3-dispatcher-notify.test.mjs",
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
@@ -434,6 +458,18 @@
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
+        },
+        {
+          "file": "packages/platform/test/ob13-r2-bundled-senders.test.mjs",
+          "status": "PASS",
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
+        },
+        {
+          "file": "packages/platform/test/ob13-r3-webhook-admin.test.mjs",
+          "status": "PASS",
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
         }
       ]
     },
