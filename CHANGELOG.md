@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 05:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
+- **Realtime notifications over SSE (OB10-R2, first slice).** New `@bizcity/platform/core/events-stream`: `mountNotificationStreamRoutes(app, { pollMs?, heartbeatMs?, maxMs? })` adds `GET /api/v1/notifications/stream` (`text/event-stream`), the signed-in user's in-app notifications. Scope is checked at subscribe (users only, API keys get 403, at most `STREAM_MAX_PER_USER` = 5 streams per user, else 429) and on every delivery (user still active, else `event: end` `inactive`; audience permissions recomputed; same tenant). Each message carries `id:` = notification id; reconnect with `Last-Event-ID` (or `?after=`) resumes without gaps or repeats; the stream ends with `reconnect` after `maxMs` (default 15 min) so the ticket is checked again. Delivery polls the database, so it works across several API processes. Apps opt in, like presence. Raw domain events are not streamed yet.
+
 <!-- [2026-12-28 05:17 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 -->
 - **OpenAPI hides actions of disabled modules.** `core.meta.openapi` / `/api/v1/openapi.json` leave out actions whose module is turned off for the caller's tenant or not loaded (`disabledGatedModules`, the same rule that makes `runAction` answer `MODULE_DISABLED`); `buildOpenApi` takes `offModules`.
 
