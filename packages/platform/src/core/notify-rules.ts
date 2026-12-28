@@ -82,6 +82,22 @@ export interface ChannelSender {
   /** Gửi; tự tìm địa chỉ của người nhận (email, Zalo…). Ném lỗi ⇒ outbox thử lại. PHẢI chống trùng theo msg.idempotencyKey. Chạy NGOÀI giao dịch (OB13). */
   send(trx: Db, msg: ChannelMessage): Promise<void>;
 }
+// [2026-12-28 06:56 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13R2 — bộ gửi báo được lỗi VĨNH VIỄN (4xx của webhook, 5xx của SMTP): không thử lại người đó; lỗi khác vẫn thử lại
+/**
+ * Error a `ChannelSender.send` throws to say how the failure should be handled: `permanent` ⇒ that recipient is not retried (the delivery ends dead
+ * once the other recipients are done); otherwise retried with backoff (`retryAfterSec` honoured). The message must not contain secrets.
+ * @bizcity-role CTR INT
+ */
+export class NotifySendError extends Error {
+  readonly permanent: boolean;
+  readonly retryAfterSec?: number;
+  constructor(message: string, o: { permanent: boolean; retryAfterSec?: number }) {
+    super(message);
+    this.name = 'NotifySendError';
+    this.permanent = o.permanent;
+    if (o.retryAfterSec !== undefined) this.retryAfterSec = o.retryAfterSec;
+  }
+}
 const senders = new Map<ExternalChannel, ChannelSender>();
 /**
  * Đăng ký bộ gửi một kênh. Đăng ký lại cùng đối tượng thì bỏ qua; đối tượng khác cho cùng kênh ⇒ lỗi (một kênh một bộ gửi).
@@ -242,6 +258,7 @@ async function deliverExternal(rule: NotificationRuleDef, channel: ExternalChann
   const mark = (userId: string, idempotencyKey: string, status: 'sent' | 'skipped', reason: string | null) => any(db).insertInto('notification_deliveries')
     .values({ tenant_id: e.tenantId, rule_id: rule.id, event_id: e.id, user_id: userId, channel, status, reason, idempotency_key: idempotencyKey })
     .onConflict((oc) => oc.columns(['tenant_id', 'idempotency_key']).doNothing()).execute();
+  let rejected: string | null = null;
   for (const userId of await users(db, e)) {
     const idempotencyKey = `${rule.id}:${e.id}:${userId}:${channel}`;
     const done = await any(db).selectFrom('notification_deliveries').select('id').where('tenant_id', '=', e.tenantId).where('idempotency_key', '=', idempotencyKey).executeTakeFirst();
@@ -252,12 +269,15 @@ async function deliverExternal(rule: NotificationRuleDef, channel: ExternalChann
     try {
       await sender!.send(db, { tenantId: e.tenantId, userId, ruleId: rule.id, eventId: e.id, ...msg, idempotencyKey });
     } catch (err) {
-      return { class: 'retry', reason: (err instanceof Error ? err.message : String(err)).slice(0, 300) };
+      const reason = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+      // [2026-12-28 06:56 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB13R2
+      if (err instanceof NotifySendError && err.permanent) { rejected ??= reason; continue; }
+      return { class: 'retry', reason, ...(err instanceof NotifySendError && err.retryAfterSec !== undefined ? { retryAfterSec: err.retryAfterSec } : {}) };
     }
     // L-258 (OB-L3): dấu "đã gửi" ghi NGAY sau khi gửi, tự commit ⇒ lỗi ở người sau không xoá dấu của người trước.
     await mark(userId, idempotencyKey, 'sent', null);
   }
-  return { class: 'done' };
+  return rejected ? { class: 'permanent', reason: rejected } : { class: 'done' };
 }
 
 // ── Chuông + tuỳ chọn nhận (người gọi phải là người dùng) ─────────────────────────────────────────────────────────────
