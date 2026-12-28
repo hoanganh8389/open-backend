@@ -18,3 +18,22 @@ The journey — sign in, create with `Idempotency-Key`, read, update, archive, e
 pnpm -r build
 TEST_DATABASE_URL=postgres://<test server>/postgres node --test packages/platform/test/lf03-lean-collection-journey.test.mjs
 ```
+
+<!-- [2026-12-28 06:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB07 -->
+## Calling it from a JS/TS client
+
+`@bizcity/web-shell/api-client` is a small client with no React dependency. It reads the routes from the server's OpenAPI document (only the actions the caller may call), so you address actions by id:
+
+```js
+import { createClient, isApiError } from '@bizcity/web-shell/api-client';
+
+const api = createClient({ base: 'http://127.0.0.1:3000' });
+await api.login({ tenantCode: 'acme', email: 'me@acme.vn', password });
+const note = await api.call('lean.note.create', { title: 'Hi' }, { idempotencyKey: 'note-0001' }); // resend the same key to retry safely
+const page = await api.list('lean.note.list', { limit: 20 });                                    // { items, nextCursor }
+for await (const n of api.listAll('lean.note.list', { limit: 50 })) console.log(n.title);
+try { await api.call('lean.note.get', { id: '999' }); } catch (e) { if (isApiError(e, 'NOT_FOUND')) { /* e.status, e.requestId */ } }
+await api.logout();
+```
+
+The server must mount the OpenAPI document (`mountOpenApi`, or the server's `openapi` option). The same journey through the client, over real HTTP, runs in [`packages/platform/test/ob07-client-sdk.test.mjs`](../../packages/platform/test/ob07-client-sdk.test.mjs).
