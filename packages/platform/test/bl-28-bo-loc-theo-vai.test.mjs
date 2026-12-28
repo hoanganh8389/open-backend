@@ -73,3 +73,29 @@ test('BL-28 lưu: vai được sắp, bỏ trùng; mảng rỗng = cả đơn v�
   assert.equal(await ma(goi(V.sharedViewsSaveAction, { screen: MAN, name: 'X', search: '', roles: ['Ke Toan'] }, ktt())), 'ZOD');
   assert.equal(await ma(goi(V.sharedViewsSaveAction, { screen: MAN, name: 'X', search: '', roles: ['accountant'] }, ai(21))), 'FORBIDDEN', 'chỉ người có settings:write chia sẻ');
 });
+
+// [2026-12-28 10:12 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI — UAT80 theo vị trí nền (open-ketoan HT12-CHUAN): vai trò của đơn vị gán theo chi nhánh cũng là "vai" của bộ lọc dùng chung
+test('UAT80 vị trí nền: lưu cho vai trò của đơn vị (cả mã có gạch ngang); người giữ vị trí ở một chi nhánh thấy; hết hạn / thu hồi / vai ngừng dùng / vai Hạn chế thì không', { skip }, async () => {
+  const vai = async (code, kind = 'job') => (await c.query("INSERT INTO tenant_roles (id, tenant_id, code, label, kind, base_role, created_by) VALUES ((SELECT coalesce(max(id), 0) + 1 FROM tenant_roles), $1, $2, $2, $3, $4, 'test') RETURNING id", [t1, code, kind, kind === 'restriction' ? null : 'staff'])).rows[0].id;
+  const ktth = await vai('vitri_ke_toan_tong_hop');
+  await vai('cua-hang-truong');
+  await vai('han_che_thu', 'restriction');
+  await them(31, 'staff'); await them(32, 'staff');
+  const gan = async (uid, roleId, extra = '') => (await c.query(`INSERT INTO user_role_assignments (tenant_id, user_id, tenant_role_id, scope_type, scope_id, reason, granted_by${extra ? ', valid_until' : ''})
+    VALUES ($1, $2, $3, 'branch', 7001, 'thử BL-28 vị trí', 'test'${extra ? ', $4' : ''}) RETURNING id`, extra ? [t1, uid, roleId, extra] : [t1, uid, roleId])).rows[0].id;
+  await goi(V.sharedViewsSaveAction, { screen: MAN, name: 'Của KTTH', search: 'tk=131', roles: ['vitri_ke_toan_tong_hop'] }, ktt());
+  await goi(V.sharedViewsSaveAction, { screen: MAN, name: 'Của CHT', search: 'ca=1', roles: ['cua-hang-truong'] }, ktt());
+  assert.equal(await ma(goi(V.sharedViewsSaveAction, { screen: MAN, name: 'X', search: '', roles: ['han_che_thu'] }, ktt())), 'VALIDATION_ERROR', 'vai Hạn chế không phải vai để chia sẻ');
+  const a31 = await gan(31, ktth);
+  assert.ok((await ten(ai(31))).includes('Của KTTH'), 'giữ vị trí ở một chi nhánh ⇒ thấy bộ lọc của vị trí');
+  assert.ok(!(await ten(ai(31))).includes('Của CHT'));
+  assert.ok(!(await ten(ai(32))).includes('Của KTTH'), 'không giữ vị trí ⇒ không thấy');
+  await gan(32, ktth, new Date(Date.now() - 60_000).toISOString());
+  assert.ok(!(await ten(ai(32))).includes('Của KTTH'), 'lần gán hết giờ ⇒ không thấy');
+  await c.query("UPDATE user_role_assignments SET revoked_at = now(), revoked_by = 'test', revoke_reason = 'thu hồi thử' WHERE id = $1", [a31]);
+  assert.ok(!(await ten(ai(31))).includes('Của KTTH'), 'thu hồi ⇒ không thấy');
+  await gan(31, ktth);
+  await c.query("UPDATE tenant_roles SET is_active = false, version = version + 1, updated_by = 'test', updated_at = now() WHERE id = $1", [ktth]);
+  assert.ok(!(await ten(ai(31))).includes('Của KTTH'), 'vị trí ngừng dùng ⇒ không thấy');
+  assert.equal(await ma(goi(V.sharedViewsSaveAction, { screen: MAN, name: 'Y', search: '', roles: ['vitri_ke_toan_tong_hop'] }, ktt())), 'VALIDATION_ERROR', 'vị trí ngừng dùng không lưu mới được');
+});

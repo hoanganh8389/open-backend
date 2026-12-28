@@ -21,8 +21,9 @@ import { defineAction, type ActionContext, type AnyActionDef } from './actions.j
 import type { Db } from '../db/client.js';
 import { Errors } from './errors.js';
 import { masterdataFor } from './masterdata-port.js';
-import { isKnownRole, ROLE_KEY_RE } from './roles.js';
+import { isKnownRole } from './roles.js';
 import { extraAuthz } from './security/role-assignments.js';
+import { assignmentInWindow } from './security/assignment-window.js';
 import { getSetting, registerCoreSetting, setSetting } from './settings.js';
 
 /**
@@ -45,7 +46,8 @@ const Name = z.string().trim().min(1, 'đặt tên bộ lọc').max(60, 'tên b�
 const Search = z.string().max(2000).refine((s) => !s.startsWith('?') && !/(^|&)cursor=/.test(s), 'chuỗi lọc không có "?" và không có con trỏ trang');
 const Scope = z.enum(['tenant', 'branch']);
 const BranchId = z.string().regex(/^\d{1,19}$/);
-const Roles = z.array(z.string().regex(ROLE_KEY_RE, 'mã vai chữ thường không dấu')).max(20);
+// [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI — vai hệ thống hoặc vai trò của đơn vị (vị trí công việc, mã tenant_roles.code); cùng khuôn khoá vai với core.roles.assign
+const Roles = z.array(z.string().regex(/^[a-z][a-z0-9_-]{1,59}$/, 'mã vai chữ thường không dấu')).max(20);
 const Out = z.object({ name: z.string(), search: z.string(), scope: Scope, branchId: z.string().nullable(), branchCode: z.string().nullable(), roles: z.array(z.string()), by: z.string().nullable(), at: z.string().nullable() });
 const Saved = z.object({ name: z.string(), search: z.string(), roles: z.array(z.string()).optional(), by: z.string().optional(), at: z.string().optional() });
 
@@ -65,7 +67,13 @@ async function callerRoles(ctx: ActionContext): Promise<Set<string>> {
   const own = (await sql<{ role: string }>`SELECT role FROM users WHERE tenant_id = ${ctx.tenant.id} AND id = ${id}::bigint AND is_active`.execute(tx)).rows[0];
   if (!own) return new Set();
   const extra = await extraAuthz(id, tx);
-  return new Set([own.role, ...extra.roles, ...extra.baseRoles]);
+  // [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI — cộng mã các vai trò của đơn vị (vị trí) người gọi đang giữ ở bất kỳ nơi nào (cả đơn vị / chi nhánh / kho / vùng): HT12 gán vị trí theo chi nhánh;
+  //   bộ lọc theo chi nhánh đã có cổng phạm vi riêng. Chỉ lần gán làm việc (operate), chưa thu hồi, đang trong cửa sổ hiệu lực, vai còn dùng.
+  const held = (await sql<{ code: string }>`SELECT DISTINCT r.code FROM user_role_assignments a
+      JOIN tenant_roles r ON r.id = a.tenant_role_id AND r.tenant_id = a.tenant_id
+     WHERE a.tenant_id = ${ctx.tenant.id} AND a.user_id = ${id}::bigint AND a.revoked_at IS NULL AND a.purpose = 'operate'
+       AND ${assignmentInWindow} AND r.is_active`.execute(tx)).rows.map((r) => r.code);
+  return new Set([own.role, ...extra.roles, ...extra.baseRoles, ...held]);
 }
 
 /** Bộ lọc nào người gọi được thấy: không vai ⇒ ai cũng thấy; người quản lý thấy hết; còn lại phải có một vai trong danh sách (chỉ đọc vai khi cần). */
@@ -155,7 +163,11 @@ export const sharedViewsSaveAction = defineAction({
   evidence: { objectType: 'shared-view', objectId: (i) => `${i.screen}:${i.scope}:${i.branchId ?? ''}:${i.name}` },
   async handler(ctx, { screen, name, search, scope, branchId, roles }) {
     const want = [...new Set(roles ?? [])].sort();
-    const unknown = want.filter((r) => !isKnownRole(r));
+    // [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI — ngoài vai hệ thống, nhận vai trò của đơn vị đang dùng (trừ loại Hạn chế): vị trí nền vitri_… và biến thể HT12
+    const rieng = want.filter((r) => !isKnownRole(r));
+    const co = rieng.length ? new Set((await sql<{ code: string }>`SELECT code FROM tenant_roles WHERE tenant_id = ${ctx.tenant.id} AND code = ANY(${rieng}::text[])
+        AND is_active AND kind <> 'restriction'`.execute(ctx.data.tx as Db)).rows.map((r) => r.code)) : new Set<string>();
+    const unknown = rieng.filter((r) => !co.has(r));
     if (unknown.length) throw Errors.validation(`Vai chưa có: ${unknown.join(', ')}`, { field: 'roles' });
     const { views } = await mutate(ctx, screen, scope, branchId, (cur) => {
       const same = cur.findIndex((x) => x.name.toLowerCase() === name.toLowerCase());
