@@ -1,7 +1,7 @@
 // @bizcity-layer P permissions
 // [2026-12-12 01:22 AM Johnny Chu - Chu Hoàng Anh] META-2 (bizcity-platform LCL-META) — TSDoc tiếng Anh cho API công khai còn thiếu mô tả + thẻ @bizcity-role; chỉ chú thích, không đổi hành vi (K0)
 // [2026-12-05 12:27 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6 lát 1 (PHASE-003 · 50, chủ duyệt 2026-12-04): bộ action chuẩn core.auth.* của lõi —
-//   đăng nhập, làm mới vé (xoay, dùng lại ⇒ thu hồi cả họ), đăng xuất (máy này / mọi máy), me, đổi mật khẩu. bizcity_users@1 1.2.0 §10–§15.
+//   đăng nhập, làm mới vé (xoay, dùng lại sau khoảng cho phép ⇒ thu hồi cả họ — ADR-0027), đăng xuất (máy này / mọi máy), me, đổi mật khẩu. bizcity_users@1 1.2.0 §10–§15.
 /**
  * PHIÊN CỦA CHÍNH NGƯỜI GỌI — `AUTH_ACTIONS` (bizcity_users@1 1.2.0 §10.1). App gắn: `mountActions(app, [...AUTH_ACTIONS])` và gỡ route tự làm cùng đường dẫn
  * (R-USER-33); lịch dọn: `registerJobs([...AUTH_JOBS])`. Lõi không tự mở đường. Không action nào mở cho trợ lý (expose.mcp false, ai 'deny' — R-USER-18).
@@ -39,7 +39,7 @@ import { bumpSession } from './security/session-state.js';
 // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — tra vé làm mới theo băm trước khi biết đơn vị ⇒ phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
 import {
-  authError, caller, clearRefreshCookie, dummy, enterTenant, issueSession, LoginResultSchema, REFRESH_COOKIE, resolveTenant, revokeSessions, safeIp,
+  authError, caller, clearRefreshCookie, dummy, enterTenant, issueSession, lockFamily, LoginResultSchema, REFRESH_COOKIE, resolveTenant, revokeFamilyOf, revokeSessions, safeIp,
   throttleHit, toSec, Transport, UserSummary, weakPassword,
 } from './auth-session.js';
 import { AUTH_TOKEN_ACTIONS, lockoutThresholdOf, USER_ACTIONS as USER_TOKEN_ACTIONS } from './auth-token-actions.js';
@@ -149,12 +149,13 @@ export const authLoginAction = defineAction({
 /* ── core.auth.refresh ── */
 
 /**
- * Action `core.auth.refresh`: rotate a refresh token for a new token pair; reuse of an already-rotated token revokes the whole session family (`AUTH_REFRESH_REUSED`).
+ * Action `core.auth.refresh`: rotate a refresh token for a new token pair. A token replaced at most `REFRESH_GRACE_SECONDS` ago still gets a new pair (parallel tabs, lost response);
+ * using it later revokes the whole session family (`AUTH_REFRESH_REUSED`).
  * @bizcity-role GRD
  */
 export const authRefreshAction = defineAction({
   id: 'core.auth.refresh', title: 'Làm mới vé đăng nhập', tags: ['auth'],
-  description: 'Đổi vé làm mới lấy vé mới (xoay, bizcity_users@1 §11). Vé đã xoay bị dùng lại ⇒ thu hồi cả họ phiên (AUTH_REFRESH_REUSED).',
+  description: 'Đổi vé làm mới lấy vé mới (xoay, bizcity_users@1 §11). Vé vừa được thay còn đổi được trong 30 giây; dùng lại sau đó ⇒ thu hồi cả họ phiên (AUTH_REFRESH_REUSED).',
   permission: 'public', effect: 'write', idempotency: 'natural', sideEffects: ['settings'], secretInput: true,
   publicWrite: { reason: 'mang vé làm mới thay cho vé truy cập đã hết hạn (R-USER-20)' },
   input: z.object({ refreshToken: z.string().max(200).optional(), refreshTransport: Transport }),
@@ -170,14 +171,18 @@ export const authRefreshAction = defineAction({
     if (!raw || !P.RAW_TOKEN.test(raw)) return fail('AUTH_SESSION_REVOKED');
     const now = P.unixSec();
     // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chưa biết đơn vị: tra theo băm vé ⇒ phạm vi hệ thống chỉ cho câu tra; enterTenant ngay sau
-    const row = await withSystemScope(tx, 'auth.refresh', (st) => st.selectFrom('user_sessions as s').innerJoin('users as u', 'u.id', 's.user_id')
+    const found = await withSystemScope(tx, 'auth.refresh', (st) => st.selectFrom('user_sessions').select(['id', 'tenant_id', 'family_id']).where('refresh_hash', '=', P.tokenHash(raw)).executeTakeFirst());
+    if (found) { await enterTenant(tx, String(found.tenant_id)); await lockFamily(tx, String(found.family_id)); }
+    // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — đọc trạng thái SAU khi giữ khoá họ phiên: hai cửa sổ làm mới, hoặc làm mới và đăng xuất cùng lúc, lần lượt thấy kết quả của nhau
+    const row = found && await tx.selectFrom('user_sessions as s').innerJoin('users as u', 'u.id', 's.user_id')
       .select(['s.id', 's.tenant_id', 's.family_id', 's.family_started_at', 's.session_version as s_sv', 's.expires_at', 's.revoked_reason', 's.granted_perms', 's.family_expires_at',
-        'u.id as user_id', 'u.email', 'u.full_name', 'u.role', 'u.is_active', 'u.session_version', 'u.must_change_password'])
-      .where('s.refresh_hash', '=', P.tokenHash(raw)).executeTakeFirst());
-    if (row) await enterTenant(tx, String(row.tenant_id));
+        'u.id as user_id', 'u.email', 'u.full_name', 'u.role', 'u.is_active', 'u.session_version', 'u.must_change_password',
+        sql<number | null>`extract(epoch FROM clock_timestamp() - s.revoked_at)::float8`.as('revoked_ago'),
+        sql<boolean>`EXISTS (SELECT 1 FROM user_sessions f WHERE f.family_id = s.family_id AND f.revoked_at IS NULL AND f.expires_at > now())`.as('family_live')])
+      .where('s.id', '=', String(found.id)).executeTakeFirst();
     const d = P.refreshDecision(row ? {
       revokedReason: row.revoked_reason, expiresAt: toSec(row.expires_at)!, familyStart: toSec(row.family_started_at)!,
-      userActive: row.is_active, sessionVersionOk: Number(row.s_sv) === Number(row.session_version),
+      userActive: row.is_active, sessionVersionOk: Number(row.s_sv) === Number(row.session_version), rotatedAgoSec: row.revoked_ago, familyLive: row.family_live,
     } : null, now);
     const reuse = async (): Promise<never> => {
       // Thu hồi cả họ + bằng chứng, commit riêng (lỗi ném ra huỷ giao dịch của action).
@@ -196,11 +201,20 @@ export const authRefreshAction = defineAction({
       if (d.revoke && row) await revokeSessions(db, { id: String(row.id) }, d.revoke);
       return fail(d.reason);
     }
-    // Xoay: chỉ một lời gọi thắng (UPDATE … WHERE revoked_at IS NULL); thua ⇒ vé vừa bị xoay ở lời gọi khác = dùng lại.
-    const won = await tx.updateTable('user_sessions').set({ revoked_at: sql`now()`, revoked_reason: 'rotated', last_used_at: sql`now()` })
-      .where('id', '=', String(row!.id)).where('revoked_at', 'is', null).returning('id').executeTakeFirst();
-    if (!won) return reuse();
     const r = row!;
+    if (d.grace) {
+      // Vé vừa được thay: mở thêm một phiên cùng họ, không động vào phiên đã cấp trước (cửa sổ kia đang dùng). Ghi bằng chứng để soát được.
+      await writeEvidence(tx, {
+        tenantId: String(r.tenant_id), actor: `user:${r.user_id}`, actorKind: 'user', action: 'core.auth.refresh', moduleId: 'core', objectType: 'session-family',
+        objectId: String(r.family_id), requestId: ctx.requestId, result: { ok: true }, after: { reason: 'rotated_grace' },
+      });
+    } else {
+      // Xoay. Khoá họ phiên đã xếp hàng các lần làm mới; dòng không còn sống ở đây nghĩa là vừa bị thu hồi (khoá người, đổi mật khẩu…).
+      // Lúc xoay lấy giờ hiện tại, không lấy đầu giao dịch: khoảng cho phép không bị thời gian chờ khoá ăn mất.
+      const won = await tx.updateTable('user_sessions').set({ revoked_at: sql`clock_timestamp()`, revoked_reason: 'rotated', last_used_at: sql`now()` })
+        .where('id', '=', String(r.id)).where('revoked_at', 'is', null).returning('id').executeTakeFirst();
+      if (!won) return fail('AUTH_SESSION_REVOKED');
+    }
     const transport = input.refreshTransport ?? (fromCookie && ctx.http ? 'cookie' : 'body');
     const { result } = await issueSession(tx, ctx, {
       id: String(r.user_id), tenant_id: String(r.tenant_id), email: r.email, full_name: r.full_name, role: r.role, session_version: Number(r.session_version), must_change_password: r.must_change_password,
@@ -218,7 +232,7 @@ export const authRefreshAction = defineAction({
  */
 export const authLogoutAction = defineAction({
   id: 'core.auth.logout', title: 'Đăng xuất', tags: ['auth'],
-  description: 'Thu hồi phiên hiện tại ở máy chủ; all = true ⇒ mọi phiên của người này + tăng session_version (thay logout-others).',
+  description: 'Thu hồi phiên hiện tại ở máy chủ (mọi cửa sổ của lần đăng nhập này); all = true ⇒ mọi phiên của người này + tăng session_version (thay logout-others).',
   permission: 'public', effect: 'write', idempotency: 'natural', sideEffects: ['settings'],
   publicWrite: { reason: 'đã đăng nhập — kiểm trong handler (người dùng, không khoá API); route công khai để vé đã thu hồi vẫn xoá được cookie' },
   input: z.object({ all: z.boolean().optional() }),
@@ -235,7 +249,7 @@ export const authLogoutAction = defineAction({
       await bumpSession(tx, me.userId, ctx);
       return { revoked: n };
     }
-    return { revoked: me.sessionId ? await revokeSessions(tx, { userId: me.userId, id: me.sessionId }, 'logout') : 0 };
+    return { revoked: me.sessionId ? await revokeFamilyOf(tx, me.userId, me.sessionId, 'logout') : 0 };
   },
 });
 
@@ -268,7 +282,7 @@ export const authMeAction = defineAction({
       .select(['users.id', 'users.email', 'users.full_name', 'users.role', 'users.must_change_password', 'users.is_active', 'tenants.id as tid', 'tenants.code', 'tenants.name'])
       .where('users.id', '=', me.userId).executeTakeFirst();
     if (!u || !u.is_active) throw Errors.unauthorized();
-    const s = await tx.selectFrom('user_sessions').select(sql<string>`count(*)`.as('n'))
+    const s = await tx.selectFrom('user_sessions').select(sql<string>`count(DISTINCT family_id)`.as('n'))
       .where('user_id', '=', me.userId).where('revoked_at', 'is', null).where('expires_at', '>', new Date()).executeTakeFirst();
     return {
       user: { id: String(u.id), email: u.email, fullName: u.full_name, role: u.role }, role: me.role ?? u.role,

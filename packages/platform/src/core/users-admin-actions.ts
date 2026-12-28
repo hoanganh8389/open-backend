@@ -32,7 +32,7 @@ import { ERROR_CODES } from '@bizcity/contracts';
 import type { Db } from '../db/client.js';
 import { defineAction, type ActionContext, type AnyActionDef } from './actions.js';
 import { effectivePermissionsWithTenantRoles, impliersOf, rolePermissions, type Permission } from './auth.js';
-import { caller, iso, revokeSessions, toSec } from './auth-session.js';
+import { caller, iso, revokeFamilyOf, revokeSessions, toSec } from './auth-session.js';
 import { buildMail, emailChannelMissing, emailTaken, inviteTtlSec, issueToken, minLengthOf, roleLabel } from './auth-token-actions.js';
 import { matchPattern } from './authz/engine.js';
 import { AppError, Errors } from './errors.js';
@@ -188,12 +188,15 @@ const SessionInfo = z.object({
   id: z.string(), createdAt: TIME, lastUsedAt: TIME, expiresAt: TIME, current: z.boolean().optional(), userAgent: z.string().max(200).optional(), ipPrefix: z.string().optional(),
 }).strict();
 const IP_PREFIX = /^([0-9]{1,3}\.){3}\*$|^([0-9a-f]{4}:){4}:\/64$/;
+// [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — một dòng cho mỗi lần đăng nhập (họ phiên), lấy phiên mới dùng nhất; "đang dùng" so theo họ
 async function loadSessions(tx: Db, userId: string, currentId?: string): Promise<z.infer<typeof SessionInfo>[]> {
-  const rows = await tx.selectFrom('user_sessions').select(['id', 'created_at', 'last_used_at', 'expires_at', 'user_agent', 'ip_prefix'])
-    .where('user_id', '=', userId).where('revoked_at', 'is', null).where('expires_at', '>', sql<Date>`now()`).orderBy('last_used_at', 'desc').limit(50).execute();
+  const live = await tx.selectFrom('user_sessions').select(['id', 'family_id', 'created_at', 'last_used_at', 'expires_at', 'user_agent', 'ip_prefix'])
+    .distinctOn('family_id').where('user_id', '=', userId).where('revoked_at', 'is', null).where('expires_at', '>', sql<Date>`now()`).orderBy('family_id').orderBy('last_used_at', 'desc').execute();
+  const mine = currentId ? (await tx.selectFrom('user_sessions').select('family_id').where('id', '=', currentId).where('user_id', '=', userId).executeTakeFirst())?.family_id : undefined;
+  const rows = live.sort((a, b) => toSec(b.last_used_at)! - toSec(a.last_used_at)!).slice(0, 50);
   return rows.map((s) => ({
     id: String(s.id), createdAt: iso(toSec(s.created_at)!), lastUsedAt: iso(toSec(s.last_used_at)!), expiresAt: iso(toSec(s.expires_at)!),
-    ...(currentId && String(s.id) === currentId ? { current: true } : {}), ...(s.user_agent ? { userAgent: s.user_agent.slice(0, 200) } : {}),
+    ...(mine && s.family_id === mine ? { current: true } : {}), ...(s.user_agent ? { userAgent: s.user_agent.slice(0, 200) } : {}),
     ...(s.ip_prefix && IP_PREFIX.test(s.ip_prefix) ? { ipPrefix: s.ip_prefix } : {}),
   }));
 }
@@ -213,7 +216,7 @@ const usersList = defineListAction({
     { field: 'status', type: 'status', label: 'Trạng thái', sql: STATUS_SQL, ops: ['eq', 'in'] },
     { field: 'last_login_at', type: 'datetime', label: 'Đăng nhập gần nhất', sql: 'last_login_at', sort: true, ops: ['gte', 'lte', 'null'] },
     { field: 'created_at', type: 'datetime', label: 'Tạo lúc', sql: 'created_at', sort: true, ops: ['gte', 'lte'] },
-    { field: 'sessions', type: 'number', label: 'Số phiên đang mở', sql: '(SELECT count(*) FROM user_sessions s WHERE s.user_id = users.id AND s.revoked_at IS NULL AND s.expires_at > now())' },
+    { field: 'sessions', type: 'number', label: 'Số phiên đang mở', sql: '(SELECT count(DISTINCT s.family_id) FROM user_sessions s WHERE s.user_id = users.id AND s.revoked_at IS NULL AND s.expires_at > now())' },
   ],
   defaultSort: [{ field: 'full_name', dir: 'asc' }],
   // Vai còn hiệu lực + phạm vi theo lô (một truy vấn / trang, không N+1) — chỉ thêm khoá `assignments`, không sửa cột đã khai.
@@ -584,7 +587,7 @@ export const usersSessionsRevokeAction = defineAction({
     if (input.sessionId) {
       const own = await tx.selectFrom('user_sessions').select('id').where('id', '=', input.sessionId).where('user_id', '=', u.id).executeTakeFirst();
       if (!own) throw Errors.notFound('phiên đăng nhập');
-      return { revoked: await revokeSessions(tx, { userId: u.id, id: input.sessionId }, 'admin') };
+      return { revoked: await revokeFamilyOf(tx, u.id, input.sessionId, 'admin') };
     }
     await bumpSession(tx, u.id, ctx);
     return { revoked: await revokeSessions(tx, { userId: u.id }, 'admin') };

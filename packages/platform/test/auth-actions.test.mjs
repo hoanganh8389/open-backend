@@ -206,7 +206,8 @@ test('phải đổi mật khẩu: chỉ me / change-password / logout; mật kh�
   assert.equal((await call('GET', '/api/v1/thu', { token: d.accessToken })).statusCode, 401, 'vé cũ đã bị thu hồi');
 });
 
-test('làm mới vé: xoay qua cookie; vé truy cập của dòng cũ hết dùng; dùng lại vé đã xoay ⇒ thu hồi CẢ HỌ + bằng chứng', { skip }, async () => {
+// ADR-0027: vé truy cập của dòng vừa xoay dùng tới hết hạn của nó; vé làm mới cũ chỉ bị coi là dùng lại sau khoảng cho phép (auth-refresh-grace.test.mjs)
+test('làm mới vé: xoay qua cookie; vé truy cập của dòng cũ còn dùng; dùng lại vé đã xoay sau khoảng cho phép ⇒ thu hồi CẢ HỌ + bằng chứng', { skip }, async () => {
   const r = await login('an@a.vn', PW.an);
   const rt1 = rtOf(r); const at1 = r.json().data.accessToken;
   const fam = (await q('SELECT family_id FROM user_sessions WHERE id = $1', [payload(at1).ssn])).rows[0].family_id;
@@ -216,9 +217,11 @@ test('làm mới vé: xoay qua cookie; vé truy cập của dòng cũ hết dùn
   assert.notEqual(rt2, rt1);
   assert.equal(r2.json().data.refreshToken, undefined);
   assert.equal((await q('SELECT family_id FROM user_sessions WHERE id = $1', [payload(at2).ssn])).rows[0].family_id, fam, 'cùng họ');
-  assert.equal((await call('GET', '/api/v1/thu', { token: at1 })).statusCode, 401, 'dòng cũ đã xoay');
+  assert.equal((await call('GET', '/api/v1/thu', { token: at1 })).statusCode, 200, 'cửa sổ khác còn dùng được');
   assert.equal((await call('GET', '/api/v1/thu', { token: at2 })).statusCode, 200);
+  await q("UPDATE user_sessions SET revoked_at = revoked_at - interval '31 seconds' WHERE id = $1", [payload(at1).ssn]);
   const reuse = await call('POST', '/api/v1/auth/refresh', { cookie: rt1 });
+  assert.equal((await call('GET', '/api/v1/thu', { token: at1 })).statusCode, 401, 'họ bị thu hồi thì vé cũ cũng hết');
   assert.deepEqual(errOf(reuse), { status: 401, code: 'UNAUTHORIZED', reason: 'AUTH_REFRESH_REUSED', message: 'Vé đăng nhập đã bị dùng lại — mọi máy của phiên này đã bị đăng xuất, đăng nhập lại' });
   assert.ok(/bizcity_rt=;/.test([].concat(reuse.headers['set-cookie']).join('\n')), 'xoá cookie');
   const rows = (await q('SELECT revoked_reason FROM user_sessions WHERE family_id = $1 ORDER BY created_at', [fam])).rows.map((x) => x.revoked_reason);

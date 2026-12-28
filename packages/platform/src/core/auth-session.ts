@@ -261,3 +261,23 @@ export async function revokeSessions(conn: Db, where: { userId?: string; id?: st
   const r = await q.executeTakeFirst();
   return Number(r.numUpdatedRows ?? 0);
 }
+
+// [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — một lần đăng nhập có thể có vài dòng phiên cùng sống (nhiều cửa sổ), nên thu hồi "phiên này" là thu hồi cả họ
+/**
+ * Serialize refresh and sign-out of one session family until the transaction ends, so a session opened by a concurrent refresh cannot outlive the sign-out.
+ * @bizcity-role GRD DAT
+ */
+export async function lockFamily(tx: Db, familyId: string): Promise<void> {
+  await sql`SELECT pg_advisory_xact_lock(hashtext(${`core.auth.family:${familyId}`}))`.execute(tx);
+}
+
+/**
+ * Sign out the login a session belongs to: revoke every live session of its family. Returns 1 when something was revoked, else 0.
+ * @bizcity-role GRD DAT
+ */
+export async function revokeFamilyOf(tx: Db, userId: string, sessionId: string, reason: P.RevokedReason): Promise<number> {
+  const s = await tx.selectFrom('user_sessions').select('family_id').where('id', '=', sessionId).where('user_id', '=', userId).executeTakeFirst();
+  if (!s) return 0;
+  await lockFamily(tx, String(s.family_id));
+  return (await revokeSessions(tx, { userId, familyId: String(s.family_id) }, reason)) ? 1 : 0;
+}

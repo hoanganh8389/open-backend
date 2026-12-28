@@ -105,6 +105,12 @@ export interface CreateServerOptions {
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
   auth?: boolean;
+  // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
+  /**
+   * Addresses of the reverse proxies in front of the app: exact IPs or CIDR ranges (IPv4 at least /8, IPv6 at least /32). Requests arriving from them take the client address (`req.ip`)
+   * from `X-Forwarded-For`; everyone else's header is ignored. Defaults to `BIZCITY_TRUSTED_PROXIES` (comma separated); empty ⇒ off. An invalid entry stops the start.
+   */
+  trustedProxies?: readonly string[];
   // [2026-12-09 07:46 PM Johnny Chu - Chu Hoàng Anh] S045-13 H1/H2 — chủ dự án chọn: health của lõi theo khuôn BIZCITY-API-v1 (vỏ data / error); app góp trường thông tin bản cài
   /** Trường thêm vào `data` của `/system/health` và `/system/health/ready` (vd phiên bản app, chuẩn, chế độ sổ). Không chạm CSDL; gọi mỗi lần hỏi. */
   healthInfo?: () => Record<string, unknown>;
@@ -209,6 +215,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     registerRequestContext, registerErrorHandler, authPlugin, mountActions, aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction,
     planModules, registerModules, MODULE_ACTIONS, moduleHealth, readRegistry, decideLoad, hashModuleDir, moduleDirEscapes } = core;
 
+  // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — khai sai (tên miền, "*", dải quá rộng) ⇒ không khởi động, không đoán
+  const proxies = (() => {
+    const env = process.env.BIZCITY_TRUSTED_PROXIES?.trim();
+    try { return core.parseTrustedProxies(opts.trustedProxies ?? (env ? env.split(',') : [])); } catch (e) {
+      throw new UarError('UAR_CONFIG_MISSING', 'trusted proxies are invalid', [(e as Error).message], 'List the IP address or CIDR range of each reverse proxy in trustedProxies / BIZCITY_TRUSTED_PROXIES, or leave it empty.');
+    }
+  })();
+
   // Bước 3 — kế hoạch module (thiếu / sai bản / vòng / trùng) ⇒ dừng, không đoán.
   const mods = [...(opts.modules ?? [])];
   const plan = planModules(mods as never);
@@ -276,6 +290,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   try {
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);
+    core.registerTrustedProxies(app, proxies); // trước mọi chỗ đọc req.ip
     registerRequestContext(app);
     registerErrorHandler(app);
     if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
@@ -626,7 +641,7 @@ export async function planUninstallModules(modules: readonly ServerModule[], key
 }
 
 async function loadCore() {
-  const [{ default: Fastify }, zp, kysely, client, migrate, paths, rc, http, auth, actions, about, screen, entity, plan, life, reg, version, ri, met, tr, err, lg, ev, rep, insp] = await Promise.all([
+  const [{ default: Fastify }, zp, kysely, client, migrate, paths, rc, http, auth, actions, about, screen, entity, plan, life, reg, version, ri, met, tr, err, lg, ev, rep, insp, tp] = await Promise.all([
     import('fastify'), import('fastify-type-provider-zod'), import('kysely'),
     import('@bizcity/platform/db/client'), import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths'),
     import('@bizcity/platform/core/request-context'), import('@bizcity/platform/core/http'), import('@bizcity/platform/core/auth'),
@@ -638,6 +653,7 @@ async function loadCore() {
     import('@bizcity/platform/core/logger'), import('@bizcity/platform/core/events'),
     import('@bizcity/platform/inspect/repair-actions'),
     import('@bizcity/platform/inspect/actions'),
+    import('@bizcity/platform/core/security/trusted-proxy'),
   ]);
   return {
     Fastify, validatorCompiler: zp.validatorCompiler, serializerCompiler: zp.serializerCompiler, sql: kysely.sql,
@@ -649,6 +665,7 @@ async function loadCore() {
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,
     initTracing: tr.initTracing, tracingSdkMissing: tr.tracingSdkMissing, shutdownTracing: tr.shutdownTracing, startServerSpan: tr.startServerSpan, runInScope: tr.runInScope,
     endServerSpan: tr.endServerSpan, currentTraceId: tr.currentTraceId, Errors: err.Errors, loggerOptions: lg.loggerOptions,
+    parseTrustedProxies: tp.parseTrustedProxies, registerTrustedProxies: tp.registerTrustedProxies,
     startEventRuntime: ev.startEventRuntime, registerEventLoop: ev.registerEventLoop,
   };
 }
