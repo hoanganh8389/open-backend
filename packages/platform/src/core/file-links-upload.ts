@@ -1,0 +1,262 @@
+// @bizcity-layer P documents
+// [2026-12-28 06:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB11-R2: tải tệp lên có kiểm quyền trên kho tệp sẵn có (document_attachments + đường dẫn ký của file-links.ts).
+/**
+ * TẢI TỆP LÊN — app tự gắn (như luồng thông báo / openapi), không sửa createServer, không kho lưu mới:
+ *
+ *   mountFileUploads(app, { targets, quotaBytes? })
+ *     POST /api/v1/files/upload        multipart/form-data: trường `target`, `id`, `kind?`, `note?` + đúng một phần tệp `file`
+ *                                      ⇒ 201 { attachment, link } (link = đường dẫn ký tải về, như core.files.link)
+ *     POST /api/v1/files/link/revoke   JSON { attachmentId, linkId? } ⇒ thu hồi một đường dẫn (linkId) hoặc mọi đường dẫn của tệp ⇒ tải bằng vé cũ 410
+ *   Tải về vẫn qua GET /api/v1/files/dl của mountFileLinks (app phải gắn cả hai).
+ *
+ * Kiểm theo thứ tự: đăng nhập (401) → đích khai báo (400) → quyền của đích (403) → mã bản ghi đúng dạng (400) → đúng một tệp, không rỗng
+ * → trần cỡ (413 FILE_TOO_LARGE; mặc định = MAX_ATTACHMENT_BYTES của documents, đích được hạ thấp hơn) → kiểu đoán theo byte đầu, KHÔNG tin
+ * header của trình duyệt (415 FILE_TYPE_NOT_ALLOWED; HTML / SVG / tệp lạ luôn bị từ chối) → `authorize` của đích trong đúng đơn vị (404:
+ * bản ghi của đơn vị khác hay không có đều như nhau) → hạn mức đơn vị (413 FILE_QUOTA_EXCEEDED; khoá theo đơn vị để hai lần tải song song không
+ * cùng lọt) → ghi tệp (documents.attach: băm, chống trùng) + nhật ký `file.upload` + cấp đường dẫn ký.
+ * Hạn mức = tổng `size_bytes` tệp chưa gỡ của đơn vị; mức của đơn vị đọc ở `tenants.settings.file_links.quota_bytes`, không có thì `quotaBytes`
+ * của app (mặc định 1 GiB).
+ * Bộ đọc multipart tự viết (không thêm thư viện: cây phụ thuộc chưa có @fastify/multipart / busboy), chỉ trong phạm vi tuyến này,
+ * đọc cả thân vào bộ nhớ với trần = cỡ tối đa của đích + 64 KB.
+ */
+import { createHash } from 'node:crypto';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { sql } from 'kysely';
+import { DOC_REF_RE } from '@bizcity/contracts';
+import { db, type Db } from '../db/client.js';
+import { authOf, requireAuthenticated } from './auth.js';
+import { writeAudit } from './audit.js';
+import { documents, MAX_ATTACHMENT_BYTES } from './documents.js';
+import { Errors } from './errors.js';
+import { FILE_LINK_TTL_DEFAULT, FILE_LINK_TTL_MAX, mintFileLink, revokeFileLinks } from './file-links.js';
+import { ok } from './http.js';
+import { currentRequest, withRequestContext } from './request-context.js';
+
+/**
+ * Kiểu tệp nhận được — xác định bằng byte đầu (và đuôi tên cho tệp văn bản / Office), không theo header của trình duyệt.
+ * @bizcity-role CTR GRD
+ */
+export const UPLOAD_SNIFFABLE_TYPES = [
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/plain', 'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+] as const;
+/**
+ * One sniffable upload content type.
+ * @bizcity-role CTR
+ */
+export type UploadType = typeof UPLOAD_SNIFFABLE_TYPES[number];
+/**
+ * Hạn mức mặc định của một đơn vị (1 GiB) khi app không truyền `quotaBytes` và đơn vị không có `file_links.quota_bytes`.
+ * @bizcity-role GRD
+ */
+export const FILE_UPLOAD_QUOTA_DEFAULT = 1024 * 1024 * 1024;
+
+/**
+ * Đích tải lên mà app khai báo: tệp gắn vào chứng từ `<docType>:<id>`, ai có `permission` mới được tải / thu hồi.
+ * `authorize` (khuyên dùng) kiểm bản ghi `id` có thật trong đơn vị của người gọi — trả false ⇒ 404.
+ * @bizcity-role CTR GRD
+ */
+export interface FileUploadTarget {
+  key: string;
+  docType: string;
+  permission: string;
+  kind?: string;
+  allow?: readonly UploadType[];
+  maxBytes?: number;
+  idPattern?: RegExp;
+  authorize?: (c: { tx: Db; tenantId: string; actor: string; id: string }) => Promise<boolean>;
+}
+/**
+ * Options of `mountFileUploads`: declared targets, default per-tenant quota (bytes) and the TTL of the link returned after upload.
+ * @bizcity-role CTR
+ */
+export interface FileUploadOptions { targets: readonly FileUploadTarget[]; quotaBytes?: number; linkTtlSec?: number }
+
+const DEFAULT_ALLOW: readonly UploadType[] = UPLOAD_SNIFFABLE_TYPES;
+const KEY_RE = /^[a-z][a-z0-9._-]{0,63}$/;
+
+/**
+ * Đoán kiểu tệp theo nội dung. Văn bản chỉ nhận khi là UTF-8 hợp lệ, không ký tự điều khiển lạ, không có dấu hiệu HTML / SVG / XML.
+ * Tệp nén (PK) chỉ thành docx / xlsx khi tên đuôi đúng. Không nhận ra ⇒ null.
+ * @bizcity-role GRD
+ */
+export function sniffUploadType(data: Buffer, fileName: string): UploadType | null {
+  const head = (s: string) => data.subarray(0, s.length).toString('latin1') === s;
+  const ext = (/\.([a-z0-9]{1,8})$/i.exec(fileName)?.[1] ?? '').toLowerCase();
+  if (data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg';
+  if (head('GIF87a') || head('GIF89a')) return 'image/gif';
+  if (data.length >= 12 && head('RIFF') && data.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  if (head('%PDF-')) return 'application/pdf';
+  if (data.length >= 4 && data[0] === 0x50 && data[1] === 0x4b && data[2] === 0x03 && data[3] === 0x04) {
+    if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    return null;
+  }
+  let text: string;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch { return null; }
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text)) return null;
+  if (/<\s*(!doctype|html|svg|script|iframe|object|embed|\?xml|body|head|meta)\b/i.test(text.slice(0, 4096))) return null;
+  return ext === 'csv' ? 'text/csv' : 'text/plain';
+}
+
+interface Part { name: string; fileName?: string; data: Buffer }
+/**
+ * Đọc thân multipart/form-data đã nằm trong bộ nhớ. Sai dạng ⇒ null. Tối đa 16 phần.
+ * @bizcity-role FND
+ */
+export function parseMultipart(body: Buffer, contentType: string): Part[] | null {
+  const m = /boundary=(?:"([^"]{1,70})"|([^\s;]{1,70}))/i.exec(contentType);
+  const b = m?.[1] ?? m?.[2];
+  if (!b) return null;
+  const delim = Buffer.from(`--${b}`);
+  const parts: Part[] = [];
+  let pos = body.indexOf(delim);
+  if (pos < 0) return null;
+  while (parts.length <= 16) {
+    pos += delim.length;
+    if (body.subarray(pos, pos + 2).toString('latin1') === '--') return parts;
+    if (body.subarray(pos, pos + 2).toString('latin1') !== '\r\n') return null;
+    pos += 2;
+    const hEnd = body.indexOf('\r\n\r\n', pos);
+    if (hEnd < 0 || hEnd - pos > 4096) return null;
+    const headers = body.subarray(pos, hEnd).toString('utf8');
+    const next = body.indexOf(Buffer.concat([Buffer.from('\r\n'), delim]), hEnd + 4);
+    if (next < 0) return null;
+    const cd = /^content-disposition:\s*form-data\s*;(.*)$/im.exec(headers)?.[1] ?? '';
+    const name = /(?:^|;)\s*name="([^"]*)"/i.exec(cd)?.[1];
+    if (name === undefined) return null;
+    const fn = /(?:^|;)\s*filename="([^"]*)"/i.exec(cd)?.[1];
+    parts.push({ name, ...(fn !== undefined ? { fileName: fn } : {}), data: body.subarray(hEnd + 4, next) });
+    pos = next + 2;
+  }
+  return null;
+}
+
+const fail = (reply: FastifyReply, status: number, code: string, message: string, details: Record<string, unknown>) =>
+  reply.status(status).send({ ok: false, error: { code, message, details } });
+
+type UploadOutcome =
+  | { kind: 'not_found' }
+  | { kind: 'quota'; usedBytes: number; quotaBytes: number }
+  | { kind: 'ok'; attachment: { id: string; fileName: string; contentType: string; sizeBytes: number; created: boolean }; link: Awaited<ReturnType<typeof mintFileLink>> };
+
+/**
+ * Gắn tuyến tải tệp lên + thu hồi đường dẫn ký (xem đầu tệp). Kiểm khai báo đích lúc gắn: khoá trùng, docType sai dạng, thiếu quyền,
+ * kiểu ngoài danh sách đoán được, trần cỡ vượt MAX_ATTACHMENT_BYTES ⇒ ném lỗi ngay khi khởi động.
+ * @bizcity-role DAT RNT GRD
+ */
+export async function mountFileUploads(app: FastifyInstance, opts: FileUploadOptions): Promise<void> {
+  const targets = new Map<string, FileUploadTarget>();
+  for (const t of opts.targets) {
+    if (!KEY_RE.test(t.key) || targets.has(t.key)) throw new Error(`Đích tải lên "${t.key}" sai dạng hoặc trùng`);
+    if (!DOC_REF_RE.test(`${t.docType}:1`)) throw new Error(`Đích "${t.key}": docType "${t.docType}" phải dạng <module>.<loại>`);
+    if (!t.permission) throw new Error(`Đích "${t.key}" thiếu permission`);
+    if (t.maxBytes !== undefined && (!Number.isInteger(t.maxBytes) || t.maxBytes < 1 || t.maxBytes > MAX_ATTACHMENT_BYTES)) throw new Error(`Đích "${t.key}": maxBytes 1..${MAX_ATTACHMENT_BYTES}`);
+    if (t.allow?.some((x) => !(UPLOAD_SNIFFABLE_TYPES as readonly string[]).includes(x))) throw new Error(`Đích "${t.key}": allow chỉ gồm ${UPLOAD_SNIFFABLE_TYPES.join(', ')}`);
+    targets.set(t.key, t);
+  }
+  const defaultQuota = opts.quotaBytes ?? FILE_UPLOAD_QUOTA_DEFAULT;
+  if (!Number.isSafeInteger(defaultQuota) || defaultQuota < 1) throw new Error('quotaBytes phải là số nguyên dương');
+  const ttl = opts.linkTtlSec ?? FILE_LINK_TTL_DEFAULT;
+  if (!Number.isInteger(ttl) || ttl < 30 || ttl > FILE_LINK_TTL_MAX) throw new Error(`linkTtlSec 30..${FILE_LINK_TTL_MAX}`);
+  const bodyLimit = Math.max(...[...targets.values()].map((t) => t.maxBytes ?? MAX_ATTACHMENT_BYTES), 1) + 64 * 1024;
+
+  const inTenant = <T>(tenantId: string, tag: string, fn: () => Promise<T>): Promise<T> => {
+    const base = currentRequest();
+    return withRequestContext({ ...(base ?? { requestId: `${tag}-${Date.now()}`, correlationId: tag }), tenantId }, fn);
+  };
+
+  await app.register(async (scope) => {
+    // Bộ đọc thân multipart chỉ trong phạm vi tuyến này (đóng gói Fastify) — không đụng bộ đọc của cả máy chủ.
+    scope.addContentTypeParser('multipart/form-data', { parseAs: 'buffer', bodyLimit }, (_req, body, done) => done(null, body));
+
+    // @bizcity-route: tải tệp lên multipart — không qua defineAction vì thân là nhị phân; quyền theo đích khai báo
+    scope.post('/api/v1/files/upload', {
+      preHandler: requireAuthenticated(),
+      schema: { tags: ['Hệ thống'], summary: 'Tải tệp lên một đích khai báo (multipart); trả đường dẫn ký tải về' },
+    }, async (req, reply) => {
+      const a = authOf(req);
+      const ct = String(req.headers['content-type'] ?? '');
+      const parts = Buffer.isBuffer(req.body) && /^multipart\/form-data/i.test(ct) ? parseMultipart(req.body, ct) : null;
+      if (!parts) throw Errors.validation('Thân yêu cầu phải là multipart/form-data hợp lệ');
+      const field = (n: string) => { const p = parts.find((x) => x.name === n && x.fileName === undefined); return p ? p.data.toString('utf8').trim() : undefined; };
+      const files = parts.filter((x) => x.fileName !== undefined);
+      const target = targets.get(field('target') ?? '');
+      if (!target) throw Errors.validation('Đích tải lên không có trong danh sách app khai báo', { reason: 'FILE_TARGET_UNKNOWN' });
+      if (!a.permissions.has(target.permission as never)) throw Errors.forbidden(`Cần quyền ${target.permission} để tải tệp lên đích này`);
+      const id = field('id') ?? '';
+      if (!(target.idPattern ?? /^\d{1,19}$/).test(id) || !DOC_REF_RE.test(`${target.docType}:${id}`)) throw Errors.validation('Mã bản ghi không đúng dạng');
+      if (files.length !== 1 || files[0]!.name !== 'file') throw Errors.validation('Cần đúng một tệp ở trường "file"');
+      const file = files[0]!;
+      const fileName = (file.fileName ?? '').trim();
+      if (!fileName || fileName.length > 200) throw Errors.validation('Tên tệp 1–200 ký tự');
+      if (!file.data.length) throw Errors.validation('Tệp rỗng');
+      const max = target.maxBytes ?? MAX_ATTACHMENT_BYTES;
+      if (file.data.length > max) return fail(reply, 413, 'FILE_TOO_LARGE', `Tệp vượt ${max} byte của đích ${target.key}`, { reason: 'FILE_TOO_LARGE', maxBytes: max, fileBytes: file.data.length });
+      const type = sniffUploadType(file.data, fileName);
+      const allow = target.allow ?? DEFAULT_ALLOW;
+      if (!type || !allow.includes(type)) {
+        return fail(reply, 415, 'FILE_TYPE_NOT_ALLOWED', 'Kiểu tệp không được nhận (xét theo nội dung tệp, không theo header)', { reason: 'FILE_TYPE_NOT_ALLOWED', detected: type, allowed: allow });
+      }
+      const kind = field('kind') || target.kind || 'upload';
+      const note = field('note') ?? '';
+      if (note.length > 500) throw Errors.validation('Ghi chú tối đa 500 ký tự');
+      const tenantId = a.tenantId;
+      const docRef = `${target.docType}:${id}`;
+      const sha256 = createHash('sha256').update(file.data).digest('hex');
+
+      const out = await inTenant(tenantId, 'upload', () => db.transaction().execute(async (trx): Promise<UploadOutcome> => {
+        if (target.authorize && !(await target.authorize({ tx: trx, tenantId, actor: a.actor, id }))) return { kind: 'not_found' };
+        // Khoá theo đơn vị: hai lần tải song song không cùng đọc "còn chỗ" rồi cùng ghi
+        await sql`SELECT pg_advisory_xact_lock(hashtext(${`bizcity.files.quota:${tenantId}`}))`.execute(trx);
+        const same = await trx.selectFrom('document_attachments').select('id').where('tenant_id', '=', tenantId).where('doc_ref', '=', docRef)
+          .where('sha256', '=', sha256).where('archived_at', 'is', null).executeTakeFirst();
+        if (!same) {
+          const q = (await sql<{ used: string; quota: unknown }>`SELECT
+              (SELECT coalesce(sum(size_bytes), 0)::text FROM document_attachments WHERE tenant_id = ${tenantId} AND archived_at IS NULL) AS used,
+              (SELECT settings #> '{file_links,quota_bytes}' FROM tenants WHERE id = ${tenantId}) AS quota`.execute(trx)).rows[0]!;
+          const own = Number(q.quota);
+          const quotaBytes = Number.isSafeInteger(own) && own > 0 ? own : defaultQuota;
+          const usedBytes = Number(q.used);
+          if (usedBytes + file.data.length > quotaBytes) return { kind: 'quota', usedBytes, quotaBytes };
+        }
+        const att = await documents.attach(trx, tenantId, docRef, { fileName, contentType: type, data: file.data }, { kind, note }, a.actor);
+        await writeAudit(trx, { tenantId, actor: a.actor, action: 'file.upload', objectType: 'attachment', objectId: att.id, after: { target: target.key, docRef, bytes: att.sizeBytes, contentType: type, created: att.created } });
+        const link = await mintFileLink(trx, { tenantId, actor: a.actor, attachment: { id: att.id, file_name: att.fileName, content_type: att.contentType }, ttlSec: ttl });
+        return { kind: 'ok', attachment: { id: att.id, fileName: att.fileName, contentType: att.contentType, sizeBytes: att.sizeBytes, created: att.created }, link };
+      }));
+      if (out.kind === 'not_found') throw Errors.notFound('bản ghi để gắn tệp');
+      if (out.kind === 'quota') {
+        return fail(reply, 413, 'FILE_QUOTA_EXCEEDED', 'Đơn vị đã dùng hết hạn mức lưu tệp — gỡ bớt tệp hoặc xin nâng hạn mức', { reason: 'FILE_QUOTA_EXCEEDED', usedBytes: out.usedBytes, quotaBytes: out.quotaBytes, fileBytes: file.data.length });
+      }
+      return reply.status(201).send(ok({ attachment: out.attachment, link: out.link }));
+    });
+  });
+
+  // @bizcity-route: thu hồi đường dẫn ký của tệp thuộc một đích khai báo
+  app.post<{ Body: { attachmentId?: unknown; linkId?: unknown } }>('/api/v1/files/link/revoke', {
+    preHandler: requireAuthenticated(),
+    schema: { tags: ['Hệ thống'], summary: 'Thu hồi một đường dẫn ký (linkId) hoặc mọi đường dẫn ký của một tệp' },
+  }, async (req, reply) => {
+    const a = authOf(req);
+    const b = (req.body ?? {}) as { attachmentId?: unknown; linkId?: unknown };
+    const attachmentId = typeof b.attachmentId === 'string' && /^\d{1,19}$/.test(b.attachmentId) ? b.attachmentId : null;
+    if (!attachmentId) throw Errors.validation('attachmentId là chuỗi số');
+    if (b.linkId !== undefined && typeof b.linkId !== 'string') throw Errors.validation('linkId là chuỗi');
+    const linkId = b.linkId as string | undefined;
+    const out = await inTenant(a.tenantId, 'revoke', () => db.transaction().execute(async (trx) => {
+      const r = await trx.selectFrom('document_attachments').select(['id', 'doc_ref']).where('tenant_id', '=', a.tenantId)
+        .where('id', '=', attachmentId as never).where('archived_at', 'is', null).executeTakeFirst();
+      // Tệp không thuộc đích nào app khai báo ⇒ như không có (tuyến này chỉ quản tệp tải qua đích)
+      const target = r ? [...targets.values()].find((t) => String(r.doc_ref).startsWith(`${t.docType}:`)) : undefined;
+      if (!r || !target) return 'not_found' as const;
+      if (!a.permissions.has(target.permission as never)) return 'forbidden' as const;
+      return revokeFileLinks(trx, { tenantId: a.tenantId, actor: a.actor, attachmentId, linkId });
+    }));
+    if (out === 'not_found') throw Errors.notFound('tệp đính kèm');
+    if (out === 'forbidden') throw Errors.forbidden('Không có quyền thu hồi đường dẫn của tệp này');
+    return reply.send(ok(out));
+  });
+}
