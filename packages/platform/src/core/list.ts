@@ -98,7 +98,45 @@ export type ListRow = Record<string, unknown>;
  * One page of list results: rows plus meta with next cursor, optional total and column sums, the normalized query and masked columns.
  * @bizcity-role CTR DAT
  */
-export interface ListPageResult { data: ListRow[]; meta: { nextCursor: string | null; total?: number; sums?: Record<string, number>; query: ListQuery; masked?: string[] } }
+// [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — total kèm totalExact (false = ước lượng của bộ lập kế hoạch) và totalCapped (đếm thật dừng ở trần: total là "ít nhất")
+export interface ListPageResult { data: ListRow[]; meta: { nextCursor: string | null; total?: number; totalExact?: boolean; totalCapped?: boolean; sums?: Record<string, number>; query: ListQuery; masked?: string[] } }
+
+/**
+ * Bounds of a list count: `count=exact` counts at most `exactCap` rows (above it `total = exactCap` and `totalCapped: true`) within `timeoutMs`
+ * (on timeout it falls back to the planner estimate, `totalExact: false`); `count=estimate` returns the planner estimate, or the exact count when the
+ * estimate is at most `estimateExactBelow`. Same filters, scope, tenant and row-level security as the page.
+ * @bizcity-role CTR DAT
+ */
+export const LIST_COUNT_LIMITS = { exactCap: 100_000, timeoutMs: 2_000, estimateExactBelow: 10_000 } as const;
+
+/** Ước lượng số dòng của bộ lập kế hoạch (EXPLAIN, không chạy truy vấn) — cùng WHERE + RLS của người gọi. */
+async function plannerEstimate(tx: Db, from: string, where: RawBuilder<unknown>): Promise<number> {
+  const r = (await sql<Record<string, unknown>>`EXPLAIN (FORMAT JSON) SELECT 1 FROM ${sql.raw(from)} WHERE ${where}`.execute(tx)).rows[0] ?? {};
+  const raw = Object.values(r)[0];
+  const plan = (typeof raw === 'string' ? JSON.parse(raw) : raw) as { Plan?: { 'Plan Rows'?: number } }[];
+  return Math.max(0, Math.round(Number(plan?.[0]?.Plan?.['Plan Rows'] ?? 0)));
+}
+
+/** Đếm thật có trần (đọc tối đa cap + 1 dòng) và có giờ chờ (savepoint + statement_timeout cục bộ; hết giờ ⇒ null, giao dịch vẫn dùng được). */
+async function cappedCount(tx: Db, from: string, where: RawBuilder<unknown>, cap: number, timeoutMs: number): Promise<{ n: number; capped: boolean } | null> {
+  const q = () => sql<{ n: string }>`SELECT count(*) AS n FROM (SELECT 1 FROM ${sql.raw(from)} WHERE ${where} LIMIT ${cap + 1}) s`.execute(tx);
+  const out = (n: number) => ({ n: Math.min(n, cap), capped: n > cap });
+  if (!timeoutMs || !tx.isTransaction) return out(Number((await q()).rows[0]!.n));
+  const prior = (await sql<{ v: string }>`SELECT current_setting('statement_timeout') AS v`.execute(tx)).rows[0]!.v;
+  await sql`SAVEPOINT bizcity_list_count`.execute(tx);
+  try {
+    await sql`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`.execute(tx);
+    const n = Number((await q()).rows[0]!.n);
+    await sql`SELECT set_config('statement_timeout', ${prior}, true)`.execute(tx);
+    await sql`RELEASE SAVEPOINT bizcity_list_count`.execute(tx);
+    return out(n);
+  } catch (e) {
+    await sql`ROLLBACK TO SAVEPOINT bizcity_list_count`.execute(tx); // trả lại cả statement_timeout cũ
+    await sql`RELEASE SAVEPOINT bizcity_list_count`.execute(tx);
+    if ((e as { code?: string })?.code === '57014') return null; // query_canceled (statement_timeout)
+    throw e;
+  }
+}
 
 /**
  * Row cap (10 000) for an immediate list export; larger exports must use the background export.
@@ -270,7 +308,7 @@ export function csvCell(v: unknown): string {
  * @bizcity-role DAT GRD
  */
 export const listEngine = {
-  async run(tx: Db, tenantId: string, def: ListDef, query: ListQuery, scope: ListScope = {}, viewer?: Viewer, opts: { maxLimit?: number } = {}): Promise<ListPageResult> {
+  async run(tx: Db, tenantId: string, def: ListDef, query: ListQuery, scope: ListScope = {}, viewer?: Viewer, opts: { maxLimit?: number; countCap?: number; countTimeoutMs?: number } = {}): Promise<ListPageResult> {
     const limit = Math.min(query.limit ?? 50, opts.maxLimit ?? 200);
     const tenantCol = sql.raw(def.tenantSql ?? 'tenant_id');
     const wheres: RawBuilder<boolean>[] = [sql<boolean>`${tenantCol} = ${tenantId}`];
@@ -337,7 +375,15 @@ export const listEngine = {
       : null;
     // [2026-12-05 02:03 PM Johnny Chu - Chu Hoàng Anh] LIST-EXPORT-NEN — trang > 200 dòng (chỉ xuất nền, maxLimit) không ghi vào meta.query (khuôn truy vấn công khai: limit 1–200)
     const meta: ListPageResult['meta'] = { nextCursor, query: parseListQuery(formatListQuery({ ...query, cursor: undefined, ...(limit > 200 ? { limit: undefined } : {}) })) };
-    if (query.count === 'exact') meta.total = Number((await sql<{ n: string }>`SELECT count(*) AS n FROM ${sql.raw(def.from)} WHERE ${base}`.execute(tx)).rows[0]!.n);
+    // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — đếm có giới hạn: exact có trần + giờ chờ (hết giờ ⇒ ước lượng), estimate = EXPLAIN (nhỏ ⇒ đếm thật); cùng WHERE + RLS
+    if (query.count === 'exact' || query.count === 'estimate') {
+      const cap = opts.countCap ?? LIST_COUNT_LIMITS.exactCap;
+      const timeoutMs = opts.countTimeoutMs ?? LIST_COUNT_LIMITS.timeoutMs;
+      const est = query.count === 'estimate' ? await plannerEstimate(tx, def.from, base) : null;
+      const exact = est === null || est <= LIST_COUNT_LIMITS.estimateExactBelow ? await cappedCount(tx, def.from, base, est === null ? cap : Math.max(cap, LIST_COUNT_LIMITS.estimateExactBelow), timeoutMs) : null;
+      if (exact) { meta.total = exact.n; meta.totalExact = !exact.capped; if (exact.capped) meta.totalCapped = true; }
+      else { meta.total = est ?? await plannerEstimate(tx, def.from, base); meta.totalExact = false; }
+    }
     if (query.sums) {
       const sumCols = def.columns.filter((c) => c.sum && !masked.includes(c.field) && (!c.sumOnlyWith || filters.some((f) => f.field === c.sumOnlyWith && f.op === 'eq')));
       if (sumCols.length) {
@@ -440,6 +486,22 @@ export const listViewerOf = viewerOf;
  * Danh sách đọc được qua MCP (chỉ đọc); xuất không mở cho AI (ai: 'deny').
  * @bizcity-role DAT RNT
  */
+// [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — khuôn truy vấn của action danh sách sinh ra (tài liệu OpenAPI; kiểm thật vẫn ở parseListQuery)
+const qs = z.union([z.string(), z.number()]);
+/**
+ * Query parameters of a generated list action (`bizcity_list@1`), documented in OpenAPI and MCP. Filters `f.<field>.<op>` pass through.
+ * @bizcity-role CTR DAT
+ */
+export const LIST_QUERY_INPUT = z.object({
+  q: z.string().optional().describe('free text over the searchable columns'),
+  sort: z.string().optional().describe('comma list of columns, "-" prefix = descending (e.g. -created_at,title)'),
+  cursor: z.string().optional().describe('meta.nextCursor of the previous page'),
+  limit: qs.optional().describe('page size 1–200 (default 50)'),
+  count: z.enum(['none', 'exact', 'estimate']).optional().describe(`meta.total for the same filters, scope and row-level security: exact = counted up to ${LIST_COUNT_LIMITS.exactCap} rows within ${LIST_COUNT_LIMITS.timeoutMs} ms (above: totalCapped; timeout: planner estimate); estimate = planner estimate, counted exactly when at most ${LIST_COUNT_LIMITS.estimateExactBelow}`),
+  sums: z.enum(['0', '1', 'true', 'false']).optional().describe('1 = meta.sums of the summable columns'),
+}).passthrough();
+const LIST_META_DOC = 'nextCursor (null on the last page) · query (normalized) · total (with count) · totalExact (false = planner estimate) · totalCapped (true = at least total) · sums (with sums=1) · masked (columns hidden by permission)';
+
 export function defineListAction(def: ListDef): { list: AnyActionDef; export?: AnyActionDef; exportStart?: AnyActionDef; def: ListDef } {
   validateListDef(def);
   const [mod, entity] = def.id.split('.') as [string, string];
@@ -447,8 +509,9 @@ export function defineListAction(def: ListDef): { list: AnyActionDef; export?: A
   const list = defineAction({
     id: def.id, title: def.label, permission: def.permission, effect: 'read', idempotency: 'natural',
     description: `Danh sách ${def.label} theo bizcity_list@1.`,
-    input: z.object({}).passthrough(), output: z.object({ data: z.array(z.record(z.string(), z.unknown())), meta: z.record(z.string(), z.unknown()) }),
-    expose: { http: { method: 'GET', path, query: z.object({}).passthrough() }, mcp: true, ai: 'read' },
+    // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — tham số bizcity_list@1 có tên (OpenAPI / MCP thấy được); f.<cột>.<phép> vẫn qua passthrough
+    input: LIST_QUERY_INPUT, output: z.object({ data: z.array(z.record(z.string(), z.unknown())), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
+    expose: { http: { method: 'GET', path, query: LIST_QUERY_INPUT }, mcp: true, ai: 'read' },
     async handler(ctx, input) {
       const go = (tx: Db) => listEngine.run(tx, ctx.tenant.id, def, parseListQuery(input as Record<string, string>), scopeOf(def, ctx), viewerOf(ctx));
       const page = def.runAs ? await def.runAs(ctx.data.tx, go) : await go(ctx.data.tx); // DX-P1
