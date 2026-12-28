@@ -17,6 +17,7 @@ import { ADMIN_ROLES, impliedBy } from '../auth.js';
 import { legacyAssignment, systemRole, systemRoles, SYSTEM_ROLE_PREFIX } from './legacy.js';
 import type { AuthzAssignment, AuthzPurpose, AuthzRole, AuthzRule, AuthzScope } from './types.js';
 import { masterdataFor } from '../masterdata-port.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 
 /**
  * Id prefix (`'tenant:'`) for authz roles defined per tenant.
@@ -119,6 +120,10 @@ export async function loadAuthzSnapshot(conn: Db, tenantId: string, userId: stri
  * @bizcity-role DAT GRD
  */
 export async function loadAuthzSnapshots(conn: Db, tenantId: string, userIds: readonly string[], ask: <T>(fn: () => Promise<T>) => Promise<T | undefined> = (fn) => fn()): Promise<Map<string, AuthzSnapshot>> {
+  // [2026-12-28 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị đã biết: gắn cho RLS khi chạy ngoài yêu cầu (fail-closed 0039), không mở phạm vi hệ thống
+  return withKnownTenant(conn, tenantId, () => readSnapshots(conn, tenantId, userIds, ask));
+}
+async function readSnapshots(conn: Db, tenantId: string, userIds: readonly string[], ask: <T>(fn: () => Promise<T>) => Promise<T | undefined>): Promise<Map<string, AuthzSnapshot>> {
   const [ver, user, rows] = await Promise.all([
     sql<{ v: string }>`SELECT authz_version::text AS v FROM tenants WHERE id = ${tenantId}`.execute(conn),
     sql<{ id: string; role: Role }>`SELECT id::text, role FROM users WHERE tenant_id = ${tenantId} AND id = ANY(${[...userIds]}::bigint[])`.execute(conn),

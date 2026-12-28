@@ -17,6 +17,7 @@ import { defineAction } from './actions.js';
 import { Errors } from './errors.js';
 import { dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
 import { registerModuleLibraryDecls } from './libraries/context.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { disabledModules, forgetTenantModules, gateModule, hashModuleDir, moduleDirEscapes, resetGatedModules } from './module-registry.js';
 
 /**
@@ -294,6 +295,10 @@ export const hashOfIdentity = (m: LifecycleModule): string => `sha256:${createHa
  * @bizcity-role RNT GRD
  */
 export async function setModuleEnabled(trx: Db, input: { tenantId: string; key: string; enabled: boolean; by: string; reason?: string }, mods: readonly LifecycleModule[] = registeredModules(), after?: { afterCommit(fn: () => void | Promise<void>): void }): Promise<void> { // [2026-12-02 08:48 PM Johnny Chu - Chu Hoàng Anh] S006-C2-3 — `after` (ctx của action) ⇒ xoá đệm phân hệ tắt lại SAU commit (trước: chỉ xoá trong giao dịch — cùng loại lỗi S006-C1-4); dấu đặt cuối dòng để không xê dòng sổ nợ kiem-bao-mat
+  // [2026-12-28 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn cho RLS khi chạy ngoài yêu cầu (CLI, khởi động; khuôn SI-01), không mở phạm vi hệ thống
+  return withKnownTenant(trx, input.tenantId, () => setModuleEnabledIn(trx, input, mods, after));
+}
+async function setModuleEnabledIn(trx: Db, input: { tenantId: string; key: string; enabled: boolean; by: string; reason?: string }, mods: readonly LifecycleModule[], after?: { afterCommit(fn: () => void | Promise<void>): void }): Promise<void> {
   const m = mods.find((x) => x.manifest.key === input.key);
   if (!m) throw Errors.notFound(`module ${input.key}`);
   const off = await disabledModules(input.tenantId, trx);
