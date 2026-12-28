@@ -4,13 +4,14 @@
 //   Đây là host THAM CHIẾU để chứng minh cùng một gói cài được trên host khác — KHÔNG phải thẩm quyền kế toán: intake chỉ GHI NHẬN yêu cầu (bảng
 //   h2_intake_request, khoá idempotency mỗi đơn vị một dòng ⇒ gửi lại ⇒ `duplicate`), không hạch toán, không có sổ cái. Thẩm quyền kế toán là H1 (open-ketoan).
 //   Cầu outbox → intake nằm ở HOST (wiring), vì SubscriberContext của lõi chưa có `ctx.port` — module không được gọi cổng từ subscriber (yêu cầu gửi OB-L3).
+// [2026-12-29 01:57 AM Johnny Chu - Chu Hoàng Anh] CER-A5b — lõi đã có ctx.port cho subscriber (#1102, subscriberPort): cầu outbox → intake DỜI vào subscriber của chính module (mua-hang.accounting-intake);
+//   H2 chỉ còn CẤP hai cổng. Bỏ h2IntakeBridge.
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { core, fromCore } from './core.mjs';
 
-const { providePort, resolvePort } = await import(core('platform/dist/core/ports.js'));
-const { defineSubscriber, registerSubscribers } = await import(core('platform/dist/core/events.js'));
+const { providePort } = await import(core('platform/dist/core/ports.js'));
 const { hostDescription } = await import(core('platform/dist/core/host-description.js'));
 const { Errors } = await import(core('platform/dist/core/errors.js'));
 const C = await import(core('contracts/dist/index.js'));
@@ -19,8 +20,6 @@ const { sql } = await fromCore('kysely');
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Migration của H2 (bảng của host). Áp cùng migration lõi: runMigrations({ sources: [core, ...H2_MIGRATIONS] }) hoặc `migrate({ migrations: H2_MIGRATIONS })`. */
 export const H2_MIGRATIONS = [{ name: 'h2-reference-host', dir: path.join(here, 'migrations') }];
-/** Chi nhánh mặc định khi sự kiện không mang branchCode. */
-export const H2_DEFAULT_BRANCH = 'MAIN';
 const CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /** `accounting.intake` mẫu: kiểm chứng từ theo ingestDocumentSchema (sai ⇒ từ chối), ghi một yêu cầu mỗi khoá idempotency, gửi lại ⇒ duplicate (requestId đầu). */
@@ -68,35 +67,12 @@ export async function seedMasterdata(tx, tenantId, rows) {
 }
 
 /**
- * Cầu outbox → intake (wiring của host): nhận `mua-hang.purchase.approved@1` (chỉ mã và số), dựng chứng từ mua TÓM TẮT (một dòng tổng — H2 không có dòng hàng,
- * không phải chứng từ kế toán thật), gửi `accounting.intake` với khoá idempotency = dedupeKey của sự kiện (docKey@phiên bản). Giao lại ⇒ intake trả duplicate.
- */
-export const h2IntakeBridge = defineSubscriber({
-  id: 'h2-host.accounting-intake', module: 'h2-host', on: [C.PURCHASE_APPROVED_EVENT.type],
-  async handle(ctx, ev) {
-    if (ev.version !== C.PURCHASE_APPROVED_EVENT.version) return;
-    const d = C.purchaseApprovedV1Schema.parse(ev.data);
-    const call = { tx: ctx.tx, auth: undefined, tenantId: ctx.tenantId, actionId: 'h2-host.intake.bridge', effect: 'write', dryRun: false };
-    const partner = await resolvePort(C.MASTERDATA_READ_PORT, { ...call, effect: 'read' }).partner(d.partnerCode).catch(() => null);
-    const document = {
-      docType: 'purchase', docKey: d.docKey, version: d.docVersion, branchCode: d.branchCode ?? H2_DEFAULT_BRANCH, docNo: d.purchaseId, docDate: d.approvedAt.slice(0, 10),
-      description: `H2 reference summary of ${d.docKey}@${d.docVersion} (${d.lineCount} line(s))`,
-      partner: { code: d.partnerCode, name: partner?.name ?? '', ...(partner?.taxCode ? { taxCode: partner.taxCode } : {}) },
-      lines: [{ lineKey: 'total', amountBeforeTax: d.totals.beforeTax, taxAmount: d.totals.tax, taxCode: 'H2-SUM' }],
-      totals: d.totals,
-    };
-    await resolvePort(C.ACCOUNTING_INTAKE_PORT, call).request({
-      document, idempotencyKey: C.purchaseApprovedDedupeKey(d.docKey, d.docVersion), source: { module: C.PURCHASE_APPROVED_EVENT.source, docKey: d.docKey, version: d.docVersion },
-    });
-  },
-});
-
-/**
- * Khởi động phần host của H2: gắn cổng (mặc định cả hai) + cầu outbox → intake; trả host DẪN XUẤT (hostDescription của lõi) để truyền vào installModules.
+ * Khởi động phần host của H2: CHỈ gắn cổng (mặc định cả hai) — subscriber của module tự gọi cổng qua subscriberPort (CER-A5b); trả host DẪN XUẤT (hostDescription của lõi) để truyền vào installModules.
  * `{ intake: false }` ⇒ host không có accounting.intake (dùng để chứng minh cùng gói bị từ chối).
  */
 export function startH2({ intake = true, masterdata = true } = {}) {
   if (masterdata) providePort(C.MASTERDATA_READ_PORT, h2Masterdata);
-  if (intake) { providePort(C.ACCOUNTING_INTAKE_PORT, h2Intake); registerSubscribers([h2IntakeBridge]); }
+  // [2026-12-29 01:57 AM Johnny Chu - Chu Hoàng Anh] CER-A5b — chỉ cấp cổng
+  if (intake) providePort(C.ACCOUNTING_INTAKE_PORT, h2Intake);
   return hostDescription();
 }
