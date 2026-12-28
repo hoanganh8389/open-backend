@@ -6,7 +6,7 @@
 //   mặc định HEAD — app ghim lõi ở bản nào thì kiểm ở thẻ bản đó): id + repo có trong catalog, version khớp, digest = sha256 của tệp `.silk.md`
 //   ở chính ref đó (bản app ghim; commit trong catalog là nơi nguồn của Silk resolve, có thể có trước tệp — xem Q009-28). Không có / sai ⇒ từ chối, không ghi nhận. Không tạo khuôn biên nhận mới (bizcity_capability_learning@1 giữ nguyên:
 //   reused_assets vẫn là danh sách chuỗi); id trong catalog giữ dạng trần, dạng đầy đủ dựng từ `repo` + `id`.
-//   Hai mặc định của điều phối (chủ có thể đổi, 05-DECISIONS Q009-28): app dùng = open-kiot; ghim Silk = sha256 tệp `.silk.md` ở bản open-backend app ghim (ref --at).
+//   Hai điểm chủ đã duyệt 2026-12-28 (05-DECISIONS Q009-28; trước là mặc định của điều phối): app dùng = open-kiot; ghim Silk = sha256 tệp `.silk.md` ở bản open-backend app ghim (ref --at).
 //
 //   node tools/silk-ref.mjs ref <id> [--at <ref>]                 in tham chiếu đầy đủ của một Silk (để chép vào biên nhận)
 //   node tools/silk-ref.mjs check <tham chiếu>… [--at <ref>]      kiểm từng tham chiếu; thoát 1 nếu một cái sai
