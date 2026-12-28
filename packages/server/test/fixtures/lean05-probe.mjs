@@ -31,15 +31,22 @@ try {
       const inject = (o) => s.app.inject(o);
       const login = async (p) => {
         const r = await inject({ method: 'POST', url: '/api/v1/auth/login', payload: p });
-        let code = null; try { code = r.statusCode === 200 ? null : r.json().error?.code ?? null; } catch { code = r.body.slice(0, 120); }
-        return { status: r.statusCode, h: r.statusCode === 200 ? { authorization: `Bearer ${r.json().data.accessToken}` } : null, code };
+        // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — keep the error's reason and remedy: the pre-grant step asserts them
+        let code = null; let reason = null; let remedy = null;
+        try { const e = r.statusCode === 200 ? null : r.json().error; code = e?.code ?? null; reason = e?.details?.reason ?? null; remedy = e?.details?.remedy ?? null; } catch { code = r.body.slice(0, 120); }
+        return { status: r.statusCode, h: r.statusCode === 200 ? { authorization: `Bearer ${r.json().data.accessToken}` } : null, code, reason, remedy };
       };
       const owner = await login({ tenantCode: 'main', email: 'owner@main.local', password: F.PASSWORD });
-      Object.assign(res, { ownerLogin: owner.status, ownerLoginCode: owner.code });
+      Object.assign(res, { ownerLogin: owner.status, ownerLoginCode: owner.code, ownerLoginReason: owner.reason, ownerLoginRemedy: owner.remedy });
+      // the server is not started here (inject only), so /health/ready answers "not accepting traffic"; readiness() runs the same checks
+      const ready = await s.readiness();
+      res.ready = ready.ok;
+      res.readyGrants = ready.checks.grants ?? null;
       if (owner.h) {
         if (arg.write) res.write = (await inject({ method: 'POST', url: '/api/v1/obc/notes', headers: { ...owner.h, 'idempotency-key': `lean05-${arg.write}` }, payload: { title: arg.write } })).statusCode;
         const list = await inject({ method: 'GET', url: '/api/v1/obc/notes?count=exact&limit=100', headers: owner.h });
         res.list = list.statusCode;
+        if (list.statusCode !== 200) { try { res.listCode = list.json().error?.code ?? null; } catch { res.listCode = null; } }
         if (list.statusCode === 200) { res.titles = list.json().data.data.map((r) => r.title).sort(); res.total = list.json().data.meta.total; }
         res.ownerCanWrite = (await inject({ method: 'GET', url: '/api/v1/auth/me', headers: owner.h })).json().data?.permissions?.includes('documents:write') ?? null;
       }
@@ -62,6 +69,8 @@ try {
     data = res;
   } else if (arg.op === 'export') data = await S.exportInstance({ file: arg.file, tools });
   else if (arg.op === 'restore') data = await S.restoreInstance({ file: arg.file, tools });
+  // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — negative case: take ONE table away from a role that keeps its other grants
+  else if (arg.op === 'revoke-one') { await q(`REVOKE SELECT ON ${arg.table} FROM ${arg.role}`); data = { revoked: arg.table }; }
   else if (arg.op === 'migrate') data = { applied: await S.migrate({ runtimeRole: arg.role }) };
   else throw new Error(`unknown op ${arg.op}`);
   out = { ok: true, data };

@@ -111,6 +111,8 @@ export const ERROR_REASONS = {
   DB_UNIQUE_VIOLATION: 'Trùng mã / khoá duy nhất',
   DB_IN_USE: 'Xoá một mã còn dữ liệu khác trỏ tới',
   DB_REFERENCE_MISSING: 'Tham chiếu tới mã chưa khai báo',
+  // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — vai chạy không có quyền trên bảng nào (sau khôi phục, chưa migrate apply với APP_RUNTIME_ROLE)
+  RUNTIME_ROLE_NO_GRANTS: 'Vai chạy của app chưa có quyền trên bảng nào (sau khôi phục): chạy bizcity migrate apply với APP_RUNTIME_ROLE',
   // [2026-11-09 10:44 PM Johnny Chu - Chu Hoàng Anh] PHASE-022 — S022-21 (BIZCITY-ERRORS 1.6.0 §4c, chủ dự án duyệt): mã chi tiết theo vùng; nối chỗ ném ở PR của chủ tệp
   // Chứng từ, phiên bản
   VERSION_STALE: 'Đã có phiên bản mới hơn bản gửi lên',
