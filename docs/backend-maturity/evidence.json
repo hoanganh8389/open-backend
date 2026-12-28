@@ -2255,6 +2255,27 @@
       ],
       "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
       "at": "2026-12-28T21:28:48.783Z"
+    },
+    "packages/server/test/ob15-r2-slo.test.mjs": {
+      "sha": "1e0db7c0ffbcf35aebdf7aece7384acf6ee25a864928c6be2a4786fd370c00ee",
+      "exit": 0,
+      "ms": 37391,
+      "tests": [
+        {
+          "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, nothing approved without the owner",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 negative: the validator refuses fewer runs, edited stats, a missing profile, a self-approved target, another latency SLO",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate",
+          "status": "pass"
+        }
+      ],
+      "commit": "3cf19452b5be5673d9209b82a1e55a18fb0444a4",
+      "at": "2026-12-28T21:45:11.412Z"
     }
   }
 }
