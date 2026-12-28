@@ -1,7 +1,7 @@
 {
   "schema": "ob15-ops-slo@1",
-  "measuredAt": "2026-12-28T21:29:04.886Z",
-  "commit": "b9b098ff27d5cf69a16f7f375acf5b1639134b9f",
+  "measuredAt": "2026-12-28T21:37:35.916Z",
+  "commit": "ed35ff94ce2ea62f9c32859394fbe0da822abd4c",
   "dirty": false,
   "machine": {
     "profile": "windows-dev",
@@ -18,21 +18,21 @@
     "app": "console-fixture sample app (2 tenants, a few notes)",
     "dumpBytes": {
       "n": 3,
-      "median": 440856,
-      "max": 442190
+      "median": 440846,
+      "max": 442207
     },
     "latencyLoad": "PS-01 approved load: 1000 rounds × 4 workers, 10000 seed rows"
   },
   "runs": {
     "rto": [
       {
-        "backupMs": 6975,
-        "restoreMs": 9462,
-        "migrateMs": 1089,
-        "firstReadyMs": 1898,
-        "rtoMs": 12449,
+        "backupMs": 7696,
+        "restoreMs": 9060,
+        "migrateMs": 1383,
+        "firstReadyMs": 2126,
+        "rtoMs": 12569,
         "ready": true,
-        "dumpBytes": 439475,
+        "dumpBytes": 439494,
         "restoredRows": 56,
         "restorePoint": {
           "beforeKept": true,
@@ -40,13 +40,13 @@
         }
       },
       {
-        "backupMs": 7250,
-        "restoreMs": 9402,
-        "migrateMs": 1213,
-        "firstReadyMs": 2195,
-        "rtoMs": 12810,
+        "backupMs": 7194,
+        "restoreMs": 9494,
+        "migrateMs": 1065,
+        "firstReadyMs": 2233,
+        "rtoMs": 12792,
         "ready": true,
-        "dumpBytes": 440856,
+        "dumpBytes": 440846,
         "restoredRows": 74,
         "restorePoint": {
           "beforeKept": true,
@@ -55,12 +55,12 @@
       },
       {
         "backupMs": 7032,
-        "restoreMs": 9730,
-        "migrateMs": 1224,
-        "firstReadyMs": 2103,
-        "rtoMs": 13057,
+        "restoreMs": 10848,
+        "migrateMs": 1093,
+        "firstReadyMs": 2130,
+        "rtoMs": 14071,
         "ready": true,
-        "dumpBytes": 442190,
+        "dumpBytes": 442207,
         "restoredRows": 92,
         "restorePoint": {
           "beforeKept": true,
@@ -72,61 +72,61 @@
       {
         "n": 1000,
         "errors": 0,
-        "p50": 29,
-        "p95": 40.9,
-        "p99": 54.4
+        "p50": 28,
+        "p95": 36.3,
+        "p99": 82.7
       },
       {
         "n": 1000,
         "errors": 0,
-        "p50": 30.3,
-        "p95": 45.8,
-        "p99": 63.6
+        "p50": 30.1,
+        "p95": 52.1,
+        "p99": 73.8
       },
       {
         "n": 1000,
         "errors": 0,
-        "p50": 27.7,
-        "p95": 44.3,
-        "p99": 58
+        "p50": 26.2,
+        "p95": 32.9,
+        "p99": 40.5
       }
     ]
   },
   "stats": {
     "backupMs": {
       "n": 3,
-      "median": 7032,
-      "max": 7250
+      "median": 7194,
+      "max": 7696
     },
     "restoreMs": {
       "n": 3,
-      "median": 9462,
-      "max": 9730
+      "median": 9494,
+      "max": 10848
     },
     "migrateMs": {
       "n": 3,
-      "median": 1213,
-      "max": 1224
+      "median": 1093,
+      "max": 1383
     },
     "firstReadyMs": {
       "n": 3,
-      "median": 2103,
-      "max": 2195
+      "median": 2130,
+      "max": 2233
     },
     "rtoMs": {
       "n": 3,
-      "median": 12810,
-      "max": 13057
+      "median": 12792,
+      "max": 14071
     },
     "p95": {
       "n": 3,
-      "median": 44.3,
-      "max": 45.8
+      "median": 36.3,
+      "max": 52.1
     },
     "p99": {
       "n": 3,
-      "median": 58,
-      "max": 63.6
+      "median": 73.8,
+      "max": 82.7
     },
     "errors": {
       "n": 3,
@@ -146,7 +146,7 @@
       "approved": true,
       "source": "docs/trust/stability-properties.json PS-01 approved_budget",
       "counts": false,
-      "metOnThisMachine": true
+      "metOnThisMachine": false
     },
     "rto": {
       "approved": false,
