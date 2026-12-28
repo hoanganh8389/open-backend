@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 04:35 AM Johnny Chu - Chu Hoàng Anh] L-268 -->
+- **`bizcity migrate draft` no longer risks a process crash when Postgres drops its owner connection (L-268).** The owner-connection pool added for L-265 had no `error` listener; it is now wrapped in `guardClient`, like the migration runner. Also on 0.9.18.
+
 <!-- [2026-12-29 04:12 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW -->
 - **Collection lists respect the view window (OB03-R2, view_window_days).** A collection may now declare `access.docDate`, a declared `date` field holding the row's document date. `get` reads it from the stored row. The list, export and search keep only rows within the caller's `view_window_days`. `listLimits` in `core/authz` finds the window, separately for the caller's own rows and for others', by asking `explain`; it copies no rules. A test checks that list == get for every person and row. Without `docDate`, a rule with a view window refuses every row, in `get` and in the list alike.
 
