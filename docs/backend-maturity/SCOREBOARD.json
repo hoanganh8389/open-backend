@@ -1,14 +1,14 @@
 {
   "rubric": "lean-0.2-draft",
   "profile": "LEAN_SELFHOSTED",
-  "commit": "be3e1fc0997041e5576f332a1ccc86a97cde5839",
-  "measuredAt": "2026-12-27T16:24:55.696Z",
-  "score": 25.4,
+  "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
+  "measuredAt": "2026-12-28T11:20:24.736Z",
+  "score": 28.6,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 44,
-  "checksTotal": 44,
+  "checksPass": 50,
+  "checksTotal": 50,
   "pillars": [
     {
       "id": "OB01",
@@ -121,9 +121,9 @@
       "weight": 8,
       "lane": "OB-L1",
       "owner": "OB-L1",
-      "level": 1,
-      "points": 1.6,
-      "why": "Lean requirement missing: OB04-R2",
+      "level": 2,
+      "points": 3.2,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 45,
       "checks": [
         {
@@ -143,6 +143,12 @@
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
+        },
+        {
+          "file": "packages/platform/test/lf03-lean-collection-journey.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
         }
       ]
     },
@@ -189,9 +195,9 @@
       "weight": 8,
       "lane": "OB-L2",
       "owner": "OB-L2",
-      "level": 1,
-      "points": 1.6,
-      "why": "Lean requirement missing: OB06-R2",
+      "level": 2,
+      "points": 3.2,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 60,
       "checks": [
         {
@@ -211,6 +217,18 @@
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
+        },
+        {
+          "file": "packages/platform/test/ob06-openapi.test.mjs",
+          "status": "PASS",
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
+        },
+        {
+          "file": "packages/platform/test/ob06-openapi-module-off.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -230,6 +248,12 @@
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
+        },
+        {
+          "file": "packages/platform/test/ob07-client-sdk.test.mjs",
+          "status": "PASS",
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
         }
       ]
     },
@@ -329,6 +353,12 @@
           "status": "PASS",
           "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
           "tests": 5
+        },
+        {
+          "file": "packages/platform/test/ob10-sse.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
         }
       ]
     },
@@ -398,6 +428,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/platform/test/ob13-notify-outside-tx.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
         }
       ]
     },
@@ -538,18 +574,18 @@
     },
     {
       "id": "LF-01",
-      "status": "planned",
-      "ref": null
+      "status": "merged",
+      "ref": "#1057, #1058"
     },
     {
       "id": "LF-02",
-      "status": "planned",
-      "ref": null
+      "status": "merged",
+      "ref": "#1061"
     },
     {
       "id": "LF-03",
-      "status": "planned",
-      "ref": null
+      "status": "merged",
+      "ref": "#1053"
     },
     {
       "id": "LF-04",

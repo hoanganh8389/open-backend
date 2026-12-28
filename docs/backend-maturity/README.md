@@ -13,6 +13,7 @@ How far the core is from a lean, self-hosted backend that a developer can use di
 TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node tools/backend-maturity.mjs --run   # run the checks, write evidence + board
 node tools/backend-maturity.mjs --write                                        # regenerate the board from stored evidence
 node tools/backend-maturity.mjs --check                                        # rubric valid, board up to date
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node tools/backend-maturity.mjs --rerun-stale   # rerun only check files changed since their evidence
 ```
 
 ## Rules

@@ -176,16 +176,25 @@ if (isMain) {
   if (bad.length) { for (const x of bad) console.log(`✗ ${x}`); console.log('RESULT: FAIL (rubric invalid)'); process.exit(1); }
   const current = (f) => (existsSync(path.join(ROOT, f)) ? sha256(readFileSync(path.join(ROOT, f))) : null);
   let evidence = existsSync(path.join(ROOT, FILES.evidence)) ? read(FILES.evidence) : null;
-  if (process.argv.includes('--run')) {
+  // [2026-12-28 06:46 PM Johnny Chu - Chu Hoàng Anh] OB-L0-03 — --rerun-stale reruns only check files that are new or changed since their evidence (R-TEST-RERUN); each rerun entry records its own commit and time
+  const stale = process.argv.includes('--rerun-stale');
+  if (process.argv.includes('--run') || stale) {
     const lack = rubric.runEnv.filter((v) => !process.env[v]);
     if (lack.length) { console.log(`✗ missing ${lack.join(', ')} — nothing measured. RESULT: FAIL (environment)`); process.exit(2); }
     const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
-    evidence = { rubric: rubric.version, commit: git('rev-parse', 'HEAD'), node: process.version, db: true, at: new Date().toISOString(), files: {} };
-    for (const f of [...new Set(rubric.pillars.flatMap((p) => p.checks))]) {
+    const all = [...new Set(rubric.pillars.flatMap((p) => p.checks))];
+    if (stale && !evidence) { console.log('✗ no evidence to refresh — use --run. RESULT: FAIL'); process.exit(2); }
+    if (!stale) evidence = { rubric: rubric.version, commit: git('rev-parse', 'HEAD'), node: process.version, db: true, at: new Date().toISOString(), files: {} };
+    const todo = stale ? all.filter((f) => evidence.files[f]?.sha !== current(f)) : all;
+    if (stale) {
+      for (const f of Object.keys(evidence.files)) if (!all.includes(f)) delete evidence.files[f];
+      console.log(`rerun ${todo.length} of ${all.length} check files`);
+    }
+    for (const f of todo) {
       const t0 = Date.now();
       const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-reporter=tap', f], { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
       const tests = parseTap(r.stdout);
-      evidence.files[f] = { sha: current(f), exit: r.status ?? -1, ms: Date.now() - t0, tests };
+      evidence.files[f] = { sha: current(f), exit: r.status ?? -1, ms: Date.now() - t0, tests, ...(stale ? { commit: git('rev-parse', 'HEAD'), at: new Date().toISOString() } : {}) };
       console.log(`  ${r.status === 0 ? '✓' : '✗'} ${f} — ${tests.length} tests, ${tests.filter((x) => x.status === 'pass').length} pass`);
     }
     writeFileSync(path.join(ROOT, FILES.evidence), JSON.stringify(evidence, null, 2) + '\n');
@@ -199,7 +208,7 @@ if (isMain) {
     const same = (f, s) => existsSync(path.join(ROOT, f)) && readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n') === s;
     if (!same(FILES.md, md) || !same(FILES.json, json)) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
     console.log(`✓ board up to date: ${b.score} / 100, stage ${b.stage}. RESULT: PASS`);
-  } else if (process.argv.includes('--write') || process.argv.includes('--run')) {
+  } else if (process.argv.includes('--write') || process.argv.includes('--run') || stale) {
     writeFileSync(path.join(ROOT, FILES.md), md);
     writeFileSync(path.join(ROOT, FILES.json), json);
     console.log(`wrote ${FILES.md}: ${b.score} / 100, stage ${b.stage}, checks ${b.checksPass}/${b.checksTotal}`);
