@@ -313,7 +313,8 @@ function legacyPath(entry: SettingEntry): string[] | null {
  * Khuôn: boolean · integer[min..max] · integer · string · string[] · enum(a|b) · enum[](a|b).
  */
 // [2026-12-02 10:52 PM Johnny Chu - Chu Hoàng Anh] KHUNG-VIEWS-1 — kiểm khuôn giá trị kiểu saved-views (chặt: không phải json tự do)
-const rolesOk = (r: unknown): boolean => r === undefined || (Array.isArray(r) && r.length <= 20 && r.every((x) => typeof x === 'string' && /^[a-z][a-z0-9_]{1,39}$/.test(x)));
+// [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI — mã vai gồm cả vai trò của đơn vị (tenant_roles.code, có gạch ngang): cùng khuôn với khoá vai của core.roles.assign
+const rolesOk = (r: unknown): boolean => r === undefined || (Array.isArray(r) && r.length <= 20 && r.every((x) => typeof x === 'string' && /^[a-z][a-z0-9_-]{1,59}$/.test(x)));
 function savedViewsProblem(v: unknown): string | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'phải là đối tượng { "<màn>": { views: [...] } }';
   const screens = Object.entries(v as Record<string, unknown>);
