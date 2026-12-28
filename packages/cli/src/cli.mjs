@@ -38,6 +38,8 @@ import { applyReceipt, applyReceipts, ledgerRegression, planReceipts, toolReceip
 // [2026-12-17 09:22 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-07b — `migrate meta`: since / reversible / sha256 theo tệp, đọc tĩnh
 // [2026-12-28 07:50 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — migrate draft (bản nháp migration từ khai báo thực thể)
 import { migrateDraft, renderMigrateDraft } from './migrate-draft.mjs';
+// [2026-12-28 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 — init <dir>: app mới từ mẫu tarball-app đi kèm gói, không cần checkout lõi
+import { INIT_USAGE, initApp, renderInit } from './init.mjs';
 import { checkMigrationMeta, CORE_MIGRATION_DIRS, latestRelease, migrationRange, renderMigrationMeta, stableTags, writeMigrationMeta } from './migration-meta.mjs';
 
 export const EXIT = Object.freeze({ OK: 0, FAILED: 1, USAGE: 2 });
@@ -57,8 +59,8 @@ export const REPAIR_ACTIONS = Object.freeze({
   'repair apply': { action: 'core.repair.apply', method: 'POST', path: '/api/v1/system/repair/apply' },
 });
 const READY_PATH = '/api/v1/system/health/ready';
-const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'migrate draft', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
-const VALUE_FLAGS = new Set(['--dir', '--keep', '--prefix', '--admin-url', '--app', '--url', '--key', '--token', '--reason', '--by', '--policy', '--core', '--limit', '--label', '--id', '--owner', '--into', '--template', '--to', '--param', '--recipe', '--out', '--platform', '--release', '--plan', '--level', '--budget', '--ref', '--base', '--head', '--changed', '--kind', '--apps', '--cohort', '--evidence', '--release-report', '--receipt', '--tool-receipt', '--app-ledger', '--apply-receipt', '--from', '--since',
+const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'migrate draft', 'init', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
+const VALUE_FLAGS = new Set(['--dir', '--keep', '--prefix', '--admin-url', '--app', '--url', '--key', '--token', '--reason', '--by', '--policy', '--core', '--limit', '--label', '--id', '--owner', '--into', '--template', '--to', '--param', '--recipe', '--out', '--platform', '--release', '--plan', '--level', '--budget', '--ref', '--base', '--head', '--changed', '--kind', '--apps', '--cohort', '--evidence', '--release-report', '--receipt', '--tool-receipt', '--app-ledger', '--apply-receipt', '--from', '--since', '--core-from', '--runtime-role', '--port',
   // [2026-12-16 01:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b — cờ có giá trị của tool run intake.start / intake.report
   // [2026-12-16 02:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-AT-20 — cờ của tool run silk.new (--rule lặp được)
   // [2026-12-20 09:14 AM Johnny Chu - Chu Hoàng Anh] PHASE-SCOREBOARD — phase scoreboard --report <vitest json>
@@ -96,6 +98,10 @@ Against a running app (HTTP — no SSH, no database access):
                                            dry run: run the check, return a signed plan; changes nothing         (action core.repair.plan)
   repair apply <plan.json | ->             apply a signed plan (F1 only), then re-run the check                  (action core.repair.apply)
                                            exit 1 unless the fix is VERIFIED; F2 / F3 are refused (plan only)
+
+New app (no core checkout needed):
+  init <dir> [--core-from <folder|url>] [--runtime-role <name>] [--port <n>]
+                                           copy the app template, write .env with fresh secrets (mode 600), print the next commands
 
 Deploy time, in the app folder, with the migration role (DATABASE_URL):
   migrate plan                             migrations not applied yet (core + app)
@@ -694,6 +700,7 @@ const RENDER = {
   'release check': (data) => renderRelease(data),
   'migrate meta': (data) => renderMigrationMeta(data),
   'migrate draft': (data) => renderMigrateDraft(data),
+  'init': (data) => renderInit(data),
   'phase close-check': (data) => renderClosure(data),
   'phase scoreboard': (data) => (data.schema ? renderScoreboard(data) : renderBoard(data)),
   'tool run': (data) => renderTool(data),
@@ -779,6 +786,11 @@ const LOCAL_HANDLERS = {
     if (!env.DATABASE_URL?.trim()) throw new CliError('UAR_CONFIG_MISSING', 'required environment variables are not set', { details: ['DATABASE_URL'], remedy: 'Set DATABASE_URL to the database of this app (migration role). The runner never falls back to a default database.' });
     const [S, app] = await Promise.all([serverOf(dir), appModules(dir)]);
     return migrateDraft({ S, app, pos: rest, flags, err: (code, message, o) => new CliError(code, message, o) });
+  },
+  // [2026-12-28 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 — không đọc CSDL, không mạng; .env mang khoá sinh mới
+  'init': (rest, flags, env, cwd) => {
+    if (rest.length !== 1) throw usage('init needs exactly one folder', INIT_USAGE);
+    return initApp({ dir: rest[0], flags, env, cwd, version: CLI_VERSION, err: (code, message, o) => new CliError(code, message, o) });
   },
   'phase close-check': (rest, flags, env, cwd) => phaseCloseCmd(rest, flags, env, cwd),
   'phase scoreboard': (rest, flags, env, cwd) => phaseScoreboardCmd(rest, flags, env, cwd),

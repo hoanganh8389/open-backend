@@ -12,6 +12,10 @@
     ".": "./src/cli.mjs",
     "./package.json": "./package.json"
   },
+  "scripts": {
+    "prepack": "node scripts/bundle-template.mjs copy",
+    "postpack": "node scripts/bundle-template.mjs clean"
+  },
   "dependencies": {
     "@bizcity/server": "workspace:*",
     "pg": "8.13.1"

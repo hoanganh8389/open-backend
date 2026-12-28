@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 -->
+- **New app in one command, no core checkout (OB01-R2).** `bizcity init <dir> [--core-from <folder|url>] [--runtime-role <name>] [--port <n>]` copies the app template (`templates/tarball-app`, now bundled in the CLI package at pack time, copied as is), pins the core packages to the CLI's own version (GitHub Release by default), writes `.env` with freshly generated `JWT_SECRET` and `BIZCITY_SECRETS_KEY` (mode 600; `DATABASE_URL` only if set in your environment) and `.env.run` (`DB_SET_ROLE`), refuses a folder that is not empty, and prints the next commands (npm install · migrate · install · bootstrap · start). No network and no telemetry at init; secrets are never printed. Tested from the packed CLI in a temporary folder outside the repository: init → printed commands → owner sign-in → create and read a record on real Postgres.
+
 <!-- [2026-12-28 06:54 PM Johnny Chu - Chu Hoàng Anh] OB-B1 -->
 - **Explicit system scope for row-level security (OB-B1 step 1 of 2, no behaviour change).** Migration `0038_platform_pham_vi_he_thong.sql`: `bizcity_tenant_visible()` also returns true when `bizcity.tenant_scope = 'all'`. New `withSystemScope(conn, reason, fn)` (`core/security/system-scope.ts`) sets it locally inside a transaction, resets it right after `fn` (also when `fn` throws), counts each use by a closed reason list and adds a `bizcity.system_scope` span event (reason only). The lookups that run before the tenant is known now use it: event dispatcher pick-up, clock, outbox metrics, peer delivery claim / settle, sync inbox pick-up, API-key lookup and last-used touch, refresh-token lookup, one-time-token lookup. Bearer session and extra-role checks now run in the tenant of the signed token. Empty `bizcity.tenant_id` still sees every tenant; step 2 turns that into fail-closed.
 
