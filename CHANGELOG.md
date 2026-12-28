@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
+- **Job / subscriber timeout (OB12-R2).** `defineSubscriber`, `defineJob` and `defineSchedule` accept `timeoutMs` (integer, 1 ms – `MAX_HANDLER_TIMEOUT_MS` = 15 min). A run that exceeds it fails like a thrown error: the delivery transaction rolls back (no partial effect), one attempt is counted, then retry or `dead` per `retry`. A hanging SQL statement is cancelled by PostgreSQL (`statement_timeout` local to the delivery transaction); a handler stuck outside SQL is cut by a timer, and its late errors are swallowed so they cannot crash the process. Without `timeoutMs` nothing changes. Cron expressions are not added: schedules keep the declared `every` cadences.
+
 <!-- [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a -->
 - **Sign-in in a Lean install (LF-04a).** `createServer({ auth: true })` mounts the core's existing `AUTH_ACTIONS` (`/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites; self-signup off unless the tenant setting allows it). Off by default like `openapi` / `workspace`; an app action with the same id wins. `templates/tarball-app` turns it on and its README adds step 7 (sign in with `.owner-signin.txt`, change the temporary password, call `/api/v1/modules`). No auth code changed.
 

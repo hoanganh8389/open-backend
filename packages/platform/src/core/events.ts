@@ -121,6 +121,12 @@ export interface SubscriberDef {
   module: string;
   on: string[];
   retry?: { maxAttempts?: number; baseDelayMs?: number; maxDelayMs?: number };
+  // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: trần thời gian một lượt
+  /**
+   * Trần thời gian một lượt giao (ms, 1 – MAX_HANDLER_TIMEOUT_MS). Quá giờ ⇒ lượt hỏng (huỷ giao dịch giao việc, tính một lần thử, hẹn lại / dead);
+   * câu SQL đang chạy bị PostgreSQL huỷ (statement_timeout cục bộ của giao dịch). Bỏ trống = không trần (như trước).
+   */
+  timeoutMs?: number;
   /**
    * Lọc theo đơn vị lúc phát (cùng giao dịch phát): false → không tạo việc giao cho đơn vị này. Bỏ trống = nhận mọi đơn vị.
    * Dùng cho subscriber chỉ có nghĩa ở một số đơn vị (webhook app ngoài tiến trình: đơn vị đã kết nối app). Handler vẫn
@@ -143,6 +149,12 @@ const DEFAULT_RETRY = { maxAttempts: 8, baseDelayMs: 5_000, maxDelayMs: 3_600_00
  * @bizcity-role EVT RNT
  */
 export const CLAIM_LEASE_MS = 1_000;
+// [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
+/**
+ * Largest allowed `timeoutMs` of a subscriber / job / schedule (15 minutes).
+ * @bizcity-role GRD RNT
+ */
+export const MAX_HANDLER_TIMEOUT_MS = 15 * 60_000;
 /**
  * Giữ outbox 90 ngày sau khi mọi việc giao xong (bizcity_event@1 §5).
  * @bizcity-role EVT DAT
@@ -163,6 +175,10 @@ const registry = new Map<string, SubscriberDef>();
 export function defineSubscriber(def: SubscriberDef): SubscriberDef {
   if (!ID_RE.test(def.id)) throw new Error(`Subscriber id "${def.id}" phải dạng <module>.<việc>`);
   for (const t of def.on) if (!TYPE_RE.test(t)) throw new Error(`Subscriber ${def.id}: loại sự kiện "${t}" sai khuôn`);
+  // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
+  if (def.timeoutMs !== undefined && (!Number.isInteger(def.timeoutMs) || def.timeoutMs < 1 || def.timeoutMs > MAX_HANDLER_TIMEOUT_MS)) {
+    throw new Error(`Subscriber ${def.id}: timeoutMs phải là số nguyên 1 – ${MAX_HANDLER_TIMEOUT_MS}`);
+  }
   return def;
 }
 
@@ -311,6 +327,19 @@ type DueDelivery = { consumer: string; event_id: string; tenant_id: string; type
 /** `evt` của dòng log lỗi giao sự kiện (R-LOG-11) — tên sự kiện log, không phải thuộc tính span. */
 const DELIVERY_EVT = { retry: 'bizcity.event.delivery_retry', dead: 'bizcity.event.delivery_dead' } as const;
 
+// [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
+/** Chạy handler với trần thời gian: statement_timeout cục bộ của giao dịch giao việc (huỷ câu SQL đang treo) + đồng hồ JS (handler treo ngoài SQL). */
+async function withHandlerTimeout(trx: Db, id: string, ms: number, run: () => Promise<void>): Promise<void> {
+  await sql`SELECT set_config('statement_timeout', ${String(ms)}, true)`.execute(trx);
+  let timer: NodeJS.Timeout | undefined;
+  const work = run();
+  // Handler còn chạy sau khi quá giờ (giao dịch đã huỷ) có thể ném muộn: nuốt để không thành unhandledRejection làm sập tiến trình.
+  work.catch(() => {});
+  try {
+    await Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`Hết giờ: ${id} chạy quá ${ms} ms (timeoutMs)`)), ms); })]);
+  } finally { clearTimeout(timer); }
+}
+
 function deliverOne(d: DueDelivery, def: SubscriberDef, out: DispatchResult, span: Span): Promise<void> {
   return withRequestContext({ requestId: `evt-${d.event_id}`, correlationId: d.event_id, tenantId: d.tenant_id, ...siteOfContext() }, () => deliverInTenant(d, def, out, span));
 }
@@ -376,7 +405,9 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
             settings: { get: (key) => readSetting(trx, evt.tenantId, def.module, key) },
             notify: { send: (n) => sendNotification(trx, evt.tenantId, def.module, n) },
           };
-          await withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
+          const run = () => withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
+          // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: có timeoutMs ⇒ statement_timeout cục bộ + đua với đồng hồ; quá giờ ⇒ ném lỗi ⇒ giao dịch huỷ, tính một lần thử.
+          if (def.timeoutMs) await withHandlerTimeout(trx, def.id, def.timeoutMs, run); else await run();
         }
         await trx.updateTable('event_deliveries').set({ status: 'done', attempts: started, done_at: new Date(), last_error: null, ...release, ...(fresh ? { consumed_at: new Date() } : {}) })
           .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
