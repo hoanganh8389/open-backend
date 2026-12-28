@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 10:15 PM Johnny Chu - Chu Hoàng Anh] BL-28-VITRI -->
+- **Shared filters for tenant roles (BL-28, open-ketoan UAT80).** `core.views.shared.save` now accepts the code of an active tenant role (job position such as `vitri_ke_toan_tong_hop`, or a variant like `cua-hang-truong`; restriction roles are refused) besides system roles, and `core.views.shared.list` counts the tenant roles the caller holds anywhere (tenant, branch, warehouse or org-unit scope; operate purpose, inside the validity window, role active). The saved-views value check accepts role codes with `-` up to 60 characters, the same shape as the role key of `core.roles.assign`. No migration, no API surface change.
+
 <!-- [2026-12-28 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 -->
 - **New app in one command, no core checkout (OB01-R2).** `bizcity init <dir> [--core-from <folder|url>] [--runtime-role <name>] [--port <n>]` copies the app template (`templates/tarball-app`, now bundled in the CLI package at pack time, copied as is), pins the core packages to the CLI's own version (GitHub Release by default), writes `.env` with freshly generated `JWT_SECRET` and `BIZCITY_SECRETS_KEY` (mode 600; `DATABASE_URL` only if set in your environment) and `.env.run` (`DB_SET_ROLE`), refuses a folder that is not empty, and prints the next commands (npm install · migrate · install · bootstrap · start). No network and no telemetry at init; secrets are never printed. Tested from the packed CLI in a temporary folder outside the repository: init → printed commands → owner sign-in → create and read a record on real Postgres.
 
