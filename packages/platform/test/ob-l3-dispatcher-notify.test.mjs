@@ -1,6 +1,6 @@
 // [2026-12-28 04:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiểm hai phát hiện audit trên Postgres thật:
 //   (a) "dispatcher không đếm lỗi ⇒ handler luôn ném bị thử lại mãi": ca 1 khoá hành vi đúng (đếm lần thử, dead, ngừng gọi, thấy qua core.events.status);
-//       ca 2 là phần CÒN MỞ — handler làm SẬP tiến trình thì lần thử không được đếm (todo, L-259, chờ quyết định thiết kế).
+//       ca 2: handler làm SẬP tiến trình — từ L-259 mỗi lần sập vẫn mất một lượt (nhận + giữ chỗ trước handler) ⇒ dead sau maxAttempts.
 //   (b) "notify-rules gửi trong giao dịch": giao dịch nghiệp vụ huỷ ⇒ không có sự kiện nên không gửi (ca 3, khoá hành vi đúng); nhưng trong giao dịch GIAO VIỆC
 //       một người nhận sau lỗi làm mất dấu "đã gửi" của người trước ⇒ thử lại gửi lần hai (ca 4, L-258, đỏ trước khi sửa).
 import { test, before, after } from 'node:test';
@@ -21,7 +21,7 @@ const ngoai = () => dispatchPeersOnce({ channels: ['obl3.bao.webhook'] });
 let goiNem = 0;
 const nem = defineSubscriber({ id: 'obl3.nem', module: 'obl3', on: ['obl3.nem.da-tao'], async handle() { goiNem += 1; throw new Error('obl3 luôn hỏng'); } });
 // Bên phát phải biết subscriber để emitEvent tạo việc giao; handler thật (làm sập) chạy ở tiến trình con.
-const sap = defineSubscriber({ id: 'obl3.sap', module: 'obl3', on: ['obl3.sap.da-tao'], retry: { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0 }, async handle() { throw new Error('chỉ chạy ở tiến trình con'); } });
+const sap = defineSubscriber({ id: 'obl3.sap', module: 'obl3', on: ['obl3.sap.da-tao'], retry: { maxAttempts: 5, baseDelayMs: 0, maxDelayMs: 0 }, async handle() { throw new Error('chỉ chạy ở tiến trình con'); } });
 
 const gui = [];
 let hongLanDau = true;
@@ -65,14 +65,27 @@ const chayCon = () => new Promise((ok, no) => {
   ch.on('error', no); ch.on('exit', (code) => ok({ code, out }));
 });
 
-test('(a′) handler làm SẬP tiến trình: lượt sập phải được đếm ⇒ dead sau maxAttempts (CÒN MỞ — L-259, chờ chủ chọn thiết kế)', { skip, todo: 'L-259: lần sập không được đếm; cần quyết định (claim + lease / đếm trước handler) vì đụng thuộc tính RS-03 / RC-02' }, async () => {
+// [2026-12-28 05:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259 đã sửa (nhận + giữ chỗ trước handler): ca todo thành ca thật
+test('(a′) handler làm SẬP tiến trình: mỗi lần sập mất một lượt ⇒ sau maxAttempts (5) lần sập thì dead, không chạy handler lần thứ 6 — L-259', { skip, timeout: 90_000 }, async () => {
   await phat('obl3.sap.da-tao', 'obl3:sap', {});
-  let sapLan = 0;
-  for (let i = 0; i < 5; i++) { const r = await chayCon(); if (r.code === 7) sapLan += 1; }
+  let sapLan = 0; let handled = 0;
+  const t0 = Date.now();
+  // Mỗi lần sập để lại giữ chỗ CLAIM_LEASE_MS (1 s) ⇒ lần chạy sau đợi hết giữ chỗ mới nhận lại được (thời gian thật, không sửa tay CSDL).
+  while (Date.now() - t0 < 80_000) {
+    const r = await chayCon();
+    if (r.out.includes('HANDLE')) handled += 1;
+    if (r.code === 7) sapLan += 1;
+    if ((await viec('obl3.sap'))[0].status === 'dead') break;
+    if (r.code !== 7) await new Promise((ok) => setTimeout(ok, 500));
+  }
   const [v] = await viec('obl3.sap');
-  // Hiện trạng đo được: 5/5 tiến trình sập (mã 7), attempts vẫn 0, status vẫn pending ⇒ lần khởi động sau lại sập — vòng lặp sập vô hạn.
-  assert.equal(sapLan, 5, 'mỗi lần chạy con đều gặp việc độc và sập');
-  assert.equal(v.status, 'dead', `sau ${sapLan} lần sập (maxAttempts 3) việc phải dead; đo được status=${v.status} attempts=${v.attempts}`);
+  assert.equal(sapLan, 5, 'sập đúng maxAttempts = 5 lần rồi dừng');
+  assert.equal(handled, 5, 'handler chạy đúng 5 lần (lần nhận thứ 6 chuyển dead, không chạy)');
+  assert.equal(v.status, 'dead', `status=${v.status} attempts=${v.attempts}`);
+  assert.equal(v.attempts, 5);
+  assert.match(v.last_error, /crash/);
+  const r6 = await chayCon();
+  assert.equal(r6.code, 0, 'việc dead không còn làm sập tiến trình mới');
 });
 
 test('(b) giao dịch nghiệp vụ huỷ ⇒ không có sự kiện ⇒ không gửi gì', { skip }, async () => {

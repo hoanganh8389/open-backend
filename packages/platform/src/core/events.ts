@@ -14,6 +14,8 @@
  *                          dấu consumed_at trên dòng giao (0161, trước là event_consumptions) → handler (cùng giao dịch) → đánh dấu done. Lỗi: huỷ cả giao dịch, ghi lần thử
  *                          ở giao dịch riêng, hẹn lại giãn nhịp luỹ thừa; quá số lần → dead (R-OUTBOX-3).
  *                          Giao lại một sự kiện đã xử lý → consumed_at đã có → bỏ qua (R-OUTBOX-4, AP-6).
+ *                          Đếm lần thử TRƯỚC handler (L-259, cùng khuôn nhận của peer-delivery.ts): một câu tự commit tăng started_attempts + giữ chỗ
+ *                          ngắn (CLAIM_LEASE_MS); tiến trình chết giữa handler vẫn mất một lượt ⇒ việc làm sập tiến trình tới dead sau maxAttempts.
  *                          Thứ tự: trong cùng (đơn vị, subject), consumer nhận theo seq; khác subject có thể song song (R-OUTBOX-5).
  *   tickClock()           bizcity.clock.hourly / bizcity.clock.daily (01:00 giờ VN) cho từng đơn vị, chỉ khi có subscriber; khoá
  *                          chống trùng theo giờ / ngày nên nhiều tiến trình cùng chạy vẫn phát một lần (STD-EVT-6).
@@ -134,6 +136,13 @@ export interface SubscriberDef {
 const TYPE_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){2,}$/;
 const ID_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const DEFAULT_RETRY = { maxAttempts: 8, baseDelayMs: 5_000, maxDelayMs: 3_600_000 };
+// [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: giữ chỗ chỉ cần che khoảng giữa câu nhận (tự commit) và lúc giao dịch giao việc khoá dòng (vài ms); lúc handler chạy, dòng đã bị
+//   FOR UPDATE nên tiến trình khác bỏ qua (SKIP LOCKED) dù giữ chỗ đã hết. Tiến trình chết ⇒ việc được nhận lại sau tối đa chừng này.
+/**
+ * Lease (ms) taken by the internal dispatcher when it claims a delivery before running the handler (L-259).
+ * @bizcity-role EVT RNT
+ */
+export const CLAIM_LEASE_MS = 1_000;
 /**
  * Giữ outbox 90 ngày sau khi mọi việc giao xong (bizcity_event@1 §5).
  * @bizcity-role EVT DAT
@@ -271,6 +280,7 @@ export async function dispatchOnce(opts: { limit?: number; consumers?: string[];
     SELECT d.consumer, d.event_id::text, d.tenant_id::text, o.type, o.trace_parent
       FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id
      WHERE d.status = 'pending' AND d.next_at <= now() AND d.consumer = ANY(${consumers}::text[])
+       AND (d.locked_until IS NULL OR d.locked_until <= now()) -- [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: bỏ việc đang được nhận
        AND (${opts.tenantId ?? null}::bigint IS NULL OR d.tenant_id = ${opts.tenantId ?? null}::bigint)
        AND NOT EXISTS (SELECT 1 FROM event_deliveries d2 JOIN event_outbox o2 ON o2.id = d2.event_id
                         WHERE d2.consumer = d.consumer AND d2.status = 'pending' AND o2.tenant_id = o.tenant_id
@@ -308,17 +318,45 @@ function deliverOne(d: DueDelivery, def: SubscriberDef, out: DispatchResult, spa
 async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: DispatchResult, span: Span): Promise<void> {
   {
     let attempts = 0;
+    const max = def.retry?.maxAttempts ?? DEFAULT_RETRY.maxAttempts;
+    // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: ① NHẬN — câu tự commit: started_attempts + 1, giữ chỗ ngắn, mã giữ chỗ. Đếm TRƯỚC handler nên lần chạy làm sập tiến trình
+    //   vẫn được tính (trước đây attempts chỉ tăng trong catch ⇒ handler làm sập tiến trình bị chạy lại mãi, không bao giờ dead).
+    const claimed = await sql<{ started: number; token: string }>`
+      WITH c AS (SELECT consumer, event_id FROM event_deliveries
+                  WHERE consumer = ${d.consumer} AND event_id = ${d.event_id}::uuid AND status = 'pending'
+                    AND (locked_until IS NULL OR locked_until <= now())
+                  FOR UPDATE SKIP LOCKED)
+      UPDATE event_deliveries d
+         SET started_attempts = d.started_attempts + 1, locked_until = now() + make_interval(secs => ${CLAIM_LEASE_MS / 1000}), lease_token = gen_random_uuid()
+        FROM c WHERE d.consumer = c.consumer AND d.event_id = c.event_id
+      RETURNING d.started_attempts AS started, d.lease_token::text AS token`.execute(db);
+    if (!claimed.rows[0]) return; // tiến trình khác đang giao / đã giao
+    const { started, token } = claimed.rows[0];
+    attempts = started - 1;
+    const release = { locked_until: null, lease_token: null } as const;
+    // Các lần chạy trước đã hết lượt mà không chốt được (tiến trình chết giữa handler) ⇒ dead, không chạy handler nữa.
+    if (started > max) {
+      const msg = `Tiến trình dừng giữa chừng: đã nhận ${started - 1}/${max} lượt mà không chốt (crash)`;
+      span.setAttributes({ 'bizcity.delivery.result': 'dead', 'bizcity.delivery.attempt': started - 1 });
+      deliveryLog?.error({ evt: DELIVERY_EVT.dead, job: 'outbox', fn: d.consumer, module: def.module, attempt: started - 1, maxAttempts: max, eventId: d.event_id, eventType: d.type, tenant: d.tenant_id, traceId: traceIdOf(d.trace_parent), reason: 'crash' }, `Subscriber ${d.consumer}: ${msg} (dead): xem /api/v1/system/events`);
+      await db.updateTable('event_deliveries').set({ status: 'dead', attempts: started - 1, last_error: msg, ...release })
+        .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('lease_token', '=', token).where('status', '=', 'pending').execute();
+      out.dead += 1;
+      metrics.outboxAttempts.inc({ consumer: d.consumer, result: 'dead' });
+      return;
+    }
     try {
       const r = await db.transaction().execute(async (trx) => {
+        // ② LÀM — khoá dòng, chỉ khi mã giữ chỗ còn là của mình (giữ chỗ hết hạn và tiến trình khác đã nhận lại ⇒ để nó làm).
         const locked = await sql<{ attempts: number; consumed: boolean }>`
           SELECT attempts, consumed_at IS NOT NULL AS consumed FROM event_deliveries WHERE consumer = ${d.consumer} AND event_id = ${d.event_id}::uuid AND status = 'pending'
+             AND lease_token = ${token}::uuid
              FOR UPDATE SKIP LOCKED`.execute(trx);
         if (!locked.rows[0]) return 'skip' as const; // tiến trình khác đang giao / đã giao
-        attempts = locked.rows[0].attempts;
         // Module của subscriber đang tắt ở đơn vị (tenant_modules): không xử lý, ghi skipped. Không đặt consumed_at nên
         // bật lại rồi phát lại (core.events.replay) vẫn xử lý được.
         if ((await disabledModules(d.tenant_id, trx)).has(def.module)) {
-          await trx.updateTable('event_deliveries').set({ status: 'skipped', attempts: attempts + 1, done_at: new Date(), last_error: null })
+          await trx.updateTable('event_deliveries').set({ status: 'skipped', attempts: started, done_at: new Date(), last_error: null, ...release })
             .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
           return 'skipped' as const;
         }
@@ -340,7 +378,7 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
           };
           await withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
         }
-        await trx.updateTable('event_deliveries').set({ status: 'done', attempts: attempts + 1, done_at: new Date(), last_error: null, ...(fresh ? { consumed_at: new Date() } : {}) })
+        await trx.updateTable('event_deliveries').set({ status: 'done', attempts: started, done_at: new Date(), last_error: null, ...release, ...(fresh ? { consumed_at: new Date() } : {}) })
           .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
         return fresh ? 'done' as const : 'duplicate' as const;
       });
@@ -350,8 +388,8 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
       if (r !== 'skip') metrics.outboxAttempts.inc({ consumer: d.consumer, result: r });
       span.setAttributes({ 'bizcity.delivery.result': r, 'bizcity.delivery.attempt': attempts + 1 });
     } catch (err) {
-      const n = attempts + 1;
-      const max = def.retry?.maxAttempts ?? DEFAULT_RETRY.maxAttempts;
+      // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: lượt này = started (đã gồm các lần trước làm sập tiến trình).
+      const n = started;
       const dead = n >= max;
       // Lỗi của subscriber lên span TRƯỚC khi ghi lần thử: ghi lần thử có hỏng thì trace vẫn chỉ đúng module / mã lỗi.
       markError(span, err);
@@ -370,8 +408,8 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
         }, dead ? `Subscriber ${d.consumer} lỗi, hết ${n}/${max} lượt thử (dead): xem /api/v1/system/events` : `Subscriber ${d.consumer} lỗi, lần ${n}/${max} — sẽ thử lại`);
       }
       await db.updateTable('event_deliveries')
-        .set({ attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)) })
-        .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('status', '=', 'pending').execute();
+        .set({ attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)), ...release })
+        .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('status', '=', 'pending').where('lease_token', '=', token).execute();
       if (dead) out.dead += 1; else out.failed += 1;
       metrics.outboxAttempts.inc({ consumer: d.consumer, result: dead ? 'dead' : 'retry' });
     }
@@ -447,8 +485,9 @@ export async function replayEvents(trx: Db, a: { tenantId: string; consumer: str
   if (a.subject) q = q.where('subject', '=', a.subject);
   const ids = (await q.execute()).map((r) => r.id);
   if (!ids.length) return 0;
+  // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: phát lại cũng đặt lại bộ đếm nhận + giữ chỗ
   await trx.insertInto('event_deliveries').values(ids.map((id) => ({ tenant_id: a.tenantId, consumer: a.consumer, event_id: id })))
-    .onConflict((oc) => oc.columns(['consumer', 'event_id']).doUpdateSet({ status: 'pending', attempts: 0, next_at: dbAfterMs(0), last_error: null, done_at: null, consumed_at: null }))
+    .onConflict((oc) => oc.columns(['consumer', 'event_id']).doUpdateSet({ status: 'pending', attempts: 0, started_attempts: 0, locked_until: null, lease_token: null, next_at: dbAfterMs(0), last_error: null, done_at: null, consumed_at: null }))
     .execute();
   return ids.length;
 }

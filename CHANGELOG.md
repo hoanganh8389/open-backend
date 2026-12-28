@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
+- **Outbox dispatcher counts an attempt before the handler runs (OB-L3, L-259).** The internal dispatcher now claims a delivery like `peer-delivery` does: one auto-committed statement raises `started_attempts` and takes a short lease (`CLAIM_LEASE_MS` = 1 s), then the delivery transaction locks the row only while the lease token still matches. A handler that crashes the process (out of memory, native fault, `process.exit`) now uses up one attempt per crash and the delivery goes `dead` with reason `crash` after `maxAttempts`, instead of crashing every restart forever. Exactly-once effects inside the delivery transaction are unchanged; replay also resets the claim counter. No migration (columns from 0012). Subscribers whose processes are killed often while working may need a higher `maxAttempts` (the RS-03 stability test now uses 9).
+
 <!-- [2026-12-28 06:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 -->
 - **Lean preview bootstrap (LF-02).** `templates/tarball-app`: `node ops.mjs bootstrap` (`pnpm run bootstrap`) stops with `UAR_SCHEMA_PENDING` when a migration is not applied (it never migrates), then creates the first tenant and its owner once and writes the local sign-in to `.owner-signin.txt` (mode 600, in the new `.gitignore`); it runs as the login role even when `DB_SET_ROLE` is set. `pnpm run up` = bootstrap, `bizcity doctor`, start. Core: `createFirstOwner({ createTenant: true, tenantName? })` creates the first tenant in the same transaction only when the database has no tenant at all (pure rule `decideFirstTenant`); it never adds a second tenant. The minimal app does not mount the sign-in routes yet (`AUTH_ACTIONS`).
 
