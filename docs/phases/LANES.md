@@ -258,7 +258,7 @@ Trong cửa sổ đó, lane T **không merge** PR chạm tệp chung ở §4. La
   - `git merge origin/main` vào nhánh của mình;
   - chạy `pnpm test` có `TEST_DATABASE_URL`, 0 bỏ qua;
   - chạy `ma-tran` (T-1).
-  - <!-- [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — cổng trước merge chung --> **mọi lane, trước khi merge:** `pnpm run build && pnpm run kiem:truoc-merge` phải ra `— ĐẠT` (chạy mọi máy kiểm `kiem-*`, api-surface, be-mat, backend-maturity, scoreboard; hỏng khi thoát ≠ 0 hoặc in KHÔNG ĐẠT / BỊ CHẶN / FAIL; SKIP không phải đạt). `kiem-lean-code` cần bộ phân tích: cài một lần `(cd tools/lean-code && npm ci)` (eslint, jscpd, depcruise); chưa cài ⇒ SKIP.
+  - <!-- [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — cổng trước merge chung --> **mọi lane, trước khi merge:** `pnpm run build && pnpm run kiem:truoc-merge` phải ra `— ĐẠT` (chạy mọi máy kiểm `kiem-*`, api-surface, be-mat, backend-maturity, scoreboard; hỏng khi thoát ≠ 0 hoặc in KHÔNG ĐẠT / BỊ CHẶN / FAIL; SKIP không phải đạt). `kiem-lean-code` cần bộ phân tích: cài một lần `(cd tools/lean-code && npm ci)` (eslint, jscpd, depcruise); chưa cài ⇒ SKIP. <!-- [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n chặn --> `kiem-i18n` chặn merge và cần bộ kiểm của bizcity-platform: `BIZCITY_PLATFORM_DIR=<bản sao bizcity-platform ở main> pnpm run kiem:truoc-merge` (mặc định tìm `../bizcity-platform`); không thấy bộ kiểm ⇒ SKIP, không phải đạt (`--strict` ⇒ hỏng).
 - PR nhỏ, merge sớm; không để nhánh sống quá một ngày khi có chạm tệp chung.
 - Xung đột ở tệp chung ⇒ giữ cả hai phần (§4); chạy lại test sau khi gỡ.
 - **Mỗi lane chỉ làm trong thư mục làm việc của mình** (§1). Cần xem `main` thì dùng worktree riêng, không `checkout` trong thư mục của lane kia.

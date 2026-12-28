@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n chặn trong cổng -->
+- **`kiem-i18n` now blocks the pre-merge gate.** Main is clean after #1146, so `pnpm run kiem:truoc-merge` fails on a new i18n finding. The checker comes from bizcity-platform: set `BIZCITY_PLATFORM_DIR` to a checkout of its main (default `../bizcity-platform`). If the checker is missing the line is SKIP, never a pass; `--strict` turns it into a failure.
+
 <!-- [2026-12-29 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 -->
 - **Two new `kiem-i18n` findings on main paid off.** The console's row-count cell now writes its number through the shared web-shell formatter (`num` + `intlLocale`, passed in by the app) instead of `toLocaleString`. `calendar.ts` keeps its `Intl.DateTimeFormat`: it reads the wall-clock parts of an instant in a time zone for business-day arithmetic and shows nothing to a user, so the line now carries `// i18n: miễn` with that reason. `kiem-i18n --check`: new 0 (was 2).
 

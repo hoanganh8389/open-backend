@@ -48,7 +48,8 @@ export const DANH_SACH = [
   { ten: 'backend-maturity --check', tep: T('backend-maturity.mjs'), doi: ['--check'] },
   { ten: 'kiem-uif-ung-dung --self-test', tep: T('kiem-uif-ung-dung.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-chu-thanh-phan --strict', tep: T('kiem-chu-thanh-phan.mjs'), doi: ['--strict'], muc: 'bao', ghiChu: 'chủ chưa cho chặn (ADR-0025 Q-0025-2)' },
-  { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'mức báo (OB-L0 2026-12-29): main còn 2 phát hiện mới, chặn sau khi OB-L4 trả' },
+  // [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n CHẶN (OB-L0, sau #1146 trả 2 phát hiện); thiếu bộ kiểm ⇒ SKIP, không bao giờ ĐẠT
+  { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, ghiChu: 'cần bộ kiểm của bizcity-platform: BIZCITY_PLATFORM_DIR=<bản sao bizcity-platform main>' },
   { ten: 'kiem-lean-code --check', tep: T('kiem-lean-code.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'mức báo; cài bộ phân tích: (cd tools/lean-code && npm ci)' },
   // Cần dist (sau `pnpm run build`).
   { ten: 'kiem-css --check', tep: T('kiem-css.mjs'), doi: ['--check'], nhom: 'sau' },
