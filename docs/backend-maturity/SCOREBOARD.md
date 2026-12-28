@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 36 / 100 · stage M1 · checks 72/72 PASS**
+**Verified score 36 / 100 · stage M1 · checks 73/73 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -39,7 +39,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB08-R3 | M3 | files, jobs / events, logs, API playground screens | core/jobs-actions.ts has no screen |
 | OB12-R2 | M4 | job timeout, crash counter for poison events, cron expressions | job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision) |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); approved SLO / RPO / RTO and CI still missing (ADR-0016) |
-| OB16-R2 | M3 | independent agent reuses a canonical Silk with receipts | fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). Not yet: reuse by an agent independent of the core owner, and no check in this repo verifies the external receipt |
+| OB16-R2 | M3 | independent agent reuses a canonical Silk with receipts | fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner |
 
 ## Gates
 
@@ -180,6 +180,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB16 | `packages/cli/test/uiu10-silk-maturity.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/silk-intake.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB16 | `packages/platform/test/ob16-external-receipt.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 
 ## Deferred (outside the Lean roadmap, not counted as pass or N/A)
 

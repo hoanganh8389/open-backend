@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 72,
-  "checksTotal": 72,
+  "checksPass": 73,
+  "checksTotal": 73,
   "pillars": [
     {
       "id": "OB01",
@@ -647,6 +647,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/platform/test/ob16-external-receipt.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
         }
       ]
     }

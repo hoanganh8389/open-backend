@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB16-R2 biên nhận ngoài đã ghim -->
+- **External Silk-reuse receipts can be pinned and checked.** `node tools/silk-ref.mjs pinned <dir>` verifies a byte-exact copy of another repo's receipt: the file must hash to the sha256 in its `SOURCE.json` (repo, commit, file, coreRef), and its Silk references must pass at `coreRef`. A one-byte change fails with `PIN_HASH_MISMATCH`. The open-kiot receipt for `platform.i18n-locale-invariants` (open-kiot #303, 4960488c) is pinned at `docs/receipts/external/open-kiot@4960488c/` and checked on the maturity board (`ob16-external-receipt.test.mjs`). OB16-R2 stays partial: reuse by an agent independent of the core owner is not shown yet.
+
 <!-- [2026-12-29 03:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b -->
 - **Per-row access for collections (OB03-R2, slice b).** A collection declared with `defineCollection({ access })` now checks view, activities, note, update and archive against the stored row through the authorization engine (`ctx.authz.require`): creator = `created_by`, place = the fields named in the new optional `access.place: { branch?, warehouse? }`, creation time = the optional `access.createdAt` column. A row visible under RLS but refused by the rules gives `FORBIDDEN` with the `AUTHZ-*` reason; another tenant's row gives `NOT_FOUND`; tenant, creator and place never come from the request body, and moving a row to another place is checked at both places. Create checks the validated place; the immediate import checks every row; the background import is checked once at start and refused when `place` is declared. Entities declared with `permissions` are unchanged.
 
