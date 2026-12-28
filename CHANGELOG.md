@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2 -->
+- **Notification stream: scope re-checked on every delivery, no gaps, explicit reset (OB10-R2).** `GET /api/v1/notifications/stream` now requires a Bearer session and re-reads the caller's rights on every poll instead of using a snapshot from subscribe time: an expired token ends the stream with `end expired`, a revoked session (password / role change, sign-out everywhere, disabled user) with `end revoked`, and a revoked extra role stops delivery of notifications for that permission at the next poll (L-260). Notifications whose writing transaction commits after a later id are no longer skipped: the stream only delivers rows once no older transaction is still open in the database, and holds at most `settleMaxMs` (30 s) before delivering anyway (L-261). A `Last-Event-ID` that is not a notification of this tenant, or is older than `replayMs` (7 days), now produces `event: reset { reason, cursor }` before `ready` instead of silently skipping; the client reloads its list. Other-tenant notifications are never delivered.
+
 <!-- [2026-12-28 07:37 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB07R1 -->
 - **Client SDK proven outside the monorepo (OB07-R1).** A new test packs `@bizcity/web-shell` with `pnpm pack`, installs the tarball with plain `npm install` into a temp folder outside the repository, and from a Node process there (importing `@bizcity/web-shell/api-client` by package name) signs in, refreshes the session explicitly and automatically from an expired access token, and creates / reads / updates / archives a record against a real Fastify + PostgreSQL server. It fails if the packed package imports anything not declared in its `dependencies` / `peerDependencies` (statically and at run time), and checks that npm does not pull React. `packages/web-shell/README.md` gains a section on using the client outside the monorepo. No code change.
 

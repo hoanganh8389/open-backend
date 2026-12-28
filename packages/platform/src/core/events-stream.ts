@@ -17,11 +17,26 @@
  * Con trỏ: `id:` của mỗi tin = notifications.id (tăng dần). Nối lại bằng tiêu đề `Last-Event-ID` (EventSource tự gửi) hoặc `?after=`; không có ⇒ chỉ
  * tin mới từ lúc đăng ký. Tin đầu tiên luôn là `event: ready` (data.cursor).
  * Giao bằng thăm dò CSDL mỗi `pollMs` (một câu ngắn, không giữ kết nối CSDL giữa hai lần) ⇒ đúng với nhiều tiến trình API, không cần LISTEN / NOTIFY.
+ *
+ * [2026-12-28 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2 "có": ba bảo đảm, mỗi cái có test đỏ-trước.
+ *   1. QUYỀN TÍNH LẠI MỖI LẦN GIAO từ vé phiên (Bearer) — không dùng bản chụp lúc đăng ký: vé hết hạn ⇒ `end expired`; phiên bị thu hồi (đổi mật khẩu,
+ *      đổi vai, khoá, đăng xuất) ⇒ `end revoked`; vai bổ sung bị thu hồi giữa chừng ⇒ ngừng giao tin theo quyền đó ngay lần thăm dò sau (đọc
+ *      user_role_assignments không đệm). Luồng chỉ mở bằng phiên Bearer (khoá API / cách xác thực khác ⇒ 403).
+ *   2. KHÔNG HỔNG KHI GIAO DỊCH GHI XONG LỆCH THỨ TỰ: id cấp lúc chèn, giao dịch xong sau có thể mang id nhỏ hơn tin đã giao. Mỗi lần thăm dò chỉ giao
+ *      dãy tin mà không còn giao dịch nào đang mở trong CSDL này cũ hơn giao dịch đã ghi tin (pg_stat_activity.backend_xid); tin đầu tiên chưa "chắc" thì dừng, chờ lượt sau.
+ *      Giữ quá `settleMaxMs` (một giao dịch dài không liên quan giữ ảnh chụp) ⇒ giao luôn và ghi cảnh báo — đánh đổi có chủ ý, không treo luồng mãi.
+ *   3. CON TRỎ NỐI LẠI: `Last-Event-ID` = id tin cuối đã nhận ⇒ giao tiếp từ đó, không lặp, không sót. Con trỏ không thuộc đơn vị / không còn / cũ hơn
+ *      cửa sổ `replayMs` (mặc định 7 ngày) ⇒ `event: reset` { reason, cursor } rồi giao từ hiện tại — client phải tải lại danh sách (core.notify.mine),
+ *      không bao giờ mất tin trong im lặng.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sql } from 'kysely';
 import { db } from '../db/client.js';
-import { authOf, requireAuthenticated } from './auth.js';
+import { authOf, effectivePermissionsWithTenantRoles, isKnownPermission, requireAuthenticated, withImplied, type Permission } from './auth.js';
+import type { Role } from './roles.js';
+import { loadExtraAuthz } from './security/role-assignments.js';
+import { checkSession } from './security/session-state.js';
+import { verifySession } from './security/tokens.js';
 import { Errors } from './errors.js';
 import { audiencesOf } from './notify.js';
 import { currentRequest, withRequestContext } from './request-context.js';
@@ -30,13 +45,13 @@ import { currentRequest, withRequestContext } from './request-context.js';
  * Options of the notification SSE stream: poll interval, heartbeat interval and maximum stream lifetime (ms).
  * @bizcity-role CTR RNT
  */
-export interface NotificationStreamOptions { pollMs?: number; heartbeatMs?: number; maxMs?: number }
+export interface NotificationStreamOptions { pollMs?: number; heartbeatMs?: number; maxMs?: number; replayMs?: number; settleMaxMs?: number }
 /**
  * Concurrent notification streams allowed per user (per process).
  * @bizcity-role GRD RNT
  */
 export const STREAM_MAX_PER_USER = 5;
-const DEFAULTS = { pollMs: 2_000, heartbeatMs: 25_000, maxMs: 15 * 60_000 };
+const DEFAULTS = { pollMs: 2_000, heartbeatMs: 25_000, maxMs: 15 * 60_000, replayMs: 7 * 24 * 3600_000, settleMaxMs: 30_000 };
 const CURSOR_RE = /^\d{1,18}$/;
 const open = new Map<string, number>();
 
@@ -44,7 +59,7 @@ const open = new Map<string, number>();
  * Một thông báo trên luồng (khớp NotificationRow của core.notify.mine, không có cờ đã đọc).
  * @bizcity-role CTR UIX
  */
-export interface StreamNotification { id: string; source: string; title: string; body: string | null; link: string | null; createdAt: string }
+export interface StreamNotification { id: string; source: string; title: string; body: string | null; link: string | null; createdAt: string; settled?: boolean }
 
 /**
  * Thông báo người dùng thấy được có id > `after` (tăng dần, tối đa `limit`). Cùng điều kiện người nhận với myNotifications (notify.ts).
@@ -52,13 +67,31 @@ export interface StreamNotification { id: string; source: string; title: string;
  */
 export async function notificationsAfter(tenantId: string, userId: string, permissions: readonly string[], after: string, limit = 100): Promise<StreamNotification[]> {
   const perms = permissions.length ? [...permissions] : [''];
-  const r = await sql<{ id: string; source: string; title: string; body: string | null; link: string | null; created_at: Date }>`
-    SELECT n.id::text, n.source, n.title, n.body, n.link, n.created_at
+  // [2026-12-28 07:39 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2: settled = không còn giao dịch nào đang mở TRONG CSDL NÀY có xid cũ hơn (hoặc bằng) giao dịch đã ghi dòng ⇒ không còn id nhỏ hơn sắp xuất hiện.
+  //   Không dùng xmin của ảnh chụp: xid tính chung cả máy chủ Postgres, một giao dịch dài ở CSDL khác sẽ giữ mọi luồng (đo được ở máy thử dùng chung).
+  //   pg_stat_activity chỉ cho thấy backend_xid của phiên cùng vai CSDL (hoặc có pg_read_all_stats): bên ghi thông báo chạy vai khác thì không được bảo vệ.
+  const r = await sql<{ id: string; source: string; title: string; body: string | null; link: string | null; created_at: Date; settled: boolean }>`
+    SELECT n.id::text, n.source, n.title, n.body, n.link, n.created_at,
+           NOT EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = current_database() AND a.pid <> pg_backend_pid()
+                          AND a.backend_xid IS NOT NULL AND age(a.backend_xid) >= age(n.xmin)) AS settled
       FROM notifications n
      WHERE n.tenant_id = ${tenantId} AND n.id > ${after}::bigint
        AND (n.recipient_user_id = ${userId} OR n.audience_permission = ANY(${perms}::text[]))
      ORDER BY n.id LIMIT ${limit}`.execute(db);
-  return r.rows.map((x) => ({ id: x.id, source: x.source, title: x.title, body: x.body, link: x.link, createdAt: new Date(x.created_at).toISOString() }));
+  return r.rows.map((x) => ({ id: x.id, source: x.source, title: x.title, body: x.body, link: x.link, createdAt: new Date(x.created_at).toISOString(), settled: x.settled }));
+}
+
+// [2026-12-28 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2: quyền hiện tại từ vé phiên, mỗi lần giao (cùng đường Bearer của resolveAuth ở auth.ts, nhưng vai bổ sung đọc thẳng CSDL, không đệm)
+type Scope = { ok: true; permissions: ReadonlySet<Permission> } | { ok: false; reason: 'expired' | 'revoked' };
+async function currentScope(token: string, userId: string, tenantId: string): Promise<Scope> {
+  const claims = await verifySession(token);
+  if (!claims) return { ok: false, reason: 'expired' };
+  if (claims.sub !== userId || String(claims.tid) !== tenantId) return { ok: false, reason: 'revoked' };
+  const s = await checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn);
+  if (!s.valid) return { ok: false, reason: 'revoked' };
+  if (claims.perms) return { ok: true, permissions: withImplied(new Set(claims.perms.filter(isKnownPermission))) };
+  const extra = await loadExtraAuthz(claims.sub, db);
+  return { ok: true, permissions: effectivePermissionsWithTenantRoles([...new Set<Role>([claims.role as Role, ...extra.roles])], extra) };
 }
 
 const cursorOf = (req: FastifyRequest): string | null => {
@@ -85,6 +118,9 @@ export async function mountNotificationStreamRoutes(app: FastifyInstance, opts: 
     const a = authOf(req);
     const m = /^user:(\d{1,18})$/.exec(a.actor);
     if (a.kind !== 'user' || !m) throw Errors.forbidden('Chỉ người dùng mới có luồng thông báo');
+    // [2026-12-28 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2: quyền tính lại mỗi lần giao từ vé phiên ⇒ luồng cần phiên Bearer (xác thực khác không kiểm lại được ⇒ từ chối, không giao theo bản chụp)
+    const bearer = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))?.[1];
+    if (!bearer) throw Errors.forbidden('Luồng thông báo cần phiên đăng nhập (Authorization: Bearer)');
     const userId = m[1]!;
     const tenantId = a.tenantId;
     const given = cursorOf(req);
@@ -93,8 +129,15 @@ export async function mountNotificationStreamRoutes(app: FastifyInstance, opts: 
     const base = currentRequest();
     const inTenant = <T>(fn: () => Promise<T>): Promise<T> =>
       withRequestContext({ ...(base ?? { requestId: `sse-${userId}-${Date.now()}`, correlationId: `sse-${userId}` }), tenantId }, fn);
-    const can = (p: never) => a.permissions.has(p);
-    let cursor = given ?? await inTenant(async () => String((await sql<{ m: string }>`SELECT coalesce(max(id), 0)::text AS m FROM notifications WHERE tenant_id = ${tenantId}`.execute(db)).rows[0]?.m ?? '0'));
+    const head = () => inTenant(async () => String((await sql<{ m: string }>`SELECT coalesce(max(id), 0)::text AS m FROM notifications WHERE tenant_id = ${tenantId}`.execute(db)).rows[0]?.m ?? '0'));
+    // [2026-12-28 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2: con trỏ nối lại phải là tin của đơn vị này, còn trong cửa sổ replayMs; không thì reset tường minh
+    let reset: { reason: 'cursor_unknown' | 'cursor_too_old' } | null = null;
+    if (given) {
+      const row = await inTenant(async () => (await sql<{ old: boolean }>`SELECT created_at < now() - make_interval(secs => ${o.replayMs / 1000}) AS old
+        FROM notifications WHERE tenant_id = ${tenantId} AND id = ${given}::bigint`.execute(db)).rows[0]);
+      if (!row) reset = { reason: 'cursor_unknown' }; else if (row.old) reset = { reason: 'cursor_too_old' };
+    }
+    let cursor = given && !reset ? given : await head();
 
     open.set(key, (open.get(key) ?? 0) + 1);
     reply.hijack();
@@ -115,7 +158,9 @@ export async function mountNotificationStreamRoutes(app: FastifyInstance, opts: 
     const end = (reason: string) => { send('end', { reason }); close(); };
     req.raw.on('close', close);
     write(`retry: ${o.pollMs}\n\n`);
+    if (reset) send('reset', { ...reset, cursor });
     send('ready', { cursor });
+    let heldSince: { id: string; at: number } | null = null;
 
     // ── Kiểm mỗi lần giao ──
     const tick = async (): Promise<void> => {
@@ -124,8 +169,21 @@ export async function mountNotificationStreamRoutes(app: FastifyInstance, opts: 
         await inTenant(async () => {
           const u = await sql<{ active: boolean }>`SELECT is_active AS active FROM users WHERE id = ${userId}::bigint AND tenant_id = ${tenantId}::bigint`.execute(db);
           if (!u.rows[0]?.active) { end('inactive'); return; }
+          // [2026-12-28 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB10-R2: quyền của lần giao này, không phải bản chụp lúc đăng ký
+          const sc = await currentScope(bearer, userId, tenantId);
+          if (!sc.ok) { end(sc.reason); return; }
+          const can = (p: never) => sc.permissions.has(p);
           const items = await notificationsAfter(tenantId, userId, await audiencesOf(db, tenantId, can), cursor);
-          for (const it of items) { send('notification', it, it.id); cursor = it.id; }
+          for (const it of items) {
+            if (!it.settled) {
+              if (heldSince?.id !== it.id) heldSince = { id: it.id, at: Date.now() };
+              if (Date.now() - heldSince.at < o.settleMaxMs) break;
+              req.log?.warn?.({ evt: 'bizcity.sse.settle_timeout', id: it.id }, 'Luồng thông báo: giao dịch cũ còn mở quá lâu — giao tin chưa chắc thứ tự');
+            }
+            heldSince = null;
+            const { settled: _s, ...out } = it;
+            send('notification', out, it.id); cursor = it.id;
+          }
         });
       } catch (err) {
         req.log?.warn?.({ err, evt: 'bizcity.sse.poll_failed' }, 'Luồng thông báo: lỗi đọc, sẽ thử lại');
