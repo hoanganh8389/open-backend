@@ -41,7 +41,11 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     for (const f of [...(p.sources ?? []), ...(p.checks ?? [])]) if (!exists(f)) bad.push(`${p.id}: path not found ${f}`);
   }
   if (total !== 100) bad.push(`weights sum to ${total}, not 100`);
-  for (const g of r.gates ?? []) if (!STAGES.includes(g.stage) || !LANES.includes(g.lane)) bad.push(`${g.id}: bad stage or lane`);
+  for (const g of r.gates ?? []) {
+    if (!STAGES.includes(g.stage) || !LANES.includes(g.lane)) bad.push(`${g.id}: bad stage or lane`);
+    // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — a gate's check files must exist, like a pillar's
+    for (const f of g.checks ?? []) if (!exists(f)) bad.push(`${g.id}: path not found ${f}`);
+  }
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release gates FR01–10 map only to known LEAN / G ids; LF items use one status vocabulary and known dependencies
   const leanIds = new Set((r.gates ?? []).map((g) => g.id));
   const frIds = new Set();
@@ -65,6 +69,18 @@ export function m2aReadiness(r) {
   const gates = (r.releaseGates?.gates ?? []).map((g) => ({ ...g, status: 'NOT_RUN' }));
   const pass = gates.filter((g) => g.status === 'PASS').length;
   return { gates, pass, required: gates.length, readiness: gates.length ? Math.round(100 * pass / gates.length) : 0 };
+}
+
+// [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — Lean gate status from its own check files, same evidence rule as pillars (checkResult):
+//   PASS only when every listed check is PASS on current evidence; any FAIL = FAIL; no check, skip, stale, WARN or never run = NOT_RUN.
+//   Gates are reported, never weighted: rubric.json defines no gate weight, so the score formula is unchanged.
+/** Status of one Lean gate: { status, checks, why }. */
+export function gateStatus(g, evidence, current) {
+  const checks = (g.checks ?? []).map((file) => ({ file, ...checkResult({ evidence: { kind: 'test', file } }, evidence, current) }));
+  if (!checks.length) return { status: 'NOT_RUN', checks, why: 'no check listed' };
+  if (checks.some((c) => c.status === 'FAIL')) return { status: 'FAIL', checks, why: 'a check failed' };
+  if (checks.every((c) => c.status === 'PASS')) return { status: 'PASS', checks, why: 'every listed check PASS on current evidence' };
+  return { status: 'NOT_RUN', checks, why: 'a check is skipped, stale or not run' };
 }
 
 /** Level of one pillar: { level, checks: [{ file, status, reason }], why }. */
@@ -91,7 +107,9 @@ export function board(r, evidence, current) {
   const tests = pillars.flatMap((p) => p.checks);
   const m1Missing = pillars.filter((p) => p.level < 1 || !p.owner).map((p) => p.id);
   const stage = m1Missing.length ? 'M0' : 'M1';
-  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars };
+  // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gates carry their own status (not part of score / stage)
+  const gates = (r.gates ?? []).map((g) => { const s = gateStatus(g, evidence, current); return { id: g.id, status: s.status, why: s.why, checks: s.checks.map((c) => c.file) }; });
+  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates };
 }
 
 /** Markdown board. */
@@ -124,7 +142,11 @@ export function render(r, b) {
   L.push('');
   L.push('| Gate | Stage | Lane | What | Status |');
   L.push('|---|---|---|---|---|');
-  for (const g of r.gates) L.push(`| ${g.id} | ${g.stage} | ${g.lane} | ${g.what} | NOT_RUN |`);
+  // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — status from the gate's check files; a gate never changes the score
+  const gs = new Map((b.gates ?? []).map((g) => [g.id, g.status]));
+  for (const g of r.gates) L.push(`| ${g.id} | ${g.stage} | ${g.lane} | ${g.what} | ${gs.get(g.id) ?? 'NOT_RUN'} |`);
+  L.push('');
+  L.push('A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.');
   L.push('');
   L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
   L.push('');
@@ -182,7 +204,8 @@ if (isMain) {
     const lack = rubric.runEnv.filter((v) => !process.env[v]);
     if (lack.length) { console.log(`✗ missing ${lack.join(', ')} — nothing measured. RESULT: FAIL (environment)`); process.exit(2); }
     const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
-    const all = [...new Set(rubric.pillars.flatMap((p) => p.checks))];
+    // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gate check files are measured too
+    const all = [...new Set([...rubric.pillars.flatMap((p) => p.checks), ...(rubric.gates ?? []).flatMap((g) => g.checks ?? [])])];
     if (stale && !evidence) { console.log('✗ no evidence to refresh — use --run. RESULT: FAIL'); process.exit(2); }
     if (!stale) evidence = { rubric: rubric.version, commit: git('rev-parse', 'HEAD'), node: process.version, db: true, at: new Date().toISOString(), files: {} };
     const todo = stale ? all.filter((f) => evidence.files[f]?.sha !== current(f)) : all;
