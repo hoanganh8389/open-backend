@@ -149,6 +149,32 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     for (const k of ['database', 'schema', 'modules']) assert.equal(body.data.checks[k], 'pass', JSON.stringify(body.data));
     assert.doesNotMatch(String(body.data.checks.role), /^fail/, `vai runtime: ${body.data.checks.role}`); // login vẫn là superuser của CSDL thử ⇒ warn, không fail
     assert.equal((await fetch(`http://127.0.0.1:${s2.port}/api/v1/hello/ping`)).status, 200);
+    // [2026-12-28 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập qua HTTP bằng tài khoản trong .owner-signin.txt: mật khẩu tạm chỉ cho đổi mật khẩu;
+    //   đổi xong ⇒ route cần quyền (GET /api/v1/modules) 200; đăng xuất ⇒ vé cũ 401
+    const base = `http://127.0.0.1:${s2.port}/api/v1`;
+    const kv = Object.fromEntries(signin.split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+    const post = (p, body, token) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const get = (p, token) => fetch(base + p, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    const l1 = await post('/auth/login', { tenantCode: kv.tenant, email: kv.email, password: kv.password });
+    const l1b = await l1.json();
+    assert.equal(l1.status, 200, JSON.stringify(l1b));
+    assert.equal(l1b.data.mustChangePassword, true);
+    assert.equal((await get('/modules')).status, 401, 'không vé ⇒ 401');
+    assert.notEqual((await get('/modules', l1b.data.accessToken)).status, 200, 'mật khẩu tạm ⇒ chưa gọi được route khác');
+    const newPw = 'Lean-preview-owner-2026!';
+    const ch = await post('/auth/change-password', { currentPassword: kv.password, newPassword: newPw }, l1b.data.accessToken);
+    const chb = await ch.json();
+    assert.equal(ch.status, 200, JSON.stringify(chb));
+    const tok = chb.data.accessToken;
+    const mods = await get('/modules', tok);
+    const modsb = await mods.json();
+    assert.equal(mods.status, 200, JSON.stringify(modsb));
+    assert.ok(modsb.data.modules.some((x) => x.key === 'hello'), JSON.stringify(modsb.data));
+    assert.equal((await post('/auth/logout', {}, tok)).status, 200);
+    assert.equal((await get('/modules', tok)).status, 401, 'vé sau đăng xuất');
+    const l2 = await post('/auth/login', { tenantCode: kv.tenant, email: kv.email, password: newPw });
+    assert.equal(l2.status, 200, 'mật khẩu mới đăng nhập được');
+    assert.equal((await l2.json()).data.mustChangePassword, false);
     // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — mẫu bật openapi ⇒ cài Lean mặc định có tài liệu OpenAPI 3.1 cho khách
     const oa = await fetch(`http://127.0.0.1:${s2.port}/api/v1/openapi.json`);
     assert.equal(oa.status, 200);
