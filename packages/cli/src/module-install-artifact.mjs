@@ -9,6 +9,7 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { RECEIPT, verifyModule } from './module-pack.mjs';
 import { sha512Integrity, tarEntries } from './release-check.mjs';
+import { satisfies } from '@bizcity/platform/core/module-plan';
 
 const MODULES_DIR = 'modules';
 
@@ -47,6 +48,11 @@ export async function installArtifact({ appDir, target, by, policy, dryRun, now 
   const prev = lock.modules.find((m) => m.key === key);
   if (prev && prev.version === version && prev.sha256 !== art.sha256 && policy === 'production') {
     return refuse(`cùng phiên bản ${version} nhưng gói khác (đã cài ${prev.sha256}, gói ${art.sha256}) — production không nhận; nâng phiên bản module (MODULE_IMMUTABLE)`);
+  }
+  // [2026-12-29 02:53 AM Johnny Chu - Chu Hoàng Anh] CER-06A — gói bản THẤP hơn bản đã cài ⇒ từ chối hạ cấp (như discover của module-sdk, FIRST-MODULE "a downgrade is refused").
+  //   Trước đây installModules ghi "upgrade" 1.1.0 → 1.0.0 và lock về bản cũ trong khi schema đã ở bản mới. Dữ liệu đã migrate khôi phục bằng bản sao lưu, không bằng hạ mã.
+  if (prev && prev.version !== version && !satisfies(version, `>${prev.version}`, { includePrerelease: true })) {
+    return refuse(`hạ cấp ${prev.version} → ${version} không được phép (đã cài ${prev.sha256}); cài bản cao hơn, hoặc khôi phục từ bản sao lưu (MODULE_DOWNGRADE)`);
   }
   const { modules: statics } = await deps.appModules();
   if (statics.some((m) => m?.manifest?.key === key)) return refuse(`app đã khai module "${key}" trong danh sách tĩnh (modules.mjs) — gỡ dòng đó trước khi cài bản đóng gói`);
