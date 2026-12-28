@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **Handover and background-export tests pass under the app role (`DB_SET_ROLE=oc_app`).** The tests now bind the tenant the way production does (`withKnownTenant` for direct calls, the event tenant context for a redelivered export job), and the daily export cleanup is exercised through the real path: daily clock → tenant outbox → dispatcher. Test-only; the production paths already bind the tenant.
+
 <!-- [2026-12-29 02:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — test lõi dưới oc_app; L-264 -->
 - **`JobHandle.cancel` binds the tenant it is given (L-264), and the events/jobs and i18n-invariants suites run under the app role.** Called outside a request, `cancel` used to return `false` silently because fail-closed RLS hid the pending row, so the job still ran. It now binds the tenant with `withKnownTenant`, like `enqueue`. The documents-events, notify-rules, ob12-job-timeout and i18n-invariants tests now bind the tenant the way production code does (no superuser, no BYPASSRLS) and pass under `DB_SET_ROLE=oc_app`.
 
