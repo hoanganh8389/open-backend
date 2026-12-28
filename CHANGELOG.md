@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 09:03 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 -->
+- **Lean board: M2A gates and LF work packages (OB-L0-02).** `docs/backend-maturity/rubric.json` (now `lean-0.2-draft`) adds the M2A Launchable Preview gates FR01–FR10, each mapped to LEAN-01…10 / G01…G24 and journey steps J01–J08, and the work packages LF-00…LF-12 with proposed routing lane, priority, dependencies and status. `tools/backend-maturity.mjs` validates the mapping, status vocabulary and dependencies, and prints M2A readiness (PASS / required; every gate is NOT_RUN until journey evidence exists) and the LF table in `SCOREBOARD.md` / `SCOREBOARD.json`. Tools, docs and tests only.
+
 <!-- [2026-12-27 11:31 PM Johnny Chu - Chu Hoàng Anh] OBM-3 -->
 - **Repository renamed to `hoanganh8389/open-backend` (2026-12-27).** Same repository id, tags and releases; old `open-silk` URLs redirect (never create a new `open-silk` repository). README clone commands and self-links use the new name; Silk IDs, markers, env keys, the `opensilk` command and pinned release URLs in apps are unchanged.
 

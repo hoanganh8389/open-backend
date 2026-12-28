@@ -5,7 +5,7 @@ How far the core is from a lean, self-hosted backend that a developer can use di
 
 | File | What |
 |---|---|
-| [rubric.json](rubric.json) | 16 pillars OB01–OB16 (draft weights, sum 100), Lean requirements per pillar, gates LEAN-01…10, blockers, deferred list |
+| [rubric.json](rubric.json) | 16 pillars OB01–OB16 (draft weights, sum 100), Lean requirements per pillar, gates LEAN-01…10, M2A release gates FR01–10, work packages LF-00…12, blockers, deferred list |
 | [evidence.json](evidence.json) | real test runs: commit, Node version, per test file its hash, exit code and TAP results |
 | [SCOREBOARD.md](SCOREBOARD.md) · [SCOREBOARD.json](SCOREBOARD.json) | generated board |
 
@@ -23,4 +23,6 @@ node tools/backend-maturity.mjs --check                                        #
 - Score = sum of weight × level / 5. The functional estimate column is an analyst estimate from reading code; it is shown apart and never enters the score.
 - Stage M1 closes only when every pillar is mapped and has an owner.
 - Deferred items (managed cloud, HA, marketplace…) are outside the Lean roadmap, not counted as pass or N/A.
+- M2A gates pass only on journey evidence (pinned artifact, real PostgreSQL, external consumer); until then they are NOT_RUN and readiness is 0. <!-- [2026-12-28 09:03 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 -->
+- LF routing lanes are proposals; the owner assigns DRIs and work is claimed in `docs/phases/CLAIMS.md` before code.
 - Evidence is local while open-silk CI is down (blocker OB-B2).

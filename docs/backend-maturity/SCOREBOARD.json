@@ -1,5 +1,5 @@
 {
-  "rubric": "lean-0.1-draft",
+  "rubric": "lean-0.2-draft",
   "profile": "LEAN_SELFHOSTED",
   "commit": "be3e1fc0997041e5576f332a1ccc86a97cde5839",
   "measuredAt": "2026-12-27T16:24:55.696Z",
@@ -498,6 +498,120 @@
           "tests": 5
         }
       ]
+    }
+  ],
+  "m2a": {
+    "readiness": 0,
+    "pass": 0,
+    "required": 10,
+    "gates": [
+      {
+        "id": "FR01",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR02",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR03",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR04",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR05",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR06",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR07",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR08",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR09",
+        "status": "NOT_RUN"
+      },
+      {
+        "id": "FR10",
+        "status": "NOT_RUN"
+      }
+    ]
+  },
+  "workPackages": [
+    {
+      "id": "LF-00",
+      "status": "in-progress",
+      "ref": "#1041"
+    },
+    {
+      "id": "LF-01",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-02",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-03",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-04",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-05",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-06",
+      "status": "in-progress",
+      "ref": "#1041 (board)"
+    },
+    {
+      "id": "LF-07",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-08",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-09",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-10",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-11",
+      "status": "planned",
+      "ref": null
+    },
+    {
+      "id": "LF-12",
+      "status": "planned",
+      "ref": null
     }
   ]
 }
