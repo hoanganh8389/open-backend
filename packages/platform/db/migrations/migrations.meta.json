@@ -241,6 +241,13 @@
       "reversible": true,
       "sha256": "01fb1846ab51c7e040a41d008a77edd8cfc1b270e2cd4c86047a15d77626ac8e",
       "down": "down/0036_platform_han_ho_phien.sql"
+    },
+    {
+      "file": "0037_platform_han_khoa_api.sql",
+      "since": "0.9.18",
+      "reversible": true,
+      "sha256": "a318096e0d002d24575c1fd1fad991f341802ce31cdaab110c5cdbd38806453b",
+      "down": "down/0037_platform_han_khoa_api.sql"
     }
   ]
 }

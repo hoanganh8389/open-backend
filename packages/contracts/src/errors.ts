@@ -163,6 +163,8 @@ export const ERROR_REASONS = {
   AUTH_THROTTLED: 'Vượt bộ hãm theo IP / theo email; kèm retryAfter + header Retry-After',
   AUTH_SESSION_REVOKED: 'Phiên / vé làm mới không có, hết hạn hoặc đã thu hồi',
   AUTH_REFRESH_REUSED: 'Vé làm mới đã xoay bị dùng lại ⇒ cả họ phiên đã bị thu hồi',
+  // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — khoá API quá hạn (api_keys.expires_at, 0037): 401, mã ổn định để phía gọi biết phải xin khoá mới
+  AUTH_API_KEY_EXPIRED: 'Khoá API đã quá hạn dùng (expiresAt); tạo khoá mới',
   AUTH_TOKEN_INVALID: 'Mã mời / đặt lại / xác nhận sai, hết hạn, đã dùng, bị huỷ hoặc sai loại',
   AUTH_PASSWORD_WEAK: 'Mật khẩu mới không đạt chính sách; kèm rule',
   AUTH_PASSWORD_CHANGE_REQUIRED: 'Đang dùng mật khẩu tạm: chỉ được gọi me, đổi mật khẩu, đăng xuất',

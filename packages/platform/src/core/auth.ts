@@ -403,11 +403,15 @@ async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
     const row = await db
       .selectFrom('api_keys as k')
       .leftJoin('app_installations as i', (j) => j.onRef('i.tenant_id', '=', 'k.tenant_id').onRef('i.app_key', '=', 'k.app_key'))
-      .select(['k.id', 'k.tenant_id', 'k.name', 'k.scopes', 'k.app_key', 'i.status as app_status', 'i.permissions as app_permissions'])
+      .select(['k.id', 'k.tenant_id', 'k.name', 'k.scopes', 'k.app_key', 'k.expires_at', 'i.status as app_status', 'i.permissions as app_permissions'])
       .where('k.key_hash', '=', hashApiKey(apiKey))
       .where('k.revoked_at', 'is', null)
       .executeTakeFirst();
     if (!row) return null;
+    // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — khoá quá hạn ⇒ 401 với lý do ổn định (khác khoá sai / đã thu hồi: null ⇒ 401 chung, không lộ khoá có hay không)
+    if (row.expires_at !== null && new Date(row.expires_at).getTime() <= Date.now()) {
+      throw new AppError(ERROR_CODES.UNAUTHORIZED, 'Khoá API đã quá hạn dùng — tạo khoá mới', 401, { reason: 'AUTH_API_KEY_EXPIRED' });
+    }
     // Khoá app: kết nối phải đang bật và app còn cài trong bản này; quyền chỉ trong danh sách Permission của Core.
     if (row.app_key && (row.app_status !== 'active' || !getAppManifest(row.app_key))) return null;
     // Ghi lần dùng cuối, không chặn request. [2026-12-09 10:31 PM Johnny Chu - Chu Hoàng Anh] L-200 — qua touchApiKeyLastUsed: lỗi ghi nền không thành unhandled rejection
