@@ -396,14 +396,15 @@
           "stage": "M3",
           "what": "SSE subscription for clients, scope checked at subscribe and delivery, reconnect cursor",
           "status": "present",
-          "ref": "packages/platform/src/core/events-stream.ts — notification SSE: permission re-checked at subscribe and on every delivery, revoked / expired session ends the stream, gap-free Last-Event-ID resume, explicit reset for an unknown or too-old cursor (#1055; #1080, f86ca495). A domain-event stream (noted at the last rescore) is not built"
+          "ref": "packages/platform/src/core/events-stream.ts — notification SSE: permission re-checked at subscribe and on every delivery, revoked / expired session ends the stream, gap-free Last-Event-ID resume, explicit reset for an unknown or too-old cursor (#1055; #1080, f86ca495). Domain-event stream, EXPERIMENTAL (packages/platform/src/core/domain-event-stream.ts): code-declared defineStreamEvent with a field allowlist, undeclared types never stream, session only, permission re-checked on every delivery through the same serveSse, gap-free seq cursor (OB-L0 2026-12-29); no per-record filtering"
         }
       ],
       "checks": [
         "packages/platform/test/event-engine-spec.test.mjs",
         "packages/platform/test/app-webhook.test.mjs",
         "packages/server/test/at25-outbox.test.mjs",
-        "packages/platform/test/ob10-sse.test.mjs"
+        "packages/platform/test/ob10-sse.test.mjs",
+        "packages/platform/test/ob10-domain-stream.test.mjs"
       ]
     },
     {
