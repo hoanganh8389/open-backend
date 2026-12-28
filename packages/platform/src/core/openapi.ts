@@ -7,7 +7,7 @@
  *   core.meta.openapi       GET /api/v1/meta/openapi — phong bì chuẩn { ok, data: <tài liệu>, meta }
  *   GET /api/v1/openapi.json  cùng tài liệu, KHÔNG phong bì, cho công cụ (Swagger UI, sinh SDK); cùng luật xem
  *
- * Ai thấy gì (giống tools/list của MCP, STD-MCP-7): chỉ action có `expose.http` mà người gọi CHẠY ĐƯỢC:
+ * Ai thấy gì (giống tools/list của MCP, STD-MCP-7): chỉ action có `expose.http` mà người gọi CHẠY ĐƯỢC (module của action đang bật ở đơn vị và đã nạp):
  *   permission 'public' ⇒ mọi người; SIGNED_IN ⇒ người dùng đã đăng nhập (không phải khoá API / trợ lý); còn lại ⇒ người gọi có quyền đó.
  *   Khách chưa đăng nhập chỉ thấy action công khai — không lộ tên, đường dẫn hay khuôn dữ liệu của action cần quyền.
  *
@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { ERROR_CATALOG } from '@bizcity/contracts';
 import { defineAction, listActions, mountActions, runAction, SIGNED_IN, type AnyActionDef } from './actions.js';
 import { readAbout } from './about.js';
+import { disabledGatedModules } from './module-registry.js';
 import type { Permission } from './auth.js';
 
 type Json = Record<string, unknown>;
@@ -34,6 +35,9 @@ export interface OpenApiViewer {
   can(p: Permission): boolean;
   /** Người dùng đã đăng nhập (không phải khách, khoá API hay trợ lý) — điều kiện của SIGNED_IN. */
   signedIn: boolean;
+  // [2026-12-28 05:13 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 — ẩn action của module đã tắt / không nạp (như MCP, route: MODULE_DISABLED)
+  /** Khoá module đang tắt ở đơn vị hoặc không nạp (disabledGatedModules): action `<khoá>.…` không vào tài liệu. */
+  offModules?: ReadonlySet<string>;
 }
 
 /**
@@ -50,6 +54,8 @@ export interface OpenApiOptions extends OpenApiViewer {
  * @bizcity-role GRD
  */
 export function openApiVisible(def: AnyActionDef, viewer: OpenApiViewer): boolean {
+  // [2026-12-28 05:13 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 — ẩn action của module đã tắt / không nạp (như MCP, route: MODULE_DISABLED)
+  if (viewer.offModules?.has(def.id.split('.')[0]!)) return false;
   if (def.permission === 'public') return true;
   if (def.permission === SIGNED_IN) return viewer.signedIn;
   return viewer.can(def.permission);
@@ -174,7 +180,9 @@ export const openApiMetaAction = defineAction({
   expose: { http: { method: 'GET', path: '/api/v1/meta/openapi' } },
   async handler(ctx) {
     const signedIn = ctx.actor.id !== 'public' && ctx.actor.kind === 'user';
-    return buildOpenApi(listActions(), { can: (p) => ctx.can(p), signedIn, version: readAbout().openSilk.version });
+    // [2026-12-28 05:13 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 — ẩn action của module đã tắt / không nạp (như MCP, route: MODULE_DISABLED)
+    const offModules = await disabledGatedModules(ctx.tenant.id || undefined, ctx.data.tx);
+    return buildOpenApi(listActions(), { can: (p) => ctx.can(p), signedIn, offModules, version: readAbout().openSilk.version });
   },
 });
 

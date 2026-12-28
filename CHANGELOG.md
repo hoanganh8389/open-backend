@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 05:17 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 -->
+- **OpenAPI hides actions of disabled modules.** `core.meta.openapi` / `/api/v1/openapi.json` leave out actions whose module is turned off for the caller's tenant or not loaded (`disabledGatedModules`, the same rule that makes `runAction` answer `MODULE_DISABLED`); `buildOpenApi` takes `offModules`.
+
 <!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
 - **Notification rules no longer resend to recipients already reached when a later recipient fails (OB-L3, L-258).** An external-channel rule (email / zalo / webhook) records each `sent` delivery right after the send on its own auto-committed connection, so a failure for a later recipient (which rolls back the delivery transaction and retries) skips the recipients already sent. `skipped` rows stay in the delivery transaction. Senders should still dedupe on `idempotencyKey` for the small window between send and record. Audit check: an always-throwing subscriber already stops at `maxAttempts` and goes `dead`; a handler that crashes the process is still not counted (L-259, open, needs a design decision).
 
