@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 -->
+- **Notification rules no longer resend to recipients already reached when a later recipient fails (OB-L3, L-258).** An external-channel rule (email / zalo / webhook) records each `sent` delivery right after the send on its own auto-committed connection, so a failure for a later recipient (which rolls back the delivery transaction and retries) skips the recipients already sent. `skipped` rows stay in the delivery transaction. Senders should still dedupe on `idempotencyKey` for the small window between send and record. Audit check: an always-throwing subscriber already stops at `maxAttempts` and goes `dead`; a handler that crashes the process is still not counted (L-259, open, needs a design decision).
+
 <!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 -->
 - **OpenAPI 3.1 from the registered actions (OB06-R2).** New `packages/platform/src/core/openapi.ts`: `buildOpenApi(defs, viewer)` (pure, deterministic) turns every action with `expose.http` into an operation — path params, query or JSON body, `Idempotency-Key` header, `dryRun`, success envelope with the output schema, shared error envelope, bearer / `x-api-key` security — from the same zod schemas via zod 4 `z.toJSONSchema` (no new dependency). `mountOpenApi(app)` serves it as action `core.meta.openapi` (`GET /api/v1/meta/openapi`, standard envelope) and raw at `GET /api/v1/openapi.json`; both public, and the document lists only actions the caller may run (guest: public actions only; `SIGNED_IN`: signed-in people only). Apps opt in; core does not open the route by itself.
 
