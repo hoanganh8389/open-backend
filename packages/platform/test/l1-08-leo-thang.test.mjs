@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_l108');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
