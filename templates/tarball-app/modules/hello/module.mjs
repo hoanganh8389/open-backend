@@ -2,7 +2,9 @@
 // [2026-12-07 11:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-01 — a module imports only the public SDK (@bizcity/module-sdk), never @bizcity/platform.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineModule, defineAction, z } from '@bizcity/module-sdk';
+import * as sdk from '@bizcity/module-sdk';
+
+const { defineModule, defineAction, z } = sdk;
 
 const manifest = JSON.parse(readFileSync(new URL('./bizcity.module.json', import.meta.url), 'utf8'));
 const ping = defineAction({
@@ -11,5 +13,12 @@ const ping = defineAction({
   expose: { http: { method: 'GET', path: '/api/v1/hello/ping' } },
   async handler() { return { ok: true, module: manifest.key }; },
 });
+// [2026-12-28 06:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — one sample collection: the core generates list · get · create · update · archive over HTTP (permission, validation, Idempotency-Key, evidence)
+// [2026-12-28 07:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — defineEntity arrived in core 0.9.17; on an older core (AT-33 starts from 0.8.0-beta.7) the module still loads, without the collection
+const note = sdk.defineEntity ? sdk.defineEntity({
+  key: 'hello.note', label: 'Note', class: 'record', storage: { table: 'hello_note' }, lifecycle: 'archive',
+  permissions: { read: 'documents:read', write: 'documents:write' }, path: '/api/v1/hello/notes',
+  fields: { title: sdk.field.text('Title', { max: 200, search: true }), body: sdk.field.text('Body', { max: 4000, default: '', list: false }) },
+}) : null;
 // `dir` = the folder whose code hash is recorded at install and checked at start
-export default { ...defineModule({ manifest, actions: [ping] }), dir: fileURLToPath(new URL('.', import.meta.url)) };
+export default { ...defineModule({ manifest, actions: [ping, ...Object.values(note?.actions ?? {})], entities: note ? [note] : [] }), dir: fileURLToPath(new URL('.', import.meta.url)) };
