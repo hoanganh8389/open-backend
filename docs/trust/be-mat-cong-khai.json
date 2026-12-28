@@ -486,6 +486,17 @@
       ],
       "mat": [],
       "goi": "contracts"
+    },
+    {
+      "date": "2026-12-28",
+      "reason": "OB12-R2 (#1069): thêm trường tuỳ chọn timeoutMs vào SubscriberDef (trần thời gian handler, tối đa 15 phút) — chỉ thêm khoá tuỳ chọn, mã cũ không phải sửa",
+      "them": 0,
+      "doi": 1,
+      "doiVD": [
+        "platform/core/events#SubscriberDef"
+      ],
+      "mat": [],
+      "goi": "platform"
     }
   ],
   "entries": [
@@ -1747,8 +1758,8 @@
       "usedBy": [
         "open-ketoan"
       ],
-      "sig": "{ accepts?: (trx: Db, tenantId: string, type: string) => Promise<boolean>; external?: boolean; handle: (ctx: SubscriberContext, event: EventEnvelope<Record<string, unknown>>) => Promise<void>; id: string; module: string; on: string[]; retry?: { maxAttempts?: number; baseDelayMs?: number; maxDelayMs?: number; } }",
-      "fp": "0493ff432d00"
+      "sig": "{ accepts?: (trx: Db, tenantId: string, type: string) => Promise<boolean>; external?: boolean; handle: (ctx: SubscriberContext, event: EventEnvelope<Record<string, unknown>>) => Promise<void>; id: string; module: string; on: string[]; retry?: { maxAttempts?: number; baseDelayMs?: number; maxDelayMs?: number; }; timeoutMs?: number }",
+      "fp": "53f5a19e2e36"
     },
     {
       "key": "platform/core/events#tickClock",
