@@ -9,14 +9,16 @@ const url = await csdlMoi('oc_t_documents');
 const { documents } = await import('../dist/core/documents.js');
 const { emitEvent, defineSubscriber, registerSubscribers, dispatchOnce } = await import('../dist/core/events.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 let t1, t2, c;
 before(async () => { if (!url) return; t1 = await themDonVi(url, 'thu-1'); t2 = await themDonVi(url, 'thu-2'); c = new pg.Client({ connectionString: url }); await c.connect(); });
 after(async () => { await c?.end(); await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 02:25 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — chạy dưới vai ứng dụng (oc_app): gắn đơn vị như mã chạy thật (runAction / dispatcher) — không dùng siêu người dùng, không BYPASSRLS
+const tx = (fn, t = t1) => withKnownTenant(db, t, () => db.transaction().execute(fn));
 
 test('cấp số: bộ đếm mặc định của lõi, tăng dần theo (đơn vị, dãy, năm), mỗi đơn vị một dãy', { skip }, async () => {
-  const so = (t, d) => tx((trx) => documents.nextNumber(trx, t, 'thu', 'GC', { date: d }));
+  const so = (t, d) => tx((trx) => documents.nextNumber(trx, t, 'thu', 'GC', { date: d }), t);
   assert.equal(await so(t1, '2026-11-28'), 'GC-2026-0001');
   assert.equal(await so(t1, '2026-11-28'), 'GC-2026-0002');
   assert.equal(await so(t2, '2026-11-28'), 'GC-2026-0001');

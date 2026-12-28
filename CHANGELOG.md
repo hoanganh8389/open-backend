@@ -16,6 +16,9 @@ Over 0.9.17. **Three new core migrations: 0037** (`api_keys.expires_at`, nullabl
 
 **During the deploy:** a 0.9.17 process that is still running against a database already migrated to 0039 has the same problem: API-key sign-in, session refresh and event delivery find nothing until that process is replaced. Migrate and switch the processes in one step, or stop the old ones first.
 
+<!-- [2026-12-29 02:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — test lõi dưới oc_app; L-264 -->
+- **`JobHandle.cancel` binds the tenant it is given (L-264), and the events/jobs and i18n-invariants suites run under the app role.** Called outside a request, `cancel` used to return `false` silently because fail-closed RLS hid the pending row, so the job still ran. It now binds the tenant with `withKnownTenant`, like `enqueue`. The documents-events, notify-rules, ob12-job-timeout and i18n-invariants tests now bind the tenant the way production code does (no superuser, no BYPASSRLS) and pass under `DB_SET_ROLE=oc_app`.
+
 <!-- [2026-12-29 12:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 AT-30 -->
 - **AT-30 customer-repo check: the `bizcity init` starter is not core.** Since the CLI package carries the starter app (`package/templates/app`, OB01-R2), `tools/kiem-repo-khach.mjs` counted its files and migrations as core. As a result, a repo that shares starter files (`bizcity.lint.json`, `pnpm-workspace.yaml`, `tools/lint/no.json`) failed, and the starter's `0101_hello_note.sql` became the "last core migration". The starter files of the CLI package are now counted apart (`stats.starterFiles`); every other file of every package is still core, and all checks are unchanged. AT-30 adds two cases: copying starter files passes, copying the CLI's own code is still caught.
 

@@ -43,6 +43,7 @@ test('runAt: mốc tương lai ⇒ chờ; mốc quá khứ ⇒ chạy ngay; chu�
   assert.ok(ma().includes('mai'));
 });
 
+// [2026-12-29 02:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-264: test này gọi cancel ngoài yêu cầu (giao dịch chưa gắn đơn vị); dưới oc_app trên mã cũ cancel trả false im lặng
 test('cancel: huỷ trước giờ ⇒ skipped + lý do, không bao giờ chạy; đã chạy rồi ⇒ không huỷ được; mã lạ ⇒ false', { skip }, async () => {
   const id = await xep({ data: { ma: 'huy-don' }, delayMs: 1_800_000 });
   assert.equal(await db.transaction().execute((trx) => nhac.cancel(trx, t1, id, 'khách đã thanh toán')), true);
