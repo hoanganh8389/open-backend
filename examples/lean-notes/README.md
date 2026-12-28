@@ -36,4 +36,7 @@ try { await api.call('lean.note.get', { id: '999' }); } catch (e) { if (isApiErr
 await api.logout();
 ```
 
+<!-- [2026-12-28 06:27 PM Johnny Chu - Chu Hoàng Anh] OB07-R1 -->
+Sessions refresh by themselves: `login` keeps the refresh token, an expired access token (or a 401) triggers one `core.auth.refresh` shared by every call in flight, and the call is retried with the same `Idempotency-Key`. Pass `onSession` to persist the new tokens, and `token` + `refreshToken` to resume a stored session. Outside this repo, install `@bizcity/web-shell` from the release tarball; React is only needed for the UI components.
+
 The server must mount the OpenAPI document (`mountOpenApi`, or the server's `openapi` option). The same journey through the client, over real HTTP, runs in [`packages/platform/test/ob07-client-sdk.test.mjs`](../../packages/platform/test/ob07-client-sdk.test.mjs).

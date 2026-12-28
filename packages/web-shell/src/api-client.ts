@@ -15,6 +15,9 @@
  *   - Actions are addressed by id. Routes come from the server's OpenAPI document for the current caller (reloaded after login / logout,
  *     and once when an id is unknown), or from `routes` given by the app.
  *   - Writes send an `Idempotency-Key`: the one passed in `call(..., { idempotencyKey })` (resend the same key to retry safely), else a fresh one.
+ *   - Session refresh: `login` keeps the refresh token (body transport by default). A call that gets 401 on a session token refreshes ONCE through
+ *     `core.auth.refresh` (token rotation) and retries once with the same Idempotency-Key; concurrent 401s share one refresh (no refresh storm).
+ *     A failed refresh clears the session and throws the refresh error. `onSession` receives every new token pair (persist it yourself).
  *   - Every failure is an `ApiError` with the server's `code`, `message`, `status`, `requestId`, `details`; non-JSON replies are `NETWORK_ERROR`.
  */
 import { createHttpCall, type ActionRoute, type ActionRoutes } from './action-client.js';
@@ -54,6 +57,21 @@ const toApiError = (e: unknown): ApiError => {
  * @bizcity-role CTR
  */
 export interface OpenApiLike { paths?: Record<string, Record<string, { 'x-bizcity-action'?: { id: string; effect?: string } } | undefined>> }
+// [2026-12-28 06:21 PM Johnny Chu - Chu Hoàng Anh] OB07-R1 — tuyến của phiên luôn có (bảng tuyến cố định của app có thể thiếu); vé hết hạn đọc từ exp của JWT (không kiểm chữ ký)
+const AUTH_ROUTES: ActionRoutes = {
+  'core.auth.login': { method: 'POST', path: '/api/v1/auth/login' },
+  'core.auth.refresh': { method: 'POST', path: '/api/v1/auth/refresh' },
+  'core.auth.logout': { method: 'POST', path: '/api/v1/auth/logout' },
+};
+const SKEW_MS = 5_000;
+const expiredJwt = (t: string | undefined): boolean => {
+  const part = t?.split('.')[1];
+  if (!part || t!.split('.').length !== 3) return false;
+  try {
+    const json = JSON.parse(globalThis.atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='))) as { exp?: unknown };
+    return typeof json.exp === 'number' && json.exp * 1000 <= Date.now() + SKEW_MS;
+  } catch { return false; }
+};
 const METHODS: Record<string, ActionRoute['method']> = { get: 'GET', post: 'POST', put: 'PUT', patch: 'PATCH', delete: 'DELETE' };
 
 /**
@@ -89,7 +107,19 @@ export interface ClientOptions {
   idempotencyKey?: () => string;
   /** Fixed route table; when given the client never fetches the OpenAPI document. */
   routes?: ActionRoutes;
+  // [2026-12-28 06:19 PM Johnny Chu - Chu Hoàng Anh] OB07-R1 — làm mới phiên: vé làm mới đã lưu, nơi giữ vé (body | cookie), móc nhận cặp vé mới
+  /** Refresh token of a stored session (with `token`). */
+  refreshToken?: string;
+  /** Where the server keeps the refresh token: `body` (default; Node, mobile) or `cookie` (same-origin browser, HttpOnly cookie). */
+  refreshTransport?: 'body' | 'cookie';
+  /** Called with every new session (login, refresh) and with `null` when it ends (logout, failed refresh). */
+  onSession?: (s: Session | null) => void;
 }
+/**
+ * Session tokens held by the client: access token, its expiry, and the refresh token (body transport only).
+ * @bizcity-role CTR
+ */
+export interface Session { accessToken: string; expiresAt?: string; refreshToken?: string; refreshExpiresAt?: string }
 /**
  * One page of a list action: rows, the cursor of the next page (`null` = last page) and the total when the server computed it.
  * @bizcity-role CTR
@@ -106,6 +136,8 @@ export interface ApiClient {
   logout(): Promise<void>;
   /** Current token (session or API key), if any. */
   token(): string | undefined;
+  /** Refresh the session now (`core.auth.refresh`); concurrent callers share one request. */
+  refresh(): Promise<Session>;
   /** Route table in use (fetched from the OpenAPI document if needed). */
   routes(): Promise<ActionRoutes>;
   /** Call an action by id; returns its output. Writes carry `idempotencyKey` (given or fresh). */
@@ -125,6 +157,16 @@ export function createClient(o: ClientOptions = {}): ApiClient {
   const f = o.fetch ?? globalThis.fetch.bind(globalThis);
   const gen = o.idempotencyKey ?? (() => globalThis.crypto.randomUUID());
   let token = o.token;
+  // [2026-12-28 06:19 PM Johnny Chu - Chu Hoàng Anh] OB07-R1
+  let refreshToken = o.refreshToken;
+  const transport = o.refreshTransport ?? 'body';
+  let refreshing: Promise<Session> | null = null;
+  const canRefresh = (): boolean => transport === 'cookie' || !!refreshToken;
+  const setSession = (s: (Session & Record<string, unknown>) | null): void => {
+    token = s?.accessToken; refreshToken = s ? (s.refreshToken ?? (transport === 'cookie' ? undefined : refreshToken)) : undefined;
+    cache = o.routes ?? null;
+    o.onSession?.(s ? { accessToken: s.accessToken, ...(s.expiresAt ? { expiresAt: s.expiresAt } : {}), ...(refreshToken ? { refreshToken } : {}), ...(s.refreshExpiresAt ? { refreshExpiresAt: s.refreshExpiresAt } : {}) } : null);
+  };
   let cache: ActionRoutes | null = o.routes ?? null;
   const headers = (): Record<string, string> => ({ ...(token ? { authorization: `Bearer ${token}` } : {}), ...(o.apiKey ? { 'x-api-key': o.apiKey } : {}) });
 
@@ -142,12 +184,40 @@ export function createClient(o: ClientOptions = {}): ApiClient {
   };
   const routes = async (): Promise<ActionRoutes> => (cache ??= await loadRoutes());
 
-  const call = async <T>(actionId: string, input: Record<string, unknown> = {}, opts: { idempotencyKey?: string } = {}): Promise<T> => {
-    let r = await routes();
+  const send = async <T>(actionId: string, input: Record<string, unknown>, key: string): Promise<T> => {
+    let r = actionId.startsWith('core.auth.') && AUTH_ROUTES[actionId] ? AUTH_ROUTES : await routes();
     // Routes depend on the caller: an unknown id gets one reload before NOT_FOUND.
     if (!r[actionId] && !o.routes) { cache = null; r = await routes(); }
-    const run = createHttpCall(r, { base, fetch: f, headers, idempotencyKey: opts.idempotencyKey ? () => opts.idempotencyKey! : gen });
+    const run = createHttpCall({ ...AUTH_ROUTES, ...r }, { base, fetch: f, headers, idempotencyKey: () => key });
     try { return (await run(actionId, input)) as T; } catch (e) { throw toApiError(e); }
+  };
+
+  // [2026-12-28 06:19 PM Johnny Chu - Chu Hoàng Anh] OB07-R1 — MỘT lần làm mới cho mọi lời gọi cùng lúc (single-flight); thất bại ⇒ xoá phiên
+  const refresh = (): Promise<Session> => (refreshing ??= (async () => {
+    try {
+      const out = await send<Session & Record<string, unknown>>('core.auth.refresh', { ...(transport === 'body' ? { refreshToken } : {}), refreshTransport: transport }, gen());
+      setSession(out);
+      return { accessToken: out.accessToken, ...(refreshToken ? { refreshToken } : {}) };
+    } catch (e) {
+      setSession(null);
+      throw e;
+    } finally { refreshing = null; }
+  })());
+
+  const call = async <T>(actionId: string, input: Record<string, unknown> = {}, opts: { idempotencyKey?: string } = {}): Promise<T> => {
+    const key = opts.idempotencyKey ?? gen(); // the retry after a refresh reuses the same key
+    // [2026-12-28 06:21 PM Johnny Chu - Chu Hoàng Anh] OB07-R1 — vé truy cập đã hết hạn (exp) ⇒ làm mới TRƯỚC khi gọi (vé hết hạn xem OpenAPI như khách, thiếu tuyến)
+    if (!actionId.startsWith('core.auth.') && canRefresh() && expiredJwt(token)) await refresh();
+    const used = token;
+    try {
+      return await send<T>(actionId, input, key);
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.status !== 401 || !used || actionId.startsWith('core.auth.') || !canRefresh()) throw err;
+      // Another call already rotated the token ⇒ just retry with the new one; else refresh (shared).
+      if (token === used) await refresh();
+      return send<T>(actionId, input, key);
+    }
   };
 
   const list = async <T>(actionId: string, input: Record<string, unknown> = {}): Promise<ListPage<T>> => {
@@ -158,14 +228,16 @@ export function createClient(o: ClientOptions = {}): ApiClient {
 
   return {
     async login(input) {
-      const out = await call<{ accessToken: string } & Record<string, unknown>>('core.auth.login', input);
-      token = out.accessToken; cache = o.routes ?? null;
+      const out = await call<{ accessToken: string } & Record<string, unknown>>('core.auth.login', { ...input, refreshTransport: transport });
+      refreshToken = undefined;
+      setSession(out);
       return out;
     },
     async logout() {
-      try { await call('core.auth.logout', {}); } finally { token = undefined; cache = o.routes ?? null; }
+      try { await call('core.auth.logout', {}); } finally { setSession(null); }
     },
     token: () => token,
+    refresh,
     routes,
     call,
     list,
