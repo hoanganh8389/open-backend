@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:40 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-COND -->
+- **Stored rule conditions are read, never ignored (defence in depth, no current exposure).** `loadRoles` now selects `tenant_role_rules.conditions` and validates it against `AuthzConditions` (`parseRuleConditions`): `{}` means no conditions (today's only possible value, kept by the `tenant_role_rules_conditions_check` CHECK), valid conditions apply to the rule and the permissions it implies, invalid ones make that allow rule grant nothing (engine and permission set) while a deny rule still denies, with a `BIZCITY_AUTHZ_RULE_CONDITIONS_INVALID` warning. The CHECK stays; storing conditions (bước 2) waits for the owner.
+
 <!-- [2026-12-29 03:09 AM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 -->
 - **List count no longer builds raw SQL for its source table (SEC-1).** The `count=exact` / `count=estimate` helpers added in #1104 put the list source in with `sql.raw`; they now use `sql.table` on the lower-cased identifier (the same table Postgres resolves for an unquoted name). `listEngine.run` now checks that `from`, `idSql` and `tenantSql` are SQL identifiers before its first query, so a hand-built list definition cannot inject SQL either. `kiem-bao-mat --check` passes again; the security debt ledger drops from 47 to 46 entries.
 
