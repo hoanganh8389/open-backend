@@ -1,4 +1,7 @@
-# Kiến trúc Open Silk
+# Kiến trúc Open Backend
+
+<!-- [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tên Open Backend; One Silk là trụ cột kinh nghiệm, không phải runtime (§8) -->
+> **Tên:** Open Backend (trước đây là OpenSilk / Open Silk) — xem [BRAND](BRAND.md). "Silk" đứng riêng là tài sản kinh nghiệm (§8), không phải tên runtime.
 
 <!-- [2026-11-29 08:14 PM Johnny Chu - Chu Hoàng Anh] BRAND — Open Silk: sợi chỉ đỏ của dữ liệu doanh nghiệp (docs/BRAND.md) -->
 
@@ -14,14 +17,14 @@ open-hub canon (luật cấp hệ)
    │
 open-platform = bizcity-platform        chuẩn BIZCITY-* · schema · bộ kiểm (standard-check, spine-check, list-check)
    │ quy định                                   ▲ phải qua
-Open Silk (repo này) = HẠ TẦNG                  │
+Open Backend (repo này) = HẠ TẦNG               │
    @bizcity/platform   kernel: người dùng · vai · cài đặt · meta · chứng từ · tệp · việc nền · đệm · bí mật · sự kiện · bằng chứng · migration · nhiều site
    @bizcity/contracts  JSON chuẩn: phong bì, lỗi, spine (*Ref, QtyLine, DocLink), danh sách (ListQuery, ListPage)
    @bizcity/server     (S003) Fastify: site theo Host, ctx, defineAction / defineListAction ⇒ REST + MCP, /api/v1/setup/*, /_sites/v1
    @bizcity/web-shell  (S003) khung app + ListScreen · DetailScreen + Hoạt động · FormSheet · ImportScreen · SetupScreen · PlatformStatus
    @bizcity/ui-kit     (S003) token một nguồn (bizcity_ux@1) + thành phần
    │ ^MAJOR.MINOR (Release tgz)
-app = Open Silk + module:  open-cake (+crm) · open-ketoan (+ketoan) · POS · HRM · MRP · open-kiot (bản TS sau này)
+app = Open Backend + module:  open-cake (+crm) · open-ketoan (+ketoan) · POS · HRM · MRP · open-kiot (bản TS sau này)
    │ /_sites/v1
 open-setup: registry Workspace × app = instance, ghi core_version
 ```
@@ -93,7 +96,7 @@ Ba Less ứng với ba lớp tài sản; Open Neuralese là cách agent tới đ
 
 ```text
 nguồn có thẩm quyền (repo chủ)          sổ cái chuẩn + chỉ mục dẫn xuất (bizcity-platform library/)      phục vụ
-  open-silk: mã đã phát hành  ───────▶   library/<lib>/<ver>.json · _agent/                        ─┐
+  open-backend: mã phát hành  ───────▶   library/<lib>/<ver>.json · _agent/                        ─┐
   repo nghiệp vụ: docs/silk/*.silk.md ─▶  library/_silk/<repo>.json · _neuralese-<repo>.json        ─┼─▶ Open Library (bizcity.vn)
   evidence, Failure Ledger  ───────────▶  library/_impact/evidence/ (chưa chiếu Neuralese)           ─┘    JSON · Markdown · llms.txt
                                           library/manifest.json: thế hệ, digest, chữ ký
@@ -111,3 +114,27 @@ agent: find ở repo → search ở Open Library → project đúng mức trong 
 | Failure Knowledge | kế hoạch |
 
 Luật: chỉ mục không giữ bản có thẩm quyền (R-ON-8); một loại chỉ được gọi là "có" khi có adapter khớp schema, chỉ mục trong manifest và ca kiểm (R-ON-9). Không tuyên bố tiết kiệm token, chi phí hay độ đúng trước benchmark có đối chứng (R-ON-7).
+
+## 8. One Silk — trụ cột kinh nghiệm (không phải runtime)
+
+<!-- [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tên Open Backend; One Silk là trụ cột kinh nghiệm, không phải runtime (§8) -->
+
+One Silk là trụ cột tích lũy và truyền thừa kinh nghiệm của Open Backend: **Business Silk** (kinh nghiệm nghiệp vụ) và **Trust Silk** (kinh nghiệm kỹ thuật và độ tin cậy). Định nghĩa, luật và điều không được lẫn: [BRAND §1a](BRAND.md#1a-one-silk--trụ-cột-kinh-nghiệm). Sơ đồ logic minh hoạ (không phải sơ đồ triển khai):
+
+```text
+Bizcity Platform            chuẩn + bộ kiểm conformance
+   │ quy định
+Open Backend                runtime · SDK · UAR · UIF · Docs · Sync · Trust
+   │ nền cho
+Portable Business Modules   module nghiệp vụ đóng gói một lần (hướng, xem PHASE-009 · 62 CER)
+   │ cài vào
+Independent Business Apps   app của từng doanh nghiệp, CSDL riêng
+
+One Silk — đi suốt lúc xây dựng và vận hành, bên cạnh các lớp trên:
+   Business Silk │ Trust Silk ─► kinh nghiệm đã kiểm chứng ─► Open BA · Open Neuralese · agent dùng lại
+```
+
+- One Silk **không thêm phụ thuộc runtime bắt buộc**: app chạy được khi không đọc sợi nào.
+- Module Market (hướng) phân phối **artifact đã kiểm chứng**, không phải kho Silk thứ hai; Silk vẫn ở repo nguồn (`docs/silk/`) và chỉ mục của bizcity-platform (§7).
+- Ba Less: **Less Rebuilding** (dùng lại Open Backend) · **Less Rewriting** (dùng lại năng lực / module) · **Less Rediscovery** (dùng lại kinh nghiệm One Silk).
+- Giữ nguyên: Zero Core Duplication, Universal Inheritance, Trust, chủ quyền dữ liệu của doanh nghiệp, và **Accounting Kernel là nơi duy nhất ghi sổ kế toán**.

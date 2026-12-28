@@ -1,4 +1,6 @@
-# Start here: contributing to the Open Silk framework
+# Start here: contributing to the Open Backend framework
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — Open Backend, formerly OpenSilk (docs/BRAND.md) -->
 
 <!-- [2026-12-18 03:16 PM Johnny Chu - Chu Hoàng Anh] CONTRIB-START — lối vào cho người đóng góp lõi có quyền ghi: thứ tự làm, cổng kiểm chạy cục bộ, ghim Silk, việc nên tối ưu trước -->
 

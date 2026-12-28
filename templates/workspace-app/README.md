@@ -2,7 +2,7 @@
 
 <!-- [2026-12-21 08:35 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) -->
 
-A small app with two stores and three warehouses. It lives in its own repository, installs the core from release files and copies no core code. Use it to see what you declare yourself and what the core supplies. The guide is [WORKSPACE.md](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/WORKSPACE.md).
+A small app with two stores and three warehouses. It lives in its own repository, installs the core from release files and copies no core code. Use it to see what you declare yourself and what the core supplies. The guide is [WORKSPACE.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/WORKSPACE.md).
 
 <!-- [2026-12-21 09:31 PM Johnny Chu - Chu Hoàng Anh] WSF-1 — released in 0.9.9 -->
 **Needs core 0.9.9 or later.** `package.json` names the release files of the core.

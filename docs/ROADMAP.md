@@ -1,4 +1,7 @@
-# Lộ trình Open Silk
+# Lộ trình Open Backend
+
+<!-- [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tên Open Backend, sứ mệnh, mục One Silk; cột mốc M1–M7, thước đo, số đo và ngày giữ nguyên -->
+> **Tên:** Open Backend (trước đây là OpenSilk / Open Silk; đổi tên 2026-12-27). Cách viết tên và định nghĩa One Silk: [BRAND](BRAND.md). Các số đo và ngày ở §2–§3 là ảnh chụp tại ngày ghi, không cập nhật trong lần đổi tên này.
 
 <!-- [2026-11-29 04:41 PM Johnny Chu - Chu Hoàng Anh] TAM-NHIN — sứ mệnh, sáu thước đo thành công (kèm số đo hôm nay hoặc ghi "chưa đo"), bảy cột mốc tới 1.0 gắn vào phase / lane có sẵn. Cột mốc là ĐỀ XUẤT thứ tự, không đổi mã việc, không mở phase mới. -->
 
@@ -7,7 +10,7 @@
 
 ## 1. Sứ mệnh
 
-**Open Silk hướng tới dân chủ hoá việc xây dựng và làm chủ phần mềm quản trị doanh nghiệp.**
+**Open Backend là nền tảng để xây dựng các ứng dụng do doanh nghiệp làm chủ, đứng độc lập và liên thông được với nhau** — hướng tới dân chủ hoá việc xây dựng và làm chủ phần mềm quản trị doanh nghiệp.
 
 Một doanh nghiệp nhỏ phải có được phần mềm của riêng mình, dữ liệu của riêng mình, mà không cần một đội IT lớn. Một người biết nghiệp vụ, có AI hỗ trợ, phải dựng được một module chạy thật. Và khi doanh nghiệp lớn lên, các phần mềm đó phải **nối được vào nhau** mà không viết lại.
 
@@ -44,13 +47,32 @@ Mỗi cột mốc kết thúc bằng **một thứ nhìn thấy được và ki�
 
 ### Vì sao M5 là mốc quan trọng nhất
 
-M1–M4 làm cho **một app** dựng nhanh — nhiều framework khác cũng làm được. M5 là thứ chứng minh điều Open Silk nói ở trang đầu: dữ liệu doanh nghiệp chạy xuyên suốt giữa các app mà không gộp cơ sở dữ liệu. Trước M5, đó là thiết kế. Sau M5, đó là sự thật kiểm được bằng kịch bản:
+M1–M4 làm cho **một app** dựng nhanh — nhiều framework khác cũng làm được. M5 là thứ chứng minh điều Open Backend nói ở trang đầu: dữ liệu doanh nghiệp chạy xuyên suốt giữa các app mà không gộp cơ sở dữ liệu. Trước M5, đó là thiết kế. Sau M5, đó là sự thật kiểm được bằng kịch bản:
 
 1. Cake chạy riêng, có danh mục của mình.
 2. Cắm POS: đơn của Cake thành phiếu bán, có liên kết nguồn.
 3. Cắm Kế toán: danh mục chuyển chủ sang kế toán, Cake và POS giữ bản chiếu.
 4. Rút POS hai giờ: Cake vẫn chạy, sự kiện chờ ở outbox.
 5. Cắm lại: bắt kịp, không nhân đôi, đối soát khớp.
+
+## 3a. One Silk — trụ cột kinh nghiệm xuyên suốt lộ trình
+
+**One Silk** là trụ cột tích lũy và truyền thừa kinh nghiệm của Open Backend, gồm **Business Silk** (kinh nghiệm nghiệp vụ thật) và **Trust Silk** (kinh nghiệm kỹ thuật, vận hành và độ tin cậy). One Silk không phải một cột mốc, một sản phẩm hay một runtime: nó đi cạnh mọi cột mốc M1–M7 và không thêm phụ thuộc runtime nào. Định nghĩa và luật: [BRAND §1a](BRAND.md#1a-one-silk--trụ-cột-kinh-nghiệm).
+
+Kinh nghiệm được tích lũy theo hai đường, rồi quay lại module và app:
+
+```text
+Thực tế nghiệp vụ ─────────────────────────────► Business Silk ─┐
+Sự cố / vận hành ─► Failure Ledger ─► property · test · bằng chứng ─► Trust Silk ─┤
+                                                                                  ▼
+                         tra cứu + tái sử dụng đã kiểm chứng ─► module / app sau (Less Rediscovery)
+```
+
+- **Kiểm chứng:** [Silk Completion Gate](phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/56-SILK-COMPLETION-GATE.md) và [Silk maturity](phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/59-SILK-MATURITY.md); sợi của repo ở [`docs/silk/`](silk/index.json).
+- **Trust:** Trust Silk là kinh nghiệm của [Trust / Stability](trust/STABILITY.md); sự cố ghi ở sổ lỗi đã gặp [LOI-DA-GAP](LOI-DA-GAP.md) và Failure Ledger ([`trust/failure-ledger-growth.jsonl`](trust/failure-ledger-growth.jsonl)).
+- **Open BA:** người làm nghiệp vụ ghi kinh nghiệm thành Business Silk qua Open BA (repo `open-ba`).
+- **Ba Less:** Less Rebuilding (dùng lại Open Backend) · Less Rewriting (dùng lại năng lực / module) · **Less Rediscovery** (dùng lại kinh nghiệm One Silk).
+- **Hướng Portable Business Module / APR100:** chủ đã duyệt hướng; **chưa có kế hoạch** trong repo này. Tài liệu gần nhất hiện có: [PHASE-009 · 62 Composable ERP (CER)](phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/62-COMPOSABLE-ERP-CER.md) (baseline W0). Không thêm cột mốc mới ở đây cho tới khi có kế hoạch.
 
 ## 4. Sau 1.0 (hướng, chưa lập kế hoạch)
 

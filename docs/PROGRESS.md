@@ -1,4 +1,7 @@
-# Tiến độ kỹ thuật Open Silk
+# Tiến độ kỹ thuật Open Backend
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — chỉ đổi tên sản phẩm trong văn; số đo, phiên bản và trạng thái giữ nguyên làm ảnh chụp -->
+> **Tên:** Open Backend, trước đây là OpenSilk / Open Silk ([BRAND](BRAND.md)). Các con số, phiên bản và trạng thái trong tệp là **ảnh chụp tại ngày đo ghi ở từng dòng**; lần đổi tên này không cập nhật tiến độ. Nhãn chân trang trong mã hiện vẫn là "Open Silk phiên bản x" (đổi nhãn là việc mã, chưa làm).
 
 <!-- [2026-11-29 04:41 PM Johnny Chu - Chu Hoàng Anh] TAM-NHIN — bảng tiến độ kỹ thuật theo lớp L1–L5 + sợi chỉ xuyên suốt, theo phase, theo lane; mọi dòng có bằng chứng (tệp / test / PR) hoặc ghi "chưa đo". Viết tay, cập nhật mỗi khi lane bàn giao; số máy sinh nằm ở hai scoreboard. -->
 
@@ -56,7 +59,7 @@
 | Truy nguồn xuyên app (`core.trace.lookup`) | ☐ | — | T | S004-W4-4 |
 | Hợp đồng do bên giữ chuẩn phát, lõi phải qua bộ kiểm | ☑ | `standard-check` 0 chặn | R | — |
 
-### L1 — Open Silk Kernel
+### L1 — Open Backend Kernel
 
 | Hạng mục | Trạng thái | Bằng chứng | Lane | Còn thiếu |
 |---|---|---|---|---|
@@ -163,7 +166,7 @@ Scoreboard do lane R sinh từ `scoreboard.json`; yêu cầu đo lại ghi ở L
 | Rủi ro | Vì sao đáng lo | Ai giữ |
 |---|---|---|
 | Tiền và số lượng dùng số thực JS trong `defineEntity` | sai số làm lệch chứng từ / sổ | T (Q-FND-2: `decimal` / `qty` trước `field.ref`) |
-| Sợi chỉ xuyên app chưa chạy thật | điểm khác biệt chính của Open Silk mới chứng minh được trong một app | T (PHASE-002) |
+| Sợi chỉ xuyên app chưa chạy thật | điểm khác biệt chính của Open Backend mới chứng minh được trong một app | T (PHASE-002) |
 | `defineCache` còn thiếu xoá sau commit (R-CACHE-5) | `forget` chạy ngay chỗ gọi, có thể trước khi giao dịch commit | I (S006-C1-4), R duyệt móc `afterCommit` <!-- [2026-11-29 05:07 PM Johnny Chu - Chu Hoàng Anh] S006-C1-3 --> |
 | CI GitHub tắt | "đạt" đang dựa vào kiểm tại máy từng lane | chủ dự án |
 | ~~open-ketoan chưa lên bản phát hành của lõi~~ — đã lên: `origin/dev` cài gói phát hành v0.9.15 <!-- [2026-12-27 10:13 AM Johnny Chu - Chu Hoàng Anh] LANES 965 --> | đường nâng cấp đã chạy thật qua nhiều bản (0.9.9 → 0.9.15) | R (PHASE-001) |

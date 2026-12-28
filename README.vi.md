@@ -252,7 +252,7 @@ AI + tri thức nghiệp vụ tái sử dụng
         ↓
 Repository ứng dụng độc lập của bạn
         ↓
-OpenSilk Foundation + Universal App Runner
+Open Backend Foundation + Universal App Runner
         ↓
 Technical Trust + Business & Accounting Trust khi áp dụng
         ↓
@@ -260,6 +260,9 @@ Technical Trust + Business & Accounting Trust khi áp dụng
 ```
 
 **Small Core. Unlimited Business.** Độc lập mặc định, kết nối từ thiết kế. Các ứng dụng trao đổi qua định danh, chứng từ, API và sự kiện ổn định, không đọc trực tiếp CSDL của nhau.
+
+<!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — One Silk cùng một định nghĩa ở ba bản README; docs/BRAND.md §1a -->
+**One Silk** là trụ cột tích lũy và truyền thừa kinh nghiệm của Open Backend, gồm **Business Silk** (sợi kinh nghiệm nghiệp vụ) và **Trust Silk** (sợi kinh nghiệm kỹ thuật và độ tin cậy). Các sợi kinh nghiệm được tích lũy, kiểm chứng, quản lý phiên bản và tái sử dụng trong quá trình xây dựng, vận hành và phát triển phần mềm. One Silk không phải runtime và không thêm phụ thuộc lúc chạy: app chạy được khi không đọc sợi nào. Cách viết tên và luật: [docs/BRAND.md](docs/BRAND.md).
 
 ### Ranh giới kế toán
 

@@ -19,7 +19,7 @@
 │   giá vốn, kho, công nợ) · open-pos (sau)                                  │
 │   = bizcity.app.json + modules/ + kernel thuần + migration lịch sử         │
 ├────────────────────────────────────────────────────────────────────────────┤
-│ Lớp 1 — Repo lõi (open-silk)                                               │
+│ Lớp 1 — Repo lõi (open-backend)                                            │
 │   @bizcity/contracts · platform · module-sdk · catalog · web-shell ·       │
 │   accounting-contracts · server (MỚI) · cli (MỚI) · testing (MỚI, dev)     │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -38,10 +38,11 @@ Luật chiều phụ thuộc (kiểm bằng `tools/kiem-ranh-gioi.mjs` + `kiem-k
 | module của app → `@bizcity/platform/<đường sâu>` | ⚠ tạm cho phép, đếm ở scoreboard | đích: chỉ `@bizcity/module-sdk` (+ `/web`) |
 | app A → CSDL app B | ❌ | REST + outbox / inbox (ADR-0003) |
 
-## 2. Repo lõi `open-silk` — TO-BE
+## 2. Repo lõi `open-backend` — TO-BE
 
+<!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — repo đổi tên open-silk → open-backend 2026-12-27 -->
 ```text
-open-silk/
+open-backend/
 ├── packages/
 │   ├── contracts/              # đã có — kiểu, schema, vector dùng chung
 │   ├── accounting-contracts/   # đã có — hợp đồng kế toán, không ledger
@@ -213,7 +214,7 @@ Không có: bảng `items`, ĐVT, danh mục, server, kernel, sync. Kiểm bằn
 
 ## 7. Ngoài repo — điều học và quyết định
 
-| Mẫu | Nguồn | Hợp OpenSilk | Quyết định |
+| Mẫu | Nguồn | Hợp Open Backend | Quyết định |
 |---|---|---|---|
 | Core + addons, build theo nhánh, staging trung hoà | Odoo.sh | có — Open-Setup | **adapt**: trung hoà secret / egress ở staging (UAR-AT-21) |
 | Release group, bench, site lifecycle | Frappe Press / Bench | một phần | **adapt** khái niệm release group = (core, distribution, modules) khoá trong lockfile; **reject** bench CLI quản lý nhiều app trong một thư mục |

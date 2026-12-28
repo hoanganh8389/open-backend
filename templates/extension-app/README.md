@@ -21,7 +21,7 @@ It has no item table, unit, category, server, kernel or sync code. It references
 node tools/kiem-repo-khach.mjs <this folder> --loi <release folder with the .tgz files> [--loi <Distribution .tgz>] [--json]
 ```
 
-Run it from an open-silk checkout. It exits 0 when the repository passes, 1 with a list of problems, 2 on wrong usage. It fails when:
+Run it from an Open Backend checkout. <!-- [2026-12-28 05:12 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 --> It exits 0 when the repository passes, 1 with a list of problems, 2 on wrong usage. It fails when:
 
 - a file has the same hash as a file in a core or Distribution package (after normalizing line endings). License files and files under 64 bytes are skipped.
 - a SQL file alters, drops, recreates, writes to, indexes, triggers, sets policies or grants on a core table, or replaces or drops a core function.
@@ -33,19 +33,19 @@ Run it from an open-silk checkout. It exits 0 when the repository passes, 1 with
 
 Same steps as `templates/tarball-app`: `pnpm install`, `node ops.mjs migrate`, `node ops.mjs install`, `node main.mjs`. Then `GET /api/v1/computer-specs/attributes` lists the added attributes.
 
-Test: `node --test templates/extension-app/test/extension.test.mjs`. It packs the current core and runs the check on the packed release. It then installs this repository outside open-silk and migrates two empty databases: one with the core only, one with the core plus this repository. Every core table, column, constraint, index, trigger, policy and function must be identical in both. The test also runs seven mutations; each must be caught.
+Test: `node --test templates/extension-app/test/extension.test.mjs`. It packs the current core and runs the check on the packed release. It then installs this repository outside the Open Backend checkout and migrates two empty databases: one with the core only, one with the core plus this repository. Every core table, column, constraint, index, trigger, policy and function must be identical in both. The test also runs seven mutations; each must be caught.
 
 ## Languages
 
 <!-- [2026-12-14 08:43 PM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-4 — pointer -->
 
-Declare your own text in Vietnamese and English with the core's `defineMessages`; the framework text is already there. [How, and what is not translated yet](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/I18N.md).
+Declare your own text in Vietnamese and English with the core's `defineMessages`; the framework text is already there. [How, and what is not translated yet](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/I18N.md).
 
 ## Lint
 
 <!-- [2026-12-14 11:09 PM Johnny Chu - Chu Hoàng Anh] LINT-12 -->
 
-This app starts with [OpenSilk Lint](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-silk (after `pnpm install`) next to the app, then run this before each pull request:
+This app starts with [Open Backend Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and an Open Backend checkout (after `pnpm install`) next to the app, then run this before each pull request:
 
 ```bash
 node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main

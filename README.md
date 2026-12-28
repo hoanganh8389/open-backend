@@ -252,7 +252,7 @@ AI + reusable business knowledge
         ↓
 Your independent application repository
         ↓
-Open Silk Foundation + Universal App Runner
+Open Backend Foundation + Universal App Runner
         ↓
 Technical Trust + applicable Business & Accounting Trust
         ↓
@@ -260,6 +260,9 @@ A running, usable, verifiable application you own
 ```
 
 **Small Core. Unlimited Business.** Standalone by default. Connected by design. Independent applications can exchange data through stable identities, documents, APIs and events without sharing each other's databases.
+
+<!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — One Silk cùng một định nghĩa ở ba bản README; docs/BRAND.md §1a -->
+**One Silk** is a foundational experience pillar of Open Backend, comprising **Business Silk** (real-world business experience) and **Trust Silk** (engineering and reliability experience). These experience threads are accumulated, verified, versioned and reused throughout software development and operations. One Silk is not a runtime and adds no runtime dependency: an app runs without reading a single Silk. Naming and rules: [docs/BRAND.md](docs/BRAND.md).
 
 ### Accounting boundary
 
@@ -401,7 +404,7 @@ my-business/
   business/                # Specs, rules, acceptance examples
   bizcity.app.json         # App manifest, per current schema
   bizcity.lock.json        # Generated lock, where supported
-  package.json             # Pinned Open Silk dependencies
+  package.json             # Pinned Open Backend dependencies
   modules.mjs              # App module registration
   modules/                 # Business-specific declarations and logic
   db/migrations/           # App-owned migrations only

@@ -2,7 +2,7 @@
 
 <!-- [2026-12-14 09:20 PM Johnny Chu - Chu Hoàng Anh] BIZ-SPEC — tách khỏi SKILL.md: công cụ đọc web của AI tóm tắt trang dài, nên SKILL.md chỉ giữ một trang -->
 
-Đi kèm [SKILL.md](SKILL.md). Đọc khi viết. Dùng cho mọi repo trong hệ OpenSilk: open-silk, open-ketoan, open-cake, open-kiot và app dựng từ chúng.
+Đi kèm [SKILL.md](SKILL.md). Đọc khi viết. Dùng cho mọi repo trong hệ Open Backend (trước đây là OpenSilk): open-backend, open-ketoan, open-cake, open-kiot và app dựng từ chúng.
 
 <!-- [2026-12-14 08:31 PM Johnny Chu - Chu Hoàng Anh] BIZ-SPEC-CORE — chủ 2026-12-14: chuẩn xuất phát từ framework. Bản gốc ở open-silk/skills/business-specification; open-ketoan giữ bản chép y nguyên (opensilk-growth registry/skills.json kiểm). Đổi ở open-silk trước, đổi cùng lúc với TEMPLATE.md (tiếng Anh) -->
 
@@ -40,7 +40,7 @@ Link người dùng đưa là điểm bắt đầu, không phải giới hạn. 
 | Kế toán, kho, mua hàng, giá vốn, giá bán, công nợ, quỹ, tài sản | open-ketoan | https://raw.githubusercontent.com/hoanganh8389/open-ketoan/main/docs/silk/index.json (danh mục Silk) · https://github.com/hoanganh8389/open-ketoan/tree/main/docs/nghiep-vu · https://github.com/hoanganh8389/open-ketoan/tree/main/docs/huong-dan · https://github.com/hoanganh8389/open-ketoan/tree/main/docs/nghiem-thu |
 | Khách hàng, hội thoại, kênh Zalo / Facebook, chăm sóc, chiến dịch | open-cake | https://github.com/hoanganh8389/open-cake/tree/main/docs/phases · https://github.com/hoanganh8389/open-cake/tree/main/docs/contracts |
 | Bán tại quầy, ca bán, khuyến mại, trả hàng, sổ vận hành cửa hàng | open-kiot | https://raw.githubusercontent.com/hoanganh8389/open-kiot/main/docs/research/02-retail-business-canon.md · https://github.com/hoanganh8389/open-kiot/tree/main/docs/adr |
-| Đăng nhập, quyền, danh mục dùng chung, chứng từ, quy trình duyệt, báo cáo | open-silk | https://raw.githubusercontent.com/hoanganh8389/open-silk/main/README.md (bảng năng lực) · https://github.com/hoanganh8389/open-silk/tree/main/docs/guides |
+| Đăng nhập, quyền, danh mục dùng chung, chứng từ, quy trình duyệt, báo cáo | open-backend | https://raw.githubusercontent.com/hoanganh8389/open-backend/main/README.md (bảng năng lực) · https://github.com/hoanganh8389/open-backend/tree/main/docs/guides |
 
 Yêu cầu có tiền, hàng hoặc công nợ thì **luôn đọc open-ketoan**, dù link là repo nào. Mục 2 ghi rõ từng thứ đang có ở repo nào, commit nào; mục 5 ghi phần thiếu thuộc repo nào. Repo chưa có màn hay chưa có Silk thì nói vậy, không mượn màn của repo khác làm hiện trạng.
 

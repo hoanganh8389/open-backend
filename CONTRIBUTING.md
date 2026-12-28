@@ -1,8 +1,10 @@
-# Contributing to Open Silk
+# Contributing to Open Backend
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — Open Backend (formerly OpenSilk); repo open-backend -->
 
 <!-- [2026-12-08 06:03 PM Johnny Chu - Chu Hoàng Anh] README-STANDARD — CONTRIBUTING.md for contributors (audit file-recommended) -->
 
-Thanks for helping. Open Silk is the shared foundation that business apps build on: identity, permissions, documents, money, audit and upgrades. Changes here reach every app downstream, so the bar is clear and the checks are automatic. Follow the steps below and your PR moves fast.
+Thanks for helping. Open Backend (formerly OpenSilk / Open Silk, see [docs/BRAND.md](docs/BRAND.md)) is the shared foundation that business apps build on: identity, permissions, documents, money, audit and upgrades. Changes here reach every app downstream, so the bar is clear and the checks are automatic. Follow the steps below and your PR moves fast.
 
 ## Run it locally
 
@@ -36,4 +38,4 @@ Contributions are released under **GPL-2.0-or-later**, like the rest of the repo
 
 ## Questions
 
-Open an [issue](https://github.com/hoanganh8389/open-silk/issues). If Open Silk helps you, ⭐ star it.
+Open an [issue](https://github.com/hoanganh8389/open-backend/issues). If Open Backend helps you, ⭐ star it.

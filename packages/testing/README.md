@@ -206,7 +206,7 @@ Other commands:
 - `gc --older-than-days N [--dry-run]` deletes the artifacts of old, unpinned runs. Manifests and the index stay, and `verify` then reports those artifacts as unavailable.
 - `import <run folder>` copies a run from another machine. Importing the same run twice is a no-op; a different run with the same id is refused.
 
-In open-silk, `pnpm test` builds this subpath (`build:evidence`) and then runs the old chain (`test:chuoi`) through `node tools/ghi-bang-chung.mjs --kind test`.
+In Open Backend, `pnpm test` builds this subpath (`build:evidence`) and then runs the old chain (`test:chuoi`) through `node tools/ghi-bang-chung.mjs --kind test`.
 
 ## `bizcity-test` — run a large test suite with a bounded pool (experimental) <!-- [2026-12-13 02:47 PM Johnny Chu - Chu Hoàng Anh] PHASE-007 ATR-03 -->
 
@@ -231,6 +231,6 @@ A run is **not** a full PASS when a file is missing or reported twice, a batch f
 
 Database safety: only `TEST_DATABASE_URL` is used, only on local or `allowHosts` servers; `DATABASE_URL` is removed from child processes; only databases carrying the run token are dropped. Test files that change server-wide objects (roles, fixed database names) belong in `serial`.
 
-Step-by-step setup and troubleshooting: [Adaptive Test Runner guide](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
+Step-by-step setup and troubleshooting: [Adaptive Test Runner guide](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/ADAPTIVE-TEST-RUNNER.md).
 
 No speed figure is claimed: it has not been measured on a real app yet.

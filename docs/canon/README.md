@@ -1,4 +1,6 @@
-# Canon và chuẩn — áp cho open-core
+# Canon và chuẩn — áp cho Open Backend (mã máy `open-core`)
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
 <!-- [2026-11-27 11:20 PM Johnny Chu - Chu Hoàng Anh] C1 — chỗ trỏ tới luật cấp trên; repo này không giữ bản sao -->
 
@@ -17,5 +19,5 @@
 |---|---|
 | Canon (R-STD-UIF-17…22) | [bizcity-platform §2c](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-ITEM-LIFECYCLE-v1.md) |
 | Khuôn để bắt đầu | `templates/item-business-app` — `node tools/opensilk-template.mjs create <tên-app> --template item-business-app --to <thư mục>` |
-| Cổng chạy trong CI của app | `node <open-silk>/tools/kiem-uif-ung-dung.mjs --app . --strict` (app cũ: `--ghi` một lần để lập sổ nợ, từ đó chỉ được giảm) |
+| Cổng chạy trong CI của app | `node <open-backend>/tools/kiem-uif-ung-dung.mjs --app . --strict` (`<open-backend>` = thư mục chép repo Open Backend; bản chép cũ có thể tên `open-silk`) (app cũ: `--ghi` một lần để lập sổ nợ, từ đó chỉ được giảm) |
 | Hướng dẫn viết | [docs/guides/ITEM-LIFECYCLE.md](../guides/ITEM-LIFECYCLE.md) |

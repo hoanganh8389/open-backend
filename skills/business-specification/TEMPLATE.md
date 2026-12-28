@@ -2,7 +2,7 @@
 
 <!-- [2026-12-14 08:32 PM Johnny Chu - Chu Hoàng Anh] BIZ-SPEC-CORE — English edition of KHUON.md; change both together -->
 
-Goes with [SKILL.md](SKILL.md). Valid for every OpenSilk repo: open-silk, open-ketoan, open-cake, open-kiot and the apps built on them. Vietnamese documents use [KHUON.md](KHUON.md).
+Goes with [SKILL.md](SKILL.md). Valid for every Open Backend repo (formerly OpenSilk): open-backend, open-ketoan, open-cake, open-kiot and the apps built on them. Vietnamese documents use [KHUON.md](KHUON.md).
 
 ## The twenty sections
 
@@ -38,7 +38,7 @@ The pasted link is the starting point, not the limit. Read that repo, then the r
 | Accounting, stock, purchasing, costing, pricing, debt, cash, assets | open-ketoan | https://raw.githubusercontent.com/hoanganh8389/open-ketoan/main/docs/silk/index.json (Silk index) · https://github.com/hoanganh8389/open-ketoan/tree/main/docs/nghiep-vu · https://github.com/hoanganh8389/open-ketoan/tree/main/docs/huong-dan · https://github.com/hoanganh8389/open-ketoan/tree/main/docs/nghiem-thu |
 | Customers, conversations, Zalo / Facebook channels, care, campaigns | open-cake | https://github.com/hoanganh8389/open-cake/tree/main/docs/phases · https://github.com/hoanganh8389/open-cake/tree/main/docs/contracts |
 | Counter sales, shifts, promotions, returns, store operations | open-kiot | https://raw.githubusercontent.com/hoanganh8389/open-kiot/main/docs/research/02-retail-business-canon.md · https://github.com/hoanganh8389/open-kiot/tree/main/docs/adr |
-| Sign-in, permissions, shared master data, documents, approval, reports | open-silk | https://raw.githubusercontent.com/hoanganh8389/open-silk/main/README.md (capability table) · https://github.com/hoanganh8389/open-silk/tree/main/docs/guides |
+| Sign-in, permissions, shared master data, documents, approval, reports | open-backend | https://raw.githubusercontent.com/hoanganh8389/open-backend/main/README.md (capability table) · https://github.com/hoanganh8389/open-backend/tree/main/docs/guides |
 
 A request with money, stock or debt **always reads open-ketoan**, whichever link was pasted. Section 2 says which repo and commit each thing comes from; section 5 says which repo each gap belongs to. If a repo has no such screen or no Silk yet, say so; do not present another repo's screen as its current state.
 

@@ -2,7 +2,10 @@
 
 <!-- [2026-12-15 11:14 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-00 — open the phase from the owner's specification (2026-12-15); refreshed audit in 00-AUDIT, decisions in 05-DECISIONS, ADR-0019 -->
 
-**OpenSilk — One Core. One Upgrade. All compatible capabilities.**
+<!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — current wording uses Open Backend; audit tables, Q009 decisions and source links unchanged -->
+> **Name:** Open Backend, formerly OpenSilk (repo `open-backend`, formerly `open-silk`) — see [BRAND](../../BRAND.md). The audit tables, decision table (Q009-*) and source links below keep the wording of their date; old `open-silk` URLs redirect.
+
+**Open Backend — One Core. One Upgrade. All compatible capabilities.**
 
 | Field | Value |
 |---|---|
@@ -18,9 +21,9 @@
 
 ## 0. Executive decision / Tóm tắt cho chủ dự án
 
-OpenSilk phải là một nền tảng có khả năng **kế thừa xuyên repo**. Khi core tiến bộ, app không phải nghiên cứu lại, viết lại hoặc tích hợp thủ công từng capability chung. Nâng core hiện nay mới chủ yếu đổi các package `@bizcity/*`; chuẩn làm việc của agent, skill, Neuralese, index và Trust Tooling có vòng đời riêng. Điều đó gây lệch chuẩn ngay trong cùng một hệ sinh thái.
+Open Backend phải là một nền tảng có khả năng **kế thừa xuyên repo**. Khi core tiến bộ, app không phải nghiên cứu lại, viết lại hoặc tích hợp thủ công từng capability chung. Nâng core hiện nay mới chủ yếu đổi các package `@bizcity/*`; chuẩn làm việc của agent, skill, Neuralese, index và Trust Tooling có vòng đời riêng. Điều đó gây lệch chuẩn ngay trong cùng một hệ sinh thái.
 
-**Chốt hướng đề xuất:** một release/profile đã được xác minh, một CLI điều phối nâng cấp, một kế hoạch có thể xem trước, một báo cáo bằng chứng và một cơ chế kiểm tra khả năng kế thừa thực tế. Nguồn chuẩn và implementation hiện hữu vẫn ở repo chủ. Không biến bizcity-platform, AgentLess hay Open Library thành bản copy trong runtime OpenSilk.
+**Chốt hướng đề xuất:** một release/profile đã được xác minh, một CLI điều phối nâng cấp, một kế hoạch có thể xem trước, một báo cáo bằng chứng và một cơ chế kiểm tra khả năng kế thừa thực tế. Nguồn chuẩn và implementation hiện hữu vẫn ở repo chủ. Không biến bizcity-platform, AgentLess hay Open Library thành bản copy trong runtime Open Backend.
 
 Một lần người dùng/agent chủ động yêu cầu nâng cấp có thể thực hiện cả quy trình chuẩn trên branch/worktree phát triển; không đồng nghĩa tự ý deploy, nâng mọi repo, sửa nghiệp vụ, áp migration vào production hay công bố tri thức. App có quyền ghim phiên bản tương thích và dừng ở phiên bản cũ nếu chưa đạt.
 
@@ -84,7 +87,7 @@ The following are observed source/release/PR states, not newly executed tests. S
 
 Principles:
 
-- **UIU-R1: One source of truth per asset.** Standards/Neuralese tooling in Platform (its ADR-0007); runtime and release in OpenSilk; business rules in app; skill in its repo; distribution in Open Library. No source copying except managed generated projections/templates with provenance.
+- **UIU-R1: One source of truth per asset.** Standards/Neuralese tooling in Platform (its ADR-0007); runtime and release in Open Backend; business rules in app; skill in its repo; distribution in Open Library. No source copying except managed generated projections/templates with provenance.
 - **UIU-R2: One supported entry point.** `@bizcity/cli` delegates; reuse existing init, release, doctor, conformance and backup APIs. No additional competing upgrade CLI or agent framework.
 - **UIU-R3: Pin, never float.** Immutable release, source commit, exact artifact digest and compatibility range for all managed capabilities. Explicit unsupported/unknown states; never silently substitute `main` or an older index.
 - **UIU-R4: Minimal kernel / pay for what you use.** Agent tools are dev-time dependencies fetched on demand; optional components are not automatically added to app runtime. Supported profile can select applicable capabilities, not arbitrary unsafe combinations.
@@ -98,9 +101,9 @@ Principles:
 
 ```mermaid
 flowchart TD
-    P[Bizcity Platform: standards and verified tooling] --> M[OpenSilk release manifest / inheritance profile]
+    P[Bizcity Platform: standards and verified tooling] --> M[Open Backend release manifest / inheritance profile]
     S[AgentLess version and digest] --> M
-    C[OpenSilk runtime artifacts and migration metadata] --> M
+    C[Open Backend runtime artifacts and migration metadata] --> M
     M --> U[Existing @bizcity/cli: upgrade orchestrator]
     U --> A[Plan in clean app worktree]
     A --> V[Verify profile, compatibility, package graph]
@@ -358,8 +361,8 @@ Suggested slices (no dates promised):
 
 **Repository ownership:**
 
-- `open-silk`: phase, release manifest/profile association, CLI, package compatibility, existing test/backup/release machinery; lane R approves all releases.
-- `bizcity-platform`: standard/schema/vector extensions only if required, existing agents-block, Silk/Neuralese tooling and Trust checks. Keep MAT-14/MAT-16 implementation here under ADR-0007. Do not move or duplicate it to open-silk merely for packaging.
+- `open-backend` (formerly `open-silk`): phase, release manifest/profile association, CLI, package compatibility, existing test/backup/release machinery; lane R approves all releases.
+- `bizcity-platform`: standard/schema/vector extensions only if required, existing agents-block, Silk/Neuralese tooling and Trust checks. Keep MAT-14/MAT-16 implementation here under ADR-0007. Do not move or duplicate it to open-backend merely for packaging.
 - `opensilk-skills` and existing kits: consume profile in current init/starter, not new CLI. Discover actual current kit repo paths before claims; do not guess a directory or repo name.
 - `agentless-skill`: independently versioned source; no change if compatible version already works.
 - `open-ketoan`, `open-cake`, `open-kiot`: business source, app adapters, app-specific test and acceptance; owner reviews upgrade PRs. Respect PHASE-047/008 authority (Võ Hoàng).
@@ -414,4 +417,4 @@ Directly inspected repo sources and release/PR records (links are GitHub source 
 
 ---
 
-**North star:** Every compatible improvement in OpenSilk should become usable in existing applications through a safe, verifiable adoption path. More capabilities at the foundation must mean less rebuilding, less rewriting and less rediscovery at every consumer — not more maintenance or more runtime dependencies.
+**North star:** Every compatible improvement in Open Backend should become usable in existing applications through a safe, verifiable adoption path. More capabilities at the foundation must mean less rebuilding, less rewriting and less rediscovery at every consumer — not more maintenance or more runtime dependencies.

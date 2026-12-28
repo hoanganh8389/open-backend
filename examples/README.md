@@ -1,5 +1,5 @@
 <!-- [2026-11-30 07:44 PM Johnny Chu - Chu Hoàng Anh] S007-V-2 — hai app mẫu của đường vàng (PHASE-007, chủ chốt: sổ tài sản + đơn xin nghỉ) -->
-# App mẫu — đường vàng của OpenSilk
+# App mẫu — đường vàng của Open Backend
 
 Hai app nhỏ viết bằng khung khai báo của lõi, để thấy "khai thực thể + màn ⇒ có app" và để đo (lane A, S007-A-8) số dòng / thời gian có khung so với tự viết.
 

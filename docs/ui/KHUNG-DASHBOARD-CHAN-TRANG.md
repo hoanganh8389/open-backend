@@ -1,5 +1,8 @@
 # Khung dashboard chuẩn + chân trang phiên bản (FOOTER-1)
 
+<!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — ghi chú tên; nhãn chân trang trong mã chưa đổi -->
+> **Ghi chú tên (2026-12-28):** sản phẩm nay tên **Open Backend** (trước đây là Open Silk, xem [BRAND](../BRAND.md)). Quyết định của chủ ngày 2026-11-29 dưới đây giữ nguyên chữ lúc đó. Mã hiện vẫn vẽ nhãn "Open Silk phiên bản x" (`OpenSilkFooter`, `openSilkLabel()`): đổi nhãn hiển thị sang "Open Backend phiên bản x" là việc mã của lane I, chưa làm; tên thành phần và hàm giữ nguyên.
+
 <!-- [2026-11-29 08:48 PM Johnny Chu - Chu Hoàng Anh] FOOTER-1 — chủ 2026-11-29: "open-cake, open-ketoan, các repo khác trong tương lai khi sử dụng open-silk sẽ có thông tin phiên bản ở footer và có mockup shots chuẩn hoá dashboard view framework" -->
 
 > **Trạng thái:** **chủ đã duyệt** cả chân trang (2026-11-29: "chỉ cần ghi Open Silk phiên bản x, dưới cùng bên phải, nhỏ") và mockup dashboard d1 · d3 · d5 · d6 (2026-11-29: "Duyệt mockup dashboard") <!-- [2026-11-29 09:14 PM Johnny Chu - Chu Hoàng Anh] R-UX-14 — chủ duyệt mockup dashboard 2026-11-29 ("Duyệt mockup dashboard") -->. Mockup: [`mockup-src/dashboard.html`](mockup-src/dashboard.html) (#d1, #d3, #d4, #d5, #d6), ảnh [`mockup-shots/`](mockup-shots/).

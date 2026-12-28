@@ -239,7 +239,7 @@ AI + 可复用的业务知识
         ↓
 你自己的独立应用仓库
         ↓
-Open Silk Foundation + Universal App Runner
+Open Backend Foundation + Universal App Runner
         ↓
 技术信任 + 适用的业务与会计信任
         ↓
@@ -247,6 +247,9 @@ Open Silk Foundation + Universal App Runner
 ```
 
 **Small Core. Unlimited Business.** 默认独立运行，设计上互相连通。独立的应用通过稳定的身份、单据、API 和事件交换数据，而不必共享彼此的数据库。
+
+<!-- [2026-12-28 05:06 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — One Silk cùng một định nghĩa ở ba bản README; docs/BRAND.md §1a -->
+**One Silk** 是 Open Backend 积累与传承经验的支柱，由 **Business Silk**（真实业务经验）和 **Trust Silk**（工程与可靠性经验）组成。这些经验线索在软件开发与运维的全过程中被积累、验证、版本化并复用。One Silk 不是运行时，也不增加运行时依赖：应用不读取任何 Silk 也能运行。命名与规则见 [docs/BRAND.md](docs/BRAND.md)。
 
 ### 会计边界
 
@@ -387,7 +390,7 @@ my-business/
   business/                # 规格说明、规则、验收示例
   bizcity.app.json         # 应用清单，按当前 schema
   bizcity.lock.json        # 生成的锁文件（支持的地方）
-  package.json             # 锁定的 Open Silk 依赖
+  package.json             # 锁定的 Open Backend 依赖
   modules.mjs              # 应用模块注册
   modules/                 # 业务相关的声明和逻辑
   db/migrations/           # 只放应用自己的迁移

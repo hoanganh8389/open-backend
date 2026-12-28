@@ -79,7 +79,7 @@ Chủ chốt (2026-12-07): **thứ open-ketoan đang dùng nhiều thì chuyển
    Kèm test (bộ lọc theo cột, sắp, dòng tổng, ẩn cột, xuất đúng phần đang thấy…). Giữ dấu đóng góp của người viết hành vi gốc trong tệp mới.
 2. **Đóng băng phía lõi:** từ khi PR mở, lõi không thêm tính năng cho bản cũ của mình (vd bảng trong `ListScreen`).
 3. **open-ketoan (đội open-ketoan), một PR sau khi lõi phát hành:** đổi import sang web-shell, xoá bản riêng, chạy lại màn đã dùng nó.
-4. **Một nơi sửa:** từ đó mọi sửa lỗi / tính năng của thành phần này làm ở lõi; người góp của open-ketoan mở PR vào open-silk.
+4. **Một nơi sửa:** từ đó mọi sửa lỗi / tính năng của thành phần này làm ở lõi; người góp của open-ketoan mở PR vào Open Backend (repo `open-backend`). <!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
 ## 5. Câu hỏi cần chủ chốt
 

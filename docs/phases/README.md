@@ -1,4 +1,7 @@
-# Phase của Open Silk (repo `open-silk`)
+# Phase của Open Backend (repo `open-backend`)
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tiêu đề theo tên hiện hành; tên và mã phase giữ nguyên -->
+> Open Backend trước đây là OpenSilk / Open Silk, repo `open-silk` ([BRAND](../BRAND.md)). Tên thư mục và mã phase (vd `PHASE-001-OPEN-KETOAN-TREN-OPEN-CORE`) giữ nguyên.
 
 <!-- [2026-11-29 08:14 PM Johnny Chu - Chu Hoàng Anh] BRAND — Open Silk: sợi chỉ đỏ của dữ liệu doanh nghiệp (docs/BRAND.md) -->
 
