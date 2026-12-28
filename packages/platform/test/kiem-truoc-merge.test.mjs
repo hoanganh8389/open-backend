@@ -74,3 +74,10 @@ test('bộ phân tích chưa cài (depcruise: missing) ⇒ SKIP, không ĐẠT',
   assert.match(r.stdout, /· may0 .*SKIP.*npm ci/);
   assert.match(r.stdout, /FAIL chặn 0 · SKIP 1 · PASS 0/);
 });
+
+// [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n chặn (OB-L0 sau #1146): mức chặn, cần bizcity-platform (thiếu ⇒ SKIP)
+test('kiem-i18n ở mức chặn và cần bizcity-platform (thiếu ⇒ SKIP, không ĐẠT)', async () => {
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const m = DANH_SACH.find((x) => x.ten === 'kiem-i18n --check');
+  assert.ok(m && (m.muc ?? 'chan') === 'chan' && m.canNen === true, JSON.stringify(m));
+});
