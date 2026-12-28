@@ -251,3 +251,20 @@ const { loaded, skipped } = await loadModuleArtifacts({ appDir: '.', log });   /
 ## Hợp đồng chứng từ <!-- [2026-12-12 03:22 PM Johnny Chu - Chu Hoàng Anh] BAS-05 -->
 
 Module lấy schema và kiểu chứng từ ngay từ SDK, không cần thêm `@bizcity/contracts`: `ingestDocumentSchema` và từng loại (`saleDocumentSchema`, `transferDocumentSchema`, `customerPaymentDocumentSchema`…) cùng kiểu tương ứng (`IngestDocument`, `TransferDocument`, `TradeDocument`, `StockDocument`, `CashDocument`…). Đây là khuôn để kiểm dữ liệu; ghi sổ vẫn đi qua cổng của app (§1).
+
+## Phạm vi hệ thống cho app — `registerSystemScopeReason` <!-- [2026-12-29 01:47 AM Johnny Chu - Chu Hoàng Anh] OB-B1 -->
+
+RLS của lõi đóng khi chưa biết đơn vị (0039). Việc của app phải nhìn mọi đơn vị trước khi biết đơn vị (tra khoá / mã của riêng app, việc nền gộp mọi đơn vị) mở phạm vi hệ thống bằng **lý do của chính app**, không mượn lý do của lõi:
+
+```ts
+import { registerSystemScopeReason, withSystemScope } from '@bizcity/platform/core/security/system-scope';
+
+const TRA_MA = registerSystemScopeReason('app:ketoan.tra-ma-api'); // lúc nạp module; sai khuôn ⇒ ném SYSTEM_SCOPE_REASON_INVALID
+const row = await withSystemScope(db, TRA_MA, (tx) => tx.selectFrom('…').where('hash', '=', h).executeTakeFirst());
+// có đơn vị rồi ⇒ gắn đơn vị (enterTenant / withKnownTenant) rồi mới làm tiếp
+```
+
+- Khuôn: `app:<module>.<việc>` — chữ thường, số, `-` `_`; việc được có `.`.
+- Lý do chưa đăng ký (kể cả chuỗi lạ) ⇒ `withSystemScope` ném `SYSTEM_SCOPE_REASON_UNREGISTERED` trước khi mở, không đếm.
+- Đếm riêng: `systemScopeUses()` (lõi), `appSystemScopeUses()` (app). Mỗi lần mở gắn sự kiện span `bizcity.system_scope` với lý do.
+- Đã biết đơn vị thì không mở phạm vi hệ thống: dùng `withKnownTenant(conn, tenantId, fn)` (`@bizcity/platform/core/security/tenant-bind`).
