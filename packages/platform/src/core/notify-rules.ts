@@ -16,8 +16,9 @@
  *   Chống trùng bằng dedupeKey `rule:<quy tắc>:<sự kiện>[:<người>]` — giao lại sự kiện không thêm. Chuông luôn bật (không tắt bằng tuỳ chọn).
  * - email / zalo / webhook: người nhận là NGƯỜI DÙNG đang hoạt động (quyền ⇒ giải ra người đang có quyền, tối đa MAX_RECIPIENTS).
  *   Mỗi (quy tắc, sự kiện, người, kênh) một dòng `notification_deliveries`: sent, hoặc skipped (kênh chưa cấu hình ở đơn vị / người tắt nhận).
- *   Lỗi gửi ⇒ ném lỗi ⇒ outbox thử lại cả lần giao của kênh đó; dòng đã ghi trong lần hỏng bị huỷ cùng giao dịch, nên bộ gửi PHẢI chống trùng
- *   theo `idempotencyKey` (gửi kèm nhà cung cấp / tiêu đề webhook) — đó là hợp đồng của bộ gửi.
+ *   Lỗi gửi ⇒ ném lỗi ⇒ outbox thử lại cả lần giao của kênh đó. Dòng `sent` ghi NGAY sau khi gửi được, bằng kết nối riêng tự commit (L-258): giao dịch
+ *   giao việc huỷ (người nhận sau lỗi, commit hỏng) không xoá dấu "đã gửi", lần thử lại bỏ qua người đã nhận. Dòng `skipped` vẫn cùng giao dịch
+ *   (tính lại được). Còn một cửa sổ (gửi xong mà chưa ghi được dấu) nên bộ gửi VẪN nên chống trùng theo `idempotencyKey`.
  * - Nội dung là câu chữ + đường dẫn mở màn, không dữ liệu nhạy cảm (75 §4). Người nhận mở đường dẫn thì quyền đọc được kiểm lại.
  */
 import { z } from 'zod';
@@ -30,6 +31,8 @@ import { defineSubscriber, type EventEnvelope, type SubscriberDef } from './even
 import { audiencesOf, markNotificationsRead, myNotifications, sendNotification } from './notify.js';
 import { extraAuthz } from './security/role-assignments.js';
 import { egressPermit } from './egress.js';
+import { db } from '../db/client.js';
+import { currentRequest, withRequestContext } from './request-context.js';
 
 /**
  * Supported notification channels: `in_app`, `email`, `zalo` and `webhook`.
@@ -221,7 +224,16 @@ export function defineNotificationRule(rule: NotificationRuleDef): SubscriberDef
         let reason: string | null = null;
         if (!ready) { status = 'skipped'; reason = 'channel_unconfigured'; }
         else if (await optedOut(ctx.tx, ctx.tenantId, userId, channel, rule.id)) { status = 'skipped'; reason = 'opted_out'; }
-        else await sender!.send(ctx.tx, { tenantId: ctx.tenantId, userId, ruleId: rule.id, eventId: e.id, ...msg, idempotencyKey });
+        else {
+          await sender!.send(ctx.tx, { tenantId: ctx.tenantId, userId, ruleId: rule.id, eventId: e.id, ...msg, idempotencyKey });
+          // [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-258: dấu "đã gửi" ghi bằng kết nối riêng tự commit, NGAY sau khi gửi. Trước đây ghi trong ctx.tx ⇒ người nhận sau lỗi làm huỷ
+          //   cả giao dịch giao việc ⇒ mất dấu của người đã nhận ⇒ lần thử lại gửi lần hai. Kết nối riêng mang đơn vị của sự kiện (RLS).
+          const row = { tenant_id: ctx.tenantId, rule_id: rule.id, event_id: e.id, user_id: userId, channel, status, reason, idempotency_key: idempotencyKey };
+          const cur = currentRequest();
+          await withRequestContext({ ...(cur ?? { requestId: `notify-${e.id}`, correlationId: e.id }), tenantId: ctx.tenantId },
+            () => any(db).insertInto('notification_deliveries').values(row).onConflict((oc) => oc.columns(['tenant_id', 'idempotency_key']).doNothing()).execute());
+          continue;
+        }
         await any(ctx.tx).insertInto('notification_deliveries')
           .values({ tenant_id: ctx.tenantId, rule_id: rule.id, event_id: e.id, user_id: userId, channel, status, reason, idempotency_key: idempotencyKey }).execute();
       }
