@@ -8,6 +8,7 @@
  */
 import { sql } from 'kysely';
 import type { Db } from '../db/client.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { Errors } from './errors.js';
 
 /**
@@ -30,6 +31,11 @@ export interface NotifyInput {
  * @bizcity-role UIX DAT
  */
 export async function sendNotification(trx: Db, tenantId: string, source: string, n: NotifyInput): Promise<string | null> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(trx, String(tenantId), () => sendNotificationIn(trx, tenantId, source, n));
+}
+
+async function sendNotificationIn(trx: Db, tenantId: string, source: string, n: NotifyInput): Promise<string | null> {
   const title = n.title.trim();
   if (!title || title.length > 200) throw Errors.validation('Tiêu đề thông báo 1–200 ký tự');
   if (n.link && !n.link.startsWith('/')) throw Errors.validation('Đường dẫn thông báo phải bắt đầu bằng /');

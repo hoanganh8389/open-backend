@@ -111,6 +111,8 @@ export async function createFirstOwner(db: Db, input: FirstOwnerInput): Promise<
         const name = (input.tenantName ?? newCode).trim();
         if (!name || name.length > 160) throw Errors.validation('Tên đơn vị cần 1–160 ký tự', { field: 'tenantName' });
         const id = String(Number((await tx.selectFrom('tenants').select((e) => e.fn.max('id').as('m')).executeTakeFirst())?.m ?? 0) + 1);
+        // [2026-12-28 11:00 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — mã đơn vị đã biết TRƯỚC khi chèn: gắn đơn vị rồi mới INSERT (trigger của app trên tenants ghi bảng FORCE RLS; RLS đóng khi thiếu đơn vị, 0039)
+        await enterTenant(tx, id);
         await tx.insertInto('tenants').values({ id, code: newCode, name } as never).execute();
         tenant = { id, code: newCode, name };
       }

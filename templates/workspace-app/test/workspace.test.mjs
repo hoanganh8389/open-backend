@@ -98,7 +98,8 @@ test('F03 K1 does not see K2 or the other tenant: totals, rows, search, file, as
   const list = (await import('../modules/store/module.mjs')).default.actions.find((a) => a.id === 'store.order.list');
   assert.equal((await runAction(list, { businessDate: DAY }, { auth, requestId: 'mcp-1', via: 'mcp:test' })).data.total, '100.00');
   await db.transaction().execute(async (tx) => {
-    await sql`SELECT set_config('app.tenant_id', ${A}, true)`.execute(tx);
+    // [2026-12-28 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — việc nền gắn đơn vị bằng bizcity.tenant_id (RLS của lõi đóng khi thiếu đơn vị, 0039); app.tenant_id không có nghĩa với RLS
+    await sql`SELECT set_config('bizcity.tenant_id', ${A}, true)`.execute(tx);
     const { where } = await workspaceWhere({ seat: null, data: { tx }, legacyAuth: auth }, 'store:read', { branch: 'branch_id', warehouse: 'warehouse_id' });
     assert.equal((await sql`SELECT count(*)::int AS n FROM store_orders WHERE tenant_id = ${A} AND ${where}`.execute(tx)).rows[0].n, 1);
   });

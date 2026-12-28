@@ -30,6 +30,7 @@
  *      không bao giờ mất tin trong im lặng.
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { sql } from 'kysely';
 import { db } from '../db/client.js';
 import { authOf, effectivePermissionsWithTenantRoles, isKnownPermission, requireAuthenticated, withImplied, type Permission } from './auth.js';
@@ -87,7 +88,8 @@ async function currentScope(token: string, userId: string, tenantId: string): Pr
   const claims = await verifySession(token);
   if (!claims) return { ok: false, reason: 'expired' };
   if (claims.sub !== userId || String(claims.tid) !== tenantId) return { ok: false, reason: 'revoked' };
-  const s = await checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn);
+  // [2026-12-28 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — kiểm lại phiên của luồng SSE trong đơn vị của vé (có thể chạy từ hẹn giờ ngoài ngữ cảnh yêu cầu; RLS đóng khi thiếu đơn vị, 0039)
+  const s = await withKnownTenant(db, tenantId, () => checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn));
   if (!s.valid) return { ok: false, reason: 'revoked' };
   if (claims.perms) return { ok: true, permissions: withImplied(new Set(claims.perms.filter(isKnownPermission))) };
   const extra = await loadExtraAuthz(claims.sub, db);

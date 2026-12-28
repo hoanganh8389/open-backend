@@ -7,6 +7,7 @@
  */
 import { sql } from 'kysely';
 import type { Db } from '../../db/client.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 import { Errors } from '../errors.js';
 
 /**
@@ -59,6 +60,11 @@ const COLS = sql`id::text AS id, library_id, item_code, kind, content, basis_key
  * @bizcity-role DOC DAT
  */
 export async function createProposal(db: Db, tenantId: string | number, p: { libraryId: string; itemCode?: string; kind: ProposalKind; content: string; basisKey?: string }, actor: string): Promise<Proposal> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => createProposalIn(db, tenantId, p, actor));
+}
+
+async function createProposalIn(db: Db, tenantId: string | number, p: { libraryId: string; itemCode?: string; kind: ProposalKind; content: string; basisKey?: string }, actor: string): Promise<Proposal> {
   const r = await sql<Row>`INSERT INTO library_change_requests (tenant_id, library_id, item_code, kind, content, basis_key, created_by)
     VALUES (${String(tenantId)}::bigint, ${p.libraryId}, ${p.itemCode ?? null}, ${p.kind}, ${p.content.trim()}, ${p.basisKey ?? null}, ${actor})
     RETURNING ${COLS}`.execute(db);
@@ -70,6 +76,11 @@ export async function createProposal(db: Db, tenantId: string | number, p: { lib
  * @bizcity-role DOC DAT
  */
 export async function listProposals(db: Db, tenantId: string | number, q: { libraryId?: string; status?: ProposalStatus }): Promise<Proposal[]> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => listProposalsIn(db, tenantId, q));
+}
+
+async function listProposalsIn(db: Db, tenantId: string | number, q: { libraryId?: string; status?: ProposalStatus }): Promise<Proposal[]> {
   const r = await sql<Row>`SELECT ${COLS} FROM library_change_requests
     WHERE tenant_id = ${String(tenantId)}::bigint ${q.libraryId ? sql`AND library_id = ${q.libraryId}` : sql``} ${q.status ? sql`AND status = ${q.status}` : sql``}
     ORDER BY created_at DESC, id DESC LIMIT 500`.execute(db);
@@ -82,6 +93,14 @@ export async function listProposals(db: Db, tenantId: string | number, q: { libr
  * @bizcity-role DOC DAT
  */
 export async function updateProposal(
+  db: Db, tenantId: string | number, id: string, next: { status: ProposalStatus; resolvedVersion?: string; note?: string },
+  actor: string, canResolve: boolean,
+): Promise<Proposal> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => updateProposalIn(db, tenantId, id, next, actor, canResolve));
+}
+
+async function updateProposalIn(
   db: Db, tenantId: string | number, id: string, next: { status: ProposalStatus; resolvedVersion?: string; note?: string },
   actor: string, canResolve: boolean,
 ): Promise<Proposal> {

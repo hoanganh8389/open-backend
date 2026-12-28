@@ -22,6 +22,7 @@ const { documentListAction, documentExportAction } = await import('../dist/core/
 const { documentDetailAction, documentTransitionAction, documentNoteAction } = await import('../dist/entity/document-screen.js');
 const { searchAction } = await import('../dist/core/search.js');
 const { db } = await import('../dist/db/client.js');
+const { withRequestContext } = await import('../dist/core/request-context.js');
 const { z } = await import('zod');
 after(async () => { await db.destroy(); });
 
@@ -48,10 +49,11 @@ test('AT-14 tắt module ⇒ cổng, tìm, danh sách / xuất chứng từ, xem
   const who = nguoi(t, 1, 'documents:read', 'documents:write');
   let n = 0; const call = (a, input) => runAction(a, input, { auth: who, requestId: `dmx-${++n}`, ...(a.effect === 'write' ? { idempotencyKey: `dmx-key-${String(n).padStart(4, '0')}` } : {}) });
   await call(Item.actions.create, { name: 'Bàn gỗ dmx' });
-  await db.transaction().execute(async (trx) => {
+  // [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — dựng dữ liệu ngoài yêu cầu: gắn đơn vị của test (RLS đóng khi thiếu đơn vị, 0039)
+  await withRequestContext({ requestId: 'dmx-seed', correlationId: 'dmx-seed', tenantId: String(t) }, () => db.transaction().execute(async (trx) => {
     await documentSpine.mirror(trx, t, 'dmx.phieu', { key: 'P1', status: 'moi', title: 'Phiếu bàn gỗ dmx' }, 'user:1');
     await documentSpine.mirror(trx, t, 'dmo.phieu', { key: 'Q1', status: 'moi', title: 'Phiếu bàn gỗ khác' }, 'user:1');
-  });
+  }));
   const docTypes = async () => (await call(documentListAction, {})).data.data.map((r) => r.doc_type).sort();
   const searchSources = async () => (await call(searchAction, { q: 'bàn gỗ' })).data.groups.map((g) => [g.source, g.items.map((i) => i.title).sort()]);
 

@@ -38,6 +38,7 @@ import { hashPassword, verifyPassword } from './security/password.js';
 import { bumpSession } from './security/session-state.js';
 // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — tra vé làm mới theo băm trước khi biết đơn vị ⇒ phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 import {
   authError, caller, clearRefreshCookie, dummy, enterTenant, issueSession, LoginResultSchema, REFRESH_COOKIE, resolveTenant, revokeSessions, safeIp,
   throttleHit, toSec, Transport, UserSummary, weakPassword,
@@ -322,6 +323,11 @@ export const authChangePasswordAction = defineAction({
  * @bizcity-role GRD DAT
  */
 export async function pruneAuth(tx: Db, tenantId: string): Promise<{ sessions: number; tokens: number; throttle: number }> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ xoá 0 dòng im lặng)
+  return withKnownTenant(tx, String(tenantId), () => pruneAuthIn(tx, tenantId));
+}
+
+async function pruneAuthIn(tx: Db, tenantId: string): Promise<{ sessions: number; tokens: number; throttle: number }> {
   const cut = sql<Date>`now() - interval '30 days'`;
   const s = await tx.deleteFrom('user_sessions').where('tenant_id', '=', tenantId)
     .where((e) => e.or([e('expires_at', '<', cut), e('revoked_at', '<', cut)])).executeTakeFirst();
