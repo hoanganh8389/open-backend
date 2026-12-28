@@ -42,12 +42,12 @@ export NODE_ENV=production
 APP_RUNTIME_ROLE=myapp_runtime pnpm run migrate
 pnpm run install-modules
 
-# 5. Check before running: no line may be ✗
-export DB_SET_ROLE=myapp_runtime
-pnpm run doctor
+# 5. First tenant + owner, once (core newer than 0.9.17): the sign-in goes to .owner-signin.txt (mode 600, git-ignored)
+pnpm run bootstrap
 
-# 6. Start, then check it answers
-pnpm start            # prints READY <state>
+# 6. Start: bootstrap again (stops if a migration is not applied), doctor (stops on a ✗ line), then the server
+export DB_SET_ROLE=myapp_runtime
+pnpm run up           # prints READY <state>
 curl http://127.0.0.1:4100/api/v1/system/health/ready
 curl http://127.0.0.1:4100/api/v1/hello/ping
 curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may call (core newer than 0.9.17)
@@ -55,6 +55,8 @@ curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may c
 
 What you should see, and what it means:
 
+<!-- [2026-12-28 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — steps 5–6: bootstrap (first tenant + owner, local sign-in file) and up (bootstrap, doctor, start); nothing migrates by itself -->
+- `bootstrap` never migrates: with a migration not applied it stops with `UAR_SCHEMA_PENDING` and the command to run. On a database with no tenant it creates the first one (`main`, or `TENANT_CODE`) and its owner `owner@main.local` with a temporary password, changed at the first sign-in. Run again, it only says the owner exists. It runs as the login role, never as `DB_SET_ROLE`. This minimal app does not mount the sign-in routes yet (`AUTH_ACTIONS` of the core, mounted by the app); until it does, the account is ready but nobody can sign in over HTTP.
 - `doctor` ends with `0 fail`. Two warnings are expected on a fresh copy: the README has no `bizcity:core-version` block (add the line `doctor` prints), and the Failure Ledger needs an open-backend checkout (`--core <dir>`), which a standalone app does not have.
 - `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
@@ -93,7 +95,7 @@ The runner never migrates or installs at start. In production:
 <!-- [2026-12-26 02:00 PM Johnny Chu - Chu Hoàng Anh] VTP — tài liệu cho app ngoài (LANES §6 chủ → R · T, 2026-12-07) -->
 Do not run `pnpm install --ignore-workspace` here. That flag also skips `pnpm-workspace.yaml`, so `blockExoticSubdeps: false` is not applied and the install fails with `ERR_PNPM_EXOTIC_SUBDEP` (seen with pnpm 11.17). If the app sits inside another pnpm workspace, move it out, or copy the setting into that workspace's `pnpm-workspace.yaml`.
 
-The core writes run logs, attachments and evidence seals under `DATA_DIR` (default `./data`, relative to where you start the app). Keep it out of git: create a `.gitignore` with `node_modules/` and `data/`. In production, set `DATA_DIR` to a folder that survives deploys and is backed up.
+The core writes run logs, attachments and evidence seals under `DATA_DIR` (default `./data`, relative to where you start the app). Keep it out of git: the folder's `.gitignore` lists `node_modules/`, `data/` and `.owner-signin.txt`. In production, set `DATA_DIR` to a folder that survives deploys and is backed up.
 
 Add a module by creating `modules/<key>/`, adding one import line in `modules.mjs`, and running `node ops.mjs install` again.
 

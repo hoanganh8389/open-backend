@@ -114,3 +114,24 @@ test('ifMissing: đơn vị đã có chủ ⇒ skipped, không ghi, không lỗi
   assert.equal(r.password, '');
   assert.equal((await q('SELECT count(*)::int AS n FROM users')).rows[0].n, n);
 });
+
+// [2026-12-28 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — createTenant: đơn vị đầu tiên CHỈ khi CSDL chưa có đơn vị nào (ca CSDL trống chạy thật ở AT-01 của @bizcity/server)
+test('luật thuần decideFirstTenant: có ⇒ use; không có + xin + CSDL trống ⇒ create; còn lại ⇒ TENANT_NOT_FOUND', () => {
+  const v = [
+    [{ tenantFound: true, tenantsTotal: 3, createTenant: true }, 'use'],
+    [{ tenantFound: true, tenantsTotal: 0, createTenant: false }, 'use'],
+    [{ tenantFound: false, tenantsTotal: 0, createTenant: true }, 'create'],
+    [{ tenantFound: false, tenantsTotal: 0, createTenant: false }, 'TENANT_NOT_FOUND'],
+    [{ tenantFound: false, tenantsTotal: 1, createTenant: true }, 'TENANT_NOT_FOUND'],
+  ];
+  for (const [s, want] of v) assert.equal(F.decideFirstTenant(s), want, JSON.stringify(s));
+});
+
+test('createTenant khi đã có đơn vị ⇒ không thêm đơn vị thứ hai: mã lạ vẫn TENANT_NOT_FOUND, không ghi gì', { skip }, async () => {
+  const n = async (t) => (await q(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n;
+  const [t0, u0] = [await n('tenants'), await n('users')];
+  const e = await errOf(F.createFirstOwner(db, { tenantCode: 'dv-moi', createTenant: true, by: 'cli:test' }));
+  assert.equal(e.code, 'NOT_FOUND');
+  assert.equal(e.reason, 'TENANT_NOT_FOUND');
+  assert.deepEqual([await n('tenants'), await n('users')], [t0, u0]);
+});

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createServer as netServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -72,6 +72,12 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.match(noJwt.stderr, /^UAR_CONFIG_MISSING: core configuration is invalid .*JWT_SECRET/m, noJwt.stderr.slice(-800));
   assert.doesNotMatch(noJwt.stderr, /\n\s+at |EnvError/, noJwt.stderr.slice(-800));
 
+  // [2026-12-28 06:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — bootstrap không bao giờ migrate: CSDL trống ⇒ dừng UAR_SCHEMA_PENDING, không tạo đơn vị / tệp đăng nhập
+  const early = op(['bootstrap']);
+  assert.equal(early.status, 1, early.stdout + early.stderr);
+  assert.match(early.stderr, /^UAR_SCHEMA_PENDING: \d+ migration\(s\) not applied/m, early.stderr.slice(-800));
+  assert.ok(!existsSync(path.join(app, '.owner-signin.txt')), 'chưa migrate ⇒ không có tệp đăng nhập');
+
   const mig = op(['migrate']);
   assert.equal(mig.status, 0, mig.stdout + mig.stderr);
   assert.ok(Number(/APPLIED (\d+)/.exec(mig.stdout)?.[1]) > 1, `migrate áp lõi + app: ${mig.stdout}`);
@@ -114,6 +120,19 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   const RT = 'oc_at01_runtime';
   const m2 = op(['migrate'], { APP_RUNTIME_ROLE: RT });
   assert.equal(m2.status, 0, m2.stdout + m2.stderr);
+  // [2026-12-28 06:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — bootstrap trên CSDL chưa có đơn vị: đơn vị đầu tiên main + chủ owner@main.local, mật khẩu tạm vào .owner-signin.txt;
+  //   chạy bằng vai đăng nhập dù DB_SET_ROLE đặt; lần hai chỉ báo đã có chủ, không đổi tệp
+  const b1 = op(['bootstrap'], { DB_SET_ROLE: RT });
+  assert.equal(b1.status, 0, b1.stdout + b1.stderr);
+  assert.match(b1.stdout, /^OWNER created for tenant main: owner@main\.local/m, b1.stdout);
+  const signin = readFileSync(path.join(app, '.owner-signin.txt'), 'utf8');
+  assert.match(signin, /^tenant=main$/m); assert.match(signin, /^email=owner@main\.local$/m); assert.match(signin, /^password=\S{12,}$/m); assert.match(signin, /^must_change_password=true$/m);
+  assert.ok(!b1.stdout.includes(/^password=(.*)$/m.exec(signin)[1]), 'mật khẩu không in ra màn hình');
+  const b2 = op(['bootstrap'], { DB_SET_ROLE: RT });
+  assert.equal(b2.status, 0, b2.stdout + b2.stderr);
+  assert.match(b2.stdout, /^OWNER exists for tenant main/m);
+  assert.equal(readFileSync(path.join(app, '.owner-signin.txt'), 'utf8'), signin, 'lần hai không ghi lại tệp');
+  assert.match(readFileSync(path.join(app, '.gitignore'), 'utf8'), /^\.owner-signin\.txt$/m, 'tệp đăng nhập nằm ngoài git');
   const doc = spawnSync('pnpm', ['run', '--silent', 'doctor', '--json'], { cwd: app, env: { ...env, DB_SET_ROLE: RT }, encoding: 'utf8', timeout: 300_000, shell: win });
   const rep = JSON.parse(doc.stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? 'null');
   assert.equal(doc.status, 0, `doctor: ${(doc.stdout + doc.stderr).slice(-1500)}`);
