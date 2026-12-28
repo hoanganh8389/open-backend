@@ -359,9 +359,9 @@
       "at": "2026-12-28T20:33:47.529Z"
     },
     "packages/platform/test/list-action.test.mjs": {
-      "sha": "7c50c8e9c6858ec7441c271c29a126f0edb075ef127a00a9ef0f053cb1b442d5",
+      "sha": "d7bd7e678d549270aee56139a674411b52a4b797fb0cc33d024cb976d45d5b5c",
       "exit": 0,
-      "ms": 17199,
+      "ms": 6247,
       "tests": [
         {
           "name": "ListDef JSON: hợp lệ theo schema bizcity_list@1 của bizcity-platform; khai sai bị chặn ngay lúc khai",
@@ -391,7 +391,9 @@
           "name": "xuất csv: chặn chèn công thức ở ô văn bản; số âm vẫn là số",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "b190c02d0628a4bd7949526c32fae7cf69d639dc",
+      "at": "2026-12-28T20:47:07.034Z"
     },
     "packages/platform/test/search.test.mjs": {
       "sha": "5a989fd98208a28cb3fcb5b3fdd99a88cde590c085c235781edc403c8baaf728",
@@ -1152,9 +1154,9 @@
       ]
     },
     "packages/platform/test/import-nen.test.mjs": {
-      "sha": "bef2ad3ea006c4800926530fb488a6fbb23047845637c1d9d47bbaeeca63bb00",
+      "sha": "b0e3de6b1c1a13932a1e43684dea1f6984f0e504dd713d50ea12dea0b2f81775",
       "exit": 0,
-      "ms": 43319,
+      "ms": 12985,
       "tests": [
         {
           "name": "khai báo: import-start có ở thực thể ghi được, input .omit được (gắn HTTP làm vậy — L-138), không mở cho trợ lý / MCP",
@@ -1196,7 +1198,9 @@
           "name": "dọn hằng ngày: việc quá hạn giữ ⇒ xoá dòng (và tệp nếu còn — việc chờ \"Ghi\" bị bỏ quá 7 ngày)",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "b190c02d0628a4bd7949526c32fae7cf69d639dc",
+      "at": "2026-12-28T20:47:20.076Z"
     },
     "packages/platform/test/jobs.test.mjs": {
       "sha": "e4889f625507395521d3351932790c35e0f8579f2d6f8da582ec74ba22e94c74",
