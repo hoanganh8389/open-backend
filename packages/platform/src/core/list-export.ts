@@ -157,9 +157,10 @@ export async function startListExport(ctx: ActionContext, def: ListDef, format: 
   const tx = ctx.data.tx as Db;
   const tenantId = ctx.tenant.id;
   // đếm theo đúng bộ lọc + phạm vi + quyền của người gọi (bộ lọc sai ⇒ báo ngay, không xếp việc)
-  const count = (t: Db) => listEngine.run(t, tenantId, def, { ...query, cursor: undefined, limit: 1, count: 'exact', sums: false }, scope, viewer);
-  const estimatedRows = (def.runAs ? await def.runAs(tx, count) : await count(tx)).meta.total ?? 0;
   const max = exportBgMaxRows(format);
+  // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — đếm thật tới trần xuất (max + 1 ⇒ biết là vượt), không giờ chờ: quyết định xuất cần số đúng
+  const count = (t: Db) => listEngine.run(t, tenantId, def, { ...query, cursor: undefined, limit: 1, count: 'exact', sums: false }, scope, viewer, { countCap: max + 1, countTimeoutMs: 0 });
+  const estimatedRows = (def.runAs ? await def.runAs(tx, count) : await count(tx)).meta.total ?? 0;
   if (estimatedRows > max) {
     throw Errors.validation(`Danh sách có ${estimatedRows} dòng — quá trần xuất nền ${max} dòng${format === 'xlsx' ? ' của xlsx (csv / ndjson tới 200000 dòng)' : ''}; thu hẹp bộ lọc`,
       { reason: 'EXPORT_TOO_LARGE', max, rows: estimatedRows, fix: 'filter' });

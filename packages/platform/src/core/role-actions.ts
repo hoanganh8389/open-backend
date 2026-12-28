@@ -15,6 +15,7 @@
  *   core.roles.archive      POST  /api/v1/roles/:key/archive                      ngừng dùng (is_active = false; lần gán còn, không cấp gì; không xoá)
  *   core.roles.restore      POST  /api/v1/roles/:key/restore                      dùng lại vai riêng đã ngừng (is_active = true; lý do bắt buộc; lịch sử: role_updated)
  *   core.roles.matrix       GET   /api/v1/roles/matrix                            ma trận quyền × vai (vai hệ thống + vai riêng): Có / Cấm / — và nguồn từng ô
+ *   core.roles.effective    GET   /api/v1/roles/effective                         theo vai: quyền hiệu lực (kể cả kéo theo, đã trừ Cấm) + nguồn + quyền bị Cấm chặn
  *   core.roles.assign       POST  /api/v1/users/:id/roles                         người × vai × phạm vi × mục đích × hiệu lực × lý do; quyền rủi ro cao ⇒ xác thực lại
  *   core.roles.revoke       POST  /api/v1/users/:id/roles/:assignmentId/revoke    revoked_* + lý do ≥ 3 ký tự; không sửa dòng cũ
  *   core.roles.history      GET   /api/v1/roles/history                           hợp nhất user_role_assignments · tenant_role_rules · audit_logs, con trỏ keyset
@@ -37,7 +38,7 @@ import { z } from 'zod';
 import { ERROR_CODES, type ErrorReason, decimalFromDb } from '@bizcity/contracts';
 import type { Db } from '../db/client.js';
 import { defineAction, type ActionContext, type AnyActionDef } from './actions.js';
-import { effectivePermissionsWithTenantRoles, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
+import { effectivePermissionsWithTenantRoles, impliersOf, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
 import { CORE_PERMISSION_META, codePermissions } from './authz/catalog.js';
 import { matchPattern } from './authz/engine.js';
 import { AppError, Errors } from './errors.js';
@@ -406,6 +407,64 @@ export const rolesMatrixAction = defineAction({
         cells: Object.fromEntries(resolved.map((r, i) => [r.key, matrixCell(r, grants[i]!, d.key)])),
       })),
     };
+  },
+});
+
+// [2026-12-28 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2-ROLEPERM — quyền hiệu lực theo vai cho màn luật (o5 của console #1100): cùng bộ tính với core.roles.matrix
+//   (grantsOf + matrixCell), xoay theo vai; via = role / base / allow (cấp trực tiếp) hoặc implied (chỉ có nhờ quyền kéo theo, impliedBy nêu quyền gốc).
+/** Quyền vai hệ thống cấp TRỰC TIẾP (trước bước kéo theo) — cùng luật với rolePermissions. */
+function directOfSystem(key: string): Set<string> {
+  const def = roleDef(key);
+  const out = new Set<string>(def?.admin ? (PERMISSIONS as readonly string[]) : (def?.permissions ?? []));
+  for (const p of listModulePermissions()) if (ADMIN_ROLES.has(key) || p.roles?.includes(key)) out.add(p.key);
+  return out;
+}
+const EffectivePermission = z.object({ key: z.string(), via: z.enum(['role', 'base', 'allow', 'implied']), impliedBy: z.array(z.string()) }).strict();
+/**
+ * Action `core.roles.effective`: per role (system roles + the tenant's own roles), its effective permissions — direct grants, implied ones and deny rules applied — with the source of each and the permissions a deny rule removes.
+ * @bizcity-role GRD
+ */
+export const rolesEffectiveAction = defineAction({
+  id: 'core.roles.effective', title: 'Quyền hiệu lực theo vai', tags: ['roles'],
+  description: 'Theo từng vai (vai hệ thống + vai riêng của đơn vị): quyền hiệu lực sau khi kéo theo và trừ luật Cấm; via = role (vai hệ thống) · base (vai gốc) · allow (luật Cho) · implied (kéo theo, impliedBy = quyền gốc); '
+    + 'denied = quyền vai có nhưng luật Cấm chặn (deniedBy). Cùng bộ tính với core.roles.matrix. Vai riêng đã ngừng dùng chỉ có khi includeArchived = 1.',
+  permission: 'users:write', effect: 'read', idempotency: 'natural',
+  input: z.object({ includeArchived: queryBool.describe('1 = kèm vai riêng đã ngừng dùng') }),
+  output: z.object({
+    roles: z.array(z.object({
+      key: z.string(), label: z.string(), type: z.enum(['system', 'tenant']), admin: z.boolean(), baseRole: z.string().nullable(), isActive: z.boolean(),
+      permissions: z.array(EffectivePermission), denied: z.array(z.object({ key: z.string(), deniedBy: z.string() }).strict()),
+    }).strict()),
+  }),
+  expose: { http: { method: 'GET', path: '/api/v1/roles/effective' }, mcp: false, ai: 'deny' },
+  async handler(ctx, input) {
+    const tx = ctx.data.tx as unknown as Db;
+    const t = ctx.tenant.id;
+    const archived = input.includeArchived === true;
+    const tenantRows = (await sql<TenantRoleRow>`SELECT id::text, code, label, kind, base_role, is_active, version, created_by, created_at FROM tenant_roles
+      WHERE tenant_id = ${t} AND (is_active OR ${archived}) ORDER BY is_active DESC, code`.execute(tx)).rows.filter((row) => !isKnownRole(row.code));
+    const resolved: Resolved[] = [
+      ...listRoles().sort((a, b) => a.key.localeCompare(b.key)).map((d): Resolved => ({ type: 'system', key: d.key, label: d.label, app: d.app, admin: ADMIN_ROLES.has(d.key) })),
+      ...tenantRows.map((row): Resolved => ({ type: 'tenant', key: row.code, row })),
+    ];
+    const keys = codePermissions().map((d) => d.key);
+    const roles = await Promise.all(resolved.map(async (r) => {
+      const g = await grantsOf(tx, t, r);
+      const direct = r.type === 'system' ? directOfSystem(r.key) : new Set<string>([...(r.row.base_role ? directOfSystem(r.row.base_role) : []), ...g.allow.filter(isKnownPermission)]);
+      const permissions: z.infer<typeof EffectivePermission>[] = [];
+      const denied: { key: string; deniedBy: string }[] = [];
+      for (const key of keys) {
+        const cell = matrixCell(r, g, key);
+        if (cell.deniedBy) denied.push({ key, deniedBy: cell.deniedBy });
+        if (!cell.granted) continue;
+        const implied = !direct.has(key);
+        permissions.push({ key, via: implied ? 'implied' : cell.from!, impliedBy: implied ? impliersOf(key).filter((b) => g.grants.has(b)) : [] });
+      }
+      return r.type === 'system'
+        ? { key: r.key, label: r.label, type: 'system' as const, admin: r.admin, baseRole: null, isActive: true, permissions, denied }
+        : { key: r.key, label: r.row.label, type: 'tenant' as const, admin: false, baseRole: r.row.base_role, isActive: r.row.is_active, permissions, denied };
+    }));
+    return { roles };
   },
 });
 
@@ -879,5 +938,5 @@ type RawSql = ReturnType<typeof sql>;
  * @bizcity-role GRD
  */
 export const ROLE_ACTIONS: readonly AnyActionDef[] = [
-  rolesListAction, rolesPermissionsAction, rolesHistoryAction, rolesMatrixAction, rolesGetAction, rolesCreateAction, rolesUpdateAction, rolesArchiveAction, rolesRestoreAction, rolesAssignAction, rolesRevokeAction,
+  rolesListAction, rolesPermissionsAction, rolesHistoryAction, rolesMatrixAction, rolesEffectiveAction, rolesGetAction, rolesCreateAction, rolesUpdateAction, rolesArchiveAction, rolesRestoreAction, rolesAssignAction, rolesRevokeAction,
 ] as AnyActionDef[];
