@@ -29,7 +29,7 @@ Mỗi API trỏ tới một năng lực trong [`bizcity-standard.json`](https://
 
 <!-- [2026-12-14 08:43 PM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-4 — giới hạn hiện tại của SDK -->
 
-SDK chưa có chỗ khai danh mục chữ. App chứa module khai `defineMessages('<key>', { vi, en })` thay module, theo [hướng dẫn i18n](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/I18N.md). Module không tự viết bộ dịch.
+SDK chưa có chỗ khai danh mục chữ. App chứa module khai `defineMessages('<key>', { vi, en })` thay module, theo [hướng dẫn i18n](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/I18N.md). Module không tự viết bộ dịch.
 
 ## Lệnh
 

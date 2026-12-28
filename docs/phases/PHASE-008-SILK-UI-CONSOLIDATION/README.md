@@ -6,7 +6,10 @@
 **Lane:** R, together with open-ketoan PHASE-047 (app side).
 **Priority:** P0. This phase closes View Framework and i18n consolidation before Report Framework 2.0 (P1) rolls out widely.
 **Level:** K0 for this pull request (documents only).
-**Principle:** OpenSilk grows. Business apps get thinner. Less Rebuilding · Less Rewriting · Less Rediscovery.
+<!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — current wording uses Open Backend; recorded decisions and hand-offs unchanged -->
+> **Name:** Open Backend, formerly OpenSilk (repo `open-backend`, formerly `open-silk`) — see [BRAND](../../BRAND.md). Recorded decisions and hand-offs keep the wording of their date.
+
+**Principle:** Open Backend grows. Business apps get thinner. Less Rebuilding · Less Rewriting · Less Rediscovery.
 
 | File | One line |
 |---|---|
@@ -16,11 +19,11 @@
 
 ## 1. Outcome and non-goals
 
-One generic UI implementation, many business applications. open-ketoan is the first real consumer and the source of proven behaviour. It must not grow into a second general-purpose UI framework. Anything extracted from an app reaches other apps through released OpenSilk packages.
+One generic UI implementation, many business applications. open-ketoan is the first real consumer and the source of proven behaviour. It must not grow into a second general-purpose UI framework. Anything extracted from an app reaches other apps through released Open Backend packages.
 
 | Layer | Owns | Never owns |
 |---|---|---|
-| OpenSilk (`@bizcity/web-shell`) | rendering, grid model, list actions, filter and scope primitives, dialogs, locale-aware inputs, document presentation, view contracts, accessibility, interaction state, theme | accounting rules, Vietnamese accounting terms, ledger, posting |
+| Open Backend (`@bizcity/web-shell`) | rendering, grid model, list actions, filter and scope primitives, dialogs, locale-aware inputs, document presentation, view contracts, accessibility, interaction state, theme | accounting rules, Vietnamese accounting terms, ledger, posting |
 | open-ketoan | business rules, document types, ledger and posting, domain fields, Vietnam terminology, screens, policies, permitted commands, datasets, domain renderers | a generic grid, toolbar, dialog or input that Silk already provides |
 | bizcity-platform | standards, conformance policy, Lint, i18n and code-quality measurement, Evidence Ledger schema | product code |
 
@@ -32,7 +35,7 @@ One generic UI implementation, many business applications. open-ketoan is the fi
 
 [PHASE-047](https://github.com/hoanganh8389/open-ketoan/tree/main/docs/phases/PHASE-047-VIEW-FRAMEWORK) already exists and is very active (42 work items, most merged on 2026-12-14/15). Under D047-1, Võ Hoàng holds full authority over the View Framework scope inside open-ketoan. PHASE-008 does not override that authority or duplicate its work.
 
-| Question | PHASE-047 (open-ketoan) | PHASE-008 (open-silk) |
+| Question | PHASE-047 (open-ketoan) | PHASE-008 (open-backend) |
 |---|---|---|
 | What it is | app-side consistency: every screen uses the shared app frame (`@/components/khung`, MH11 layout), no raw tables, no hand-built dialogs, i18n on screens | framework ownership: each generic behaviour has exactly one implementation, in Silk, proven by parity tests, released, then consumed |
 | Unit of work | a screen or a module | a capability (GRID, LIST, FILTER, DIALOG, LOCALE, DOC, SHELL, REPORT) |
@@ -69,7 +72,7 @@ Order: SUC-00 → SUC-01…06 in small slices → candidate package → parity a
 | SUC-05 | DOCUMENT UI and `LineGrid` | 01–04 as needed | one purchase / sale / voucher pilot with totals, posting and permissions unchanged; view and edit modes; row validation; keyboard | ☐ S047-49 |
 | SUC-06 | SHELL: `@ketoan/ui-kit` and `uiKitHost` become thin adapters | 01–05 | modules keep their public imports; generic code lives in Silk; reusable views run without accounting dependencies; the tab workspace and window dock part is SUC-06b ([30](30-SUC-06B-SHELL-SEAMS.md)) | ☐ S047-50 |
 | SUC-07 | staged consumer migration; cross-app proof in open-cake | each released slice | open-ketoan pins the released tarball; open-cake reuses ≥ 1 extracted capability; rollback tried on a copy / test database | ☐ S047-51 |
-| SUC-08 | Framework Adoption measurement and anti-regression in OpenSilk Lint, on the existing Evidence Ledger | after 00; runs alongside | rule proposed in bizcity-platform (R-LINT-9), shadow first, fixtures for false positives, baseline with no new debt | ☐ S047-52 |
+| SUC-08 | Framework Adoption measurement and anti-regression in Open Backend Lint, on the existing Evidence Ledger | after 00; runs alongside | rule proposed in bizcity-platform (R-LINT-9), shadow first, fixtures for false positives, baseline with no new debt | ☐ S047-52 |
 | SUC-09 | remove proven duplicates, full regression, release, close-out | 01–08 | the gates in §5 | ☐ S047-53 |
 
 **First slices, in order** (from the gaps in [10](10-CAPABILITY-MAP.md)):

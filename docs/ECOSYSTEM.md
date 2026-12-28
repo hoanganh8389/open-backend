@@ -1,4 +1,7 @@
-# Hệ sinh thái Open Silk
+# Hệ sinh thái Open Backend
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tên Open Backend (repo open-backend); số phiên bản và ngày đo là ảnh chụp, không cập nhật -->
+> **Tên:** Open Backend, trước đây là OpenSilk / Open Silk ([BRAND](BRAND.md)). Phiên bản, commit và trạng thái dưới đây là **ảnh chụp tại ngày đo**, không phải tình trạng hôm nay.
 
 <!-- [2026-11-29 04:41 PM Johnny Chu - Chu Hoàng Anh] TAM-NHIN — danh sách repo quanh Open-Core: ba repo nền, app đang dùng nhân, app nối qua hợp đồng, app trong kế hoạch. Phiên bản lõi ghi theo package.json đo được, không theo lời kể. -->
 
@@ -10,7 +13,7 @@
 | Repo | Vai | Giữ gì |
 |---|---|---|
 | [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) | **luật** (open-platform) | 44 chuẩn `BIZCITY-*`, schema, vector, bộ kiểm `standard-check` |
-| [Open Silk](https://github.com/hoanganh8389/open-silk) (repo `open-silk`, mã app `open-core`) | **nhân** — sợi chỉ | mã `@bizcity/*`, migration của nhân, bản phát hành |
+| [Open Backend](https://github.com/hoanganh8389/open-backend) (repo `open-backend`, trước đây `open-silk`; mã app `open-core`) | **nhân** — sợi chỉ | mã `@bizcity/*`, migration của nhân, bản phát hành |
 | [bizcity-open-setup](https://github.com/hoanganh8389/bizcity-open-setup) | **cấp bản cài** | tạo và quản lý site: mỗi site một CSDL PostgreSQL |
 
 Luật cấp hệ nằm ở canon của open-hub.
@@ -26,7 +29,7 @@ Luật cấp hệ nằm ở canon của open-hub.
 
 | Repo | Là gì | Tình trạng |
 |---|---|---|
-| open-kiot (`bizcity-open-kiot`, riêng tư) | Open Retail Transaction Framework: lõi giao dịch bán lẻ, plugin WordPress (PHP + MySQL) | **chưa khởi tạo trên Open Silk.** Nói chuyện với hệ qua hợp đồng chung; bản TypeScript trên nhân để sau |
+| open-kiot (`bizcity-open-kiot`, riêng tư) | Open Retail Transaction Framework: lõi giao dịch bán lẻ, plugin WordPress (PHP + MySQL) | **chưa khởi tạo trên Open Backend.** Nói chuyện với hệ qua hợp đồng chung; bản TypeScript trên nhân để sau |
 | open-pos · open-pos-backend (riêng tư) | POS WordPress nhiều cửa hàng, mỗi cửa hàng một đơn vị kế toán | đi cùng open-ketoan qua cầu nối |
 | [open-ketoan-bridge](https://github.com/hoanganh8389/open-ketoan-bridge) | Cầu nối open-pos ⇄ open-ketoan: đẩy chứng từ, nhận sự kiện | cầu riêng — sẽ thay bằng đường đồng bộ chung của nhân khi PHASE-002 xong |
 | [open-crm](https://github.com/hoanganh8389/open-crm) | CRM dạng plugin PHP; open-cake là bản web của nó | chưa dùng nhân |

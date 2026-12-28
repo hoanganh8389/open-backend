@@ -1,11 +1,13 @@
 ---
 name: business-specification
-description: Write a complete business specification (PDF plus Markdown) for an accounting-connected feature from a link to any OpenSilk repository (open-silk, open-ketoan, open-cake, open-kiot or an app built on them) - current state, flow, mockups with missing parts in red, rules, worked numbers, requirements, acceptance cases, scorecards and a handoff for developers. Use when the user shares a repo link and asks for a business document, specification, BRD, flow or mockup, or says "tạo tài liệu nghiệp vụ", "viết đặc tả". Reading the web is enough, nothing to install.
+description: Write a complete business specification (PDF plus Markdown) for an accounting-connected feature from a link to any Open Backend repository (open-backend, formerly open-silk; open-ketoan, open-cake, open-kiot or an app built on them) - current state, flow, mockups with missing parts in red, rules, worked numbers, requirements, acceptance cases, scorecards and a handoff for developers. Use when the user shares a repo link and asks for a business document, specification, BRD, flow or mockup, or says "tạo tài liệu nghiệp vụ", "viết đặc tả". Reading the web is enough, nothing to install.
 ---
 
 <!-- [2026-12-14 08:31 PM Johnny Chu - Chu Hoàng Anh] BIZ-SPEC-CORE — the standard comes from the framework; every app repo links here -->
 
-# Write a business specification from an OpenSilk repo
+# Write a business specification from an Open Backend repo
+
+<!-- [2026-12-28 05:12 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
 The user is an accountant, shop manager or owner. They paste one repo link and one sentence. You do the rest and return **a PDF plus the same content in Markdown**, in **the language they wrote in**. They do not need to know GitHub, Silk or code. If something is unknown, still deliver a draft that names the assumption and the decision needed.
 
@@ -13,8 +15,8 @@ The user is an accountant, shop manager or owner. They paste one repo link and o
 
 | Document language | Template |
 | --- | --- |
-| Vietnamese | https://raw.githubusercontent.com/hoanganh8389/open-silk/main/skills/business-specification/KHUON.md |
-| English or other | https://raw.githubusercontent.com/hoanganh8389/open-silk/main/skills/business-specification/TEMPLATE.md |
+| Vietnamese | https://raw.githubusercontent.com/hoanganh8389/open-backend/main/skills/business-specification/KHUON.md |
+| English or other | https://raw.githubusercontent.com/hoanganh8389/open-backend/main/skills/business-specification/TEMPLATE.md |
 
 Copy all 20 section titles into your draft before writing. If your web tool returns only a summary, ask it again: "Copy the 20-row section table word for word."
 

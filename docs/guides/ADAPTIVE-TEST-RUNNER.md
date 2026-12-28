@@ -4,7 +4,7 @@
 
 Experimental, opt-in, development only. It runs your existing `node:test` or Vitest files in batches, gives each batch its own process and database, and records the run so that "everything passed" can be checked afterwards. Your `test` script does not change.
 
-It ships in `@bizcity/testing` from the first release after 0.8.0. Before that, run `packages/testing/bin/bizcity-test.mjs` from an Open Silk checkout.
+It ships in `@bizcity/testing` from the first release after 0.8.0. Before that, run `packages/testing/bin/bizcity-test.mjs` from an Open Backend checkout (formerly OpenSilk). <!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
 ## 1. Decide whether you need it
 
@@ -68,7 +68,7 @@ npx bizcity-test run --prioritize
 The plan records the id, version, commit and digest of every Silk it used, so you can trace why a file ran first. Change a Silk and the order changes. A retry must use the same order as the run it retries. Only your own repository's Silks count: a Silk that names another app's file does not move anything here.
 
 <!-- [2026-12-17 09:59 AM Johnny Chu - Chu Hoàng Anh] ONE-SILK ATM-1 — đo thật, không tuyên bố tiết kiệm -->
-Measured once on Open Silk's own `packages/platform` suite (204 files, 4 workers, local Postgres, same commit): with a fake regression that removes the permission check, 39 of the 40 newly failing files were the same in both orders (the 40th differed: one flaky verifier per run, see LOI-DA-GAP L-212) and both runs took about 605 s; the first failure came after 11.6 s without the flag and 9.8 s with it. That regression breaks a file that already sorts first by name, so this run does not show what prioritising is worth. No saving is claimed yet.
+Measured once on Open Backend's own `packages/platform` suite (204 files, 4 workers, local Postgres, same commit): with a fake regression that removes the permission check, 39 of the 40 newly failing files were the same in both orders (the 40th differed: one flaky verifier per run, see LOI-DA-GAP L-212) and both runs took about 605 s; the first failure came after 11.6 s without the flag and 9.8 s with it. That regression breaks a file that already sorts first by name, so this run does not show what prioritising is worth. No saving is claimed yet.
 
 <!-- [2026-12-17 01:05 PM Johnny Chu - Chu Hoàng Anh] ONE-SILK ATM-1 — đo lần hai -->
 Measured a second time (same suite, commit 4ce24d1d, 204 files, 4 workers, built `dist` with the migration checksum check turned off): both runs planned the same files with the same test digest and took about 330 s. The regression failed `migrate.test.mjs` and `stab-sm02-sm03-migration-runner.test.mjs` in both orders. They finished at 198 s and 290 s without the flag, and at 4.4 s and 21 s with it, because the `trust.migration-idempotency` and `trust.migration-recovery` Silks name those files, each with a known failure. Two other files failed only in the run without the flag, with no case passing, and passed in the run with the flag while the regression was still there: a startup crash, not the regression. So with the flag no regression file was missed, and the first one showed up about 45 times sooner. This is one regression in one run, on a file a Silk already names; it says nothing about a fault no Silk points at. The full run still takes as long, so there is no time saving, and the runner still does not select or skip files.
@@ -86,7 +86,7 @@ npx bizcity-test run  --shadow-since origin/main   # runs every file anyway, the
 
 A changed file that is not a test file and that no Silk names is listed as `unmapped`, and the proposal is marked not confident: no Silk says which tests cover that file. Nothing is skipped yet. Skipping deferred files needs `shadow_missed` to stay at 0 over many real changes, and an owner decision; until then the full run is the result.
 
-Tried once on Open Silk itself (`packages/platform`, changes since the merge of #783): 73 changed files, 32 test files proposed, 172 deferred, and the proposal was not confident, because 38 changed files (`README.md`, `CHANGELOG.md`, `package.json`, CLI files) are named by no Silk. The Silk regeneration commit also rewrites every Trust Silk, so every file a Silk names counts as affected. Both make the proposal larger, never smaller.
+Tried once on Open Backend itself (`packages/platform`, changes since the merge of #783): 73 changed files, 32 test files proposed, 172 deferred, and the proposal was not confident, because 38 changed files (`README.md`, `CHANGELOG.md`, `package.json`, CLI files) are named by no Silk. The Silk regeneration commit also rewrites every Trust Silk, so every file a Silk names counts as affected. Both make the proposal larger, never smaller.
 
 <!-- [2026-12-18 01:49 PM Johnny Chu - Chu Hoàng Anh] ONE-SILK ATM-3 -->
 
@@ -102,11 +102,11 @@ Two things keep the proposal honest without making it larger than needed:
 ]
 ```
 
-On the same Open Silk change as above, with `*.md` and `CITATION.cff` ignored: 25 Silks were only re-pinned, so the proposal went from 32 files to 14. It was still not confident, because `package.json` files and evidence JSON changed, and those can affect a test.
+On the same Open Backend change as above, with `*.md` and `CITATION.cff` ignored: 25 Silks were only re-pinned, so the proposal went from 32 files to 14. It was still not confident, because `package.json` files and evidence JSON changed, and those can affect a test.
 
 <!-- [2026-12-18 02:51 PM Johnny Chu - Chu Hoàng Anh] ONE-SILK ATM đo shadow_missed — lỗi thật cài lại -->
 
-**Measured: do not skip on this proposal.** Five fixes that Open Silk merged earlier were undone, one at a time, on `main` (commit 1d182df9, `packages/platform`, 204 files, 4 workers, isolated test Postgres), and every run used `--shadow-since HEAD`:
+**Measured: do not skip on this proposal.** Five fixes that Open Backend merged earlier were undone, one at a time, on `main` (commit 1d182df9, `packages/platform`, 204 files, 4 workers, isolated test Postgres), and every run used `--shadow-since HEAD`:
 
 | Fix undone | Test files that failed | Proposal | Missed |
 |---|---|---|---|

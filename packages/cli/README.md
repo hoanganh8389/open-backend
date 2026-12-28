@@ -1,5 +1,8 @@
 # @bizcity/cli — `bizcity` / `opensilk`
 
+<!-- [2026-12-28 05:12 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — Open Backend (formerly OpenSilk); the `opensilk` command name stays -->
+> Part of **Open Backend** (formerly OpenSilk; repo `open-backend`). The command alias `opensilk` and the `OPENSILK_*` variables keep their names. A checkout cloned before 2026-12-27 may still be in a folder named `open-silk`.
+
 <!-- [2026-12-08 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-35 (S005-ML-3, ADR-0014) — package README (English: release-facing text, Q-UAR-1) -->
 
 **Status: experimental, S005-ML-3 waves 1–4, plus `module check` and `repair` (ADR-0015).** Commands may change before `0.9.0`. <!-- [2026-12-07 10:46 AM Johnny Chu - Chu Hoàng Anh] S005-ML-3 đợt 4 -->
@@ -100,7 +103,7 @@ Exit codes: `0` ok · `1` the operation failed · `2` usage error.
 ## Check an app before running it — `bizcity doctor`
 
 ```bash
-bizcity doctor [--json] [--core <open-silk checkout>]
+bizcity doctor [--json] [--core <Open Backend checkout>]
 ```
 
 It runs these checks, in order:
@@ -112,7 +115,7 @@ It runs these checks, in order:
 - `role`: the runtime role (`DB_SET_ROLE` / `APP_RUNTIME_ROLE`) exists and cannot bypass row-level security.
 - `migrations`: no migrations are pending, and no applied file was changed.
 - `modules`: modules are installed and their code is unchanged. This check uses `installModules({ dryRun })`.
-- `ledger`: the open-silk failure ledger has no blocked lesson for the risky operations.
+- `ledger`: the Open Backend failure ledger has no blocked lesson for the risky operations.
 
 Then come the app's own checks.
 
@@ -120,10 +123,10 @@ Then come the app's own checks.
 
 Each check returns `pass`, `warn`, `fail` or `skip`, with a message and a remedy. Exit codes: `0` no failure (warnings allowed) · `1` at least one failure (`--json`: `error.code` = `CLI_DOCTOR_FAILED`, the full report in `error.details`) · `2` usage error.
 
-**Failure ledger.** If the ledger can't be read, or there is no open-silk checkout (`--core` or `OPENSILK_CORE_DIR`), the `ledger` check is a `warn`, never a `pass`.
+**Failure ledger.** If the ledger can't be read, or there is no Open Backend checkout (`--core` or `OPENSILK_CORE_DIR`), the `ledger` check is a `warn`, never a `pass`.
 
 <!-- [2026-12-26 12:30 PM Johnny Chu - Chu Hoàng Anh] GROW-DOCTOR -->
-**Support line.** When the report is clean (no `fail`, no `warn`) and the output goes to a person's terminal, the doctor prints one extra line, once: an invitation to star open-silk or report an issue, with a plain link. It is never printed with `--json`, when stdout is not a terminal, when `CI` is set, or when `OPENSILK_NO_SUPPORT=1`. It does not change the report, the exit code or the JSON, and makes no network call. The only thing written is a "shown" mark in your user config folder (`$XDG_CONFIG_HOME`, `%APPDATA%` or `~/.config` → `opensilk/support-seen.json`), outside the app; if it can't be written, nothing breaks.
+**Support line.** When the report is clean (no `fail`, no `warn`) and the output goes to a person's terminal, the doctor prints one extra line, once: an invitation to star the Open Backend repository or report an issue (the CLI still prints the old `open-silk` URL, which redirects), with a plain link. It is never printed with `--json`, when stdout is not a terminal, when `CI` is set, or when `OPENSILK_NO_SUPPORT=1`. It does not change the report, the exit code or the JSON, and makes no network call. The only thing written is a "shown" mark in your user config folder (`$XDG_CONFIG_HOME`, `%APPDATA%` or `~/.config` → `opensilk/support-seen.json`), outside the app; if it can't be written, nothing breaks.
 
 **App checks.** Add them with `package.json` `"bizcity": { "doctor": "./bizcity.doctor.mjs" }`, which exports `CHECKS: [{ id, title, run(ctx) }]`. An id that clashes with a core check is refused.
 
@@ -159,7 +162,7 @@ Checks a module without a database:
 Any error exits 1 with `CLI_OPERATION_FAILED` and lists every error.
 
 ```bash
-bizcity dev link-core ../open-silk     # run this app on your local open-silk checkout
+bizcity dev link-core ../open-backend  # run this app on your local Open Backend checkout
 bizcity dev link-core --undo           # back to the pinned core (pnpm install does the same)
 ```
 
@@ -168,7 +171,7 @@ Developer machine only:
 - The installed `node_modules/@bizcity/*` entries that exist in the checkout become links to its `packages/*`. Edit the core, rebuild it, and the app runs the new code.
 - `package.json`, the lockfile and every file git tracks stay unchanged, so CI and releases keep using the pinned tarballs.
 - Refused when `CI` is set or `NODE_ENV=production`.
-- The checkout must be built: `pnpm -C ../open-silk run build`.
+- The checkout must be built: `pnpm -C ../open-backend run build`.
 
 ## Start an app from a template — `template`
 
@@ -181,7 +184,7 @@ bizcity template digest templates/minimal-app [--write] # recompute the digest (
 bizcity template create my-notes --template minimal-app [--to <folder>] [--param k=v …] [--dry-run]
 ```
 
-These commands call the exported functions of `tools/opensilk-template.mjs` in your open-silk checkout, the same way `doctor --tim` calls `tools/tim-loi.mjs`. The rules and error codes are the tool's own (`TPL-1` to `TPL-7`):
+These commands call the exported functions of `tools/opensilk-template.mjs` in your Open Backend checkout, the same way `doctor --tim` calls `tools/tim-loi.mjs`. The rules and error codes are the tool's own (`TPL-1` to `TPL-7`):
 
 - `create` copies the template's files into a new folder, fills `{{param}}` in the files the manifest marks for rendering, and writes a lock file naming the template and its digest. It never overwrites an existing folder (`TPL-6`). No code from the template runs.
 - `--template` takes a template id from the registry roots, or a folder. `--param` can be repeated. `--by` is stored as `createdBy` in the lock file.
@@ -198,13 +201,13 @@ Read-only. Nothing is written into the app, not even `.git`.
 ```bash
 bizcity upgrade plan                                   # inventory of this app
 bizcity upgrade plan --to 0.9.0 --platform ../bizcity-platform --out ../plan.json
-bizcity upgrade plan --release ./v0.9.0             # gh release download v0.9.0 -R hoanganh8389/open-silk -D ./v0.9.0
+bizcity upgrade plan --release ./v0.9.0             # gh release download v0.9.0 -R hoanganh8389/open-backend -D ./v0.9.0
 ```
 
 - **Pins:** every workspace (pnpm `packages` / package.json `workspaces`, `*` and `**` per segment, `!` excludes). Each `@bizcity/*` spec is classified: release tarball, `*` (inherits the root), `workspace:`, `catalog:`, exact, range, git, url, local. A `@bizcity/*` name that is one of the app's own workspaces is not core.
 - **Six dimensions,** each with a state of ADR-0019 D5: software runtime (mixed / floating / non-immutable pins, installed ≠ declared), agent runtime (managed `bizcity:loi-truoc@1` block compared with bizcity-platform's template when `--platform` is given; without it UNKNOWN), Neuralese (guidance names `project`, `dupes`, `reconcile`), knowledge (`docs/silk` and its index), trust (Lint config, test script, hooks; checks are not run = SKIP), compatibility (pin changes to `--to`; without `--release` never above UNKNOWN; with `--release` the folder is checked like `tools/kiem-ban-phat-hanh.mjs` — broken release or missing package ⇒ BLOCKED, valid ⇒ AVAILABLE: integrity verified, publisher authenticity not yet).
 - **Digest:** same inputs ⇒ same `plan digest`; the app's location does not change it, an uncommitted change does.
-- **Provenance:** `--core <open-silk checkout>` (or `OPENSILK_CORE_DIR`) checks that the release's source commit is the commit of tag `v<version>` there and that it was built from a clean official tree. Without it the plan works, but apply is not allowed; a mismatch is BLOCKED.
+- **Provenance:** `--core <Open Backend checkout>` (or `OPENSILK_CORE_DIR`) checks that the release's source commit is the commit of tag `v<version>` there and that it was built from a clean official tree. Without it the plan works, but apply is not allowed; a mismatch is BLOCKED.
 - `--out` inside the app folder is refused (exit 2). The plan lists every reason that blocks apply; none ⇒ `apply: allowed`.
 
 <!-- [2026-12-16 08:58 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02c -->
@@ -240,9 +243,9 @@ From 0.9.1 on, every release folder carries `release-manifest.json.sig`, an SSH 
 ### Apply and roll back — `upgrade apply`, `upgrade rollback`
 
 ```bash
-gh release download v0.9.0 -R hoanganh8389/open-silk -D ../v0.9.0
-bizcity upgrade plan --release ../v0.9.0 --core ../open-silk --out ../plan.json   # review it
-bizcity upgrade apply --plan ../plan.json --release ../v0.9.0 --core ../open-silk  # same inputs as the plan
+gh release download v0.9.0 -R hoanganh8389/open-backend -D ../v0.9.0
+bizcity upgrade plan --release ../v0.9.0 --core ../open-backend --out ../plan.json   # review it
+bizcity upgrade apply --plan ../plan.json --release ../v0.9.0 --core ../open-backend  # same inputs as the plan
 pnpm install && pnpm test                                                           # yourself; apply never installs
 bizcity upgrade rollback --plan ../plan.json                                        # only if you want it undone
 ```
@@ -254,7 +257,7 @@ bizcity upgrade rollback --plan ../plan.json                                    
 
 ## Before a core release — `release check` (S005-UC-1, PHASE-009 UIU-07a) <!-- [2026-12-16 12:18 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-07a -->
 
-Producer side, in an open-silk checkout. One command runs the seven pre-release steps and writes one `bizcity_conformance_report@1` (tool `release-check`, standard `bizcity_release@1`).
+Producer side, in an Open Backend checkout. One command runs the seven pre-release steps and writes one `bizcity_conformance_report@1` (tool `release-check`, standard `bizcity_release@1`).
 
 ```bash
 pnpm run build && node tools/dong-goi.mjs 0.9.3 ../rel-0.9.3                     # candidate folder, outside the repo
@@ -282,7 +285,7 @@ TEST_DATABASE_URL=postgres://octest:octest@127.0.0.1:55499/postgres \
 Every migration folder has `migrations.meta.json` next to its `NNNN_name.sql` files. No database is needed.
 
 ```bash
-bizcity migrate meta                                   # in open-silk: both core folders
+bizcity migrate meta                                   # in Open Backend: both core folders
 bizcity migrate meta --dir db/migrations               # an app's own folder
 bizcity migrate meta --from 0.9.2 --to 0.9.5           # which files an upgrade runs, which are irreversible
 bizcity migrate meta --dir db/migrations --write --since 1.4.0   # list a new migration for the coming release
@@ -301,7 +304,7 @@ The runner still decides what is applied from `schema_migrations`; this file is 
 
 ## Closing PHASE-009 — `phase close-check` (UIU-05b) <!-- [2026-12-16 01:28 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b -->
 
-The phase closes only when real contributor work proves Native Intake ([addendum](../../docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/55-NATIVE-CONTRIBUTOR-INTAKE.md)). In the open-silk checkout:
+The phase closes only when real contributor work proves Native Intake ([addendum](../../docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/55-NATIVE-CONTRIBUTOR-INTAKE.md)). In the Open Backend checkout:
 
 ```bash
 bizcity release check --core . --release ../rel --apps ../open-ketoan@origin/dev --out ../release-report.json

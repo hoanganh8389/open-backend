@@ -4,7 +4,7 @@
 
 **Status: experimental (UAR-01, ADR-0012 proposed).** The API may change before `0.9.0`.
 
-`createServer` runs a business app on the released Open Silk core. Your app supplies modules and actions. The runner supplies everything else: the configuration check, the module plan, the Fastify assembly from core pieces, health and readiness, and a clean shutdown. Your repository does not copy the core and does not write its own bootstrap.
+`createServer` runs a business app on the released Open Backend core. Your app supplies modules and actions. The runner supplies everything else: the configuration check, the module plan, the Fastify assembly from core pieces, health and readiness, and a clean shutdown. Your repository does not copy the core and does not write its own bootstrap.
 
 ```js
 import { createServer } from '@bizcity/server';

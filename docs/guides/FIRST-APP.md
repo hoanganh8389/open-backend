@@ -1,7 +1,7 @@
 <!-- [2026-12-03 10:32 PM Johnny Chu - Chu Hoàng Anh] DX-P1B — First App guide: from a clean clone to a running app, then one change -->
 # First app: one request to a running app
 
-**For:** developers new to OpenSilk.
+**For:** developers new to Open Backend (formerly OpenSilk). <!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
 **You get:** a working personal-assets app on PostgreSQL, built from one sentence. It runs locally, opens in your browser, and saves real data. Then you change it once without losing data.
 

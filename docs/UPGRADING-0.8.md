@@ -64,7 +64,7 @@ Before 0.7.x, `ROLES` / `Role` / `ROLE_LABELS` and `SCREENS` already left `@bizc
 
 **Apps that cover core migrations with their own** (migration hooks with `coveredBy` / `runLast`, like open-ketoan): a core migration may use objects that core `0001` creates. If your app replaces `0001`, mark each new core file as "run last" in your hooks, or it runs before your migration that creates those objects (0.8.0-beta.15: `0025` failed with `function bizcity_tenant_visible(bigint) does not exist`; L-203).
 
-**Check before you upgrade:** from an open-silk checkout, run your app's real migrations on the candidate packages and a fresh database:
+**Check before you upgrade:** from an Open Backend checkout (repo `open-backend`, formerly `open-silk`), run your app's real migrations on the candidate packages and a fresh database:
 
 ```bash
 TEST_DATABASE_URL=postgres://… pnpm run kiem-migration-app -- --app ../your-app --ref HEAD --tgz <folder with the .tgz files>

@@ -1,4 +1,7 @@
-# Open Silk Kernel — phương án kỹ thuật của nhân
+# Open Backend Kernel — phương án kỹ thuật của nhân
+
+<!-- [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — Open Silk Kernel ⇒ Open Backend Kernel; ranh giới runtime giữ nguyên; One Silk là trụ cột kinh nghiệm, không phải lớp runtime -->
+> **Tên:** Open Backend Kernel (trước đây gọi là Open Silk Kernel; sản phẩm đổi tên 2026-12-27, xem [BRAND](BRAND.md)). Đổi tên không đổi ranh giới runtime nào dưới đây.
 
 <!-- [2026-11-29 04:41 PM Johnny Chu - Chu Hoàng Anh] TAM-NHIN — phương án kỹ thuật của nhân: năm lớp + sợi chỉ xuyên suốt, mười nguyên tắc nhân (bài học Linux / Android / WordPress) gắn vào luật R-CORE có sẵn, mục lục hợp đồng, chính sách ổn định. Phần đề xuất ghi rõ "đề xuất". -->
 
@@ -16,7 +19,7 @@ Một cái nhân tốt làm **ít việc nhưng làm chắc**, và giữ lời h
 | cho app một cách chung để khai thực thể, màn, chứng từ, sự kiện | vẽ màn bán hàng, sổ cái, BOM |
 | giữ hợp đồng giữa các app ổn định qua từng bản | đọc cơ sở dữ liệu của app khác |
 
-Open Silk là **nhân của phần mềm quản trị**: thứ nó quản lý không phải tiến trình và bộ nhớ, mà là **định danh, chứng từ, quyền và dòng dữ liệu của doanh nghiệp**.
+Open Backend là **nhân của phần mềm quản trị**: thứ nó quản lý không phải tiến trình và bộ nhớ, mà là **định danh, chứng từ, quyền và dòng dữ liệu của doanh nghiệp**.
 
 ## 2. Năm lớp và sợi chỉ xuyên suốt
 
@@ -27,7 +30,7 @@ Open Silk là **nhân của phần mềm quản trị**: thứ nó quản lý kh
  L4  Application Framework         Form · List · View · Dashboard · Report · Import / Export
  L3  Business Continuity Framework Danh mục · Chứng từ · Đồng bộ
  L2  Business Application Engine   Entity · Metadata · Workflow · Action · Permission · Module
- L1  OPEN SILK KERNEL              Identity · Database · Cache · Storage · Transaction · Audit · Event · Security
+ L1  OPEN BACKEND KERNEL           Identity · Database · Cache · Storage · Transaction · Audit · Event · Security
 ```
 
 | Lớp | Việc của lớp | Nằm ở đâu trong repo |
@@ -41,6 +44,8 @@ Open Silk là **nhân của phần mềm quản trị**: thứ nó quản lý kh
 
 Tên lớp theo sơ đồ của chủ (2026-11-29). Tài liệu cũ gọi L1 là "Runtime", L2 là "Platform": cùng một thứ.
 
+**One Silk không phải một lớp ở đây.** One Silk (Business Silk + Trust Silk) là trụ cột kinh nghiệm đi cạnh năm lớp lúc xây dựng và vận hành; nhân không đọc Silk để chạy và không có phụ thuộc runtime nào vào Silk. Xem [ARCHITECTURE §8](ARCHITECTURE.md#8-one-silk--trụ-cột-kinh-nghiệm-không-phải-runtime) và [BRAND §1a](BRAND.md#1a-one-silk--trụ-cột-kinh-nghiệm).
+
 ## 3. Mười nguyên tắc của nhân
 
 Rút từ ba cái nhân đã sống lâu: Linux (không phá phần mềm chạy trên nó), Android (một bộ kiểm tương thích cho mọi nhà sản xuất), WordPress (ai cũng mở rộng được, và trả giá vì hook thiếu kiểm soát).
@@ -49,7 +54,7 @@ Rút từ ba cái nhân đã sống lâu: Linux (không phá phần mềm chạy
 |---|---|---|---|---|
 | K-1 | **Không phá app đang chạy.** Đường công khai app đang dùng giữ nguyên; đổi thì có tệp chuyển tiếp một bản + codemod. | Linux "don't break userspace" | R-CORE-2 | `pnpm run ma-tran --strict` (app thật biên dịch trên lõi đang sửa) |
 | K-2 | **Một số phiên bản cho cả nhân.** | Linux / Android phát hành theo bản | R-CORE-1 | `tools/kiem-khung.mjs` |
-| K-3 | **Một bộ kiểm tương thích chung.** App và lõi cùng qua một bộ kiểm do bên giữ chuẩn phát. | Android CTS / CDD | open-platform quy định, open-core phải qua | `standard-check`, vector ở `bizcity-platform` |
+| K-3 | **Một bộ kiểm tương thích chung.** App và lõi cùng qua một bộ kiểm do bên giữ chuẩn phát. | Android CTS / CDD | open-platform quy định, Open Backend phải qua | `standard-check`, vector ở `bizcity-platform` |
 | K-4 | **Cơ chế ở nhân, chính sách ở app.** Nhân có trục chứng từ; loại chứng từ và luật ghi sổ là của app. | Linux "mechanism, not policy" | R-CORE-8, R-CORE-9, R-PLAT-1 | `tools/kiem-ranh-gioi.mjs --strict` |
 | K-5 | **Một cửa gọi vào nhân.** Mọi thao tác ghi đi qua `defineAction`: kiểm dữ liệu, kiểm quyền, chống gửi trùng, bằng chứng, sự kiện — như lời gọi hệ thống. | Linux syscall | R-CORE-7 | test `actions-runtime`, `authz-manifest` |
 | K-6 | **Mở rộng có khai báo, có kiểu, có thứ tự.** Không hook toàn cục vô chủ. | WordPress (học cái hay, tránh cái dở) | R-PLAT-2: `register*`, `definePort`, `defineModule`, `extendEntity` | test `ports`, `hooks-w24`, `entity-extend` |
@@ -75,7 +80,7 @@ Nhân **không** có bề mặt nào cho app đọc bảng của nhân bằng SQ
 
 ## 5. Mục lục hợp đồng
 
-Hợp đồng do [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform/tree/main/docs/standard) giữ (44 chuẩn `BIZCITY-*-v1` tại `6df9730`, 2026-11-29). Open-core hiện thực; đổi hợp đồng thì PR ở đó trước.
+Hợp đồng do [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform/tree/main/docs/standard) giữ (44 chuẩn `BIZCITY-*-v1` tại `6df9730`, 2026-11-29). Open Backend (mã máy `open-core`) hiện thực; đổi hợp đồng thì PR ở đó trước.
 
 | Nhóm | Chuẩn | Lớp |
 |---|---|---|

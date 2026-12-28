@@ -1,8 +1,10 @@
-# Tarball app: an Open Silk app in its own repository
+# Tarball app: an Open Backend app in its own repository
+
+<!-- [2026-12-28 05:12 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — Open Backend (formerly OpenSilk) -->
 
 <!-- [2026-12-07 12:40 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-01 — reference app for the Universal App Runner (English: release-facing, Q-UAR-1) -->
 
-This is the smallest app that runs on the **released** Open Silk core. The repository holds a manifest and modules, nothing else. The core comes from release tarballs listed in `package.json`. No core files are copied in, no checkout of open-silk is needed, and there is no Fastify setup to write.
+This is the smallest app that runs on the **released** Open Backend core (formerly OpenSilk). The repository holds a manifest and modules, nothing else. The core comes from release tarballs listed in `package.json`. No core files are copied in, no checkout of Open Backend is needed, and there is no Fastify setup to write.
 
 ```
 package.json          @bizcity/server + @bizcity/module-sdk (release tarballs)
@@ -40,7 +42,7 @@ The runner never migrates or installs at start. In production:
 - it refuses to start when a module is not installed, or its code changed since install;
 - it refuses module code that reaches outside the app folder (`root`, UAR-AT-05).
 
-`pnpm-workspace.yaml` sets `blockExoticSubdeps: false`. The core packages on a GitHub Release depend on each other by release URL, and pnpm 11 blocks URL sub-dependencies by default, so without it `pnpm install` fails with `ERR_PNPM_EXOTIC_SUBDEP`. The setting applies to this app folder only. Verify the downloaded tarballs against the release's `SHA256SUMS`, or run `node tools/kiem-ban-phat-hanh.mjs <folder>` from open-silk on a release folder.
+`pnpm-workspace.yaml` sets `blockExoticSubdeps: false`. The core packages on a GitHub Release depend on each other by release URL, and pnpm 11 blocks URL sub-dependencies by default, so without it `pnpm install` fails with `ERR_PNPM_EXOTIC_SUBDEP`. The setting applies to this app folder only. Verify the downloaded tarballs against the release's `SHA256SUMS`, or run `node tools/kiem-ban-phat-hanh.mjs <folder>` from an Open Backend checkout on a release folder.
 
 <!-- [2026-12-26 02:00 PM Johnny Chu - Chu Hoàng Anh] VTP — tài liệu cho app ngoài (LANES §6 chủ → R · T, 2026-12-07) -->
 Do not run `pnpm install --ignore-workspace` here. That flag also skips `pnpm-workspace.yaml`, so `blockExoticSubdeps: false` is not applied and the install fails with `ERR_PNPM_EXOTIC_SUBDEP` (seen with pnpm 11.17). If the app sits inside another pnpm workspace, move it out, or copy the setting into that workspace's `pnpm-workspace.yaml`.
@@ -90,19 +92,19 @@ To list your public repository in Bizcity Open Library, run `share on`, commit `
 
 `pnpm test` runs `test/`: one check with no database and no core import (each module folder has a manifest named after it and is listed in `modules.mjs`; app migrations start at 0100). Add your business tests there.
 
-The core checks this template in the open-silk repository, not in your copy (UAR acceptance AT-01, AT-33, AT-34): it packs the current core, installs this app outside the repository with `pnpm install --offline`, and runs every step above on an empty Postgres database.
+The core checks this template in the Open Backend repository, not in your copy (UAR acceptance AT-01, AT-33, AT-34): it packs the current core, installs this app outside the repository with `pnpm install --offline`, and runs every step above on an empty Postgres database.
 
 ## Languages
 
 <!-- [2026-12-14 08:43 PM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-4 — pointer -->
 
-Declare your own text in Vietnamese and English with the core's `defineMessages`; the framework text is already there. [How, and what is not translated yet](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/I18N.md).
+Declare your own text in Vietnamese and English with the core's `defineMessages`; the framework text is already there. [How, and what is not translated yet](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/I18N.md).
 
 ## Lint
 
 <!-- [2026-12-14 11:09 PM Johnny Chu - Chu Hoàng Anh] LINT-12 -->
 
-This app starts with [OpenSilk Lint](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-silk (after `pnpm install`) next to the app, then run this before each pull request:
+This app starts with [Open Backend Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and an Open Backend checkout (after `pnpm install`) next to the app, then run this before each pull request:
 
 ```bash
 node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main

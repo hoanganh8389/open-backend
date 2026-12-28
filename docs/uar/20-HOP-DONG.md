@@ -2,7 +2,7 @@
 
 <!-- [2026-12-05 02:05 PM Johnny Chu - Chu Hoàng Anh] UAR-00 — hợp đồng logic của Universal App Runner; mọi tên / trường là ĐỀ XUẤT, chốt ở ADR-0012 + bizcity-platform trước khi viết mã -->
 
-> **Trạng thái: ĐỀ XUẤT.** Không trường nào dưới đây có trong mã hôm nay (trừ chỗ ghi "đã có"). Đổi chuẩn `bizcity_app@1` / `bizcity_module@1` ⇒ PR ở **bizcity-platform trước** (AGENTS "Vị trí": repo này không chứa chuẩn), rồi mới hiện thực ở open-silk.
+> **Trạng thái: ĐỀ XUẤT.** Không trường nào dưới đây có trong mã hôm nay (trừ chỗ ghi "đã có"). Đổi chuẩn `bizcity_app@1` / `bizcity_module@1` ⇒ PR ở **bizcity-platform trước** (AGENTS "Vị trí": repo này không chứa chuẩn), rồi mới hiện thực ở Open Backend (repo `open-backend`, trước đây `open-silk`). <!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 >
 > Nguyên tắc: **một nguồn khai báo, phần còn lại sinh ra và được kiểm.** Không tạo manifest thứ hai mang cùng sự thật.
 
@@ -18,7 +18,7 @@
 
 ## 1. `bizcity.app.json` — mở rộng `bizcity_app@1` (minor, tương thích ngược)
 
-Trường mới đều **tuỳ chọn**; manifest cũ (open-cake, open-ketoan, open-silk hôm nay) vẫn hợp lệ. Thiếu khối `runner` ⇒ app chưa chạy bằng UAR, `opensilk validate` chỉ nhắc (R-GATE-9 kiểu "mặc định cho phép, báo khi sai").
+Trường mới đều **tuỳ chọn**; manifest cũ (open-cake, open-ketoan, Open Backend hôm nay) vẫn hợp lệ. Thiếu khối `runner` ⇒ app chưa chạy bằng UAR, `opensilk validate` chỉ nhắc (R-GATE-9 kiểu "mặc định cho phép, báo khi sai").
 
 ```jsonc
 {
@@ -59,7 +59,7 @@ Luật:
   "core": {
     "version": "0.9.0",
     "packages": {                           // lấy từ pnpm-lock (integrity) + release
-      "@bizcity/platform": { "url": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.0/bizcity-platform-0.9.0.tgz", "integrity": "sha512-…" },
+      "@bizcity/platform": { "url": "https://github.com/hoanganh8389/open-backend/releases/download/v0.9.0/bizcity-platform-0.9.0.tgz", "integrity": "sha512-…" },
       "@bizcity/server":   { "url": "…", "integrity": "sha512-…" }
     }
   },

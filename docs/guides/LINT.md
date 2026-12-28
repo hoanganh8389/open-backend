@@ -1,8 +1,10 @@
-# OpenSilk Lint
+# Open Backend Lint
+
+<!-- [2026-12-28 05:08 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tên hiện hành; contract `bizcity_lint@1`, tệp và lệnh không đổi -->
 
 <!-- [2026-12-14 10:22 PM Johnny Chu - Chu Hoàng Anh] LINT-06 -->
 
-OpenSilk Lint turns a mistake we already understand into a rule a machine can check, so nobody pays to find it again. It reads code and raises questions. Tests still prove behaviour.
+Open Backend Lint (formerly OpenSilk Lint; contract `bizcity_lint@1`) turns a mistake we already understand into a rule a machine can check, so nobody pays to find it again. It reads code and raises questions. Tests still prove behaviour.
 
 The rules, schema and checker live in [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/standard/BIZCITY-LINT-v1.md) (standard `bizcity_lint@1`, in Vietnamese). This repo only keeps its policy, `bizcity.lint.json`, and its debt file, `tools/lint/no.json`.
 
@@ -46,7 +48,7 @@ LINT-004 trusts tables with `FORCE ROW LEVEL SECURITY` in the migrations. The pr
 
 <!-- [2026-12-14 11:11 PM Johnny Chu - Chu Hoàng Anh] LINT-12 -->
 
-Apps created from `templates/` or `examples/personal-assets` already have the policy and an empty debt file. Keep bizcity-platform and open-silk next to the app, run `pnpm install` in open-silk (the checker borrows its TypeScript), then run `node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main`.
+Apps created from `templates/` or `examples/personal-assets` already have the policy and an empty debt file. Keep bizcity-platform and an Open Backend checkout (folder `open-backend`; older clones may be named `open-silk`) next to the app, run `pnpm install` in it (the checker borrows its TypeScript), then run `node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main`.
 
 ## When a rule is wrong
 

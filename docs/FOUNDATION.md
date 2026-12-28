@@ -2,13 +2,16 @@
 
 > **Trạng thái tệp:** định hướng của chủ dự án — **không** phải canon, **không** thay ADR đã duyệt. Mã FND-01…14 là ID đề xuất (§6). Tính năng chỉ coi là có khi có mã + test (§11.1).
 
-# OPEN SILK — Foundation Manifesto & Architecture Principles
+# OPEN BACKEND — Foundation Manifesto & Architecture Principles
+
+<!-- [2026-12-28 05:01 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tiêu đề theo tên hiện hành; §1–§10 giữ nguyên văn tuyên ngôn 2026-11-29 (tên cũ Open Silk), thêm ghi chú biên tập -->
+> **Ghi chú biên tập (2026-12-28).** Sản phẩm nay tên **Open Backend** (trước đây là OpenSilk / Open Silk; đổi tên 2026-12-27, xem [BRAND](BRAND.md)). §1–§10 là tuyên ngôn của chủ viết ngày 2026-11-29, giữ **nguyên văn** làm lịch sử: chỗ nào viết "Open Silk" thì đọc là Open Backend; nguyên tắc không đổi. Kinh nghiệm tích lũy (Business Silk, Trust Silk) nay gọi chung là **One Silk** ([BRAND §1a](BRAND.md#1a-one-silk--trụ-cột-kinh-nghiệm)).
 
 > **Standalone by default. Connected by design.**
 > WordPress giúp developer phát triển plugin nhanh. Open Silk giúp developer phát triển nghiệp vụ nhanh.
 
 Ngày: 2026-11-29 | Trạng thái: định hướng của chủ dự án và đặc tả đề xuất triển khai; không tự thay canon/ADR đã duyệt.
-Repo: https://github.com/hoanganh8389/open-silk
+Repo: https://github.com/hoanganh8389/open-backend (lúc viết: `open-silk`, đường cũ vẫn chuyển hướng)
 
 ## 1. README — Product identity (nội dung đề nghị đưa lên đầu README)
 

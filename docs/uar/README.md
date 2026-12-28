@@ -1,8 +1,11 @@
-# UAR — Universal App Runner (Open Silk)
+# UAR — Universal App Runner (Open Backend)
+
+<!-- [2026-12-28 05:10 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — tên hiện hành; bộ tài liệu UAR viết 2026-12-05 khi còn tên OpenSilk, các đề xuất giữ nguyên -->
+> **Tên:** Open Backend, trước đây là OpenSilk / Open Silk; repo `open-backend` (trước đây `open-silk`) — [BRAND](../BRAND.md). Lệnh `opensilk` (alias của `bizcity`) giữ nguyên. Kế hoạch PR ở [40](40-KE-HOACH-PHASE-LANE.md) và kiểm kê ở [00](00-AUDIT-GAP.md) là lịch sử, ghi đúng tên lúc đó.
 
 <!-- [2026-12-05 03:30 PM Johnny Chu - Chu Hoàng Anh] UAR-00 — mục lục bộ tài liệu UAR; nguồn yêu cầu: đặc tả "OpenSilk — Universal App Runner Foundation" của chủ (2026-12-04) -->
 
-> **One Core. One Runner. Infinite Applications.** AI builds. OpenSilk runs. Trust Engine verifies. Open-Setup operates.
+> **One Core. One Runner. Infinite Applications.** AI builds. Open Backend runs. Trust Engine verifies. Open-Setup operates.
 >
 > **Mục tiêu:** một app nghiệp vụ chạy trên lõi đã phát hành, **không chép lõi, không tự viết bootstrap**. Repo nghiệp vụ chỉ còn manifest, module, kernel nghiệp vụ, migration của mình và test.
 

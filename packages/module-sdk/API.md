@@ -1,7 +1,7 @@
 # `@bizcity/module-sdk` — API (v0.1)
 <!-- [2026-12-01 10:02 PM Johnny Chu - Chu Hoàng Anh] K-15 — PHASE-004 · 60: tài liệu API dời từ nền riêng của open-ketoan (packages/module-sdk/API.md) về cạnh gói ở open-silk; liên kết tới tài liệu của open-ketoan đổi thành URL tuyệt đối -->
 
-> **Bản trong open-silk (0.7.x).** Tài liệu này viết khi SDK còn ở nền riêng của open-ketoan; nội dung §1–§6 vẫn đúng. Khác so với bản đó:
+> **Bản trong Open Backend (repo lúc đó tên `open-silk`, 0.7.x).** Tài liệu này viết khi SDK còn ở nền riêng của open-ketoan; nội dung §1–§6 vẫn đúng. Khác so với bản đó:
 > - Hằng số / kiểu chung lấy từ `@bizcity/contracts` (trước: `@ketoan/contracts`).
 > - **Thêm:** `defineAxis` (trục danh mục, chủ dữ liệu); `defineNotificationRule`, `registerNotificationChannel`; bất biến tiền `assertLinesTotal`, `assertBalanced`, `assertAllocation`, `docLink`, `registerDocumentLines`; `checkDecimal`, `decimalFromDb`, `MONEY_SCALE`; `CORE_VERSION`, `satisfies`, `validRange`, `planModules`, `dependentsOf`, `extensionErrors`.
 > - **`defineModule` mở rộng** (PHASE-005 · 50): `requires` (bản lõi + module khác theo khoảng semver), `entities`, `screens`, `settings`, `permissions`, `migrations`, `lifecycle` (`onInstall` / `onUpgrade` / `onEnable` / `onDisable` / `health`).

@@ -1,7 +1,7 @@
 <!-- [2026-12-05 06:16 PM Johnny Chu - Chu Hoàng Anh] DT-UI-0 — chốt thiết kế Dual Trust UI trong View Framework: chủ duyệt mockup t01–t10 và đồng ý hai đề xuất LDT §16.2 (2026-12-05: "đồng ý và duyệt mockup"). PR tài liệu này đi trước PR mã (đụng thư viện dùng chung web-shell). -->
 # Dual Trust UI trong View Framework
 
-Chuẩn gốc: [Dual Trust UI](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/canon/DUAL-TRUST-UI-STANDARD.md) (DTUI-01..14) và [Lean Dual Trust](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/canon/LEAN-DUAL-TRUST-CANON.md) ở bizcity-platform. Tài liệu này chốt **cách làm trong open-silk**: chỗ đặt mã, hợp đồng dữ liệu, thứ tự làm. Chưa có dòng mã nào.
+Chuẩn gốc: [Dual Trust UI](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/canon/DUAL-TRUST-UI-STANDARD.md) (DTUI-01..14) và [Lean Dual Trust](https://github.com/hoanganh8389/bizcity-platform/blob/main/docs/canon/LEAN-DUAL-TRUST-CANON.md) ở bizcity-platform. Tài liệu này chốt **cách làm trong Open Backend** (repo `open-backend`): chỗ đặt mã, hợp đồng dữ liệu, thứ tự làm. Chưa có dòng mã nào.
 
 ## 1. Mockup đã duyệt (chủ duyệt 2026-12-05)
 
