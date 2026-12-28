@@ -27,7 +27,8 @@ import { defineMessages, messageErrors } from '@bizcity/platform/core/i18n';
 // ── Khai báo ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export { defineAction } from '@bizcity/platform/core/actions';
 export type { ActionContext, ActionDef, AnyActionDef, ActionEffect, ActionIdempotency, ActionSideEffect } from '@bizcity/platform/core/actions';
-export { defineSubscriber } from '@bizcity/platform/core/events';
+// [2026-12-28 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port thêm vào, không phá (phương án a) — subscriberPort: gọi cổng từ subscriber, có kiểu
+export { defineSubscriber, subscriberPort } from '@bizcity/platform/core/events';
 // [2026-12-01 08:35 PM Johnny Chu - Chu Hoàng Anh] S004-DM-4a — khai trục dữ liệu chủ: mã trục, tên gợi ý, entityType, tiền tố sự kiện, cách đọc bản ghi (màn Chủ dữ liệu bước 3)
 export { defineAxis } from '@bizcity/platform/core/axes';
 export type { AxisDef, AxisRecord, AxisPage } from '@bizcity/platform/core/axes';
