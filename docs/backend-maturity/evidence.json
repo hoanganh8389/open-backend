@@ -265,9 +265,9 @@
       ]
     },
     "packages/platform/test/stab-si01-tenant-isolation.test.mjs": {
-      "sha": "4538aaa8e8c61b572413803e4440edb108150d8377707cef1d17c19b8b1ce50f",
+      "sha": "bb89f57e67fa864adb274bc7482bfa93404705b917b8735377e2b9e6c7e6f356",
       "exit": 0,
-      "ms": 41578,
+      "ms": 9069,
       "tests": [
         {
           "name": "STAB SI-01 positive: cùng đơn vị thì đọc / ghi chú / chuyển trạng thái được (đầu dò không chặn nhầm)",
@@ -285,12 +285,14 @@
           "name": "STAB SI-01 limit: gọi action NGOÀI yêu cầu (việc nền / CLI) ⇒ runAction tự gắn đơn vị của auth, RLS chặn đầu đọc quên lọc như đường yêu cầu",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:32.141Z"
     },
     "packages/platform/test/stab-si02-authorization.test.mjs": {
-      "sha": "9e831b921f0cf05aa59b4d68c4023dbdbea73f8cb8ef64941f14149c2fadb8c3",
+      "sha": "55f12ecea81a87aedec911da1b2fd5ef368bff91d14909b53532be57817a10d8",
       "exit": 0,
-      "ms": 53757,
+      "ms": 9407,
       "tests": [
         {
           "name": "STAB SI-02 positive: chỉ có quyền đọc ⇒ lập phiếu bị FORBIDDEN, không thêm phiếu",
@@ -304,7 +306,9 @@
           "name": "STAB SI-02 negative: đột biến khai nhầm quyền lập phiếu ⇒ thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:41.605Z"
     },
     "packages/platform/test/lint004-tenant-deny.test.mjs": {
       "sha": "11389d45763d94bea8ff359aebb0e983991efa4ee1d3340f539a3795982c2970",
@@ -318,9 +322,9 @@
       ]
     },
     "packages/platform/test/action-negative.test.mjs": {
-      "sha": "e7d0615685f8f71b855489350a5e76d4a1475312dc88fe1f8a8258cbe7747a66",
+      "sha": "6449e800117df4143c018bffbb947d262b420a0ec8656fd744699a944b0a8e88",
       "exit": 0,
-      "ms": 20655,
+      "ms": 5870,
       "tests": [
         {
           "name": "chuyển trạng thái đồng thời: hai lệnh \"gửi\" cùng lúc ⇒ đúng một thắng, một dòng hoạt động",
@@ -350,7 +354,9 @@
           "name": "gọi qua MCP để lách: cùng quyền, cùng khuôn; quyền rủi ro cao trợ lý không làm thay; bằng chứng ghi là AI thay người",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:47.529Z"
     },
     "packages/platform/test/list-action.test.mjs": {
       "sha": "7c50c8e9c6858ec7441c271c29a126f0edb075ef127a00a9ef0f053cb1b442d5",
@@ -388,9 +394,9 @@
       ]
     },
     "packages/platform/test/search.test.mjs": {
-      "sha": "5c076e8bf3d17d2050cbcabc08a1c2ac4635e42833b6c2dd15a4962a273eb35e",
+      "sha": "5a989fd98208a28cb3fcb5b3fdd99a88cde590c085c235781edc403c8baaf728",
       "exit": 0,
-      "ms": 10684,
+      "ms": 5090,
       "tests": [
         {
           "name": "nguồn: entity có cột search tự là nguồn (dòng chính = name); chứng từ là nguồn; khai sai cột ⇒ lỗi",
@@ -404,7 +410,9 @@
           "name": "tìm: lọc theo nguồn; % _ là chữ, không phải ký tự đại diện; q quá ngắn ⇒ lỗi; nguồn lạ ⇒ VALIDATION_ERROR; không khớp ⇒ không nhóm nào",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:52.673Z"
     },
     "packages/platform/test/stab-ps02-query-budget.test.mjs": {
       "sha": "1bcfb8dc43ad49145036255a768ab5ba2f31c2fec37163628096d6a7f878d12f",
@@ -628,9 +636,9 @@
       ]
     },
     "packages/platform/test/stab-di02-idempotency.test.mjs": {
-      "sha": "bfb8cc4ff3bed53eaf83c18e674eada5b0f501f7d06afd4faf888d892680a779",
+      "sha": "a1cb7a10ebde0cbaf26b79cea04519bbd1ba80d2fa3441a92cc01d68b622e616",
       "exit": 0,
-      "ms": 19748,
+      "ms": 5576,
       "tests": [
         {
           "name": "STAB DI-02 positive: gửi lại cùng khoá, cùng người, cùng nội dung ⇒ một phiếu, cùng docRef",
@@ -644,7 +652,9 @@
           "name": "STAB DI-02 negative: đột biến bỏ khoá idempotency ⇒ gửi lại tạo phiếu thứ hai, thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:58.316Z"
     },
     "packages/platform/test/stab-bc01-public-surface.test.mjs": {
       "sha": "255e32af4bf899c8d09dc109b21d9015ef71a625154c70fde9ce54e817c1af1b",
