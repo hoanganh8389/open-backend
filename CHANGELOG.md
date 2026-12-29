@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:49 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02b -->
+- **App templates declare the agreed Node.js runtime too.** `templates/tarball-app` (the template `bizcity init` copies), `templates/extension-app` and `templates/workspace-app` now carry `"engines": { "node": ">=22.12" }`, the same value as the core packages and `bizcity doctor`, so a new app states its runtime from the first commit. The `lean02-runtime` test now checks all three. The bundled template reaches users with the next release (lane R); nothing changes in 0.9.18.
+
 <!-- [2026-12-29 11:56 AM Johnny Chu - Chu Hoàng Anh] LEAN-07 -->
 - **LEAN-07: reuse receipts, and a check for rebuilt core.** The owner chose B + R1 + S2 on 2026-12-29.
   - `tools/kiem-repo-khach.mjs` has a new check ④. It flags an app that rebuilds core instead of reusing it, in five areas, and names the file, the line, the area and the core tool to use instead. The areas are UAR (its own web framework or HTTP server instead of `@bizcity/server` `createServer`), Entity (SQL writes to a `defineEntity` / `defineCollection` table outside actions), Action (hand-registered HTTP routes instead of `defineAction` + `mountActions`), View (its own list / form renderer built from field metadata instead of `defineScreen` + `ScreenRenderer`) and Trust (its own audit / evidence table or receipt format instead of `ctx.evidence` / `bizcity_verification_run@1`). The exact patterns are in `docs/uar/10-KIEN-TRUC.md` §5.1.
