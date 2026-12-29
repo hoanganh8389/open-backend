@@ -116,3 +116,14 @@ test('OB15-R2 size record with jobs: restoreJobs and --jobs in every run, or the
   j.runs.forEach((r) => { r.restoreArgs = ['--jobs=4']; });
   assert.deepEqual(validateSizeEvidence(j, 1024, 4), []);
 });
+
+// [2026-12-29 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — a size record may say what it shared (container, port, own container or not, notes); a half-filled one is refused
+test('OB15-R2 size record preconditions: container, port, dedicated flag and notes, or the record is refused', async () => {
+  const { preconditionsOf } = await import('./ob15-measure.mjs');
+  const pc = preconditionsOf('postgres://u:p@127.0.0.1:55631/x', { dedicated: true, notes: ['other lanes share CPU and disk'] });
+  assert.deepEqual({ ...pc, pgContainer: 'c' }, { pgContainer: 'c', pgHost: '127.0.0.1', pgPort: 55631, dedicatedPg: true, notes: ['other lanes share CPU and disk'] });
+  const ev = JSON.parse(readFileSync(sizeEvidence(1024), 'utf8'));
+  assert.deepEqual(validateSizeEvidence({ ...ev, preconditions: pc }, 1024), [], 'a full preconditions block is accepted');
+  assert.deepEqual(validateSizeEvidence(ev, 1024), [], 'the serial record (no preconditions) stays valid');
+  assert.ok(validateSizeEvidence({ ...ev, preconditions: { pgContainer: 'c' } }, 1024).some((b) => /preconditions must name/.test(b)));
+});

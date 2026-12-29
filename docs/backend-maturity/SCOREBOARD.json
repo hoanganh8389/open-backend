@@ -710,8 +710,8 @@
         {
           "file": "packages/server/test/ob15-r2-slo.test.mjs",
           "status": "PASS",
-          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
-          "tests": 6
+          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
+          "tests": 7
         }
       ]
     },

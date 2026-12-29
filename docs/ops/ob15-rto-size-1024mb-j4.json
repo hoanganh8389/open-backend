@@ -1,0 +1,144 @@
+{
+  "schema": "ob15-ops-rto-size@1",
+  "targetDumpMB": 1024,
+  "restoreJobs": 4,
+  "measuredAt": "2026-12-29T15:22:35.452Z",
+  "commit": "e4413f8a6f6ee371ead6542d5fa272055a30fe14",
+  "dirty": false,
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGiB": 64,
+    "node": "v24.15.0",
+    "postgres": "16.15",
+    "pgTools": "docker exec ob-l4-drill-pg (pg_dump / pg_restore)"
+  },
+  "preconditions": {
+    "pgContainer": "ob-l4-drill-pg",
+    "pgHost": "127.0.0.1",
+    "pgPort": 55631,
+    "dedicatedPg": true,
+    "notes": [
+      "Dedicated Postgres container ob-l4-drill-pg (127.0.0.1:55631), not ob-baseline-pg; the serial 1 GB record was measured on ob-baseline-pg.",
+      "Other lanes' tests (and OB-L4's own console tests and gate on ob-baseline-pg) ran on the same machine during this run and shared its CPU and disk; no lane held the machine quiet for it."
+    ]
+  },
+  "data": {
+    "tables": {
+      "business_documents": 2027946,
+      "document_versions": 2027946
+    },
+    "linesPerDocument": 8,
+    "perDocDumpBytes": 529,
+    "seedMs": 1584173,
+    "dbBytes": 5813713943,
+    "how": "bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant \"main\" of the sample app"
+  },
+  "runs": [
+    {
+      "backupMs": 322624,
+      "restoreMs": 942853,
+      "migrateMs": 3287,
+      "firstReadyMs": 7913,
+      "rtoMs": 954053,
+      "ready": true,
+      "restoreArgs": [
+        "--exit-on-error",
+        "--no-owner",
+        "--no-acl",
+        "--jobs=4",
+        "--dbname=oc_t_ob15_rto_38916_0"
+      ],
+      "dumpBytes": 1074116038,
+      "restoredRows": 4055949,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    },
+    {
+      "backupMs": 500832,
+      "restoreMs": 878952,
+      "migrateMs": 6302,
+      "firstReadyMs": 10926,
+      "rtoMs": 896180,
+      "ready": true,
+      "restoreArgs": [
+        "--exit-on-error",
+        "--no-owner",
+        "--no-acl",
+        "--jobs=4",
+        "--dbname=oc_t_ob15_rto_38916_1"
+      ],
+      "dumpBytes": 1074117447,
+      "restoredRows": 4055968,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    },
+    {
+      "backupMs": 427070,
+      "restoreMs": 1184864,
+      "migrateMs": 8251,
+      "firstReadyMs": 12520,
+      "rtoMs": 1205635,
+      "ready": true,
+      "restoreArgs": [
+        "--exit-on-error",
+        "--no-owner",
+        "--no-acl",
+        "--jobs=4",
+        "--dbname=oc_t_ob15_rto_38916_2"
+      ],
+      "dumpBytes": 1074118827,
+      "restoredRows": 4055987,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    }
+  ],
+  "stats": {
+    "backupMs": {
+      "n": 3,
+      "median": 427070,
+      "max": 500832
+    },
+    "restoreMs": {
+      "n": 3,
+      "median": 942853,
+      "max": 1184864
+    },
+    "migrateMs": {
+      "n": 3,
+      "median": 6302,
+      "max": 8251
+    },
+    "firstReadyMs": {
+      "n": 3,
+      "median": 10926,
+      "max": 12520
+    },
+    "rtoMs": {
+      "n": 3,
+      "median": 954053,
+      "max": 1205635
+    },
+    "dumpBytes": {
+      "n": 3,
+      "median": 1074117447,
+      "max": 1074118827
+    }
+  },
+  "rtoVsApproved": {
+    "limitMs": 300000,
+    "approvedFor": "restore start → first ready, for the database size of the small drill; larger sizes: size-scaled drill (docs/ops/ob15-rto-size-1024mb.json)",
+    "medianMet": false,
+    "maxMet": false
+  },
+  "note": "RTO = restore + migrate (grants) + first ready, separate processes; the dump file is copied into the PostgreSQL container and back (docker cp) as part of export / restore"
+}

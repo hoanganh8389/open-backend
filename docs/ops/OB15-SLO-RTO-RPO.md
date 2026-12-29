@@ -32,16 +32,21 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measu
 - The large database and every dump are removed afterwards.
 - The 1 GB run takes over an hour, so it is **not** part of the board check. The board check only verifies the record: at least 3 runs, stats recomputed, a dump of about 1 GB (0.75–1.5×), the restore point property, and the machine profile.
 
-### Parallel restore (second record, not measured yet)
+### Parallel restore (second record, measured 2026-12-29)
 
 <!-- [2026-12-29 11:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — the serial 1 GB restore misses the approved 5 min (median 11.5 min): try pg_restore --jobs before the owner decides -->
 ```bash
-TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --jobs 4 --write
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --jobs 4 --dedicated-pg --precondition "…" --write
 ```
 
 - `bizcity instance restore <file.dump> --jobs N` (and `restoreInstance({ jobs })`) runs `pg_restore --jobs=N` on the same custom-format export. The checks after the restore are the same. N is 1–16; a bad value is refused before the target database is touched.
-- The parallel run is written to `ob15-rto-size-1024mb-j4.json`, next to the serial record, and does not overwrite it. The record carries `restoreJobs`, and every run shows that pg_restore ran with `--jobs=4`.
-- Status: the code and a small live drill pass. **The 1 GB run has not been measured yet.** It needs a quiet window on the shared Postgres: seeding 1 GB took 4.7 h last time.
+- The parallel run is written to `ob15-rto-size-1024mb-j4.json`, next to the serial record, and does not overwrite it. `--dedicated-pg` and `--precondition "…"` (repeatable) write a `preconditions` block (container, host, port, own container or not, notes); a half-filled block is refused. The record carries `restoreJobs`, and every run shows that pg_restore ran with `--jobs=4`.
+<!-- [2026-12-29 10:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — 1 GB parallel run measured on its own container; parallel restore was slower than serial on this machine -->
+- **Measured** (`ob15-rto-size-1024mb-j4.json`, 3 runs, dump 1.07 GB, commit e4413f8a): restore median **942,853 ms** (15.7 min), max 1,184,864 ms; RTO median **954,053 ms**, max 1,205,635 ms. Approved 5 min: median and max missed.
+- **Compared with serial** (`ob15-rto-size-1024mb.json`, unchanged): restore median 688,159 ms, RTO median 692,204 ms. With `--jobs=4`, restore was **slower** on this machine, not faster.
+- **Preconditions** (in the record, `preconditions`): its own Postgres container `ob-l4-drill-pg` (127.0.0.1:55631), not `ob-baseline-pg`; other lanes' tests (and OB-L4's own tests and gate) ran on the same machine at the same time and shared its CPU and disk. The serial record ran on `ob-baseline-pg` with different load, so the two records are not a clean A/B.
+- **Why it may not help here** (not proved): almost all of the 1 GB is in two tables (`business_documents`, `document_versions`). `pg_restore --jobs` runs whole tables and indexes in parallel, not parts of one table, so two big tables leave little to share out, and four connections compete for the same disk.
+- **Not a fix for the 5-min RTO as measured.** Options for the owner: a size limit for the 5 min, a different method for large databases (physical backup or replica), or a quiet-machine rerun on linux-ref before deciding. The target is not changed here.
 
 ## What the numbers do not say
 
