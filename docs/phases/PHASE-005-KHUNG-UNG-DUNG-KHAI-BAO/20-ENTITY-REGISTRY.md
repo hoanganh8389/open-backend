@@ -118,6 +118,7 @@ defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, 
   - Cột người lập cố định là `created_by` (lõi ghi lúc thêm); thiết kế có ý `owner` khai được, chưa làm vì chưa có collection cần cột khác.
   - Khoá API: chỉ quyền toàn đơn vị, không ghế, không lọc người lập (khoá không phải người), như mọi nơi trong lõi.
   - Điều kiện người lập lưu ở `tenant_role_rules.conditions`: CHECK của 0001 chỉ cho `{}`, nên hôm nay `creator: self` chưa có nguồn trong CSDL; nới CHECK là việc chờ chủ quyết, và chỉ nới cùng PR thực thi điều kiện (#1134 đã đọc và kiểm khuôn điều kiện).
+  - <!-- [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R2 — quyết định (B) -->Chủ quyết 2026-12-29: bước (B) **hoãn tới sau 0.9.18**, làm cùng open-ketoan. Tới lúc đó giữ CHECK, `core.roles.update` không nhận `conditions`, màn sửa luật (OB03-R3) hiện điều kiện chỉ đọc.
   - Mã: lát a #1109 + #1117, lát b #1140, lát c #1144. Bảng trưởng thành OB03-R2 (lát d): điều phối.
 
 ## 4. Sáu lớp thực thể

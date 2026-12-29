@@ -2,7 +2,9 @@
 
 <!-- [2026-12-29 04:35 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — tài liệu giao diện trước: mockup r1…r5 CHỜ DUYỆT; chưa có mã màn -->
 
-**Mockup (CHỜ DUYỆT):** [`mockup-src/console-rules.html`](mockup-src/console-rules.html). Mở `#r1` … `#r5` để xem từng khung.
+<!-- [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — chủ duyệt mockup + Q1…Q6 theo đề xuất; (B) hoãn sau 0.9.18 -->
+
+**Mockup (ĐÃ DUYỆT 2026-12-29):** [`mockup-src/console-rules.html`](mockup-src/console-rules.html). Mở `#r1` … `#r5` để xem từng khung.
 
 Ảnh:
 - [r1 luật của collection (đọc)](mockup-shots/r1-rules-doc.png)
@@ -62,6 +64,8 @@ OB03-R3 trên bảng Lean ("policy editor in the console") còn thiếu. Khung o
 
 ## 5. Câu hỏi cho chủ (kèm đề xuất)
 
+**Quyết định của chủ (2026-12-29):** duyệt mockup r1…r5 và Q1…Q6 đúng như đề xuất dưới đây, gồm G4 (`access` tuỳ chọn, additive). Bước (B) — nguồn điều kiện trong CSDL — **hoãn tới sau 0.9.18**, làm cùng open-ketoan: giữ CHECK `conditions = '{}'`, điều kiện trên màn chỉ đọc (Q5).
+
 - **Q1 — Sửa ở đâu:**
   - Đề xuất: **theo collection** (r1 mở từ chip "Rules" của o2 / o3).
   - Màn **Roles** (web-shell, theo vai) giữ nguyên cho người muốn sửa theo vai. Hai màn cùng ghi qua `core.roles.update`.
@@ -80,7 +84,7 @@ OB03-R3 trên bảng Lean ("policy editor in the console") còn thiếu. Khung o
   - Đề xuất: **có**, additive, lane OB-L1, trước khi OB-L4 làm r1.
   - Không có trường này thì màn chỉ hiện được quyền đọc / ghi chung của collection, không hiện được từng thao tác.
 
-## 6. Checklist (sau khi duyệt)
+## 6. Checklist (đã duyệt, đang làm)
 
 **A — màn theo mockup:**
 - r1 đọc, mở từ o2 / o3, thay o5;
