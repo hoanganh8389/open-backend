@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3a -->
+- **Changing a role so that it grants a high-risk permission now needs a fresh password, like assigning such a role.** `core.roles.update` refuses with `FORBIDDEN` · `AUTH_STEP_UP_REQUIRED` when the change adds an allow rule for a high-risk permission (or one that implies it), or removes a deny rule that was blocking one, unless the session re-entered its password in the last 10 minutes (`POST /api/v1/auth/step-up`, `core.auth.step-up`). The input of `core.roles.update` is unchanged. Before, only `core.roles.assign` asked, so adding a high-risk permission to a role people already held skipped the check. Changes that grant only ordinary permissions are unchanged.
+
 <!-- [2026-12-29 10:51 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-1 -->
 - **`@bizcity/web-shell/dock-kit` tab workspace seams, slice 06b-1 (PHASE-008 SUC-06b, owner approved §6 on 2026-12-29; open-ketoan S047-50).** All additive; nothing changes when the new props are not passed (K1).
   - `TabWorkspaceProps.resolve` (new type `TabResolve`) maps an address the way the app does: an old path to its new one, or `null` when the screen does not exist. It runs on restored tabs (local and remote; duplicates are dropped after mapping) and on the address being opened. An old path redirects and an unknown path goes to `home`; neither opens a tab. The redirect goes through the new `onRedirect(href)` (the app replaces the address), or `onNavigate(href, { fromTab: true })` when it is not passed. New pure `routeTab(at, resolve, home)`. `parseTabs` and `loadTabs` take `resolve` as a new last argument.
