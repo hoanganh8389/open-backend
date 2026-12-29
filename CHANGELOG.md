@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 -->
+- **A hand-mounted route that forgets its permission is now reported, with the file, the line and the fix.** Actions check their own permission; a route mounted by hand does not, so any signed-in caller of any role could use it and nothing said so.
+  - `checkRegistry()` (and `core.meta.registry`) returns `UAR_ROUTE_UNGUARDED <method> <path> at <file>:<line>: …` for each `/api/v1/*` or `/mcp` route that is not public and carries none of the core's guards (`requirePermission`, `requireScope`, `requireUser`, `requireAuthenticated`, `requireInstallation`), and `UAR_SCREEN_UNGUARDED` for a screen without a read permission.
+  - `createServer({ unguardedRoutes: 'warn' | 'refuse' })`: `warn` (default) logs each one at start and changes nothing else, not even the readiness state; `refuse` does not start (`UAR_ROUTE_UNGUARDED`).
+  - A route that checks the caller in its own way: wrap the preHandler or handler in `routeGuard()` (`core/route-guards`). An app that guards routes with one global hook will see warnings until it does.
+  - All routes of the core declare a guard. Test: `packages/server/test/authz-route-guards.test.mjs` (4).
+
 <!-- [2026-12-29 09:21 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 SDK -->
 - **LF-09, "SDK read" slice: an external app reading a collection with the JS/TS client sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-sdk-collection-read.test.mjs` (3): real server listening on a port, real HTTP from `createClient` (`@bizcity/web-shell/api-client`, routes read from `/api/v1/openapi.json`), real API keys, Postgres under `oc_app`, the same four callers as the MCP slice.
   - `list<T>` returns the same rows and total as REST; `call<T>('<key>.get')` gives the same result for every person × row, and a denial is an `ApiError` with the same code (NOT_FOUND for another tenant, FORBIDDEN for another branch or creator).

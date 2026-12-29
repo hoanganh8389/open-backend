@@ -25,6 +25,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { ERROR_CODES } from '@bizcity/contracts';
 // [2026-11-24 06:20 PM Johnny Chu - Chu Hoàng Anh] P2b-3 — vai, vai quản trị cao, phạm vi khoá API đọc từ sổ đăng ký (roles.ts), không còn bảng vai kế toán viết cứng.
+import { routeGuard, watchRoutes } from './route-guards.js';
 import { ADMIN_ROLES, registerApiScopes, roleDef, scopePermissionKeys, type Role } from './roles.js';
 export { ADMIN_ROLES, type Role } from './roles.js';
 import { db } from '../db/client.js';
@@ -550,11 +551,11 @@ export function assertInstallationRoute(method: string, routeUrl: string | undef
  * @bizcity-role GRD
  */
 export function requireInstallation() {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     if (!auth.installation || auth.installation.blogId !== null) throw Errors.forbidden('Chỉ dùng bằng khoá cài đặt open-pos, không mang X-OKT-Blog (ADR-0037 §4)');
-  };
+  });
 }
 
 /**
@@ -573,6 +574,7 @@ export function isCorsPreflight(req: Pick<FastifyRequest, 'method' | 'headers'> 
  */
 export const authPlugin = fp(async (app: FastifyInstance) => {
   app.decorateRequest('auth', undefined);
+  watchRoutes(app); // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — ghi route tự mở chưa khai quyền; không đổi câu trả lời của route nào
   app.addHook('onRequest', async (req) => {
     // [2026-12-07 Johnny Chu - Chu Hoàng Anh] UAR-05B V4 (L-193) — CORS preflight không xác thực: trình duyệt gửi preflight KHÔNG kèm phiên / khoá, nên 401 ở đây chặn
     //   mọi giao diện khác origin. Trên Runner, hook này gắn trước `@fastify/cors` của app (app gắn trong `extend`, không đổi được thứ tự).
@@ -631,14 +633,14 @@ async function observeShadow(req: FastifyRequest, auth: AuthContext, needed: rea
  * @bizcity-role GRD
  */
 export function requirePermission(...needed: Permission[]) {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     await observeShadow(req, auth, needed);
     for (const p of needed) {
       if (!auth.permissions.has(p)) throw Errors.forbidden();
     }
-  };
+  });
 }
 
 /**
@@ -647,11 +649,11 @@ export function requirePermission(...needed: Permission[]) {
  * @bizcity-role GRD
  */
 export function requireUser() {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     if (auth.kind !== 'user') throw Errors.forbidden('Chỉ dùng cho người dùng đăng nhập, không dùng bằng khoá API');
-  };
+  });
 }
 
 /**
@@ -660,9 +662,9 @@ export function requireUser() {
  * @bizcity-role GRD
  */
 export function requireAuthenticated() {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     if (!req.auth) throw Errors.unauthorized();
-  };
+  });
 }
 
 /**
