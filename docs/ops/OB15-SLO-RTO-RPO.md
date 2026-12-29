@@ -5,8 +5,8 @@ Open Backend states an operations target only where an existing drill can **meas
 
 | Target | What the drill measures | Drill | Status |
 | --- | --- | --- | --- |
-| **RTO** (time to recover) | from "restore starts" to "first ready": `restoreInstance` into an empty database + `migrate({ runtimeRole })` (grants the runtime role again) + first `readiness()` of a new server process. Each step runs in its own process, as the operator would run it. | the LEAN-05 drill steps (`packages/server/test/fixtures/lean05-probe.mjs`) | measured; **target not approved** (Q-OB15-RTO) |
-| **RPO** (data that can be lost) | a restore gives back exactly the export's snapshot: a write made before the export is kept, a write made after it is lost. So RPO = export cadence + export time. The drill measures the export time and proves the snapshot property on every run. | same drill | measured part recorded; **cadence not approved** (Q-OB15-RPO) |
+| **RTO** (time to recover) | from "restore starts" to "first ready": `restoreInstance` into an empty database + `migrate({ runtimeRole })` (grants the runtime role again) + first `readiness()` of a new server process. Each step runs in its own process, as the operator would run it. | the LEAN-05 drill steps (`packages/server/test/fixtures/lean05-probe.mjs`) | **approved 2026-12-29**: RTO ≤ 5 min for the measured (small) size; met on the small drill, **not** met at ~1 GB (see below) |
+| **RPO** (data that can be lost) | a restore gives back exactly the export's snapshot: a write made before the export is kept, a write made after it is lost. So RPO = export cadence + export time. The drill measures the export time and proves the snapshot property on every run. | same drill | **approved 2026-12-29**: one export every 24 h ⇒ RPO ≤ 24 h + export time; hourly where the business needs it |
 | **Latency SLO** | the PS-01 load the owner approved on 2026-12-18 (Q-STAB-2 A): p95 ≤ 50 ms, p99 ≤ 100 ms, error rate 0, 1 000 rounds × 4 workers on 10 000 seed rows. | `packages/server/test/fixtures/ob15-latency.mjs` (same steps as the PS-01 positive case, through `_stab-load.mjs`) | **approved**; it counts only on `linux-ref`. A run on another machine is recorded with `counts: false`. |
 
 ## Measure and record
@@ -20,17 +20,33 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measu
 - A failed run stops the measurement. Nothing is written.
 - The board check `packages/server/test/ob15-r2-slo.test.mjs` re-checks the record (stats recomputed from the runs, the latency SLO equal to PS-01's `approved_budget`, no target marked approved without `by` / `date` / `source`). It also runs one live restore drill that asserts the snapshot property.
 
+## Size-scaled RTO drill (off the board)
+
+<!-- [2026-12-29 05:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — size drill for Q-OB15-RTO -->
+```bash
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --write
+```
+
+- The drill grows tenant "main" to about the given dump size, in **real core tables**: one row in `business_documents` and its first `document_versions` snapshot per document, 8 lines each, written by bulk `INSERT … SELECT generate_series` as the login role (the deploy / import role). No table is made for the test.
+- It seeds 100 000 documents, measures the compressed dump, and scales to the target. Then it runs the same RTO steps three times and records [`ob15-rto-size-1024mb.json`](ob15-rto-size-1024mb.json) (runs, median, max, machine profile, rows, database size).
+- The large database and every dump are removed afterwards.
+- The 1 GB run takes over an hour, so it is **not** part of the board check. The board check only verifies the record: at least 3 runs, stats recomputed, a dump of about 1 GB (0.75–1.5×), the restore point property, and the machine profile.
+
 ## What the numbers do not say
 
-- The drill database is small (the sample app: a few hundred kB dump). Restore time grows with data size, so a measured RTO says nothing about a large database until a size-scaled drill exists.
+- The small drill uses the sample app (a few hundred kB dump). The size drill covers one larger size; restore time for other sizes is not measured.
+- Synthetic rows are uniform (one document type, 8 lines each). Real data with more indexes or wider rows restores at a different speed.
 - The export and restore run `pg_dump` / `pg_restore` inside a Docker container on the same machine. A remote backup target adds transfer time.
 - A latency number from a developer machine moves with whatever else the machine is doing. Only `linux-ref` decides PS-01.
 
-## Open questions for the owner
+## Owner decisions
 
-| Id | Question | Proposal (not approved) |
+<!-- [2026-12-29 10:48 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-APPROVE — owner decision 2026-12-29 "đồng ý các đề xuất" (relayed by OB-L0) -->
+The owner approved both proposals on 2026-12-29 ("đồng ý các đề xuất", relayed by OB-L0). The records copy the approval with who, when and source, and the board check refuses any other value (`APPROVED` in `packages/server/test/ob15-measure.mjs`).
+
+| Id | Decision | What the records show |
 | --- | --- | --- |
-| Q-OB15-RTO | Which RTO do we promise, and for which database size? | RTO ≤ 5 min, "restore starts" → "first ready", for databases of the size measured here. Before quoting larger databases, add a size-scaled drill (for example 1 GB and 10 GB). |
-| Q-OB15-RPO | How often must an instance be exported? | One export every 24 h ⇒ RPO ≤ 24 h + export time. Hourly exports where the business needs a tighter point. |
+| Q-OB15-RTO | RTO ≤ 5 min from "restore starts" to "first ready", **for the database size measured by the small drill**. Larger sizes are decided on the size-scaled drill. | Small drill: met (`targets.rto.metOnThisMachine`). ~1 GB dump (2 028 122 documents, 5.8 GB database): **not met** on this machine; median and max are in [`ob15-rto-size-1024mb.json`](ob15-rto-size-1024mb.json) (`rtoVsApproved`). Almost all of it is `pg_restore`. |
+| Q-OB15-RPO | One export every 24 h ⇒ RPO ≤ 24 h + export time; hourly exports where the business needs a tighter point. | `targets.rpo.boundMs` = 24 h + the slowest measured export. |
 
-Until the owner answers, OB15-R2 stays **partial** on the board. CI (billing-blocked) is outside this page.
+OB15-R2 stays **partial** on the board: the rubric line also needs CI back, which is billing-blocked and outside this page. A 10 GB size drill was not run: seeding 1 GB alone took 4.7 h on this shared developer machine, so 10 GB would take days.
