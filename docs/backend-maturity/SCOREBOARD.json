@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 94,
-  "checksTotal": 94,
+  "checksPass": 95,
+  "checksTotal": 95,
   "pillars": [
     {
       "id": "OB01",
@@ -417,6 +417,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/server/test/ob08-console-browser.test.mjs",
+          "status": "PASS",
+          "reason": "27 ca: 27 qua · 0 trượt · 0 bỏ qua",
+          "tests": 27
         }
       ]
     },
