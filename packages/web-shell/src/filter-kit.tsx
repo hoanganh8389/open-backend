@@ -5,6 +5,7 @@
 //   DateInput / TimeInput / DateTimeInput (open-ketoan NgayInput 68 tệp: dd/mm/yyyy, 24 giờ, tự chèn dấu, lịch tháng, phím), DateRange (47 tệp: kỳ chọn nhanh +
 //   từ / đến, nhớ kỳ trong phiên), FilterLayout (49 tệp: bảng lọc bên trái, Tìm kiếm áp mọi bản nháp, In), CollapsibleFilter (open-ketoan KhoiGon),
 //   FilterPanel (đăng ký bản nháp). Phần dính app (chi nhánh, bộ tham số đã lưu, react-query) KHÔNG vào lõi — app cắm qua props / context.
+// [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] S047-48-LOI — DateInput nhận `inputClassName` (lớp đặt lên chính ô; `className` vẫn lên khung bọc); luật nhìn của ô ngày (`.bz-date input`, bề rộng `.bz-date-*`) độ ưu tiên 0 bằng `:where()` để lớp ô của app thắng; luật cấu trúc (khung, nút lịch, chừa chỗ nút, viền đỏ khi lỗi) giữ nguyên (chủ chốt 29/12, open-ketoan S047-48)
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type CSSProperties, type InputHTMLAttributes, type KeyboardEvent, type ReactNode,
@@ -45,10 +46,11 @@ export interface DateInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   onChange?: (e: DateChangeEvent) => void; onValueChange?: (value: string) => void;
   min?: string | number; max?: string | number;
   /** Ngày "hôm nay" của lịch (test / múi giờ của app); mặc định giờ máy. */ today?: string;
+  /** Lớp đặt lên chính ô nhập (`className` đặt lên khung bọc `span.bz-date`). App có lớp ô riêng (vd `.input`) truyền ở đây để ô ngày trông như ô bên cạnh. */ inputClassName?: string;
 }
 const HINT: Record<DateKind, string> = { date: 'dd/mm/yyyy', time: 'hh:mm', 'datetime-local': 'dd/mm/yyyy hh:mm' };
 
-function TimeField({ kind, value, onChange, onValueChange, min, max, className, placeholder, title, readOnly, disabled, onBlur, onKeyDown, today: today0, style, ...rest }: DateInputProps & { kind: DateKind }) {
+function TimeField({ kind, value, onChange, onValueChange, min, max, className, inputClassName, placeholder, title, readOnly, disabled, onBlur, onKeyDown, today: today0, style, ...rest }: DateInputProps & { kind: DateKind }) {
   const { t } = useT();
   const v0 = value ?? '';
   const [text, setText] = useState(() => showByKind(kind, v0));
@@ -125,7 +127,7 @@ function TimeField({ kind, value, onChange, onValueChange, min, max, className, 
   };
   return (
     <span className={cx('bz-date', `bz-date-${kind === 'datetime-local' ? 'datetime' : kind}`, err && 'bz-date-err', className)} style={style}>
-      <input {...rest} ref={ref} type="text" inputMode="numeric" autoComplete="off" data-kind={kind}
+      <input {...rest} ref={ref} className={inputClassName} type="text" inputMode="numeric" autoComplete="off" data-kind={kind}
         value={text} placeholder={placeholder ?? (locked ? undefined : HINT[kind])} title={errText ?? title}
         readOnly={readOnly} disabled={disabled} aria-invalid={err ? true : undefined}
         aria-haspopup={hasCal ? 'dialog' : undefined} aria-expanded={hasCal ? open : undefined}
@@ -322,8 +324,8 @@ export function DateRange({ from, to, onChange, remember = true, store, storeKey
  */
 export const FILTER_KIT_CSS = `
 .bz-date{display:inline-flex;align-items:center;position:relative;max-width:100%;vertical-align:middle}
-.bz-date input{height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit;font-variant-numeric:tabular-nums;min-width:0;width:100%}
-.bz-date-date{width:9.5em}.bz-date-time{width:5.6em}.bz-date-datetime{width:13em}
+:where(.bz-date input){height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit;font-variant-numeric:tabular-nums;min-width:0;width:100%}
+:where(.bz-date-date){width:9.5em}:where(.bz-date-time){width:5.6em}:where(.bz-date-datetime){width:13em}
 .bz-date-date input,.bz-date-datetime input{padding-right:26px}
 .bz-date-btn{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:none;color:var(--muted-foreground);border-radius:var(--radius-sm);cursor:pointer}
 .bz-date-btn:hover{background:var(--muted);color:var(--foreground)}
