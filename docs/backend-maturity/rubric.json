@@ -190,7 +190,8 @@
         "packages/platform/test/list-action.test.mjs",
         "packages/platform/test/search.test.mjs",
         "packages/platform/test/stab-ps02-query-budget.test.mjs",
-        "packages/platform/test/lf03-lean-collection-journey.test.mjs"
+        "packages/platform/test/lf03-lean-collection-journey.test.mjs",
+        "packages/platform/test/lf09-mcp-collection-read.test.mjs"
       ]
     },
     {
@@ -408,7 +409,8 @@
         "packages/platform/test/app-webhook.test.mjs",
         "packages/server/test/at25-outbox.test.mjs",
         "packages/platform/test/ob10-sse.test.mjs",
-        "packages/platform/test/ob10-domain-stream.test.mjs"
+        "packages/platform/test/ob10-domain-stream.test.mjs",
+        "packages/platform/test/lf10-m3-journey.test.mjs"
       ]
     },
     {
@@ -441,7 +443,8 @@
       "checks": [
         "packages/platform/test/file-links.test.mjs",
         "packages/platform/test/import-nen.test.mjs",
-        "packages/platform/test/ob11-upload.test.mjs"
+        "packages/platform/test/ob11-upload.test.mjs",
+        "packages/platform/test/lf10-m3-journey.test.mjs"
       ]
     },
     {
@@ -476,7 +479,8 @@
         "packages/platform/test/jobs-run-at.test.mjs",
         "packages/platform/test/ob12-job-timeout.test.mjs",
         "packages/platform/test/ob-l3-dispatcher-notify.test.mjs",
-        "packages/platform/test/ob12-cron.test.mjs"
+        "packages/platform/test/ob12-cron.test.mjs",
+        "packages/platform/test/lf10-m3-journey.test.mjs"
       ]
     },
     {
@@ -661,6 +665,7 @@
         "packages/platform/test/lean04-destructive-migration.test.mjs",
         "packages/platform/test/ob05-r2-migration-draft.test.mjs",
         "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
+        "packages/cli/test/lean04-migrate-plan.test.mjs",
         "packages/platform/test/migrate.test.mjs",
         "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
       ]
@@ -689,7 +694,10 @@
       "id": "LEAN-07",
       "stage": "M2",
       "lane": "OB-L0",
-      "what": "no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust"
+      "what": "no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust",
+      "checks": [
+        "packages/platform/test/lean07-reuse-receipts.test.mjs"
+      ]
     },
     {
       "id": "LEAN-08",
@@ -1025,8 +1033,8 @@
         "dependsOn": [
           "LF-08"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "in-progress",
+        "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started"
       },
       {
         "id": "LF-10",
@@ -1038,8 +1046,8 @@
           "LF-00",
           "LF-03"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "in-progress",
+        "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md; slice B (createServer opt-in files / streams / notifications) after OB-L4 #1169"
       },
       {
         "id": "LF-11",

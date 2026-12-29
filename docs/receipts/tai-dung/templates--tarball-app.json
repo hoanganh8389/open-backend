@@ -1,0 +1,24 @@
+{
+  "schema": "bizcity_reuse_receipt@1",
+  "gate": "LEAN-07",
+  "definition": "docs/uar/10-KIEN-TRUC.md §5.1",
+  "app": "templates/tarball-app",
+  "source": {
+    "repo": "hoanganh8389/open-backend",
+    "path": "templates/tarball-app",
+    "commit": "4ca39ebaa761ab36e74158a15edd7184d5a48286",
+    "tree": {
+      "files": 18,
+      "sha256": "fd52fc6a8f3a6ba255a3424e7d831738d05fccfe55cc2016f5d94036bc1c7eee"
+    }
+  },
+  "reused": {
+    "UAR": 2,
+    "Entity": 1,
+    "Action": 1,
+    "View": 1,
+    "Trust": 0
+  },
+  "findings": [],
+  "extensionErrors": []
+}

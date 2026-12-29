@@ -1,0 +1,53 @@
+{
+  "schema": "bizcity_reuse_receipt@1",
+  "gate": "LEAN-07",
+  "definition": "docs/uar/10-KIEN-TRUC.md §5.1",
+  "app": "templates/minimal-app",
+  "source": {
+    "repo": "hoanganh8389/open-backend",
+    "path": "templates/minimal-app",
+    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "tree": {
+      "files": 17,
+      "sha256": "84afb0da9e6a8b1a1903e567e584a5bca7489a9cd8a2ba2c7d9a90a039afda1c"
+    }
+  },
+  "reused": {
+    "UAR": 0,
+    "Entity": 1,
+    "Action": 1,
+    "View": 2,
+    "Trust": 0
+  },
+  "findings": [
+    {
+      "area": "Action",
+      "file": "app.mjs",
+      "line": 112,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    },
+    {
+      "area": "Action",
+      "file": "app.mjs",
+      "line": 116,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    },
+    {
+      "area": "Action",
+      "file": "app.mjs",
+      "line": 123,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    },
+    {
+      "area": "UAR",
+      "file": "deps.mjs",
+      "line": 7,
+      "what": "framework web riêng",
+      "use": "createServer của @bizcity/server (hoặc runner)"
+    }
+  ],
+  "extensionErrors": []
+}

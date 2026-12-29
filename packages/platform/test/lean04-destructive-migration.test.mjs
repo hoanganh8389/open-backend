@@ -31,11 +31,31 @@ test('không nhầm: bỏ chính sách / chỉ mục / trigger / ràng buộc / 
     'ALTER TABLE a DROP CONSTRAINT c, ALTER COLUMN x DROP DEFAULT, ALTER COLUMN y DROP NOT NULL, ALTER COLUMN z DROP IDENTITY IF EXISTS;',
     'REVOKE DELETE, TRUNCATE ON a FROM app;', 'CREATE TRIGGER a_no_truncate BEFORE TRUNCATE ON a FOR EACH STATEMENT EXECUTE FUNCTION f();',
     "COMMENT ON TABLE a IS 'không DROP TABLE; không TRUNCATE';", '-- DROP TABLE a;', '/* TRUNCATE a; */',
-    "DO $$ BEGIN RAISE EXCEPTION 'Không TRUNCATE %', 'a'; EXECUTE format('DROP TABLE %I', 'x'); END $$;",
+    "DO $ BEGIN RAISE EXCEPTION 'Không TRUNCATE %', 'a'; EXECUTE format('DROP POLICY IF EXISTS p ON %I', 'x'); EXECUTE format('ALTER TABLE %I DROP CONSTRAINT IF EXISTS %I', 'a', 'c'); END $;",
     'CREATE TEMP TABLE _k (id int) ON COMMIT DROP;', 'DROP TABLE IF EXISTS _k;', 'CREATE TEMPORARY TABLE _m AS SELECT 1;', 'DROP TABLE _k, _m;',
   ].join('\n');
   assert.deepEqual(S.findDestructiveStatements(sql), []);
   assert.deepEqual(kinds('CREATE TEMP TABLE _k (id int);\nDROP TABLE _k, real_table;'), ['2:DROP TABLE'], 'trộn bảng TEMP với bảng thật ⇒ vẫn chặn');
+});
+
+// [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — SQL động: chỉ chuỗi literal trong biểu thức sau EXECUTE, cùng luật
+test('SQL động: chuỗi literal sau EXECUTE có lệnh xoá dữ liệu ⇒ bị tính (dòng của EXECUTE); EXECUTE FUNCTION / chuỗi bỏ policy, ràng buộc ⇒ không', () => {
+  const dyn = [
+    "DO $ DECLARE t text := 'x'; BEGIN",
+    "  EXECUTE format('DROP TABLE %I', t);",
+    "  EXECUTE 'TRUNCATE ' || t;",
+    "  EXECUTE format('ALTER TABLE %I DROP COLUMN %I', t, 'c');",
+    "  EXECUTE 'ALTER TABLE ' || quote_ident(t) || ' DROP old_col';",
+    'END $;',
+  ].join('\n');
+  assert.deepEqual(kinds(dyn), ['2:DROP TABLE', '3:TRUNCATE', '4:DROP COLUMN', '5:DROP COLUMN']);
+  assert.equal(S.reviewMigrationSql(dyn).status, 'unreviewed');
+  const ok = [
+    'CREATE TRIGGER a_no_truncate BEFORE TRUNCATE ON a FOR EACH STATEMENT EXECUTE FUNCTION f();',
+    'CREATE TRIGGER b BEFORE UPDATE ON a FOR EACH ROW EXECUTE PROCEDURE g();',
+    "DO $ BEGIN EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', 'a', 'b'); EXECUTE 'SELECT 1'; END $;",
+  ].join('\n');
+  assert.deepEqual(S.findDestructiveStatements(ok), []);
 });
 
 test('dấu duyệt: có lý do ≥ 10 ký tự ⇒ reviewed (kèm lý do); thiếu / quá ngắn ⇒ unreviewed; tệp sạch ⇒ clean', () => {
