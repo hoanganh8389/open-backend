@@ -636,7 +636,11 @@
       "id": "LEAN-02",
       "stage": "M2",
       "lane": "OB-L1",
-      "what": "default instance needs only the agreed runtime and PostgreSQL"
+      "what": "default instance needs only the agreed runtime and PostgreSQL",
+      "checks": [
+        "packages/cli/test/lean02-runtime.test.mjs",
+        "packages/cli/test/doctor.test.mjs"
+      ]
     },
     {
       "id": "LEAN-03",

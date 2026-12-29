@@ -2522,6 +2522,31 @@
       ],
       "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
       "at": "2026-12-29T05:11:18.972Z"
+    },
+    "packages/cli/test/lean02-runtime.test.mjs": {
+      "sha": "5ee61aa70d9a2e354c911e38b1d88186db4697b8c4aba0689c1a29472ae96262",
+      "exit": 0,
+      "ms": 422,
+      "tests": [
+        {
+          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
+          "status": "pass"
+        },
+        {
+          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
+          "status": "pass"
+        },
+        {
+          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
+          "status": "pass"
+        },
+        {
+          "name": "the gate definition is written in the maturity README",
+          "status": "pass"
+        }
+      ],
+      "commit": "ecae452c9aa69a9265a74a6815a8c08c18425381",
+      "at": "2026-12-29T05:16:19.273Z"
     }
   }
 }
