@@ -747,9 +747,13 @@
     },
     {
       "id": "LEAN-06",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/cli/test/lean06-time-to-first.test.mjs",
+        "packages/cli/test/ob09-r2-receipt.test.mjs",
+        "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ]
     },
     {
       "id": "LEAN-07",

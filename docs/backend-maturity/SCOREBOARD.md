@@ -47,7 +47,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-03 | M2 | OB-L2 | authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client | PASS |
 | LEAN-04 | M2 | OB-L3 | collection change produces a reviewed migration; deploy never runs unsafe DDL silently | PASS |
 | LEAN-05 | M2 | OB-L4 | restart, backup and restore keep state and access rules | PASS |
-| LEAN-06 | M2 | OB-L4 | time to first backend and to first authenticated CRUD measured, preconditions stated | NOT_RUN |
+| LEAN-06 | M2 | OB-L2 | time to first backend and to first authenticated CRUD measured, preconditions stated | PASS |
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | NOT_RUN |
 | LEAN-08 | M5 | OB-L4 | an independent agent uses a canonical Silk with evidence | NOT_RUN |
 | LEAN-09 | M2 | OB-L3 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | PASS |

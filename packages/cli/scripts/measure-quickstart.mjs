@@ -143,10 +143,57 @@ async function machine(adminUrl) {
   return { os: `${os.type()} ${os.release()} ${os.arch()}`, cpu: cpus[0]?.model?.trim(), cores: cpus.length, memGb: Math.round(os.totalmem() / 2 ** 30), node: process.version, npm: npmV, postgres: pgVersion, superuserLogin: superuser }; // kiem-tien: bỏ qua — làm tròn tổng RAM (GB) để in hồ sơ máy đo, không phải tiền
 }
 
-function summary(runs) {
+export function summary(runs) {
   const ok = runs.filter((r) => r.ok);
   const by = (k) => ok.map((r) => (k === 'total' ? r.total : r.steps[k]));
-  return { runs: runs.length, passed: ok.length, failed: runs.length - ok.length, median: Object.fromEntries([...STEPS, 'total'].map((k) => [k, ok.length ? r1(median(by(k)) * 1000) : null])), max: Object.fromEntries([...STEPS, 'total'].map((k) => [k, ok.length ? Math.max(...by(k)) : null])) };
+  return { runs: runs.length, passed: ok.length, failed: runs.length - ok.length, median: Object.fromEntries([...STEPS, 'total'].map((k) => [k, ok.length ? r1(median(by(k)) * 1000) : null])), max: Object.fromEntries([...STEPS, 'total'].map((k) => [k, ok.length ? Math.max(...by(k)) : null])), milestones: milestoneStats(ok) };
+}
+
+// [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06: hai mốc người mới quan tâm, cộng từ các bước đã đo (không đo lại): backend đầu tiên = init … start→ready (máy chủ trả ready);
+//   CRUD có xác thực đầu tiên = mốc đó + first-crud (đăng nhập, đổi mật khẩu tạm, đăng nhập lại, tạo + đọc một bản ghi bằng vé). Không có mục tiêu: mục tiêu chờ chủ duyệt (FR07).
+export const FIRST_BACKEND_STEPS = STEPS.slice(0, STEPS.indexOf('start-ready') + 1);
+const sum1 = (xs) => Math.round(xs.reduce((a, b) => a + b, 0) * 10) / 10;
+/** Mốc của một lượt đạt (giây), cộng từ bước. */
+export function milestones(run) {
+  const firstBackendS = sum1(FIRST_BACKEND_STEPS.map((k) => run.steps[k]));
+  return { firstBackendS, firstCrudS: sum1([firstBackendS, run.steps['first-crud']]) };
+}
+function milestoneStats(ok) {
+  const m = ok.map(milestones);
+  const st = (k) => (m.length ? { median: Math.round(median(m.map((x) => x[k])) * 10) / 10, max: Math.max(...m.map((x) => x[k])) } : { median: null, max: null });
+  return { firstBackendS: st('firstBackendS'), firstCrudS: st('firstCrudS') };
+}
+
+// [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06: điều kiện đo, ghi vào bằng chứng ("preconditions stated"); máy / node / npm / Postgres đo được ghi riêng ở machine.
+export const PRECONDITIONS = [
+  'A PostgreSQL server is already running and reachable; the measurement connects with a role allowed to CREATE DATABASE and each run gets a new empty database. Starting PostgreSQL is not counted.',
+  'Node.js and npm are already installed (versions in machine); installing them is not counted.',
+  'The core comes from release tarballs packed from the current source before the runs (packSeconds, not counted); the app is built in a temporary folder outside the repository and never reads a core checkout.',
+  'Network access to the npm registry: cold runs download every registry package into a new empty cache; warm runs share one cache filled by an uncounted priming run.',
+  'Port 4100 on 127.0.0.1 is free; runs are sequential on one machine; other load on the machine or the PostgreSQL server is not controlled.',
+  'Time to first backend = init + install + migrate + install-modules + bootstrap + start-ready; time to first authenticated CRUD = that + first-crud. Measured only: no target is set (owner decision pending, FR07).',
+];
+
+/** Lỗi của một bản ghi đo (rỗng = đạt): đúng khuôn, đo đúng khối README hiện tại, mỗi chế độ có lượt đạt, lượt hỏng có bước + lỗi, số tổng hợp khớp các lượt, mốc và điều kiện được nêu. */
+export function checkRecord(rep, commands) {
+  const out = [];
+  if (rep?.schema !== 'ob09-r2-quickstart@2') return [`schema ${rep?.schema}: need ob09-r2-quickstart@2`];
+  if (JSON.stringify(rep.commands) !== JSON.stringify(commands)) out.push('the record measured another quick start block than the README has now: rerun the measurement');
+  if (rep.source?.dirty !== false) out.push('measured from a dirty working tree');
+  if (JSON.stringify(rep.preconditions) !== JSON.stringify(PRECONDITIONS)) out.push('preconditions missing or not the stated list');
+  for (const k of ['os', 'cpu', 'node', 'npm', 'postgres']) if (!rep.machine?.[k]) out.push(`machine.${k} missing`);
+  if (!rep.modes || !Object.keys(rep.modes).length) out.push('no measured mode');
+  for (const [mode, m] of Object.entries(rep.modes ?? {})) {
+    const ok = m.runs.filter((r) => r.ok);
+    if (!ok.length) out.push(`${mode}: no passing run`);
+    for (const [i, r] of m.runs.entries()) {
+      if (r.ok) { for (const k of STEPS) if (typeof r.steps?.[k] !== 'number') out.push(`${mode} run ${i + 1}: step ${k} not measured`); }
+      else if (!r.failedStep || !r.error) out.push(`${mode} run ${i + 1}: failed run without step and error`);
+    }
+    const want = summary(m.runs);
+    if (JSON.stringify(m.summary) !== JSON.stringify(want)) out.push(`${mode}: summary does not match its runs`);
+  }
+  return out;
 }
 
 function markdown(rep) {
@@ -156,10 +203,13 @@ function markdown(rep) {
   L.push(`The exact \`bizcity:quickstart\` block of [templates/tarball-app/README.md](../../templates/tarball-app/README.md), run line by line in a temporary folder outside the repository on a new empty PostgreSQL database each run. Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`${rep.source.dirty ? ', working tree had uncommitted changes' : ''}). Seconds, wall clock.`, '');
   L.push(`Substitution: ${rep.substitution}`, '');
   L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}${rep.machine.superuserLogin ? ' (the login role is a superuser, so the server reports READY DEGRADED)' : ''}. Packing: ${rep.packSeconds == null ? 'reused folder (not timed)' : `${rep.packSeconds} s (not part of the newcomer path)`}.`, '');
+  L.push('Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), ''); // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
   for (const [mode, m] of Object.entries(rep.modes)) {
     L.push(`## ${mode} npm cache — ${m.summary.passed}/${m.summary.runs} runs passed`, '', `${m.note}`, '');
     L.push(`| Step | ${m.runs.map((_, i) => `run ${i + 1}`).join(' | ')} | median | max |`, `|---|${m.runs.map(() => '---:').join('|')}|---:|---:|`);
     for (const k of [...STEPS, 'total']) L.push(`| ${k} | ${m.runs.map((r) => (r.ok ? (k === 'total' ? r.total : r.steps[k]) : k === r.failedStep ? 'FAILED' : '—')).join(' | ')} | ${m.summary.median[k] ?? '—'} | ${m.summary.max[k] ?? '—'} |`);
+    const ms = m.summary.milestones; // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
+    L.push('', `Time to first backend (ready): median ${ms.firstBackendS.median ?? '—'} s · max ${ms.firstBackendS.max ?? '—'} s. Time to first authenticated CRUD: median ${ms.firstCrudS.median ?? '—'} s · max ${ms.firstCrudS.max ?? '—'} s.`);
     for (const [i, r] of m.runs.entries()) if (!r.ok) L.push('', `Run ${i + 1} failed at \`${r.failedStep}\`: ${r.error}`);
     L.push('');
   }
@@ -183,7 +233,7 @@ async function main() {
     packSeconds = r1(performance.now() - t);
   }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
-  const rep = { schema: 'ob09-r2-quickstart@1', generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, substitution: 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
+  const rep = { schema: 'ob09-r2-quickstart@2', preconditions: PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, substitution: 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
   const tag = (s) => s.replace(/[^a-z0-9_]/g, '');
   const warmCache = path.join(home, 'cache-warm');
   for (const mode of o.modes) {

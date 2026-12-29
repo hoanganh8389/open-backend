@@ -1952,9 +1952,9 @@
       "at": "2026-12-28T19:55:07.228Z"
     },
     "packages/cli/test/ob09-r2-receipt.test.mjs": {
-      "sha": "16c24087084e536234f197e09c4427225a286d449f2ad72d86bdd3c3540fcb2d",
+      "sha": "7a7036ea1c4db6a246dc75e27a31bde97397f8bb0830836abb1378371a4a6f0a",
       "exit": 0,
-      "ms": 410,
+      "ms": 637,
       "tests": [
         {
           "name": "biên nhận OB09-R2: khuôn, máy, commit đo có trong kho",
@@ -1973,8 +1973,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:07.692Z"
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.342Z"
     },
     "packages/platform/test/ob15-rate-limit.test.mjs": {
       "sha": "c99bd0dc0a821d73cdf01b288f1fcea775cd07fb206315b5fd847a518436e799",
@@ -2501,6 +2501,27 @@
       ],
       "commit": "a8c36d613dde5542ff825ac5c714a7637bfb6665",
       "at": "2026-12-29T04:57:33.929Z"
+    },
+    "packages/cli/test/lean06-time-to-first.test.mjs": {
+      "sha": "051e9779b0a5d2b4849f2d70eb3c7c6b4f6edc42dffa21d7bc5339eba407797a",
+      "exit": 0,
+      "ms": 557,
+      "tests": [
+        {
+          "name": "LEAN-06 bản ghi đã cam kết: đúng khối README hiện tại, lượt đạt mỗi chế độ, số khớp lượt, có mốc + điều kiện",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-06 mốc = cộng các bước đã đo; backend đầu tiên dừng ở start-ready",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-06 checkRecord bắt được: khối README khác, thiếu điều kiện, lượt hỏng không nêu lỗi, tổng hợp lệch, cây bẩn, khuôn cũ",
+          "status": "pass"
+        }
+      ],
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.972Z"
     }
   }
 }
