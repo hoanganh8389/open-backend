@@ -3,7 +3,10 @@
 ## [Chưa phát hành]
 
 <!-- [2026-12-30 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2-L82 -->
-- **L-82 red/green control re-run, so FL-02 and FL7-09 pass again (L-294).** c536fb94 changed `action-negative.test.mjs` (it now also loads `golden/test-grant.sql`), so the control in `docs/trust/fl-doi-chung.json` pinned an old file hash and read as stale. Re-run for real on e09959a3: with the caller check at `actions.ts:711` disabled and dist rebuilt, 7 tests, 6 pass, 1 fail (the idempotency-key-by-caller case); fix restored, 7/7. The new hash, commit and time are recorded.
+- **L-82 red/green control re-run, so FL-02 and FL7-09 pass again (L-295).** c536fb94 changed `action-negative.test.mjs` (it now also loads `golden/test-grant.sql`), so the control in `docs/trust/fl-doi-chung.json` pinned an old file hash and read as stale. Re-run for real on e09959a3: with the caller check at `actions.ts:711` disabled and dist rebuilt, 7 tests, 6 pass, 1 fail (the idempotency-key-by-caller case); fix restored, 7/7. The new hash, commit and time are recorded.
+
+<!-- [2026-12-30 02:11 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-294 -->
+- **"Run now" no longer answers 200 for a schedule nobody will run.** `core.jobs.run` on a schedule that is defined but not registered in this process (for example `core.auth-cleanup` without `registerJobs(AUTH_JOBS)`) used to return an event id while nothing was queued. It now refuses with `NOT_READY` / `JOB_NOT_REGISTERED` and a remedy naming `registerJobs`; registered schedules queue as before.
 
 <!-- [2026-12-30 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel -->
 - **Console Jobs can cancel one waiting run (OB08-R3 p2).** A row with a waiting run gets **Cancel a run…**. After **Run now**, the screen shows the queued event id with **Cancel this run…**.

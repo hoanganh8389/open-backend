@@ -21,8 +21,9 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { Db } from '../db/client.js';
-import { CLOCK_TZ, defineSubscriber, emitEvent, localClock, registerClockSource, registerSubscribers, type EventActorKind, type EventEnvelope, type SubscriberContext, type SubscriberDef } from './events.js';
+import { CLOCK_TZ, defineSubscriber, emitEvent, listSubscribers, localClock, registerClockSource, registerSubscribers, type EventActorKind, type EventEnvelope, type SubscriberContext, type SubscriberDef } from './events.js';
 import { withKnownTenant } from './security/tenant-bind.js';
+import { Errors } from './errors.js';
 import { checkTimeZone, cronDue, parseCron, type CronEvery } from './jobs-cron.js';
 
 /**
@@ -305,10 +306,20 @@ export async function cancelPendingRun(trx: Db, a: { tenantId: string; id: strin
 
 /**
  * "Chạy ngay" một lịch cho một đơn vị: phát `<id>.run-requested` trong giao dịch của người gọi.
+ * Refuses with NOT_READY / `JOB_NOT_REGISTERED` when the schedule is defined but its receiver is not registered in this process (no one would take the run).
  * @bizcity-role RNT EVT
  */
 export async function requestScheduleRun(trx: Db, a: { tenantId: string; id: string; actor: { kind: EventActorKind; id: string } }): Promise<string | null> {
   const d = defs.get(a.id);
   if (!d || d.info.kind !== 'schedule') return null;
+  // [2026-12-30 02:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-294: a schedule is listed as soon as its module is imported (defineSchedule fills defs), but a run only waits when
+  //   its subscriber is registered (emitEvent writes one delivery row per registered receiver). Unregistered ⇒ the event had no receiver: 200 + an event id,
+  //   pending 0, cancel 404. Refuse before writing anything, naming the fix.
+  if (!listSubscribers().includes(d.sub)) {
+    throw Errors.notReady(`Lịch ${a.id} chưa được app đăng ký trong tiến trình này nên không có ai nhận lượt chạy`, {
+      reason: 'JOB_NOT_REGISTERED', job: a.id,
+      remedy: `Gọi registerJobs([...]) với lịch này lúc khởi động (vd registerJobs(AUTH_JOBS) cho core.auth-cleanup, registerJobs(IMPORT_JOBS) cho dọn nhập), rồi chạy lại`,
+    });
+  }
   return emitEvent(trx, { tenantId: a.tenantId, type: `${a.id}.run-requested`, subject: `job:${a.id}`, source: d.info.module, actor: a.actor, data: { by: a.actor.id } });
 }
