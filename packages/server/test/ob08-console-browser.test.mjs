@@ -1,0 +1,172 @@
+// Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
+// [2026-12-30 01:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 p7 p8 — the BUILT console in a real headless browser, against the sample app on real Fastify + Postgres:
+//   p7 — every ops screen (p1 Files, p2 Jobs, p3 Events, p4 Logs, p5 Playground) shows its own loading · empty · error with code (and Retry) · no permission states, and
+//        its write buttons are locked with the reason when the signed-in person lacks the write permission;
+//   p8 — at phone width (390 px) the layout collapses as the mockup shows: one column, no sideways scroll, tables as cards with their labels, 44 px buttons, sheets from the
+//        bottom; at 1400 px the same screens keep their table heads (so the phone check can fail).
+//   The states are made by answering the screen's own read request in the browser (hold it, answer 500 / 403, or empty the real answer); the server's own refusals are
+//   tested in ob08-console.test.mjs. Needs TEST_DATABASE_URL and a Chromium browser (BROWSER, or Edge / Chrome at the usual path); without one it says so and skips.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { csdlMoi, skip as noDb } from '../../platform/test/_csdl.mjs';
+import { findBrowser, launch } from './fixtures/cdp.mjs';
+
+const BIN = findBrowser();
+const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
+
+let server = null; let b = null; let origin = '';
+const text = (s) => `document.body.innerText.includes(${JSON.stringify(s)})`;
+const main = (sel) => `!!document.querySelector('.oc-main ${sel}')`;
+
+before(async () => {
+  if (skip) return;
+  process.env.INSPECTOR = 'dev'; // p4 needs recent requests (the test env leaves the inspector off)
+  const url = await csdlMoi('oc_t_console_browser');
+  const F = await import('./fixtures/console-fixture.mjs');
+  const who = await F.seedConsoleApp(url);
+  server = await F.consoleServer({ actions: await F.opsActions(), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }] } });
+  await server.start({ port: 0, host: '127.0.0.1' });
+  origin = `http://127.0.0.1:${server.app.server.address().port}`;
+  b = await launch(BIN);
+  await b.viewport(1400, 900);
+  await b.navigate(`${origin}/signin/`);
+  await b.until(`!!document.querySelector('input[name=email]')`, 'sign-in form');
+  const fill = (sel, v) => b.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  if (await b.js(`!!document.querySelector('input[name=tenantCode]')`)) await fill('input[name=tenantCode]', who.owner.tenantCode);
+  await fill('input[name=email]', who.owner.email); await fill('input[name=password]', who.owner.password);
+  await b.js(`(document.querySelector('form button[type=submit]').click(), true)`);
+  await b.until(`!!document.querySelector('.oc-nav')`, 'console after sign-in');
+  // one real request for p4 to list, then let the routes of the caller load once (the client caches them)
+  await b.js(`(location.hash = '#/collections', true)`); await b.until(text('obc.note'), 'collections');
+});
+after(async () => { await b?.close(); await server?.close().catch(() => {}); });
+
+// Each ops screen, the read request it makes on opening, what "ready" looks like, how the real answer is emptied and what the empty state then says.
+const SCREENS = [
+  { frame: 'p1 Files', hash: '#/files', url: '*/api/v1/files/targets*', perm: 'documents:read', ready: text('Pick a target and a record'),
+    empty: (d) => ({ ...d, targets: [] }), emptyText: 'No upload target applies to you' },
+  { frame: 'p2 Jobs', hash: '#/jobs', url: '*/api/v1/jobs*', perm: 'documents:read', ready: text('Daily digest'),
+    empty: (d) => ({ ...d, items: [] }), emptyText: 'No job or schedule' },
+  { frame: 'p3 Events', hash: '#/events', url: '*/api/v1/system/events*', perm: 'reports:read', ready: text('obc.audit-copy'),
+    empty: (d) => ({ ...d, subscribers: [], consumers: [] }), emptyText: 'No receiver and no delivery' },
+  { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
+    empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
+  { frame: 'p5 Playground', hash: '#/playground', url: '*/api/v1/openapi.json*', perm: null, ready: text('operations in your OpenAPI document'),
+    empty: (d) => ({ ...d, paths: {} }), emptyText: 'Your OpenAPI document lists no operation.' },
+];
+
+/** Leave the screen (the API page reads only the cached routes), set up the answer, open the screen. */
+async function open(s, stage, handler) {
+  await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page');
+  const off = await b.intercept(s.url, stage, (p, api) => (p.request.method === 'GET' ? handler(p, api) : api.continue()));
+  await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`);
+  return off;
+}
+
+for (const s of SCREENS) {
+  test(`p7 ${s.frame}: loading, then ready from the real server`, { skip }, async () => {
+    const held = [];
+    const off = await open(s, 'Request', (p, api) => { held.push(api); });
+    await b.until(`${main('.bz-state[aria-busy=true]')}`, `${s.frame} loading`);
+    await b.until(() => held.length > 0, 'the read is held');
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok(await b.js(main('.bz-state[aria-busy=true]')), 'still loading while the read is held');
+    assert.ok(!(await b.js(s.ready)), 'nothing of the ready screen while the read is held');
+    await off(); for (const a of held) await a.continue();
+    await b.until(s.ready, `${s.frame} ready`);
+  });
+
+  test(`p7 ${s.frame}: empty — the screen's own empty text`, { skip }, async () => {
+    const off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, real.data !== undefined ? { ...real, data: s.empty(real.data) } : s.empty(real)); });
+    try {
+      await b.until(`${main('.bz-state-empty')} && ${text(s.emptyText)}`, `${s.frame} empty`);
+    } finally { await off(); }
+  });
+
+  test(`p7 ${s.frame}: error with code and request id, Retry loads it again`, { skip }, async () => {
+    const off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-ob08-p7' } }));
+    try {
+      await b.until(`${main('.bz-state-error')} && ${text('INTERNAL_ERROR')} && ${text('req-ob08-p7')}`, `${s.frame} error`);
+    } finally { await off(); }
+    await b.js(`([...document.querySelectorAll('.oc-main .bz-state-error button')].find((x) => x.innerText.trim() === 'Retry')?.click(), true)`);
+    await b.until(s.ready, `${s.frame} ready after Retry`);
+  });
+
+  test(`p7 ${s.frame}: no permission — the server's 403 shows the denied state`, { skip }, async () => {
+    const off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-ob08-p7-403' } }));
+    try {
+      await b.until(`${main('.bz-state-denied')}${s.perm ? ` && ${text(s.perm)}` : ''}`, `${s.frame} denied`);
+      assert.ok(!(await b.js(s.ready)));
+    } finally { await off(); }
+  });
+}
+
+test('p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)', { skip }, async () => {
+  const READS = ['documents:read', 'reports:read', 'devtools:read'];
+  const off = await b.intercept('*/api/v1/auth/me*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, permissions: READS } }); });
+  try {
+    await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'console again');
+    const lockedWith = (label, perm) => `[...document.querySelectorAll('.oc-main .bz-locked')].some((l) => l.innerText.includes(${JSON.stringify(label)}) && l.innerText.includes(${JSON.stringify(`Needs ${perm}.`)}) && l.querySelector('button').disabled)`;
+    await b.js(`(location.hash = '#/jobs', true)`); await b.until(`${text('Daily digest')} && ${lockedWith('Run now', 'settings:write')}`, 'Jobs: Run now locked');
+    assert.equal(await b.js(`[...document.querySelectorAll('.oc-main button')].filter((x) => x.innerText.includes('Run now') && !x.disabled).length`), 0);
+    await b.js(`(location.hash = '#/events', true)`); await b.until(`${text('obc.audit-copy')} && ${lockedWith('Replay', 'settings:write')}`, 'Events: Replay locked');
+    await b.js(`(location.hash = '#/logs', true)`); await b.until(`${text('Inspector mode')} && [...document.querySelectorAll('.oc-main .bz-locked')].length >= 1`, 'Logs: sampling locked');
+  } finally { await off(); }
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'console with the real permissions');
+});
+
+// ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
+const layout = `(() => {
+  const css = (el, p, pseudo) => getComputedStyle(el, pseudo ?? null)[p];
+  const body = document.querySelector('.oc-body');
+  const th = document.querySelector('.oc-main .oc-cards thead');
+  const td = document.querySelector('.oc-main .oc-cards td[data-l]');
+  const btns = [...document.querySelectorAll('.oc-main .bz-btn')].filter((x) => x.offsetParent !== null);
+  return { vw: innerWidth, scrollW: document.documentElement.scrollWidth, cols: css(body, 'gridTemplateColumns').trim().split(/\\s+/).length,
+    grp: css(document.querySelector('.oc-grp'), 'display'), nav: css(document.querySelector('.oc-nav'), 'display'),
+    thead: th ? css(th, 'display') : null, td: td ? css(td, 'display') : null, label: td ? css(td, 'content', '::before') : null, labelWant: td?.getAttribute('data-l') ?? null,
+    minBtn: btns.length ? Math.min(...btns.map((x) => x.getBoundingClientRect().height)) : null, btns: btns.length };
+})()`;
+
+for (const s of SCREENS) {
+  test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip }, async () => {
+    await b.viewport(1400, 900);
+    await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`); await b.until(s.ready, `${s.frame} desktop`);
+    const d = await b.js(layout);
+    assert.ok(d.cols >= 2, `desktop: menu beside the page (${d.cols} columns)`);
+    if (d.thead !== null) assert.notEqual(d.thead, 'none', 'desktop: the table keeps its head');
+    try {
+      await b.viewport(390, 844, true);
+      await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`); await b.until(s.ready, `${s.frame} phone`);
+      await b.until(`getComputedStyle(document.querySelector('.oc-body')).gridTemplateColumns.trim().split(/\\s+/).length === 1`, 'one column');
+      const m = await b.js(layout);
+      assert.ok(m.scrollW <= m.vw, `${s.frame}: no sideways scroll (${m.scrollW} > ${m.vw})`);
+      assert.equal(m.cols, 1, 'one column: the menu above the page');
+      assert.equal(m.nav, 'flex'); assert.equal(m.grp, 'none', 'menu group titles hidden on a phone');
+      if (m.thead !== null) {
+        assert.equal(m.thead, 'none', 'tables become cards: no head');
+        assert.equal(m.td, 'block', 'each cell on its own line');
+        assert.equal(m.label, `"${m.labelWant}"`, 'each cell shows its column label');
+      }
+      if (m.btns) assert.ok(m.minBtn >= 44, `${s.frame}: buttons at least 44 px high (${m.minBtn})`);
+    } finally { await b.viewport(1400, 900); }
+  });
+}
+
+test('p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)', { skip }, async () => {
+  try {
+    await b.viewport(390, 844, true);
+    await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');
+    await b.js(`([...document.querySelectorAll('.oc-main button')].find((x) => x.innerText.includes('Run now') && !x.disabled)?.click(), true)`);
+    await b.until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'run sheet');
+    await new Promise((r) => setTimeout(r, 400)); // the sheet's entry animation
+    const r = await b.js(`(() => { const p = document.querySelector('.bz-panel').getBoundingClientRect(); const f = [...document.querySelectorAll('.bz-panel footer .bz-btn')].map((x) => x.getBoundingClientRect().height);
+      return { top: p.top, bottom: p.bottom, width: p.width, vh: innerHeight, vw: innerWidth, foot: Math.min(...f) }; })()`);
+    assert.ok(Math.abs(r.bottom - r.vh) <= 1, `sheet sits on the bottom edge (${r.bottom} vs ${r.vh})`);
+    assert.ok(r.top > 0, 'from the bottom, not a full page');
+    assert.ok(Math.abs(r.width - r.vw) <= 1, `full width (${r.width} vs ${r.vw})`);
+    assert.ok(r.foot >= 44, `footer buttons at least 44 px (${r.foot})`);
+    await b.js(`([...document.querySelectorAll('[role=dialog] button')].find((x) => x.innerText.trim() === 'Cancel')?.click(), true)`);
+    await b.until(`!document.querySelector('[role=dialog]')`, 'sheet closed');
+  } finally { await b.viewport(1400, 900); }
+});

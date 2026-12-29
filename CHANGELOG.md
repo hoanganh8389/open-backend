@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 01:35 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 p7 p8 -->
+- **Console ops screens are checked in a real browser (OB08-R3 p7 · p8).** `packages/server/test/ob08-console-browser.test.mjs` drives the built console in headless Edge or Chrome against the sample app on real Fastify + Postgres. It uses the browser already on the machine (`BROWSER`, else the usual paths) and skips with that reason when there is none.
+  - **p7:** each of Files, Jobs, Events, Logs and Playground shows its own loading, empty, error-with-code (with a working Retry) and no-permission states. Run now, Replay and sampling are locked with the reason for a person who can only read.
+  - **p8:** at 390 px each screen collapses to one column with no sideways scroll, tables become labelled cards, buttons are at least 44 px high, and a sheet opens from the bottom. At 1400 px the same screens keep their table heads.
+  - **Fix found by the test:** an error loading the Playground's OpenAPI document now keeps the server's code, message and request id.
+
 <!-- [2026-12-30 01:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG -->
 - **One upload configuration for upload and list.** `resolveFileUploads(opts)` checks the targets, the default quota and the link lifetime once and returns a frozen config; `createServer({ files })` resolves it once and hands the same object to `mountFileUploads` and `bindFileList`, so the targets the console lists, the targets upload accepts and the quota shown are the ones enforced. Both functions still accept the plain options. A test in `ob08-files-list.test.mjs` checks every listed target is accepted by upload, an undeclared one is refused by both, and an upload over the listed quota gets 413 `FILE_QUOTA_EXCEEDED` with that quota. OB08-R3 in the rubric moves from missing to partial, with each mockup frame mapped to its check and the gaps named (p7 only through the shared model, p8 phone shots only, G5–G7, job cancel not on screen).
 

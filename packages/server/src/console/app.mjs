@@ -579,7 +579,11 @@ function EvidenceTab({ route }) {
 const authHeader = () => (client.token() ? { authorization: `Bearer ${client.token()}` } : {});
 async function loadOpenApi() {
   const r = await fetch('/api/v1/openapi.json', { headers: { accept: 'application/json', ...authHeader() }, credentials: 'same-origin' });
-  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status, code: r.status === 401 ? 'UNAUTHORIZED' : r.status === 403 ? 'FORBIDDEN' : 'HTTP_ERROR' });
+  // [2026-12-30 01:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 p7 — a refused or failed document keeps the server's own code, message and request id (p7 "error with code"); found by the browser test
+  if (!r.ok) {
+    const e = (await r.json().catch(() => null))?.error ?? {};
+    throw Object.assign(new Error(e.message ?? `HTTP ${r.status}`), { status: r.status, requestId: e.requestId, code: e.code ?? (r.status === 401 ? 'UNAUTHORIZED' : r.status === 403 ? 'FORBIDDEN' : 'HTTP_ERROR') });
+  }
   return r.json();
 }
 
