@@ -19,7 +19,7 @@ import { Errors } from '../errors.js';
 import { type AuthContext, type Permission } from '../auth.js';
 import { WORKSPACE_REASONS } from '@bizcity/contracts';
 import { authorize, explain, ORG_PATH_SEP, scopeOf } from './engine.js';
-import { buildCatalog, codePermissions, type CatalogEntry } from './catalog.js';
+import { codeCatalog, type CatalogEntry } from './catalog.js';
 import { loadAuthzSnapshot } from './store.js';
 import { masterdataFor } from '../masterdata-port.js';
 import { assignmentInWindow } from '../security/assignment-window.js';
@@ -51,7 +51,6 @@ export type ScopeResolver = (req: FastifyRequest) => Promise<AuthzResourceContex
  */
 export const SCOPE_REASONS = { TENANT: 'AUTHZ-SCOPE-TENANT', NO_LOCATION: 'AUTHZ-SCOPE-NO-LOCATION', NOT_USER: 'AUTHZ-SCOPE-NOT-USER' } as const;
 
-let catalogCache: { size: number; map: Map<string, CatalogEntry> } | null = null;
 // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — the seat decisions read the same permission catalog
 /**
  * Permission catalog of the running code (core + modules) used by every authorization decision.
@@ -59,10 +58,7 @@ let catalogCache: { size: number; map: Map<string, CatalogEntry> } | null = null
  */
 export const permissionCatalog = (): Promise<Map<string, CatalogEntry>> => catalog();
 async function catalog(): Promise<Map<string, CatalogEntry>> {
-  const { listModulePermissions } = await import('../auth.js');
-  const size = listModulePermissions().length;
-  if (!catalogCache || catalogCache.size !== size) catalogCache = { size, map: buildCatalog(codePermissions()) };
-  return catalogCache.map;
+  return codeCatalog();
 }
 
 const located = (r: AuthzResourceContext): boolean => !!(r.branchId || r.warehouseId || r.orgPath);
