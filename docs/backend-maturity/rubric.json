@@ -616,8 +616,8 @@
           "id": "OB16-R2",
           "stage": "M3",
           "what": "independent agent reuses a canonical Silk with receipts",
-          "status": "partial",
-          "ref": "fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner"
+          "status": "present",
+          "ref": "LEAN-08 (owner decision 2026-12-29, Q-LEAN08 = C / A / A): a context-free AI agent — NOT a different person — in a new temporary folder outside every repository, given only the public README, the Silk catalog and a one-paragraph task, chose and reused platform.i18n-locale-invariants@0.1.0 in a new app; receipt pinned byte-for-byte at docs/receipts/external/lean08-stock-labels@88451e23/ (SOURCE.json sha256, coreRef v0.9.17; prompt, transcript, given / not given / still had, refused negative case), checked by tools/silk-ref.mjs pinned at SOURCE.coreRef (L-278, #1213) and packages/cli/test/lean08-independent-silk.test.mjs (#1211). Earlier: fail-closed reference check (#1093) and the open-kiot receipt pinned at docs/receipts/external/open-kiot@4960488c (open-kiot #303), core-owner reuse. Still open: reuse by an outside party (product level C5)."
         }
       ],
       "checks": [
@@ -625,7 +625,8 @@
         "packages/cli/test/silk-intake.test.mjs",
         "packages/platform/test/ob16-silk-ref.test.mjs",
         "packages/platform/test/ob16-external-receipt.test.mjs",
-        "packages/platform/test/lf07-silk-reuse.test.mjs"
+        "packages/platform/test/lf07-silk-reuse.test.mjs",
+        "packages/cli/test/lean08-independent-silk.test.mjs"
       ]
     }
   ],

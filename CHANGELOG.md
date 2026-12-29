@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:22 PM Johnny Chu - Chu Hoàng Anh] OB-L3 OB16-R2 -->
+- Board: requirement OB16-R2 (an independent agent reuses a canonical Silk with receipts) moves from partial to present, on the LEAN-08 receipt pinned at `docs/receipts/external/lean08-stock-labels@88451e23/`. Under the owner decision of 2026-12-29 (Q-LEAN08 = C / A / A) the agent is a context-free AI agent, **not a different person**; reuse by an outside party is still open (product level C5). The LEAN-08 test is added to the OB16 pillar checks.
+
 <!-- [2026-12-29 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-278 -->
 - `node tools/silk-ref.mjs pinned <dir>` without `--at` now checks at the pinned `SOURCE.coreRef`, as its header and the earlier entry say; `--at` still overrides. Before, it checked at HEAD, so both pinned receipts (open-kiot, LEAN-08) were refused because Silk `platform.i18n-locale-invariants` is 0.2.0 at HEAD and 0.1.0 at v0.9.17. The L-277 entry below said `pinned <dir>` runs at HEAD; that was the bug (L-278).
 
