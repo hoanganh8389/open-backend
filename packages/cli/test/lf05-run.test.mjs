@@ -73,10 +73,10 @@ test('README drift (en / vi / zh-CN): run block = RUN_COMMANDS of this version, 
   }
 });
 
-test('LF-05 timing record (when present): measured RUN_COMMANDS of this version, clean tree, passing runs, summary matches', () => {
+test('LF-05 timing record: measured RUN_COMMANDS of this version, clean tree, passing runs, summary matches', () => {
   const p = path.join(REPO, 'docs', 'receipts', 'LF-05-run3.json');
-  let rep; try { rep = JSON.parse(readFileSync(p, 'utf8')); } catch { rep = null; }
-  if (!rep) return; // the record is added by the timing run; the shape is checked below on a forged record
+  const rep = JSON.parse(readFileSync(p, 'utf8'));
+  assert.ok(rep.otherLoad && Array.isArray(rep.observedBefore) && rep.observedBefore.length, 'the record states what was seen before and the other load during the runs');
   assert.deepEqual(checkRunRecord(rep, RUN_COMMANDS(VER)), []);
 });
 
