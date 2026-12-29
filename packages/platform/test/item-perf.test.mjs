@@ -1,9 +1,24 @@
 // [2026-12-06 07:00 PM Johnny Chu - Chu Hoàng Anh] UIF-OS-4g — UIF-AT14 "gọn CSDL và hiệu năng" của LÕI, chạy THẬT trên PostgreSQL, số đo thật theo tải CÔNG BỐ (không số giả):
 //   tải công bố = 1 tenant, 30 chuỗi TSCĐ × 7 bước = 210 lần gọi (đổi bằng UIF_AT14_CHAINS; ~1 phút trên máy thử) cổng ghi `recordItemSteps`, mỗi lần một bước (đường nóng của app).
-//   (1) N+1: số truy vấn CSDL của một lệnh gọi KHÔNG tỉ lệ thuận số bước trong lô.  (2) trễ: p95 tuyệt đối có trần rộng, và KHÔNG xấu đi khi bảng lớn lên (đầu vs cuối).
+//   (1) N+1: số truy vấn CSDL của một lệnh gọi KHÔNG tỉ lệ thuận số bước trong lô.  (2) trễ + việc: trung vị trễ tuyệt đối có trần rộng (bỏ chuỗi khởi động); số dòng CSDL đọc mỗi lần gọi KHÔNG tăng khi bảng lớn lên (50 lần đầu vs 50 lần cuối). Tăng trễ theo giờ đồng hồ chỉ ghi.
 //   (3) chỉ mục: bốn truy vấn truy vết / đọc lại CÓ chỉ mục dùng được (EXPLAIN với enable_seqscan=off không còn Seq Scan; bảng nhỏ thì planner tự chọn quét tuần tự là đúng, nên phải ép).  (4) meta: ghi 210 bước không tạo thêm bảng nào (R-STD-UIF-4).
 //   Ngoài phạm vi (nói thật): máy thử dùng chung, không phải máy chủ sản xuất ⇒ số tuyệt đối chỉ là MỐC, không phải cam kết SLA; đọc hành trình `core.item.journey` do app giữ dòng ⇒ đo ở app.
 //   Đặt UIF_AT14_OUT=<tệp> để ghi số đo dạng JSON (kiem-uif đọc lại và in vào bảng phủ).
+//
+// [2026-12-29 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16: ĐỔI CÁI CHẶN của (2) (điều phối OB-L0 duyệt 2026-12-29).
+//   Trước: chặn khi p95 giờ đồng hồ toàn bộ ≥ 2000 ms, hoặc p95 100 lần cuối ≥ 3× p95 100 lần đầu.
+//   Vì sao đổi: cổng trước merge chạy tới 4 bộ test song song trên cùng Postgres. Trên cùng mã, p95 100 lần đầu đo được 300–1834 ms, p95 toàn bộ tới 1735 ms ⇒ lật đỏ khi mã đúng.
+//   Và nó BỎ LỌT hồi quy thật: cấy quét cả bảng ⇒ trễ chỉ tăng 1,33×. Đã thử trung vị + bỏ khởi động, và chia cho mốc SELECT 1 đo xen kẽ: ổn định khi mã đúng nhưng vẫn
+//   lọt ca cấy (mốc SELECT 1 tự nhảy 1,7 → 7,6 ms vì tải lane khác).
+//   Nay CHẶN: (a) trung vị tuyệt đối < 1000 ms sau chuỗi khởi động; (b) số dòng CSDL đọc mỗi lần gọi (seq_tup_read + idx_tup_fetch), 50 lần đầu so 50 lần cuối, < 2×;
+//   (c) N+1, chỉ mục (EXPLAIN), 0 bảng mới — giữ nguyên. CHỈ GHI: tăng trễ theo giờ đồng hồ (grow_raw) và p95.
+//   Số đo (210 lần gọi; số dòng = mỗi lần gọi, đầu → cuối):
+//     ca                         | số dòng đọc       | tăng số dòng | tăng trễ (trung vị) | trung vị tuyệt đối | kết quả
+//     không cấy (máy rảnh)       | 7,8 → 7,1         | 0,91×        | 0,98×               | 31 ms              | đạt
+//     cấy scan (quét cả bảng)    | 32,9 → 159,5      | 4,85×        | 1,33×               | 34 ms              | ĐỎ (số dòng) — luật cũ cho qua
+//     cấy const (+1,1 s mỗi lần) | —                 | —            | 0,89–0,95×          | 1252–1305 ms       | ĐỎ (trung vị tuyệt đối)
+//     cấy grow (2 ms × lần gọi)  | 10,3 → 8,7        | 0,85×        | 1,53–5,04×          | 253–432 ms         | ĐẠT — ĐIỂM MÙ ĐÃ BIẾT: chậm thuần giờ đồng hồ, không thêm việc CSDL
+//   Chạy lại một ca: UIF_AT14_PLANT=scan|const|grow UIF_AT14_OUT=<tệp> node --test packages/platform/test/item-perf.test.mjs (cổng không đặt biến này).
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -22,7 +37,7 @@ const { newId } = await import('@bizcity/contracts');
 const stepAction = defineAction({
   id: 'uifdemo.item.step', title: 'Ghi bước vòng đời (đo)', permission: 'documents:write', effect: 'write', idempotency: 'required', sideEffects: ['documents'],
   input: z.object({ steps: z.array(z.any()) }), output: z.object({ results: z.array(z.any()) }), expose: {},
-  async handler(ctx, { steps }) { return { results: await R.recordItemSteps(ctx, steps) }; },
+  async handler(ctx, { steps }) { await plant(); return { results: await R.recordItemSteps(ctx, steps) }; },
 });
 
 // đếm truy vấn thật gửi tới PostgreSQL (mọi kết nối của tiến trình này)
@@ -34,11 +49,28 @@ before(async () => { if (!url) return; t1 = await themDonVi(url, 'perf-1'); c = 
 after(async () => { pg.Client.prototype.query = realQuery; await c?.end(); await db.destroy(); });
 beforeEach(() => { T.clearItemTypes(); clearPorts(); });
 let k = 0;
+// [2026-12-29 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16: ba ca cấy (fixture) chứng minh phép kiểm còn đỏ được; chỉ bật khi đặt UIF_AT14_PLANT, cổng không đặt.
+//   scan  = mỗi lần gọi quét cả bảng document_versions (hồi quy thật kiểu thiếu chỉ mục) ⇒ đỏ ở "số dòng đọc".
+//   const = mỗi lần gọi chờ thêm 1,1 s ⇒ đỏ ở "trung vị tuyệt đối".
+//   grow  = chờ 2 ms × số lần đã gọi (chậm thuần giờ đồng hồ, không thêm việc CSDL) ⇒ ĐIỂM MÙ ĐÃ BIẾT: không chặn, chỉ hiện ở grow_raw trong số đo.
+let plantN = 0;
+const plant = async () => {
+  const p = process.env.UIF_AT14_PLANT;
+  if (p === 'scan') await db.selectFrom('document_versions').select((e) => e.fn.countAll().as('n')).execute();
+  if (p === 'const') await new Promise((res) => setTimeout(res, 1100));
+  if (p === 'grow') await new Promise((res) => setTimeout(res, 2 * plantN++));
+};
 const chu = () => nguoi(t1, 1, 'documents:read', 'documents:write');
 const goi = (steps) => runAction(stepAction, { steps }, { auth: chu(), requestId: `r-pf-${++k}`, idempotencyKey: `pf-khoa-${String(k).padStart(6, '0')}` });
 const prof = (id) => T.listItemProfiles().find((p) => p.id === id);
 const reg = (id) => { const p = prof(id); return T.defineItemType({ key: `std.${id}`, extends: id, capabilities: [...p.required], transitions: p.transitions.filter((x) => !x.optional).map((x) => x.id), keys: [...p.keys] }); };
 const step = (type, t, doc, prev, item) => ({ typeKey: `std.${type}`, typeVersion: 1, transition: t.id, fromState: t.from, doc, ...(prev ? { prev } : {}), keys: { item_id: item, qty: '1', uom: 'cai', purpose: 'noi-bo' } });
+// [2026-12-29 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16: số dòng CSDL đã đọc (seq_tup_read + idx_tup_fetch) của mọi bảng public — đo VIỆC, không đo giờ.
+//   CSDL riêng của test ⇒ chỉ test này đọc. Thống kê của tiến trình pool được đẩy khi rảnh (PG ≥ 15) ⇒ đọc lại tới khi đứng yên ≥ 1,5 s (tối đa 15 s).
+const tup = async () => { let prev = -1, t0 = Date.now();
+  for (;;) { await new Promise((r) => setTimeout(r, 400)); await c.query('SELECT pg_stat_clear_snapshot()');
+    const n = Number((await c.query("SELECT coalesce(sum(coalesce(seq_tup_read,0) + coalesce(idx_tup_fetch,0)),0)::bigint n FROM pg_stat_user_tables WHERE schemaname = 'public'")).rows[0].n);
+    if (n === prev && Date.now() - t0 > 1500) return n; if (Date.now() - t0 > 15000) return n; prev = n; } };
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
 const tables = async () => (await c.query("SELECT count(*)::int n FROM information_schema.tables WHERE table_schema = 'public'")).rows[0].n;
 const plan = async (sql, params) => { await c.query('SET enable_seqscan = off'); try { return JSON.stringify((await c.query(`EXPLAIN (FORMAT JSON) ${sql}`, params)).rows[0]['QUERY PLAN']); } finally { await c.query('RESET enable_seqscan'); } };
@@ -57,20 +89,32 @@ test('AT14: tải công bố (30 chuỗi × 7 bước) — không N+1, trễ kh�
   assert.ok(q7 < q1 * 7, `N+1: lô 7 bước = ${q7} truy vấn, lô 1 bước = ${q1} (phải < ${q1 * 7})`);
 
   // (2) tải công bố
-  const tablesBefore = await tables(); const lat = [];
+  const tablesBefore = await tables(); const lat = []; const TOTAL = CHAINS * 7; const marks = new Set([7, 57, TOTAL - 50]); const snaps = {};
   for (let i = 0; i < CHAINS; i++) {
     const item = newId('item');
     for (const [j, name] of path.entries()) {
+      const g = i * path.length + j; if (marks.has(g)) snaps[g] = await tup();
       const t0 = performance.now();
       await goi([step('fixed_asset', tr(name), `uifdemo.step:pf${i}S${j}`, j ? `uifdemo.step:pf${i}S${j - 1}` : undefined, item)]);
       lat.push(performance.now() - t0);
     }
   }
-  const first = lat.slice(0, 100); const last = lat.slice(-100);
-  out.latency_ms = { p50: Math.round(pct(lat, 0.5)), p95: Math.round(pct(lat, 0.95)), max: Math.round(Math.max(...lat)), first100_p95: Math.round(pct(first, 0.95)), last100_p95: Math.round(pct(last, 0.95)) };
-  // mốc tuyệt đối RẤT rộng: bắt lỗi thủng, không phải SLA. Máy thử Windows + Docker mất ~50 ms mỗi lệnh ghi (gói TCP nhỏ, không phải CSDL: insert thuần qua pg ~6 ms) ⇒ số tuyệt đối chỉ là MỐC của máy này.
-  assert.ok(pct(lat, 0.95) < 2000, `p95 ${Math.round(pct(lat, 0.95))} ms vượt mốc 2000 ms (máy thử, không phải SLA)`);
-  assert.ok(pct(last, 0.95) < Math.max(pct(first, 0.95) * 3, 100), `trễ xấu đi theo kích thước: đầu ${Math.round(pct(first, 0.95))} ms → cuối ${Math.round(pct(last, 0.95))} ms`);
+  // [2026-12-29 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16: cái CHẶN đổi (điều phối OB-L0 duyệt 2026-12-29). Lý do và số đo ở đầu tệp.
+  snaps.end = await tup();
+  const WARM = path.length; const WIN = 50; const body = lat.slice(WARM); const first = body.slice(0, WIN); const last = body.slice(-WIN);
+  const tFirst = (snaps[WARM + WIN] - snaps[WARM]) / WIN, tLast = (snaps.end - snaps[TOTAL - WIN]) / WIN; const tGrow = tLast / Math.max(tFirst, 1);
+  const growRaw = pct(last, 0.5) / Math.max(pct(first, 0.5), 1);
+  out.rows_read_per_call = { first: +tFirst.toFixed(2), last: +tLast.toFixed(2), grow: +tGrow.toFixed(2) };
+  out.latency_ms = { p50: Math.round(pct(lat, 0.5)), p95: Math.round(pct(lat, 0.95)), max: Math.round(Math.max(...lat)), warmup_calls: WARM, window_calls: WIN,
+    first_p50: Math.round(pct(first, 0.5)), last_p50: Math.round(pct(last, 0.5)), first_p95: Math.round(pct(first, 0.95)), last_p95: Math.round(pct(last, 0.95)), grow_raw: +growRaw.toFixed(2) };
+  if (process.env.UIF_AT14_PLANT) out.plant = process.env.UIF_AT14_PLANT;
+  if (process.env.UIF_AT14_OUT) writeFileSync(process.env.UIF_AT14_OUT, JSON.stringify(out, null, 2));
+  // CHẶN 1 — trung vị tuyệt đối, bỏ chuỗi khởi động. Mốc RẤT rộng: bắt chậm hẳn, không phải SLA (máy thử Windows + Docker ~50 ms mỗi lệnh ghi).
+  assert.ok(pct(body, 0.5) < 1000, `trung vị ${Math.round(pct(body, 0.5))} ms vượt mốc 1000 ms (máy thử, không phải SLA)`);
+  // CHẶN 2 — việc không tăng theo kích thước: số dòng đọc mỗi lần gọi, 50 lần đầu so 50 lần cuối. Không đọc được thống kê ⇒ không chứng minh được ⇒ đỏ.
+  assert.ok(tFirst > 0, 'không đọc được thống kê dòng của PostgreSQL (pg_stat_user_tables) — không chứng minh được thì không qua');
+  assert.ok(tGrow < 2, `việc xấu đi theo kích thước: mỗi lần gọi đọc ${tFirst.toFixed(1)} → ${tLast.toFixed(1)} dòng (×${tGrow.toFixed(2)}, phải < 2×) — thiếu chỉ mục / quét cả bảng?`);
+  // CHỈ GHI — tăng trễ theo giờ đồng hồ (grow_raw) và p95: lật theo tải máy dùng chung nên không chặn.
 
   // (3) chỉ mục ở kích thước đã nạp
   await c.query('ANALYZE document_links'); await c.query('ANALYZE document_versions'); await c.query('ANALYZE event_outbox');
