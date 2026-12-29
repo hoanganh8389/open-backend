@@ -68,9 +68,22 @@ export function coreReadme(appDir, installed) {
 }
 
 /** Danh sách check của lõi, theo thứ tự (check sau đọc kết quả check trước qua ctx). */
+// [2026-12-29 11:30 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02 — LEAN-02: runtime đã thống nhất (chủ chốt 2026-12-29) = Node.js >= 22.12 + PostgreSQL >= 15, không dịch vụ chạy lâu nào khác.
+//   Trước: PostgreSQL < 16 chỉ cảnh báo ("use 16 or newer") ⇒ 14, 9.6 vẫn qua doctor; 15 (đã thống nhất) bị cảnh báo.
+/** Node tối thiểu khi gói lõi không khai engines (gói lõi khai cùng giá trị). */
+export const MIN_NODE = '>=22.12';
+/** PostgreSQL tối thiểu (bản chính). */
+export const MIN_PG = 15;
+/** Kết luận của doctor cho phiên bản PostgreSQL `v` (server_version_num). */
+export function pgVersionCheck(v, user, superuser) {
+  const major = Math.floor(v / 10000);
+  return major >= MIN_PG ? { status: 'pass', message: `PostgreSQL ${major} as ${user}${superuser ? ' (superuser)' : ''}` }
+    : { status: 'fail', message: `PostgreSQL ${major} — needs PostgreSQL ${MIN_PG} or newer`, remedy: `upgrade to PostgreSQL ${MIN_PG} or newer` };
+}
+
 export const CHECKS = [
   { id: 'node', title: 'Node.js version', run: (ctx) => {
-    const want = ctx.corePkg?.engines?.node ?? '>=22.12';
+    const want = ctx.corePkg?.engines?.node ?? MIN_NODE;
     const [maj, min] = vOf(process.versions.node); const [wm, wn] = vOf(want);
     return maj > wm || (maj === wm && min >= (wn ?? 0)) ? { status: 'pass', message: `node ${process.versions.node} (needs ${want})` }
       : { status: 'fail', message: `node ${process.versions.node} is older than ${want}`, remedy: 'install Node.js 22 LTS or newer' };
@@ -113,8 +126,7 @@ export const CHECKS = [
       await c.connect();
       const r = (await c.query("SELECT current_setting('server_version_num')::int AS v, current_user AS u, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS su")).rows[0];
       ctx.client = c;
-      return r.v >= 160000 ? { status: 'pass', message: `PostgreSQL ${Math.floor(r.v / 10000)} as ${r.u}${r.su ? ' (superuser)' : ''}` }
-        : { status: 'warn', message: `PostgreSQL ${Math.floor(r.v / 10000)} — tested on 16`, remedy: 'use PostgreSQL 16 or newer' };
+      return pgVersionCheck(r.v, r.u, r.su); // [2026-12-29 11:30 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02 — LEAN-02: < 15 ⇒ fail
     } catch (e) { await c.end().catch(() => {}); return { status: 'fail', ...explainDbError(e, ctx.env.DATABASE_URL) }; }
   } },
   { id: 'role', title: 'App runs without bypassing row-level security', run: async (ctx) => {

@@ -28,6 +28,11 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node tools/backend-maturity.mjs --re
 - LF lanes follow §Lanes; work is claimed in `docs/phases/CLAIMS.md` before code.
 - Evidence is local while Open Backend CI (repo `open-backend`) is down (blocker OB-B2). <!-- [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 -->
 
+## Gate definitions
+
+<!-- [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02 -->
+- **LEAN-02 — agreed runtime** = Node.js >= 22.12 + PostgreSQL >= 15, no other long-running service. Who: owner · when: 2026-12-29 · source: decision (relayed by OB-L0). A default instance (`templates/tarball-app`, its `compose.yaml` and `Dockerfile`) runs only the app on Node.js and PostgreSQL; one-shot setup steps are not long-running services. Enforced by `bizcity doctor` (Node below the core `engines` ⇒ fail, PostgreSQL below 15 ⇒ fail) and the `engines` field of every published `@bizcity/*` package.
+
 ## Lanes — bốn lane song song
 
 <!-- [2026-12-28 10:46 AM Johnny Chu - Chu Hoàng Anh] OB-LANES — chủ 2026-12-28: "phân bổ lại các lane cho đều để triển khai song song 4 lane cùng lúc"; thay phân công T / I / R theo trụ cùng ngày -->
