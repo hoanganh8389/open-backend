@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:38 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 -->
+- **`@bizcity/web-shell/dock-kit` tab workspace and dock seams, slices 06b-2…06b-4 (PHASE-008 SUC-06b; open-ketoan S047-50).** All additive (K1).
+  - T4 `TabWorkspaceProps.metaKey`: when it changes, `metaOf` runs again for tabs that have no `meta` yet (never overwrites). New pure `fillTabMeta`.
+  - T5 `TabWorkspaceProps.onBlocked(pathnames)`: called once when a tab turns blocked through `status`; again if it is unblocked and blocked again. New pure `newlyBlocked`.
+  - T7 server drafts: `AsyncDraftKeeper`, `AnyDraftKeeper`, `coreDraftKeeper(transport, { docType, title })` over `core.draft.mine / get / save / discard` (key ⇒ `docRef` of one draft of the keeper's own `docType`; writes per key serialised and coalesced; version conflict ⇒ reload and write once more; read failure ⇒ undefined; no `core.draft` ⇒ no-op), `CoreDraftTransport`, `DraftsProvider`, and `useKeptDraftAsync` (returns `ready`; never writes before the first read).
+  - T8 `useDockWindow` takes an optional third argument `kept: DockKept` (`{ kind, draft() }`); `setDockKept(store, id, kept)` (kept drafts live beside the store, not on `DockWin`); `dockDraftKey`; `keepDockDrafts(store, keeper, { tabs?, all? })` keeps the drafts of unsaved windows when a tab closes or before sign-out.
+  - Fix: opening a new tab in `TabWorkspace` mounted its body twice; it now mounts once.
+  - Tests: `packages/web-shell/test/suc-06b-2-khung.test.mjs` (9); browser check `packages/web-shell/test/chup/thu-khung-the.mjs` (Edge headless, 16).
+
 <!-- [2026-12-29 11:19 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN01 -->
 - **Lean gate LEAN-01 (fresh install and run from a pinned artifact without a core checkout) now has checks and passes.** It maps to AT-01 (an app outside the monorepo installs the packed release offline with no workspace link, imports only the server and module-sdk facades, migrates, installs its module and serves in production), AT-33 upgrade (fresh install from a published GitHub Release, each tarball checked against the published SHA256SUMS, run in production, then upgraded), AT-33 release check (SHA256SUMS, release manifest and SBOM verified, tampering caught) and a new `lean01-pinned-artifact` test for the missing piece: the app template pins the core to the tarballs of one Release, every other dependency to one exact version, with no `file:`, `link:` or `workspace:` spec and a workspace file that covers only the app. The scoreboard score is unchanged (gates carry no weight).
 
