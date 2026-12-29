@@ -73,3 +73,29 @@ test('committed rubric is valid and the board renders the same twice', () => {
   assert.equal(B.render(r, b1), B.render(r, B.board(r, null, same)));
   assert.ok(b1.pillars.every((p) => p.level <= 2), 'no level above C2 without external evidence');
 });
+
+// [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — Lean gates get a status from their own check files, the same evidence rule as criteria:
+//   PASS only when every listed check is PASS on current evidence; no check, skip, stale or never-run = NOT_RUN; any FAIL = FAIL. Gates never change the score.
+test('Lean gate status: PASS only when every listed check passes on current evidence', () => {
+  const pass = ev([{ name: 'a', status: 'pass' }]);
+  const g = (checks) => ({ id: 'LEAN-X', stage: 'M2', lane: 'OB-L2', what: 'w', ...(checks ? { checks } : {}) });
+  assert.equal(B.gateStatus(g(['t.test.mjs']), pass, same).status, 'PASS');
+  assert.equal(B.gateStatus(g(), pass, same).status, 'NOT_RUN', 'no check listed');
+  assert.equal(B.gateStatus(g([]), pass, same).status, 'NOT_RUN', 'empty check list');
+  assert.equal(B.gateStatus(g(['t.test.mjs']), ev([{ name: 'a', status: 'pass' }, { name: 'b', status: 'skip' }]), same).status, 'NOT_RUN', 'skip');
+  assert.equal(B.gateStatus(g(['t.test.mjs']), ev([{ name: 'a', status: 'pass' }], 'old'), same).status, 'NOT_RUN', 'stale');
+  assert.equal(B.gateStatus(g(['t.test.mjs']), null, same).status, 'NOT_RUN', 'never run');
+  assert.equal(B.gateStatus(g(['t.test.mjs']), ev([{ name: 'a', status: 'fail' }], 'h1', 1), same).status, 'FAIL');
+  assert.equal(B.gateStatus(g(['t.test.mjs', 'u.test.mjs']), pass, same).status, 'NOT_RUN', 'one of two checks never ran');
+});
+
+test('Lean gates: check paths validated, rendered with status, score unchanged', () => {
+  const p = pillar({ owner: 'o' });
+  const r = { version: 'v', profile: 'P', pillars: [p], deferred: [], blockers: [], gates: [{ id: 'LEAN-X', stage: 'M2', lane: 'OB-L2', what: 'w', checks: ['t.test.mjs'] }] };
+  assert.deepEqual(B.validateRubric({ ...r, gates: [{ ...r.gates[0], checks: ['gone.test.mjs'] }] }, (f) => f !== 'gone.test.mjs'), ['LEAN-X: path not found gone.test.mjs']);
+  const e = ev([{ name: 'a', status: 'pass' }]);
+  const b = B.board(r, e, same);
+  assert.equal(b.score, B.board({ ...r, gates: [] }, e, same).score, 'gates do not change the score');
+  assert.deepEqual(b.gates.map(({ id, status }) => ({ id, status })), [{ id: 'LEAN-X', status: 'PASS' }]);
+  assert.match(B.render(r, b), /\| LEAN-X \| M2 \| OB-L2 \| w \| PASS \|/);
+});

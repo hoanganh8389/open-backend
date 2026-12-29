@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_doc_screen');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
-  try { await c0.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c0.end(); }
+  try { await c0.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c0.end(); }
 }
 const { runAction } = await import('../dist/core/actions.js');
 const { documents } = await import('../dist/core/documents.js');
@@ -20,6 +21,7 @@ const { screensMetaAction, menuMetaAction } = await import('../dist/entity/scree
 const g = await import('./golden/man-hinh.mjs');
 const py = await import('./golden/phieu-yeu-cau.mjs');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 let t1;
 before(async () => { if (url) t1 = await themDonVi(url, 'docscr-1'); });
@@ -63,7 +65,8 @@ test('chi tiết: nút workflow đúng người gọi + tách nhiệm; lý do b�
   assert.equal(await ma(goi(DS.documentTransitionAction, { docRef: h.docRef, verb: 'approve' }, lap())), 'FORBIDDEN');
   await goi(DS.documentTransitionAction, { docRef: h.docRef, verb: 'approve' }, duyet());
   await goi(DS.documentNoteAction, { docRef: h.docRef, body: 'Khách hẹn nhận chiều mai' }, lap());
-  await db.transaction().execute((trx) => documents.link(trx, t1, 'cake.order_request:01JD0000000000000000000000', h.docRef, 'source'));
+  // [2026-12-29 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gắn đơn vị như ctx.documents.link trong runAction (core/actions.ts:782 ← :585); trước đây chỉ xanh khi chạy bằng vai chủ bảng
+  await db.transaction().execute((trx) => withKnownTenant(trx, String(t1), () => documents.link(trx, t1, 'cake.order_request:01JD0000000000000000000000', h.docRef, 'source', 'user:1')));
   const d = (await goi(DS.documentDetailAction, { docRef: h.docRef }, duyet())).data;
   assert.deepEqual([d.header.status, d.statusLabel, d.transitions.length], ['approved', 'Đã duyệt', 0]);
   assert.deepEqual(d.activities.map((a) => a.kind), ['create', 'transition', 'transition', 'note']);

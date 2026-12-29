@@ -6,12 +6,14 @@ import pg from 'pg';
 import { z } from 'zod';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_spine');
 const { currencyDigits, roundCurrency, toBaseAmount } = await import('@bizcity/contracts');
 const { parseWorkflow } = await import('../dist/core/workflow.js');
 const { defineDocumentType, documentSpine, resolveMoney } = await import('../dist/core/document-spine.js');
 const { defineAction, runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 const wf = parseWorkflow(`
 type: thu.don
@@ -31,7 +33,8 @@ defineDocumentType({ type: 'thu.don', label: 'Đơn thử', series: 'DT', workfl
 let t1, c;
 before(async () => { if (!url) return; t1 = await themDonVi(url, 'thu-1'); c = new pg.Client({ connectionString: url }); await c.connect(); });
 after(async () => { await c?.end(); await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — gọi thẳng hàm lõi ⇒ gắn đơn vị như đường thật; không gắn ⇒ RLS 0039 đóng
+const tx = (fn) => withKnownTenant(db, t1, () => db.transaction().execute(fn));
 const lap = nguoi('1', 1, 'documents:write'), duyet = nguoi('1', 2, 'documents:write', 'payments:approve');
 const actorOf = (a) => ({ id: a.actor, can: (p) => a.permissions.has(p) });
 

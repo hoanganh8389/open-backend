@@ -8,9 +8,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
 const SEED = Number(process.env.STAB_SEED ?? 20261216);
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_stab_di03');
 const { parseWorkflow } = await import('../dist/core/workflow.js');
 const { defineDocumentType, documentSpine } = await import('../dist/core/document-spine.js');
@@ -61,7 +62,7 @@ async function propertyDI03({ seed, cases, mutant = false, tag }) {
   for (let i = 0; i < cases; i++) {
     const d = genDoc(r); const title = `DI03 ${tag} ${i}`; seen.add(d.kind);
     const input = mutant ? { total: d.total, title } : { total: d.total, title, lines: d.lines };
-    const got = await db.transaction().execute((trx) => documentSpine.create(trx, t, 'stab.di03', input, actor)).then(() => 'accepted', (e) => (e?.details?.rule ? 'rejected' : `error:${e?.message}`));
+    const got = await trongDonVi(db, t, (trx) => documentSpine.create(trx, t, 'stab.di03', input, actor)).then(() => 'accepted', (e) => (e?.details?.rule ? 'rejected' : `error:${e?.message}`));
     const rows = (await c.query('SELECT (total = $3::numeric) AS same FROM business_documents WHERE tenant_id = $1 AND title = $2', [t, title, String(d.total)])).rows;
     const want = shouldAccept(d) ? 'accepted' : 'rejected';
     const okRows = want === 'accepted' ? rows.length === 1 && rows[0].same : rows.length === 0;
@@ -76,9 +77,9 @@ async function propertyDI03({ seed, cases, mutant = false, tag }) {
 }
 
 test('STAB DI-03 positive: dòng khớp tổng ⇒ nhận, tổng lưu đúng; lệch 1 ⇒ từ chối, không có dòng', { skip }, async () => {
-  const ok = await db.transaction().execute((trx) => documentSpine.create(trx, t, 'stab.di03', { total: 300, title: 'DI03 pos ok', lines: [{ key: 'a', amount: 100 }, { key: 'b', amount: 200 }] }, actor));
+  const ok = await trongDonVi(db, t, (trx) => documentSpine.create(trx, t, 'stab.di03', { total: 300, title: 'DI03 pos ok', lines: [{ key: 'a', amount: 100 }, { key: 'b', amount: 200 }] }, actor));
   assert.equal(ok.total, 300);
-  const e = await db.transaction().execute((trx) => documentSpine.create(trx, t, 'stab.di03', { total: 300, title: 'DI03 pos bad', lines: [{ key: 'a', amount: 100 }, { key: 'b', amount: 199 }] }, actor)).catch((x) => x);
+  const e = await trongDonVi(db, t, (trx) => documentSpine.create(trx, t, 'stab.di03', { total: 300, title: 'DI03 pos bad', lines: [{ key: 'a', amount: 100 }, { key: 'b', amount: 199 }] }, actor)).catch((x) => x);
   assert.equal(e.details?.rule, 'R-MONEY-11.lines-total');
   assert.equal(Number((await c.query("SELECT count(*) n FROM business_documents WHERE title = 'DI03 pos bad'")).rows[0].n), 0);
 });

@@ -9,13 +9,17 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'kysely';
-import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:13 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật); ensureModuleDb cấp mod_<khoá>_rw cho vai này
 const url = await csdlMoi('oc_t_module_ops_retry');
 const L = await import('../dist/core/module-lifecycle.js');
 const R = await import('../dist/core/module-registry.js');
 const A = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { asModuleRole } = await import('../dist/db/module-db.js');
+// [2026-12-29 05:13 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng mod_opa đọc / ghi như mã module chạy thật: giao dịch của đơn vị, SET LOCAL ROLE mod_opa_rw (asModuleRole); vai ứng dụng không có quyền trên schema mod_*
+const trongOpa = (t, fn) => trongDonVi(db, t, (trx) => asModuleRole(trx, 'opa', fn));
 after(async () => { L.resetModules(); await db.destroy(); });
 
 const reg = async (key) => (await sql`SELECT version, status, history FROM module_registry WHERE key = ${key}`.execute(db)).rows[0];
@@ -48,7 +52,7 @@ test('AT-15 bật / tắt / gỡ / cài lại thử lại an toàn; gỡ bị ch
   L.registerModules(mods);
   const inst = await L.installModules(mods, opts);
   assert.deepEqual(inst.errors, []); assert.deepEqual(inst.installed, ['opa', 'opb']);
-  await sql`INSERT INTO mod_opa.rows (tenant_id, name) VALUES (${t}, 'giữ lại')`.execute(db);
+  await trongOpa(t, (x) => sql`INSERT INTO mod_opa.rows (tenant_id, name) VALUES (${t}, 'giữ lại')`.execute(x));
   calls.length = 0;
 
   // ── bật / tắt lặp lại: cùng trạng thái, không lỗi (tắt opa bị chặn vì opb đang bật ⇒ tắt opb trước)
@@ -84,7 +88,7 @@ test('AT-15 bật / tắt / gỡ / cài lại thử lại an toàn; gỡ bị ch
   assert.deepEqual((await L.uninstallModules(mods, ['khong-co'], { by: 'test' })).errors.length, 1);
 
   // ── dữ liệu + schema còn nguyên (không purge)
-  assert.equal((await sql`SELECT count(*)::int AS n FROM mod_opa.rows`.execute(db)).rows[0].n, 1);
+  assert.equal((await trongOpa(t, (x) => sql`SELECT count(*)::int AS n FROM mod_opa.rows`.execute(x))).rows[0].n, 1);
   assert.equal((await sql`SELECT count(*)::int AS n FROM pg_namespace WHERE nspname = 'mod_opa'`.execute(db)).rows[0].n, 1);
 
   // ── cài lại ⇒ reinstall: onInstall chạy lại, về active, migration không áp lại, dữ liệu cũ còn
@@ -93,7 +97,7 @@ test('AT-15 bật / tắt / gỡ / cài lại thử lại an toàn; gỡ bị ch
   assert.deepEqual(calls.splice(0), ['install:opa']);
   assert.equal((await reg('opa')).status, 'active');
   assert.deepEqual((await reg('opa')).history.map((h) => h.action), ['install', 'uninstall', 'reinstall']);
-  assert.equal((await sql`SELECT count(*)::int AS n FROM mod_opa.rows`.execute(db)).rows[0].n, 1);
+  assert.equal((await trongOpa(t, (x) => sql`SELECT count(*)::int AS n FROM mod_opa.rows`.execute(x))).rows[0].n, 1);
   const again = await L.installModules(mods, opts);
   assert.deepEqual(again.unchanged, ['opa', 'opb'], 'cài lại lần hai ⇒ unchanged');
 

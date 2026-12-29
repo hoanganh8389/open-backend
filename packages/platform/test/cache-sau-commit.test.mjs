@@ -6,10 +6,14 @@ import pg from 'pg';
 import { z } from 'zod';
 import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:11 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_cache_sau_commit');
 const { runAction, defineAction } = await import('../dist/core/actions.js');
 const { bumpSession, sessionStillValid } = await import('../dist/core/security/session-state.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
+// [2026-12-29 05:11 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — yêu cầu kế tiếp kiểm vé trong ngữ cảnh đơn vị của nó (users có RLS; ngoài đơn vị ⇒ không thấy dòng ⇒ false, đóng an toàn)
+const kiemVe = (userId, v) => withKnownTenant(db, t, () => sessionStillValid(userId, v));
 
 let t, c;
 before(async () => {
@@ -38,14 +42,14 @@ test('không truyền ctx: vé cũ vẫn "còn dùng được" sau khi đã thu 
   const old = await sv(701);
   await chay(thuHoi(false), '701', old);
   assert.equal(await sv(701), old + 1, 'CSDL đã đổi');
-  assert.equal(await sessionStillValid('701', old), true, 'đệm còn giữ số cũ ⇒ vé đã thu hồi vẫn qua (tới 15 giây)');
+  assert.equal(await kiemVe('701', old), true, 'đệm còn giữ số cũ ⇒ vé đã thu hồi vẫn qua (tới 15 giây)');
 });
 
 test('truyền ctx: xoá lại sau commit ⇒ vé cũ hết hiệu lực ngay, vé mới qua', { skip }, async () => {
   const old = await sv(702);
   await chay(thuHoi(true), '702', old);
-  assert.equal(await sessionStillValid('702', old), false, 'vé đã thu hồi bị từ chối ngay sau commit');
-  assert.equal(await sessionStillValid('702', old + 1), true);
+  assert.equal(await kiemVe('702', old), false, 'vé đã thu hồi bị từ chối ngay sau commit');
+  assert.equal(await kiemVe('702', old + 1), true);
 });
 
 test('forgetRoles / forgetAllRoles / forgetSession nhận ctx (không truyền ⇒ như cũ)', async () => {

@@ -27,6 +27,7 @@ import path from 'node:path';
 import { sql } from 'kysely';
 import type { Remedy } from '@bizcity/contracts';
 import type { Db } from '../db/client.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { CLOCK_TZ, defineSubscriber } from './events.js';
 import type { DiagCheck } from '../system/diagnostics.js';
 
@@ -253,6 +254,11 @@ async function hashAt(trx: Db, tenantId: string, seq: number): Promise<string | 
  * @bizcity-role TRS DAT
  */
 export async function readSealRows(trx: Db, tenantId: string, lo: number, hi: number): Promise<SealRow[]> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(trx, String(tenantId), () => readSealRowsIn(trx, tenantId, lo, hi));
+}
+
+async function readSealRowsIn(trx: Db, tenantId: string, lo: number, hi: number): Promise<SealRow[]> {
   if (hi <= lo) return [];
   const r = await sql<{
     id: string; tenant_id: string; chain_seq: string; prev_hash: string | null; created_at_hash: string; actor: string; actor_kind: string;
@@ -295,6 +301,11 @@ export interface SealRun { sealed: string[]; checked: string[]; mismatched: stri
  * @bizcity-role TRS
  */
 export async function sealTenant(trx: Db, tenantId: string, today: string): Promise<SealRun> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(trx, String(tenantId), () => sealTenantIn(trx, tenantId, today));
+}
+
+async function sealTenantIn(trx: Db, tenantId: string, today: string): Promise<SealRun> {
   if (!DATE_RE.test(today)) throw new Error(`evidence.seal: ngày "${today}" sai khuôn YYYY-MM-DD`);
   await sql`SELECT pg_advisory_xact_lock(${SEAL_LOCK}, ${tenantId}::integer)`.execute(trx);
   const out: SealRun = { sealed: [], checked: [], mismatched: [], pending: 0 };
@@ -391,6 +402,11 @@ export function checkSealFile(m: SealManifest, content: Buffer | null): string |
  * @bizcity-role TRS
  */
 export async function verifySeals(trx: Db, tenantId: string, from: string, to: string, today: string): Promise<SealReport> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(trx, String(tenantId), () => verifySealsIn(trx, tenantId, from, to, today));
+}
+
+async function verifySealsIn(trx: Db, tenantId: string, from: string, to: string, today: string): Promise<SealReport> {
   const report: SealReport = { from, to, days: 0, sealed: 0, rows: 0, findings: [] };
   const first = await firstChainedDate(trx, tenantId);
   const start = first && first > from ? first : from;

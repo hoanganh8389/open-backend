@@ -6,8 +6,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import pg from 'pg';
-import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_bat_tay');
 const { handover, HANDOVER_EVENTS, offerDelivery } = await import('../dist/core/handover.js');
 const { dataAuthority } = await import('../dist/core/master-data.js');
@@ -17,13 +18,14 @@ const { db } = await import('../dist/db/client.js');
 
 const A = 'cake-1', K = 'ketoan-1';
 let tA, tK, c;
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — tx(t, fn): giao dịch gắn đơn vị t như runAction (core/actions.ts:585); tx(fn) như cũ
+const tx = (t, fn) => (typeof t === 'function' ? db.transaction().execute(t) : trongDonVi(db, t, fn));
 before(async () => {
   if (!url) return;
   tA = await themDonVi(url, 'ban-a'); tK = await themDonVi(url, 'ban-k');
   c = new pg.Client({ connectionString: url }); await c.connect();
   configureInstance(K); // handler sổ nhận của bên nhận đọc mã bản cài của tiến trình; thao tác bên giao truyền `instance` tường minh
-  for (const axis of ['item', 'partner', 'warehouse', 'org_unit', 'uom']) await tx((trx) => dataAuthority.ensureLocal(trx, tA, axis, A));
+  for (const axis of ['item', 'partner', 'warehouse', 'org_unit', 'uom']) await tx(tA, (trx) => dataAuthority.ensureLocal(trx, tA, axis, A));
 });
 after(async () => { await c?.end(); await db.destroy(); });
 
@@ -48,23 +50,23 @@ const oops = (p) => p.then(() => 'OK', (e) => e?.details?.reason ?? e?.code ?? e
 const wrongPin = (p) => String((Number(p) + 1) % 10_000).padStart(4, '0');
 
 test('trọn chuỗi: mời ⇒ sai mã một lần ⇒ đúng mã ⇒ bên nhận nhận chủ ⇒ bên giao kích hoạt đúng epoch; mã không lọt ra ngoài', { skip }, async () => {
-  const { pin, offer } = await tx((trx) => handover.offer(trx, tA, 'item', { instance: A, to: K, actor: 'user:1', reason: 'nối kế toán' }));
+  const { pin, offer } = await tx(tA, (trx) => handover.offer(trx, tA, 'item', { instance: A, to: K, actor: 'user:1', reason: 'nối kế toán' }));
   assert.match(pin, /^\d{4}$/);
   assert.deepEqual([offer.role, offer.status, offer.to, offer.attemptsLeft], ['giver', 'open', K, 5]);
-  assert.equal(await oops(tx((trx) => handover.activate(trx, tA, 'item', { instance: A, actor: 'user:1', eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }))), 'NOT_CONFIRMED', 'chưa ai đồng ý ⇒ không gắn');
+  assert.equal(await oops(tx(tA, (trx) => handover.activate(trx, tA, 'item', { instance: A, actor: 'user:1', eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }))), 'NOT_CONFIRMED', 'chưa ai đồng ý ⇒ không gắn');
 
   await relay(tA, tK);
   let k = await row(tK, 'item');
   assert.deepEqual([k.offer.role, k.offer.status, k.offer.from, k.s, k.e], ['receiver', 'offered', A, 'local', 1], 'bên nhận thấy lời mời, trục chưa đổi');
 
-  await tx((trx) => handover.consent(trx, tK, 'item', { instance: K, pin: wrongPin(pin), actor: 'user:9' }));
+  await tx(tK, (trx) => handover.consent(trx, tK, 'item', { instance: K, pin: wrongPin(pin), actor: 'user:9' }));
   assert.equal((await row(tK, 'item')).offer.status, 'consent_sent');
-  assert.equal(await oops(tx((trx) => handover.consent(trx, tK, 'item', { instance: K, pin, actor: 'user:9' }))), 'WAITING_CONFIRMATION');
+  assert.equal(await oops(tx(tK, (trx) => handover.consent(trx, tK, 'item', { instance: K, pin, actor: 'user:9' }))), 'WAITING_CONFIRMATION');
   await relay(tK, tA); await relay(tA, tK);
   assert.deepEqual([(await row(tA, 'item')).offer.code.attempts, (await row(tK, 'item')).offer.status, (await row(tK, 'item')).offer.attemptsLeft], [1, 'offered', 4], 'sai mã ⇒ còn 4 lần, gõ lại được');
   assert.equal((await row(tK, 'item')).e, 1, 'sai mã ⇒ bên nhận KHÔNG nhận chủ');
 
-  await tx((trx) => handover.consent(trx, tK, 'item', { instance: K, pin, actor: 'user:9' }));
+  await tx(tK, (trx) => handover.consent(trx, tK, 'item', { instance: K, pin, actor: 'user:9' }));
   await relay(tK, tA);
   assert.equal((await row(tA, 'item')).offer.status, 'confirmed');
   await relay(tA, tK); // confirmed ⇒ K nhận chủ, phát accepted
@@ -72,8 +74,8 @@ test('trọn chuỗi: mời ⇒ sai mã một lần ⇒ đúng mã ⇒ bên nh�
   assert.deepEqual([k.offer.status, k.o, k.s, k.e], ['accepted', K, 'local', 2], 'chỉ sau khi bên giao xác nhận mã đúng mới nhận chủ (epoch vượt bên giao)');
   await relay(tK, tA);
   assert.equal((await row(tA, 'item')).offer.peerEpoch, 2);
-  assert.equal(await oops(tx((trx) => handover.activate(trx, tA, 'item', { instance: A, actor: 'user:1', ownerEpoch: 3, eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }))), 'EPOCH_MISMATCH');
-  const a = await tx((trx) => handover.activate(trx, tA, 'item', { instance: A, actor: 'user:1', eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }));
+  assert.equal(await oops(tx(tA, (trx) => handover.activate(trx, tA, 'item', { instance: A, actor: 'user:1', ownerEpoch: 3, eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }))), 'EPOCH_MISMATCH');
+  const a = await tx(tA, (trx) => handover.activate(trx, tA, 'item', { instance: A, actor: 'user:1', eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }));
   assert.deepEqual([a.ownerInstance, a.state, a.epoch], [K, 'replica', 2], 'kích hoạt với epoch bên nhận công bố');
   assert.equal((await row(tA, 'item')).offer.status, 'activated');
 
@@ -87,50 +89,50 @@ test('trọn chuỗi: mời ⇒ sai mã một lần ⇒ đúng mã ⇒ bên nh�
 });
 
 test('từ chối: bên giao thấy lý do, không kích hoạt được; tự bấm Huỷ ⇒ bên nhận thấy lời mời đã rút', { skip }, async () => {
-  await tx((trx) => handover.offer(trx, tA, 'partner', { instance: A, to: K, actor: 'user:1' }));
+  await tx(tA, (trx) => handover.offer(trx, tA, 'partner', { instance: A, to: K, actor: 'user:1' }));
   await relay(tA, tK);
-  await tx((trx) => handover.decline(trx, tK, 'partner', { instance: K, reason: 'chưa đối chiếu xong danh mục', actor: 'user:9' }));
+  await tx(tK, (trx) => handover.decline(trx, tK, 'partner', { instance: K, reason: 'chưa đối chiếu xong danh mục', actor: 'user:9' }));
   await relay(tK, tA);
   const a = await row(tA, 'partner');
   assert.deepEqual([a.offer.status, a.offer.declineReason, a.s], ['declined', 'chưa đối chiếu xong danh mục', 'transferring'], 'bên giao KHÔNG tự huỷ');
-  assert.equal(await oops(tx((trx) => handover.activate(trx, tA, 'partner', { instance: A, actor: 'user:1', eventPrefix: null, mapping: { entityType: 'partner', pairs: [] } }))), 'NOT_CONFIRMED');
+  assert.equal(await oops(tx(tA, (trx) => handover.activate(trx, tA, 'partner', { instance: A, actor: 'user:1', eventPrefix: null, mapping: { entityType: 'partner', pairs: [] } }))), 'NOT_CONFIRMED');
   assert.ok(a.history.some((h) => h.op === 'peer_declined' && h.reason === 'chưa đối chiếu xong danh mục'));
-  await tx((trx) => handover.withdraw(trx, tA, 'partner', { instance: A, actor: 'user:1' }));
+  await tx(tA, (trx) => handover.withdraw(trx, tA, 'partner', { instance: A, actor: 'user:1' }));
   await relay(tA, tK);
   assert.equal((await row(tA, 'partner')).s, 'local');
   assert.equal((await row(tK, 'partner')).offer.status, 'declined', 'đã từ chối ⇒ lời rút không đổi trạng thái bên nhận');
-  assert.equal(await oops(tx((trx) => handover.consent(trx, tK, 'partner', { instance: K, pin: '0000', actor: 'user:9' }))), 'OFFER_CLOSED');
+  assert.equal(await oops(tx(tK, (trx) => handover.consent(trx, tK, 'partner', { instance: K, pin: '0000', actor: 'user:9' }))), 'OFFER_CLOSED');
 });
 
 test('năm lần sai ⇒ khoá ở cả hai bên; cấp mã mới ⇒ gõ lại được với salt mới; mã cũ không còn dùng được', { skip }, async () => {
-  const { pin } = await tx((trx) => handover.offer(trx, tA, 'warehouse', { instance: A, to: K, actor: 'user:1' }));
+  const { pin } = await tx(tA, (trx) => handover.offer(trx, tA, 'warehouse', { instance: A, to: K, actor: 'user:1' }));
   await relay(tA, tK);
   for (let i = 0; i < 5; i++) {
-    await tx((trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin: wrongPin(pin), actor: 'user:9' }));
+    await tx(tK, (trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin: wrongPin(pin), actor: 'user:9' }));
     await relay(tK, tA); await relay(tA, tK);
   }
   assert.deepEqual([(await row(tA, 'warehouse')).offer.status, (await row(tK, 'warehouse')).offer.status], ['locked', 'code_dead']);
-  assert.equal(await oops(tx((trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin, actor: 'user:9' }))), 'PAIRING_CODE_DEAD');
+  assert.equal(await oops(tx(tK, (trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin, actor: 'user:9' }))), 'PAIRING_CODE_DEAD');
   const oldSalt = (await row(tK, 'warehouse')).offer.salt;
-  const re = await tx((trx) => handover.reissue(trx, tA, 'warehouse', { actor: 'user:1' }));
+  const re = await tx(tA, (trx) => handover.reissue(trx, tA, 'warehouse', { actor: 'user:1' }));
   await relay(tA, tK);
   const k = (await row(tK, 'warehouse')).offer;
   assert.deepEqual([k.status, k.salt !== oldSalt, re.offer.attemptsLeft], ['offered', true, 5]);
   if (re.pin !== pin) {
-    await tx((trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin, actor: 'user:9' })); // mã CŨ
+    await tx(tK, (trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin, actor: 'user:9' })); // mã CŨ
     await relay(tK, tA);
     assert.equal((await row(tA, 'warehouse')).offer.code.attempts, 1, 'mã cũ sau khi cấp mới bị tính là sai');
     await relay(tA, tK);
   }
-  await tx((trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin: re.pin, actor: 'user:9' }));
+  await tx(tK, (trx) => handover.consent(trx, tK, 'warehouse', { instance: K, pin: re.pin, actor: 'user:9' }));
   await relay(tK, tA);
   assert.equal((await row(tA, 'warehouse')).offer.status, 'confirmed');
 });
 
 test('gói giả nguồn: lời đồng ý ký bởi bản cài khác bị từ chối, không đếm lần thử; lời mời cho bản cài khác bị bỏ qua', { skip }, async () => {
-  const { pin } = await tx((trx) => handover.offer(trx, tA, 'org_unit', { instance: A, to: K, actor: 'user:1' }));
+  const { pin } = await tx(tA, (trx) => handover.offer(trx, tA, 'org_unit', { instance: A, to: K, actor: 'user:1' }));
   await relay(tA, tK);
-  await tx((trx) => handover.consent(trx, tK, 'org_unit', { instance: K, pin, actor: 'user:9' }));
+  await tx(tK, (trx) => handover.consent(trx, tK, 'org_unit', { instance: K, pin, actor: 'user:9' }));
   await relay(tK, tA, { source: 'kiot-1', keep: true }); // cùng gói nhưng do kiot-1 ký
   assert.deepEqual([(await row(tA, 'org_unit')).offer.status, (await row(tA, 'org_unit')).offer.code.attempts], ['open', 0], 'không xác nhận, không đếm');
   const r = (await c.query(`SELECT reason FROM event_inbox WHERE tenant_id = $1 AND source_instance = 'kiot-1' ORDER BY id DESC LIMIT 1`, [tA])).rows[0];
@@ -138,26 +140,26 @@ test('gói giả nguồn: lời đồng ý ký bởi bản cài khác bị từ 
   await relay(tK, tA); // đúng nguồn
   assert.equal((await row(tA, 'org_unit')).offer.status, 'confirmed');
   // lời mời gửi cho bản cài khác: bên nhận này bỏ qua
-  await tx((trx) => handover.offer(trx, tA, 'uom', { instance: A, to: 'kiot-1', actor: 'user:1' }));
+  await tx(tA, (trx) => handover.offer(trx, tA, 'uom', { instance: A, to: 'kiot-1', actor: 'user:1' }));
   await relay(tA, tK);
   assert.equal((await row(tK, 'uom'))?.offer ?? null, null);
   // [2026-12-02 10:48 AM Johnny Chu - Chu Hoàng Anh] S007-I-6 c3 — không có kênh tới kiot-1 (không registerPeer) ⇒ màn phải thấy 'lời mời không có đường tới bên kia'
-  assert.equal(await tx((trx) => offerDelivery(trx, tA, 'uom', null)), null, 'không có lời mời ⇒ null');
-  const dd = await tx(async (trx) => offerDelivery(trx, tA, 'uom', (await row(tA, 'uom')).offer));
+  assert.equal(await tx(tA, (trx) => offerDelivery(trx, tA, 'uom', null)), null, 'không có lời mời ⇒ null');
+  const dd = await tx(tA, async (trx) => offerDelivery(trx, tA, 'uom', (await row(tA, 'uom')).offer));
   assert.deepEqual([dd.kind, dd.state, dd.attempts, dd.lastError, dd.deliveredAt], ['offered', 'no_route', 0, null, null]);
   // bên nhận: thông điệp mới nhất của K trong lời mời org_unit là accepted (relay ở trên đã chuyển confirmed của A; khung này chuyển tay, không kênh) ⇒ no_route
-  const dk = await tx(async (trx) => offerDelivery(trx, tK, 'org_unit', (await row(tK, 'org_unit')).offer));
+  const dk = await tx(tK, async (trx) => offerDelivery(trx, tK, 'org_unit', (await row(tK, 'org_unit')).offer));
   assert.deepEqual([dk.kind, dk.state], ['accepted', 'no_route']);
 });
 
 test('L-100 trên CSDL thật: lời mời cũ tới trễ không ghi đè lời mời mới ở bên nhận', { skip }, async () => {
-  await tx((trx) => dataAuthority.ensureLocal(trx, tA, 'price_list', A));
-  await tx((trx) => handover.offer(trx, tA, 'price_list', { instance: A, to: K, actor: 'user:1' }));
+  await tx(tA, (trx) => dataAuthority.ensureLocal(trx, tA, 'price_list', A));
+  await tx(tA, (trx) => handover.offer(trx, tA, 'price_list', { instance: A, to: K, actor: 'user:1' }));
   const first = (await c.query(`SELECT id::text FROM event_outbox WHERE tenant_id = $1 AND type = 'bizcity.authority.offered' AND data->>'axis' = 'price_list' ORDER BY seq`, [tA])).rows[0].id;
-  await tx((trx) => handover.withdraw(trx, tA, 'price_list', { instance: A, actor: 'user:1' }));
-  const { pin } = await tx((trx) => handover.offer(trx, tA, 'price_list', { instance: A, to: K, actor: 'user:1' }));
+  await tx(tA, (trx) => handover.withdraw(trx, tA, 'price_list', { instance: A, actor: 'user:1' }));
+  const { pin } = await tx(tA, (trx) => handover.offer(trx, tA, 'price_list', { instance: A, to: K, actor: 'user:1' }));
   await relay(tA, tK, { only: (r) => r.id !== first }); // lời mời mới tới trước, lời rút của lời cũ bị bỏ qua
-  await tx((trx) => handover.consent(trx, tK, 'price_list', { instance: K, pin, actor: 'user:9' }));
+  await tx(tK, (trx) => handover.consent(trx, tK, 'price_list', { instance: K, pin, actor: 'user:9' }));
   const before = (await row(tK, 'price_list')).offer;
   await relay(tA, tK); // lời mời CŨ tới trễ
   const after = (await row(tK, 'price_list')).offer;

@@ -11,6 +11,7 @@ import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'imp-nen-'));
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_import_nen');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
@@ -218,7 +219,12 @@ test('dọn hằng ngày: việc quá hạn giữ ⇒ xoá dòng (và tệp nế
   await giao();
   const att = (await viec(job.id)).attachment_id;
   await c.query("UPDATE import_jobs SET expires_at = now() - interval '1 day' WHERE id = $1", [job.id]);
-  await db.transaction().execute((trx) => IJ.importCleanup.handle({ tx: trx, tenantId: t1 }, { id: 'x', type: 'bizcity.clock.daily', occurredAt: new Date().toISOString(), data: { date: '2026-12-04', hour: 1 }, actor: { kind: 'system', id: 'clock' } }));
+  // [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy đúng đường thật như list-export-nen: đồng hồ ngày (tickClock) ⇒ outbox của đơn vị ⇒ dispatcher gắn đơn vị ⇒ lịch dọn (trước: gọi handle trần, không đơn vị ⇒ RLS 0039 thấy 0 việc)
+  const now = new Date(); const vn2h = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 19, 0)); // 02:00 giờ VN hôm sau
+  assert.equal(await EV.tickClock(vn2h, { tenantIds: [String(t1)] }) >= 1, true, 'đồng hồ ngày phát cho đơn vị');
+  for (let i = 0; i < 10; i++) { const r = await EV.dispatchOnce({ consumers: [IJ.importCleanup.id], limit: 10 }); if (!r.done && !r.failed && !r.dead && !r.duplicate && !r.skipped) break; }
+  const gd = (await c.query("SELECT d.status FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id WHERE d.consumer = $1 AND o.tenant_id = $2 AND o.type = 'bizcity.clock.daily'", [IJ.importCleanup.id, t1])).rows;
+  assert.deepEqual(gd.map((r) => r.status), ['done'], 'lịch dọn đã chạy xong qua dispatcher');
   assert.equal(await viec(job.id), undefined);
   assert.deepEqual(await tep(att), { archived: true, onDisk: false });
 });

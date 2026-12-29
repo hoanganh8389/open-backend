@@ -24,6 +24,7 @@ import { loadAuthzSnapshot } from './store.js';
 import { masterdataFor } from '../masterdata-port.js';
 import { assignmentInWindow } from '../security/assignment-window.js';
 import { apiKeyLegacy } from './legacy.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 import { AUTHZ_REASONS } from './types.js';
 import type { AuthzAssignment, AuthzDecision, AuthzPurpose, AuthzRecord, AuthzResourceContext, AuthzScopeResult } from './types.js';
 
@@ -264,6 +265,10 @@ export interface LanGanChiNhanh {
  * @bizcity-role GRD DAT
  */
 export async function lanGanTheoChiNhanh(conn: Db, tenantId: string, userId?: string): Promise<LanGanChiNhanh[]> {
+  // [2026-12-28 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị đã biết: gắn cho RLS khi chạy ngoài yêu cầu (fail-closed 0039)
+  return withKnownTenant(conn, tenantId, () => lanGanCuaDonVi(conn, tenantId, userId));
+}
+async function lanGanCuaDonVi(conn: Db, tenantId: string, userId?: string): Promise<LanGanChiNhanh[]> {
   // [2026-11-29 12:55 AM Johnny Chu - Chu Hoàng Anh] S004-W2-9 (B-15, ADR-0001 D5) — lõi chỉ đọc bảng của lõi (user_role_assignments, tenant_roles); mã chi nhánh / kho / cây đơn vị hỏi CHỦ qua cổng MASTERDATA.
   //   Chưa có nhà cấp ⇒ lần gán theo chi nhánh / kho / nút không ra dòng nào (đóng — không bao giờ mở rộng quyền).
   const { rows } = await sql<{ user_id: string; scope_type: LanGanChiNhanh['scope_type']; scope_id: string; role: Role | null; tenant_role_id: string | null; base_role: Role | null; kind: string | null; label: string | null }>`

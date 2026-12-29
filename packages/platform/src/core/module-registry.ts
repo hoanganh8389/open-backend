@@ -18,6 +18,7 @@
  * Không có đường nạp mã từ ngoài mã nguồn: module là import tĩnh trong mã đã dựng (ADR-0011 D3, không drop-in).
  */
 import { createHash } from 'node:crypto';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -170,7 +171,8 @@ const cache = defineCache<Set<string>>({ name: 'core.modules.disabled', scope: '
  */
 export async function disabledModules(tenantId: string, trx: Db = db): Promise<Set<string>> {
   return cache.wrap(tenantId, {}, async () => {
-    const rows = await trx.selectFrom('tenant_modules').select('module_key').where('tenant_id', '=', tenantId).where('enabled', '=', false).execute();
+    // [2026-12-28 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn cho RLS. Đọc ngoài đơn vị (0039) ra RỖNG ⇒ "mọi module bật" ⇒ module đã tắt vẫn chạy (đọc rỗng ⇒ cho phép)
+    const rows = await withKnownTenant(trx, tenantId, () => trx.selectFrom('tenant_modules').select('module_key').where('tenant_id', '=', tenantId).where('enabled', '=', false).execute());
     return new Set(rows.map((r) => r.module_key));
   });
 }

@@ -321,3 +321,15 @@ test('dọn định kỳ: phiên / mã quá 30 ngày, bộ hãm quá 1 ngày (kh
   assert.equal((await q('SELECT count(*)::int AS n FROM auth_throttle WHERE bucket_hash = $1', [sha('b2')])).rows[0].n, 1, 'còn khoá thì giữ');
   assert.equal(A.authCleanupSchedule.id, 'core.auth-cleanup');
 });
+
+// [2026-12-28 11:48 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chốt hồi quy: thu hồi vé hết hạn qua db thô dựa vào enterTenant ghi rc.tenantId; mất bước đó ⇒ RLS đóng thu hồi 0 dòng im lặng
+test('OB-B1: làm mới vé đã hết hạn ⇒ dòng phiên bị đánh dấu expired (RLS đóng khi thiếu đơn vị)', { skip }, async () => {
+  await q('INSERT INTO users (id, tenant_id, email, full_name, password_hash, role, password_set_at) VALUES (8, $1, $2, $3, $4, $5, now())', [tA, 'het@a.vn', 'Hết hạn', await hashPassword('Het-han-dung-88'), 'owner']);
+  const r = await login('het@a.vn', 'Het-han-dung-88', { body: { refreshTransport: 'body' } });
+  assert.equal(r.statusCode, 200, r.body);
+  const rt = r.json().data.refreshToken; const ssn = payload(r.json().data.accessToken).ssn;
+  await q("UPDATE user_sessions SET expires_at = now() - interval '1 minute' WHERE id = $1", [ssn]);
+  assert.equal(errOf(await call('POST', '/api/v1/auth/refresh', { body: { refreshToken: rt } })).reason, 'AUTH_SESSION_REVOKED');
+  const s = (await q('SELECT revoked_at IS NOT NULL AS revoked, revoked_reason FROM user_sessions WHERE id = $1', [ssn])).rows[0];
+  assert.deepEqual(s, { revoked: true, revoked_reason: 'expired' });
+});

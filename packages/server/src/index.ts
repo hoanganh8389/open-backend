@@ -23,8 +23,12 @@ import type { InstallOptions, InstallReport, UninstallReport } from '@bizcity/pl
 import type { ModuleMigrations, PlanHost } from '@bizcity/platform/core/module-plan';
 import { acceptsTraffic, decideInstance, type InstanceEvent, type InstanceState } from './state.js';
 import { egressConfig, installEgressGuard, type EgressConfig, type EgressMode } from '@bizcity/platform/core/egress';
+import type { ConsoleOptions } from './console.js';
 
 export { UarError, type UarCode } from './errors.js';
+export type { ConsoleOptions } from './console.js';
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — the role actions the console mounts: reads only (list, matrix, effective)
+const CONSOLE_ROLE_READS = new Set(['core.roles.list', 'core.roles.matrix', 'core.roles.effective']);
 export { computeLock, verifyLock, lockDigest, canonicalJson, type AppLock, type LockInput } from './lock.js';
 // [2026-12-10 11:51 PM Johnny Chu - Chu Hoàng Anh] UAR-06a (AT-32)
 export { INSTANCE_EXPORT_FORMAT, instanceArtifact, localInstancePgTools, type InstanceArtifact, type InstanceExportManifest, type InstancePgTools, type ExportInstanceOptions, type RestoreInstanceOptions, type RestoreInstanceReport } from './instance-transfer.js';
@@ -105,6 +109,12 @@ export interface CreateServerOptions {
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
   auth?: boolean;
+  // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console (docs/ui/CONSOLE.md, mockup o1…o8): static files + public API only; off by default like openapi / auth
+  /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Also mounts the core's three READ role actions (`core.roles.list`, `matrix`, `effective`; `users:write`) for the per-role column, never a role write action. Default `false`. Needs `auth: true` and `openapi: true`. */
+  console?: boolean | ConsoleOptions;
+  // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
+  /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
+  rateLimit?: boolean | import('@bizcity/platform/core/rate-limit').RateLimitOptions;
   // [2026-12-09 07:46 PM Johnny Chu - Chu Hoàng Anh] S045-13 H1/H2 — chủ dự án chọn: health của lõi theo khuôn BIZCITY-API-v1 (vỏ data / error); app góp trường thông tin bản cài
   /** Trường thêm vào `data` của `/system/health` và `/system/health/ready` (vd phiên bản app, chuẩn, chế độ sổ). Không chạm CSDL; gọi mỗi lần hỏi. */
   healthInfo?: () => Record<string, unknown>;
@@ -279,6 +289,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     registerRequestContext(app);
     registerErrorHandler(app);
     if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
+    // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 — gắn TRƯỚC authPlugin: kiểm IP của khách chạy trước xác thực, kiểm người gọi / đơn vị chạy sau
+    if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, opts.rateLimit === true ? {} : opts.rateLimit);
     await app.register(authPlugin);
     // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
@@ -287,10 +299,16 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
+      //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
+      ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read' && !own.has(a.id)) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
     mountActions(app, actions as never);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
     if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
+    // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console off ⇒ no route under /console/ at all
+    // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the console pass is signed with a key derived from JWT_SECRET (admin-only console, hidden for others)
+    if (opts.console) (await import('./console.js')).mountConsole(app, opts.console === true ? {} : opts.console, (await import('@bizcity/platform/config/env')).env.JWT_SECRET);
   } catch (e) { await app.close().catch(() => {}); await closeDb().catch(() => {}); throw e; }
 
   const sources = [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])];
@@ -327,11 +345,31 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
     } catch (e) { checks.database = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
+    //   with the fix, instead of every request answering a misleading error
+    if (checks.database === 'pass') {
+      const g = await import('@bizcity/platform/db/runtime-grants');
+      const s = await g.runtimeGrantState();
+      checks.grants = !s ? 'warn: could not read the runtime role\'s grants'
+        : s.tables > 0 && s.readable === 0 ? `fail: RUNTIME_ROLE_NO_GRANTS ${g.RUNTIME_ROLE_NO_GRANTS_REMEDY}` : 'pass';
+    }
     if (checks.database === 'pass') {
       try {
         const pending = await pendingMigrations(undefined, { sources });
         checks.schema = pending.length ? `fail: UAR_SCHEMA_PENDING ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''}) — run the migrate operation` : 'pass';
       } catch (e) { checks.schema = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    }
+    // [2026-12-28 10:17 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — RLS phải ĐÓNG khi thiếu đơn vị (0039). Kiểm hành vi trên một kết nối, đơn vị + phạm vi đặt rỗng cục bộ rồi ROLLBACK:
+    //   migration app định nghĩa lại bizcity_tenant_visible kiểu mở (chạy sau 0039) ⇒ readiness FAIL ở MỌI hồ sơ (lộ chéo đơn vị không phải cảnh báo).
+    if (checks.database === 'pass' && checks.schema === 'pass') {
+      try {
+        const { checkRlsFailClosed } = await import('@bizcity/platform/core/security/rls-guard');
+        const { pool } = await import('@bizcity/platform/db/client');
+        const c = await pool.connect(); // kết nối của pool lõi (DB_SET_ROLE như runtime); kiểm tự đặt đơn vị rỗng cục bộ rồi ROLLBACK
+        let g: { ok: boolean; detail: string; hint?: string };
+        try { g = await checkRlsFailClosed(c); } finally { c.release(); }
+        checks.rls = g.ok ? 'pass' : `fail: ${g.detail} — ${g.hint}`;
+      } catch (e) { checks.rls = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
     }
     if (egress.mode === 'neutral') checks.egress = `pass: neutral${egress.staging ? ' (staging)' : ''} — outbound mail, notifications, peer deliveries and HTTP are blocked; allowed: ${egress.allow.join(', ') || 'none'}`;
     if (opts.lock) checks.lock = lockDrift.length ? `warn: UAR_LOCK_DRIFT ${lockDrift.join('; ')}` : 'pass';

@@ -9,6 +9,7 @@ import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
 
 process.env.BIZCITY_INSTANCE = 'oc-thu-vung';
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_sync_buckets');
 const P = await import('../dist/core/peer-delivery.js');
 const S = await import('../dist/core/sync-inbound.js');
@@ -56,6 +57,8 @@ before(async () => {
   c = new pg.Client({ connectionString: url }); await c.connect();
   await c.query(`CREATE TABLE thu_vung (id text PRIMARY KEY, tenant_id bigint NOT NULL, name text NOT NULL, archived_at timestamptz,
                  updated_at timestamptz NOT NULL DEFAULT clock_timestamp())`);
+  // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng của app: vai ứng dụng được cấp như ensureRuntimeRole làm sau migrate
+  await c.query('GRANT SELECT, INSERT, UPDATE, DELETE ON thu_vung TO oc_app');
   for (const ax of ['thu_vung', 'thu_cu', 'thu_to']) {
     await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, $2, 'oc-thu-vung', 1, 'local')", [chu, ax]);
     await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, $2, 'oc-thu-vung', 1, 'replica')", [chieu, ax]);

@@ -14,7 +14,7 @@ import { nganSach, boQua, donViTai, chayTai, viPhamBoNho, rng } from './_stab-lo
 const SEED = Number(process.env.STAB_SEED ?? 20261218);
 const B = nganSach('RS-01');
 const url = await csdlMoi('oc_t_stab_rs01');
-if (url) { const pg = (await import('pg')).default; const c = new pg.Client({ connectionString: url }); await c.connect(); try { await c.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c.end(); } }
+if (url) { const pg = (await import('pg')).default; const c = new pg.Client({ connectionString: url }); await c.connect(); try { await c.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c.end(); } }
 const base = { warmup: B.warmup, concurrency: 1, heapPoints: B.heap_points, getEvery: 1, listEvery: 1, mutant: null };
 
 test('STAB RS-01 positive: hồ sơ tải đã duyệt (tuần tự, đủ số lượt) nằm trong ngân sách heap / RSS', { skip: boQua(skip, true) }, async (t) => {

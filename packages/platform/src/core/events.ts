@@ -33,15 +33,19 @@ import { db, readWithTimeout, type Db } from '../db/client.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 // [2026-11-22 11:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B2c (D039-8): việc nền chạy từng site (forEachSite); ngữ cảnh giao sự kiện giữ mã site
 import { forEachSite, siteMode } from '../db/site.js';
-import { disabledModules } from './module-registry.js';
+import { disabledGatedModules, disabledModules } from './module-registry.js';
+// [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber
+import { resolvePort, type PortKey } from './ports.js';
 import { asModuleRole } from '../db/module-db.js';
 import { readSetting } from './settings.js';
 import { sendNotification, type NotifyInput } from './notify.js';
 import { COLLECTOR_TIMEOUT_MS, metrics } from './metrics.js';
 import { currentTraceparent, linksFrom, markError, SpanKind, withSpan, type Span } from './tracing.js';
 import { logError } from './logger.js';
+import { Errors } from './errors.js';
 // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — truy vấn gộp mọi đơn vị (lấy việc đến hạn, đồng hồ, số đo) mở phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 
 /**
  * Kind of actor that caused an event: `user`, `apikey`, `ai` or `system`.
@@ -110,6 +114,27 @@ export interface SubscriberContext {
   // [2026-11-02 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W4 (G4)
   /** Thông báo trong ứng dụng; nguồn = module của subscriber. Dùng dedupeKey theo sự kiện để giao lại không gửi lần hai. */
   notify: { send(n: NotifyInput): Promise<string | null> };
+  // [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber — trước đây subscriber của module không gọi được cổng (vd accounting.intake), app chủ phải gọi thay
+  /**
+   * Port of the host app (`providePort`), resolved through the same registry as an action's `ctx.port`, in the event's tenant and in this delivery's
+   * transaction (`PortCall.actionId` = the subscriber id, `auth` undefined, `effect: 'write'`). No provider ⇒ `CAPABILITY_MISSING` thrown, so the delivery
+   * fails and is retried / goes dead like any handler error. A port owned by a module that is off in this tenant ⇒ `MODULE_DISABLED`.
+   * The core dispatcher always supplies it. Optional only so that code which builds a `SubscriberContext` itself (test doubles) keeps compiling:
+   * call it through `subscriberPort(ctx, KEY)` (typed, no `!`).
+   */
+  // [2026-12-28 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port thêm vào, không phá (phương án a) — thành viên TUỲ CHỌN: dựng SubscriberContext thiếu port vẫn biên dịch (api-surface: thêm, không phá)
+  port?<T>(key: PortKey<T>): T;
+}
+
+// [2026-12-28 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port thêm vào, không phá (phương án a)
+/**
+ * Call a host port from a subscriber: `subscriberPort(ctx, INTAKE).submit(…)`. Same as `ctx.port(key)`, typed, without a non-null assertion.
+ * A context without `port` (not built by the core dispatcher, e.g. a test double) ⇒ `CAPABILITY_MISSING` naming the port, like a missing provider.
+ * @bizcity-role EVT INT
+ */
+export function subscriberPort<T>(ctx: Pick<SubscriberContext, 'port'>, key: PortKey<T>): T {
+  if (!ctx.port) throw Errors.capabilityMissing(`port:${key.name}`);
+  return ctx.port(key);
 }
 
 /**
@@ -227,7 +252,8 @@ export function uuidv7(now = Date.now()): string {
  */
 export async function emitEvent(trx: Db, e: EmitInput): Promise<string | null> {
   if (!TYPE_RE.test(e.type)) throw new Error(`Loại sự kiện "${e.type}" sai khuôn <module>.<thực thể>.<việc>`);
-  return withSpan(`event publish ${e.type}`, { kind: SpanKind.PRODUCER, requireParent: true, attributes: { 'bizcity.event.type': e.type, 'bizcity.module': e.source } }, async () => {
+  // [2026-12-28 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh (e.tenantId): gắn cho RLS khi phát ngoài yêu cầu (việc nền, CLI, test; RLS đóng khi thiếu đơn vị, 0039)
+  return withKnownTenant(trx, String(e.tenantId), () => withSpan(`event publish ${e.type}`, { kind: SpanKind.PRODUCER, requireParent: true, attributes: { 'bizcity.event.type': e.type, 'bizcity.module': e.source } }, async () => {
     const req = currentRequest();
     const id = uuidv7();
     const row = await trx
@@ -248,7 +274,7 @@ export async function emitEvent(trx: Db, e: EmitInput): Promise<string | null> {
     const due = e.notBefore ? sql<Date>`greatest(${e.notBefore.toISOString()}::timestamptz, clock_timestamp())` : e.delayMs ? dbAfterMs(e.delayMs) : undefined;
     if (subs.length) await trx.insertInto('event_deliveries').values(subs.map((s) => ({ tenant_id: e.tenantId, consumer: s.id, event_id: id, ...(due ? { next_at: due } : {}) }))).execute();
     return id;
-  });
+  }));
 }
 
 type OutboxRow = { id: string; seq: string; tenant_id: string; type: string; version: number; subject: string; source_module: string; actor_kind: EventActorKind; actor_id: string; correlation_id: string | null; causation_id: string | null; data: unknown; occurred_at: Date };
@@ -397,6 +423,8 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
         if (fresh) {
           const row = await trx.selectFrom('event_outbox').selectAll().where('id', '=', d.event_id).executeTakeFirstOrThrow();
           const evt = envelope(row as unknown as OutboxRow);
+          // [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber — cùng luật với action: cổng của module đang tắt ở đơn vị ⇒ MODULE_DISABLED (đọc trước vì ctx.port đồng bộ)
+          const portOff = await disabledGatedModules(evt.tenantId, trx);
           const ctx: SubscriberContext = {
             tx: trx,
             tenantId: evt.tenantId,
@@ -407,6 +435,11 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
             module: (fn) => asModuleRole(trx, def.module, fn),
             settings: { get: (key) => readSetting(trx, evt.tenantId, def.module, key) },
             notify: { send: (n) => sendNotification(trx, evt.tenantId, def.module, n) },
+            port: (key) => {
+              const owner = key.name.split('.')[0]!;
+              if (portOff.has(owner)) throw Errors.moduleDisabled(owner);
+              return resolvePort(key, { tx: trx, auth: undefined, tenantId: evt.tenantId, actionId: def.id, effect: 'write', dryRun: false });
+            },
           };
           const run = () => withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
           // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: có timeoutMs ⇒ statement_timeout cục bộ + đua với đồng hồ; quá giờ ⇒ ném lỗi ⇒ giao dịch huỷ, tính một lần thử.
@@ -479,15 +512,33 @@ export function localClock(now: Date): { date: string; hour: number } {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
 }
 
+// [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2 cron: nguồn đồng hồ thêm (lịch cron của jobs.ts) phát qua CÙNG tickClock — không hẹn giờ mới, không bảng mới.
+//   Mỗi nguồn trả các lượt đến hạn ở `now` (khoá lượt + dữ liệu); tickClock phát một sự kiện mỗi (đơn vị, lượt) với dedupeKey `<type>:<khoá>`
+//   ⇒ nhiều tiến trình / khởi động lại vẫn tối đa một lần mỗi lượt (chỉ mục duy nhất event_outbox_dedupe_uq).
+/**
+ * A clock source ticked by `tickClock`: event `type` and the slots due at `now` (slot key + event data). Used by cron schedules.
+ * @bizcity-role EVT RNT
+ */
+export interface ClockSource { type: string; due(now: Date): { key: string; data: Record<string, unknown> }[] }
+const clockSources = new Map<string, ClockSource>();
+/**
+ * Register a clock source (same type ⇒ replaced). Emitted only while a subscriber listens on its type.
+ * @bizcity-role EVT RNT
+ */
+export function registerClockSource(src: ClockSource): void { clockSources.set(src.type, src); }
+
 /**
  * Phát sự kiện đồng hồ đến hạn (chỉ loại có subscriber) cho mọi đơn vị đang dùng, hoặc chỉ các đơn vị chỉ định. Trả số sự kiện mới phát.
  * @bizcity-role EVT
  */
 export async function tickClock(now = new Date(), opts: { tenantIds?: string[] } = {}): Promise<number> {
   const { date, hour } = localClock(now);
-  const due: { type: string; key: string }[] = [];
-  if (subscribersOf('bizcity.clock.hourly').length) due.push({ type: 'bizcity.clock.hourly', key: `${date}T${String(hour).padStart(2, '0')}` });
-  if (hour >= 1 && subscribersOf('bizcity.clock.daily').length) due.push({ type: 'bizcity.clock.daily', key: date });
+  const tick = { at: now.toISOString(), date, hour };
+  const due: { type: string; key: string; data: Record<string, unknown> }[] = [];
+  if (subscribersOf('bizcity.clock.hourly').length) due.push({ type: 'bizcity.clock.hourly', key: `${date}T${String(hour).padStart(2, '0')}`, data: tick });
+  if (hour >= 1 && subscribersOf('bizcity.clock.daily').length) due.push({ type: 'bizcity.clock.daily', key: date, data: tick });
+  // [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2 cron: lượt đến hạn của các nguồn đồng hồ đã đăng ký (chỉ khi có subscriber)
+  for (const src of clockSources.values()) if (subscribersOf(src.type).length) for (const d of src.due(now)) due.push({ type: src.type, key: d.key, data: d.data });
   if (!due.length) return 0;
   // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đồng hồ ghi outbox cho MỌI đơn vị trong một giao dịch, không ngữ cảnh đơn vị ⇒ phạm vi hệ thống
   return withSystemScope(db, 'events.clock', async (trx) => {
@@ -499,7 +550,7 @@ export async function tickClock(now = new Date(), opts: { tenantIds?: string[] }
       for (const c of due) {
         const id = await emitEvent(trx, {
           tenantId: t.id, type: c.type, subject: 'clock', source: 'bizcity.platform', actor: { kind: 'system', id: 'clock' },
-          dedupeKey: `${c.type}:${c.key}`, data: { at: now.toISOString(), date, hour },
+          dedupeKey: `${c.type}:${c.key}`, data: c.data,
         });
         if (id) n += 1;
       }

@@ -274,6 +274,66 @@ export function batchAuthorize(input: Omit<AuthorizeInput, 'permission'>, permis
   return new Map(permissions.map((permission) => [permission, authorize({ ...input, permission })]));
 }
 
+// [2026-12-29 03:38 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — điều kiện người lập hiệu lực cho một danh sách: hỏi explain hai lần (dòng của mình / của người khác), không chép luật khớp
+/**
+ * Which rows by creator the given assignments allow for one permission, wherever they hold (their places are ignored; filter places separately):
+ * `any` every creator, `self` only rows the principal made, `not_self` only rows made by others (separation of duty), `none` no row.
+ * Answered by asking `explain` about a row of the principal and a row of someone else, with the other conditions met, so a list filtered with it
+ * agrees with `requireDocument` on the creator.
+ * @bizcity-role GRD
+ */
+export type CreatorLimit = 'any' | 'self' | 'not_self' | 'none';
+/**
+ * See `CreatorLimit`. Same input as `explain` without the resource.
+ * @bizcity-role GRD
+ */
+export function creatorLimit(input: Omit<AuthorizeInput, 'resource'>): CreatorLimit {
+  const me = `${input.principal.kind}:${input.principal.id}`;
+  const at = input.now.toISOString();
+  const assignments = input.assignments.map((a) => ({ ...a, scopes: [{ kind: 'all' as const }] }));
+  const ask = (createdBy: string) => explain({ ...input, assignments, resource: { createdBy, createdAt: at, docDate: at, amount: 0 } }).allowed;
+  const mine = ask(me), others = ask(`${me}#other`);
+  return mine && others ? 'any' : mine ? 'self' : others ? 'not_self' : 'none';
+}
+
+// [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — dòng nào của danh sách bộ tính cho xem: theo người lập VÀ tuổi ngày chứng từ (view_window_days), hỏi explain, không chép luật
+/**
+ * What one side of a list may see: `null` no row; otherwise rows whose document date is at most `docMaxAgeDays` days back (null = any date).
+ * @bizcity-role CTR GRD
+ */
+export type ListSide = { docMaxAgeDays: number | null } | null;
+const DAY_MS = 86_400_000, AGE_CAP = 36_600;
+/**
+ * Which rows a list may show for one permission, wherever the assignments hold (filter places separately), split by creator: `mine` for rows the
+ * principal made, `others` for the rest. Each side says the oldest document date allowed. Answered only by asking `explain` about probe rows that
+ * carry the same fields as the real ones (`has`): a row without a document date or creation time is judged as the engine judges it, so a list
+ * filtered with this agrees with `requireDocument`. The age bound is found by bisection over whole local days.
+ * @bizcity-role GRD
+ */
+export function listLimits(input: Omit<AuthorizeInput, 'resource'>, has: { createdAt: boolean; docDate: boolean }): { mine: ListSide; others: ListSide } {
+  const me = `${input.principal.kind}:${input.principal.id}`;
+  const assignments = input.assignments.map((a) => ({ ...a, scopes: [{ kind: 'all' as const }] }));
+  const today = localDay(input.now);
+  const dayIso = (day: number) => new Date(day * DAY_MS - VN_OFFSET_MS + DAY_MS / 2).toISOString();
+  const ok = (createdBy: string, age: number) => explain({ ...input, assignments, resource: { createdBy, amount: 0,
+    ...(has.createdAt ? { createdAt: input.now.toISOString() } : {}), ...(has.docDate ? { docDate: dayIso(today - age) } : {}) } }).allowed;
+  const side = (createdBy: string): ListSide => {
+    if (!ok(createdBy, 0)) return null;
+    if (!has.docDate || ok(createdBy, AGE_CAP)) return { docMaxAgeDays: null };
+    let lo = 0, hi = AGE_CAP; // ok(lo) && !ok(hi)
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(createdBy, mid)) lo = mid; else hi = mid; }
+    return { docMaxAgeDays: lo };
+  };
+  return { mine: side(me), others: side(`${me}#other`) };
+}
+/**
+ * The local day (as `YYYY-MM-DD`) that is `ageDays` before `now`, in the same calendar the engine uses for `view_window_days`.
+ * @bizcity-role GRD
+ */
+export function localDayBefore(now: Date, ageDays: number): string {
+  return new Date((localDay(now) - ageDays) * DAY_MS).toISOString().slice(0, 10);
+}
+
 /**
  * Phạm vi được phép cho truy vấn báo cáo / xuất: hợp các phạm vi của lần gán sống có luật Cho khớp (không điều kiện tài nguyên),
  * trừ khi có luật Cấm khớp: Cấm ở BẤT KỲ nơi nào cũng làm rỗng cả kết quả (hàm thuần, không có cây đơn vị để loại đúng nơi). Route gọi `allowedScope`. Route dùng `requested ∩ allowed`; rỗng là rỗng — không bao giờ "rỗng = tất cả".

@@ -90,7 +90,9 @@ export const searchAction = defineAction({
       // [2026-12-06 10:40 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-14 L-178 — chạy trong runAs của danh sách như action danh sách (list.ts DX-P1): thực thể của module
       //   (storage.module, bảng ở mod_<khoá>) chỉ đọc được bằng vai mod_<khoá>_rw. Trước đây tìm chạy thẳng bằng vai app ⇒ "permission denied for schema mod_<khoá>"
       //   ⇒ CẢ lượt tìm lỗi với mọi người dùng ngay khi một module khai thực thể có cột search.
-      const go = (tx: Db) => listEngine.run(tx, ctx.tenant.id, s.list, { q, limit: per, count: 'none', sums: false }, listScopeOf(s.list, ctx), viewer);
+      // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — cùng lọc theo dòng như action danh sách
+      const where = (await s.list.rowWhere?.(ctx)) ?? undefined;
+      const go = (tx: Db) => listEngine.run(tx, ctx.tenant.id, s.list, { q, limit: per, count: 'none', sums: false }, listScopeOf(s.list, ctx), viewer, where ? { where } : {});
       const page = s.list.runAs ? await s.list.runAs(ctx.data.tx as Db, go) : await go(ctx.data.tx as Db);
       if (!page.data.length) continue;
       groups.push({

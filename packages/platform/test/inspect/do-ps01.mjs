@@ -27,7 +27,7 @@ const B = nganSach('PS-01');
 const url = await csdlMoi('oc_t_do_ps01');
 if (!url) { console.error('cần TEST_DATABASE_URL'); process.exit(2); }
 const c0 = new pg.Client({ connectionString: url }); await c0.connect();
-try { await c0.query(readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c0.end(); }
+try { await c0.query((readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('../golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c0.end(); }
 
 const HO_SO = { rounds: B.rounds, concurrency: B.concurrency, seedRows: B.seed_rows, getEvery: 1, listEvery: 1 };
 // [2026-12-19 05:22 PM Johnny Chu - Chu Hoàng Anh] PERF-PS01 — DEEP 2c0334c0 lệch 37–81 ms giữa các seed khi tải máy ảo thấp ⇒ thử phân biệt: xen kẽ hồ sơ đã duyệt

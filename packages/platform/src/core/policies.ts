@@ -14,6 +14,7 @@
  */
 import { sql } from 'kysely';
 import type { Db } from '../db/client.js';
+import { withKnownTenant } from './security/tenant-bind.js';
 import { contentHash } from './documents.js';
 import { Errors } from './errors.js';
 import { emitEvent, type EventActorKind } from './events.js';
@@ -108,6 +109,11 @@ export async function listPolicyVersions(trx: Db, tenantId: string, policyId: st
  * @bizcity-role POL DAT
  */
 export async function resolvePolicy(trx: Db, tenantId: string, policyId: string, at: string): Promise<PolicyEnvelope | undefined> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(trx, String(tenantId), () => resolvePolicyIn(trx, tenantId, policyId, at));
+}
+
+async function resolvePolicyIn(trx: Db, tenantId: string, policyId: string, at: string): Promise<PolicyEnvelope | undefined> {
   if (!DATE_RE.test(at)) throw Errors.validation(`Ngày "${at}" sai khuôn YYYY-MM-DD`);
   const r = await sql<Row>`
     SELECT ${COLS} FROM policy_registry

@@ -153,13 +153,16 @@ export const EXPORT_JOBS = [listExportJob, listExportCleanup] as const;
  * @bizcity-role RNT GRD
  */
 export async function startListExport(ctx: ActionContext, def: ListDef, format: ListExportFormat, query: ListQuery, scope: ListScope, viewer: Viewer): Promise<{ jobEventId: string; format: string; estimatedRows: number }> {
+  // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — việc nền không có người gọi để lọc theo dòng: danh sách có lọc theo dòng cho người này ⇒ xuất ngay (≤ 10 000 dòng) thay vì xuất nền
+  if (await def.rowWhere?.(ctx)) throw Errors.forbidden(`Danh sách ${def.label} lọc theo nơi / người lập của bạn nên chưa xuất nền được — dùng xuất ngay (tối đa 10 000 dòng) hoặc thu hẹp bộ lọc`);
   if (!listSubscribers().some((s) => s.id === listExportJob.id)) throw Errors.notReady('Ứng dụng chưa bật xuất nền — gọi registerJobs(EXPORT_JOBS) lúc khởi động', { job: listExportJob.id });
   const tx = ctx.data.tx as Db;
   const tenantId = ctx.tenant.id;
   // đếm theo đúng bộ lọc + phạm vi + quyền của người gọi (bộ lọc sai ⇒ báo ngay, không xếp việc)
-  const count = (t: Db) => listEngine.run(t, tenantId, def, { ...query, cursor: undefined, limit: 1, count: 'exact', sums: false }, scope, viewer);
-  const estimatedRows = (def.runAs ? await def.runAs(tx, count) : await count(tx)).meta.total ?? 0;
   const max = exportBgMaxRows(format);
+  // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — đếm thật tới trần xuất (max + 1 ⇒ biết là vượt), không giờ chờ: quyết định xuất cần số đúng
+  const count = (t: Db) => listEngine.run(t, tenantId, def, { ...query, cursor: undefined, limit: 1, count: 'exact', sums: false }, scope, viewer, { countCap: max + 1, countTimeoutMs: 0 });
+  const estimatedRows = (def.runAs ? await def.runAs(tx, count) : await count(tx)).meta.total ?? 0;
   if (estimatedRows > max) {
     throw Errors.validation(`Danh sách có ${estimatedRows} dòng — quá trần xuất nền ${max} dòng${format === 'xlsx' ? ' của xlsx (csv / ndjson tới 200000 dòng)' : ''}; thu hẹp bộ lọc`,
       { reason: 'EXPORT_TOO_LARGE', max, rows: estimatedRows, fix: 'filter' });

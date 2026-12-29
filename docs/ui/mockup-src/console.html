@@ -1,0 +1,326 @@
+<!doctype html>
+<!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — mockup "Open Backend console" (o1…o8): console do chính máy chủ phục vụ (createServer({ console: true }), tắt mặc định) — CHỜ DUYỆT.
+     Khung 1400 × 900; mở #o1 … #o8 để xem / chụp từng khung. Dùng lại màn / bộ form / bảng của @bizcity/web-shell (không bộ UI thứ hai), chỉ gọi API công khai
+     (OpenAPI): /api/v1/auth/*, /api/v1/meta/entities, route của defineEntity, /api/v1/modules, /api/v1/roles. Không khoá quản trị / khoá dịch vụ trong trình duyệt.
+     Chữ trên màn là tiếng Anh (console cho dev quốc tế; tiếng Việt qua i18n của web-shell) — câu hỏi mở Q1 trong docs/ui/CONSOLE.md. Mọi tên, mã, số liệu là MINH HOẠ.
+     Cùng token / khuôn của nguoi-dung-vai.html (u1…u9). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open Backend console — mockup o1…o8</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { background: #c9ced8; margin: 0; font-family: Manrope, "Segoe UI", sans-serif; color: var(--foreground); }
+  .fr { width: 1400px; height: 900px; margin: 24px auto; background: var(--background); position: relative; overflow: hidden; display: grid; grid-template-rows: 52px 1fr 24px; }
+  body.one .fr { margin: 0; } body.one .fr:not(:target) { display: none; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .top b { font-size: 16px; } .top span { color: var(--muted-foreground); font-size: 13px; } .top .me { margin-left: auto; font-size: 13px; color: var(--foreground); }
+  .body { display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+  .nav { background: var(--sidebar); padding: 14px 10px; display: grid; align-content: start; gap: 4px; }
+  .nav a { padding: 8px 12px; border-radius: 8px; font-size: 15px; } .nav a.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+  .nav .grp { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px 2px; }
+  .main { padding: 46px 28px 18px; display: grid; gap: 14px; align-content: start; min-height: 0; overflow: hidden; }
+  .foot { display: flex; justify-content: flex-end; align-items: center; padding: 0 16px; font-size: 12px; color: var(--muted-foreground); }
+  .cap { position: absolute; left: 240px; top: 60px; font-size: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; z-index: 5; }
+  .demo { position: absolute; right: 16px; top: 60px; font-size: 12px; color: var(--warning); background: var(--warning-soft); border: 1px solid #ecd9a3; border-radius: 6px; padding: 2px 8px; z-index: 5; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .sheet { width: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); display: grid; align-content: start; }
+  .sheet > header { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); } .sheet > header h2 { margin: 0; font-size: 18px; flex: 1; }
+  .sheet > footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .flds { padding: 14px 20px; display: grid; gap: 12px; align-content: start; }
+  .f { display: grid; gap: 4px; } .f label { font-size: 13px; font-weight: 600; } .f label small { font-weight: 400; color: var(--muted-foreground); }
+  .in { height: 36px; border: 1px solid var(--input); border-radius: 8px; padding: 0 10px; display: flex; align-items: center; font-size: 14px; background: var(--card); }
+  .in.ro { background: var(--muted); color: var(--muted-foreground); } .in.ta { height: auto; min-height: 52px; align-items: flex-start; padding-top: 8px; } .in.bad-in { border-color: var(--destructive); }
+  .btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; } .btn.sm { height: 30px; font-size: 13px; padding: 0 10px; }
+  .btn.dng { background: var(--destructive); border-color: var(--destructive); color: #fff; } .btn.off { opacity: .5; } .btn.wide { justify-content: center; width: 100%; box-sizing: border-box; }
+  .hint { font-size: 13px; color: var(--muted-foreground); } .err { font-size: 13px; color: var(--destructive); }
+  .ok { border: 1px solid var(--success); background: var(--success-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .bad { border: 1px solid var(--destructive); background: var(--destructive-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .warn { border: 1px solid #ecd9a3; background: var(--warning-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .h { display: flex; align-items: center; gap: 10px; } .h h1 { margin: 0; font-size: 24px; flex: 1; }
+  .src { display: inline-flex; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--muted-foreground); align-items: center; white-space: nowrap; }
+  .src.g { background: var(--success-soft); color: var(--success); } .src.y { background: var(--warning-soft); color: var(--warning); } .src.r { background: var(--destructive-soft); color: var(--destructive); } .src.b { background: var(--primary-soft); color: var(--primary); }
+  .chip { display: inline-flex; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 14px; align-items: center; font-size: 13px; background: var(--card); gap: 6px; }
+  .chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .fbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tb { width: 100%; border-collapse: collapse; font-size: 13px; } .tb th, .tb td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  .tb th { color: var(--muted-foreground); font-weight: 600; background: var(--muted); } .tb td small { display: block; color: var(--muted-foreground); font-size: 12px; }
+  .tb tr.sel { background: var(--primary-soft); } .tb tr.dim td { color: var(--muted-foreground); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 16px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .st4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .st { display: grid; gap: 8px; padding: 14px 16px; align-content: start; } .st b { font-size: 14px; }
+  .sk { height: 12px; border-radius: 6px; background: var(--muted); } .sk.w6 { width: 60%; } .sk.w8 { width: 80%; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; } .kv span { color: var(--muted-foreground); }
+  .sec { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); } .sec h3 { margin: 0; font-size: 15px; flex: 1; }
+  .radio { display: grid; gap: 6px; } .radio label { display: flex; gap: 8px; align-items: center; font-size: 14px; } .radio i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--input); display: inline-block; flex: none; } .radio i.on { border: 5px solid var(--primary); }
+  .ck { width: 14px; height: 14px; border: 2px solid var(--input); border-radius: 3px; display: inline-block; flex: none; } .ck.on { background: var(--primary); border-color: var(--primary); }
+  .dlg { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 18px 20px; display: grid; gap: 10px; }
+  .dlg h3 { margin: 0; } .dlg p { margin: 0; font-size: 14px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tb td.cc, .tb th.cc { text-align: center; width: 76px; } .tb .mg td { background: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted-foreground); }
+  .yk { color: var(--success); font-weight: 700; } .nk { color: var(--destructive); font-weight: 700; } .zk { color: var(--subtle-foreground); }
+  /* trang đăng nhập (không có khung app) */
+  .auth { grid-template-rows: 52px 1fr 24px; }
+  .authbody { display: grid; grid-template-columns: repeat(3, 380px); gap: 28px; justify-content: center; align-content: center; }
+  .acard { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 26px 26px 22px; display: grid; gap: 14px; align-content: start; }
+  .acard h2 { margin: 0; font-size: 20px; } .acard .lbl { font-size: 12px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; } .logo i { width: 22px; height: 22px; border-radius: 6px; background: var(--brand); display: inline-block; }
+  .lnk { color: var(--primary); font-size: 13px; font-weight: 600; }
+  .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .meter i { height: 5px; border-radius: 3px; background: var(--muted); } .meter i.on { background: var(--success); }
+  .phone { width: 390px; height: 820px; border-radius: 36px; border: 10px solid #1c2433; background: var(--background); overflow: hidden; display: grid; grid-template-rows: 52px 1fr; }
+  .ptop { display: flex; align-items: center; gap: 8px; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 15px; }
+  .pbody { padding: 12px; display: grid; gap: 10px; align-content: start; }
+  .psheet { margin-top: auto; background: var(--card); border-radius: 16px 16px 0 0; border-top: 1px solid var(--border); padding: 14px; display: grid; gap: 10px; }
+  .psheet .btn, .phone .btn.big { height: 44px; justify-content: center; }
+  .main { grid-template-columns: minmax(0, 1fr); } .st, .sheet, .dlg, .flds, .acard { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .grid2 > *, .grid3 > *, .st4 > *, .main > * { min-width: 0; }
+  .fr.ph { display: flex; gap: 40px; justify-content: center; align-items: center; grid-template-rows: none; }
+</style>
+</head>
+<body>
+<script>if (location.hash) document.body.classList.add('one');</script>
+
+<!-- o1 — sign-in to the console · forced change of the temporary password (first owner) · console switched off -->
+<section class="fr auth" id="o1">
+  <div class="top"><span class="logo"><i></i>Open Backend</span><span>console · my-app</span></div>
+  <div class="authbody">
+    <div class="acard">
+      <span class="lbl">① Sign in</span><h2>Sign in to my-app</h2>
+      <div class="f"><label>Tenant</label><div class="in">main</div><small class="hint">From <span class="mono">.owner-signin.txt</span> after <span class="mono">pnpm run bootstrap</span>. Hidden when the host name already names the tenant.</small></div>
+      <div class="f"><label>Email</label><div class="in">owner@main.local</div></div>
+      <div class="f"><label>Password</label><div class="in">•••••••••••••••• <span style="margin-left:auto" class="hint">👁</span></div></div>
+      <span class="btn pri wide">Sign in</span>
+      <span class="hint">Same screen as web-shell <span class="mono">AuthScreen</span> (u1). Calls <span class="mono">POST /api/v1/auth/login</span>; wrong email and wrong password give the same sentence.</span>
+    </div>
+    <div class="acard">
+      <span class="lbl">② First sign-in of the owner</span><h2>Choose your own password</h2>
+      <div class="warn"><b>This is the temporary password from bootstrap.</b> Until you change it, the console opens nothing else. <span class="mono">mustChangePassword: true</span></div>
+      <div class="f"><label>Current (temporary) password</label><div class="in">••••••••••••••••</div></div>
+      <div class="f"><label>New password *</label><div class="in">••••••••••••••</div><div class="meter"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><small class="hint">At least 10 characters; not the email or tenant name; not a known leaked password.</small></div>
+      <div class="f"><label>Repeat *</label><div class="in">••••••••••••••</div></div>
+      <span class="btn pri wide">Change password and continue</span>
+      <span class="hint">u9 ④ of web-shell. <span class="mono">POST /api/v1/auth/change-password</span>; then delete <span class="mono">.owner-signin.txt</span> (the console says so once).</span>
+    </div>
+    <div class="acard">
+      <span class="lbl">③ Console not enabled</span><h2>404 · no console here</h2>
+      <div class="bad">This server was started without <span class="mono">console: true</span>. The API keeps working; nothing is served under <span class="mono">/console/</span>.</div>
+      <span class="hint">How to turn it on: <span class="mono">createServer({ …, console: true })</span> (off by default, like <span class="mono">openapi</span> / <span class="mono">auth</span>). The tarball template turns it on.</span>
+      <span class="hint">The console is static files + the public API. No admin key, no service key in the browser: every call carries the signed-in user's token and the server checks the permission again.</span>
+    </div>
+  </div>
+  <div class="foot">Open Backend console · served by @bizcity/server · same AuthScreen as web-shell</div>
+  <span class="cap" style="left:24px">o1 · Sign in · forced change of the temporary owner password · console switched off</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o2 — collections (from GET /api/v1/meta/entities) -->
+<section class="fr" id="o2">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a class="on">Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Collections</h1><span class="in" style="width:260px">🔍 Find a collection</span></div>
+      <div class="hint">Every collection a module declares with <span class="mono">defineEntity</span> and you may read. Source: <span class="mono">GET /api/v1/meta/entities</span> (filtered by your read permission; collections of a switched-off module are not listed).</div>
+      <div class="card" style="overflow:hidden">
+        <table class="tb">
+          <thead><tr><th>Collection</th><th>Module</th><th>Fields</th><th>Lifecycle</th><th>Read / write permission</th><th>HTTP</th><th style="width:230px">Open</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><b>Note</b><small class="mono">hello.note</small></td><td>hello <span class="src">static</span></td><td>2 <small>title, body</small></td><td>archive</td><td><span class="mono">documents:read</span><small class="mono">documents:write</small></td><td class="mono">/api/v1/hello/notes</td><td><div class="acts"><span class="btn sm pri">Records</span><span class="btn sm">Schema</span><span class="btn sm">Rules</span></div></td></tr>
+            <tr><td><b>Ticket</b><small class="mono">support.ticket</small></td><td>support <span class="src b">packed 1.2.0</span></td><td>6 <small>subject, status, priority, …</small></td><td>archive</td><td><span class="mono">support:read</span><small class="mono">support:write</small></td><td class="mono">/api/v1/support/tickets</td><td><div class="acts"><span class="btn sm pri">Records</span><span class="btn sm">Schema</span><span class="btn sm">Rules</span></div></td></tr>
+            <tr><td><b>Customer</b><small class="mono">crm.customer</small></td><td>crm <span class="src">static</span></td><td>9 <small>name, phone, email, …</small></td><td>archive</td><td><span class="mono">crm:read</span><small class="mono">crm:write</small></td><td class="mono">/api/v1/crm/customers</td><td><div class="acts"><span class="btn sm pri">Records</span><span class="btn sm">Schema</span><span class="btn sm">Rules</span></div></td></tr>
+          </tbody>
+        </table>
+        <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">3 collections. Collections are defined in code (module + migration); the console reads them, it does not create tables.</span><span class="hint">1–3 / 3</span></div>
+      </div>
+      <div class="warn"><b>No record count column.</b> The meta API has no count; listing a collection pages with a cursor. Counting would need a new public action — not proposed for this step.</div>
+    </main></div>
+  <div class="foot">Open Backend console · GET /api/v1/meta/entities</div>
+  <span class="cap">o2 · Collections — one row per defineEntity the caller may read</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o3 — records of one collection + create sheet -->
+<section class="fr" id="o3">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a class="on">Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Note <small class="mono hint">hello.note</small></h1><span class="chip on">Records</span><span class="chip">Schema</span><span class="chip">Rules</span><span class="btn pri">＋ New note</span></div>
+      <div class="grid2">
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="fbar"><span class="chip on">Active ✕</span><span class="chip">Archived</span><span class="chip">＋ Filter</span><span class="in" style="margin-left:auto;width:240px">🔍 Search title</span></div>
+          <div class="card" style="overflow:hidden">
+            <table class="tb">
+              <thead><tr><th>Title</th><th>Updated</th><th>By</th><th style="width:120px"></th></tr></thead>
+              <tbody>
+                <tr><td><b>Weekly stock check</b><small class="mono">id 3</small></td><td>28/12 21:40</td><td>owner@main.local</td><td><div class="acts"><span class="btn sm">Open</span><span class="btn sm">⋯</span></div></td></tr>
+                <tr><td><b>Call supplier about invoice 0042</b><small class="mono">id 2</small></td><td>28/12 21:38</td><td>owner@main.local</td><td><div class="acts"><span class="btn sm">Open</span><span class="btn sm">⋯</span></div></td></tr>
+              </tbody>
+            </table>
+            <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Page 1 · 2 per page · <span class="mono">GET /api/v1/hello/notes?limit=2</span> → <span class="mono">nextCursor</span></span><span class="btn sm">Next page →</span></div>
+          </div>
+          <span class="hint">List columns = fields with <span class="mono">list ≠ false</span> (body is hidden in the list). ⋯ = Edit · Archive (lifecycle <span class="mono">archive</span>, no hard delete).</span>
+        </div>
+        <div class="sheet">
+          <header><h2>New note</h2><span class="hint">hello.note.create</span></header>
+          <div class="flds">
+            <div class="f"><label>Title * <small>max 200</small></label><div class="in bad-in">​</div><span class="err">Title is required.</span><span class="mono hint">VALIDATION_FAILED · title</span></div>
+            <div class="f"><label>Body <small>optional · max 4000</small></label><div class="in ta">Bring the March delivery notes.</div></div>
+            <div class="hint">The form is built from the collection's fields (<span class="mono">kind</span>, <span class="mono">required</span>, <span class="mono">max</span>) — the same form kit as web-shell. The server validates again.</div>
+            <div class="ok">Saved once even if you press twice: the console sends an <span class="mono">Idempotency-Key</span> per open sheet.</div>
+          </div>
+          <footer><span class="btn">Cancel</span><span class="btn pri">Create</span></footer>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · list / create / update / archive generated by defineEntity</div>
+  <span class="cap">o3 · Records — cursor paging, create sheet from the schema, field error with its code</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o4 — schema (read-only) -->
+<section class="fr" id="o4">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a class="on">Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Note <small class="mono hint">hello.note</small></h1><span class="chip">Records</span><span class="chip on">Schema</span><span class="chip">Rules</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>Fields</h3><span class="src">class record</span><span class="src">lifecycle archive</span></div>
+          <table class="tb">
+            <thead><tr><th>Field</th><th>Kind</th><th>Required</th><th>Limit</th><th>Search</th><th>In list</th><th>Flags</th></tr></thead>
+            <tbody>
+              <tr><td><b>title</b><small>Title</small></td><td class="mono">text</td><td class="yk">yes</td><td>200</td><td class="yk">yes</td><td class="yk">yes</td><td>—</td></tr>
+              <tr><td><b>body</b><small>Body</small></td><td class="mono">text</td><td class="zk">no (default "")</td><td>4000</td><td class="zk">no</td><td class="zk">no</td><td>—</td></tr>
+              <tr class="mg"><td colspan="7">Added by apps (extensions)</td></tr>
+              <tr class="dim"><td colspan="7">None. An app extension would show here with its app and storage.</td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">System columns not shown as fields: <span class="mono">id · tenant_id · created_by · created_at · updated_at · archived_at</span>.</span></div>
+        </div>
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="card">
+            <div class="sec"><h3>Actions and routes</h3></div>
+            <table class="tb">
+              <thead><tr><th>Verb</th><th>Action</th><th>HTTP</th></tr></thead>
+              <tbody>
+                <tr><td>list</td><td class="mono">hello.note.list</td><td class="mono">GET /api/v1/hello/notes</td></tr>
+                <tr><td>get</td><td class="mono">hello.note.get</td><td class="mono">GET …/notes/:id</td></tr>
+                <tr><td>create</td><td class="mono">hello.note.create</td><td class="mono">POST …/notes</td></tr>
+                <tr><td>update</td><td class="mono">hello.note.update</td><td class="mono">PATCH …/notes/:id</td></tr>
+                <tr><td>archive</td><td class="mono">hello.note.archive</td><td class="mono">POST …/notes/:id/archive</td></tr>
+              </tbody>
+            </table>
+            <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Routes come from <span class="mono">/api/v1/openapi.json</span> (only what you may call).</span><span class="btn sm">Open in API ↗</span></div>
+          </div>
+          <div class="warn"><b>Schema is defined in code.</b> Change <span class="mono">modules/hello/module.mjs</span> and add a migration, then <span class="mono">pnpm run migrate</span> and <span class="mono">install-modules</span>. The console does not edit schema in this step.</div>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · entityMeta (GET /api/v1/meta/entities) + OpenAPI</div>
+  <span class="cap">o4 · Schema — fields, extensions, generated actions and routes (read-only)</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o5 — rules (read-only until OB03-R2) -->
+<section class="fr" id="o5">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a class="on">Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Rules <small class="hint">· hello.note</small></h1><span class="chip">Records</span><span class="chip">Schema</span><span class="chip on">Rules</span></div>
+      <div class="warn"><b>Read-only.</b> Editable record rules arrive with OB03-R2. Today a rule is: the permission each action needs + which roles hold it + tenant isolation in the database.</div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>Who may do what</h3></div>
+          <table class="tb">
+            <thead><tr><th>Action</th><th>Needs</th><th class="cc">Owner</th><th class="cc">Staff</th><th class="cc">Auditor</th><th class="cc">Guest</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">list · get</td><td class="mono">documents:read</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc nk">✗</td></tr>
+              <tr><td class="mono">create · update</td><td class="mono">documents:write</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc nk">✗</td><td class="cc nk">✗</td></tr>
+              <tr><td class="mono">archive</td><td class="mono">documents:write</td><td class="cc yk">✓</td><td class="cc yk">✓</td><td class="cc nk">✗</td><td class="cc nk">✗</td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Columns = roles of this tenant (<span class="mono">GET /api/v1/roles</span>, needs <span class="mono">users:write</span>); without that permission the matrix shows only the permission keys.</span><span class="btn sm">Edit roles ↗</span></div>
+        </div>
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="card st"><b>Tenant isolation</b><span class="hint">Every row carries <span class="mono">tenant_id</span>; the database policy only returns rows of the signed-in tenant (row-level security). Not switchable from the console.</span><span class="src g" style="justify-self:start">always on</span></div>
+          <div class="card st"><b>Assistants (MCP / AI)</b><span class="hint">Same permissions as people. Write actions an assistant may only propose are marked in the API document.</span></div>
+          <div class="card st"><b>Open question</b><span class="hint">The RLS policy name per table is not in a public API. Show the fixed sentence above (proposal) rather than add an endpoint now.</span></div>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · entity permissions + roles · editing after OB03-R2</div>
+  <span class="cap">o5 · Rules — permission per action × roles, tenant isolation; read-only until OB03-R2</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o6 — modules incl. packed (lock / degraded / not loaded) -->
+<section class="fr" id="o6">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a class="on">Modules</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Modules</h1><span class="hint">Installing is a deploy step: <span class="mono">bizcity module install &lt;pack&gt;</span> — not from the browser.</span></div>
+      <div class="card" style="overflow:hidden">
+        <table class="tb">
+          <thead><tr><th>Module</th><th>Source</th><th>Code version</th><th>Installed</th><th>State</th><th>For this tenant</th><th style="width:150px"></th></tr></thead>
+          <tbody>
+            <tr><td><b>Hello</b><small class="mono">hello</small></td><td><span class="src">static</span><small>modules.mjs</small></td><td>1.0.0</td><td>1.0.0</td><td><span class="src g">installed · code unchanged</span></td><td>enabled</td><td><span class="btn sm off">Disable…</span><small>required</small></td></tr>
+            <tr><td><b>Support</b><small class="mono">support</small></td><td><span class="src b">packed</span><small class="mono">sha256:9f3c…a1 · lock 28/12</small></td><td>1.2.0</td><td>1.2.0</td><td><span class="src y">degraded</span><small>no mail port: email notifications off</small></td><td>enabled</td><td><span class="btn sm">Disable…</span></td></tr>
+            <tr><td><b>Reports</b><small class="mono">reports</small></td><td><span class="src b">packed</span><small class="mono">sha256:44d0…7e · lock 27/12</small></td><td>—</td><td>0.3.0</td><td><span class="src r">not loaded</span><small>folder changed after install (MODULE_ARTIFACT_CHANGED)</small></td><td>—</td><td><span class="btn sm">How to fix</span></td></tr>
+          </tbody>
+        </table>
+        <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Disable / enable per tenant = <span class="mono">POST /api/v1/modules/:key/disable</span> with a reason (existing action, needs <span class="mono">settings:write</span>).</span></div>
+      </div>
+      <div class="grid3">
+        <div class="card st"><b class="err">Reports is not loaded</b><span class="hint">The code in <span class="mono">modules/reports</span> no longer matches <span class="mono">module-artifacts.lock.json</span>. Fix: reinstall the pack (<span class="mono">bizcity module install reports-0.3.0.tgz</span>); never edit an installed pack.</span></div>
+        <div class="card st"><b>Degraded</b><span class="hint">The module said what it can do without a missing capability. Plug the port (here: mail) and run <span class="mono">install-modules</span> again.</span></div>
+        <div class="card st"><b>API gap (proposal)</b><span class="hint"><span class="mono">GET /api/v1/modules</span> has no <span class="mono">source</span>, <span class="mono">artifact</span>, <span class="mono">degraded</span> or "not loaded" yet. Needs an additive field set in <span class="mono">core.module.list</span> (owner lane to agree) before this column is real.</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · core.module.list (+ proposed fields) · CER-A4 lock</div>
+  <span class="cap">o6 · Modules — static vs packed, lock digest, degraded, not loaded (with the fix)</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o7 — four states -->
+<section class="fr" id="o7">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">staff@main.local · Staff ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a class="on">Collections</a><a>Modules</a><span class="grp">Access</span><a>Rules</a></div>
+    <main class="main">
+      <div class="h"><h1>Four states of every console screen</h1></div>
+      <div class="st4">
+        <div class="card st"><b>Loading</b><div class="sk w8"></div><div class="sk"></div><div class="sk w6"></div><div class="sk w8"></div><span class="hint">Table skeleton; action buttons stay locked until data arrives.</span></div>
+        <div class="card st"><b>No records yet</b><span class="hint">Note has no records in tenant main. Create the first one, or call <span class="mono">POST /api/v1/hello/notes</span>.</span><span class="btn pri sm" style="justify-self:start">＋ New note</span></div>
+        <div class="card st"><b class="err">Could not load the records</b><span class="hint">The server did not answer in 10 s. Fix: retry; if it keeps failing, give the request id to whoever runs the server.</span><span class="mono hint">INTERNAL_ERROR · req-a1f4</span><span class="btn sm" style="justify-self:start">Retry</span></div>
+        <div class="card st"><b>You may not read Note</b><span class="hint">Needs <span class="mono">documents:read</span>. Ask the owner to give your role this permission.</span><span class="mono hint">FORBIDDEN · AUTHZ_NO_ALLOW</span></div>
+      </div>
+      <div class="grid3">
+        <div class="card st"><b>No collections</b><span class="hint">No module declares a collection you may read. Add one with <span class="mono">defineEntity</span> (see the template's hello.note).</span></div>
+        <div class="card st"><b>Button locked with a reason</b><div class="acts"><span class="btn sm off">＋ New note</span><span class="btn sm off">Disable…</span></div><span class="hint">Hover: "Needs documents:write". The server checks again anyway.</span></div>
+        <div class="card st"><b class="err">Session ended</b><span class="hint">You were signed out (password changed, account locked or session expired). Sign in again.</span><span class="mono hint">UNAUTHORIZED · AUTH_SESSION_REVOKED</span><span class="btn sm pri" style="justify-self:start">Sign in again</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console</div>
+  <span class="cap">o7 · Loading · empty · error with fix + code · no permission; locked button; session ended</span><span class="demo">Sample data</span>
+</section>
+
+<!-- o8 — phone -->
+<section class="fr ph" id="o8">
+  <div class="phone"><div class="ptop">☰ <b>Collections</b></div>
+    <div class="pbody">
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b>Note</b><small class="hint mono">hello.note · 2 fields</small><span><span class="src">static</span> <span class="src">archive</span></span><span class="btn sm pri big">Records</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b>Ticket</b><small class="hint mono">support.ticket · 6 fields</small><span><span class="src b">packed 1.2.0</span></span><span class="btn sm big">Records</span></div>
+    </div></div>
+  <div class="phone"><div class="ptop">← <b>Note</b><span class="btn sm pri" style="margin-left:auto">＋ New</span></div>
+    <div class="pbody">
+      <div class="fbar"><span class="chip on">Active ✕</span><span class="chip">Schema</span><span class="chip">Rules</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b>Weekly stock check</b><small class="hint">28/12 21:40 · owner@main.local</small></div>
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b>Call supplier about invoice 0042</b><small class="hint">28/12 21:38</small></div>
+      <span class="btn big">Next page →</span>
+    </div></div>
+  <div class="phone"><div class="ptop">← <b>Note</b></div>
+    <div class="pbody" style="background:rgba(20,28,40,.35);height:100%;align-content:end;padding:0">
+      <div class="psheet"><b>New note</b>
+        <div class="f"><label>Title *</label><div class="in" style="height:44px">Weekly stock check</div></div>
+        <div class="f"><label>Body</label><div class="in ta">Bring the March delivery notes.</div></div>
+        <span class="btn pri">Create</span><span class="btn">Cancel</span></div></div></div>
+  <span class="cap" style="left:24px;top:12px">o8 · Phone 390 px: collections as cards · records as cards + next page · create in a bottom sheet, 44 px buttons</span><span class="demo">Sample data</span>
+</section>
+
+</body>
+</html>

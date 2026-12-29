@@ -19,6 +19,7 @@ const { printProfileActions, mountPrintRoutes } = await import('../dist/core/pri
 const { registerSchemaCatalog, readSchema, _resetSchemaCatalog } = await import('../dist/core/schema-inspector.js');
 const { registerErrorHandler } = await import('../dist/core/http.js');
 const { db } = await import('../dist/db/client.js');
+const { registerRequestContext, currentRequest } = await import('../dist/core/request-context.js');
 
 test('hợp đồng: 6 action core.help.* + 2 core.print-profile.* giữ mã / đường; quyền ghi hướng dẫn do app chọn, mặc định settings:write', () => {
   const h = helpActions({ write: 'catalog:read' });
@@ -47,11 +48,13 @@ before(async () => {
   app = Fastify();
   app.setValidatorCompiler(validatorCompiler); app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
+  // [2026-12-29 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: mở ngữ cảnh yêu cầu như createServer; phiên giả gắn đơn vị như authPlugin (auth.ts:606-608)
+  registerRequestContext(app);
   app.decorateRequest('auth', undefined);
   // Phiên giả: x-thu = "<đơn vị a|b>|<người>|<quyền,quyền>".
   app.addHook('onRequest', async (req) => {
     const h = req.headers['x-thu'];
-    if (h) { const [dv, who, perms] = String(h).split('|'); req.auth = nguoi(dv === 'b' ? t2 : t1, Number(who), ...perms.split(',').filter(Boolean)); }
+    if (h) { const [dv, who, perms] = String(h).split('|'); req.auth = nguoi(dv === 'b' ? t2 : t1, Number(who), ...perms.split(',').filter(Boolean)); const rc = currentRequest(); if (rc) rc.tenantId = req.auth.tenantId; }
   });
   await mountHelpRoutes(app, { read: 'catalog:read', write: 'catalog:read' });
   await mountPrintRoutes(app, {

@@ -16,6 +16,7 @@ const { mountMcpRoutes, zodToJson } = await import('../dist/core/mcp.js');
 const { defineAction, mountActions } = await import('../dist/core/actions.js');
 const { registerErrorHandler } = await import('../dist/core/http.js');
 const { db } = await import('../dist/db/client.js');
+const { registerRequestContext, currentRequest } = await import('../dist/core/request-context.js');
 
 let ghiLan = 0;
 const doc = defineAction({
@@ -43,12 +44,14 @@ before(async () => {
   app = Fastify();
   app.setValidatorCompiler(validatorCompiler); app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
+  // [2026-12-29 02:59 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: mở ngữ cảnh yêu cầu như createServer, để phiên giả gắn đơn vị như authPlugin (auth.ts:606-608)
+  registerRequestContext(app);
   app.decorateRequest('auth', undefined);
   // Phiên giả: header x-thu = "<người>|<quyền,quyền>"; không header ⇒ chưa đăng nhập.
   app.addHook('onRequest', async (req) => {
     const h = req.headers['x-thu'];
     // [2026-12-28 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: phần thứ ba (tuỳ chọn) = sessionId của phiên đăng nhập (người duyệt)
-    if (h) { const [who, perms, ssn] = String(h).split('|'); req.auth = { ...nguoi(t1, Number(who), ...perms.split(',')), ...(ssn ? { sessionId: ssn } : {}) }; }
+    if (h) { const [who, perms, ssn] = String(h).split('|'); req.auth = { ...nguoi(t1, Number(who), ...perms.split(',')), ...(ssn ? { sessionId: ssn } : {}) }; const rc = currentRequest(); if (rc) rc.tenantId = req.auth.tenantId; }
   });
   mountActions(app, [doc, ghi, an]);
   await mountMcpRoutes(app, { name: 'bizcity-core-ketoan', title: 'Kế toán thử', instructions: 'Lời dẫn của app', mode: { read: 'accounting', write: 'accounting_entry' }, aliasPrefix: 'kt_' });

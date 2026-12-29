@@ -13,7 +13,8 @@ const op = process.argv[2];
 const uarExit = (e) => { if (e?.name !== 'UarError') throw e; console.error(e.message + (e.remedy ? `\n  ${e.remedy}` : '')); process.exit(1); };
 // [2026-12-28 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-02 — bootstrap is a deploy-time step: it runs as the login (migration) role even when DB_SET_ROLE is set for the app
 if (op === 'bootstrap') delete process.env.DB_SET_ROLE;
-const SIGNIN = '.owner-signin.txt';
+// [2026-12-28 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — OWNER_SIGNIN_FILE: where bootstrap writes the one-time sign-in (the compose setup service points it at a volume)
+const SIGNIN = process.env.OWNER_SIGNIN_FILE || '.owner-signin.txt';
 try {
   if (op === 'migrate') console.log(`APPLIED ${(await server.migrate({ migrations, log: () => {} })).length}`);
   else if (op === 'install') {

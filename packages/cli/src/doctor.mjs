@@ -128,6 +128,9 @@ export const CHECKS = [
     const r = (await ctx.client.query('SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = $1', [role])).rows[0];
     if (!r) return { status: 'fail', message: `runtime role ${role} does not exist`, remedy: `bizcity migrate apply with APP_RUNTIME_ROLE=${role} creates it` };
     if (r.rolsuper || r.rolbypassrls || r.rolcreaterole) return { status: 'fail', message: `runtime role ${role} is privileged (${[r.rolsuper && 'SUPERUSER', r.rolbypassrls && 'BYPASSRLS', r.rolcreaterole && 'CREATEROLE'].filter(Boolean).join(', ')}) — tenants would not be isolated`, remedy: 'use a NOLOGIN role without SUPERUSER / BYPASSRLS / CREATEROLE (APP_RUNTIME_ROLE creates one)' };
+    // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — a restored database (pg_restore --no-acl) leaves the runtime role with no grants: say so before start
+    const g = (await ctx.client.query("SELECT count(*)::int AS tables, count(*) FILTER (WHERE has_table_privilege($1, c.oid, 'SELECT'))::int AS readable FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')", [role])).rows[0];
+    if (g && g.tables > 0 && g.readable === 0) return { status: 'fail', message: `RUNTIME_ROLE_NO_GRANTS: runtime role ${role} may read none of the ${g.tables} table(s) (restored database?)`, remedy: `bizcity migrate apply with APP_RUNTIME_ROLE=${role}` };
     return { status: 'pass', message: `app session runs as ${role} (no superuser, no RLS bypass)` };
   } },
   { id: 'migrations', title: 'Schema migrations', run: async (ctx) => {
@@ -138,6 +141,13 @@ export const CHECKS = [
       return p.length ? { status: 'warn', message: `${p.length} migration(s) not applied (${p.slice(0, 3).join(', ')}${p.length > 3 ? ', …' : ''}) — the app will not be ready`, remedy: 'bizcity migrate plan, then bizcity migrate apply (migration role)' }
         : { status: 'pass', message: 'core + app schema up to date' };
     } catch (e) { return { status: 'fail', message: `${e.code ? `${e.code}: ` : ''}${e.message}`, remedy: 'an applied migration file was changed — restore it; never edit applied migrations' }; }
+  } },
+  // [2026-12-28 10:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — RLS đóng khi thiếu đơn vị (0039): kiểm HÀNH VI (đơn vị + phạm vi rỗng cục bộ, ROLLBACK), cùng câu với readiness của máy chủ
+  { id: 'rls', title: 'Row-level security denies when the tenant is missing', run: async (ctx) => {
+    if (!ctx.client || !ctx.schemaOk) return { status: 'skip', message: 'needs the database and an up-to-date schema' };
+    const { checkRlsFailClosed } = await import('@bizcity/platform/core/security/rls-guard');
+    const g = await checkRlsFailClosed(ctx.client);
+    return g.ok ? { status: 'pass', message: g.detail } : { status: 'fail', message: g.detail, remedy: g.hint };
   } },
   { id: 'modules', title: 'Modules installed with matching code', run: async (ctx) => {
     if (!ctx.schemaOk) return { status: 'skip', message: 'needs an up-to-date schema' };

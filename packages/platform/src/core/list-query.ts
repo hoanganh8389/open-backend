@@ -23,7 +23,7 @@ export interface ListSort { field: string; dir: 'asc' | 'desc' }
  * Parsed `bizcity_list@1` query: free text, filters, sort, cursor, limit, count mode and whether to return sums.
  * @bizcity-role CTR DAT
  */
-export interface ListQuery { q?: string; filters?: ListFilter[]; sort?: ListSort[]; cursor?: string; limit?: number; count?: 'none' | 'exact'; sums?: boolean }
+export interface ListQuery { q?: string; filters?: ListFilter[]; sort?: ListSort[]; cursor?: string; limit?: number; count?: 'none' | 'exact' | 'estimate'; sums?: boolean }
 
 const BS = String.fromCharCode(92); // dấu gạch ngược — viết bằng mã để khỏi lỗi thoát chuỗi
 const OPS = new Set<string>(['eq', 'ne', 'in', 'nin', 'prefix', 'like', 'gt', 'gte', 'lt', 'lte', 'between', 'null']);
@@ -55,7 +55,8 @@ export function parseListQuery(input: URLSearchParams | Record<string, string | 
     if (k === 'q') q.q = v;
     else if (k === 'cursor') q.cursor = v;
     else if (k === 'limit') { if (!/^[0-9]{1,3}$/.test(v) || Number(v) < 1 || Number(v) > 200) throw bad('limit', 'limit là số 1–200'); q.limit = Number(v); }
-    else if (k === 'count') { if (v !== 'none' && v !== 'exact') throw bad('count', 'count là none hoặc exact'); q.count = v; }
+    // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — count=estimate: ước lượng của bộ lập kế hoạch (rẻ), đếm thật khi nhỏ
+    else if (k === 'count') { if (v !== 'none' && v !== 'exact' && v !== 'estimate') throw bad('count', 'count là none, exact hoặc estimate'); q.count = v; }
     else if (k === 'sums') q.sums = v === '1' || v === 'true';
     else if (k === 'sort') q.sort = v.split(',').filter(Boolean).map((s) => (s.startsWith('-') ? { field: s.slice(1), dir: 'desc' as const } : { field: s, dir: 'asc' as const }));
     else if (k.startsWith('f.')) {

@@ -15,8 +15,9 @@ import type { Role } from '../roles.js';
 import type { Db } from '../../db/client.js';
 import { ADMIN_ROLES, impliedBy } from '../auth.js';
 import { legacyAssignment, systemRole, systemRoles, SYSTEM_ROLE_PREFIX } from './legacy.js';
-import type { AuthzAssignment, AuthzPurpose, AuthzRole, AuthzRule, AuthzScope } from './types.js';
+import { AUTHZ_CONDITION_KEYS, type AuthzAssignment, type AuthzConditions, type AuthzPurpose, type AuthzRole, type AuthzRule, type AuthzScope } from './types.js';
 import { masterdataFor } from '../masterdata-port.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 
 /**
  * Id prefix (`'tenant:'`) for authz roles defined per tenant.
@@ -33,7 +34,42 @@ export interface TenantRoleRow { id: string; code: string; label: string; kind: 
  * Row of a tenant role rule: role id, permission pattern and `allow` / `deny` effect.
  * @bizcity-role CTR DAT GRD
  */
-export interface TenantRuleRow { id: string; tenant_role_id: string; permission: string; effect: 'allow' | 'deny' }
+export interface TenantRuleRow {
+  id: string; tenant_role_id: string; permission: string; effect: 'allow' | 'deny';
+  // [2026-12-29 02:36 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-COND — điều kiện đã lưu của luật (jsonb). CSDL hiện chỉ nhận {} (CHECK 0001); đọc để không bao giờ lặng lẽ bỏ qua nếu ràng buộc đổi
+  /** Stored rule conditions (`tenant_role_rules.conditions`); `{}` = none. */
+  conditions?: unknown;
+}
+
+// [2026-12-29 02:36 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-COND — điều kiện của luật đọc từ CSDL: kiểm khuôn AuthzConditions; sai ⇒ luật Cho không cấp gì (đóng), không bỏ qua
+const NUM_KEYS = ['edit_window_days', 'amount_max', 'view_window_days'] as const;
+/**
+ * Validate the stored conditions of one rule against `AuthzConditions`: an object with known keys only, non-negative integer windows
+ * (or null), a known creator scope. Returns the conditions (undefined for `{}`) or the reason they are refused.
+ * @bizcity-role GRD
+ */
+export function parseRuleConditions(raw: unknown): { ok: true; conditions?: AuthzConditions } | { ok: false; why: string } {
+  if (raw == null) return { ok: true };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, why: 'không phải đối tượng' };
+  const o = raw as Record<string, unknown>;
+  const keys = Object.keys(o);
+  if (!keys.length) return { ok: true };
+  const unknownKey = keys.find((k) => !(AUTHZ_CONDITION_KEYS as readonly string[]).includes(k));
+  if (unknownKey) return { ok: false, why: `khoá lạ "${unknownKey}"` };
+  for (const k of NUM_KEYS) {
+    const v = o[k];
+    if (v !== undefined && v !== null && !(typeof v === 'number' && Number.isInteger(v) && v >= 0)) return { ok: false, why: `${k} phải là số nguyên ≥ 0 hoặc null` };
+  }
+  if (o.creator !== undefined && !['self', 'branch', 'all'].includes(o.creator as string)) return { ok: false, why: 'creator phải là self / branch / all' };
+  if (o.step_up_minutes !== undefined && !(typeof o.step_up_minutes === 'number' && Number.isInteger(o.step_up_minutes) && o.step_up_minutes > 0)) return { ok: false, why: 'step_up_minutes phải là số nguyên > 0' };
+  return { ok: true, conditions: o as AuthzConditions };
+}
+const warned = new Set<string>();
+const warnRule = (r: TenantRuleRow, why: string) => {
+  if (warned.has(r.id)) return;
+  warned.add(r.id);
+  process.emitWarning(`tenant_role_rules ${r.id} (${r.permission}): điều kiện không hợp lệ (${why}) — luật Cho này không cấp quyền`, { code: 'BIZCITY_AUTHZ_RULE_CONDITIONS_INVALID' });
+};
 // [2026-11-17 04:40 PM khanhtd] NT-HT-003 — GĐ5: lần gán tại nút sơ đồ tổ chức (org_unit) — path của nút + các chi nhánh thuộc cây con
 /**
  * Row of `user_role_assignments`: system or tenant role, scope (tenant / branch / warehouse / org unit), purpose, validity window and, for org units, path and branch ids.
@@ -63,9 +99,15 @@ export function tenantRoleToAuthz(row: TenantRoleRow, rules: readonly TenantRule
     ? systemRole(row.base_role).rules.map((r) => ({ ...r, id: `${id}:base:${r.pattern}` }))
     : [];
   // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1: luật Cho documents:write của vai trò đơn vị cũng kéo theo quyền chứng từ chi tiết (cùng luật với auth.ts)
+  // [2026-12-29 02:36 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-COND — điều kiện đi theo luật (cả quyền kéo theo); điều kiện sai ⇒ luật Cho bỏ (không cấp), luật Cấm vẫn cấm (không điều kiện)
   const own: AuthzRule[] = rules.filter((r) => String(r.tenant_role_id) === String(row.id))
-    .flatMap((r) => [{ id: `rule:${r.id}`, pattern: r.permission, effect: r.effect },
-      ...(r.effect === 'allow' ? impliedBy(r.permission).map((p) => ({ id: `rule:${r.id}:${p}`, pattern: p, effect: 'allow' as const })) : [])]);
+    .flatMap((r) => {
+      const c = parseRuleConditions(r.conditions);
+      if (!c.ok) { warnRule(r, c.why); return r.effect === 'deny' ? [{ id: `rule:${r.id}`, pattern: r.permission, effect: 'deny' as const }] : []; }
+      const cond = c.conditions ? { conditions: c.conditions } : {};
+      return [{ id: `rule:${r.id}`, pattern: r.permission, effect: r.effect, ...cond },
+        ...(r.effect === 'allow' ? impliedBy(r.permission).map((p) => ({ id: `rule:${r.id}:${p}`, pattern: p, effect: 'allow' as const, ...cond })) : [])];
+    });
   return { id, code: row.code, label: row.label, kind: row.kind, isActive: row.is_active, rules: [...base, ...own] };
 }
 
@@ -119,6 +161,10 @@ export async function loadAuthzSnapshot(conn: Db, tenantId: string, userId: stri
  * @bizcity-role DAT GRD
  */
 export async function loadAuthzSnapshots(conn: Db, tenantId: string, userIds: readonly string[], ask: <T>(fn: () => Promise<T>) => Promise<T | undefined> = (fn) => fn()): Promise<Map<string, AuthzSnapshot>> {
+  // [2026-12-28 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị đã biết: gắn cho RLS khi chạy ngoài yêu cầu (fail-closed 0039), không mở phạm vi hệ thống
+  return withKnownTenant(conn, tenantId, () => readSnapshots(conn, tenantId, userIds, ask));
+}
+async function readSnapshots(conn: Db, tenantId: string, userIds: readonly string[], ask: <T>(fn: () => Promise<T>) => Promise<T | undefined>): Promise<Map<string, AuthzSnapshot>> {
   const [ver, user, rows] = await Promise.all([
     sql<{ v: string }>`SELECT authz_version::text AS v FROM tenants WHERE id = ${tenantId}`.execute(conn),
     sql<{ id: string; role: Role }>`SELECT id::text, role FROM users WHERE tenant_id = ${tenantId} AND id = ANY(${[...userIds]}::bigint[])`.execute(conn),
@@ -155,7 +201,7 @@ export async function loadRoles(conn: Db, tenantId: string, tenantRoleIds: reado
   const [tr, rules] = await Promise.all([
     sql<TenantRoleRow>`SELECT id::text, code, label, kind, base_role, is_active FROM tenant_roles
                         WHERE tenant_id = ${tenantId} AND id = ANY(${[...tenantRoleIds]}::bigint[])`.execute(conn),
-    sql<TenantRuleRow>`SELECT id::text, tenant_role_id::text, permission, effect FROM tenant_role_rules
+    sql<TenantRuleRow>`SELECT id::text, tenant_role_id::text, permission, effect, conditions FROM tenant_role_rules
                         WHERE tenant_id = ${tenantId} AND tenant_role_id = ANY(${[...tenantRoleIds]}::bigint[]) AND removed_at IS NULL`.execute(conn),
   ]);
   for (const r of tr.rows) roles.set(`${TENANT_ROLE_PREFIX}${r.id}`, tenantRoleToAuthz(r, rules.rows));

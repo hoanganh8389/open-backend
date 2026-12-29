@@ -8,10 +8,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import pg from 'pg';
-import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, skip, trongDonVi } from './_csdl.mjs';
 
 const KEY = 'khoa-bat-tay-a-k-0001';
 process.env.BIZCITY_INSTANCE = 'oc-a'; // đặt TRƯỚC khi lõi nạp cấu hình
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const urlA = await csdlMoi('oc_t_bt2_a');
 const urlK = await csdlMoi('oc_t_bt2_k');
 if (urlA) process.env.DATABASE_URL = urlA;
@@ -56,7 +57,7 @@ before(async () => {
   cA = new pg.Client({ connectionString: urlA }); await cA.connect();
   cK = new pg.Client({ connectionString: urlK }); await cK.connect();
   tA = (await cA.query("SELECT id::text FROM tenants WHERE code = 'cong-ty'")).rows[0].id;
-  for (const axis of ['item', 'partner', 'warehouse']) await db.transaction().execute((trx) => dataAuthority.ensureLocal(trx, tA, axis, 'oc-a'));
+  for (const axis of ['item', 'partner', 'warehouse']) await trongDonVi(db, tA, (trx) => dataAuthority.ensureLocal(trx, tA, axis, 'oc-a'));
   await batK();
   // [2026-12-01 09:32 PM Johnny Chu - Chu Hoàng Anh] L-101 — khung viết trước ngắt mạch (S002-4b, mặc định 5 lỗi ⇒ ngắt 30 s): nhịp thử 200 ms đủ 5 lỗi trước khi bên gửi kịp phát hết gói ⇒ gói sau không được thử trong 30 s ⇒ hết giờ trên máy chậm. Ngắt mạch ngắn cho khung (vẫn dùng thật).
   P.registerPeer({ instance: 'oc-k', url: `http://127.0.0.1:${portK}/api/v1/sync/inbound`, on: [...HANDOVER_EVENTS.toReceiver], key: async () => ({ keyId: 'k', secret: KEY }),
@@ -81,7 +82,7 @@ const offerK = async (axis) => (await cK.query("SELECT d.offer, d.state, d.epoch
 const wrong = (p) => String((Number(p) + 1) % 10_000).padStart(4, '0');
 
 test('hai tiến trình, hai CSDL: mời ⇒ sai mã ⇒ đúng mã ⇒ K nhận chủ ⇒ A kích hoạt đúng epoch; mọi bước qua việc giao có biên nhận', { skip }, async () => {
-  const { pin } = await db.transaction().execute((trx) => handover.offer(trx, tA, 'item', { instance: 'oc-a', to: 'oc-k', actor: 'user:a', reason: 'nối kế toán' }));
+  const { pin } = await trongDonVi(db, tA, (trx) => handover.offer(trx, tA, 'item', { instance: 'oc-a', to: 'oc-k', actor: 'user:a', reason: 'nối kế toán' }));
   await cho(async () => (await offerK('item'))?.offer?.status === 'offered');
   assert.equal((await offerK('item')).epoch, 1, 'lời mời tới K, trục K chưa đổi');
 
@@ -95,7 +96,7 @@ test('hai tiến trình, hai CSDL: mời ⇒ sai mã ⇒ đúng mã ⇒ K nhận
   const kk = await offerK('item');
   assert.deepEqual([kk.offer.status, kk.owner_instance, kk.state, kk.epoch], ['accepted', 'oc-k', 'local', 2], 'K nhận chủ chỉ sau khi A xác nhận mã đúng');
 
-  const a = await db.transaction().execute((trx) => handover.activate(trx, tA, 'item', { instance: 'oc-a', actor: 'user:a', eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }));
+  const a = await trongDonVi(db, tA, (trx) => handover.activate(trx, tA, 'item', { instance: 'oc-a', actor: 'user:a', eventPrefix: null, mapping: { entityType: 'item', pairs: [] } }));
   assert.deepEqual([a.ownerInstance, a.state, a.epoch], ['oc-k', 'replica', 2]);
 
   // đường đi thật: việc giao của A tới K đều xong có biên nhận; sổ nhận K ghi nguồn oc-a, sổ nhận A ghi nguồn oc-k
@@ -114,26 +115,26 @@ test('hai tiến trình, hai CSDL: mời ⇒ sai mã ⇒ đúng mã ⇒ K nhận
 });
 
 test('hai tiến trình: K từ chối kèm lý do ⇒ A thấy lý do, vẫn đang chuyển (không tự huỷ), không kích hoạt được', { skip }, async () => {
-  await db.transaction().execute((trx) => handover.offer(trx, tA, 'partner', { instance: 'oc-a', to: 'oc-k', actor: 'user:a' }));
+  await trongDonVi(db, tA, (trx) => handover.offer(trx, tA, 'partner', { instance: 'oc-a', to: 'oc-k', actor: 'user:a' }));
   await cho(async () => (await offerK('partner'))?.offer?.status === 'offered');
   assert.equal((await dieuKhien('decline', { axis: 'partner', reason: 'chưa đối chiếu danh mục' })).status, 200);
   await cho(async () => (await offerA('partner'))?.offer?.status === 'declined');
   const a = await offerA('partner');
   assert.deepEqual([a.offer.declineReason, a.state], ['chưa đối chiếu danh mục', 'transferring']);
-  const e = await db.transaction().execute((trx) => handover.activate(trx, tA, 'partner', { instance: 'oc-a', actor: 'user:a', eventPrefix: null, mapping: { entityType: 'partner', pairs: [] } })).catch((x) => x);
+  const e = await trongDonVi(db, tA, (trx) => handover.activate(trx, tA, 'partner', { instance: 'oc-a', actor: 'user:a', eventPrefix: null, mapping: { entityType: 'partner', pairs: [] } })).catch((x) => x);
   assert.equal(e.details?.reason, 'NOT_CONFIRMED');
 });
 
 // [2026-12-02 10:48 AM Johnny Chu - Chu Hoàng Anh] S007-I-6 c3 — "lời mời chưa tới bên kia" đọc từ sổ giao thật: K tắt ⇒ đang thử lại (kèm lỗi, lần sau);
 //   K bật lại ⇒ đã tới. Chạy CUỐI file (tắt / bật lại tiến trình K).
 test('hai tiến trình: K tắt ⇒ lời mời retrying kèm lỗi; K bật lại ⇒ delivered (đọc thẳng event_deliveries)', { skip }, async () => {
-  const dA = async (axis) => db.transaction().execute(async (trx) => offerDelivery(trx, tA, axis, (await offerA(axis)).offer));
+  const dA = async (axis) => trongDonVi(db, tA, async (trx) => offerDelivery(trx, tA, axis, (await offerA(axis)).offer));
   const item = await dA('item');
   assert.deepEqual([item.kind, item.state], ['confirmed', 'delivered'], 'thông điệp mới nhất của lời mời item đã tới K');
   assert.ok(item.deliveredAt && !item.lastError && !item.nextAt);
 
   const ch = k; const exited = new Promise((ok) => ch.once('exit', ok)); ch.kill(); await exited; k = null;
-  await db.transaction().execute((trx) => handover.offer(trx, tA, 'warehouse', { instance: 'oc-a', to: 'oc-k', actor: 'user:a' }));
+  await trongDonVi(db, tA, (trx) => handover.offer(trx, tA, 'warehouse', { instance: 'oc-a', to: 'oc-k', actor: 'user:a' }));
   assert.equal((await dA('warehouse')).state, 'sending', 'mới phát, chưa thử lần nào');
   await cho(async () => (await dA('warehouse')).state === 'retrying', 10_000);
   const w = await dA('warehouse');

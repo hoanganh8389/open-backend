@@ -260,6 +260,8 @@ export async function backupSite(ref: string, opts: BackupSiteOptions = {}): Pro
   try {
     if (snap) {
       await snap.connect();
+      // [2026-12-28 11:45 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — vân dữ liệu đếm dòng MỌI đơn vị: row_security = off ⇒ vai quản trị không vượt được RLS thì Postgres BÁO LỖI thay vì đếm thiếu (như pg_dump)
+      await snap.query('SET row_security = off');
       await snap.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       const x = (await snap.query<{ id: string; at: Date }>('SELECT pg_export_snapshot() AS id, now() AS at')).rows[0]!;
       await tools.dumpAt!(adminUrlFor(site.db_name), file, x.id);
@@ -354,7 +356,8 @@ async function newerThanBackup(dbName: string, file: string): Promise<string[]> 
   try { manifest = JSON.parse(await readFile(manifestPath(file), 'utf8')) as BackupManifest; } catch { return ['(không đối chiếu được: thiếu manifest)']; }
   const c = guardClient(new pg.Client({ connectionString: adminUrlFor(dbName) }));
   await c.connect();
-  try { return compareFingerprints(manifest, await fingerprintDatabase(c)); } finally { await c.end(); }
+  // [2026-12-28 11:45 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — như lúc sao lưu: RLS lọc dòng ⇒ lỗi, không so vân trên số đếm thiếu
+  try { await c.query('SET row_security = off'); return compareFingerprints(manifest, await fingerprintDatabase(c)); } finally { await c.end(); }
 }
 
 async function ddl(c: pg.Client, template: string, ...args: string[]): Promise<void> {

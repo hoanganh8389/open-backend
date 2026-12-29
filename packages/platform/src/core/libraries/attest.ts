@@ -9,6 +9,7 @@
  */
 import { sql } from 'kysely';
 import type { Db } from '../../db/client.js';
+import { withKnownTenant } from '../security/tenant-bind.js';
 import { hashItems } from './engine.js';
 import type { Library } from './types.js';
 
@@ -60,6 +61,11 @@ export interface Attestation {
  * @bizcity-role TRS DAT
  */
 export async function libraryAttestations(db: Db, tenantId: string | number, lib: Library): Promise<Attestation[]> {
+  // [2026-12-29 12:09 AM Johnny Chu - Chu Hoàng Anh] OB-B1 — đơn vị tường minh: gắn khi chạy ngoài yêu cầu (RLS đóng ⇒ đọc rỗng = kết luận sai)
+  return withKnownTenant(db, String(tenantId), () => libraryAttestationsIn(db, tenantId, lib));
+}
+
+async function libraryAttestationsIn(db: Db, tenantId: string | number, lib: Library): Promise<Attestation[]> {
   const rows = await sql<{ object_id: string; actor: string; created_at: Date; id: string; note: AttestNote | null; reason: string | null }>`
     SELECT DISTINCT ON (object_id) object_id, actor, created_at, id::text AS id,
            after_data -> 'notes' -> 'attest' AS note, after_data -> 'input' ->> 'reason' AS reason

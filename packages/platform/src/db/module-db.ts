@@ -219,6 +219,8 @@ export async function runModuleMigrations(key: string, dir: string | readonly st
   const applied: string[] = [];
   try {
     await client.query('SELECT pg_advisory_lock(727002)');
+    // [2026-12-28 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — từ 0039 RLS đóng khi thiếu đơn vị và FORCE áp cả chủ bảng: phiên migration (không phải superuser / BYPASSRLS) phải thấy mọi đơn vị như thiết kế
+    await client.query("SELECT set_config('bizcity.tenant_scope', 'all', false)");
     await client.query('BEGIN');
     const fixed = await ensureModuleDbFixed(client, key, opts.reads);
     await client.query('COMMIT');
