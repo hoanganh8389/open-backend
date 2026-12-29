@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-278 -->
+- `node tools/silk-ref.mjs pinned <dir>` without `--at` now checks at the pinned `SOURCE.coreRef`, as its header and the earlier entry say; `--at` still overrides. Before, it checked at HEAD, so both pinned receipts (open-kiot, LEAN-08) were refused because Silk `platform.i18n-locale-invariants` is 0.2.0 at HEAD and 0.1.0 at v0.9.17. The L-277 entry below said `pinned <dir>` runs at HEAD; that was the bug (L-278).
+
 <!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN08 -->
 - **Gate LEAN-08 (an independent agent uses a canonical Silk with evidence) now has a definition, a pinned record and a check, and passes. The agent is an AI agent with no context, not a different person.** Owner decision 2026-12-29: such a run counts for the gate; reuse by an outside party is recorded later as level C5. The run:
   - a headless Claude Code agent in a new temporary folder outside every repository, given only the public README and the Silk catalog at v0.9.17 plus a one-paragraph task (screen text in Vietnamese and English for a stock-receiving app), and not steered;
