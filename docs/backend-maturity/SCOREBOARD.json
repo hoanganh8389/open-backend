@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 84,
-  "checksTotal": 84,
+  "checksPass": 86,
+  "checksTotal": 86,
   "pillars": [
     {
       "id": "OB01",
@@ -485,6 +485,12 @@
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
+        },
+        {
+          "file": "packages/server/test/lf10-server-flags.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -519,6 +525,12 @@
         },
         {
           "file": "packages/platform/test/lf10-m3-journey.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
+        },
+        {
+          "file": "packages/server/test/lf10-server-flags.test.mjs",
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
@@ -924,7 +936,7 @@
     {
       "id": "LF-10",
       "status": "in-progress",
-      "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md; slice B (createServer opt-in files / streams / notifications) after OB-L4 #1169"
+      "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md (#1187); slice B: createServer({ files, streams, notifications }), packages/server/test/lf10-server-flags.test.mjs"
     },
     {
       "id": "LF-11",
