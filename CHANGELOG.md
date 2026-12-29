@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN08 -->
+- **Gate LEAN-08 (an independent agent uses a canonical Silk with evidence) now has a definition, a pinned record and a check, and passes. The agent is an AI agent with no context, not a different person.** Owner decision 2026-12-29: such a run counts for the gate; reuse by an outside party is recorded later as level C5. The run:
+  - a headless Claude Code agent in a new temporary folder outside every repository, given only the public README and the Silk catalog at v0.9.17 plus a one-paragraph task (screen text in Vietnamese and English for a stock-receiving app), and not steered;
+  - it chose `platform.i18n-locale-invariants` from the catalog itself, downloaded the file at v0.9.17, applied its rules (its own tests pass 12/0) and wrote a receipt whose reference passes `tools/silk-ref.mjs` at v0.9.17;
+  - `docs/receipts/external/lean08-stock-labels@88451e23/` pins the receipt, the agent's files, the prompt, a filtered transcript and an environment statement;
+  - the statement says plainly what could not be stripped: the machine owner's user-level `~/.claude/CLAUDE.md` (only `--bare` skips it, and that needs an API key this machine lacks) and the Claude Code harness;
+  - the first attempt is kept: the operator's tool allowlist blocked the download, so the agent wrote an empty receipt rather than an unverified hash.
+  A new `lean08-independent-silk` test checks the pin and refuses a changed byte, a wrong digest, a Silk outside the catalog, a statement without the inherited-instructions line, and a wrong independence label. The gate moves from lane OB-L4 to OB-L2.
+
 <!-- [2026-12-29 10:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 migration plan -->
 - **LF-09, "safe migration plan" slice: a collection goes from its declaration to readable data with only the existing tools, and an unsafe change is visible and refused before anything runs.** New test `packages/cli/test/lf09-collection-migration-plan.test.mjs` (4; real CLI process, empty Postgres):
   - `bizcity migrate draft` writes a `.sql.draft` with the new table and its RLS (ENABLE / FORCE / `tenant_isolation`); `migrate plan` ignores it until a person renames it, then lists it with no destructive statement; `apply --dry-run` creates nothing; `apply` with `APP_RUNTIME_ROLE=oc_app` gives the runtime role DML (no TRUNCATE) through default privileges.
