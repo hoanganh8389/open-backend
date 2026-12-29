@@ -1,0 +1,31 @@
+{
+  "schema": "bizcity_external_receipt_pin@1",
+  "note": "[2026-12-29 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN08 — LEAN-08 (owner 2026-12-29: C / A / A): receipt written by an AI agent with no context, NOT a different person. Byte copy; tools/silk-ref.mjs pinned checks sha256, then the Silk reference at coreRef.",
+  "repo": "local/lean08-stock-labels",
+  "commit": "88451e239ccebb50667fd7578ad39b2657c11d0d",
+  "file": "receipt.json",
+  "sha256": "242cf3933322d2a2fb6e13dd1e368c22dd26a126979eff09d3352ec4e6ef7073",
+  "coreRef": "v0.9.17",
+  "pinnedAt": "2026-12-29",
+  "independentAgent": "context-free agent, not a different person",
+  "commitNote": "Local git commit made in the agent's temporary folder after the run (not pushed anywhere); it records exactly the files below.",
+  "files": {
+    "app/labels.mjs": "9599920e3154acbe7dd1258c36b97c1a850ee4337b9ffd4502235f30e1549a9d",
+    "app/labels.test.mjs": "90160dd1345d48793aba46134de0ecaac0e4961610ca16ece02f36f4f0b1f117",
+    "receipt.json": "242cf3933322d2a2fb6e13dd1e368c22dd26a126979eff09d3352ec4e6ef7073",
+    "TASK.md": "af19b678090ee0df1fda0fe623cd60cfce10ee8c60e05ff834ede9a39c5c416c"
+  },
+  "given": {
+    "TASK.md": "af19b678090ee0df1fda0fe623cd60cfce10ee8c60e05ff834ede9a39c5c416c",
+    "README.md": "bea102527503709dadaa6db7d1a7c63127e0805027f437c410cd72061ae78025",
+    "silk-index.json": "75b8faf5ef8d7fc487f6102273f45d5f9c3a250a77b346ab3a6386ea8883060e"
+  },
+  "run": {
+    "startedAt": "2026-12-29T15:40:16Z",
+    "runner": "claude -p (Claude Code CLI, headless)",
+    "prompt": "Read TASK.md in the current folder and do it.",
+    "args": "--setting-sources project,local --max-turns 60 --output-format stream-json --verbose --allowedTools \"Read\" \"Write\" \"Edit\" \"Glob\" \"Grep\" \"WebFetch\" \"Bash(node:*)\" \"Bash(curl:*)\" \"Bash(sha256sum:*)\"",
+    "cwd": "a new temporary folder outside every git repository",
+    "attempt": 2
+  }
+}

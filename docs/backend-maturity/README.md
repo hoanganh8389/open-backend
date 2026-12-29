@@ -35,6 +35,9 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node tools/backend-maturity.mjs --re
 <!-- [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02 -->
 - **LEAN-02 — agreed runtime** = Node.js >= 22.12 + PostgreSQL >= 15, no other long-running service. Who: owner · when: 2026-12-29 · source: decision (relayed by OB-L0). A default instance (`templates/tarball-app`, its `compose.yaml` and `Dockerfile`) runs only the app on Node.js and PostgreSQL; one-shot setup steps are not long-running services. Enforced by `bizcity doctor` (Node below the core `engines` ⇒ fail, PostgreSQL below 15 ⇒ fail) and the `engines` field of every published `@bizcity/*` package.
 
+<!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN08 -->
+- **LEAN-08 — independent agent uses a canonical Silk.** Who: owner · when: 2026-12-29 · source: decision (Q-LEAN08 = C / A / A, relayed by OB-L0). *Independent* = an AI agent with no context, **not a different person**: a new temporary folder outside every repository, given only the public README, the Silk catalog and a one-paragraph task, not steered while it runs; whatever its environment still contained is listed. Reuse by an outside party is recorded later as level C5. *Canonical* = any Silk in `docs/silk/index.json` at the core version the app pins, its digest checked by `tools/silk-ref.mjs`. *Evidence* = the pinned receipt (SOURCE.json with sha256), the prompt, the transcript, the "given / not given / still had" statement, and a refused negative case. First record: `docs/receipts/external/lean08-stock-labels@88451e23/`.
+
 ## Lanes — bốn lane song song
 
 <!-- [2026-12-28 10:46 AM Johnny Chu - Chu Hoàng Anh] OB-LANES — chủ 2026-12-28: "phân bổ lại các lane cho đều để triển khai song song 4 lane cùng lúc"; thay phân công T / I / R theo trụ cùng ngày -->

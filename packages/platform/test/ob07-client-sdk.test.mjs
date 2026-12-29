@@ -133,7 +133,7 @@ const demFetch = () => {
   return { n, fetch: async (u, init) => { n.all += 1; if (String(u).endsWith('/api/v1/auth/refresh')) n.refresh += 1; return fetch(u, init); } };
 };
 
-test('làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; vé làm mới cũ dùng lại bị từ chối', { skip }, async () => {
+test('làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; đăng xuất rồi thì vé làm mới cũ bị từ chối', { skip }, async () => {
   const goc = createClient({ base });
   const s = await goc.login({ tenantCode: 'sdk-a', email: 'chu@sdk.vn', password: PW.chu });
   assert.match(s.refreshToken, /./, 'mặc định giữ vé làm mới ở thân (body)');
@@ -145,11 +145,32 @@ test('làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi g�
   assert.equal(n.refresh, 1, 'đúng một lần làm mới');
   assert.equal(phien.length, 1); assert.notEqual(phien[0].refreshToken, s.refreshToken, 'vé làm mới đã xoay');
   assert.equal(api.token(), phien[0].accessToken);
-  // vé làm mới cũ (đã xoay) dùng lại ⇒ AUTH_REFRESH_REUSED, cả họ phiên bị thu hồi
+  // ADR-0027: vé vừa được thay còn đổi được trong khoảng cho phép, trừ khi đã đăng xuất (dùng lại quá hạn: auth-refresh-grace.test.mjs)
+  await api.logout();
   const cu = createClient({ base, token: await hetHan(s.accessToken), refreshToken: s.refreshToken });
   const e = await loi(cu.call('lean.note.list', {}));
   assert.deepEqual(e, { code: 'UNAUTHORIZED', status: 401, rid: true });
   assert.equal(cu.token(), undefined, 'làm mới hỏng ⇒ xoá phiên');
+});
+
+// ADR-0027: hai máy khách giữ chung một vé làm mới (hai cửa sổ, vé ở thân)
+test('vé làm mới vừa bị máy khách khác đổi: nhận vé truy cập, BỎ vé cũ, hết hạn thì 401; máy khách kia không bị đăng xuất', { skip }, async () => {
+  const s = await createClient({ base }).login({ tenantCode: 'sdk-a', email: 'chu@sdk.vn', password: PW.chu });
+  const ro = { 'lean.note.list': { method: 'GET', path: '/api/v1/lean/notes', write: false } };
+  const phien = [], dem = demFetch();
+  const a = createClient({ base, token: s.accessToken, refreshToken: s.refreshToken, routes: ro });
+  const b = createClient({ base, fetch: dem.fetch, token: s.accessToken, refreshToken: s.refreshToken, routes: ro, onSession: (x) => phien.push(x) });
+  assert.match((await a.refresh()).refreshToken, /./);
+  const r = await b.refresh();
+  assert.deepEqual(Object.keys(r), ['accessToken'], 'refresh() không trả vé cũ');
+  assert.equal(phien.length, 1); assert.equal(phien[0].refreshToken, undefined); assert.equal(phien[0].refreshExpiresAt, undefined);
+  assert.ok((await b.list('lean.note.list', { limit: 1 })).items.length >= 1, 'dùng tiếp bằng vé truy cập');
+  // vé truy cập hết hiệu lực: b không còn vé làm mới nào để gửi
+  const c = createClient({ base, fetch: dem.fetch, token: await hetHan(phien[0].accessToken), refreshToken: phien[0].refreshToken, routes: ro });
+  assert.deepEqual(await loi(c.call('lean.note.list', {})), { code: 'UNAUTHORIZED', status: 401, rid: true });
+  assert.equal(dem.n.refresh, 1, 'không gửi lại vé cũ');
+  await a.refresh();
+  assert.ok((await a.list('lean.note.list', { limit: 1 })).items.length >= 1, 'máy khách kia làm mới tiếp được');
 });
 
 test('nhiều lời gọi cùng lúc với vé hết hạn ⇒ chung MỘT lần làm mới; ghi gửi lại cùng khoá không nhân đôi', { skip }, async () => {

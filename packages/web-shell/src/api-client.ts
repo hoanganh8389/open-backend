@@ -112,7 +112,7 @@ export interface ClientOptions {
   refreshToken?: string;
   /** Where the server keeps the refresh token: `body` (default; Node, mobile) or `cookie` (same-origin browser, HttpOnly cookie). */
   refreshTransport?: 'body' | 'cookie';
-  /** Called with every new session (login, refresh) and with `null` when it ends (logout, failed refresh). */
+  /** Called with every new session (login, refresh; without `refreshToken` when another client had just used it: drop the stored one, sign in again when the access token expires) and with `null` when it ends (logout, failed refresh). */
   onSession?: (s: Session | null) => void;
 }
 /**
@@ -163,7 +163,8 @@ export function createClient(o: ClientOptions = {}): ApiClient {
   let refreshing: Promise<Session> | null = null;
   const canRefresh = (): boolean => transport === 'cookie' || !!refreshToken;
   const setSession = (s: (Session & Record<string, unknown>) | null): void => {
-    token = s?.accessToken; refreshToken = s ? (s.refreshToken ?? (transport === 'cookie' ? undefined : refreshToken)) : undefined;
+    // [2026-12-28 11:36 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — trả lời không kèm vé làm mới (một cửa sổ khác vừa đổi vé này) ⇒ BỎ vé cũ: gửi lại sau đó là đăng xuất cả họ phiên
+    token = s?.accessToken; refreshToken = s?.refreshToken;
     cache = o.routes ?? null;
     o.onSession?.(s ? { accessToken: s.accessToken, ...(s.expiresAt ? { expiresAt: s.expiresAt } : {}), ...(refreshToken ? { refreshToken } : {}), ...(s.refreshExpiresAt ? { refreshExpiresAt: s.refreshExpiresAt } : {}) } : null);
   };
