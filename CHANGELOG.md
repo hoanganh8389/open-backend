@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 -->
+- **The console edits the rules of a collection (OB03-R3).** On a collection declared with `access`, the Rules tab shows each operation (list, view, create, update, delete = archive) × each role, read only first. With `users:write`, **Edit rules…** lets an admin mark cells of one tenant role, give a reason, confirm (before → after, people holding the role) and save through `core.roles.update` only. A stale version asks to reload; a change that opens a high-risk permission asks for the password (`core.auth.step-up`) and saves again. System roles, grants from the base role and deny rules are locked with a reason; rule conditions are shown read only. With the console on, the server now also mounts `core.roles.get` and `core.roles.update`; other role writes stay off. Phone: one role at a time.
+
 <!-- [2026-12-29 11:01 AM Johnny Chu - Chu Hoàng Anh] CER-06A -->
 - **CER-06A: the H2 module lifecycle has a real-Postgres test.** `packages/cli/test/cer-06a-h2-lifecycle.test.mjs` installs a module on a clean database, upgrades it with data kept, checks that reinstall is idempotent and that a downgrade is refused, uninstalls and reinstalls, then backs up and restores into a scratch database and compares the module registry, migrations and per-tenant data. Each step runs as its own CLI process under `oc_app`. The test fixture `backup-op.mjs` now sets `process.exitCode` instead of calling `process.exit()`, which could crash node on Windows right after the pool closed.
 

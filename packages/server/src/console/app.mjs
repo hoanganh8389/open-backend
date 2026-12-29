@@ -14,7 +14,8 @@ import { num, intlLocale } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
-import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns } from './model.mjs';
+import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
+  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -111,7 +112,7 @@ function Collection({ route }) {
   return h(Block, { load, reload, isEmpty: () => false, perm: null }, (d) => h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, d.entity.label, ' ', h('small', { className: 'mono oc-hint' }, d.entity.key)), tab('records'), tab('schema'), tab('rules')),
     route.tab === 'schema' ? h(Schema, { entity: d.entity, routes: d.routes })
-      : route.tab === 'rules' ? h(Rules, { entity: d.entity })
+      : route.tab === 'rules' ? (d.entity.access ? h(RulesEditor, { entity: d.entity }) : h(React.Fragment, null, h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.noAccess')), h('span', { className: 'oc-hint' }, t('rr.noAccessHint', { r: d.entity.permissions?.read ?? '—', w: d.entity.permissions?.write ?? '—' }))), h(Rules, { entity: d.entity }))) // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — per-operation access ⇒ r1…r5
         : d.screen ? h(ScreenRenderer, { meta: d.screen, call, route: { view: route.view ?? 'list', id: route.id, search: route.q ?? '' },
           onRoute: (r) => go({ page: 'collection', entity: route.entity, tab: 'records', view: r.view, id: r.id, q: r.search }) })
           : h(State, { kind: 'empty', title: t('rec.noScreen'), desc: t('rec.noScreenHow') })));
@@ -162,6 +163,112 @@ function Rules({ entity }) {
         ...(rc ? rc.cols.map((c) => h('td', { key: c.key, className: 'oc-cc', 'data-l': c.label }, mark(rc.rows[i].by[c.key] ?? { cell: 'no' }))) : [])))))),
     h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('rul.isolation'))),
     load.status === 'loading' ? null : h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t(rc ? 'rul.rolesFrom' : 'rul.roles'))));
+}
+
+
+// [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — r1…r5 of docs/ui/CONSOLE-RULES.md: read view first (operations × roles from core.roles.matrix and the
+//   collection's access), "Edit rules…" only with users:write; one role per save (Q3); marks → reason → confirm (before → after, people) → core.roles.update only;
+//   VERSION_STALE ⇒ reload; AUTH_STEP_UP_REQUIRED ⇒ password, core.auth.step-up, same save again (L-270); conditions read only (Q5, (B) after 0.9.18).
+function RulesEditor({ entity }) {
+  const { t, perms, locale, signOut } = useCtx();
+  const rows = accessRows(entity);
+  const [load, reload] = useLoad(async () => {
+    const routes = await client.routes();
+    if (!routes['core.roles.matrix']) return { matrix: null };
+    return call('core.roles.matrix').then((matrix) => ({ matrix }), (e) => { if (e?.status === 401) throw e; return { matrix: null }; });
+  }, [entity.key]);
+  const [pick, setPick] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [marks, setMarks] = useState({});
+  const [detail, setDetail] = useState(null);
+  const [sheet, setSheet] = useState(null); // 'choose' | 'confirm'
+  const [reason, setReason] = useState('');
+  const [password, setPassword] = useState('');
+  const [needPw, setNeedPw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [result, setResult] = useState(null);
+  const matrix = load.status === 'done' ? load.data.matrix : null;
+  const cols = matrix ? ruleCols(matrix) : [];
+  const custom = cols.filter((c) => !c.system);
+  const sel = cols.find((c) => c.key === pick) ?? custom[0] ?? cols[0] ?? null;
+  const editLock = !matrix ? lockReason(locale, perms, 'users:write') : !custom.length ? { why: t('rr.noCustom'), how: t('rr.noCustomHint') } : null;
+  useEffect(() => {
+    if (!editing || !sel || sel.system) { setDetail(null); return undefined; }
+    let live = true;
+    call('core.roles.get', { key: sel.key }).then((d) => { if (live) setDetail(d); }, (e) => { if (live) setErr(toUiError(e)?.message ?? String(e)); });
+    return () => { live = false; };
+  }, [editing, sel?.key, sel?.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const n = Object.keys(marks).length;
+  const plan = sheet && detail ? planChange(locale, entity, detail, marks, reason) : null;
+  const choose = (key) => { setPick(key); setMarks({}); setResult(null); };
+  const stop = () => { setEditing(false); setMarks({}); setSheet(null); setReason(''); setPassword(''); setNeedPw(false); setErr(null); };
+  const save = async () => {
+    if (!plan?.input) { setErr(plan?.error ?? t('rr.nothing')); return; }
+    setBusy(true); setErr(null);
+    const out = await saveRules(call, plan, needPw ? { password } : {});
+    setBusy(false);
+    if (out.status === 'saved') { setResult({ kind: 'saved', role: sel.label, v: out.role?.version }); stop(); reload(); return; }
+    if (out.status === 'needPassword') { setNeedPw(true); setPassword(''); setErr(out.wrongPassword ? t('rr.wrongPw') : t('rr.passwordHint')); return; }
+    if (out.status === 'session') { signOut(); return; }
+    setSheet(null);
+    setResult({ kind: out.status, code: [out.error?.code, out.error?.details?.reason].filter(Boolean).join(' · ') });
+  };
+  const label = (op) => (op === 'delete' ? t('rr.op.delete') : op);
+  const mark = (c) => (c.cell === 'yes' ? h('span', { className: 'oc-yes' }, '✓') : c.cell === 'denied' ? h('span', { className: 'oc-no', title: t('rul.denied', { by: c.deniedBy }) }, '✗', small(c.deniedBy))
+    : c.cell === 'na' ? h('span', { className: 'oc-hint' }, '—') : h('span', { className: 'oc-hint' }, '—'));
+  const cellOf = (r, c) => {
+    const cell = matrix ? ruleCell(matrix, r.needs, c.key) : { cell: r.needs ? (can(perms, r.needs) ? 'yes' : 'no') : 'na' };
+    const m = r.needs ? marks[r.needs] : undefined;
+    const mine = editing && sel && c.key === sel.key;
+    const lock = mine ? cellLock(locale, { col: c, needs: r.needs, cell, rules: detail?.rules, perms }) : null;
+    const shown = m === 'add' ? h('span', { className: 'oc-yes' }, '✓', small('add')) : m === 'remove' ? h('span', { className: 'oc-no' }, '—', small('remove')) : mark(cell);
+    const cls = `oc-cc oc-rc${sel && c.key === sel.key ? ' sel' : ''}${m ? ' oc-chg' : ''}`;
+    if (!mine) return h('td', { key: c.key, className: cls, 'data-l': c.label }, c.system && editing ? '🔒' : shown);
+    if (lock || !detail) return h('td', { key: c.key, className: cls, 'data-l': c.label, title: lock?.why }, shown, lock ? small('🔒') : null);
+    return h('td', { key: c.key, className: cls, 'data-l': c.label }, h('button', { type: 'button', className: 'oc-cellbtn', 'aria-pressed': !!m, title: lock?.why,
+      onClick: () => { setMarks(toggleMark(marks, r.needs, cell)); setResult(null); } }, shown));
+  };
+  return h(Block, { load, reload, isEmpty: () => false, perm: 'users:write' }, () => h('div', { className: 'oc-grid2 oc-rules-wrap' },
+    h('div', { className: 'oc-card' },
+      h('div', { className: 'oc-sec' }, h('h3', null, t('rul.who')), h(Badge, null, editing ? t('rr.editing') : t('rr.src')),
+        editing ? (n ? h(Badge, { tone: 'warning' }, t('rr.unsaved', { n })) : null)
+          : editLock ? h(Locked, { label: t('rr.edit'), why: editLock.why, how: editLock.how }) : h(Btn, { size: 'sm', tone: 'primary', onClick: () => { setEditing(true); setResult(null); } }, t('rr.edit'))),
+      cols.length ? h('div', { className: 'oc-sec oc-picks', role: 'group', 'aria-label': t('rr.pick') }, small(t('rr.pick')),
+        cols.map((c) => h(Chip, { key: c.key, on: sel?.key === c.key, onClick: () => choose(c.key) }, c.label, c.system ? ' 🔒' : ''))) : null,
+      h('div', { className: 'oc-scroll' }, h('table', { className: 'oc-tb oc-cards oc-rules' },
+        h('thead', null, h('tr', null, h('th', null, t('rul.h.action')), h('th', null, t('rul.h.needs')),
+          ...(matrix ? cols.map((c) => h('th', { key: c.key, className: `oc-cc oc-rc${sel?.key === c.key ? ' sel' : ''}` }, c.label, small(c.system ? 'system' : c.key))) : [h('th', { key: 'you', className: 'oc-cc' }, t('rul.h.you'))]))),
+        h('tbody', null, rows.map((r) => h('tr', { key: r.op }, h('td', { 'data-l': t('rul.h.action') }, h('b', null, label(r.op))),
+          h('td', { 'data-l': t('rul.h.needs') }, r.needs ? mono(r.needs) : h('span', { className: 'oc-hint' }, t('rr.na'))),
+          ...(matrix ? cols.map((c) => cellOf(r, c)) : [cellOf(r, { key: 'you', label: t('rul.h.you'), system: true })])))))),
+      h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, editing ? t('rr.lockNote') : t('rr.legend'))),
+      editing ? h('div', { className: 'oc-sec oc-foot oc-acts' }, h(Btn, { onClick: stop }, t('cancel')),
+        h(Btn, { tone: 'primary', disabled: !n || !detail, onClick: () => { setSheet('choose'); setErr(null); } }, t('rr.review', { n }))) : null),
+    h('div', { className: 'oc-page' },
+      result ? h('div', { className: 'oc-card oc-st', role: 'status' }, result.kind === 'saved' ? h('b', { className: 'oc-yes' }, t('rr.saved', { r: result.role, v: result.v ?? '?' }))
+        : result.kind === 'stale' ? h(React.Fragment, null, h('b', { className: 'oc-no' }, t('rr.stale')), h('span', { className: 'oc-hint' }, t('rr.staleHint')), mono(result.code), h(Btn, { size: 'sm', onClick: () => { setResult(null); reload(); } }, t('rr.reload')))
+          : h(React.Fragment, null, h('b', { className: 'oc-no' }, t(result.kind === 'forbidden' ? 'rr.forbidden' : 'st.retry')), h('span', { className: 'oc-hint' }, t('rr.forbiddenHint')), mono(result.code))) : null,
+      !matrix ? h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.readOnly')), h('span', { className: 'oc-hint' }, t('rul.roles'))) : null,
+      h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.place')), sel && !sel.system ? h('span', { className: 'oc-hint' }, `${sel.label}: ${sel.holders}`) : null, h('span', { className: 'oc-hint' }, t('rr.placeHint'))),
+      h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.cond')), h(Badge, null, t('rr.condBadge')), h('span', { className: 'oc-hint' }, t('rr.condHint'))),
+      h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.iso')), h(Badge, { tone: 'success' }, t('rr.isoOn')), h('span', { className: 'oc-hint' }, t('rul.isolation')))),
+    h(Sheet, { open: !!sheet, busy, error: err, onClose: () => setSheet(null),
+      title: sel ? t(sheet === 'confirm' ? 'rr.confirm' : 'rr.sheet', { r: sel.label }) : '',
+      footer: sheet === 'confirm'
+        ? h(React.Fragment, null, h(Btn, { onClick: () => { setSheet('choose'); setErr(null); }, disabled: busy }, t('rr.back')), h(Btn, { tone: 'primary', busy, onClick: save }, t('rr.save', { n })))
+        : h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+          h(Btn, { tone: 'primary', onClick: () => { if (plan?.input) { setSheet('confirm'); setErr(null); } else setErr(plan?.error ?? t('rr.nothing')); } }, t('rr.review', { n }))) },
+      h('p', { className: 'oc-hint' }, sheet === 'confirm' ? h(React.Fragment, null, t('rr.stepChoose'), ' · ', h('b', null, t('rr.stepConfirm'))) : h(React.Fragment, null, h('b', null, t('rr.stepChoose')), ' · ', t('rr.stepConfirm'))),
+      sheet === 'confirm' && plan?.changes ? h('div', { className: 'oc-diff' }, h('b', null, t('rr.before')), h('span'), h('b', null, t('rr.after')),
+        plan.changes.flatMap((c) => [h('span', { key: `${c.permission}-b` }, `${c.ops.join(' · ') || c.permission}: ${c.change === 'add' ? '—' : '✓'}`), h('span', { key: `${c.permission}-a` }, '→'),
+          h('span', { key: `${c.permission}-c`, className: c.change === 'add' ? 'oc-yes' : 'oc-no' }, `${c.ops.join(' · ') || c.permission}: ${c.change === 'add' ? '✓' : '—'}`)])) : null,
+      sheet === 'choose' ? h('ul', { className: 'oc-changes' }, Object.entries(marks).map(([p, m]) => h('li', { key: p, className: m === 'add' ? 'oc-yes' : 'oc-no' }, m === 'add' ? '＋ ' : '－ ', t(m === 'add' ? 'rr.grant' : 'rr.revoke', { p })))) : null,
+      sheet === 'confirm' && sel ? h('p', { className: 'oc-warn' }, t('rr.people', { n: sel.holders })) : null,
+      sheet === 'confirm' && marks[entity.access?.delete] ? h('p', { className: 'oc-hint' }, t('rr.archive')) : null,
+      h('label', { className: 'oc-field' }, t('rr.reason'), h('textarea', { value: reason, rows: 3, maxLength: 500, readOnly: sheet === 'confirm', onChange: (e) => setReason(e.target.value) })),
+      needPw && sheet === 'confirm' ? h('label', { className: 'oc-field' }, t('rr.password'), h('input', { type: 'password', autoComplete: 'current-password', value: password, onChange: (e) => setPassword(e.target.value) })) : null,
+      sel ? h('p', { className: 'oc-hint' }, t('rr.via', { r: sel.key, v: detail?.version ?? sel.version ?? '?' })) : null)));
 }
 
 // ---- o6 Modules ---------------------------------------------------------------------------------------------------------------

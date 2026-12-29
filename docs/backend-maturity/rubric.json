@@ -138,8 +138,8 @@
           "id": "OB03-R3",
           "stage": "M2",
           "what": "policy editor in the console",
-          "status": "missing",
-          "ref": "packages/web-shell/src/roles-screen.tsx (roles only)"
+          "status": "present",
+          "ref": "packages/server/src/console/app.mjs (RulesEditor) + model.mjs (accessRows, cellLock, planChange, saveRules) — per-operation access of a collection × roles from core.roles.matrix; edit one tenant role at a time through core.roles.update only (reason, confirm, VERSION_STALE, step-up for high-risk changes, #1163); system roles, base-role grants and deny rules locked with a reason; conditions read only (step (B) deferred until after 0.9.18). Roles are still created and assigned on the web-shell Roles / Users screens."
         }
       ],
       "checks": [
@@ -153,7 +153,8 @@
         "packages/platform/test/ob03-r2c-list.test.mjs",
         "packages/platform/test/ob03-r2-view-window.test.mjs",
         "packages/platform/test/ob-b1-system-scope.test.mjs",
-        "packages/platform/test/ob-b1-explicit-tenant.test.mjs"
+        "packages/platform/test/ob-b1-explicit-tenant.test.mjs",
+        "packages/server/test/ob03-r3-rules-editor.test.mjs"
       ]
     },
     {
