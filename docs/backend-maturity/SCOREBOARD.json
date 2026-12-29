@@ -702,9 +702,14 @@
   "gates": [
     {
       "id": "LEAN-01",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/server/test/at01-tarball-app.test.mjs",
+        "packages/server/test/at33-tarball-app-upgrade.test.mjs",
+        "packages/platform/test/at33-release-check.test.mjs",
+        "packages/server/test/lean01-pinned-artifact.test.mjs"
+      ]
     },
     {
       "id": "LEAN-02",
@@ -754,9 +759,19 @@
     },
     {
       "id": "LEAN-09",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/platform/test/lean09-runtime-denial.test.mjs",
+        "packages/platform/test/ob03-r2a-access.test.mjs",
+        "packages/platform/test/ob03-r2b-rows.test.mjs",
+        "packages/platform/test/ob03-r2c-list.test.mjs",
+        "packages/platform/test/file-links.test.mjs",
+        "packages/platform/test/ob11-upload.test.mjs",
+        "packages/platform/test/ob10-sse.test.mjs",
+        "packages/platform/test/ob10-domain-stream.test.mjs",
+        "packages/platform/test/ob14-mcp-human-confirm.test.mjs"
+      ]
     },
     {
       "id": "LEAN-10",
