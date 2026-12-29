@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-277 -->
+- `tools/silk-ref.mjs` without `--at` now runs at HEAD as documented. Before, every command without `--at` printed usage and exited 2, including `pinned <dir>` as shown in an earlier entry below (L-277).
+
 <!-- [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LEAN-07a/b -->
 - **LEAN-07: the two hand-built samples now run on `createServer`, and a route inside `extend` counts as using the core (owner decisions (a) and (b), 2026-12-29).**
   - `templates/minimal-app` and `examples/personal-assets` build their server with `createServer` of `@bizcity/server`: no Fastify of their own, no health route of their own. Their checks (app table present, session role cannot bypass RLS) are `readinessChecks` (`checks['app:schema']`, `checks['app:rls']`); the module list is `healthInfo` (`data.modules`). Route list, page, web-shell and the no-database mockup `/preview/call` sit in `extend`. `run.mjs` starts the core's server; the mockup forces an unreachable database URL so it never touches a real database.

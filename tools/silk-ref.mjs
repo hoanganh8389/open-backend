@@ -115,7 +115,8 @@ function main(argv) {
   const json = argv.includes('--json');
   const atI = argv.indexOf('--at');
   const at = atI >= 0 ? argv[atI + 1] : 'HEAD';
-  const rest = argv.filter((a, i) => a !== '--json' && i !== atI && i !== atI + 1);
+  // [2026-12-29 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-277: bỏ cặp --at chỉ khi có --at; trước đây atI = -1 ⇒ i !== atI + 1 loại argv[0] (lệnh) ⇒ mọi lệnh không --at in cách dùng, thoát 2
+  const rest = argv.filter((a, i) => a !== '--json' && (atI < 0 || (i !== atI && i !== atI + 1)));
   const [cmd, ...args] = rest;
   const src = gitSource(ROOT, at);
   let index;
