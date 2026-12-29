@@ -2267,12 +2267,12 @@
       "at": "2026-12-28T21:28:48.783Z"
     },
     "packages/server/test/ob15-r2-slo.test.mjs": {
-      "sha": "1e0db7c0ffbcf35aebdf7aece7384acf6ee25a864928c6be2a4786fd370c00ee",
+      "sha": "bf9fb33ebcae2c1dc9e070dfb92ec7fcff522d0229ccdc0de41d25f70cb56bb5",
       "exit": 0,
-      "ms": 37391,
+      "ms": 72352,
       "tests": [
         {
-          "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, nothing approved without the owner",
+          "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, targets = the owner's approval",
           "status": "pass"
         },
         {
@@ -2280,12 +2280,16 @@
           "status": "pass"
         },
         {
+          "name": "OB15-R2 size record: RTO on a ~1 GB dump, ≥ 3 runs, consistent (measured off the board)",
+          "status": "pass"
+        },
+        {
           "name": "OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate",
           "status": "pass"
         }
       ],
-      "commit": "3cf19452b5be5673d9209b82a1e55a18fb0444a4",
-      "at": "2026-12-28T21:45:11.412Z"
+      "commit": "91635719d1701d1b801fe9da57a15aedd53325e3",
+      "at": "2026-12-29T03:55:33.206Z"
     }
   }
 }
