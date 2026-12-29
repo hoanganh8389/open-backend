@@ -410,7 +410,8 @@
         "packages/server/test/at25-outbox.test.mjs",
         "packages/platform/test/ob10-sse.test.mjs",
         "packages/platform/test/ob10-domain-stream.test.mjs",
-        "packages/platform/test/lf10-m3-journey.test.mjs"
+        "packages/platform/test/lf10-m3-journey.test.mjs",
+        "packages/server/test/lf10-server-flags.test.mjs"
       ]
     },
     {
@@ -444,7 +445,8 @@
         "packages/platform/test/file-links.test.mjs",
         "packages/platform/test/import-nen.test.mjs",
         "packages/platform/test/ob11-upload.test.mjs",
-        "packages/platform/test/lf10-m3-journey.test.mjs"
+        "packages/platform/test/lf10-m3-journey.test.mjs",
+        "packages/server/test/lf10-server-flags.test.mjs"
       ]
     },
     {
@@ -1051,7 +1053,7 @@
           "LF-03"
         ],
         "status": "in-progress",
-        "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md; slice B (createServer opt-in files / streams / notifications) after OB-L4 #1169"
+        "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md (#1187); slice B: createServer({ files, streams, notifications }), packages/server/test/lf10-server-flags.test.mjs"
       },
       {
         "id": "LF-11",
