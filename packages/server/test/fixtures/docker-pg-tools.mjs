@@ -19,10 +19,13 @@ export default {
     try { chay(docker('exec', ...c.env, CT, 'pg_dump', '--format=custom', `--file=${t}`, ...(snapshot ? [`--snapshot=${snapshot}`] : []), ...c.args, c.db), 'pg_dump'); chay(docker('cp', `${CT}:${t}`, file), 'docker cp ra'); }
     finally { docker('exec', CT, 'rm', '-f', t); }
   },
-  async restore(conn, file) {
+  // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — like localInstancePgTools: `jobs` > 1 ⇒ pg_restore --jobs; `lastRestoreArgs` lets a test see what ran
+  async restore(conn, file, opts) {
     const c = inCt(conn); const t = tmp();
     chay(docker('cp', file, `${CT}:${t}`), 'docker cp vào');
-    try { chay(docker('exec', ...c.env, CT, 'pg_restore', '--exit-on-error', '--no-owner', '--no-acl', `--dbname=${c.db}`, ...c.args, t), 'pg_restore'); }
+    const args = ['--exit-on-error', '--no-owner', '--no-acl', ...(opts?.jobs > 1 ? [`--jobs=${opts.jobs}`] : []), `--dbname=${c.db}`];
+    this.lastRestoreArgs = args;
+    try { chay(docker('exec', ...c.env, CT, 'pg_restore', ...args, ...c.args, t), 'pg_restore'); }
     finally { docker('exec', CT, 'rm', '-f', t); }
   },
 };
