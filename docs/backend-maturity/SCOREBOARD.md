@@ -193,7 +193,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/uiu10-silk-maturity.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/silk-intake.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
-| OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
+| OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-external-receipt.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/lf07-silk-reuse.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 
