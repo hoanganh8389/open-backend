@@ -1,0 +1,334 @@
+{
+  "$comment": "[2026-12-30 12:08 AM Johnny Chu - Chu Hoàng Anh] OB-L1 — khai cho tools/kiem-cach-dung.mjs: giá trị mẫu (chỉ đọc) cho <…>, lần từ chối đã ghi trong đầu tệp (mã thoát + lý do), và dòng SKIP kèm lý do. Khoá dòng = dòng cách dùng như in bởi --list.",
+  "tools": {
+    "api-surface.mjs": {
+      "lines": {
+        "--consumer open-ketoan=../open-ketoan@origin/dev --consumer open-cake=../open-cake@origin/main --write": {
+          "skip": "writes the snapshot and needs sibling repos"
+        }
+      }
+    },
+    "app-tren-ban-phat-hanh.mjs": {
+      "skip": "downloads a published release and installs an app (network, minutes)"
+    },
+    "backend-maturity.mjs": {
+      "lines": {
+        "--run": {
+          "skip": "runs the declared test files against a database (TEST_DATABASE_URL)"
+        },
+        "--write": {
+          "skip": "writes SCOREBOARD.md / SCOREBOARD.json"
+        }
+      }
+    },
+    "be-mat.mjs": {
+      "lines": {
+        "--ghi": {
+          "skip": "writes docs/trust/be-mat-cong-khai.json"
+        },
+        "--ghi --chi-goi web-shell": {
+          "skip": "writes docs/trust/be-mat-cong-khai.json"
+        }
+      }
+    },
+    "bien-nhan-tai-dung.mjs": {
+      "values": {
+        "<owner/repo>@<commit>": "hoanganh8389/open-kiot@4960488ccbedeefeabf9a6fff4e23bf24274a112"
+      },
+      "lines": {
+        "--write": {
+          "skip": "writes the reuse receipts"
+        },
+        "--ngoai <owner/repo>@<commit>": {
+          "skip": "downloads the connected app through gh api (network) and writes the external receipt"
+        }
+      }
+    },
+    "cong-bo-bien-nhan.mjs": {
+      "lines": {
+        "--tu <sổ cục bộ> <run_id> [<run_id> …]": {
+          "skip": "needs a local evidence ledger and run ids; writes the published receipt"
+        }
+      }
+    },
+    "do-dong-gop.mjs": {
+      "skip": "reads the whole git history of a repo (over 2 minutes here)"
+    },
+    "do-hieu-nang.mjs": {
+      "skip": "performance run of a built app (minutes)"
+    },
+    "do-open-cake-runner.mjs": {
+      "skip": "needs packed core tarballs and an open-cake checkout (network, minutes)"
+    },
+    "do-slo-dx.mjs": {
+      "skip": "measurement runs against a database and writes reports"
+    },
+    "don-csdl-thu.mjs": {
+      "skip": "lists / drops test databases: needs TEST_DATABASE_URL"
+    },
+    "dong-goi.mjs": {
+      "skip": "packs every core package (minutes) and writes tarballs"
+    },
+    "el-sync-chuan.mjs": {
+      "needs": "platform-el",
+      "lines": {
+        "": {
+          "skip": "copies the standard from a bizcity-platform checkout into this repo (writes)"
+        }
+      }
+    },
+    "ghi-bang-chung.mjs": {
+      "skip": "wraps another command and writes evidence"
+    },
+    "gom-migration-nen.cjs": {
+      "skip": "needs a pg_dump of a reference database (dump.sql, funcs.sql) and writes the baseline migration"
+    },
+    "kiem-ban-phat-hanh.mjs": {
+      "skip": "needs a built release bundle directory"
+    },
+    "kiem-bao-mat.mjs": {
+      "values": {
+        "<thư mục>": "templates/tarball-app"
+      },
+      "lines": {
+        "--ghi": {
+          "skip": "writes the security debt ledger"
+        },
+        "--phu-thuoc": {
+          "skip": "queries the npm advisory database (network)"
+        },
+        "--check --phu-thuoc": {
+          "skip": "queries the npm advisory database (network)"
+        }
+      }
+    },
+    "kiem-chu-thanh-phan.mjs": {
+      "lines": {
+        "--write": {
+          "skip": "writes docs/ui/CHU-THANH-PHAN.json"
+        }
+      }
+    },
+    "kiem-dau.mjs": {
+      "values": {
+        "<ref>": "origin/main"
+      }
+    },
+    "kiem-dem.mjs": {
+      "values": {
+        "<thư mục>": "templates/tarball-app"
+      },
+      "lines": {
+        "--ghi": {
+          "skip": "writes the counting debt ledger"
+        }
+      }
+    },
+    "kiem-i18n.mjs": {
+      "skip": "needs the bizcity-platform checker (BIZCITY_PLATFORM_DIR); kiem-truoc-merge runs it when present"
+    },
+    "kiem-ke-thua.mjs": {
+      "skip": "needs bizcity-platform and agentless-skill checkouts"
+    },
+    "kiem-lean-code.mjs": {
+      "skip": "needs the analyser installed (cd tools/lean-code && npm ci)"
+    },
+    "kiem-lien-ket.mjs": {
+      "values": {
+        "DIR": "docs/ui"
+      }
+    },
+    "kiem-lint.mjs": {
+      "needs": "platform-lint"
+    },
+    "kiem-loi-da-gap.mjs": {
+      "values": {
+        "<md>": "docs/LOI-DA-GAP.md",
+        "<json>": "tools/kiem-loi-da-gap.no.json",
+        "<start|migrate.apply|module.upgrade|action.write>": "start"
+      },
+      "lines": {
+        "--ghi": {
+          "skip": "writes the debt ledger"
+        },
+        "--json --kho <repo>=<thư mục> --so-bang-chung <repo>=<sổ>": {
+          "skip": "needs other repos and their evidence ledgers"
+        }
+      }
+    },
+    "kiem-luoc-do.mjs": {
+      "skip": "needs an app's migrations and a database"
+    },
+    "kiem-mau-ghim.mjs": {
+      "lines": {
+        "--write": {
+          "skip": "writes the pinned template list"
+        }
+      }
+    },
+    "kiem-mo-hinh.mjs": {
+      "values": {
+        "<tên>": "chu-du-lieu"
+      }
+    },
+    "kiem-ranh-gioi.mjs": {
+      "lines": {
+        "--ghi": {
+          "skip": "writes the boundary debt ledger"
+        }
+      }
+    },
+    "kiem-repo-khach.mjs": {
+      "skip": "needs a client repository checkout"
+    },
+    "kiem-thu-vien.mjs": {
+      "needs": "platform-symbols"
+    },
+    "kiem-tien.mjs": {
+      "lines": {
+        "--ghi": {
+          "skip": "writes the money-rule debt ledger"
+        },
+        "--goc ../open-cake --duoi apps/api/src,packages": {
+          "skip": "needs an open-cake checkout next to this repo"
+        }
+      }
+    },
+    "kiem-truoc-merge.mjs": {
+      "skip": "runs the whole pre-merge gate (this check is part of it or reported next to it)"
+    },
+    "kiem-uif-ung-dung.mjs": {
+      "values": {
+        "<thư mục>": "tools/fixtures/uif-ung-dung/dung"
+      },
+      "lines": {
+        "--app <thư mục> --ghi": {
+          "skip": "writes the app's UIF debt ledger"
+        }
+      }
+    },
+    "ma-tran-app.mjs": {
+      "skip": "needs an open-cake checkout, installs and builds (minutes)"
+    },
+    "ma-tran-ban-phat-hanh.mjs": {
+      "skip": "downloads published releases (network, minutes)"
+    },
+    "migration-app-tren-ung-vien.mjs": {
+      "lines": {
+        "": {
+          "skip": "needs an open-ketoan checkout and a database (minutes)"
+        }
+      }
+    },
+    "opensilk-template.mjs": {
+      "values": {
+        "<thư mục khuôn>": "templates/item-business-app"
+      },
+      "lines": {
+        "digest <thư mục khuôn>": {
+          "skip": "prints the digest; with --write it rewrites the manifest — run read-only form only via check"
+        },
+        "create <tên> --template <id|thư mục>": {
+          "skip": "creates an app directory (writes)"
+        }
+      }
+    },
+    "scoreboard-dx.mjs": {
+      "lines": {
+        "--check --app open-cake=../open-cake --app open-ketoan=../open-ketoan": {
+          "skip": "needs open-cake and open-ketoan checkouts"
+        },
+        "--measure --app open-cake=../open-cake": {
+          "skip": "needs an open-cake checkout and writes measurements"
+        }
+      }
+    },
+    "silk-ref.mjs": {
+      "values": {
+        "<id>": "trust.authorization",
+        "<tham chiếu>…": "hoanganh8389/open-silk:trust.authorization@0.1.0#sha256:16d56f96bebe9c27b670ab4a7d7d8fd16abcf7ef341bb5d9af27705b547613b0",
+        "<tệp biên nhận>": "docs/receipts/LF-07-lean-silk-reuse.json",
+        "<thư mục ghim>": "docs/receipts/external/open-kiot@4960488c",
+        "<dir>": "docs/receipts/external/open-kiot@4960488c"
+      }
+    },
+    "sinh-ban-sao.mjs": {
+      "skip": "needs a built app module and writes a replica migration"
+    },
+    "stability-maturity.mjs": {
+      "lines": {
+        "--run": {
+          "skip": "runs the stability tests against a database and writes evidence"
+        },
+        "": {
+          "skip": "writes docs/trust/STABILITY-MATURITY.md (rebuild from saved evidence)"
+        }
+      }
+    },
+    "stability-silk.mjs": {
+      "lines": {
+        "": {
+          "skip": "writes docs/silk/trust.*.silk.md pinned to HEAD"
+        }
+      }
+    },
+    "tim-loi.mjs": {
+      "values": {
+        "<từ khoá…>": "silk-ref"
+      }
+    },
+    "trust-scoreboard.mjs": {
+      "lines": {
+        "--run": {
+          "skip": "runs the trust tests against a database and writes evidence"
+        },
+        "": {
+          "skip": "writes docs/trust/TRUST-SCOREBOARD.md (rebuild from saved evidence)"
+        }
+      }
+    },
+    "uif-sync-golden.mjs": {
+      "needs": "platform-golden",
+      "lines": {
+        "": {
+          "skip": "writes the golden profiles copy (and needs a bizcity-platform checkout)"
+        }
+      }
+    },
+    "ung-vien-loi.mjs": {
+      "lines": {
+        "--apps ../open-ketoan,../open-cake,../open-kiot": {
+          "skip": "needs open-ketoan, open-cake and open-kiot checkouts"
+        }
+      }
+    },
+    "va-tep.mjs": {
+      "skip": "patches files listed in a JSON plan (writes)"
+    }
+  },
+  "needs": {
+    "platform-lint": {
+      "env": "BIZCITY_PLATFORM_DIR",
+      "path": "../bizcity-platform",
+      "file": "tools/lint.mjs",
+      "reason": "needs a bizcity-platform checkout with tools/lint.mjs (BIZCITY_PLATFORM_DIR, or ../bizcity-platform)"
+    },
+    "platform-symbols": {
+      "env": "BIZCITY_PLATFORM_DIR",
+      "file": "tools/symbol-inventory.mjs",
+      "reason": "needs BIZCITY_PLATFORM_DIR pointing at a bizcity-platform checkout with tools/symbol-inventory.mjs"
+    },
+    "platform-golden": {
+      "env": "BIZCITY_PLATFORM_DIR",
+      "path": "../bizcity-platform",
+      "file": "schema/item-lifecycle/golden-profiles.json",
+      "reason": "needs a bizcity-platform checkout with schema/item-lifecycle/golden-profiles.json"
+    },
+    "platform-el": {
+      "env": "BIZCITY_PLATFORM_DIR",
+      "path": "../bizcity-platform",
+      "file": "schema/verification-run/verification-run.schema.json",
+      "reason": "needs a bizcity-platform checkout with the bizcity_verification_run@1 standard"
+    }
+  }
+}
