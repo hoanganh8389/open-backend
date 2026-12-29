@@ -180,9 +180,10 @@ runDbSuite('UIF-C14.business-template', 'templates/item-business-app/test/golden
 }
 // [2026-12-06 07:30 PM Johnny Chu - Chu Hoàng Anh] UIF-OS-4g — UIF-C16: UIF-AT14 của LÕI, số đo thật theo tải công bố (30 chuỗi × 7 bước = 210 lần gọi cổng ghi); số tuyệt đối là MỐC của máy chạy, không phải SLA
 const at14Out = path.join(tmpdir(), `uif-at14-${process.pid}.json`);
+// [2026-12-29 11:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16 in trung vị đầu/cuối, tăng trễ (chỉ ghi) và số dòng đọc mỗi lần gọi (cái chặn mới) thay cho p95 hai cửa sổ.
 runDbSuite('UIF-C16.perf', 'packages/platform/test/item-perf.test.mjs', 1, 'AT14 gọn CSDL + hiệu năng của cổng ghi: không N+1, trễ không xấu đi theo kích thước, chỉ mục dùng được, 0 bảng mới', {
   env: { UIF_AT14_OUT: at14Out }, timeout: 480000,
-  after: () => { try { const m = JSON.parse(readFileSync(at14Out, 'utf8')); return ` [tải ${m.load.calls} lần gọi; ${m.queries.batch1} truy vấn/bước lẻ, lô 7 bước ${m.queries.batch7}; p50 ${m.latency_ms.p50} ms, p95 ${m.latency_ms.p95} ms (đầu ${m.latency_ms.first100_p95} → cuối ${m.latency_ms.last100_p95}); bảng ${m.tables.before}→${m.tables.after}]`; } catch { return ''; } },
+  after: () => { try { const m = JSON.parse(readFileSync(at14Out, 'utf8')); return ` [tải ${m.load.calls} lần gọi; ${m.queries.batch1} truy vấn/bước lẻ, lô 7 bước ${m.queries.batch7}; p50 ${m.latency_ms.p50} ms, p95 ${m.latency_ms.p95} ms; trung vị đầu ${m.latency_ms.first_p50} → cuối ${m.latency_ms.last_p50} (×${m.latency_ms.grow_raw}, chỉ ghi); dòng đọc/lần gọi ${m.rows_read_per_call.first} → ${m.rows_read_per_call.last} (×${m.rows_read_per_call.grow}, chặn < 2×); bảng ${m.tables.before}→${m.tables.after}]`; } catch { return ''; } },
 });
 runDbSuite('UIF-C9.journey', 'packages/platform/test/item-journey.test.mjs', 7, 'hành trình theo mặt hàng: docs-only trung thực, khuôn không tiền, thứ tự, phân trang, cô lập, branchScope');
 
