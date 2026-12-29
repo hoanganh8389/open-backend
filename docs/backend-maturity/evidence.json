@@ -2332,10 +2332,35 @@
       "commit": "e9f1f644c07862cf2509da2efd5d4684ba668082",
       "at": "2026-12-29T03:45:37.031Z"
     },
+    "packages/server/test/ob03-r3-rules-editor.test.mjs": {
+      "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
+      "exit": 0,
+      "ms": 12887,
+      "tests": [
+        {
+          "name": "model: rows from access (G4), legacy collections have none; columns are active roles, system roles locked",
+          "status": "pass"
+        },
+        {
+          "name": "model: a cell says why it may not be marked; marks toggle; one role per plan with a reason",
+          "status": "pass"
+        },
+        {
+          "name": "model: outcomes of a save; step-up then the same save again (AUTH_STEP_UP_REQUIRED)",
+          "status": "pass"
+        },
+        {
+          "name": "real path: high-risk grant asks for the password, step-up, then saved; stale version refused; a reader refused; only get + update mounted",
+          "status": "pass"
+        }
+      ],
+      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
+      "at": "2026-12-29T04:16:16.056Z"
+    },
     "packages/platform/test/lean09-runtime-denial.test.mjs": {
       "sha": "e2428dded10d78c42db36026dab450388da500c1927e57bdd5afe07abfa4f11c",
       "exit": 0,
-      "ms": 12597,
+      "ms": 8378,
       "tests": [
         {
           "name": "ma trận LEAN-09: đủ sáu lớp; mọi ô trỏ test cũ còn tồn tại đúng tên",
@@ -2366,32 +2391,8 @@
           "status": "pass"
         }
       ],
-      "commit": "fe31f108e8da3624de0bd663cf297da861829a60",
-      "at": "2026-12-29T04:15:38.548Z"
-    "packages/server/test/ob03-r3-rules-editor.test.mjs": {
-      "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
-      "exit": 0,
-      "ms": 12887,
-      "tests": [
-        {
-          "name": "model: rows from access (G4), legacy collections have none; columns are active roles, system roles locked",
-          "status": "pass"
-        },
-        {
-          "name": "model: a cell says why it may not be marked; marks toggle; one role per plan with a reason",
-          "status": "pass"
-        },
-        {
-          "name": "model: outcomes of a save; step-up then the same save again (AUTH_STEP_UP_REQUIRED)",
-          "status": "pass"
-        },
-        {
-          "name": "real path: high-risk grant asks for the password, step-up, then saved; stale version refused; a reader refused; only get + update mounted",
-          "status": "pass"
-        }
-      ],
-      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
-      "at": "2026-12-29T04:16:16.056Z"
+      "commit": "f5435264396905646f1a57b0003cfb99a2fe6a14",
+      "at": "2026-12-29T04:25:16.391Z"
     }
   }
 }
