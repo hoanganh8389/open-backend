@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 12:19 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-P -->
+- **Where the 1 GB restore time goes, measured** (`docs/ops/ob15-rto-size-1024mb-phases.json`, third record; the other two are unchanged). One serial `pg_restore --verbose` per variant on its own container, same custom-format export:
+  - copying table data is 89–93 % of every run; index and constraint builds together take 20–43 s;
+  - the best run was 324 s (`wal_level=minimal` + `--single-transaction`, which needs a server restart), still over the approved 5 min;
+  - `--single-transaction` saved about 10–15 s on constraints; the other session settings moved index builds by a few seconds; larger swings came from the shared machine.
+  Restore-side settings alone cannot bring 1 GB under 5 min here. The tool is `packages/server/test/ob15-restore-phases.mjs`, checked by `ob15-restore-phases.test.mjs`.
+
 <!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact -->
 - **FR04 evidence on the artifact path: the sample app installed from the packed tarball keeps tenant B out of tenant A's notes.** New check `packages/server/test/fr04-artifact-collection.test.mjs` (1). It packs the core, copies `templates/tarball-app` outside the repo, installs it offline, migrates with `APP_RUNTIME_ROLE`, installs modules, bootstraps the owner, then runs it in production as the runtime role. Over HTTP only:
   - `hello.note` create, get, update, list and archive work, and a resend with the same Idempotency-Key returns the same row;
