@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] S047-48-LOI -->
+- **`@bizcity/web-shell` date and number inputs let the app's own input class win (owner decision 2026-12-29; open-ketoan S047-48).**
+  - `DateInputProps.inputClassName` (new, optional) puts a class on the input itself; `className` still goes on the `span.bz-date` wrapper. An app that styles its inputs with one class (open-ketoan `.input`) can now use `DateInput` without breaking its layout.
+  - The look rules of the date input (`.bz-date input`, the `.bz-date-*` widths) and of `.bz-num-input` now sit in `:where()` (specificity 0), so any app class on the input wins even though the core CSS loads later. Structure keeps its specificity: the wrapper, the calendar button, the 26px kept for it, the red border on error, and the joined ▲▼ buttons of `NumInput`.
+  - **What looks different (measured in Edge headless):** in the core `FormSheet` / `ListScreen` / `RefPicker` areas (`.bz-sheet`, `.bz-list`, `.bz-ref`) a date input is now 36px high with an 8px radius like the inputs beside it (was 28px / 4px); in a grid filter row its left padding is 4px like the other filter inputs (was 8px). Number inputs and inputs with no app class look as before. open-cake uses neither component. open-kiot uses `DateInput` in 9 places; every app rule that reaches those inputs has specificity ≥ (0,2,1) and already won, so nothing changes there.
+  - Test: `packages/web-shell/test/s047-48-o-ngay-o-so.test.mjs` (2); browser check `node packages/web-shell/test/chup/chup-o-ngay-o-so.mjs` (ĐẠT).
 <!-- [2026-12-29 02:49 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02b -->
 - **App templates declare the agreed Node.js runtime too.** `templates/tarball-app` (the template `bizcity init` copies), `templates/extension-app` and `templates/workspace-app` now carry `"engines": { "node": ">=22.12" }`, the same value as the core packages and `bizcity doctor`, so a new app states its runtime from the first commit. The `lean02-runtime` test now checks all three. The bundled template reaches users with the next release (lane R); nothing changes in 0.9.18.
 
