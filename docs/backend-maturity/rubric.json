@@ -708,8 +708,11 @@
     {
       "id": "LEAN-08",
       "stage": "M5",
-      "lane": "OB-L4",
-      "what": "an independent agent uses a canonical Silk with evidence"
+      "lane": "OB-L2",
+      "what": "an independent agent uses a canonical Silk with evidence",
+      "checks": [
+        "packages/cli/test/lean08-independent-silk.test.mjs"
+      ]
     },
     {
       "id": "LEAN-09",
