@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:38 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 -->
+- **`@bizcity/web-shell/dock-kit` tab workspace and dock seams, slices 06b-2…06b-4 (PHASE-008 SUC-06b; open-ketoan S047-50).** All additive (K1).
+  - T4 `TabWorkspaceProps.metaKey`: when it changes, `metaOf` runs again for tabs that have no `meta` yet (never overwrites). New pure `fillTabMeta`.
+  - T5 `TabWorkspaceProps.onBlocked(pathnames)`: called once when a tab turns blocked through `status`; again if it is unblocked and blocked again. New pure `newlyBlocked`.
+  - T7 server drafts: `AsyncDraftKeeper`, `AnyDraftKeeper`, `coreDraftKeeper(transport, { docType, title })` over `core.draft.mine / get / save / discard` (key ⇒ `docRef` of one draft of the keeper's own `docType`; writes per key serialised and coalesced; version conflict ⇒ reload and write once more; read failure ⇒ undefined; no `core.draft` ⇒ no-op), `CoreDraftTransport`, `DraftsProvider`, and `useKeptDraftAsync` (returns `ready`; never writes before the first read).
+  - T8 `useDockWindow` takes an optional third argument `kept: DockKept` (`{ kind, draft() }`); `setDockKept(store, id, kept)` (kept drafts live beside the store, not on `DockWin`); `dockDraftKey`; `keepDockDrafts(store, keeper, { tabs?, all? })` keeps the drafts of unsaved windows when a tab closes or before sign-out.
+  - Fix: opening a new tab in `TabWorkspace` mounted its body twice; it now mounts once.
+  - Tests: `packages/web-shell/test/suc-06b-2-khung.test.mjs` (9); browser check `packages/web-shell/test/chup/thu-khung-the.mjs` (Edge headless, 16).
+
 <!-- [2026-12-29 11:28 AM Johnny Chu - Chu Hoàng Anh] AT-30 kiem-repo-khach-nguon -->
 - **`kiem-repo-khach` reads a source tree the way a release package ships it.** With `--loi <source dir>`, only the files listed in the outermost `package.json` `files` (plus package.json, README, LICENSE) count as core. Before, test fixtures counted too: `packages/server/test/fixtures/at31/ext/migrations/0200_shop_ext.sql` became the "last core migration" and the sample repo `templates/extension-app` failed with a false migration-order error. A pasted core file and a migration that sorts before the real core migrations are still caught.
 
