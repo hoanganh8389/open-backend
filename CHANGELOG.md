@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] DUTY-VIEW-ANY -->
+- **A duty can name more rights that let a seat see and check it: `DutyDef.alsoSeeWith` (open-ketoan L2-02, owner decision 2026-12-29).** Any one is enough, judged on the seat like `permission`, at any purpose (operate, approve, report). Seeing is not signing: these rights are judged before a maker exists (`system:none`, amount 0), the way a sign right is judged before a check, so a separation rule on a sign right does not hide the duty from the person who signs it. Used by `core.duty.get`, `core.duty.check` and the day count (`/api/v1/workspace/day`, a place counts when any right sees it). Signing still needs `signPermission`; a seat still sees only its own places. Without `alsoSeeWith` nothing changes. Typical use: `alsoSeeWith: [signPermission]` so a store lead who holds only the close-day right sees the close-day duty. Test: `packages/platform/test/duty-view-any.test.mjs` (6).
+
 <!-- [2026-12-29 11:28 AM Johnny Chu - Chu Hoàng Anh] AT-30 kiem-repo-khach-nguon -->
 - **`kiem-repo-khach` reads a source tree the way a release package ships it.** With `--loi <source dir>`, only the files listed in the outermost `package.json` `files` (plus package.json, README, LICENSE) count as core. Before, test fixtures counted too: `packages/server/test/fixtures/at31/ext/migrations/0200_shop_ext.sql` became the "last core migration" and the sample repo `templates/extension-app` failed with a false migration-order error. A pasted core file and a migration that sorts before the real core migrations are still caught.
 
