@@ -8,6 +8,8 @@ import { createClient } from '@bizcity/web-shell/api-client';
 import { createHttpCall } from '@bizcity/web-shell/action-client';
 // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in moved to the neutral sign-in page; the console only ever runs for a user the server let in
 import { InspectorBar } from '@bizcity/web-shell/inspector-bar';
+// [2026-12-29 03:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 opens a trace in the inspector bar through its own URL parameter
+import { soiHref, SOI_EVENT } from '@bizcity/web-shell/inspector-model';
 import { ScreenRenderer } from '@bizcity/web-shell/components';
 // [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — numbers go through the shared web-shell formatter (R-STD-I18N-10), not toLocaleString
 import { num, intlLocale, dateTime } from '@bizcity/web-shell/format';
@@ -16,6 +18,7 @@ import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
   opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
@@ -314,12 +317,12 @@ const when = (iso, locale) => (iso ? dateTime(iso, { locale: intlLocale(locale) 
 const newKey = () => globalThis.crypto.randomUUID();
 
 /** Loads routes once, then the read action when the caller may use it; `gate` = 'ok' | 'denied' | 'absent'. */
-function useOps(readId, perm) {
+function useOps(readId, perm, input) {
   const { perms } = useCtx();
   return useLoad(async () => {
     const routes = await client.routes();
     const gate = opsAvailability(routes, perms, readId, perm);
-    return { routes, gate, data: gate === 'ok' ? await call(readId) : null };
+    return { routes, gate, data: gate === 'ok' ? await call(readId, input) : null };
   }, [readId, perms]);
 }
 
@@ -452,6 +455,123 @@ function Events() {
         h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null));
 }
 
+// ---- p4 Logs -------------------------------------------------------------------------------------------------------------------------------
+// [2026-12-29 03:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4: recent requests (core.inspect.traces), one trace with its events and evidence (core.inspect.trace + links), the trace pack,
+//   the sampling flag (Q8: only from a ticked sheet, only when the app mounts core.inspect.sample and the inspector is sampled) and one evidence record by id.
+const timeOf = (iso, locale) => (iso ? dateTime(iso, { locale: intlLocale(locale) }) : '—');
+function Logs({ route }) {
+  const { t } = useCtx();
+  const tab = (k) => h(Chip, { key: k, on: route.tab === k, onClick: () => go({ page: 'logs', tab: k }) }, t(`log.${k}`));
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('log.title')), h('div', { className: 'oc-tabs' }, tab('requests'), tab('evidence'))),
+    route.tab === 'evidence' ? h(EvidenceTab, { route }) : h(RequestsTab, { route }));
+}
+
+function RequestsTab({ route }) {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useOps('core.inspect.traces', 'devtools:read', { limit: 50 });
+  const [sheet, setSheet] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const save = async () => {
+    const req = sampleRequest(sheet);
+    if (!req) return;
+    setBusy(true); setErr(null);
+    try { await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setSheet(null); reload(); }
+    catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('log.hint')),
+    h(OpsGate, { load, reload, readId: 'core.inspect.traces', perm: 'devtools:read', isEmpty: () => false }, (d) => {
+      if (!d.data.enabled) return h(State, { kind: 'empty', title: t('log.off'), desc: t('log.offHint') });
+      const ctl = sampleControl(locale, d.data, d.routes, perms);
+      const label = ctl ? t(ctl.action === 'stop' ? 'log.stop' : 'log.sample') : '';
+      const rows = logRows(locale, d.data.traces);
+      return h(React.Fragment, null,
+        h('div', { className: 'oc-pg-head oc-acts' }, h(Badge, { tone: d.data.sampling ? 'info' : undefined }, modeText(locale, d.data, Date.now(), (ms) => dateTime(new Date(ms).toISOString(), { locale: intlLocale(locale) }))),
+          ctl ? (ctl.lock ? h(Locked, { label, why: ctl.lock.why, how: ctl.lock.how }) : h(Btn, { size: 'sm', onClick: () => { setSheet({ action: ctl.action, key: newKey(), confirmed: false }); setErr(null); } }, label)) : null,
+          h(Btn, { size: 'sm', tone: 'ghost', onClick: reload }, t('st.retry'))),
+        h('div', { className: route.trace ? 'oc-pg' : undefined },
+          rows.length === 0 ? h(State, { kind: 'empty', title: t('log.empty'), desc: t('log.emptyHint') })
+            : h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
+              h('thead', null, h('tr', null, ['when', 'request', 'result', 'time', 'sql'].map((k) => h('th', { key: k }, t(`log.h.${k}`))))),
+              h('tbody', null, rows.map((r) => h('tr', { key: r.traceId, className: r.traceId === route.trace ? 'on' : undefined },
+                h('td', { 'data-l': t('log.h.when') }, timeOf(r.startedAt, locale)),
+                h('td', { 'data-l': t('log.h.request') }, h('a', { href: routeHash({ page: 'logs', tab: 'requests', trace: r.traceId }) }, mono(r.request))),
+                h('td', { 'data-l': t('log.h.result') }, h(Badge, { tone: r.result.tone ?? undefined }, r.result.text)),
+                h('td', { 'data-l': t('log.h.time') }, mono(`${num(r.ms, { locale: intlLocale(locale) })} ms`)),
+                h('td', { 'data-l': t('log.h.sql') }, mono(num(r.sql, { locale: intlLocale(locale) })))))))),
+          route.trace ? h(TraceCard, { key: route.trace, traceId: route.trace }) : null));
+    }),
+    h(Sheet, { open: !!sheet, title: sheet ? t(sheet.action === 'stop' ? 'log.stopSheet' : 'log.sampleSheet') : '', onClose: () => setSheet(null), busy, error: err,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'primary', busy, disabled: !sampleRequest(sheet), onClick: save }, sheet ? t(sheet.action === 'stop' ? 'log.stop' : 'log.sample') : '')) },
+      sheet ? h('p', null, t(sheet.action === 'stop' ? 'log.stopBody' : 'log.sampleBody')) : null,
+      sheet ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
+}
+
+function TraceCard({ traceId }) {
+  const { t, locale } = useCtx();
+  const [load, reload] = useLoad(async () => {
+    const [d, links] = await Promise.all([call('core.inspect.trace', { traceId }), call('core.inspect.links', { traceId }).catch(() => ({ events: [], audit: [] }))]);
+    return { d, links };
+  }, [traceId]);
+  const [packErr, setPackErr] = useState(null);
+  const pack = async () => {
+    setPackErr(null);
+    try {
+      const p = await call('core.inspect.pack', { traceId });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' }));
+      a.download = `trace-${traceId}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (e) { setPackErr(toUiError(e)?.message ?? String(e)); }
+  };
+  const inBar = () => { history.pushState(history.state, '', soiHref(location.href, traceId)); dispatchEvent(new Event(SOI_EVENT)); };
+  const close = h(Btn, { size: 'sm', tone: 'ghost', onClick: () => go({ page: 'logs', tab: 'requests' }) }, t('log.close'));
+  if (load.status === 'failed' && (load.error?.code === 'NOT_FOUND' || load.error?.status === 404)) return h('div', { className: 'oc-card oc-pg-op' }, h(State, { kind: 'empty', title: t('log.gone') }), close);
+  return h('div', { className: 'oc-card oc-pg-op' }, h(Block, { load, reload, isEmpty: () => false }, ({ d, links }) => {
+    const f = traceFacts(d);
+    return h(React.Fragment, null,
+      h('div', { className: 'oc-pg-head' }, mono(String(d.root ?? '')), ' ', f.status !== null ? h(Badge, { tone: f.status >= 500 ? 'danger' : f.status >= 400 ? 'warning' : 'success' }, String(f.status)) : null,
+        ' · ', mono(`${num(f.ms, { locale: intlLocale(locale) })} ms`)),
+      h('table', { className: 'oc-tb oc-kv' }, h('tbody', null,
+        h('tr', null, h('th', null, t('log.trace', { t: '' })), h('td', null, mono(traceId))),
+        h('tr', null, h('th', null, t('log.action')), h('td', null, f.actions.length ? f.actions.map((a, i) => h('div', { key: i }, mono(a.action), ' ', small(`${a.outcome}${a.code ? ` · ${a.code}` : ''} · ${num(a.ms, { locale: intlLocale(locale) })} ms`))) : t('log.none'))),
+        h('tr', null, h('th', null, t('log.spans')), h('td', null, mono(`${f.spans} · SQL ${f.sql}`))),
+        h('tr', null, h('th', null, t('log.events')), h('td', null, links.events.length ? links.events.map((e) => h('div', { key: e.id }, mono(e.type), ' ',
+          small((e.deliveries ?? []).map((x) => `${x.consumer}: ${x.status ?? '—'}`).join(' · ')))) : t('log.none'))),
+        h('tr', null, h('th', null, t('log.audit')), h('td', null, links.audit.length ? links.audit.map((a) => h('div', { key: a.id }, h('a', { href: routeHash({ page: 'logs', tab: 'evidence', ev: String(a.id) }) }, mono(`#${a.id}`)), ' ', small(`${a.action}${a.ok ? '' : ` · ${a.code ?? 'error'}`}`))) : t('log.none'))))),
+      packErr ? h('p', { className: 'oc-err', role: 'alert' }, packErr) : null,
+      h('div', { className: 'oc-acts' }, h(Btn, { size: 'sm', onClick: pack }, t('log.pack')), h(Btn, { size: 'sm', onClick: inBar }, t('log.inBar')), close),
+      small(t('log.packHint')));
+  }));
+}
+
+function EvidenceTab({ route }) {
+  const { t, perms, locale } = useCtx();
+  const [text, setText] = useState(route.ev ?? '');
+  const [err, setErr] = useState(null);
+  const [gate] = useLoad(async () => opsAvailability(await client.routes(), perms, 'core.evidence.get', 'documents:read'), [perms]);
+  const [load, reload] = useLoad(async () => (route.ev ? call('core.evidence.get', { id: route.ev }) : null), [route.ev]);
+  const open = (e) => { e.preventDefault(); const r = evidenceId(locale, text); setErr(r.error ?? null); if (r.id) go({ page: 'logs', tab: 'evidence', ev: r.id }); };
+  if (gate.status === 'done' && gate.data === 'denied') return h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'documents:read' }) });
+  if (gate.status === 'done' && gate.data === 'absent') { const l = notMountedLock(locale, 'core.evidence.get'); return h(State, { kind: 'empty', title: t('na.title'), desc: `${l.why} ${l.how}` }); }
+  return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('ev.hint')),
+    h('form', { className: 'oc-acts', onSubmit: open }, h('label', { className: 'oc-field' }, t('ev.find'), h('input', { value: text, inputMode: 'numeric', onChange: (e) => setText(e.target.value) })),
+      h(Btn, { tone: 'primary', type: 'submit' }, t('ev.open'))),
+    err ? h('p', { className: 'oc-err', role: 'alert' }, err) : null,
+    route.ev ? h(Block, { load, reload, isEmpty: (d) => !d }, (ev) => {
+      const v = evidenceVerdict(locale, ev);
+      const row = (k, val) => h('tr', null, h('th', null, t(`ev.h.${k}`)), h('td', null, val));
+      return h('div', { className: 'oc-card oc-pg-op' }, h('div', { className: 'oc-pg-head' }, mono(`#${ev.id}`), ' ', h(Badge, { tone: v.tone ?? undefined }, v.text)),
+        h('table', { className: 'oc-tb oc-kv' }, h('tbody', null,
+          row('at', timeOf(ev.at, locale)), row('actor', mono(`${ev.actor.kind}:${ev.actor.id}${ev.actor.via ? ` via ${ev.actor.via}` : ''}`)), row('action', mono(ev.action)),
+          row('object', mono(`${ev.object.type}${ev.object.id ? ` ${ev.object.id}` : ''}`)), row('request', mono(ev.requestId ?? '—')),
+          row('result', h(Badge, { tone: ev.result.ok ? 'success' : 'danger' }, ev.result.ok ? 'ok' : (ev.result.code ?? 'error'))),
+          row('chain', mono(`seq ${ev.chain.seq ?? '—'} · ${(ev.chain.hash ?? '—').slice(0, 16)}`)))),
+        h('h3', null, t('ev.h.changes')), h('pre', { className: 'oc-pre' }, prettyBody(locale, JSON.stringify(ev.changes))));
+    }) : null);
+}
+
 // ---- p5 · p6 API Playground --------------------------------------------------------------------------------------------------------------
 // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6: operations from the caller's own OpenAPI document; a call runs with the session token (memory only, never rendered or copied);
 //   "Copy as curl" writes $TOKEN; a write opens the p6 confirmation and each send carries a new Idempotency-Key. No key field, no new write path: the server decides.
@@ -574,14 +694,14 @@ function NotMounted({ actions }) {
 // ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
 const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
   // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
-  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
+  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
   ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events) : route.page === 'playground' ? h(Playground, { route, me })
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

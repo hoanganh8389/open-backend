@@ -84,3 +84,6 @@ body { background: var(--background); color: var(--foreground); font-family: var
 .oc-warn { background: #fef3c7; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0 0; }
 .oc-kv th { text-align: left; width: 34%; font-weight: 600; }
 @media (max-width: 720px) { .oc-pg { grid-template-columns: 1fr; } .oc-pg-list { max-height: 40vh; } }
+/* [2026-12-29 03:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs */
+.oc-tabs { display: flex; gap: 6px; }
+.oc-tb tr.on td { background: var(--muted, #f3f4f6); }

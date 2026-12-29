@@ -108,6 +108,10 @@ try {
   await click('button', 'Send…'); await until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'p6 sheet');
   await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p6-write-confirm');
   await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Cancel').click(), true)`);
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 recent requests, one trace with its events and evidence, one evidence record
+  await goto('#/logs'); await until(text('Inspector mode') + ` && ${text('POST /api/v1/obc/notes')}`, 'p4'); await shot('ops-p4-logs');
+  await js(`([...document.querySelectorAll('td a')].find((a) => a.innerText.startsWith('POST /api/v1/obc/notes'))?.click(), true)`); await until(text('Download trace pack') + ` && ${text('obc.note.')}`, 'p4 trace'); await shot('ops-p4-trace');
+  await js(`([...document.querySelectorAll('td a')].find((a) => a.innerText.startsWith('#'))?.click(), true)`); await until(text('hash') + ` && ${text('Changes')}`, 'p4 evidence'); await shot('ops-p4-evidence');
   await size(390, 820, true); await goto('#/playground?q=jobs&op=core.jobs.list'); await until(text('core.jobs.list'), 'p8 playground'); await shot('ops-p8-phone-playground'); await size(1400, 900);
   await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');
   await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');
