@@ -19,6 +19,7 @@
  * Bộ đọc multipart tự viết (không thêm thư viện: cây phụ thuộc chưa có @fastify/multipart / busboy), chỉ trong phạm vi tuyến này,
  * đọc cả thân vào bộ nhớ với trần = cỡ tối đa của đích + 64 KB.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { sql } from 'kysely';
@@ -33,6 +34,11 @@ import { ok } from './http.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 // [2026-12-29 08:56 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening — the core checks the target record itself when the docType is a registered entity
 import { getEntity, onTable, tableOf } from '../entity/entity.js';
+// [2026-12-30 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — đọc danh sách tệp / đích cho console p1 (chủ duyệt #1105 Q6–Q9; OB-L0 2026-12-30): hai action ĐỌC, chỉ HTTP, chỉ gắn khi bật files
+import { z } from 'zod';
+import { defineAction, type AnyActionDef } from './actions.js';
+import { PERMISSIONS, listModulePermissions } from './auth.js';
+import { PERSONAL_ATTACHMENT_KINDS } from './file-links.js';
 
 /**
  * Kiểu tệp nhận được — xác định bằng byte đầu (và đuôi tên cho tệp văn bản / Office), không theo header của trình duyệt.
@@ -279,3 +285,109 @@ export async function mountFileUploads(app: FastifyInstance, opts: FileUploadOpt
     return reply.send(ok(out));
   });
 }
+
+// [2026-12-30 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — hai action đọc cho console p1 Tệp. Quyền: documents:read + đích "dùng được" với người gọi (có quyền của đích, hoặc một quyền
+//   cùng nhóm, vd documents:read với đích documents:write) — đích hoàn toàn ngoài quyền thì không hiện. Danh sách tệp còn qua kiểm có bản ghi của lõi
+//   (#1195, targetVisible) và authorize của đích, đúng như tải lên: bản ghi của đơn vị khác / không có ⇒ 404.
+// [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) không còn biến cấp module: đích + hạn mức mặc định gắn theo TỪNG server. Một hook onRequest của server mở một
+//   AsyncLocalStorage với bảng đích của chính nó (cùng cách registerRequestContext mở RequestContext), nên hai createServer({ files }) trong một tiến trình
+//   không đọc lẫn đích, authorize hay hạn mức của nhau. Mã action vẫn là một (registry action toàn tiến trình từ chối hai định nghĩa cùng mã).
+interface FileListScope { targets: ReadonlyMap<string, FileUploadTarget>; quotaBytes: number }
+const fileScope = new AsyncLocalStorage<FileListScope>();
+const scopeOf = (): FileListScope => fileScope.getStore() ?? { targets: new Map(), quotaBytes: FILE_UPLOAD_QUOTA_DEFAULT };
+
+/**
+ * Bind this server's upload targets and default quota to `core.files.targets` / `core.files.list`: an `onRequest` hook opens the scope for every
+ * request of `app`, so each server sees only its own targets. Call it before the actions are mounted (createServer does, when `files` is on);
+ * an app that mounts `mountFileUploads` itself calls it with the same targets, then mounts `FILE_LIST_ACTIONS`.
+ * @bizcity-role RNT GRD
+ */
+export function bindFileList(app: FastifyInstance, opts: { targets: readonly FileUploadTarget[]; quotaBytes?: number }): void {
+  const targets = new Map<string, FileUploadTarget>();
+  for (const t of opts.targets) {
+    if (!KEY_RE.test(t.key) || targets.has(t.key)) throw new Error(`Đích tải lên "${t.key}" sai dạng hoặc trùng`);
+    targets.set(t.key, t);
+  }
+  const quotaBytes = opts.quotaBytes ?? FILE_UPLOAD_QUOTA_DEFAULT;
+  if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1) throw new Error('quotaBytes phải là số nguyên dương');
+  const scope: FileListScope = { targets, quotaBytes };
+  app.addHook('onRequest', (_req, _reply, done) => { fileScope.run(scope, done); });
+}
+const MAX_LISTED_FILES = 200;
+
+/** Permission group of a key: the part before the last `:` (`documents:write` ⇒ `documents`). */
+const permissionGroup = (p: string): string => (p.includes(':') ? p.slice(0, p.lastIndexOf(':')) : p);
+/**
+ * Does an upload target apply to the caller? Yes when the caller holds the target's permission, or any known permission of the same group
+ * (a viewer with `documents:read` sees a `documents:write` target, read-only). A target wholly outside the caller's rights does not apply.
+ * @bizcity-role GRD
+ */
+export function fileTargetApplies(target: Pick<FileUploadTarget, 'permission'>, can: (p: string) => boolean): boolean {
+  if (can(target.permission)) return true;
+  const g = permissionGroup(target.permission);
+  return [...PERMISSIONS, ...listModulePermissions().map((x) => x.key)].some((p) => permissionGroup(p) === g && can(p));
+}
+
+async function quotaOf(tx: Db, tenantId: string): Promise<{ usedBytes: number; quotaBytes: number }> {
+  const q = (await sql<{ used: string; quota: unknown }>`SELECT
+      (SELECT coalesce(sum(size_bytes), 0)::text FROM document_attachments WHERE tenant_id = ${tenantId} AND archived_at IS NULL) AS used,
+      (SELECT settings #> '{file_links,quota_bytes}' FROM tenants WHERE id = ${tenantId}) AS quota`.execute(tx)).rows[0]!;
+  const own = Number(q.quota);
+  return { usedBytes: Number(q.used), quotaBytes: Number.isSafeInteger(own) && own > 0 ? own : scopeOf().quotaBytes };
+}
+
+const targetOut = z.object({ key: z.string(), docType: z.string(), permission: z.string(), canUpload: z.boolean(), maxBytes: z.number(), allow: z.array(z.string()) });
+/**
+ * Action `core.files.targets` (GET /api/v1/files/targets): the upload targets the app declared that apply to the caller (`canUpload` = holds the target's
+ * permission), plus the tenant's used bytes and quota. Mounted only with `createServer({ files })`.
+ * @bizcity-role DAT GRD
+ */
+export const filesTargetsAction = defineAction({
+  id: 'core.files.targets', title: 'Tệp: các đích tải lên dùng được', permission: 'documents:read', effect: 'read', idempotency: 'natural',
+  input: z.object({}),
+  output: z.object({ targets: z.array(targetOut), usedBytes: z.number(), quotaBytes: z.number() }),
+  expose: { http: { method: 'GET', path: '/api/v1/files/targets' }, mcp: false, ai: 'deny' },
+  async handler(ctx) {
+    const can = (p: string) => ctx.can(p as never);
+    const targets = [...scopeOf().targets.values()].filter((t) => fileTargetApplies(t, can)).map((t) => ({
+      key: t.key, docType: t.docType, permission: t.permission, canUpload: can(t.permission), maxBytes: t.maxBytes ?? MAX_ATTACHMENT_BYTES, allow: [...(t.allow ?? DEFAULT_ALLOW)],
+    }));
+    return { targets, ...(await quotaOf(ctx.data.tx as Db, ctx.tenant.id)) };
+  },
+});
+
+const fileOut = z.object({ id: z.string(), fileName: z.string(), contentType: z.string(), sizeBytes: z.number(), kind: z.string(), createdAt: z.string() });
+/**
+ * Action `core.files.list` (GET /api/v1/files?target=&id=): the files attached to one record through a declared target, newest first (at most 200),
+ * plus the tenant's used bytes and quota. Same checks as an upload: declared target, a target that applies to the caller, id format, the record exists
+ * in the caller's tenant (core check for registered entities, then the target's `authorize`) ⇒ else 404. Other people's personal files are never listed.
+ * @bizcity-role DAT GRD
+ */
+export const filesListAction = defineAction({
+  id: 'core.files.list', title: 'Tệp: danh sách tệp của một bản ghi', permission: 'documents:read', effect: 'read', idempotency: 'natural',
+  input: z.object({ target: z.string().min(1).max(64), id: z.string().min(1).max(64) }),
+  output: z.object({ target: z.string(), docRef: z.string(), items: z.array(fileOut), truncated: z.boolean(), usedBytes: z.number(), quotaBytes: z.number() }),
+  expose: { http: { method: 'GET', path: '/api/v1/files' }, mcp: false, ai: 'deny' },
+  async handler(ctx, { target: key, id }) {
+    const target = scopeOf().targets.get(key);
+    if (!target) throw Errors.validation('Đích tải lên không có trong danh sách app khai báo', { reason: 'FILE_TARGET_UNKNOWN' });
+    if (!fileTargetApplies(target, (p) => ctx.can(p as never))) throw Errors.forbidden(`Đích ${key} nằm ngoài quyền của tài khoản`);
+    if (!(target.idPattern ?? /^\d{1,19}$/).test(id) || !DOC_REF_RE.test(`${target.docType}:${id}`)) throw Errors.validation('Mã bản ghi không đúng dạng');
+    const tx = ctx.data.tx as Db;
+    const tenantId = ctx.tenant.id;
+    if ((await targetVisible(tx, target.docType, tenantId, id)) === false) throw Errors.notFound('bản ghi');
+    if (target.authorize && !(await target.authorize({ tx, tenantId, actor: ctx.actor.id, id }))) throw Errors.notFound('bản ghi');
+    const docRef = `${target.docType}:${id}`;
+    const rows = await tx.selectFrom('document_attachments').select(['id', 'file_name', 'content_type', 'size_bytes', 'kind', 'created_at'])
+      .where('tenant_id', '=', tenantId).where('doc_ref', '=', docRef).where('archived_at', 'is', null)
+      .where('kind', 'not in', [...PERSONAL_ATTACHMENT_KINDS]).orderBy('created_at', 'desc').orderBy('id', 'desc').limit(MAX_LISTED_FILES + 1).execute();
+    const items = rows.slice(0, MAX_LISTED_FILES).map((r) => ({ id: String(r.id), fileName: String(r.file_name), contentType: String(r.content_type), sizeBytes: Number(r.size_bytes), kind: String(r.kind), createdAt: new Date(r.created_at as never).toISOString() }));
+    return { target: key, docRef, items, truncated: rows.length > MAX_LISTED_FILES, ...(await quotaOf(tx, tenantId)) };
+  },
+});
+/**
+ * The two read actions of the file store (`core.files.targets`, `core.files.list`). `createServer({ files })` mounts them with the other file actions;
+ * an app that calls `mountFileUploads` itself calls `bindFileList(app, { targets })` first, then mounts them with `mountActions`.
+ * @bizcity-role DAT RNT
+ */
+export const FILE_LIST_ACTIONS: readonly AnyActionDef[] = [filesTargetsAction, filesListAction] as AnyActionDef[];

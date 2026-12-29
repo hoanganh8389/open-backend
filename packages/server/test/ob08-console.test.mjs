@@ -693,3 +693,25 @@ test('p4 on a real server: the owner reads recent requests, one trace, its links
   assert.equal(rs.statusCode, 403, 'a reader cannot touch the sampling flag');
   } finally { if (!wasOn) { C.disableInspector(); await T2.disableTracing(); env.OTEL_SDK_DISABLED = otel; } }
 });
+
+// [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files model: route, record form, sizes, upload refusals in words, link and revoke requests
+test('model p1: route with target + record, the record form, sizes, upload refusals, link request, revoke only after confirmation', () => {
+  assert.deepEqual(M.parseRoute('#/files?target=note&id=12'), { page: 'files', target: 'note', id: '12' });
+  assert.equal(M.routeHash({ page: 'files', target: 'note', id: '12' }), '#/files?target=note&id=12');
+  assert.deepEqual(M.parseRoute('#/files?target=Bad Target&id=12'), { page: 'files' }, 'a bad target drops both');
+  assert.deepEqual(M.parseRoute('#/files'), { page: 'files' });
+  assert.deepEqual(M.filesOpen('en', 'note', ' 7 '), { route: { page: 'files', target: 'note', id: '7' } });
+  assert.ok(M.filesOpen('en', 'note', '').error);
+  assert.equal(M.sizeText(512), '512 B');
+  assert.equal(M.sizeText(188416), '184 KB');
+  assert.equal(M.sizeText(1258291), '1.2 MB');
+  assert.match(M.uploadError('en', { code: 'FILE_TOO_LARGE', details: { maxBytes: 1048576 } }), /1 MB/);
+  assert.match(M.uploadError('en', { code: 'FILE_TYPE_NOT_ALLOWED', details: { detected: 'html' } }), /html/);
+  assert.match(M.uploadError('vi', { code: 'FILE_QUOTA_EXCEEDED', details: { usedBytes: 2048, quotaBytes: 4096 } }), /2 KB trên 4 KB/);
+  assert.equal(M.uploadError('en', { code: 'X', message: 'other' }), 'other');
+  assert.deepEqual(M.linkRequest({ attachmentId: 9, ttlSec: 300, inline: true }), { action: 'core.files.link', input: { attachmentId: '9', ttlSec: 300, inline: true } });
+  assert.equal(M.linkRequest({ attachmentId: 9, ttlSec: 7200 }), null, 'only the offered lifetimes');
+  assert.equal(M.revokeRequest({ attachmentId: 9, confirmed: false }), null);
+  assert.deepEqual(M.revokeRequest({ attachmentId: 9, confirmed: true }), { method: 'POST', path: '/api/v1/files/link/revoke', body: { attachmentId: '9' } });
+  for (const k of ['nav.files', 'fil.title', 'fil.absent', 'fil.revokeBody']) assert.notEqual(M.tr('vi', k), M.tr('en', k), k);
+});

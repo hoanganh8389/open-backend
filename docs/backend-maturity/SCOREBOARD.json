@@ -409,8 +409,8 @@
         {
           "file": "packages/server/test/ob08-console.test.mjs",
           "status": "PASS",
-          "reason": "20 ca: 20 qua · 0 trượt · 0 bỏ qua",
-          "tests": 20
+          "reason": "21 ca: 21 qua · 0 trượt · 0 bỏ qua",
+          "tests": 21
         }
       ]
     },

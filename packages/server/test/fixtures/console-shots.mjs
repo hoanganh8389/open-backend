@@ -19,7 +19,8 @@ const who = await F.seedConsoleApp(url);
 // [2026-12-29 11:25 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — the shots app mounts the core's ops actions (p2 Jobs / p3 Events), as an app would
 // [2026-12-29 12:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — and the notification stream (p3 Live chip), as an app mounts it
 const { mountNotificationStreamRoutes } = await import('../../../platform/dist/core/events-stream.js');
-const server = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app) });
+// [2026-12-30 12:53 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — and files (p1): one declared upload target on obc.note
+const server = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }], quotaBytes: 50 * 1024 * 1024 } });
 // [2026-12-29 08:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 needs real spans: the test env turns the SDK off; spans go only to the in-process inspector (no exporter)
 { const { env } = await import('../../../platform/dist/config/env.js'); env.OTEL_SDK_DISABLED = ''; (await import('../../../platform/dist/core/tracing.js')).initTracing(); }
 await server.start({ port: 0, host: '127.0.0.1' });
@@ -102,6 +103,25 @@ try {
   await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p3-replay-sheet');
   await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Replay').click(), true)`);
   await until(text('deliveries reset'), 'p3 replayed');
+  // [2026-12-30 12:53 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: pick the note, upload a real file through the sheet (file input set by DevTools), the list, a signed link, revoke behind the confirmation, phone
+  await goto('#/files'); await until(text('Pick a target and a record'), 'p1 pick'); await shot('ops-p1-pick');
+  const id = await (async () => { const pg = (await import('node:module')).createRequire(new URL('../../../platform/package.json', import.meta.url))('pg'); const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query("SELECT id::text AS id FROM obc_note WHERE title = 'Weekly stock check' ORDER BY id LIMIT 1")).rows[0]?.id ?? null; } finally { await c.end(); } })();
+  if (!id) throw new Error('p1: no note id on the records page');
+  await goto(`#/files?target=note&id=${id}`); await until(text('No file on this record'), 'p1 empty'); await shot('ops-p1-empty');
+  const tmpFile = path.join(profile, 'invoice-0012.pdf'); writeFileSync(tmpFile, Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(180 * 1024, 32), Buffer.from('\n%%EOF\n')]));
+  await click('button', 'Upload…'); await until(`!!document.querySelector('[role=dialog] input[type=file]')`, 'p1 upload sheet');
+  const doc = await cdp('DOM.getDocument'); const inp = await cdp('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '[role=dialog] input[type=file]' });
+  await cdp('DOM.setFileInputFiles', { nodeId: inp.nodeId, files: [tmpFile] }); await shot('ops-p1-upload-sheet');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Upload').click(), true)`);
+  await until(text('invoice-0012.pdf') + ` && !document.querySelector('[role=dialog]')`, 'p1 uploaded'); await shot('ops-p1-files');
+  await click('button', 'Get link…'); await until(`!!document.querySelector('[role=dialog] select')`, 'p1 link sheet');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Get link').click(), true)`); await until(text('Link ready'), 'p1 link'); await shot('ops-p1-link');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Cancel').click(), true)`); await until(`!document.querySelector('[role=dialog]')`, 'p1 link closed');
+  await click('button', 'Revoke links…'); await until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'p1 revoke sheet');
+  if (!(await js(`[...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Revoke links').disabled`))) throw new Error('p1: Revoke must stay off until confirmed');
+  await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p1-revoke-confirm');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Revoke links').click(), true)`); await until(`!document.querySelector('[role=dialog]')`, 'p1 revoked');
+  await size(390, 820, true); await goto(`#/files?target=note&id=${id}`); await until(text('invoice-0012.pdf'), 'p8 files'); await shot('ops-p8-phone-files'); await size(1400, 900);
   await size(390, 820, true); await goto('#/jobs'); await until(text('Daily digest'), 'p8 jobs'); await shot('ops-p8-phone-jobs'); await size(1400, 900);
   // [2026-12-29 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 a read sent with the session + its curl line; p6 the write confirmation (ticked, not sent)
   await goto('#/playground?q=jobs&op=core.jobs.list'); await until(text('operations in your OpenAPI document') + ` && ${text('core.jobs.list')}`, 'p5');

@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 12:55 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 -->
+- **New actions `core.files.list` / `core.files.targets`** (read only, HTTP only, no MCP tool; mounted only with `createServer({ files })`, so the route tree and the OpenAPI document of a server without files do not change):
+  - `GET /api/v1/files/targets` lists the upload targets that apply to the caller, with `canUpload`, size limit, accepted types, and the tenant's used bytes and quota;
+  - `GET /api/v1/files?target=&id=` lists the files of one record, newest 200 first;
+  - both need `documents:read`; a target wholly outside the caller's permissions is not shown and its list is refused (403);
+  - targets, their `authorize` and the default quota are bound per server (`bindFileList`, an `onRequest` scope), so two `createServer({ files })` in one process never read each other's;
+  - the list runs the core's own record check (#1195) and the target's `authorize`, so another tenant's record answers 404 even when `authorize` says yes; other people's personal exports are never listed.
+  The console gets **p1 Files** (`#/files?target=&id=`): the list, upload through the existing route, a signed link, and revoke behind a confirmation. Buttons a person may not use are locked with the reason. Shots in `docs/ui/console-shots/ops-p1-*.png`.
+
 <!-- [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-293 -->
 - **`runner-pg` test no longer fails when other tests run at the same time.** It compared the whole server's database list before and after a run, so databases made by other test files or lanes turned it red. It now checks only its own run's databases are gone (by run token) and that look-alike decoy databases and the kept database survive.
 

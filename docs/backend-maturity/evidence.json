@@ -2051,9 +2051,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "4ae50898c88f815e6a1a88bf5fbd4cbd2928d1b57185d7b4dc458f19f118dca0",
+      "sha": "a225df92661763dce1c2db99e8e17f1775135bda8502f7ed8249f1820462fa37",
       "exit": 0,
-      "ms": 41786,
+      "ms": 27843,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2134,10 +2134,14 @@
         {
           "name": "p4 on a real server: the owner reads recent requests, one trace, its links and pack, and the evidence of a write; sampling is refused outside sampled mode; a reader is refused",
           "status": "pass"
+        },
+        {
+          "name": "model p1: route with target + record, the record form, sizes, upload refusals, link request, revoke only after confirmation",
+          "status": "pass"
         }
       ],
-      "commit": "79b27aa0e19960dc016853b438ebd52a40b9006f",
-      "at": "2026-12-29T13:50:08.403Z"
+      "commit": "6fc943dd7dd035232aa8dfeb4a5498e875f0b10e",
+      "at": "2026-12-29T17:59:02.440Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
