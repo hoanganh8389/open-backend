@@ -1,0 +1,60 @@
+{
+  "schema": "bizcity_reuse_receipt@1",
+  "gate": "LEAN-07",
+  "definition": "docs/uar/10-KIEN-TRUC.md §5.1",
+  "app": "examples/personal-assets",
+  "source": {
+    "repo": "hoanganh8389/open-backend",
+    "path": "examples/personal-assets",
+    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "tree": {
+      "files": 42,
+      "sha256": "97b4e80ae7be600ae10ea32b84dc1568bfaada03055b6888584a5dea64663442"
+    }
+  },
+  "reused": {
+    "UAR": 0,
+    "Entity": 2,
+    "Action": 1,
+    "View": 3,
+    "Trust": 2
+  },
+  "findings": [
+    {
+      "area": "Action",
+      "file": "app.mjs",
+      "line": 137,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    },
+    {
+      "area": "Action",
+      "file": "app.mjs",
+      "line": 141,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    },
+    {
+      "area": "UAR",
+      "file": "deps.mjs",
+      "line": 8,
+      "what": "framework web riêng",
+      "use": "createServer của @bizcity/server (hoặc runner)"
+    },
+    {
+      "area": "Action",
+      "file": "run.mjs",
+      "line": 111,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    },
+    {
+      "area": "Action",
+      "file": "serve.mjs",
+      "line": 37,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    }
+  ],
+  "extensionErrors": []
+}

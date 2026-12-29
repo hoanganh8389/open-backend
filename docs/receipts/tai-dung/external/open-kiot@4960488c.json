@@ -1,0 +1,33 @@
+{
+  "schema": "bizcity_reuse_receipt@1",
+  "gate": "LEAN-07",
+  "definition": "docs/uar/10-KIEN-TRUC.md §5.1",
+  "app": "hoanganh8389/open-kiot",
+  "source": {
+    "repo": "hoanganh8389/open-kiot",
+    "path": ".",
+    "commit": "4960488ccbedeefeabf9a6fff4e23bf24274a112",
+    "tree": {
+      "files": 1860,
+      "sha256": "7932664aad80ed9a994fb28079d4f9a57467010be5b503ef59ccef7588d14379"
+    }
+  },
+  "reused": {
+    "UAR": 3,
+    "Entity": 9,
+    "Action": 86,
+    "View": 209,
+    "Trust": 39
+  },
+  "findings": [
+    {
+      "area": "Action",
+      "file": "apps/api/src/server.ts",
+      "line": 69,
+      "what": "route HTTP tự đăng ký",
+      "use": "defineAction + mountActions"
+    }
+  ],
+  "extensionErrors": [],
+  "note": "App kết nối ghim tại commit; phát hiện chỉ liệt kê, không sửa trong app đó (chủ 2026-12-29)."
+}

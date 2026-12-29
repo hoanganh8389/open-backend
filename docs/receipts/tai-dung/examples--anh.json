@@ -1,0 +1,24 @@
+{
+  "schema": "bizcity_reuse_receipt@1",
+  "gate": "LEAN-07",
+  "definition": "docs/uar/10-KIEN-TRUC.md §5.1",
+  "app": "examples/anh",
+  "source": {
+    "repo": "hoanganh8389/open-backend",
+    "path": "examples/anh",
+    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "tree": {
+      "files": 9,
+      "sha256": "69ad62b17fc95b4b970957467e32a4b2179735eacf4b4f838bfba8baf53b31ff"
+    }
+  },
+  "reused": {
+    "UAR": 0,
+    "Entity": 0,
+    "Action": 0,
+    "View": 0,
+    "Trust": 0
+  },
+  "findings": [],
+  "extensionErrors": []
+}
