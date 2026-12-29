@@ -20,6 +20,8 @@ const who = await F.seedConsoleApp(url);
 // [2026-12-29 12:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — and the notification stream (p3 Live chip), as an app mounts it
 const { mountNotificationStreamRoutes } = await import('../../../platform/dist/core/events-stream.js');
 const server = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app) });
+// [2026-12-29 08:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 needs real spans: the test env turns the SDK off; spans go only to the in-process inspector (no exporter)
+{ const { env } = await import('../../../platform/dist/config/env.js'); env.OTEL_SDK_DISABLED = ''; (await import('../../../platform/dist/core/tracing.js')).initTracing(); }
 await server.start({ port: 0, host: '127.0.0.1' });
 const origin = `http://127.0.0.1:${server.app.server.address().port}`;
 const base = `${origin}/signin/`; // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in is the neutral page; the server sends only an admin on to /console/
@@ -110,7 +112,7 @@ try {
   await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Cancel').click(), true)`);
   // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 recent requests, one trace with its events and evidence, one evidence record
   await goto('#/logs'); await until(text('Inspector mode') + ` && ${text('POST /api/v1/obc/notes')}`, 'p4'); await shot('ops-p4-logs');
-  await js(`([...document.querySelectorAll('td a')].find((a) => a.innerText.startsWith('POST /api/v1/obc/notes'))?.click(), true)`); await until(text('Download trace pack') + ` && ${text('obc.note.')}`, 'p4 trace'); await shot('ops-p4-trace');
+  await js(`([...document.querySelectorAll('td a')].find((a) => a.innerText.includes('POST /api/v1/obc/notes'))?.click(), true)`); await until(text('Download trace pack') + ` && ${text('obc.note.')}`, 'p4 trace'); await shot('ops-p4-trace');
   await js(`([...document.querySelectorAll('td a')].find((a) => a.innerText.startsWith('#'))?.click(), true)`); await until(text('hash') + ` && ${text('Changes')}`, 'p4 evidence'); await shot('ops-p4-evidence');
   await size(390, 820, true); await goto('#/playground?q=jobs&op=core.jobs.list'); await until(text('core.jobs.list'), 'p8 playground'); await shot('ops-p8-phone-playground'); await size(1400, 900);
   await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');

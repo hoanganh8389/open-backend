@@ -650,6 +650,13 @@ test('p4 on a real server: the owner reads recent requests, one trace, its links
   handles.push(s);
   const owner = await login(s.app, who.owner);
   const get = (h2, u) => s.app.inject({ method: 'GET', url: u, headers: h2 });
+  // the test profile keeps the inspector off (NODE_ENV=test); turn on the dev inspector of this process, as INSPECTOR=dev does on a development machine
+  const C = await import('../../platform/dist/inspect/collector.js');
+  const T2 = await import('../../platform/dist/core/tracing.js');
+  const { env } = await import('../../platform/dist/config/env.js');
+  const wasOn = C.inspectorEnabled(); const otel = env.OTEL_SDK_DISABLED;
+  if (!wasOn) { env.OTEL_SDK_DISABLED = ''; T2.initTracing(); C.enableInspector(); } // real spans, no exporter: they go only to the in-process inspector
+  try {
   const made = await s.app.inject({ method: 'POST', url: '/api/v1/obc/notes', headers: { ...owner, 'idempotency-key': `ob08r3-log-${Date.now()}` }, payload: { title: 'log me' } });
   assert.ok(made.statusCode < 300, made.body);
   const list = await get(owner, '/api/v1/system/inspect/traces?limit=50');
@@ -657,7 +664,7 @@ test('p4 on a real server: the owner reads recent requests, one trace, its links
   const data = list.json().data;
   assert.equal(data.enabled, true, 'the dev profile runs the inspector');
   assert.equal(M.modeText('en', data), 'Inspector mode: dev · every request captured');
-  const row = M.logRows('en', data.traces).find((r) => r.request.includes('/api/v1/obc/notes') && r.request.startsWith('POST'));
+  const row = M.logRows('en', data.traces).find((r) => r.request.includes('POST /api/v1/obc/notes'));
   assert.ok(row, JSON.stringify(data.traces.map((x) => x.root)));
   const doc = (await get(owner, '/api/v1/openapi.json')).json();
   const routes = Object.fromEntries(Object.entries(doc.paths).flatMap(([p, ms]) => Object.entries(ms).map(([m, o]) => [o['x-bizcity-action']?.id, { method: m.toUpperCase(), path: p }])).filter(([id]) => id));
@@ -684,4 +691,5 @@ test('p4 on a real server: the owner reads recent requests, one trace, its links
   for (const u of ['/api/v1/system/inspect/traces', `/api/v1/system/inspect/traces/${row.traceId}`, `/api/v1/system/inspect/traces/${row.traceId}/pack`]) assert.equal((await get(reader, u)).statusCode, 403, `reader ${u}`);
   const rs = await s.app.inject({ method: 'POST', url: '/api/v1/system/inspect/sample', headers: { ...reader, 'idempotency-key': `ob08r3-sample-r-${Date.now()}` }, payload: { off: true } });
   assert.equal(rs.statusCode, 403, 'a reader cannot touch the sampling flag');
+  } finally { if (!wasOn) { C.disableInspector(); await T2.disableTracing(); env.OTEL_SDK_DISABLED = otel; } }
 });

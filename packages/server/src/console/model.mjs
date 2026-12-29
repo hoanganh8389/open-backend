@@ -758,7 +758,7 @@ export function sampleControl(locale, data, routes, perms, now = Date.now()) {
   if (!data?.enabled) return null;
   const active = data.mode === 'sampled' && data.sampling && data.sampling.until > now;
   const action = active ? 'stop' : 'start';
-  const avail = opsAvailability(routes, perms, 'core.inspect.sample', 'devtools:write');
+  const avail = can(perms, 'devtools:write') ? opsAvailability(routes, perms, 'core.inspect.sample', 'devtools:write') : 'denied';
   if (avail === 'denied') return { action, lock: lockReason(locale, perms, 'devtools:write') };
   if (avail === 'absent') return { action, lock: { why: tr(locale, 'ops.notMounted'), how: tr(locale, 'log.sampleHow') } };
   if (data.mode !== 'sampled') return { action, lock: { why: tr(locale, 'log.sampleDev'), how: tr(locale, 'log.offHint') } };
