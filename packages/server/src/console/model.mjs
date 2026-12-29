@@ -36,6 +36,21 @@ export const MSG = {
     'st.retry': 'Retry', 'st.signIn': 'Sign in again',
     'na.title': 'Not on this instance', 'na.hint': 'This screen needs the {a} actions, which this server does not mount.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Every action you may call, read from /api/v1/openapi.json with your session.',
+    // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events words (CONSOLE-OPS.md, approved 2026-12-29)
+    'nav.operate': 'Operate', 'nav.jobs': 'Jobs', 'nav.events': 'Events',
+    'job.title': 'Jobs', 'job.hint': 'Background jobs and schedules this app defines, and how their runs are doing in this tenant. Source: GET /api/v1/jobs (core.jobs.list).',
+    'job.h.job': 'Job', 'job.h.kind': 'Kind', 'job.h.every': 'Runs', 'job.h.pending': 'Waiting', 'job.h.retry': 'Retrying', 'job.h.dead': 'Dead', 'job.h.last': 'Last done', 'job.h.error': 'Last error',
+    'job.schedule': 'schedule', 'job.job': 'on request', 'job.empty': 'No job or schedule', 'job.emptyHint': 'Define one with defineSchedule or defineJob and register it with registerJobs.',
+    'job.run': 'Run now…', 'job.runSheet': 'Run {j} now for this tenant', 'job.runBody': 'Queues one run of this schedule now (event {j}.run-requested). It runs when the event runtime picks it up, and the run is written to evidence.',
+    'job.byEnqueue': 'Queued by the app (enqueue), not from here.',
+    'every.hourly': 'hourly', 'every.daily': 'daily', 'every.dailyAt': 'daily at {h}', 'every.weekly': 'weekly, day {d}', 'every.monthly': 'monthly, day {d}', 'every.cron': 'cron {c}',
+    'evt.title': 'Events', 'evt.hint': 'Who listens to which domain events, and the deliveries waiting, done and dead per receiver in this tenant. Source: GET /api/v1/system/events (core.events.status).',
+    'evt.h.consumer': 'Receiver', 'evt.h.on': 'Listens to', 'evt.h.pending': 'Waiting', 'evt.h.done': 'Done', 'evt.h.dead': 'Dead', 'evt.h.oldest': 'Oldest waiting',
+    'evt.gone': 'not registered in this process', 'evt.empty': 'No receiver and no delivery', 'evt.emptyHint': 'Register a subscriber with defineSubscriber + registerSubscribers.',
+    'evt.replay': 'Replay…', 'evt.replaySheet': 'Replay events for {c}', 'evt.replayBody': 'Clears the processed marks of {c} for events in the window and delivers them again. The receiver must accept a second delivery. Written to evidence.',
+    'evt.from': 'From', 'evt.to': 'To (optional)', 'evt.type': 'Event type (optional)', 'evt.subject': 'Subject (optional)', 'evt.replayed': '{n} deliveries reset.',
+    'evt.needFrom': 'From is required.', 'evt.badTime': 'Not a date and time.', 'evt.toAfter': 'To must be after From.',
+    'ops.confirm': 'I understand this changes data', 'ops.mountHow': 'Mount {set} in createServer({ actions }).', 'ops.notMounted': 'Not mounted on this server.',
     // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
     'rr.src': 'declared with access (OB03-R2)', 'rr.iso': 'Tenant isolation', 'rr.isoOn': 'always on', 'rr.edit': 'Edit rules…', 'rr.editing': 'Editing',
     'rr.legend': '✓ granted · — not granted (deny by default) · ✗ removed by a deny rule. Source: GET /api/v1/roles/matrix.',
@@ -91,6 +106,20 @@ export const MSG = {
     'st.retry': 'Thử lại', 'st.signIn': 'Đăng nhập lại',
     'na.title': 'Bản cài này không có', 'na.hint': 'Màn này cần các action {a}, máy chủ này không gắn.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Mọi action bạn được gọi, đọc từ /api/v1/openapi.json bằng phiên của bạn.',
+    'nav.operate': 'Vận hành', 'nav.jobs': 'Việc nền', 'nav.events': 'Sự kiện',
+    'job.title': 'Việc nền', 'job.hint': 'Việc nền và lịch app khai, cùng tình trạng các lượt chạy ở đơn vị này. Nguồn: GET /api/v1/jobs (core.jobs.list).',
+    'job.h.job': 'Việc', 'job.h.kind': 'Loại', 'job.h.every': 'Nhịp', 'job.h.pending': 'Chờ', 'job.h.retry': 'Đang thử lại', 'job.h.dead': 'Hết lượt', 'job.h.last': 'Xong lần cuối', 'job.h.error': 'Lỗi cuối',
+    'job.schedule': 'lịch', 'job.job': 'theo yêu cầu', 'job.empty': 'Chưa có việc hay lịch nào', 'job.emptyHint': 'Khai bằng defineSchedule hoặc defineJob rồi đăng ký bằng registerJobs.',
+    'job.run': 'Chạy ngay…', 'job.runSheet': 'Chạy {j} ngay cho đơn vị này', 'job.runBody': 'Xếp một lượt chạy lịch này ngay (sự kiện {j}.run-requested). Lượt chạy khi runtime sự kiện nhận, và được ghi bằng chứng.',
+    'job.byEnqueue': 'App xếp việc (enqueue), không chạy từ đây.',
+    'every.hourly': 'hằng giờ', 'every.daily': 'hằng ngày', 'every.dailyAt': 'hằng ngày lúc {h}', 'every.weekly': 'hằng tuần, thứ {d}', 'every.monthly': 'hằng tháng, ngày {d}', 'every.cron': 'cron {c}',
+    'evt.title': 'Sự kiện', 'evt.hint': 'Ai nghe sự kiện miền nào, và số lượt giao chờ / xong / hết lượt theo nơi nhận ở đơn vị này. Nguồn: GET /api/v1/system/events (core.events.status).',
+    'evt.h.consumer': 'Nơi nhận', 'evt.h.on': 'Nghe', 'evt.h.pending': 'Chờ', 'evt.h.done': 'Xong', 'evt.h.dead': 'Hết lượt', 'evt.h.oldest': 'Chờ lâu nhất',
+    'evt.gone': 'không đăng ký trong tiến trình này', 'evt.empty': 'Chưa có nơi nhận và lượt giao nào', 'evt.emptyHint': 'Đăng ký subscriber bằng defineSubscriber + registerSubscribers.',
+    'evt.replay': 'Phát lại…', 'evt.replaySheet': 'Phát lại sự kiện cho {c}', 'evt.replayBody': 'Xoá dấu đã xử lý của {c} cho sự kiện trong khoảng và giao lại. Nơi nhận phải chịu được giao lại. Ghi bằng chứng.',
+    'evt.from': 'Từ', 'evt.to': 'Đến (tuỳ chọn)', 'evt.type': 'Loại sự kiện (tuỳ chọn)', 'evt.subject': 'Chủ thể (tuỳ chọn)', 'evt.replayed': 'Đã đặt lại {n} lượt giao.',
+    'evt.needFrom': 'Cần thời điểm Từ.', 'evt.badTime': 'Không phải ngày giờ.', 'evt.toAfter': 'Đến phải sau Từ.',
+    'ops.confirm': 'Tôi hiểu thao tác này đổi dữ liệu', 'ops.mountHow': 'Gắn {set} vào createServer({ actions }).', 'ops.notMounted': 'Máy chủ này không gắn.',
     // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
     'rr.src': 'khai theo thao tác (OB03-R2)', 'rr.iso': 'Cách ly đơn vị', 'rr.isoOn': 'luôn bật', 'rr.edit': 'Sửa luật…', 'rr.editing': 'Đang sửa',
     'rr.legend': '✓ được cấp · — không cấp (đóng mặc định) · ✗ bị luật Cấm gỡ. Nguồn: GET /api/v1/roles/matrix.',
@@ -123,7 +152,8 @@ export function tr(locale, key, params = {}) {
   return s.replace(/\{(\w+)\}/g, (_, n) => (params[n] === undefined ? `{${n}}` : String(params[n])));
 }
 
-const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api']);
+// [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
+const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events']);
 const TABS = new Set(['records', 'schema', 'rules']);
 const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
 
@@ -264,6 +294,78 @@ export function moduleRows(locale, modules, perms) {
 /** Route table from an OpenAPI document of the core (`x-bizcity-action` on each operation). */
 export function apiRows(routes) {
   return Object.entries(routes ?? {}).map(([id, r]) => ({ id, method: r.method, path: r.path })).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events (docs/ui/CONSOLE-OPS.md, approved 2026-12-29). Reads and writes only through the core's own actions
+//   (core.jobs.list / run, core.events.status / replay) that the APP mounts; the console never mounts them and adds no write path.
+const OPS_SET = { 'core.jobs': 'JOBS_ACTIONS', 'core.events': 'EVENTS_ACTIONS' };
+const setOf = (id) => OPS_SET[id.split('.').slice(0, 2).join('.')] ?? id;
+
+/** Can the caller use `id`? `ok` · `denied` (no `perm`: the OpenAPI document leaves it out) · `absent` (permission held, the server does not mount it). */
+export function opsAvailability(routes, perms, id, perm) {
+  if (routes?.[id]) return 'ok';
+  return can(perms, perm) ? 'absent' : 'denied';
+}
+
+/** How a lock reads when an action is not mounted: the set the app mounts. */
+export function notMountedLock(locale, id) {
+  return { why: tr(locale, 'ops.notMounted'), how: tr(locale, 'ops.mountHow', { set: setOf(id) }) };
+}
+
+const hh = (n) => `${String(n).padStart(2, '0')}:00`;
+/** Words for a schedule's `every` (core.jobs.list). */
+export function everyText(locale, every) {
+  if (every === null || every === undefined) return '—';
+  if (every === 'hourly' || every === 'daily') return tr(locale, `every.${every}`);
+  if (typeof every.dailyAt === 'number') return tr(locale, 'every.dailyAt', { h: hh(every.dailyAt) });
+  if (typeof every.weekly === 'number') return tr(locale, 'every.weekly', { d: every.weekly }) + (typeof every.at === 'number' ? ` ${hh(every.at)}` : '');
+  if (typeof every.monthly === 'number') return tr(locale, 'every.monthly', { d: every.monthly }) + (typeof every.at === 'number' ? ` ${hh(every.at)}` : '');
+  if (every.cron) return tr(locale, 'every.cron', { c: every.cron }) + (every.tz ? ` (${every.tz})` : '');
+  return '—';
+}
+
+/** Rows of p2 from core.jobs.list. `run`: null for a job (the app enqueues it), `{ ok: true }` or `{ lock }` for a schedule. */
+export function jobRows(locale, items, perms, routes) {
+  return (items ?? []).map((j) => {
+    let run = null;
+    if (j.kind === 'schedule') {
+      const lock = !routes?.['core.jobs.run'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.jobs.run') : lockReason(locale, perms, 'settings:write')) : lockReason(locale, perms, 'settings:write');
+      run = lock ? { lock } : { ok: true };
+    }
+    return { id: j.id, module: j.module, kind: j.kind, label: j.label, every: everyText(locale, j.every), pending: j.pending, retry: j.retry, dead: j.dead,
+      lastDoneAt: j.lastDoneAt, lastError: j.lastError, run };
+  });
+}
+
+/** Rows of p3 from core.events.status: every registered subscriber and every receiver with deliveries (a receiver no longer registered is marked). */
+export function consumerRows(status) {
+  const subs = new Map((status?.subscribers ?? []).map((x) => [x.id, x]));
+  const counts = new Map((status?.consumers ?? []).map((c) => [c.consumer, c]));
+  return [...new Set([...subs.keys(), ...counts.keys()])].sort().map((id) => {
+    const c = counts.get(id);
+    return { consumer: id, module: subs.get(id)?.module ?? id.split('.')[0], on: subs.get(id)?.on ?? [], pending: c?.pending ?? 0, done: c?.done ?? 0, dead: c?.dead ?? 0,
+      oldestPendingAt: c?.oldestPendingAt ?? null, registered: subs.has(id) };
+  });
+}
+
+/** The "Run now" write, or null until the confirmation box is ticked. `key` = the Idempotency-Key of this sheet (a retry inside the sheet reuses it). */
+export function runRequest(sheet) {
+  if (!sheet?.confirmed || !sheet.key || !sheet.id) return null;
+  return { action: 'core.jobs.run', input: { id: sheet.id }, idempotencyKey: sheet.key };
+}
+
+const isoOf = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+/** The "Replay" write from the sheet's fields: `{ error }` for a field to fix, `{ request: null }` until confirmed, else `{ request }`. */
+export function replayRequest(locale, sheet) {
+  if (!String(sheet?.from ?? '').trim()) return { error: tr(locale, 'evt.needFrom'), request: null };
+  const from = isoOf(sheet.from);
+  if (!from) return { error: `${tr(locale, 'evt.from')}: ${tr(locale, 'evt.badTime')}`, request: null };
+  const to = String(sheet.to ?? '').trim() ? isoOf(sheet.to) : undefined;
+  if (to === null) return { error: `${tr(locale, 'evt.to')}: ${tr(locale, 'evt.badTime')}`, request: null };
+  if (to && to <= from) return { error: tr(locale, 'evt.toAfter'), request: null };
+  if (!sheet.confirmed || !sheet.key) return { error: null, request: null };
+  const input = { consumer: sheet.consumer, from, ...(to ? { to } : {}), ...(String(sheet.type ?? '').trim() ? { type: sheet.type.trim() } : {}), ...(String(sheet.subject ?? '').trim() ? { subject: sheet.subject.trim() } : {}) };
+  return { error: null, request: { action: 'core.events.replay', input, idempotencyKey: sheet.key } };
 }
 
 // ---- OB03-R3 rules editor (docs/ui/CONSOLE-RULES.md, frames r1…r5) ------------------------------------------------------------------------
