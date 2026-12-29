@@ -127,3 +127,31 @@ test('two servers in one process: each sees only its own targets and default quo
   assert.equal((await get(B.at, '/api/v1/files?target=note&id=1', tb)).status, 400);
   assert.notEqual((await get(A.at, '/api/v1/files?target=note&id=1', ta)).status, 400, 'A still accepts its own target');
 });
+
+// [2026-12-30 01:16 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — one upload configuration for the upload route and the list actions: they cannot disagree
+test('one upload configuration: every listed target is the one upload accepts, an undeclared one is refused by both, the shown quota is the enforced one', { skip }, async () => {
+  const U = await import('../../platform/dist/core/file-links-upload.js');
+  const cfg = U.resolveFileUploads({ targets: [noteTarget], quotaBytes: 40 });
+  assert.equal(U.resolveFileUploads(cfg), cfg, 'a resolved configuration passes through unchanged (same targets, same quota)');
+  assert.ok(Object.isFrozen(cfg));
+  assert.throws(() => U.resolveFileUploads({ targets: [{ ...noteTarget, docType: 'bad' }] }), /docType/, 'one check for both: bindFileList refuses what upload refuses');
+  const { at } = await start({ files: { uploads: [noteTarget], quotaBytes: 40 } });
+  const tok = await login(at, who.owner);
+  const listed = await get(at, '/api/v1/files/targets', tok);
+  assert.equal(listed.status, 200);
+  const up = async (target, id, bytes) => {
+    const fd = new FormData(); fd.set('target', target); fd.set('id', id);
+    fd.set('file', new Blob([Buffer.alloc(bytes, 97)], { type: 'text/plain' }), 'q.txt');
+    const r = await fetch(`${at}/api/v1/files/upload`, { method: 'POST', body: fd, headers: { authorization: `Bearer ${tok}` } });
+    return { status: r.status, body: await r.json() };
+  };
+  for (const t of listed.body.data.targets) assert.notEqual((await up(t.key, '999999', 10)).body.error?.details?.reason, 'FILE_TARGET_UNKNOWN', t.key);
+  assert.equal((await up('nope', '1', 10)).body.error?.details?.reason, 'FILE_TARGET_UNKNOWN');
+  assert.equal((await get(at, '/api/v1/files?target=nope&id=1', tok)).body.error?.details?.reason, 'FILE_TARGET_UNKNOWN');
+  const note = await fetch(`${at}/api/v1/obc/notes`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}`, 'idempotency-key': 'ob08-one-config-1' }, body: JSON.stringify({ title: 'quota' }) });
+  const id = String((await note.json()).data.id);
+  const big = await up('note', id, 4096);
+  assert.equal(big.status, 413, JSON.stringify(big.body));
+  assert.equal(big.body.error.code, 'FILE_QUOTA_EXCEEDED');
+  assert.equal(big.body.error.details.quotaBytes, listed.body.data.quotaBytes, 'the quota shown is the quota enforced');
+});
