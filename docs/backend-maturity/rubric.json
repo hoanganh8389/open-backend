@@ -231,7 +231,7 @@
         "packages/cli/test/migration-meta.test.mjs",
         "packages/platform/test/ob05-r2-migration-draft.test.mjs",
         "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
-        "packages/cli/test/lf09-collection-migration-plan.test.mjs"
+        "packages/cli/test/lf09-collection-migration-plan.test.mjs", "packages/platform/test/lf09-draft-grants-note.test.mjs"
       ]
     },
     {

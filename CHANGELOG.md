@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 grants note -->
+- **LF-09: the migration draft now says, for each new table, what the runtime role will be allowed to do.** `bizcity migrate draft` adds one comment line under each new table: no GRANT in this file — `bizcity migrate apply` gives the role in `APP_RUNTIME_ROLE` SELECT, INSERT, UPDATE, DELETE through default privileges (no TRUNCATE). Tables that already exist get no line. The SQL statements of the draft do not change; `packages/platform/test/lf09-draft-grants-note.test.mjs` (3, no database) parses the draft and checks that the statements are the same with and without the line. Proposed in #1203, accepted by OB-L0.
+
 <!-- [2026-12-29 10:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 migration plan -->
 - **LF-09, "safe migration plan" slice: a collection goes from its declaration to readable data with only the existing tools, and an unsafe change is visible and refused before anything runs.** New test `packages/cli/test/lf09-collection-migration-plan.test.mjs` (4; real CLI process, empty Postgres):
   - `bizcity migrate draft` writes a `.sql.draft` with the new table and its RLS (ENABLE / FORCE / `tenant_isolation`); `migrate plan` ignores it until a person renames it, then lists it with no destructive statement; `apply --dry-run` creates nothing; `apply` with `APP_RUNTIME_ROLE=oc_app` gives the runtime role DML (no TRUNCATE) through default privileges.
