@@ -48,6 +48,33 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measu
 - **Why it may not help here** (not proved): almost all of the 1 GB is in two tables (`business_documents`, `document_versions`). `pg_restore --jobs` runs whole tables and indexes in parallel, not parts of one table, so two big tables leave little to share out, and four connections compete for the same disk.
 - **Not a fix for the 5-min RTO as measured.** Options for the owner: a size limit for the 5 min, a different method for large databases (physical backup or replica), or a quiet-machine rerun on linux-ref before deciding. The target is not changed here.
 
+### Where the time goes (third record, measured 2026-12-29)
+
+<!-- [2026-12-30 12:19 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-P — OB-L0: split one serial 1 GB restore into phases and try restore-side settings alone, same export format -->
+```bash
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-restore-phases.mjs --size 1024 --dedicated-pg --precondition "…" --write
+```
+
+- The tool seeds the 1 GB sample, exports it once with `pg_dump --format=custom` (the product format), then restores it serially once per variant with `pg_restore --verbose`. Each output line is time-stamped as it arrives; an item lasts until the next line. The phases are schema, table data (COPY), index build, constraint build (primary, unique and foreign keys) and other. Each run checks that every document came back.
+- Written to `ob15-rto-size-1024mb-phases.json`, next to the two earlier records; neither is overwritten. Restore only: no `docker cp` (54 s into the container here) and no first ready (3–11 s in the size drill).
+- **Measured, one run per variant** (dump 1.07 GB, 2,027,941 documents):
+
+| Variant | Restore | Data copy | Index | Constraints | Schema + other | vs baseline |
+|---|---:|---:|---:|---:|---:|---:|
+| baseline | 508 s | 464 s (91 %) | 15 s | 28 s | 2 s | — |
+| `maintenance_work_mem=1GB` | 366 s | 333 s | 11 s | 20 s | 2 s | −28 % |
+| `max_parallel_maintenance_workers=4` | 373 s | 335 s | 11 s | 26 s | 2 s | −27 % |
+| `synchronous_commit=off` | 358 s | 318 s | 12 s | 26 s | 1 s | −30 % |
+| `--single-transaction` | 332 s | 310 s | 10 s | 11 s | 1 s | −35 % |
+| `wal_level=minimal` + `--single-transaction` (server restart) | 324 s | 300 s | 13 s | 11 s | 1 s | −36 % |
+| the three session settings together | 386 s | 357 s | 9 s | 19 s | 1 s | −24 % |
+
+- **Where the time goes:** the table data copy is 89–93 % of every run. Index and constraint builds together take 20–43 s.
+- **What the settings saved:** less than it looks. `maintenance_work_mem` and maintenance workers only touch index builds, yet the data copy also dropped from 464 s to 333 s in those runs. So the baseline was slow for reasons outside the setting (shared machine, cold cache), and differences under about 30 % are noise here. The only change that follows from a setting: `--single-transaction` cut constraint builds from 20–28 s to 11 s (about 10–15 s). Index builds moved by a few seconds.
+- **Under 5 min on this machine: no.** The best run was 324 s, and that needed `wal_level=minimal`, a server setting that takes a restart. Even with index and constraint time at zero, the data copy alone was 300 s or more in every run. Restore-side settings cannot reach 5 min for 1 GB here.
+- **What could:** only faster data loading. That means faster hardware (a quiet linux-ref rerun would show how much the shared machine costs), splitting the two big tables so they load in parallel, or a physical method (base backup + WAL, or a replica). The last two change the backup format or add physical backup, so they are the owner's call and are not done here.
+- **Preconditions** (in the record): its own container `ob-l4-drill-pg`. The container was paused 11:18–11:32 PM (+07:00) during the export at OB-L0's request, so the export time is dropped (`exportMs: null`). Every restore ran after the resume, while the other lanes were running again on the same CPU and disk.
+
 ## What the numbers do not say
 
 - The small drill uses the sample app (a few hundred kB dump). The size drill covers one larger size; restore time for other sizes is not measured.

@@ -8,6 +8,20 @@
   - `node ops.mjs user add <tenant> <email> --role <role>`: a user with a limited role; `owner`, `admin` and any role holding `users:write` or `roles:write` are refused (`ROLE_TOO_STRONG`);
   - `roles.mjs` registers `viewer` (`documents:read`).
   Both stop with `UAR_SCHEMA_PENDING` while a migration is not applied. The temporary password goes only to a sign-in file (mode 600 where the OS supports it, git- and docker-ignored), never to the screen, and must be changed at the first sign-in. Every add writes one audit row (`core.tenant.add`, `core.user.add`) without the password. A site per tenant through the site provisioner stays a separate option.
+<!-- [2026-12-30 12:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 kiem-cach-dung -->
+- **Usage lines are run as written** (`node tools/kiem-cach-dung.mjs`, OB-L3 proposal). L-277 and L-278 were one bug: tests always passed the optional flag, so the default path never ran. The check takes every `node tools/<file> …` line from each tool header and the CLI examples in CHANGELOG, drops the optional `[…]` groups and runs them:
+  - exit 0, or a refusal declared in `tools/kiem-cach-dung.json`, passes; exit 2 on a documented form is red; a line that changes the git tree is red and is undone;
+  - lines that need a database, network, other repos, a bizcity-platform checkout, or that write, are listed as SKIP with a reason, never counted as passing; lines `kiem-truoc-merge` already runs are listed as GATE.
+  - Red before: run on `silk-ref.mjs` from before the L-277 fix, all four documented forms exit 2 and the check is red (`packages/platform/test/kiem-cach-dung.test.mjs`).
+  - Report only, not in `kiem-truoc-merge`: a full run takes about 45–55 s here, over the 30 s gate budget.
+  - First run on main: 4 lines red, all in other lanes' tools — `opensilk-template list` (TPL-4 digest mismatch on `personal-assets` and `minimal-app` after #1193), `stability-maturity --check` and `trust-scoreboard --check` (boards differ from the rebuild; neither check is in the gate), and `trust-scoreboard --gate` from CHANGELOG (`app:personal-assets` coverage 30.5 % vs baseline 100 %).
+
+<!-- [2026-12-30 12:19 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-P -->
+- **Where the 1 GB restore time goes, measured** (`docs/ops/ob15-rto-size-1024mb-phases.json`, third record; the other two are unchanged). One serial `pg_restore --verbose` per variant on its own container, same custom-format export:
+  - copying table data is 89–93 % of every run; index and constraint builds together take 20–43 s;
+  - the best run was 324 s (`wal_level=minimal` + `--single-transaction`, which needs a server restart), still over the approved 5 min;
+  - `--single-transaction` saved about 10–15 s on constraints; the other session settings moved index builds by a few seconds; larger swings came from the shared machine.
+  Restore-side settings alone cannot bring 1 GB under 5 min here. The tool is `packages/server/test/ob15-restore-phases.mjs`, checked by `ob15-restore-phases.test.mjs`.
 
 <!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact -->
 - **FR04 evidence on the artifact path: the sample app installed from the packed tarball keeps tenant B out of tenant A's notes.** New check `packages/server/test/fr04-artifact-collection.test.mjs` (1). It packs the core, copies `templates/tarball-app` outside the repo, installs it offline, migrates with `APP_RUNTIME_ROLE`, installs modules, bootstraps the owner, then runs it in production as the runtime role. Over HTTP only:
@@ -22,6 +36,9 @@
 
 <!-- [2026-12-29 11:17 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 -->
 - **LF-05 (Run Open Backend in three commands), app side:** the tarball app template gets `npm run setup` (migrate → install → bootstrap) and `npm start` (the server with `.env` + `.env.run`). Both load those files with `--env-file-if-exists`, so exported variables still win and the container (`node main.mjs`, compose env) is unchanged. A new `lf05-run` test checks the scripts on stub files, the three `RUN_COMMANDS` (`packages/cli/scripts/measure-run3.mjs`, which also times them from packed tarballs) and README drift: the run block rendered by opensilk-growth must equal `RUN_COMMANDS` for this CLI version in en / vi / zh-CN, and until then no README shows `npm run setup`. Measured from packed tarballs, new empty database each run (`docs/receipts/LF-05-run3.md`): cold npm cache 5/5, median 49.2 s, max 54.4 s; warm 5/5, median 28.1 s, max 29.0 s. The README block itself waits on the 0.9.18 release (OB-L0 option B: no public command that fails on the published 0.9.17 CLI).
+
+<!-- [2026-12-29 11:22 PM Johnny Chu - Chu Hoàng Anh] OB-L3 OB16-R2 -->
+- Board: requirement OB16-R2 (an independent agent reuses a canonical Silk with receipts) moves from partial to present, on the LEAN-08 receipt pinned at `docs/receipts/external/lean08-stock-labels@88451e23/`. Under the owner decision of 2026-12-29 (Q-LEAN08 = C / A / A) the agent is a context-free AI agent, **not a different person**; reuse by an outside party is still open (product level C5). The LEAN-08 test is added to the OB16 pillar checks.
 
 <!-- [2026-12-29 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-278 -->
 - `node tools/silk-ref.mjs pinned <dir>` without `--at` now checks at the pinned `SOURCE.coreRef`, as its header and the earlier entry say; `--at` still overrides. Before, it checked at HEAD, so both pinned receipts (open-kiot, LEAN-08) were refused because Silk `platform.i18n-locale-invariants` is 0.2.0 at HEAD and 0.1.0 at v0.9.17. The L-277 entry below said `pinned <dir>` runs at HEAD; that was the bug (L-278).
@@ -44,6 +61,9 @@
   - Renaming a field: the draft refuses the old column (a rename looks like drop + add), points to `RENAME COLUMN` by hand and exits 1; only the added column goes into the draft. Dropping a field: refused, no file. A hand-written `DROP COLUMN` is listed by `migrate plan` as `refused`; `apply --dry-run` and `apply` stop with `MIGRATION_DESTRUCTIVE_UNREVIEWED` and apply nothing; with `-- bizcity:destructive-reviewed …` it shows `reviewed` and apply runs.
   - After apply, `createServer` under `oc_app` (OpenAPI on, MCP mounted in `extend`): REST list = MCP `tools/call` = SDK `list` for each tenant, and tenant B gets NOT_FOUND on another tenant's row in all three.
   - No code change was needed. A mutation check confirms the test can fail: with the draft's RLS block removed, all 4 tests fail. Not covered: collection draft from a UI; the draft and plan do not print the runtime role's grants (they come from default privileges), proposal in the PR.
+
+<!-- [2026-12-29 11:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16 -->
+- **UIF-C16 (`item-perf`, blocking merge gate) blocks on different checks (approved by OB-L0).** Before, it failed when wall-clock p95 reached 2000 ms or when the last 100 calls had p95 ≥ 3× the first 100. That flipped on correct code because the gate runs up to 4 suites on the same Postgres (first-window p95 300–1834 ms on unchanged code), and it missed a real regression: a planted full-table scan raised latency only 1.33×. Now it blocks on (a) median latency < 1000 ms after the warm-up chain, and (b) rows read per call (`pg_stat_user_tables` seq + index tuples, first 50 vs last 50 calls) growing < 2×; the N+1, EXPLAIN-index and no-new-table checks are unchanged. Wall-clock growth and p95 are report-only. Three planted fixtures (`UIF_AT14_PLANT=scan|const|grow`) are kept: the scan plant fails on rows read (4.85×), the +1.1 s plant fails on the median (1252 ms), and the sleep-growth plant passes — a documented blind spot, since it adds no database work.
 
 <!-- [2026-12-29 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-07 -->
 - LF-07: the Lean sample tests on `examples/lean-notes` reuse three Trust Silks — `trust.authorization`, `trust.effect-uniqueness` and `trust.idempotency` (R01 each) — and the LF-10 journey now retries a job that fails after writing, with one effect. The reuse is recorded in `docs/receipts/LF-07-lean-silk-reuse.json` and checked fail-closed by `tools/silk-ref.mjs receipt`.
