@@ -130,6 +130,17 @@ function catalog(): Map<string, CatalogEntry> {
   return catalogCache.map;
 }
 
+// [2026-12-29 09:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 — lệch của luật Cấm theo nơi đi chung số đếm và danh sách lệch với shadow, không có sổ thứ hai
+/**
+ * Record that a tenant-wide holder was let through a place where a deny holds (`only_legacy`: the old path allows, the engine refuses).
+ * @bizcity-role TRS
+ */
+export function noteScopedDeny(d: Pick<ShadowDiff, 'tenantId' | 'userId' | 'permission' | 'engineReason'>): void {
+  count(d.tenantId, 'only_legacy');
+  recent.push({ ...d, at: new Date().toISOString(), siteId: currentSiteId(), result: 'only_legacy', legacyAllowed: true });
+  if (recent.length > RECENT_MAX) recent.shift();
+}
+
 /**
  * So một quyết định. Trả kết quả đã đếm; không ném. `log` (nếu có) nhận một dòng cảnh báo khi lệch — chỉ mã và định danh, không dữ liệu kế toán.
  * @bizcity-role GRD TRS

@@ -59,14 +59,14 @@ test('khai action: ba đường đọc (đăng nhập), một đường ghi sett
 
 test('values: chỉ khoá có valueType, nhãn (thiếu ⇒ khoá), nhóm, mặc định + nguồn, căn cứ, nơi dùng, ghi được không theo quyền', { skip }, async () => {
   const r = (await goi(A.settingsValuesAction, {}, doc())).data;
-  assert.deepEqual(r.items.map((x) => x.key), ['bizcity.thu.loai_a', 'bizcity.thu.so', 'bizcity.thu.theo_dv'], 'khoá bí mật / lưu riêng không hiện');
+  assert.deepEqual(r.items.map((x) => x.key), ['bizcity.authz.placed_deny', 'bizcity.thu.loai_a', 'bizcity.thu.so', 'bizcity.thu.theo_dv'], 'khoá bí mật / lưu riêng không hiện');
   const so = r.items.find((x) => x.key === 'bizcity.thu.so');
   assert.deepEqual([so.label, so.group, so.class, so.valueType, so.value, so.source, so.canWrite, so.usedBy], ['Số thử', 'thu', 'B', 'integer', 1, 'default', false, [{ kind: 'form', ref: 'thu.form' }]]);
   const a = r.items.find((x) => x.key === 'bizcity.thu.loai_a');
   assert.deepEqual([a.label, a.permission, a.basis, a.value], ['bizcity.thu.loai_a', 'thu:quyen', { doc: 'TT 99/2025', article: '5' }, 'a']);
-  const q = (await goi(A.settingsValuesAction, {}, ql())).data.items;
+  const q = (await goi(A.settingsValuesAction, {}, ql())).data.items.filter((x) => x.key.startsWith('bizcity.thu.'));
   assert.deepEqual(q.map((x) => [x.key, x.canWrite]), [['bizcity.thu.loai_a', false], ['bizcity.thu.so', true], ['bizcity.thu.theo_dv', true]], 'loại A cần thêm quyền riêng của khoá');
-  assert.equal((await goi(A.settingsValuesAction, {}, ql(9, 'thu:quyen'))).data.items[0].canWrite, true);
+  assert.equal((await goi(A.settingsValuesAction, {}, ql(9, 'thu:quyen'))).data.items.find((x) => x.key === 'bizcity.thu.loai_a').canWrite, true);
 });
 
 test('set: ghi phiên bản + trước / sau; loại A cần lý do và quyền riêng; sai khuôn; thiếu quyền / trợ lý ⇒ FORBIDDEN', { skip }, async () => {
@@ -123,7 +123,7 @@ test('overview: mọi khoá của sổ; bí mật / chưa có valueType chỉ tr
   const mai = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
   await goi(A.settingsSetAction, { key: 'bizcity.thu.so', value: 7, validFrom: mai }, ql());
   const r = (await goi(A.settingsOverviewAction, {}, doc())).data;
-  assert.deepEqual(r.items.map((x) => x.key), ['bizcity.thu.api_key', 'bizcity.thu.bi_mat', 'bizcity.thu.loai_a', 'bizcity.thu.so', 'bizcity.thu.theo_dv']);
+  assert.deepEqual(r.items.map((x) => x.key), ['bizcity.authz.placed_deny', 'bizcity.thu.api_key', 'bizcity.thu.bi_mat', 'bizcity.thu.loai_a', 'bizcity.thu.so', 'bizcity.thu.theo_dv']);
   const by = Object.fromEntries(r.items.map((x) => [x.key, x]));
   assert.deepEqual([by['bizcity.thu.api_key'].secret, by['bizcity.thu.api_key'].current, by['bizcity.thu.api_key'].versions], [true, null, 1], 'có phiên bản nhưng không lộ giá trị');
   assert.ok(!JSON.stringify(r).includes('sk-thu-khong-duoc-lo'));
@@ -132,7 +132,7 @@ test('overview: mọi khoá của sổ; bí mật / chưa có valueType chỉ tr
   assert.deepEqual([so.current.value, so.versions, so.upcoming?.validFrom, so.lastChange?.by, so.label, so.group], [5, 3, mai, 'user:9', 'Số thử', 'thu']);
   const a = by['bizcity.thu.loai_a'];
   assert.deepEqual([a.basisFrom, a.basis?.doc, a.current.value], ['registry', 'TT 99/2025', 'b']);
-  assert.deepEqual([r.health.total, r.health.versioned, r.health.upcoming, r.health.missingBasis, r.health.recentDays], [5, 4, 1, 4, 30]);
+  assert.deepEqual([r.health.total, r.health.versioned, r.health.upcoming, r.health.missingBasis, r.health.recentDays], [6, 5, 1, 5, 30]);
   assert.equal(r.health.changedRecentlyClassA, 1);
   assert.ok(r.health.sealMissing === null || Number.isInteger(r.health.sealMissing));
 });
@@ -180,11 +180,11 @@ test('nhóm do app khai: registerSettingsGroups đổi nhóm ở values + overvi
   S.registerSettingsGroups((key) => (key === 'bizcity.thu.loai_a' ? 'ketoan' : undefined));
   try {
     const v = (await goi(A.settingsValuesAction, {}, doc())).data.items;
-    assert.deepEqual(v.map((x) => [x.key, x.group]), [['bizcity.thu.loai_a', 'ketoan'], ['bizcity.thu.so', 'thu'], ['bizcity.thu.theo_dv', 'thu']]);
+    assert.deepEqual(v.map((x) => [x.key, x.group]), [['bizcity.authz.placed_deny', 'authz'], ['bizcity.thu.loai_a', 'ketoan'], ['bizcity.thu.so', 'thu'], ['bizcity.thu.theo_dv', 'thu']]);
     const o = (await goi(A.settingsOverviewAction, {}, doc())).data.items;
     assert.equal(o.find((x) => x.key === 'bizcity.thu.loai_a').group, 'ketoan');
     S.registerSettingsGroups((key) => (key.startsWith('bizcity.thu.') ? 'he-thong' : undefined));
     assert.equal((await goi(A.settingsValuesAction, {}, doc())).data.items.find((x) => x.key === 'bizcity.thu.loai_a').group, 'he-thong', 'hàm khai sau hỏi trước');
   } finally { S.resetSettingsGroups(); }
-  assert.equal((await goi(A.settingsValuesAction, {}, doc())).data.items[0].group, 'thu');
+  assert.equal((await goi(A.settingsValuesAction, {}, doc())).data.items.find((x) => x.key === 'bizcity.thu.loai_a').group, 'thu');
 });

@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:09 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 -->
+- **A deny placed at a branch, warehouse or unit now also counts for someone who holds the permission tenant-wide (owner decision 2026-12-29: deny wins).** `authorizeScoped`, `requireScope` and `allowedScope` returned "allowed" from the tenant-wide permission set before looking at placed denies, while `requireDocument` already refused. The four now give the same answer.
+  - New tenant setting `bizcity.authz.placed_deny` = `off | shadow | on`, **default `shadow`**: the answer does not change yet; each difference is counted as `only_legacy` in the existing authorization shadow counters and list (`GET /api/v1/system/authz-shadow`). `on` refuses. No second log, no new table.
+  - With `on`, `allowedScope` throws `VALIDATION_ERROR` for "everything except some places" (it cannot express that; use `workspaceWhere`), as it already did for people whose rights come only from assignments.
+  - Cost for a tenant-wide holder: one `EXISTS` query; the snapshot and the resolver run only for people who have such a deny. API keys and external sessions are unchanged.
+  - New exports: `PLACED_DENY_KEY` (`core/authz/scope`), `noteScopedDeny` (`core/authz/shadow`). Test: `authz-placed-deny.test.mjs` (5).
+
 <!-- [2026-12-29 09:21 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 SDK -->
 - **LF-09, "SDK read" slice: an external app reading a collection with the JS/TS client sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-sdk-collection-read.test.mjs` (3): real server listening on a port, real HTTP from `createClient` (`@bizcity/web-shell/api-client`, routes read from `/api/v1/openapi.json`), real API keys, Postgres under `oc_app`, the same four callers as the MCP slice.
   - `list<T>` returns the same rows and total as REST; `call<T>('<key>.get')` gives the same result for every person × row, and a denial is an `ApiError` with the same code (NOT_FOUND for another tenant, FORBIDDEN for another branch or creator).
