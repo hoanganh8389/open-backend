@@ -636,7 +636,11 @@
       "id": "LEAN-02",
       "stage": "M2",
       "lane": "OB-L1",
-      "what": "default instance needs only the agreed runtime and PostgreSQL"
+      "what": "default instance needs only the agreed runtime and PostgreSQL",
+      "checks": [
+        "packages/cli/test/lean02-runtime.test.mjs",
+        "packages/cli/test/doctor.test.mjs"
+      ]
     },
     {
       "id": "LEAN-03",
@@ -673,8 +677,13 @@
     {
       "id": "LEAN-06",
       "stage": "M2",
-      "lane": "OB-L4",
-      "what": "time to first backend and to first authenticated CRUD measured, preconditions stated"
+      "lane": "OB-L2",
+      "what": "time to first backend and to first authenticated CRUD measured, preconditions stated",
+      "checks": [
+        "packages/cli/test/lean06-time-to-first.test.mjs",
+        "packages/cli/test/ob09-r2-receipt.test.mjs",
+        "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ]
     },
     {
       "id": "LEAN-07",
