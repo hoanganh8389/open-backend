@@ -2818,26 +2818,26 @@
       "commit": "7ceac50bfac1694b00f8e09595130044e35d2743",
       "at": "2026-12-29T15:28:29.147Z"
     },
-    "packages/cli/test/lean08-independent-silk.test.mjs": {
-      "sha": "7fc21c84546490f38ef17b9801f93a32b869df7e0649e5b2b7e31804b66242cb",
+    "packages/platform/test/lf09-draft-grants-note.test.mjs": {
+      "sha": "0b9cf0d9787ecf625561a49f5dc0e29ac739fb54cdff936df2befe09e707b7c0",
       "exit": 0,
-      "ms": 3624,
+      "ms": 2576,
       "tests": [
         {
-          "name": "LEAN-08 pin: v0.9.17 present, given README + catalog are exactly v0.9.17, pin passes, five parts kept",
+          "name": "mỗi bảng mới có đúng một dòng chú thích quyền của vai runtime, ngay dưới tiêu đề bảng",
           "status": "pass"
         },
         {
-          "name": "LEAN-08 pin: the agent's own tests still pass",
+          "name": "dòng chú thích không đổi câu SQL: tách bản nháp ra câu lệnh thì giống hệt khi không có chú thích",
           "status": "pass"
         },
         {
-          "name": "LEAN-08 pin refuses: changed byte, wrong digest, Silk not in catalog, statement without the inherited line",
+          "name": "bảng đã có (diff trên bảng sống) không mang dòng này: quyền đã có từ trước",
           "status": "pass"
         }
       ],
-      "commit": "b40873101adb0ecf9ffb2162209b2bc6f5451dd6",
-      "at": "2026-12-29T15:47:16.688Z"
+      "commit": "9dc21654cde92364ca6998f2fe18a7a5e80ef4d1",
+      "at": "2026-12-29T15:51:05.977Z"
     }
   }
 }
