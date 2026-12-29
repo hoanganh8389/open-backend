@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 migration plan -->
+- **LF-09, "safe migration plan" slice: a collection goes from its declaration to readable data with only the existing tools, and an unsafe change is visible and refused before anything runs.** New test `packages/cli/test/lf09-collection-migration-plan.test.mjs` (4; real CLI process, empty Postgres):
+  - `bizcity migrate draft` writes a `.sql.draft` with the new table and its RLS (ENABLE / FORCE / `tenant_isolation`); `migrate plan` ignores it until a person renames it, then lists it with no destructive statement; `apply --dry-run` creates nothing; `apply` with `APP_RUNTIME_ROLE=oc_app` gives the runtime role DML (no TRUNCATE) through default privileges.
+  - Renaming a field: the draft refuses the old column (a rename looks like drop + add), points to `RENAME COLUMN` by hand and exits 1; only the added column goes into the draft. Dropping a field: refused, no file. A hand-written `DROP COLUMN` is listed by `migrate plan` as `refused`; `apply --dry-run` and `apply` stop with `MIGRATION_DESTRUCTIVE_UNREVIEWED` and apply nothing; with `-- bizcity:destructive-reviewed …` it shows `reviewed` and apply runs.
+  - After apply, `createServer` under `oc_app` (OpenAPI on, MCP mounted in `extend`): REST list = MCP `tools/call` = SDK `list` for each tenant, and tenant B gets NOT_FOUND on another tenant's row in all three.
+  - No code change was needed. A mutation check confirms the test can fail: with the draft's RLS block removed, all 4 tests fail. Not covered: collection draft from a UI; the draft and plan do not print the runtime role's grants (they come from default privileges), proposal in the PR.
+
 <!-- [2026-12-29 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-07 -->
 - LF-07: the Lean sample tests on `examples/lean-notes` reuse three Trust Silks — `trust.authorization`, `trust.effect-uniqueness` and `trust.idempotency` (R01 each) — and the LF-10 journey now retries a job that fails after writing, with one effect. The reuse is recorded in `docs/receipts/LF-07-lean-silk-reuse.json` and checked fail-closed by `tools/silk-ref.mjs receipt`.
 
