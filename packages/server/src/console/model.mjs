@@ -50,6 +50,12 @@ export const MSG = {
     'evt.replay': 'Replay…', 'evt.replaySheet': 'Replay events for {c}', 'evt.replayBody': 'Clears the processed marks of {c} for events in the window and delivers them again. The receiver must accept a second delivery. Written to evidence.',
     'evt.from': 'From', 'evt.to': 'To (optional)', 'evt.type': 'Event type (optional)', 'evt.subject': 'Subject (optional)', 'evt.replayed': '{n} deliveries reset.',
     'evt.needFrom': 'From is required.', 'evt.badTime': 'Not a date and time.', 'evt.toAfter': 'To must be after From.',
+    // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip
+    'live.on': 'Live', 'live.new': 'Live · {n} new', 'live.connecting': 'Connecting…', 'live.reconnecting': 'Reconnecting…', 'live.off': 'Live off',
+    'live.hint': 'Your own notifications, as they arrive (GET /api/v1/notifications/stream). Domain events have no live stream yet (G6).',
+    'live.absent': 'This server does not mount the notification stream. Mount it with mountNotificationStreamRoutes(app) in createServer({ extend }).',
+    'live.session': 'The stream closed: your session ended. Sign in again.', 'live.denied': 'The stream needs a signed-in person (not an API key).',
+    'live.last': 'Last: {t}', 'live.retry': 'Trying again in {s} s.', 'live.reset': 'Some notifications were older than the stream keeps; the counts were reloaded.',
     'ops.confirm': 'I understand this changes data', 'ops.mountHow': 'Mount {set} in createServer({ actions }).', 'ops.notMounted': 'Not mounted on this server.',
     // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
     'rr.src': 'declared with access (OB03-R2)', 'rr.iso': 'Tenant isolation', 'rr.isoOn': 'always on', 'rr.edit': 'Edit rules…', 'rr.editing': 'Editing',
@@ -119,6 +125,11 @@ export const MSG = {
     'evt.replay': 'Phát lại…', 'evt.replaySheet': 'Phát lại sự kiện cho {c}', 'evt.replayBody': 'Xoá dấu đã xử lý của {c} cho sự kiện trong khoảng và giao lại. Nơi nhận phải chịu được giao lại. Ghi bằng chứng.',
     'evt.from': 'Từ', 'evt.to': 'Đến (tuỳ chọn)', 'evt.type': 'Loại sự kiện (tuỳ chọn)', 'evt.subject': 'Chủ thể (tuỳ chọn)', 'evt.replayed': 'Đã đặt lại {n} lượt giao.',
     'evt.needFrom': 'Cần thời điểm Từ.', 'evt.badTime': 'Không phải ngày giờ.', 'evt.toAfter': 'Đến phải sau Từ.',
+    'live.on': 'Trực tiếp', 'live.new': 'Trực tiếp · {n} mới', 'live.connecting': 'Đang nối…', 'live.reconnecting': 'Đang nối lại…', 'live.off': 'Tắt trực tiếp',
+    'live.hint': 'Thông báo của chính bạn khi vừa tới (GET /api/v1/notifications/stream). Sự kiện miền chưa có luồng trực tiếp (G6).',
+    'live.absent': 'Máy chủ này không gắn luồng thông báo. Gắn bằng mountNotificationStreamRoutes(app) trong createServer({ extend }).',
+    'live.session': 'Luồng đã đóng: phiên của bạn đã hết. Đăng nhập lại.', 'live.denied': 'Luồng cần một người đăng nhập (không phải khoá API).',
+    'live.last': 'Mới nhất: {t}', 'live.retry': 'Thử lại sau {s} giây.', 'live.reset': 'Có thông báo cũ hơn mức luồng giữ; số liệu đã tải lại.',
     'ops.confirm': 'Tôi hiểu thao tác này đổi dữ liệu', 'ops.mountHow': 'Gắn {set} vào createServer({ actions }).', 'ops.notMounted': 'Máy chủ này không gắn.',
     // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
     'rr.src': 'khai theo thao tác (OB03-R2)', 'rr.iso': 'Cách ly đơn vị', 'rr.isoOn': 'luôn bật', 'rr.edit': 'Sửa luật…', 'rr.editing': 'Đang sửa',
@@ -476,4 +487,68 @@ export async function saveRules(call, plan, { password } = {}) {
     try { await call('core.auth.step-up', { password }); } catch (e2) { const k2 = saveOutcome(e2); return { status: k2 === 'stepUp' ? 'needPassword' : k2, error: e2, wrongPassword: k2 === 'stepUp' }; }
     try { return { status: 'saved', role: await once() }; } catch (e3) { return { status: saveOutcome(e3), error: e3 }; }
   }
+}
+
+// [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the user's notification stream read with fetch (EventSource cannot send a Bearer token), resumed with Last-Event-ID.
+//   Pure pieces here (parser, state, words, back-off); app.mjs only does the fetch loop.
+
+/** Parse Server-Sent Events from `text` (may end mid-frame): complete frames ⇒ `events` ({ event, id, data as JSON when it parses }), the unfinished tail ⇒ `rest`. Comments and retry lines are skipped. */
+export function parseSse(text) {
+  const norm = String(text ?? '').replace(/\r\n?/g, '\n');
+  const cut = norm.lastIndexOf('\n\n');
+  const done = cut < 0 ? '' : norm.slice(0, cut);
+  const rest = cut < 0 ? norm : norm.slice(cut + 2);
+  const events = [];
+  for (const frame of done.split('\n\n')) {
+    let event = 'message', id = null; const data = [];
+    for (const line of frame.split('\n')) {
+      if (!line || line.startsWith(':')) continue;
+      const i = line.indexOf(':'); const k = i < 0 ? line : line.slice(0, i); const v = i < 0 ? '' : line.slice(i + 1).replace(/^ /, '');
+      if (k === 'event') event = v; else if (k === 'id') id = v; else if (k === 'data') data.push(v);
+    }
+    if (!data.length && event === 'message') continue;
+    const raw = data.join('\n');
+    let parsed = raw; try { parsed = JSON.parse(raw); } catch { /* keep text */ }
+    events.push({ event, id, data: parsed });
+  }
+  return { events, rest };
+}
+
+/** The chip's first state. */
+export const liveStart = () => ({ status: 'connecting', cursor: null, count: 0, last: null, reason: null, reload: false });
+
+const SESSION_END = new Set(['expired', 'revoked', 'inactive']);
+/** Next chip state from one thing that happened: `{ http }` (the stream's answer), a frame `{ event, id, data }`, `{ error }` or `{ closed: true }`. */
+export function liveStep(s, x) {
+  if (x.http !== undefined) {
+    if (x.http === 200) return { ...s, status: 'connecting' };
+    if (x.http === 404) return { ...s, status: 'off', reason: 'absent' };
+    if (x.http === 401) return { ...s, status: 'off', reason: 'session' };
+    if (x.http === 403) return { ...s, status: 'off', reason: 'denied' };
+    return { ...s, status: 'reconnecting', reason: `http_${x.http}` };
+  }
+  if (x.error) return { ...s, status: 'reconnecting', reason: 'network' };
+  if (x.closed) return s.status === 'off' ? s : { ...s, status: 'reconnecting', reason: 'closed' };
+  if (x.event === 'ready') return { ...s, status: 'live', reason: null, cursor: x.data?.cursor ?? s.cursor };
+  if (x.event === 'notification') return { ...s, count: s.count + 1, last: x.data?.title ?? s.last, cursor: x.id ?? x.data?.id ?? s.cursor };
+  if (x.event === 'reset') return { ...s, cursor: x.data?.cursor ?? s.cursor, reload: true };
+  if (x.event === 'end') return SESSION_END.has(x.data?.reason) ? { ...s, status: 'off', reason: 'session' } : { ...s, status: 'reconnecting', reason: x.data?.reason ?? 'end' };
+  return s;
+}
+
+/** Words and tone of the chip. */
+export function liveChip(locale, s) {
+  if (s.status === 'live') return { text: s.count ? tr(locale, 'live.new', { n: s.count }) : tr(locale, 'live.on'), tone: 'success', title: s.last ? tr(locale, 'live.last', { t: s.last }) : tr(locale, 'live.hint') };
+  if (s.status === 'connecting') return { text: tr(locale, 'live.connecting'), tone: null, title: tr(locale, 'live.hint') };
+  if (s.status === 'reconnecting') return { text: tr(locale, 'live.reconnecting'), tone: 'warning', title: tr(locale, 'live.hint') };
+  const why = s.reason === 'absent' ? 'live.absent' : s.reason === 'denied' ? 'live.denied' : 'live.session';
+  return { text: tr(locale, 'live.off'), tone: null, title: tr(locale, why) };
+}
+
+/** Wait before reconnect attempt `n` (0-based): 1 s, 2 s, 4 s … at most 30 s. */
+export const retryDelay = (n) => Math.min(30_000, 1000 * 2 ** n);
+
+/** Headers of the stream request: Bearer of the signed-in person, and Last-Event-ID to resume (no key of any other kind). */
+export function streamHeaders(token, cursor) {
+  return { authorization: `Bearer ${token}`, accept: 'text/event-stream', ...(cursor ? { 'last-event-id': String(cursor) } : {}) };
 }

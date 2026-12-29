@@ -15,7 +15,7 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
-  opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest,
+  opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
@@ -371,6 +371,40 @@ function Jobs() {
       sheet ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
 }
 
+// [2026-12-29 12:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the signed-in person's notification stream, read with fetch + Bearer (EventSource cannot send one), resumed with
+//   Last-Event-ID; "end reconnect" or a dropped connection ⇒ try again with back-off; reset ⇒ reload the receiver counts; 404 ⇒ the chip says how to mount it.
+function LiveChip({ onReload }) {
+  const { locale } = useCtx();
+  const [s, setS] = useState(liveStart);
+  useEffect(() => {
+    let stop = false; let ctl = null; let timer = null; let tries = 0; let cur = liveStart();
+    const set = (x) => { cur = liveStep(cur, x); setS(cur); if (cur.reload) { cur = { ...cur, reload: false }; onReload?.(); } };
+    const again = () => { if (stop || cur.status === 'off') return; timer = setTimeout(open, retryDelay(tries)); tries += 1; };
+    async function open() {
+      if (stop) return;
+      ctl = new AbortController();
+      try {
+        const r = await fetch('/api/v1/notifications/stream', { headers: streamHeaders(client.token(), cur.cursor), credentials: 'same-origin', signal: ctl.signal });
+        set({ http: r.status });
+        if (r.status !== 200 || !r.body) { again(); return; }
+        const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          const p = parseSse(buf + dec.decode(value, { stream: true })); buf = p.rest;
+          for (const e of p.events) { set(e); if (e.event === 'ready') tries = 0; }
+        }
+        set({ closed: true });
+      } catch (e) { if (!stop) set({ error: 'network' }); }
+      again();
+    }
+    open();
+    return () => { stop = true; clearTimeout(timer); ctl?.abort(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const c = liveChip(locale, s);
+  return h('span', { title: c.title, 'aria-live': 'polite' }, h(Badge, { tone: c.tone ?? undefined }, c.text));
+}
+
 function Events() {
   const { t, perms, locale } = useCtx();
   const [load, reload] = useOps('core.events.status', 'reports:read');
@@ -389,7 +423,7 @@ function Events() {
     catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
   };
   return h('div', { className: 'oc-page' },
-    h('div', { className: 'oc-h' }, h('h1', null, t('evt.title'))), h('p', { className: 'oc-hint' }, t('evt.hint')),
+    h('div', { className: 'oc-h' }, h('h1', null, t('evt.title')), h(LiveChip, { onReload: reload })), h('p', { className: 'oc-hint' }, t('evt.hint')),
     done ? h('p', { className: 'oc-hint', role: 'status' }, done) : null,
     h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
       const replayLock = !d.routes['core.events.replay'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.events.replay') : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') })
