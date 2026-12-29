@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-07 -->
+- LF-07: the Lean sample tests on `examples/lean-notes` reuse three Trust Silks — `trust.authorization`, `trust.effect-uniqueness` and `trust.idempotency` (R01 each) — and the LF-10 journey now retries a job that fails after writing, with one effect. The reuse is recorded in `docs/receipts/LF-07-lean-silk-reuse.json` and checked fail-closed by `tools/silk-ref.mjs receipt`.
+
 <!-- [2026-12-29 09:21 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 SDK -->
 - **LF-09, "SDK read" slice: an external app reading a collection with the JS/TS client sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-sdk-collection-read.test.mjs` (3): real server listening on a port, real HTTP from `createClient` (`@bizcity/web-shell/api-client`, routes read from `/api/v1/openapi.json`), real API keys, Postgres under `oc_app`, the same four callers as the MCP slice.
   - `list<T>` returns the same rows and total as REST; `call<T>('<key>.get')` gives the same result for every person × row, and a denial is an `ApiError` with the same code (NOT_FOUND for another tenant, FORBIDDEN for another branch or creator).
