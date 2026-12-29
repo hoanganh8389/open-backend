@@ -3,6 +3,8 @@
 import { createServer } from '@bizcity/server';
 import { fileURLToPath } from 'node:url';
 import { allModules, migrations } from './modules.mjs';
+// [2026-12-29 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — the app's limited roles (viewer) before the server starts
+import './roles.mjs';
 
 // [2026-12-10 09:17 PM Johnny Chu - Chu Hoàng Anh] L-182 — a UAR error (wrong configuration, module plan…) prints one line + the fix, no stack trace
 const uarExit = (e) => { if (e?.name !== 'UarError') throw e; console.error(e.message + (e.remedy ? `\n  ${e.remedy}` : '')); process.exit(1); };

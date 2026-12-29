@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT -->
+- **One database, many tenants, from the command line.** The core gains `addTenant` and `addUser` (exported by `@bizcity/server` with `registerRoles`), run with the migration role at deploy time; neither is an action, an HTTP route or an MCP tool, and a test checks that. The tarball sample app adds:
+  - `node ops.mjs tenant add <code> [--name] [--owner-email]`: a second tenant and its owner; the same code again is refused (`TENANT_EXISTS`);
+  - `node ops.mjs user add <tenant> <email> --role <role>`: a user with a limited role; `owner`, `admin` and any role holding `users:write` or `roles:write` are refused (`ROLE_TOO_STRONG`);
+  - `roles.mjs` registers `viewer` (`documents:read`).
+  Both stop with `UAR_SCHEMA_PENDING` while a migration is not applied. The temporary password goes only to a sign-in file (mode 600 where the OS supports it, git- and docker-ignored), never to the screen, and must be changed at the first sign-in. Every add writes one audit row (`core.tenant.add`, `core.user.add`) without the password. A site per tenant through the site provisioner stays a separate option.
+
 <!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact -->
 - **FR04 evidence on the artifact path: the sample app installed from the packed tarball keeps tenant B out of tenant A's notes.** New check `packages/server/test/fr04-artifact-collection.test.mjs` (1). It packs the core, copies `templates/tarball-app` outside the repo, installs it offline, migrates with `APP_RUNTIME_ROLE`, installs modules, bootstraps the owner, then runs it in production as the runtime role. Over HTTP only:
   - `hello.note` create, get, update, list and archive work, and a resend with the same Idempotency-Key returns the same row;
