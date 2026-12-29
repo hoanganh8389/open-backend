@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 12:31 AM Johnny Chu - Chu Hoàng Anh] OB-L1 template digests -->
+- **Template digests refreshed; the gate now checks them.** #1193 (LEAN-07, moving the samples to `createServer`) changed files of `templates/minimal-app` and `examples/personal-assets` without running `templates digest <dir> --write`, so both failed TPL-4. Found by `kiem-cach-dung` (#1221).
+  - The content changes were reviewed (the createServer move only) and both digests rewritten; the two reuse receipts under `docs/receipts/tai-dung/` were regenerated with `bien-nhan-tai-dung --write` (manifest hash only).
+  - Why it slipped: `packages/platform/test/khuon-mau.test.mjs` does catch this, but only in the full test suite, and `kiem-truoc-merge` had no template check. `opensilk-template list` (about 2 s) is now a blocking line of `kiem-truoc-merge`; `kiem-truoc-merge.test.mjs` shows an edited template without a new digest makes it exit 1 (red on main before this fix).
+
 <!-- [2026-12-30 12:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 kiem-cach-dung -->
 - **Usage lines are run as written** (`node tools/kiem-cach-dung.mjs`, OB-L3 proposal). L-277 and L-278 were one bug: tests always passed the optional flag, so the default path never ran. The check takes every `node tools/<file> …` line from each tool header and the CLI examples in CHANGELOG, drops the optional `[…]` groups and runs them:
   - exit 0, or a refusal declared in `tools/kiem-cach-dung.json`, passes; exit 2 on a documented form is red; a line that changes the git tree is red and is undone;
