@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:17 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 -->
+- **LF-05 (Run Open Backend in three commands), app side:** the tarball app template gets `npm run setup` (migrate → install → bootstrap) and `npm start` (the server with `.env` + `.env.run`). Both load those files with `--env-file-if-exists`, so exported variables still win and the container (`node main.mjs`, compose env) is unchanged. A new `lf05-run` test checks the scripts on stub files, the three `RUN_COMMANDS` (`packages/cli/scripts/measure-run3.mjs`, which also times them from packed tarballs) and README drift: the run block rendered by opensilk-growth must equal `RUN_COMMANDS` for this CLI version in en / vi / zh-CN, and until then no README shows `npm run setup`. The README block itself waits on the 0.9.18 release (OB-L0 option B: no public command that fails on the published 0.9.17 CLI).
+
 <!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 grants note -->
 - **LF-09: the migration draft now says, for each new table, what the runtime role will be allowed to do.** `bizcity migrate draft` adds one comment line under each new table: no GRANT in this file — `bizcity migrate apply` gives the role in `APP_RUNTIME_ROLE` SELECT, INSERT, UPDATE, DELETE through default privileges (no TRUNCATE). Tables that already exist get no line. The SQL statements of the draft do not change; `packages/platform/test/lf09-draft-grants-note.test.mjs` (3, no database) parses the draft and checks that the statements are the same with and without the line. Proposed in #1203, accepted by OB-L0.
 
