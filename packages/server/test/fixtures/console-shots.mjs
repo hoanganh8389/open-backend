@@ -71,6 +71,18 @@ try {
   await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o3 list'); await shot('o3-records-list');
   await goto('#/c/obc.note/schema'); await until(text('Actions and routes'), 'o4'); await shot('o4-schema');
   await goto('#/c/obc.note/rules'); await until(text('Who may do what') + ` && ${text('One column per role')}`, 'o5'); await shot('o5-rules');
+  // [2026-12-29 11:11 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — r1…r5 of the rules editor on obc.ticket (per-operation access): read view, mark, reason, confirm, saved, phone
+  const click = (sel, txt) => js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.innerText.includes(${JSON.stringify(txt)})); b?.click(); return !!b; })()`);
+  await goto('#/c/obc.ticket/rules'); await until(text('Edit rules') + ` && ${text('Support agent')}`, 'r1'); await shot('r1-rules-read');
+  await click('button', 'Edit rules'); await until(`!!document.querySelector('.oc-cellbtn')`, 'r2 editable cells');
+  await js(`([...document.querySelectorAll('.oc-cellbtn')][2]?.click(), true)`); await until(text('1 changes not saved'), 'r2 mark'); await shot('r2-1-rules-marked');
+  await click('button', 'Review 1 changes'); await until(`!!document.querySelector('[role=dialog] textarea')`, 'r2 sheet');
+  await js(`(() => { const el = document.querySelector('[role=dialog] textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(el, 'Agents open tickets for walk-in customers'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await shot('r2-2-rules-sheet');
+  await click('[role=dialog] button', 'Review 1 changes'); await until(text('people hold this role'), 'r3 confirm'); await shot('r3-1-rules-confirm');
+  await click('[role=dialog] button', 'Save 1 changes'); await until(text('Saved:'), 'r3 saved'); await shot('r3-2-rules-saved');
+  await goto('#/c/obc.note/rules'); await until(text('No rules to edit here'), 'r4 legacy'); await shot('r4-rules-legacy');
+  await size(390, 820, true); await goto('#/c/obc.ticket/rules'); await until(text('Support agent'), 'r5'); await shot('r5-rules-phone'); await size(1400, 900);
   await goto('#/modules'); await until(text('Console sample'), 'o6'); await shot('o6-modules');
   await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');
   await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');

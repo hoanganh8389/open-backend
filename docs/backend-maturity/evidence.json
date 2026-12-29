@@ -2039,9 +2039,9 @@
       "at": "2026-12-28T19:55:50.383Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "b160f3a8a4950e9f404256e80324acdc4f79b4a1f2c2ccaa1de8a9dc779d64d5",
+      "sha": "395d79449edd568f6dc2c975814b95af635c29618ee14fef8f4966fc413a8c09",
       "exit": 0,
-      "ms": 22262,
+      "ms": 35789,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2092,8 +2092,8 @@
           "status": "pass"
         }
       ],
-      "commit": "da977e3f99a59ed133a0a309b2bf7538e2192d20",
-      "at": "2026-12-28T21:04:49.626Z"
+      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
+      "at": "2026-12-29T04:16:51.917Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2331,6 +2331,31 @@
       ],
       "commit": "e9f1f644c07862cf2509da2efd5d4684ba668082",
       "at": "2026-12-29T03:45:37.031Z"
+    },
+    "packages/server/test/ob03-r3-rules-editor.test.mjs": {
+      "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
+      "exit": 0,
+      "ms": 12887,
+      "tests": [
+        {
+          "name": "model: rows from access (G4), legacy collections have none; columns are active roles, system roles locked",
+          "status": "pass"
+        },
+        {
+          "name": "model: a cell says why it may not be marked; marks toggle; one role per plan with a reason",
+          "status": "pass"
+        },
+        {
+          "name": "model: outcomes of a save; step-up then the same save again (AUTH_STEP_UP_REQUIRED)",
+          "status": "pass"
+        },
+        {
+          "name": "real path: high-risk grant asks for the password, step-up, then saved; stale version refused; a reader refused; only get + update mounted",
+          "status": "pass"
+        }
+      ],
+      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
+      "at": "2026-12-29T04:16:16.056Z"
     }
   }
 }
