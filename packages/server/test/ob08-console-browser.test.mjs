@@ -101,13 +101,41 @@ for (const s of SCREENS) {
   });
 }
 
+// [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2 in the browser: Run now names the event; "Cancel this run…" opens the cancel sheet with it; the button stays off until ticked; a mistake is said in the sheet
+const btn = (scope, label) => `[...document.querySelectorAll('${scope} button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
+test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting', { skip }, async () => {
+  await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');
+  const runOnce = async () => {
+    await b.js(`([...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('obc.digest')).querySelector('button').click(), true)`); // the sample app's own schedule
+    await b.until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'run sheet');
+    await b.js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await b.js(`(${btn('[role=dialog]', 'Run now')}.click(), true)`);
+    await b.until(`!document.querySelector('[role=dialog]') && ${text('queued (event')}`, 'run queued');
+  };
+  await runOnce();
+  await b.until(`!!${btn('.oc-main [role=status]', 'Cancel this run…')}`, 'cancel this run');
+  await b.js(`(${btn('.oc-main [role=status]', 'Cancel this run…')}.click(), true)`);
+  await b.until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'cancel sheet');
+  const ev = await b.js(`document.querySelector('[role=dialog] .oc-field input').value`);
+  assert.match(ev, /^[0-9a-f-]{36}$/, 'the sheet carries the event id of the run');
+  assert.equal(await b.js(`${btn('[role=dialog]', 'Cancel run')}.disabled`), true, 'off until the box is ticked');
+  const setInput = (i, v) => b.js(`(() => { const el = document.querySelectorAll('[role=dialog] .oc-field input')[${i}]; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await setInput(1, '2026-12-30T07:00'); await b.until(text('Fill in the event id or the cron slot, not both.'), 'both named ⇒ said in the sheet');
+  await setInput(1, '');
+  await b.js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`);
+  assert.equal(await b.js(`${btn('[role=dialog]', 'Cancel run')}.disabled`), false);
+  await b.js(`(${btn('[role=dialog]', 'Cancel run')}.click(), true)`);
+  await b.until(`!document.querySelector('[role=dialog]') && ${text(`Cancelled run ${ev}`)}`, 'cancelled');
+  await runOnce(); // leave one run waiting for the locked check below
+  await b.until(`[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('obc.digest'))?.innerText.includes('Cancel a run')`, 'a waiting run ⇒ Cancel a run…');
+});
+
 test('p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)', { skip }, async () => {
   const READS = ['documents:read', 'reports:read', 'devtools:read'];
   const off = await b.intercept('*/api/v1/auth/me*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, permissions: READS } }); });
   try {
     await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'console again');
     const lockedWith = (label, perm) => `[...document.querySelectorAll('.oc-main .bz-locked')].some((l) => l.innerText.includes(${JSON.stringify(label)}) && l.innerText.includes(${JSON.stringify(`Needs ${perm}.`)}) && l.querySelector('button').disabled)`;
-    await b.js(`(location.hash = '#/jobs', true)`); await b.until(`${text('Daily digest')} && ${lockedWith('Run now', 'settings:write')}`, 'Jobs: Run now locked');
+    await b.js(`(location.hash = '#/jobs', true)`); await b.until(`${text('Daily digest')} && ${lockedWith('Run now', 'settings:write')} && ${lockedWith('Cancel a run', 'settings:write')}`, 'Jobs: Run now and Cancel a run locked'); // [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel
     assert.equal(await b.js(`[...document.querySelectorAll('.oc-main button')].filter((x) => x.innerText.includes('Run now') && !x.disabled).length`), 0);
     await b.js(`(location.hash = '#/events', true)`); await b.until(`${text('obc.audit-copy')} && ${lockedWith('Replay', 'settings:write')}`, 'Events: Replay locked');
     await b.js(`(location.hash = '#/logs', true)`); await b.until(`${text('Inspector mode')} && [...document.querySelectorAll('.oc-main .bz-locked')].length >= 1`, 'Logs: sampling locked');

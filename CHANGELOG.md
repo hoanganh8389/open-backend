@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel -->
+- **Console Jobs can cancel one waiting run (OB08-R3 p2).** A row with a waiting run gets **Cancel a run…**. After **Run now**, the screen shows the queued event id with **Cancel this run…**.
+  - The sheet takes exactly one of: the event id, or the cron slot as `YYYY-MM-DDTHH:MM`.
+  - It calls `core.jobs.cancel` only after "I understand this changes data" is ticked, with one Idempotency-Key per sheet.
+  - The server's refusals are said in words: no such run, or the run is no longer waiting (with its status and attempts).
+  - The button is locked with the reason without `settings:write`, or when the app does not mount the action.
+  - No new route or action.
+
 <!-- [2026-12-30 01:35 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 p7 p8 -->
 - **Console ops screens are checked in a real browser (OB08-R3 p7 · p8).** `packages/server/test/ob08-console-browser.test.mjs` drives the built console in headless Edge or Chrome against the sample app on real Fastify + Postgres. It uses the browser already on the machine (`BROWSER`, else the usual paths) and skips with that reason when there is none.
   - **p7:** each of Files, Jobs, Events, Logs and Playground shows its own loading, empty, error-with-code (with a working Retry) and no-permission states. Run now, Replay and sampling are locked with the reason for a person who can only read.

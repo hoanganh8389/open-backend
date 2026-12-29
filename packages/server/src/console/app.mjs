@@ -17,7 +17,7 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
-  opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  opsAvailability, notMountedLock, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
@@ -345,16 +345,31 @@ function Jobs() {
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-  const open = (r) => { setSheet({ id: r.id, label: r.label, key: newKey(), confirmed: false }); setErr(null); };
+  // [2026-12-30 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — one sheet state for both writes: { kind: 'run' | 'cancel', … }; Run now leaves a line with the event id and "Cancel this run…"
+  const [done, setDone] = useState(null);
+  const open = (r) => { setSheet({ kind: 'run', id: r.id, label: r.label, key: newKey(), confirmed: false }); setErr(null); };
+  const openCancel = (r, eventId = '') => { setSheet({ kind: 'cancel', id: r.id, label: r.label, eventId, slot: '', key: newKey(), confirmed: false }); setErr(null); };
   const save = async () => {
     const req = runRequest(sheet);
     if (!req) return;
     setBusy(true); setErr(null);
-    try { await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setSheet(null); reload(); }
+    try { const out = await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setDone({ id: sheet.id, label: sheet.label, eventId: out?.eventId ?? null, cancelled: false }); setSheet(null); reload(); }
     catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
   };
+  const cancelCheck = sheet?.kind === 'cancel' ? cancelRequest(locale, sheet) : { error: null, request: null };
+  const saveCancel = async () => {
+    const req = cancelCheck.request;
+    if (!req) return;
+    setBusy(true); setErr(null);
+    try { const out = await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setDone({ id: sheet.id, label: sheet.label, eventId: out?.eventId ?? null, cancelled: true }); setSheet(null); reload(); }
+    catch (e) { setErr(cancelError(locale, e)); } finally { setBusy(false); }
+  };
+  const setC = (k) => (e) => setSheet({ ...sheet, [k]: e.target.value });
   return h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, t('job.title'))), h('p', { className: 'oc-hint' }, t('job.hint')),
+    done ? h('p', { className: 'oc-hint oc-acts', role: 'status' }, done.cancelled ? t('job.cancelled', { e: done.eventId, j: done.label }) : t('job.ran', { e: done.eventId, j: done.label }),
+      !done.cancelled && done.eventId && load.status === 'done' && load.data.routes?.['core.jobs.cancel'] && can(perms, 'settings:write')
+        ? h(Btn, { size: 'sm', tone: 'danger', onClick: () => openCancel(done, done.eventId) }, t('job.cancelThis')) : null) : null,
     h(OpsGate, { load, reload, readId: 'core.jobs.list', perm: 'documents:read', isEmpty: (d) => d.items.length === 0, empty: { title: t('job.empty'), desc: t('job.emptyHint') } }, (d) => h('div', { className: 'oc-card' },
       h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['job', 'kind', 'every', 'pending', 'retry', 'dead', 'last', 'error'].map((k) => h('th', { key: k }, t(`job.h.${k}`))), h('th', null))),
         h('tbody', null, jobRows(locale, d.data.items, perms, d.routes).map((r) => h('tr', { key: r.id },
@@ -368,12 +383,21 @@ function Jobs() {
           h('td', { 'data-l': t('job.h.error') }, r.lastError ? small(r.lastError) : '—'),
           h('td', { className: 'oc-acts' }, !r.run ? h('span', { className: 'oc-hint', title: t('job.byEnqueue') }, '—')
             : r.run.lock ? h(Locked, { label: t('job.run'), why: r.run.lock.why, how: r.run.lock.how })
-              : h(Btn, { size: 'sm', tone: 'primary', onClick: () => open(r) }, t('job.run'))))))))),
-    h(Sheet, { open: !!sheet, title: sheet ? t('job.runSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
+              : h(Btn, { size: 'sm', tone: 'primary', onClick: () => open(r) }, t('job.run')),
+            !r.cancel ? null : r.cancel.lock ? h(Locked, { label: t('job.cancel'), why: r.cancel.lock.why, how: r.cancel.lock.how })
+              : h(Btn, { size: 'sm', tone: 'danger', onClick: () => openCancel(r) }, t('job.cancel'))))))))),
+    h(Sheet, { open: sheet?.kind === 'cancel', title: sheet?.kind === 'cancel' ? t('job.cancelSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err ?? cancelCheck.error,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'danger', busy, disabled: !cancelCheck.request, onClick: saveCancel }, t('job.cancelDo'))) },
+      sheet?.kind === 'cancel' ? h(React.Fragment, null, h('p', null, t('job.cancelBody')), h('p', { className: 'oc-hint' }, t('job.whichHint')),
+        h('label', { className: 'oc-field' }, t('job.byEvent'), h('input', { value: sheet.eventId, onChange: setC('eventId'), spellCheck: false })),
+        h('label', { className: 'oc-field' }, t('job.bySlot'), h('input', { value: sheet.slot, onChange: setC('slot'), placeholder: 'YYYY-MM-DDTHH:MM' })),
+        h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null),
+    h(Sheet, { open: sheet?.kind === 'run', title: sheet?.kind === 'run' ? t('job.runSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
       footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
         h(Btn, { tone: 'primary', busy, disabled: !runRequest(sheet), onClick: save }, t('job.run').replace('…', ''))) },
-      sheet ? h('p', null, t('job.runBody', { j: sheet.id })) : null,
-      sheet ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
+      sheet?.kind === 'run' ? h('p', null, t('job.runBody', { j: sheet.id })) : null,
+      sheet?.kind === 'run' ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
 }
 
 // [2026-12-29 12:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the signed-in person's notification stream, read with fetch + Bearer (EventSource cannot send one), resumed with
