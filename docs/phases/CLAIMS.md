@@ -16,7 +16,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
-| OB-L3 | UIF-C16 ổn định: item-perf chặn trên trung vị tuyệt đối + số dòng đọc mỗi lần gọi; tăng trễ giờ đồng hồ chỉ ghi | packages/platform/test/item-perf.test.mjs, tools/kiem-uif.mjs | `fix/item-perf-stable` | đang làm | 2026-12-29 |
+| OB-L3 | UIF-C16 ổn định: item-perf chặn trên trung vị tuyệt đối + số dòng đọc mỗi lần gọi; tăng trễ giờ đồng hồ chỉ ghi | packages/platform/test/item-perf.test.mjs, tools/kiem-uif.mjs | `fix/item-perf-stable` · #1218 | xong trong #1218 | 2026-12-29 |
 | OB-L3 | L-278: silk-ref pinned không --at dùng SOURCE.coreRef | tools/silk-ref.mjs, packages/platform/test/ob16-silk-ref.test.mjs | `fix/silk-ref-pinned-coreref` · #1213 | xong trong #1213 | 2026-12-29 |
 | T | OB-L2 (OB-L0 giao lại 2026-12-29, từ OB-L4) cổng M5 LEAN-08 theo định nghĩa chủ 2026-12-29 (C / A / A): tác tử AI không ngữ cảnh (không phải người khác) dùng lại Silk chuẩn, ghim biên nhận + lời giao + nhật ký + bản kê môi trường + lần thử hỏng <!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN08 --> | docs/receipts/external/lean08-stock-labels@88451e23/, packages/cli/test/lean08-independent-silk.test.mjs, docs/backend-maturity/{README.md,rubric.json,evidence.json} | test/ob-l2-lean08 | xong (PR này) | 2026-12-29 |
 | OB-L1 | LF-09: bản nháp migration ghi một dòng chú thích về quyền của vai runtime cho mỗi bảng mới (đề xuất ở #1203, OB-L0 nhận) <!-- [2026-12-29 10:47 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 grants note --> | `packages/platform/src/entity/migration-draft.ts`, `packages/platform/test/lf09-draft-grants-note.test.mjs` | feat/lf09-draft-grants-note | xong (#1207) | 2026-12-29 |
