@@ -2638,6 +2638,23 @@
       ],
       "commit": "efa53ac35cfdaf3a0c5c2c6824a8a280952b1f4a",
       "at": "2026-12-29T08:11:25.883Z"
+    },
+    "packages/server/test/lf10-server-flags.test.mjs": {
+      "sha": "8de2c565aa90573563aa7ec35840df8c14e818ae9e84179ac5d00892f11f265f",
+      "exit": 0,
+      "ms": 11537,
+      "tests": [
+        {
+          "name": "LF-10 flags off (default): same routes and same OpenAPI as no flag; none of the new paths exists",
+          "status": "pass"
+        },
+        {
+          "name": "LF-10 flags on: routes mounted; guest 401, reader 403, other tenant 404 / nothing delivered; owner gets each service",
+          "status": "pass"
+        }
+      ],
+      "commit": "e5a0cd2f7ae41c438f2e64d98550d9b3d25c5b0b",
+      "at": "2026-12-29T08:26:16.168Z"
     }
   }
 }

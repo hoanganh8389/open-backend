@@ -37,11 +37,21 @@ The third mutation shows that the upload target check is the **app's** `authoriz
 | in-app notification reads | `notifyMineAction`, `notifyReadAction`, prefs | no option |
 | jobs, schedules, notification rules | module `subscribers` + `events: true` | yes |
 
-## Slice B — opt-in flags (approved, waiting)
+<!-- [2026-12-29 03:24 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B -->
+## Slice B — opt-in flags in createServer (done)
 
-OB-L0 approved option (a) on 2026-12-29 as a cross-lane exception in `packages/server/src/index.ts` (an OB-L4 file): opt-in `files`, `streams` and `notifications`, all off by default.
-- **Off:** routes and the OpenAPI document must stay byte-identical to today.
-- **On:** the routes are mounted, and each stays denied to a reader and to another tenant.
-- api-surface must show 0 breaking changes.
+OB-L0 approved option (a) on 2026-12-29 as a cross-lane exception in `packages/server/src/index.ts` (an OB-L4 file). Three flags, all off by default, each made of the core pieces above:
 
-Slice B starts after OB-L4's #1169 fix is merged, rebased on it.
+| Flag | Mounts |
+|---|---|
+| `files: true \| { uploads, quotaBytes, linkTtlSec }` | `FILE_ACTIONS` (`POST /api/v1/files/link`), `mountFileLinks` (`GET /api/v1/files/dl`), `mountFileUploads` (`POST /api/v1/files/upload` for the declared targets, none ⇒ 404; `POST /api/v1/files/link/revoke`) |
+| `streams: true \| { notifications, events, pollMs, … }` | `GET /api/v1/notifications/stream` and `GET /api/v1/events/stream`; `notifications: false` or `events: false` leaves one out |
+| `notifications: true` | `core.notify.mine`, `read`, `prefs`, `prefs.set` (`/api/v1/notifications`, `/read`, `/prefs`); an app action with the same id wins |
+
+Jobs, schedules and notification rules need no flag: they come with the module's `subscribers` and `events: true`.
+
+Proof: [`packages/server/test/lf10-server-flags.test.mjs`](../../packages/server/test/lf10-server-flags.test.mjs), on real Fastify + PostgreSQL under `oc_app`.
+- **Off:** with no flag, and with the three flags set to `false`, the route tree and the owner's OpenAPI document are byte-identical, and none of the ten new routes exists. The off-mode route tree and OpenAPI were also dumped from this branch and from `origin/main`: both give the same sha256 (`f5d3f51f9a528c90…`).
+- **On:** all ten routes are mounted. A guest gets 401 on each. A reader with no permission gets 403 on upload, link, revoke, the domain stream and the notification reads. Another tenant gets 404 on upload, link and revoke, and nothing on either stream or in its notification list. The owner uploads, downloads, mints a link, revokes it (then 410), and receives the domain event and the notification.
+- **Red before:** against `main`'s `createServer` the on-test finds 0 of the 10 routes.
+- `tools/api-surface.mjs --check`: 0 breaking, 3 additive members.

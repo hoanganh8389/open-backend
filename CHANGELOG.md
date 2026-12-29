@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:24 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B -->
+- `createServer` gains three opt-in flags, all off by default: `files` (signed links, download, revoke, uploads for declared targets), `streams` (notification and domain-event SSE) and `notifications` (in-app notification reads and settings). With the flags off, routes and OpenAPI are unchanged.
+
 <!-- [2026-12-29 02:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2-FIX -->
 - **Reuse receipts of the three app templates rewritten.** The receipts added by LEAN-07 pin each template's tree hash; the `engines` field added to the templates' `package.json` in the same hour changed those hashes, so `bien-nhan-tai-dung --check` failed on main. `--write` records the new hashes; findings are unchanged (18 apps, debt 6, nothing new).
 
