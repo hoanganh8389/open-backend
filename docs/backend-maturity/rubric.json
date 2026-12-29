@@ -191,7 +191,8 @@
         "packages/platform/test/search.test.mjs",
         "packages/platform/test/stab-ps02-query-budget.test.mjs",
         "packages/platform/test/lf03-lean-collection-journey.test.mjs",
-        "packages/platform/test/lf09-mcp-collection-read.test.mjs"
+        "packages/platform/test/lf09-mcp-collection-read.test.mjs",
+        "packages/platform/test/lf09-sdk-collection-read.test.mjs"
       ]
     },
     {
@@ -1041,7 +1042,7 @@
           "LF-08"
         ],
         "status": "in-progress",
-        "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started"
+        "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; collection draft and migration plan not started"
       },
       {
         "id": "LF-10",

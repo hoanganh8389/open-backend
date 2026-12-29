@@ -2742,6 +2742,27 @@
       ],
       "commit": "7d960dcb88af93bdef5f6f9be1c74a33d250b6ae",
       "at": "2026-12-29T14:12:20.773Z"
+    },
+    "packages/platform/test/lf09-sdk-collection-read.test.mjs": {
+      "sha": "8f4b55b0820fb855624ce95c64121139ad9bed70ec8676c4249fe1b74fd11d41",
+      "exit": 0,
+      "ms": 13760,
+      "tests": [
+        {
+          "name": "SDK list<T> = REST list cho từng người: cùng dòng, cùng tổng (lọc nơi + người lập trước khi đếm)",
+          "status": "pass"
+        },
+        {
+          "name": "SDK call<T>(get) = REST get cho từng người × từng dòng; từ chối là ApiError cùng mã (NOT_FOUND đơn vị khác, FORBIDDEN chi nhánh / người lập khác)",
+          "status": "pass"
+        },
+        {
+          "name": "SDK: tìm, phân trang theo con trỏ và listAll đi qua cùng lọc (không lộ dòng ngoài phạm vi qua tham số)",
+          "status": "pass"
+        }
+      ],
+      "commit": "3a92fb7397182c5028a2e899aa97ba5f2d48137b",
+      "at": "2026-12-29T14:34:16.526Z"
     }
   }
 }
