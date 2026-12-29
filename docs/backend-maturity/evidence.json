@@ -2884,6 +2884,31 @@
       ],
       "commit": "627df1a676e83b33c82655d1971672b0f0374af8",
       "at": "2026-12-29T17:49:28.261Z"
+    },
+    "packages/server/test/ob08-files-list.test.mjs": {
+      "sha": "7157b44c9ec0b3053ef074c897094108d27c72f2ce59f8be4fb40084f837d394",
+      "exit": 0,
+      "ms": 7076,
+      "tests": [
+        {
+          "name": "files off: neither core.files.targets nor core.files.list is mounted",
+          "status": "pass"
+        },
+        {
+          "name": "files on: targets + list scoped by tenant and permission; personal files hidden; owner is the positive control",
+          "status": "pass"
+        },
+        {
+          "name": "two servers in one process: each sees only its own targets and default quota, and refuses the other one's target",
+          "status": "pass"
+        },
+        {
+          "name": "one upload configuration: every listed target is the one upload accepts, an undeclared one is refused by both, the shown quota is the enforced one",
+          "status": "pass"
+        }
+      ],
+      "commit": "1e66dfab1a7124d4e2330c109a54327159654878",
+      "at": "2026-12-29T18:22:59.295Z"
     }
   }
 }

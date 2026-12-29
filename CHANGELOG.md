@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 01:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG -->
+- **One upload configuration for upload and list.** `resolveFileUploads(opts)` checks the targets, the default quota and the link lifetime once and returns a frozen config; `createServer({ files })` resolves it once and hands the same object to `mountFileUploads` and `bindFileList`, so the targets the console lists, the targets upload accepts and the quota shown are the ones enforced. Both functions still accept the plain options. A test in `ob08-files-list.test.mjs` checks every listed target is accepted by upload, an undeclared one is refused by both, and an upload over the listed quota gets 413 `FILE_QUOTA_EXCEEDED` with that quota. OB08-R3 in the rubric moves from missing to partial, with each mockup frame mapped to its check and the gaps named (p7 only through the shared model, p8 phone shots only, G5–G7, job cancel not on screen).
+
 <!-- [2026-12-30 12:55 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 -->
 - **New actions `core.files.list` / `core.files.targets`** (read only, HTTP only, no MCP tool; mounted only with `createServer({ files })`, so the route tree and the OpenAPI document of a server without files do not change):
   - `GET /api/v1/files/targets` lists the upload targets that apply to the caller, with `canUpload`, size limit, accepted types, and the tenant's used bytes and quota;

@@ -165,14 +165,24 @@ type UploadOutcome =
   | { kind: 'quota'; usedBytes: number; quotaBytes: number }
   | { kind: 'ok'; attachment: { id: string; fileName: string; contentType: string; sizeBytes: number; created: boolean }; link: Awaited<ReturnType<typeof mintFileLink>> };
 
+// [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — one upload configuration (OB-L3 nit on #1229): resolved and checked once, read by both the upload routes and the list actions
 /**
- * Gắn tuyến tải tệp lên + thu hồi đường dẫn ký (xem đầu tệp). Kiểm khai báo đích lúc gắn: khoá trùng, docType sai dạng, thiếu quyền,
- * kiểu ngoài danh sách đoán được, trần cỡ vượt MAX_ATTACHMENT_BYTES ⇒ ném lỗi ngay khi khởi động.
- * @bizcity-role DAT RNT GRD
+ * A checked upload configuration: targets by key, the default tenant quota and the link TTL. Made only by `resolveFileUploads`;
+ * `mountFileUploads` and `bindFileList` given the same value read the same targets and quota, so they cannot disagree.
+ * @bizcity-role CTR
  */
-export async function mountFileUploads(app: FastifyInstance, opts: FileUploadOptions): Promise<void> {
+export interface FileUploadConfig { readonly targets: ReadonlyMap<string, FileUploadTarget>; readonly quotaBytes: number; readonly linkTtlSec: number }
+const resolvedConfigs = new WeakSet<object>();
+/**
+ * Check the declared targets (key, docType, permission, maxBytes, allow), the quota and the link TTL once and return a frozen configuration.
+ * Throws on a bad declaration, at start.
+ * @bizcity-role GRD RNT
+ */
+export function resolveFileUploads(opts: FileUploadOptions | FileUploadConfig): FileUploadConfig {
+  if (resolvedConfigs.has(opts)) return opts as FileUploadConfig;
+  const o = opts as FileUploadOptions;
   const targets = new Map<string, FileUploadTarget>();
-  for (const t of opts.targets) {
+  for (const t of o.targets) {
     if (!KEY_RE.test(t.key) || targets.has(t.key)) throw new Error(`Đích tải lên "${t.key}" sai dạng hoặc trùng`);
     if (!DOC_REF_RE.test(`${t.docType}:1`)) throw new Error(`Đích "${t.key}": docType "${t.docType}" phải dạng <module>.<loại>`);
     if (!t.permission) throw new Error(`Đích "${t.key}" thiếu permission`);
@@ -180,10 +190,26 @@ export async function mountFileUploads(app: FastifyInstance, opts: FileUploadOpt
     if (t.allow?.some((x) => !(UPLOAD_SNIFFABLE_TYPES as readonly string[]).includes(x))) throw new Error(`Đích "${t.key}": allow chỉ gồm ${UPLOAD_SNIFFABLE_TYPES.join(', ')}`);
     targets.set(t.key, t);
   }
-  const defaultQuota = opts.quotaBytes ?? FILE_UPLOAD_QUOTA_DEFAULT;
-  if (!Number.isSafeInteger(defaultQuota) || defaultQuota < 1) throw new Error('quotaBytes phải là số nguyên dương');
-  const ttl = opts.linkTtlSec ?? FILE_LINK_TTL_DEFAULT;
-  if (!Number.isInteger(ttl) || ttl < 30 || ttl > FILE_LINK_TTL_MAX) throw new Error(`linkTtlSec 30..${FILE_LINK_TTL_MAX}`);
+  const quotaBytes = o.quotaBytes ?? FILE_UPLOAD_QUOTA_DEFAULT;
+  if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1) throw new Error('quotaBytes phải là số nguyên dương');
+  const linkTtlSec = o.linkTtlSec ?? FILE_LINK_TTL_DEFAULT;
+  if (!Number.isInteger(linkTtlSec) || linkTtlSec < 30 || linkTtlSec > FILE_LINK_TTL_MAX) throw new Error(`linkTtlSec 30..${FILE_LINK_TTL_MAX}`);
+  const cfg = Object.freeze({ targets, quotaBytes, linkTtlSec });
+  resolvedConfigs.add(cfg);
+  return cfg;
+}
+
+/**
+ * Gắn tuyến tải tệp lên + thu hồi đường dẫn ký (xem đầu tệp). Kiểm khai báo đích lúc gắn: khoá trùng, docType sai dạng, thiếu quyền,
+ * kiểu ngoài danh sách đoán được, trần cỡ vượt MAX_ATTACHMENT_BYTES ⇒ ném lỗi ngay khi khởi động.
+ * @bizcity-role DAT RNT GRD
+ */
+export async function mountFileUploads(app: FastifyInstance, opts: FileUploadOptions | FileUploadConfig): Promise<void> {
+  // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — the same checked configuration as bindFileList when given one
+  const cfg = resolveFileUploads(opts);
+  const targets = cfg.targets;
+  const defaultQuota = cfg.quotaBytes;
+  const ttl = cfg.linkTtlSec;
   const bodyLimit = Math.max(...[...targets.values()].map((t) => t.maxBytes ?? MAX_ATTACHMENT_BYTES), 1) + 64 * 1024;
 
   const inTenant = <T>(tenantId: string, tag: string, fn: () => Promise<T>): Promise<T> => {
@@ -302,15 +328,10 @@ const scopeOf = (): FileListScope => fileScope.getStore() ?? { targets: new Map(
  * an app that mounts `mountFileUploads` itself calls it with the same targets, then mounts `FILE_LIST_ACTIONS`.
  * @bizcity-role RNT GRD
  */
-export function bindFileList(app: FastifyInstance, opts: { targets: readonly FileUploadTarget[]; quotaBytes?: number }): void {
-  const targets = new Map<string, FileUploadTarget>();
-  for (const t of opts.targets) {
-    if (!KEY_RE.test(t.key) || targets.has(t.key)) throw new Error(`Đích tải lên "${t.key}" sai dạng hoặc trùng`);
-    targets.set(t.key, t);
-  }
-  const quotaBytes = opts.quotaBytes ?? FILE_UPLOAD_QUOTA_DEFAULT;
-  if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1) throw new Error('quotaBytes phải là số nguyên dương');
-  const scope: FileListScope = { targets, quotaBytes };
+export function bindFileList(app: FastifyInstance, opts: FileUploadOptions | FileUploadConfig): void {
+  // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — same checked configuration as mountFileUploads (targets + quota are the very objects the upload route uses)
+  const cfg = resolveFileUploads(opts);
+  const scope: FileListScope = { targets: cfg.targets, quotaBytes: cfg.quotaBytes };
   app.addHook('onRequest', (_req, _reply, done) => { fileScope.run(scope, done); });
 }
 const MAX_LISTED_FILES = 200;

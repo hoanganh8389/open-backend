@@ -142,12 +142,16 @@ async function notificationActions(own: Set<string>): Promise<unknown[]> {
   const n = await import('@bizcity/platform/core/notify-rules');
   return [n.notifyMineAction, n.notifyReadAction, n.notifyPrefsAction, n.notifyPrefsSetAction].filter((a) => !own.has(a.id));
 }
-async function mountFiles(app: FastifyInstance, o: NonNullable<CreateServerOptions['files']>): Promise<void> {
+// [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — one checked upload configuration for the routes and the list actions (OB-L3 nit on #1229)
+async function fileConfigOf(o: NonNullable<CreateServerOptions['files']>) {
   const cfg = typeof o === 'object' ? o : {};
-  await (await import('@bizcity/platform/core/file-links')).mountFileLinks(app as never);
-  await (await import('@bizcity/platform/core/file-links-upload')).mountFileUploads(app as never, {
+  return (await import('@bizcity/platform/core/file-links-upload')).resolveFileUploads({
     targets: cfg.uploads ?? [], ...(cfg.quotaBytes !== undefined ? { quotaBytes: cfg.quotaBytes } : {}), ...(cfg.linkTtlSec !== undefined ? { linkTtlSec: cfg.linkTtlSec } : {}),
   });
+}
+async function mountFiles(app: FastifyInstance, fileCfg: import('@bizcity/platform/core/file-links-upload').FileUploadConfig): Promise<void> {
+  await (await import('@bizcity/platform/core/file-links')).mountFileLinks(app as never);
+  await (await import('@bizcity/platform/core/file-links-upload')).mountFileUploads(app as never, fileCfg);
 }
 async function mountStreams(app: FastifyInstance, o: NonNullable<CreateServerOptions['streams']>): Promise<void> {
   const { notifications = true, events = true, ...tune } = typeof o === 'object' ? o : {};
@@ -358,10 +362,12 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.notifications ? await notificationActions(own) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
     // [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) the file targets + default quota of THIS server, bound before the actions (core.files.targets / core.files.list read them per request)
-    if (opts.files) { const fc = typeof opts.files === 'object' ? opts.files : {}; (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, { targets: fc.uploads ?? [], ...(fc.quotaBytes !== undefined ? { quotaBytes: fc.quotaBytes } : {}) }); }
+    // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — resolved once here, then the same value goes to bindFileList (now) and mountFileUploads (below)
+    const fileCfg = opts.files ? await fileConfigOf(opts.files) : null;
+    if (fileCfg) (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, fileCfg);
     mountActions(app, actions as never);
     // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
-    if (opts.files) await mountFiles(app, opts.files);
+    if (fileCfg) await mountFiles(app, fileCfg);
     if (opts.streams) await mountStreams(app, opts.streams);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
     if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
