@@ -2621,6 +2621,23 @@
       ],
       "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
       "at": "2026-12-29T07:55:24.398Z"
+    },
+    "packages/platform/test/lf10-m3-journey.test.mjs": {
+      "sha": "13ef4b20670eb2d7dda3036bb82f413f5aadac70facc28045911bbd3b7ebe442",
+      "exit": 0,
+      "ms": 15615,
+      "tests": [
+        {
+          "name": "LF-10 M3: tạo ghi chú ⇒ luồng sự kiện miền ⇒ việc nền (một lần) ⇒ thông báo trong ứng dụng qua SSE; người đọc và đơn vị khác không nhận gì ngoài phần của mình",
+          "status": "pass"
+        },
+        {
+          "name": "LF-10 M3: tệp của ghi chú — chủ tải lên ⇒ tải về được ⇒ thu hồi ⇒ 410; người đọc 403, đơn vị khác 404, khách 401, không ghi tệp",
+          "status": "pass"
+        }
+      ],
+      "commit": "efa53ac35cfdaf3a0c5c2c6824a8a280952b1f4a",
+      "at": "2026-12-29T08:11:25.883Z"
     }
   }
 }

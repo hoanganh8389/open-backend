@@ -5,6 +5,9 @@
 <!-- [2026-12-29 02:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2-FIX -->
 - **Reuse receipts of the three app templates rewritten.** The receipts added by LEAN-07 pin each template's tree hash; the `engines` field added to the templates' `package.json` in the same hour changed those hashes, so `bien-nhan-tai-dung --check` failed on main. `--write` records the new hashes; findings are unchanged (18 apps, debt 6, nothing new).
 
+<!-- [2026-12-29 03:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 -->
+- LF-10 (M3): one journey test runs files, the SSE streams, a job and an in-app notification together on the lean-notes collection under `oc_app`, with reader and other-tenant denials at every step; `docs/backend-maturity/LF-10-M3-INTEGRATION.md` lists what `createServer` does not mount yet.
+
 <!-- [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] S047-48-LOI -->
 - **`@bizcity/web-shell` date and number inputs let the app's own input class win (owner decision 2026-12-29; open-ketoan S047-48).**
   - `DateInputProps.inputClassName` (new, optional) puts a class on the input itself; `className` still goes on the `span.bz-date` wrapper. An app that styles its inputs with one class (open-ketoan `.input`) can now use `DateInput` without breaking its layout.
