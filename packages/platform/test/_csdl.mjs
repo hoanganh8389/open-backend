@@ -53,12 +53,38 @@ export async function csdlTrong(logical) {
   return u.toString();
 }
 
+// [2026-12-29 10:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test lõi chạy dưới VAI ỨNG DỤNG theo mặc định (RLS thật, như bản cài thật): chủ CSDL / superuser vượt RLS nên lỗi thiếu gắn đơn vị
+//   không lộ ra. Test thật sự cần vai chủ phải KHAI: process.env.BIZCITY_TEST_VAI = 'chu' trước csdlMoi (và không đặt DB_SET_ROLE).
+/** Giá trị BIZCITY_TEST_VAI cho test cần chạy bằng vai chủ CSDL (vượt RLS). */
+export const VAI_CHU = 'chu';
+/** Đặt vai chạy cho test: mặc định DB_SET_ROLE=oc_app; BIZCITY_TEST_VAI='chu' ⇒ không đặt (vai chủ). Khai mâu thuẫn / giá trị lạ ⇒ ném. Trả vai (null = chủ). */
+export function datVaiChay(e = process.env) {
+  const khai = e.BIZCITY_TEST_VAI;
+  if (khai === VAI_CHU) {
+    if (e.DB_SET_ROLE) throw new Error(`BIZCITY_TEST_VAI=chu nhưng DB_SET_ROLE=${e.DB_SET_ROLE}: khai mâu thuẫn — test cần vai chủ thì bỏ DB_SET_ROLE.`);
+    return null;
+  }
+  if (khai !== undefined && khai !== '') throw new Error(`BIZCITY_TEST_VAI='${khai}' không hợp lệ: chỉ nhận '${VAI_CHU}' (chạy bằng vai chủ CSDL); bỏ trống = vai ứng dụng oc_app.`);
+  if (!e.DB_SET_ROLE) e.DB_SET_ROLE = 'oc_app';
+  return e.DB_SET_ROLE;
+}
+/** Cổng: cấu hình lõi đã nạp phải chạy đúng vai đã khai. Không vai mà không khai 'chu' ⇒ test lặng lẽ vượt RLS ⇒ ném. */
+export function kiemVaiDaNap(daNap, e = process.env) {
+  if (e.BIZCITY_TEST_VAI === VAI_CHU) {
+    if (daNap) throw new Error(`BIZCITY_TEST_VAI=chu nhưng cấu hình lõi đã nạp DB_SET_ROLE=${daNap}.`);
+    return;
+  }
+  if (!daNap) throw new Error(`Test chạy bằng vai CHỦ CSDL (không DB_SET_ROLE, vượt RLS) mà không khai. Test cần vai chủ: đặt process.env.BIZCITY_TEST_VAI = 'chu' trước csdlMoi; còn lại để csdlMoi đặt DB_SET_ROLE=oc_app.`);
+  if (daNap !== e.DB_SET_ROLE) throw new Error(`Cấu hình lõi đã nạp DB_SET_ROLE=${daNap}, khác vai khai lúc csdlMoi (${e.DB_SET_ROLE}).`);
+}
+
 let envChecked = false; // TEST-ENV-ORDER: chỉ kiểm ở lần csdlMoi đầu của tiến trình
 /** Tạo CSDL mới `name` (xoá nếu còn từ lần trước), áp migration lõi, đặt DATABASE_URL. Trả URL; không có máy chủ thử ⇒ undefined. */
 export async function csdlMoi(logical) {
   const name = tenCsdl(logical);
   process.env.NODE_ENV = 'test';
   process.env.OTEL_SDK_DISABLED = 'true';
+  datVaiChay(); // [2026-12-29 10:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — vai mặc định oc_app TRƯỚC khi mã dist đọc cấu hình
   if (!base) { process.env.DATABASE_URL ??= 'postgres://x@localhost/x'; return undefined; }
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
@@ -84,6 +110,7 @@ export async function csdlMoi(logical) {
       throw new Error(`csdlMoi('${logical}'): cấu hình lõi đã nạp TRƯỚC khi dựng CSDL thử — env.DATABASE_URL = ${env.DATABASE_URL.replace(/\/\/([^:@/]*):[^@/]*@/, '//$1:***@')}, không phải ${name}. `
         + 'Truy vấn qua `db` sẽ đi vào CSDL đó (có thể là CSDL dev / bản cài thật). Sửa: gọi csdlMoi(...) TRƯỚC mọi import ../dist/… trong tệp test.');
     }
+    kiemVaiDaNap(env.DB_SET_ROLE); // [2026-12-29 10:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — cổng vai chạy: không lặng lẽ chạy bằng vai chủ
   }
   const { runMigrations } = await import('../dist/db/migrate.js');
   const { PLATFORM_MIGRATIONS_DIR } = await import('../dist/db/paths.js');
