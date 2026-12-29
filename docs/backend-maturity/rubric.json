@@ -624,7 +624,13 @@
       "id": "LEAN-01",
       "stage": "M2",
       "lane": "OB-L2",
-      "what": "fresh install and run from a pinned artifact without a core checkout"
+      "what": "fresh install and run from a pinned artifact without a core checkout",
+      "checks": [
+        "packages/server/test/at01-tarball-app.test.mjs",
+        "packages/server/test/at33-tarball-app-upgrade.test.mjs",
+        "packages/platform/test/at33-release-check.test.mjs",
+        "packages/server/test/lean01-pinned-artifact.test.mjs"
+      ]
     },
     {
       "id": "LEAN-02",

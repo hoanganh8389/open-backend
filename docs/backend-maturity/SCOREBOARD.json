@@ -702,9 +702,14 @@
   "gates": [
     {
       "id": "LEAN-01",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/server/test/at01-tarball-app.test.mjs",
+        "packages/server/test/at33-tarball-app-upgrade.test.mjs",
+        "packages/platform/test/at33-release-check.test.mjs",
+        "packages/server/test/lean01-pinned-artifact.test.mjs"
+      ]
     },
     {
       "id": "LEAN-02",

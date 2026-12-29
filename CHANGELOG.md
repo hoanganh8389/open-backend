@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:19 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN01 -->
+- **Lean gate LEAN-01 (fresh install and run from a pinned artifact without a core checkout) now has checks and passes.** It maps to AT-01 (an app outside the monorepo installs the packed release offline with no workspace link, imports only the server and module-sdk facades, migrates, installs its module and serves in production), AT-33 upgrade (fresh install from a published GitHub Release, each tarball checked against the published SHA256SUMS, run in production, then upgraded), AT-33 release check (SHA256SUMS, release manifest and SBOM verified, tampering caught) and a new `lean01-pinned-artifact` test for the missing piece: the app template pins the core to the tarballs of one Release, every other dependency to one exact version, with no `file:`, `link:` or `workspace:` spec and a workspace file that covers only the app. The scoreboard score is unchanged (gates carry no weight).
+
 <!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 -->
 - **The console edits the rules of a collection (OB03-R3).** On a collection declared with `access`, the Rules tab shows each operation (list, view, create, update, delete = archive) × each role, read only first. With `users:write`, **Edit rules…** lets an admin mark cells of one tenant role, give a reason, confirm (before → after, people holding the role) and save through `core.roles.update` only. A stale version asks to reload; a change that opens a high-risk permission asks for the password (`core.auth.step-up`) and saves again. System roles, grants from the base role and deny rules are locked with a reason; rule conditions are shown read only. With the console on, the server now also mounts `core.roles.get` and `core.roles.update`; other role writes stay off. Phone: one role at a time.
 
