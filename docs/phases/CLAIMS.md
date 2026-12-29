@@ -16,6 +16,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L2 | runner-pg: ba ca chạy runner kèm vòng tạo / xoá CSDL lạ (tên như tệp test khác) ⇒ kiểm theo dấu của lượt (L-293) được chứng minh thường trực; bản so cả máy chủ đỏ 3/3 dưới cùng vòng | `packages/testing/test/runner-pg.test.mjs` | fix/ob-l2-runner-pg-churn | xong (PR này) | 2026-12-30 |
 | OB-L3 | L-294: "Chạy ngay" lịch chưa đăng ký trả 200 mà không xếp lượt ⇒ từ chối NOT_READY / JOB_NOT_REGISTERED | packages/platform/src/core/jobs.ts, packages/server/test/jobs-actions-http.test.mjs | `fix/schedule-run-now` · #1234 | xong trong #1234 | 2026-12-30 |
 | OB-L3 | L-293: test đọc trạng thái chung của máy chủ (danh sách CSDL) chỉ hỏi thứ của chính nó | packages/testing/test/runner-pg.test.mjs | `fix/global-state-tests` · #1230 | xong trong #1230 | 2026-12-30 |
 | OB-L3 | L-292: CSDL thử riêng từng tiến trình (pid + thẻ ngẫu nhiên), xoá khi thoát, quét pid chết | packages/platform/test/_csdl.mjs, tools/don-csdl-thu.mjs, ba test dùng tên CSDL | `fix/test-db-per-process` · #1226 | xong trong #1226 | 2026-12-30 |

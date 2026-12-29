@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L2 runner-pg churn -->
+- **`runner-pg` now proves its isolation while other databases come and go.** The three runner cases (1 / 2 / 4 workers, two concurrent runs, batch timeout) run with a loop that keeps creating and dropping foreign databases named like other test files' (`oc_t_console_<hash>_p<pid>_…`, `oc_t_console_browser_…_r000000b1`), and check "no orphan of this run, decoys kept" (L-293, #1230) while those databases still exist. The whole-server before / after check that the full suite on 65ffdd85 ran (before #1230) goes red 3/3 under the same loop; the current check is green 4/4.
+
 <!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-295 -->
 - **`migrate.test.mjs` no longer reads the shell's `DATABASE_URL` (L-295).** The file gets a fresh database from `csdlTrong`, which does not set `DATABASE_URL` (unlike `csdlMoi`), and then used `DATABASE_URL ??= url`. When the shell already had a `DATABASE_URL`, the three calls made without a connection (`pendingMigrations(undefined)`, `runMigrations()`, `runDiagnostics`) read that other database, so 3 tests failed in the full suite on main 65ffdd85 while the file passed alone. The test now sets `DATABASE_URL` to its own database. With a foreign `DATABASE_URL` in the shell: before 9/12, after 12/12. The six other test files with the same `??= url` pattern pass with a foreign `DATABASE_URL` (they pass the connection explicitly). Not caused by #1226 or LEAN-04.
 
