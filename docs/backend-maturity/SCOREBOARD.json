@@ -735,8 +735,8 @@
         {
           "file": "packages/platform/test/ob16-silk-ref.test.mjs",
           "status": "PASS",
-          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
-          "tests": 4
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
         },
         {
           "file": "packages/platform/test/ob16-external-receipt.test.mjs",

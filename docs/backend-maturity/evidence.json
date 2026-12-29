@@ -2014,9 +2014,9 @@
       "at": "2026-12-28T19:55:47.201Z"
     },
     "packages/platform/test/ob16-silk-ref.test.mjs": {
-      "sha": "5cc6e1f0bded5055b123645103ebd645194dc239efa44d6899763e2927e0ef9c",
+      "sha": "06057d696b0781e6b1bda3662e06c75003f2df8779a2cdee94f7097a17d032a3",
       "exit": 0,
-      "ms": 3134,
+      "ms": 15032,
       "tests": [
         {
           "name": "OB16 tham chiếu đúng của một Silk chuẩn ⇒ ĐẠT; digest = sha256 tệp .silk.md ở bản ghim",
@@ -2033,10 +2033,14 @@
         {
           "name": "OB16 biên nhận qua tiến trình riêng: Silk đúng ⇒ thoát 0; có một Silk bịa ⇒ thoát 1 và không tính; không có Silk ⇒ thoát 1",
           "status": "pass"
+        },
+        {
+          "name": "L-277: CLI không --at ⇒ chạy ở HEAD (ref / check), không in cách dùng",
+          "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:50.383Z"
+      "commit": "d302fc7bc6993d39e8ae78f2ee907516de94ee80",
+      "at": "2026-12-29T14:22:25.719Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
       "sha": "4ae50898c88f815e6a1a88bf5fbd4cbd2928d1b57185d7b4dc458f19f118dca0",
