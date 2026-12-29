@@ -727,9 +727,15 @@
     },
     {
       "id": "LEAN-04",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/platform/test/lean04-destructive-migration.test.mjs",
+        "packages/platform/test/ob05-r2-migration-draft.test.mjs",
+        "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
+        "packages/platform/test/migrate.test.mjs",
+        "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
+      ]
     },
     {
       "id": "LEAN-05",
