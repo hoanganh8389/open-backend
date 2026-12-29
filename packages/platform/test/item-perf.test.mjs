@@ -14,8 +14,8 @@
 //   (c) N+1, chỉ mục (EXPLAIN), 0 bảng mới — giữ nguyên. CHỈ GHI: tăng trễ theo giờ đồng hồ (grow_raw) và p95.
 //   Số đo (210 lần gọi; số dòng = mỗi lần gọi, đầu → cuối):
 //     ca                         | số dòng đọc       | tăng số dòng | tăng trễ (trung vị) | trung vị tuyệt đối | kết quả
-//     không cấy (máy rảnh)       | 7,8–11,2          | 0,91–1,22×     | 0,98×               | 31 ms              | đạt
-//     cấy scan (quét cả bảng)    | 33 → 160–246      | 4,85–6,54×     | 1,33×               | 34 ms              | ĐỎ (số dòng) — luật cũ cho qua
+//     không cấy                  | 8,68 → 8,72 (3/3 lần giống hệt) | 1,00×     | 0,98×               | 31 ms              | đạt
+//     cấy scan (quét cả bảng)    | 33–48 → 160–246   | 4,18–6,54×     | 1,33×               | 34 ms              | ĐỎ (số dòng) — luật cũ cho qua
 //     cấy const (+1,1 s mỗi lần) | —                 | —            | 0,89–0,95×          | 1140–1305 ms       | ĐỎ (trung vị tuyệt đối)
 //     cấy grow (2 ms × lần gọi)  | 10,3 → 8,7        | 0,85×        | 1,53–5,04×          | 253–432 ms         | ĐẠT — ĐIỂM MÙ ĐÃ BIẾT: chậm thuần giờ đồng hồ, không thêm việc CSDL
 //   Chạy lại một ca: UIF_AT14_PLANT=scan|const|grow UIF_AT14_OUT=<tệp> node --test packages/platform/test/item-perf.test.mjs (cổng không đặt biến này).
@@ -28,7 +28,7 @@ import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
 
 const url = await csdlMoi('oc_t_item_perf');
 const { runAction, defineAction } = await import('../dist/core/actions.js');
-const { db } = await import('../dist/db/client.js');
+const { db, pool } = await import('../dist/db/client.js');
 const T = await import('../dist/core/item-types.js');
 const R = await import('../dist/core/item-record.js');
 const { clearPorts } = await import('../dist/core/ports.js');
@@ -66,8 +66,13 @@ const prof = (id) => T.listItemProfiles().find((p) => p.id === id);
 const reg = (id) => { const p = prof(id); return T.defineItemType({ key: `std.${id}`, extends: id, capabilities: [...p.required], transitions: p.transitions.filter((x) => !x.optional).map((x) => x.id), keys: [...p.keys] }); };
 const step = (type, t, doc, prev, item) => ({ typeKey: `std.${type}`, typeVersion: 1, transition: t.id, fromState: t.from, doc, ...(prev ? { prev } : {}), keys: { item_id: item, qty: '1', uom: 'cai', purpose: 'noi-bo' } });
 // [2026-12-29 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16: số dòng CSDL đã đọc (seq_tup_read + idx_tup_fetch) của mọi bảng public — đo VIỆC, không đo giờ.
-//   CSDL riêng của test ⇒ chỉ test này đọc. Thống kê của tiến trình pool được đẩy khi rảnh (PG ≥ 15) ⇒ đọc lại tới khi đứng yên ≥ 1,5 s (tối đa 15 s).
-const tup = async () => { let prev = -1, t0 = Date.now();
+//   CSDL riêng của test ⇒ chỉ test này đọc.
+// [2026-12-29 11:49 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16 (L-279): PG ≥ 15 đẩy thống kê của một tiến trình chậm tới ~10 s khi bị giới hạn tần suất ⇒ "đứng yên 1,5 s" không đủ: trong cổng
+//   (chạy nhanh) cửa sổ đầu đếm thiếu (tenants 1,4 dòng/lần so với 6,8) ⇒ ×5,4 giả. Nay mượn hết kết nối của pool, gọi pg_stat_force_next_flush() trên từng cái ⇒ mỗi tiến trình
+//   đẩy ngay khi rảnh; rồi mới đọc tới khi đứng yên.
+const flushPool = async () => { const n = pool.totalCount; const cs = await Promise.all(Array.from({ length: n }, () => pool.connect()));
+  try { await Promise.all(cs.map((x) => x.query('SELECT pg_stat_force_next_flush()'))); } finally { cs.forEach((x) => x.release()); } };
+const tup = async () => { await flushPool(); let prev = -1, t0 = Date.now();
   for (;;) { await new Promise((r) => setTimeout(r, 400)); await c.query('SELECT pg_stat_clear_snapshot()');
     const n = Number((await c.query("SELECT coalesce(sum(coalesce(seq_tup_read,0) + coalesce(idx_tup_fetch,0)),0)::bigint n FROM pg_stat_user_tables WHERE schemaname = 'public'")).rows[0].n);
     if (n === prev && Date.now() - t0 > 1500) return n; if (Date.now() - t0 > 15000) return n; prev = n; } };
