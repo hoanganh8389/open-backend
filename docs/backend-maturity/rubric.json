@@ -636,7 +636,11 @@
       "id": "LEAN-02",
       "stage": "M2",
       "lane": "OB-L1",
-      "what": "default instance needs only the agreed runtime and PostgreSQL"
+      "what": "default instance needs only the agreed runtime and PostgreSQL",
+      "checks": [
+        "packages/cli/test/lean02-runtime.test.mjs",
+        "packages/cli/test/doctor.test.mjs"
+      ]
     },
     {
       "id": "LEAN-03",
@@ -650,8 +654,16 @@
     {
       "id": "LEAN-04",
       "stage": "M2",
-      "lane": "OB-L1",
-      "what": "collection change produces a reviewed migration; deploy never runs unsafe DDL silently"
+      "lane": "OB-L3",
+      "what": "collection change produces a reviewed migration; deploy never runs unsafe DDL silently",
+      "ref": "docs/backend-maturity/LEAN-04-MIGRATION-SAFETY.md — destructive-DDL guard; 12 open-ketoan files exempt by exact checksum (owner decision 2026-12-29, option b)",
+      "checks": [
+        "packages/platform/test/lean04-destructive-migration.test.mjs",
+        "packages/platform/test/ob05-r2-migration-draft.test.mjs",
+        "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
+        "packages/platform/test/migrate.test.mjs",
+        "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
+      ]
     },
     {
       "id": "LEAN-05",
@@ -665,8 +677,13 @@
     {
       "id": "LEAN-06",
       "stage": "M2",
-      "lane": "OB-L4",
-      "what": "time to first backend and to first authenticated CRUD measured, preconditions stated"
+      "lane": "OB-L2",
+      "what": "time to first backend and to first authenticated CRUD measured, preconditions stated",
+      "checks": [
+        "packages/cli/test/lean06-time-to-first.test.mjs",
+        "packages/cli/test/ob09-r2-receipt.test.mjs",
+        "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ]
     },
     {
       "id": "LEAN-07",

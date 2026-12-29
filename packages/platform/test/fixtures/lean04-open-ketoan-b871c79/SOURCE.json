@@ -1,0 +1,7 @@
+{
+  "repo": "github.com/hoanganh8389/open-ketoan",
+  "commit": "b871c79c7fc757475515ddaaa0f45a058cc85a0f",
+  "path": "db/migrations",
+  "verbatim": true,
+  "why": "LEAN-04: the 12 up-migrations that drop tables or columns and are exempt by exact checksum (owner decision 2026-12-29, option b). Copied unchanged; do not edit."
+}
