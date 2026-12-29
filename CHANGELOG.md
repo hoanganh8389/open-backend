@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 -->
+- **A permission a module adds is no longer handed out by the upgrade itself** ([ADR-0028](docs/adr/ADR-0028-quyen-moi-chua-cap.md), core migration 0040). Before, the roles the module names as defaults had it in every tenant at the next start.
+  - **Behaviour change:** in tenants that already exist, a new permission stays with administrator roles until one of them releases it. Permissions of modules installed before this version, and tenants created later, keep the defaults.
+  - `GET /api/v1/roles/new-permissions` (`core.roles.new-permissions`) lists them with the roles that would get each one. `POST /api/v1/roles/new-permissions/release` (`core.roles.release-permission`) releases one, with a reason and a password check when it is high-risk. An explicit Allow in a tenant role also grants it.
+  - `installModules` reports them in `newPermissions`, also with `dryRun`.
+  - Rolling back 0040 stops while a permission is still held, because older code would grant it.
+  - Test: `packages/platform/test/authz-new-permission.test.mjs` (6).
+
 <!-- [2026-12-29 10:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 migration plan -->
 - **LF-09, "safe migration plan" slice: a collection goes from its declaration to readable data with only the existing tools, and an unsafe change is visible and refused before anything runs.** New test `packages/cli/test/lf09-collection-migration-plan.test.mjs` (4; real CLI process, empty Postgres):
   - `bizcity migrate draft` writes a `.sql.draft` with the new table and its RLS (ENABLE / FORCE / `tenant_isolation`); `migrate plan` ignores it until a person renames it, then lists it with no destructive statement; `apply --dry-run` creates nothing; `apply` with `APP_RUNTIME_ROLE=oc_app` gives the runtime role DML (no TRUNCATE) through default privileges.

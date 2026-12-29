@@ -38,7 +38,7 @@ import { z } from 'zod';
 import { ERROR_CODES, type ErrorReason, decimalFromDb } from '@bizcity/contracts';
 import type { Db } from '../db/client.js';
 import { defineAction, type ActionContext, type AnyActionDef } from './actions.js';
-import { effectivePermissionsWithTenantRoles, impliersOf, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
+import { effectivePermissionsWithTenantRoles, impliersOf, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, roleDefaults, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
 import { CORE_PERMISSION_META, codePermissions } from './authz/catalog.js';
 import { matchPattern } from './authz/engine.js';
 import { AppError, Errors } from './errors.js';
@@ -47,6 +47,7 @@ import { ADMIN_ROLES, isKnownRole, listRoles, roleDef } from './roles.js';
 import * as P from './security/auth-policy.js';
 import { verifyPassword } from './security/password.js';
 import { forgetAllRoles, forgetRoles, loadExtraAuthz } from './security/role-assignments.js';
+import { heldPermissions } from './security/held-permissions.js';
 
 /* ── lỗi chuẩn (BIZCITY-ERRORS §4c / §4d) ── */
 
@@ -112,11 +113,14 @@ async function resolveRole(tx: Db, tenantId: string, key: string, lock = false):
   return row ? { type: 'tenant', key, row } : undefined;
 }
 
+type Held = ReadonlyMap<string, Date>;
 /** Quyền vai cấp (trước Cấm của chính nó): hệ thống = rolePermissions; riêng = vai gốc + Cho đích danh có trong sổ (kéo theo). Cấm = mẫu luật Cấm. */
-async function grantsOf(tx: Db, tenantId: string, r: Resolved): Promise<{ grants: Set<string>; allow: string[]; deny: string[]; base: Set<string> }> {
-  if (r.type === 'system') return { grants: new Set(rolePermissions(r.key)), allow: [], deny: [], base: new Set(rolePermissions(r.key)) };
+// [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới chưa mở không tính cho vai mặc định; `held` truyền sẵn khi tính nhiều vai
+async function grantsOf(tx: Db, tenantId: string, r: Resolved, known?: Held): Promise<{ grants: Set<string>; allow: string[]; deny: string[]; base: Set<string> }> {
+  const held = known ?? await heldPermissions(tx, tenantId);
+  if (r.type === 'system') return { grants: new Set(roleDefaults(r.key, held)), allow: [], deny: [], base: new Set(roleDefaults(r.key, held)) };
   const rules = await activeRules(tx, tenantId, r.row.id);
-  const base = new Set<string>(r.row.base_role ? rolePermissions(r.row.base_role) : []);
+  const base = new Set<string>(r.row.base_role ? roleDefaults(r.row.base_role, held) : []);
   const allow = rules.filter((x) => x.effect === 'allow').map((x) => x.permission);
   const grants = withImplied(new Set<Permission>([...base, ...allow.filter(isKnownPermission)] as Permission[])) as Set<string>;
   return { grants, allow, deny: rules.filter((x) => x.effect === 'deny').map((x) => x.permission), base };
@@ -273,10 +277,10 @@ function checkRule(auth: AuthContext, kind: TenantRoleRow['kind'], rule: z.infer
 }
 
 /** Vai gốc của vai riêng: có trong sổ, không phải vai quản trị (Cấm không áp cho vai quản trị — D-AUTH-14), người tạo giữ mọi quyền của nó. */
-function checkBaseRole(auth: AuthContext, baseRole: string): void {
+async function checkBaseRole(auth: AuthContext, tx: Db, baseRole: string): Promise<void> {
   if (!isKnownRole(baseRole)) throw Errors.validation(`Vai gốc ${baseRole} không có trong sổ vai`, { field: 'baseRole' });
   if (ADMIN_ROLES.has(baseRole)) throw Errors.validation(`Vai gốc không được là vai quản trị (${baseRole})`, { field: 'baseRole' });
-  assertHolds(auth, rolePermissions(baseRole), `Vai gốc ${baseRole}`);
+  assertHolds(auth, roleDefaults(baseRole, await heldPermissions(tx, auth.tenantId)), `Vai gốc ${baseRole}`); // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
 }
 
 async function insertRules(tx: Db, tenantId: string, roleId: string, actor: string, rules: readonly z.infer<typeof RuleIn>[]): Promise<string[]> {
@@ -372,6 +376,64 @@ export const rolesPermissionsAction = defineAction({
   },
 });
 
+// [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới chờ duyệt: danh sách và mở cho vai mặc định
+const NewPermission = z.object({
+  key: z.string(), label: z.string(), module: z.string(), risk: z.enum(['low', 'high']), since: z.string(),
+  roles: z.array(z.string()).describe('Vai nhận quyền này khi mở (vai mặc định module khai, trừ vai quản trị)'),
+}).strict();
+/**
+ * Action `core.roles.new-permissions`: module permissions that appeared after the tenant was created and are not released yet, with the roles that would get each one.
+ * @bizcity-role GRD
+ */
+export const rolesNewPermissionsAction = defineAction({
+  id: 'core.roles.new-permissions', title: 'Quyền mới chờ duyệt', tags: ['roles'],
+  description: 'Quyền module xuất hiện sau khi có đơn vị này và chưa mở: chỉ vai quản trị đang có. Mở bằng core.roles.release-permission, hoặc Cho đích danh trong một vai riêng.',
+  permission: 'users:write', effect: 'read', idempotency: 'natural',
+  input: z.object({}),
+  output: z.object({ permissions: z.array(NewPermission) }),
+  expose: { http: { method: 'GET', path: '/api/v1/roles/new-permissions' }, mcp: false, ai: 'deny' },
+  async handler(ctx) {
+    const held = await heldPermissions(ctx.data.tx as unknown as Db, ctx.tenant.id);
+    const defs = new Map(listModulePermissions().map((p) => [p.key, p]));
+    return { permissions: codePermissions().filter((d) => held.has(d.key)).map((d) => ({
+      key: d.key, label: d.label, module: d.module, risk: d.risk === 'high' ? 'high' as const : 'low' as const, since: iso(held.get(d.key)!),
+      roles: (defs.get(d.key)?.roles ?? []).filter((r) => isKnownRole(r) && !ADMIN_ROLES.has(r)),
+    })) };
+  },
+});
+
+/**
+ * Action `core.roles.release-permission`: let the default roles of a new module permission have it in this tenant. The caller must hold it; high-risk ones need password step-up.
+ * @bizcity-role GRD DAT
+ */
+export const rolesReleasePermissionAction = defineAction({
+  id: 'core.roles.release-permission', title: 'Mở quyền mới cho vai mặc định', tags: ['roles'],
+  description: 'Các vai mặc định module khai cho quyền này nhận quyền ở đơn vị này từ yêu cầu kế tiếp. Người mở phải tự có quyền; quyền rủi ro cao ⇒ xác thực lại (R-USER-29). Gọi lại khi đã mở: không đổi gì.',
+  permission: 'users:write', effect: 'write', idempotency: 'natural', sideEffects: ['settings'], secretInput: true,
+  input: z.object({
+    permission: z.string().regex(/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/), reason: z.string().trim().min(3).max(500),
+    confirmPassword: z.string().max(1024).optional().describe('Mật khẩu của người mở — chỉ cần khi quyền rủi ro cao và phiên chưa xác thực lại trong 10 phút'),
+  }),
+  output: z.object({ permission: z.string(), released: z.boolean().describe('false = quyền không chờ duyệt (đã mở, hoặc có từ trước)') }).strict(),
+  expose: { http: { method: 'POST', path: '/api/v1/roles/new-permissions/release' }, mcp: false, ai: 'deny' },
+  errors: [ERROR_CODES.VALIDATION, ERROR_CODES.FORBIDDEN],
+  evidence: { objectType: 'permission', objectId: (i) => i.permission },
+  async handler(ctx, input) {
+    const me = caller(ctx);
+    const tx = ctx.data.tx as unknown as Db;
+    const { permission } = input;
+    if (!isKnownPermission(permission)) throw Errors.validation(`Quyền ${permission} không có trong sổ quyền`, { reason: 'AUTHZ_PERM_UNKNOWN', permission });
+    assertHolds(me, [permission], `Mở ${permission}`);
+    if (!(await heldPermissions(tx, ctx.tenant.id)).has(permission)) return { permission, released: false };
+    await assertApprovalCap(tx, ctx.tenant.id, me.userId, [permission], null, `Mở ${permission}`);
+    if (isHighPermission(permission)) await stepUp(tx, me, input.confirmPassword);
+    await sql`INSERT INTO permission_releases (tenant_id, permission, released_by, reason) VALUES (${ctx.tenant.id}, ${permission}, ${me.actor}, ${input.reason})
+      ON CONFLICT (tenant_id, permission) DO NOTHING`.execute(tx);
+    forgetAllRoles(ctx);
+    return { permission, released: true };
+  },
+});
+
 // [2026-12-10 06:50 PM Johnny Chu - Chu Hoàng Anh] S046-5d-2c (open-silk #577) — ma trận quyền × vai cho Role Editor (thay GET /api/v1/roles/matrix của app)
 const MatrixCell = z.object({ granted: z.boolean(), from: z.enum(['role', 'base', 'allow']).nullable(), deniedBy: z.string().nullable() }).strict();
 /**
@@ -400,7 +462,8 @@ export const rolesMatrixAction = defineAction({
       ...listRoles().sort((a, b) => a.key.localeCompare(b.key)).map((d): Resolved => ({ type: 'system', key: d.key, label: d.label, app: d.app, admin: ADMIN_ROLES.has(d.key) })),
       ...tenantRows.map((row): Resolved => ({ type: 'tenant', key: row.code, row })),
     ];
-    const grants = await Promise.all(resolved.map((r) => grantsOf(tx, t, r)));
+    const held = await heldPermissions(tx, t); // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
+    const grants = await Promise.all(resolved.map((r) => grantsOf(tx, t, r, held)));
     return {
       roles: resolved.map((r) => summarize(r, counts)),
       permissions: codePermissions().map((d) => ({
@@ -414,10 +477,10 @@ export const rolesMatrixAction = defineAction({
 // [2026-12-28 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2-ROLEPERM — quyền hiệu lực theo vai cho màn luật (o5 của console #1100): cùng bộ tính với core.roles.matrix
 //   (grantsOf + matrixCell), xoay theo vai; via = role / base / allow (cấp trực tiếp) hoặc implied (chỉ có nhờ quyền kéo theo, impliedBy nêu quyền gốc).
 /** Quyền vai hệ thống cấp TRỰC TIẾP (trước bước kéo theo) — cùng luật với rolePermissions. */
-function directOfSystem(key: string): Set<string> {
+function directOfSystem(key: string, held: Held): Set<string> {
   const def = roleDef(key);
   const out = new Set<string>(def?.admin ? (PERMISSIONS as readonly string[]) : (def?.permissions ?? []));
-  for (const p of listModulePermissions()) if (ADMIN_ROLES.has(key) || p.roles?.includes(key)) out.add(p.key);
+  for (const p of listModulePermissions()) if (ADMIN_ROLES.has(key) || (p.roles?.includes(key) && !held.has(p.key))) out.add(p.key);
   return out;
 }
 const EffectivePermission = z.object({ key: z.string(), via: z.enum(['role', 'base', 'allow', 'implied']), impliedBy: z.array(z.string()) }).strict();
@@ -449,9 +512,10 @@ export const rolesEffectiveAction = defineAction({
       ...tenantRows.map((row): Resolved => ({ type: 'tenant', key: row.code, row })),
     ];
     const keys = codePermissions().map((d) => d.key);
+    const held = await heldPermissions(tx, t); // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
     const roles = await Promise.all(resolved.map(async (r) => {
-      const g = await grantsOf(tx, t, r);
-      const direct = r.type === 'system' ? directOfSystem(r.key) : new Set<string>([...(r.row.base_role ? directOfSystem(r.row.base_role) : []), ...g.allow.filter(isKnownPermission)]);
+      const g = await grantsOf(tx, t, r, held);
+      const direct = r.type === 'system' ? directOfSystem(r.key, held) : new Set<string>([...(r.row.base_role ? directOfSystem(r.row.base_role, held) : []), ...g.allow.filter(isKnownPermission)]);
       const permissions: z.infer<typeof EffectivePermission>[] = [];
       const denied: { key: string; deniedBy: string }[] = [];
       for (const key of keys) {
@@ -499,7 +563,7 @@ export const rolesCreateAction = defineAction({
     const tenantId = ctx.tenant.id;
     if (isKnownRole(input.code)) throw Errors.conflict(`Mã ${input.code} trùng vai hệ thống`, { field: 'code' });
     if (input.kind === 'restriction' && input.baseRole) throw Errors.validation('Vai loại restriction chỉ để Cấm — không có vai gốc', { field: 'baseRole' });
-    if (input.baseRole) checkBaseRole(me, input.baseRole);
+    if (input.baseRole) await checkBaseRole(me, tx, input.baseRole);
     if (input.baseRole) await assertApprovalCap(tx, tenantId, me.userId, rolePermissions(input.baseRole), null, `Vai gốc ${input.baseRole}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
     for (const r of input.rules ?? []) checkRule(me, input.kind, r);
     if (await findTenantRole(tx, tenantId, input.code)) throw Errors.conflict(`Mã vai ${input.code} đã có trong đơn vị`, { reason: 'DB_UNIQUE_VIOLATION', field: 'code' });
@@ -944,5 +1008,5 @@ type RawSql = ReturnType<typeof sql>;
  * @bizcity-role GRD
  */
 export const ROLE_ACTIONS: readonly AnyActionDef[] = [
-  rolesListAction, rolesPermissionsAction, rolesHistoryAction, rolesMatrixAction, rolesEffectiveAction, rolesGetAction, rolesCreateAction, rolesUpdateAction, rolesArchiveAction, rolesRestoreAction, rolesAssignAction, rolesRevokeAction,
+  rolesListAction, rolesPermissionsAction, rolesNewPermissionsAction, rolesReleasePermissionAction, rolesHistoryAction, rolesMatrixAction, rolesEffectiveAction, rolesGetAction, rolesCreateAction, rolesUpdateAction, rolesArchiveAction, rolesRestoreAction, rolesAssignAction, rolesRevokeAction,
 ] as AnyActionDef[];

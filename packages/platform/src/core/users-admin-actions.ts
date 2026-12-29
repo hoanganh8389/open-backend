@@ -31,7 +31,8 @@ import { z } from 'zod';
 import { ERROR_CODES } from '@bizcity/contracts';
 import type { Db } from '../db/client.js';
 import { defineAction, type ActionContext, type AnyActionDef } from './actions.js';
-import { effectivePermissionsWithTenantRoles, impliersOf, rolePermissions, type Permission } from './auth.js';
+import { effectivePermissionsWithTenantRoles, impliersOf, roleDefaults, rolePermissions, type Permission } from './auth.js';
+import { heldPermissions } from './security/held-permissions.js';
 import { caller, iso, revokeSessions, toSec } from './auth-session.js';
 import { buildMail, emailChannelMissing, emailTaken, inviteTtlSec, issueToken, minLengthOf, roleLabel } from './auth-token-actions.js';
 import { matchPattern } from './authz/engine.js';
@@ -106,9 +107,9 @@ async function assertCanManage(ctx: ActionContext, tx: Db, target: UserRow): Pro
   if (missing.length) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', `Người này giữ quyền bạn không có (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}) — không làm được`, { permissions: missing.slice(0, 20) });
 }
 /** Không cấp vai có quyền mình không có. */
-function assertCanGrantRole(ctx: ActionContext, role: string): void {
+async function assertCanGrantRole(ctx: ActionContext, tx: Db, role: string): Promise<void> {
   if (!isKnownRole(role)) throw Errors.validation(`Vai "${role}" không có trong sổ vai`, { field: 'role' });
-  const missing = missingOf(ctx, rolePermissions(role));
+  const missing = missingOf(ctx, roleDefaults(role, await heldPermissions(tx, ctx.tenant.id))); // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
   if (missing.length) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', 'Không cấp được vai có quyền bạn không có', { permissions: missing.slice(0, 20) });
 }
 // [2026-12-27 01:35 PM Johnny Chu - Chu Hoàng Anh] L-257 — xuất để `createFirstOwner` (core/first-owner.ts) dùng đúng một định nghĩa "đơn vị đã có quản trị"
@@ -284,9 +285,10 @@ export const usersEffectivePermissionsAction = defineAction({
     const extra = await extraAuthz(u.id, tx);
     const src = new Map<string, { kind: z.infer<typeof SourceKind>; via: string }[]>();
     const add = (p: string, kind: z.infer<typeof SourceKind>, via: string): void => { src.set(p, [...(src.get(p) ?? []), { kind, via }]); };
-    for (const p of rolePermissions(u.role)) add(p, 'primary_role', u.role);
-    for (const r of extra.roles) for (const p of rolePermissions(r)) add(p, 'extra_role', r);
-    for (const r of extra.baseRoles) for (const p of rolePermissions(r)) add(p, 'tenant_role', r);
+    const held = new Set(extra.held ?? []); // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
+    for (const p of roleDefaults(u.role, held)) add(p, 'primary_role', u.role);
+    for (const r of extra.roles) for (const p of roleDefaults(r, held)) add(p, 'extra_role', r);
+    for (const r of extra.baseRoles) for (const p of roleDefaults(r, held)) add(p, 'tenant_role', r);
     for (const p of extra.allow) add(p, 'allow', p);
     const final = effectivePermissionsWithTenantRoles([...new Set([u.role, ...extra.roles])], extra);
     const permissions = [...src.keys()].sort().map((p) => {
@@ -376,7 +378,7 @@ export const usersCreateAction = defineAction({
     const tenantId = ctx.tenant.id;
     const email = P.normEmail(input.email);
     if (!/^[^@\s]{1,64}@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) throw Errors.validation('Email không hợp lệ', { field: 'email' });
-    assertCanGrantRole(ctx, input.role);
+    await assertCanGrantRole(ctx, tx, input.role);
     await assertApprovalCap(tx, tenantId, me.userId, rolePermissions(input.role), null, `Vai ${input.role}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
     const taken = await emailTaken(tx, tenantId, email);
     if (taken) throw taken;
@@ -418,7 +420,7 @@ export const usersUpdateAction = defineAction({
     if (changeRole) notSelf(me, u, 'đổi vai');
     if (me.userId !== u.id) await assertCanManage(ctx, tx, u);
     if (changeRole) {
-      assertCanGrantRole(ctx, input.role!);
+      await assertCanGrantRole(ctx, tx, input.role!);
       await assertApprovalCap(tx, ctx.tenant.id, me.userId, rolePermissions(input.role!), null, `Vai ${input.role}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
       if (!ADMIN_ROLES.has(input.role!)) await assertNotLastAdmin(tx, ctx.tenant.id, u);
     }
