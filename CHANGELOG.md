@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT -->
+- **One database, many tenants, from the command line.** The core gains `addTenant` and `addUser` (exported by `@bizcity/server` with `registerRoles`), run with the migration role at deploy time; neither is an action, an HTTP route or an MCP tool, and a test checks that. The tarball sample app adds:
+  - `node ops.mjs tenant add <code> [--name] [--owner-email]`: a second tenant and its owner; the same code again is refused (`TENANT_EXISTS`);
+  - `node ops.mjs user add <tenant> <email> --role <role>`: a user with a limited role; `owner`, `admin` and any role holding `users:write` or `roles:write` are refused (`ROLE_TOO_STRONG`);
+  - `roles.mjs` registers `viewer` (`documents:read`).
+  Both stop with `UAR_SCHEMA_PENDING` while a migration is not applied. The temporary password goes only to a sign-in file (mode 600 where the OS supports it, git- and docker-ignored), never to the screen, and must be changed at the first sign-in. Every add writes one audit row (`core.tenant.add`, `core.user.add`) without the password. A site per tenant through the site provisioner stays a separate option.
+
 <!-- [2026-12-30 12:31 AM Johnny Chu - Chu Hoàng Anh] OB-L1 template digests -->
 - **Template digests refreshed; the gate now checks them.** #1193 (LEAN-07, moving the samples to `createServer`) changed files of `templates/minimal-app` and `examples/personal-assets` without running `templates digest <dir> --write`, so both failed TPL-4. Found by `kiem-cach-dung` (#1221).
   - The content changes were reviewed (the createServer move only) and both digests rewritten; the two reuse receipts under `docs/receipts/tai-dung/` were regenerated with `bien-nhan-tai-dung --write` (manifest hash only).

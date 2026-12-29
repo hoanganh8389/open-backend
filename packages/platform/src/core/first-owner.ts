@@ -22,7 +22,10 @@ import { hashPassword } from './security/password.js';
 import { enterTenant, weakPassword } from './auth-session.js';
 import { emailTaken, minLengthOf } from './auth-token-actions.js';
 import { AppError, Errors } from './errors.js';
-import { OWNER_ROLE } from './roles.js';
+import { ADMIN_ROLES, OWNER_ROLE, roleDef } from './roles.js';
+// [2026-12-29 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — thêm đơn vị / người dùng quyền hạn chế lúc triển khai (OB-L0 2026-12-29: Q1–Q3 đã duyệt)
+import { rolePermissions } from './auth.js';
+import { writeAudit } from './audit.js';
 import { activeAdminIds, generateTemporaryPassword } from './users-admin-actions.js';
 
 /**
@@ -146,5 +149,90 @@ export async function createFirstOwner(db: Db, input: FirstOwnerInput): Promise<
       tenantId, tenantCode, userId: String(row.id), email, role: OWNER_ROLE,
       password, temporaryPassword: chosen ? '' : password, mustChangePassword: !chosen, skipped: false,
     };
+  });
+}
+
+// [2026-12-29 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — đơn vị thứ hai trở đi + người dùng quyền hạn chế, CÙNG khuôn với bootstrap: vai migration, KHÔNG phải action,
+//   không HTTP, không MCP (test chứng minh); mật khẩu tạm phải đổi ở lần đăng nhập đầu; mỗi lần thêm để lại một dòng audit_logs (không chứa mật khẩu).
+const TENANT_CODE_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+/** Permissions that let a user hand out rights; a role holding one of them is never added from the command line (owners invite those in the app). */
+export const GRANTING_PERMISSIONS: readonly string[] = ['users:write', 'roles:write'];
+
+/** Input of `addTenant`: a new tenant code (lower case, digits, - or _, up to 40) and an optional name. */
+export interface AddTenantInput { code: string; name?: string; by: string }
+/** Result of `addTenant`. */
+export interface AddTenantResult { tenantId: string; tenantCode: string; name: string }
+
+/**
+ * Add one more tenant to an installed database (the first one comes from `createFirstOwner({ createTenant })`, i.e. bootstrap).
+ * Migration role, deploy time; not an action, not over HTTP or MCP. Refuses an existing code (TENANT_EXISTS) and an empty database (NO_FIRST_TENANT).
+ * Writes the tenant row and one audit row `core.tenant.add` in one transaction. Its owner is added next with `createFirstOwner({ tenantCode })`.
+ * @bizcity-role GRD DAT
+ */
+export async function addTenant(db: Db, input: AddTenantInput): Promise<AddTenantResult> {
+  const code = String(input.code ?? '').trim();
+  if (!TENANT_CODE_RE.test(code)) throw Errors.validation('Mã đơn vị: chữ thường, số, - hoặc _, tối đa 40 ký tự', { field: 'code' });
+  const name = (input.name ?? code).trim();
+  if (!name || name.length > 160) throw Errors.validation('Tên đơn vị cần 1–160 ký tự', { field: 'name' });
+  return db.transaction().execute(async (tx) => {
+    const total = Number((await tx.selectFrom('tenants').select((e) => e.fn.countAll<number>().as('n')).executeTakeFirstOrThrow()).n);
+    if (total === 0) throw Errors.validation('Chưa có đơn vị nào: đơn vị đầu tiên và người chủ của nó tạo bằng bootstrap', { reason: 'NO_FIRST_TENANT', remedy: 'Run `node ops.mjs bootstrap` first.' });
+    if (await tx.selectFrom('tenants').select('id').where('code', '=', code).executeTakeFirst()) {
+      throw Errors.conflict(`Đơn vị "${code}" đã có`, { reason: 'TENANT_EXISTS', remedy: 'Pick another code, or add a user to that tenant with `node ops.mjs user add`.' });
+    }
+    const id = String(Number((await tx.selectFrom('tenants').select((e) => e.fn.max('id').as('m')).executeTakeFirst())?.m ?? 0) + 1);
+    await enterTenant(tx, id); // OB-B1: gắn đơn vị TRƯỚC khi chèn (trigger của app trên tenants)
+    await tx.insertInto('tenants').values({ id, code, name } as never).execute();
+    await writeAudit(tx, { tenantId: id, actor: input.by, action: 'core.tenant.add', objectType: 'tenant', objectId: id, after: { code, name } });
+    return { tenantId: id, tenantCode: code, name };
+  });
+}
+
+/** Why a role cannot be given from the command line: `ROLE_UNKNOWN` (not registered), `ROLE_TOO_STRONG` (an admin role, or one that grants rights), else null. */
+export function addUserRoleRefusal(role: string): 'ROLE_UNKNOWN' | 'ROLE_TOO_STRONG' | null {
+  if (role === OWNER_ROLE || role === 'admin') return 'ROLE_TOO_STRONG'; // the names themselves, even where the app has not registered `admin`
+  if (!roleDef(role)) return 'ROLE_UNKNOWN';
+  if (ADMIN_ROLES.has(role) || roleDef(role)?.admin) return 'ROLE_TOO_STRONG';
+  const perms = rolePermissions(role) as Set<string>;
+  return GRANTING_PERMISSIONS.some((p) => perms.has(p)) ? 'ROLE_TOO_STRONG' : null;
+}
+
+/** Input of `addUser`: tenant code, email, a registered role that grants no rights, optional full name. */
+export interface AddUserInput { tenantCode: string; email: string; role: string; fullName?: string; by: string }
+/** Result of `addUser`: the temporary password is returned once, for a sign-in file; it must be changed at the first sign-in. */
+export interface AddUserResult { tenantId: string; tenantCode: string; userId: string; email: string; role: string; temporaryPassword: string; mustChangePassword: true }
+
+/**
+ * Add a user with a limited role to a tenant (migration role, deploy time; not an action, not over HTTP or MCP).
+ * Refuses an unknown role, an admin role or one holding users:write / roles:write (ROLE_TOO_STRONG), a missing tenant, a taken email.
+ * The user gets a temporary password and must change it at the first sign-in. Writes one audit row `core.user.add` (email and role, never the password).
+ * @bizcity-role GRD DAT
+ */
+export async function addUser(db: Db, input: AddUserInput): Promise<AddUserResult> {
+  const role = String(input.role ?? '').trim();
+  const refusal = addUserRoleRefusal(role);
+  if (refusal === 'ROLE_UNKNOWN') throw Errors.validation(`Vai "${role}" chưa đăng ký trong app`, { field: 'role', reason: 'ROLE_UNKNOWN', remedy: 'Use a role the app registers (registerRoles), for example viewer.' });
+  if (refusal === 'ROLE_TOO_STRONG') {
+    throw Errors.validation(`Vai "${role}" là vai quản trị hoặc cấp được quyền (users:write / roles:write): không thêm từ dòng lệnh`, { field: 'role', reason: 'ROLE_TOO_STRONG', remedy: 'Invite administrators in the app (core.users.invite + core.roles.assign) as the owner.' });
+  }
+  const fullName = (input.fullName ?? input.email ?? '').trim().slice(0, 160) || 'User';
+  const code = String(input.tenantCode ?? '').trim();
+  if (!code) throw Errors.validation('Cần mã đơn vị', { field: 'tenantCode' });
+  return db.transaction().execute(async (tx) => {
+    const tenant = await tx.selectFrom('tenants').select(['id', 'code', 'name']).where('code', '=', code).executeTakeFirst();
+    if (!tenant) throw REFUSAL.TENANT_NOT_FOUND(code);
+    await enterTenant(tx, String(tenant.id));
+    const tenantId = String(tenant.id);
+    const email = normEmail(String(input.email ?? '').trim());
+    if (!/^[^@\s]{1,64}@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) throw Errors.validation('Email không hợp lệ', { field: 'email' });
+    if ((await emailTaken(tx, tenantId, email)) !== null) throw REFUSAL.USER_EMAIL_TAKEN(code);
+    const minLength = await minLengthOf(tx, tenantId);
+    const password = generateTemporaryPassword({ email, tenantName: String(tenant.name), minLength });
+    const row = await tx.insertInto('users').values({
+      tenant_id: tenantId, email, full_name: fullName, password_hash: await hashPassword(password), role,
+      password_set_at: new Date(), must_change_password: true, invited_by: input.by,
+    }).returning('id').executeTakeFirstOrThrow();
+    await writeAudit(tx, { tenantId, actor: input.by, action: 'core.user.add', objectType: 'user', objectId: String(row.id), after: { email, role, mustChangePassword: true } });
+    return { tenantId, tenantCode: code, userId: String(row.id), email, role, temporaryPassword: password, mustChangePassword: true };
   });
 }

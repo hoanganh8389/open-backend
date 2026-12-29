@@ -113,6 +113,22 @@ What you should see, and what it means:
 - `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
 
+<!-- [2026-12-29 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — one database, many tenants; limited users from the command line (OB-L0 2026-12-29 Q1–Q3) -->
+### More tenants and limited users (core newer than 0.9.17)
+
+One database holds many tenants: row-level security keeps each tenant's rows apart. Both commands run with the migration role at deploy time, stop with `UAR_SCHEMA_PENDING` while a migration is not applied, and write one audit row each. Neither is an action, an HTTP route or an MCP tool.
+
+```bash
+# a second tenant and its owner; the sign-in goes to .owner-signin-shop-b.txt (mode 600 where the OS supports it, git-ignored); the same code again is refused
+node --env-file=.env ops.mjs tenant add shop-b --name "Shop B" --owner-email owner@shop-b.example
+# a user with a limited role (roles.mjs registers viewer = documents:read); the sign-in goes to .user-signin-main-<email>.txt
+node --env-file=.env ops.mjs user add main clerk@main.example --role viewer
+```
+
+- The password is never printed: only the file path is. It is temporary and must be changed at the first sign-in.
+- `user add` refuses `owner`, `admin` and any role holding `users:write` or `roles:write`. The owner invites administrators in the app.
+- Add your own roles in `roles.mjs`. A site per tenant (one WordPress site per tenant, through the site provisioner) stays a separate option and is not what these commands do.
+
 <!-- [2026-12-28 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — external JS / HTTP consumer through the OB07 client -->
 ### Call it from JavaScript
 

@@ -633,6 +633,32 @@ export async function createFirstOwner(input: import('@bizcity/platform/core/fir
   return run(db, input);
 }
 
+// [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — thêm đơn vị / người dùng quyền hạn chế lúc triển khai (`ops tenant add`, `ops user add`); vai migration, KHÔNG action / HTTP / MCP
+/**
+ * Add one more tenant (migration role, deploy time; the first tenant comes from bootstrap). Refuses an existing code. Writes an audit row.
+ * Add its owner next with `createFirstOwner({ tenantCode })`. Close the pool with closeDatabase().
+ * @bizcity-role GRD DAT
+ */
+export async function addTenant(input: import('@bizcity/platform/core/first-owner').AddTenantInput): Promise<import('@bizcity/platform/core/first-owner').AddTenantResult> {
+  await preflightCore();
+  const [{ db }, { addTenant: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+/**
+ * Add a user with a limited role (registered, not admin, without users:write / roles:write) to a tenant (migration role, deploy time).
+ * Returns a temporary password to write to a private file once; it must be changed at the first sign-in. Writes an audit row.
+ * @bizcity-role GRD DAT
+ */
+export async function addUser(input: import('@bizcity/platform/core/first-owner').AddUserInput): Promise<import('@bizcity/platform/core/first-owner').AddUserResult> {
+  await preflightCore();
+  const [{ db }, { addUser: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+// [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — app ngoài monorepo (tarball) đăng ký vai của nó (vd viewer = documents:read) mà không phải import @bizcity/platform
+export { registerRoles, type RoleDef } from '@bizcity/platform/core/roles';
+
 /**
  * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.
  * @bizcity-role RNT
