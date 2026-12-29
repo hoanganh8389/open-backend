@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { base, csdlMoi, csdlTrong, HAU_TO, tenCsdl } from './_csdl.mjs';
+import { base, csdlMoi, csdlTrong, HAU_TO, tenCsdlRieng } from './_csdl.mjs';
 
 const pg = createRequire(import.meta.url)('pg');
 const ADMIN_HOST = 'quan-tri.d2.test';
@@ -21,9 +21,10 @@ const SITE_DB = `kt_${SLUG.replace(/-/g, '_')}`;
 // Cấu hình nhiều site TRƯỚC khi nạp dist (env đọc lúc nạp).
 // csdlMoi kiểm thứ tự nạp env ⇒ biến nhiều site phải đặt TRƯỚC nó.
 delete process.env.CONTROL_MIGRATIONS_DIR;
-const ctlName = tenCsdl('oc_t_d2_ctl');
+// [2026-12-30 12:12 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: CSDL do csdlMoi / csdlTrong tạo nay riêng tiến trình ⇒ tên thật lấy bằng tenCsdlRieng
+const ctlName = tenCsdlRieng('oc_t_d2_ctl');
 Object.assign(process.env, {
-  SITE_MODE: 'multi', SITE_ADMIN_HOST: ADMIN_HOST, SITE_SECRET_KEY: 'k'.repeat(40), SITE_APP_PARENT_ROLE: PARENT, SITE_TEMPLATE_DB: tenCsdl('oc_t_d2_tpl'),
+  SITE_MODE: 'multi', SITE_ADMIN_HOST: ADMIN_HOST, SITE_SECRET_KEY: 'k'.repeat(40), SITE_APP_PARENT_ROLE: PARENT, SITE_TEMPLATE_DB: tenCsdlRieng('oc_t_d2_tpl'),
   ...(base ? { CONTROL_DATABASE_URL: Object.assign(new URL(base), { pathname: `/${ctlName}` }).toString(), PROVISION_DATABASE_URL: base } : {}),
 });
 const appUrl = await csdlMoi('oc_t_d2_app'); // DATABASE_URL của bản cài (lõi cấm trỏ vào database mẫu)
@@ -68,7 +69,7 @@ test('Provisioning API trên Postgres thật: tạo site, việc, Idempotency-Ke
   await q1(base, `SELECT 1 FROM pg_database WHERE datname = $1`, [SITE_DB]).then(async (r) => { if (r.length) await q1(base, `DROP DATABASE "${SITE_DB}" WITH (FORCE)`); });
   await q1(base, `DROP ROLE IF EXISTS ${SITE_DB}_app`);
   await Reg.configureSiteRegistryForTest(ctlUrl, 'k'.repeat(40));
-  P.configureProvisionerForTest({ adminUrl: base, parentRole: PARENT, templateDb: tenCsdl('oc_t_d2_tpl') });
+  P.configureProvisionerForTest({ adminUrl: base, parentRole: PARENT, templateDb: tenCsdlRieng('oc_t_d2_tpl') });
   setSiteModeForTest('multi');
   // Lõi không có db/migrations của app ở máy thử: lược đồ cần = lược đồ của database mẫu.
   Reg.setRequiredSchemaVersionForTest((await q1(tplUrl, "SELECT max(name) AS v FROM schema_migrations WHERE name ~ '^[0-9]{4}_'"))[0].v);

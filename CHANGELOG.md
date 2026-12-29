@@ -29,6 +29,9 @@
   - `--single-transaction` saved about 10–15 s on constraints; the other session settings moved index builds by a few seconds; larger swings came from the shared machine.
   Restore-side settings alone cannot bring 1 GB under 5 min here. The tool is `packages/server/test/ob15-restore-phases.mjs`, checked by `ob15-restore-phases.test.mjs`.
 
+<!-- [2026-12-30 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-292 -->
+- Core test databases are now per process: `csdlMoi` / `csdlTrong` create `<name>_<worktree hex>_p<pid>_<4 hex>` (readable in `pg_stat_activity`), drop it when the process exits, and on the first creation drop databases of dead processes of the same worktree that nobody is connected to. Before, two copies of one test file running at once (two gates on one machine, or a manual run during a gate) shared one database and one of them failed (`duplicate key … pg_database_datname_index`, 3/3 runs of `lf10-m3-journey`). Test logic, role names and other worktree-level names are unchanged; `tools/don-csdl-thu.mjs` understands the new names (L-292).
+
 <!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact -->
 - **FR04 evidence on the artifact path: the sample app installed from the packed tarball keeps tenant B out of tenant A's notes.** New check `packages/server/test/fr04-artifact-collection.test.mjs` (1). It packs the core, copies `templates/tarball-app` outside the repo, installs it offline, migrates with `APP_RUNTIME_ROLE`, installs modules, bootstraps the owner, then runs it in production as the runtime role. Over HTTP only:
   - `hello.note` create, get, update, list and archive work, and a resend with the same Idempotency-Key returns the same row;
