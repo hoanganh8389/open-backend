@@ -149,16 +149,28 @@
       "metOnThisMachine": false
     },
     "rto": {
-      "approved": false,
+      "approved": true,
+      "by": "hoanganh8389 (Johnny Chu - Chu Hoàng Anh)",
+      "date": "2026-12-29",
+      "source": "owner decision 2026-12-29 \"đồng ý các đề xuất\" on Q-OB15-RTO (docs/ops/OB15-SLO-RTO-RPO.md), relayed by OB-L0",
       "question": "Q-OB15-RTO",
+      "limitMs": 300000,
+      "appliesTo": "restore start → first ready, for the database size of the small drill; larger sizes: size-scaled drill (docs/ops/ob15-rto-size-1024mb.json)",
       "proposed": "RTO ≤ 5 min from \"restore starts\" to \"first ready\" for a database of the size measured here; a size-scaled drill is needed before quoting larger databases",
-      "measures": "restore + migrate (grants) + first ready, separate processes"
+      "measures": "restore + migrate (grants) + first ready, separate processes",
+      "metOnThisMachine": true
     },
     "rpo": {
-      "approved": false,
+      "approved": true,
+      "by": "hoanganh8389 (Johnny Chu - Chu Hoàng Anh)",
+      "date": "2026-12-29",
+      "source": "owner decision 2026-12-29 \"đồng ý các đề xuất\" on Q-OB15-RPO (docs/ops/OB15-SLO-RTO-RPO.md), relayed by OB-L0",
       "question": "Q-OB15-RPO",
+      "cadenceHours": 24,
+      "appliesTo": "one export every 24 h ⇒ RPO ≤ 24 h + export time; hourly exports where the business needs a tighter point",
       "proposed": "export once every 24 h ⇒ RPO ≤ 24 h + export time; hourly exports where the business needs a tighter point",
-      "measures": "restore point = the export snapshot (write before kept, write after lost); export time"
+      "measures": "restore point = the export snapshot (write before kept, write after lost); export time",
+      "boundMs": 86408424
     }
   }
 }

@@ -68,6 +68,15 @@ export function validateEvidence(ev, latency = approvedLatency()) {
     if (x.approved !== false && !(x.approved === true && x.by && x.date && x.source)) bad.push(`targets.${k}: "approved" needs by / date / source of the owner's approval`);
     if (x.approved === false && !x.question) bad.push(`targets.${k}: an unapproved target must name its open question`);
   }
+  // [2026-12-29 10:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-APPROVE — an approved target is the owner's number, not the record's: it must equal APPROVED,
+  //   and "met" is computed from the runs (RTO: max over runs ≤ limit; RPO: the bound = cadence + the slowest export)
+  for (const k of ['rto', 'rpo']) {
+    const x = t[k];
+    if (x?.approved !== true) continue;
+    for (const f of Object.keys(APPROVED[k])) if (JSON.stringify(x[f]) !== JSON.stringify(APPROVED[k][f])) bad.push(`targets.${k}.${f} is not the owner-approved value (${JSON.stringify(APPROVED[k][f])})`);
+  }
+  if (t.rto?.approved === true && t.rto.metOnThisMachine !== ((ev.stats?.rtoMs?.max ?? Infinity) <= APPROVED.rto.limitMs)) bad.push(`targets.rto.metOnThisMachine must be ${(ev.stats?.rtoMs?.max ?? Infinity) <= APPROVED.rto.limitMs} (max RTO vs ${APPROVED.rto.limitMs} ms)`);
+  if (t.rpo?.approved === true && t.rpo.boundMs !== APPROVED.rpo.cadenceHours * 3_600_000 + (ev.stats?.backupMs?.max ?? NaN)) bad.push('targets.rpo.boundMs must be cadence + the slowest export');
   return bad;
 }
 
@@ -128,11 +137,26 @@ export async function machineProfile(base) {
   return { profile: laLinuxRef() ? `${process.platform === 'win32' ? 'windows' : process.platform}-dev` : 'linux-ref', os: `${os.type()} ${os.release()}`, arch: process.arch, cpu: cpus[0]?.model?.trim() ?? 'unknown', cores: cpus.length, memGiB: Math.round(os.totalmem() / 2 ** 30), node: process.version, postgres, pgTools: `docker exec ${process.env.TEST_PG_CONTAINER || 'oc-test-pg'} (pg_dump / pg_restore)` };
 }
 
-/** Owner numbers this file proposes; never marked approved here. */
+// [2026-12-29 10:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-APPROVE — owner decision 2026-12-29 ("đồng ý các đề xuất", relayed by OB-L0) on Q-OB15-RTO / Q-OB15-RPO
+/** The owner's approval of the RTO / RPO targets. The record copies these fields; the validator refuses any other value. */
+export const APPROVED = {
+  rto: { approved: true, by: 'hoanganh8389 (Johnny Chu - Chu Hoàng Anh)', date: '2026-12-29', source: 'owner decision 2026-12-29 "đồng ý các đề xuất" on Q-OB15-RTO (docs/ops/OB15-SLO-RTO-RPO.md), relayed by OB-L0', question: 'Q-OB15-RTO', limitMs: 300_000, appliesTo: 'restore start → first ready, for the database size of the small drill; larger sizes: size-scaled drill (docs/ops/ob15-rto-size-1024mb.json)' },
+  rpo: { approved: true, by: 'hoanganh8389 (Johnny Chu - Chu Hoàng Anh)', date: '2026-12-29', source: 'owner decision 2026-12-29 "đồng ý các đề xuất" on Q-OB15-RPO (docs/ops/OB15-SLO-RTO-RPO.md), relayed by OB-L0', question: 'Q-OB15-RPO', cadenceHours: 24, appliesTo: 'one export every 24 h ⇒ RPO ≤ 24 h + export time; hourly exports where the business needs a tighter point' },
+};
+
+/** Owner numbers this file proposed before the decision (kept for the history of the record). */
 export const PROPOSED = {
   rto: { approved: false, question: 'Q-OB15-RTO', proposed: 'RTO ≤ 5 min from "restore starts" to "first ready" for a database of the size measured here; a size-scaled drill is needed before quoting larger databases', measures: 'restore + migrate (grants) + first ready, separate processes' },
   rpo: { approved: false, question: 'Q-OB15-RPO', proposed: 'export once every 24 h ⇒ RPO ≤ 24 h + export time; hourly exports where the business needs a tighter point', measures: 'restore point = the export snapshot (write before kept, write after lost); export time' },
 };
+
+/** RTO / RPO targets of a record: the owner's approval (APPROVED), the earlier proposal, and what the runs show against it. */
+export function approvedTargets(st) {
+  return {
+    rto: { ...APPROVED.rto, proposed: PROPOSED.rto.proposed, measures: PROPOSED.rto.measures, metOnThisMachine: st.rtoMs.max <= APPROVED.rto.limitMs },
+    rpo: { ...APPROVED.rpo, proposed: PROPOSED.rpo.proposed, measures: PROPOSED.rpo.measures, boundMs: APPROVED.rpo.cadenceHours * 3_600_000 + st.backupMs.max },
+  };
+}
 
 export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
   const base = process.env.TEST_DATABASE_URL;
@@ -158,7 +182,7 @@ export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
     runs: { rto, latency }, stats: st,
     targets: {
       latency: { by: lat.by, date: lat.date, decision: lat.decision, p95MsMax: lat.p95MsMax, p99MsMax: lat.p99MsMax, errorRateMax: lat.errorRateMax, countsOn: lat.countsOn, approved: true, source: 'docs/trust/stability-properties.json PS-01 approved_budget', counts: machine.profile === lat.countsOn, metOnThisMachine: st.p95.max <= lat.p95MsMax && st.p99.max <= lat.p99MsMax && st.errors.max / lat.rounds <= lat.errorRateMax },
-      ...PROPOSED,
+      ...approvedTargets(st),
     },
   };
 }
@@ -226,8 +250,13 @@ export function validateSizeEvidence(ev, mb) {
   });
   for (const k of SIZE_STATS) { const want = stats(runs.map((r) => r[k])); if (JSON.stringify(ev.stats?.[k]) !== JSON.stringify(want)) bad.push(`stats.${k} does not match the runs (want ${JSON.stringify(want)})`); }
   if (!(ev.data?.tables?.business_documents > 0)) bad.push('data.tables missing');
+  // [2026-12-29 10:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-APPROVE — the size record says plainly how this size compares with the approved RTO (it does not change the target)
+  if (JSON.stringify(ev.rtoVsApproved) !== JSON.stringify(rtoVsApproved(ev.stats ?? {}))) bad.push(`rtoVsApproved must be ${JSON.stringify(rtoVsApproved(ev.stats ?? {}))}`);
   return bad;
 }
+
+/** How a size record compares with the approved RTO (computed from its stats). */
+export const rtoVsApproved = (st) => ({ limitMs: APPROVED.rto.limitMs, approvedFor: APPROVED.rto.appliesTo, medianMet: (st.rtoMs?.median ?? Infinity) <= APPROVED.rto.limitMs, maxMet: (st.rtoMs?.max ?? Infinity) <= APPROVED.rto.limitMs });
 
 export async function measureSize({ mb, runs = MIN_RUNS, log = () => {} }) {
   const base = process.env.TEST_DATABASE_URL;
@@ -256,6 +285,7 @@ export async function measureSize({ mb, runs = MIN_RUNS, log = () => {} }) {
     machine: await machineProfile(base),
     data: { ...data, how: 'bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant "main" of the sample app' },
     runs: list, stats: Object.fromEntries(SIZE_STATS.map((k) => [k, stats(list.map((r) => r[k]))])),
+    get rtoVsApproved() { return rtoVsApproved(this.stats); },
     note: 'RTO = restore + migrate (grants) + first ready, separate processes; the dump file is copied into the PostgreSQL container and back (docker cp) as part of export / restore',
   };
 }
