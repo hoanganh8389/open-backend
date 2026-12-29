@@ -96,3 +96,21 @@ test('ModuleDef.dir: đường dẫn hoặc URL file: ⇒ đường dẫn; khôn
   assert.equal(path.resolve(S.defineModule({ manifest: base(), dir: pathToFileURL(d + path.sep) }).dir), path.resolve(d));
   assert.equal('dir' in S.defineModule({ manifest: base() }), false);
 });
+
+// [2026-12-29 11:03 AM Johnny Chu - Chu Hoàng Anh] L-271 — module thật import bizcity.module.json: TypeScript mở chữ cố định thành string; kiểu manifest phải nhận, không thì typecheck của app đỏ khi nâng lõi
+test('L-271 — tsc nhận manifest import từ JSON có libraries[].at và degradation', { timeout: 120_000 }, async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const { createRequire } = await import('node:module');
+  const { fileURLToPath } = await import('node:url');
+  const sdk = fileURLToPath(new URL('../../module-sdk/', import.meta.url));
+  const dir = mkdtempSync(sdk + '.l271-');
+  try {
+    writeFileSync(dir + '/m.json', JSON.stringify({ contract: 'bizcity_module@1', id: 'a/b', key: 'thu', kind: 'module', version: '1.0.0', label: 'Thử',
+      requires: { capabilities: ['accounting'] }, degradation: { accounting: 'readonly' }, libraries: [{ id: 'vn.tham-so-phap-ly', at: 'docDate', required: true }] }));
+    writeFileSync(dir + '/i.ts', "import m from './m.json' with { type: 'json' };\nimport type { ModuleManifestLike } from '../dist/index.js';\nexport const x: ModuleManifestLike = m;\n");
+    const tsc = createRequire(new URL('../package.json', import.meta.url)).resolve('typescript/bin/tsc');
+    const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--skipLibCheck', '--module', 'nodenext', '--moduleResolution', 'nodenext', '--target', 'es2022', '--resolveJsonModule', dir + '/i.ts'], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

@@ -20,10 +20,15 @@ Over 0.9.17. **Three new core migrations: 0037** (`api_keys.expires_at`, nullabl
 
 **Check your background loops.** A loop that starts with "which tenants have work due" and has no tenant bound finds nothing on 0.9.18 and stops working without an error. Seen on a real app: 0.9.17 sent invoices and accounting documents, 0.9.18 left them queued. Register a reason (next entry) and run that one lookup in `withSystemScope`, then bind each tenant as before.
 
+**Known issue (security):** changing the rules of an existing role with `core.roles.update` does not ask for a recent password, while assigning a role with high-risk permissions does. The caller already needs `users:write`. 0.9.17 behaves the same. The fix and the password prompt in the role editor come in the next patch.
+
 **Known issue:** the sample server in this repository (`examples/server.mjs`) does not start with `DB_SET_ROLE` set, because its seed runs without a tenant. No released package contains it, and the `bizcity init` starter is not affected.
 
 <!-- [2026-12-29 04:59 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.18 — OB-B1 lý do phạm vi hệ thống của app -->
 - **App-registered system-scope reasons (OB-B1 follow-up).** An app that must read every tenant before it knows one (pre-auth lookup, cross-tenant job) now registers its own reason at load time with `registerSystemScopeReason('app:<module>.<use>')` (`@bizcity/platform/core/security/system-scope`; lowercase module id, a dot, a use name; a wrong shape throws `SYSTEM_SCOPE_REASON_INVALID` at registration) and passes it to `withSystemScope`. Uses are counted separately: `systemScopeUses()` keeps the core reasons, `appSystemScopeUses()` returns the `app:` ones. **Behaviour change:** `withSystemScope` now refuses, before opening anything and without counting, a reason that is neither a core reason nor a registered app reason (`SYSTEM_SCOPE_REASON_UNREGISTERED`) — before, any string was accepted at run time. Apps that borrowed a core reason (`'auth.api-key'`, `'events.metrics'`) still work but make the core counts and span events misleading: switch to an `app:` reason.
+
+<!-- [2026-12-29 11:04 AM Johnny Chu - Chu Hoàng Anh] L-271 -->
+- **Manifest types accept what a JSON import gives (L-271).** `libraries[].at` and `degradation` were typed with fixed literals, so a module that imports its `bizcity.module.json` failed type checking. The values are the same as before; `degradation` is still checked when the module loads.
 
 <!-- [2026-12-29 03:12 AM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.18 — L-265, CER-06A -->
 - **`bizcity migrate draft` reads the schema as the table owner (L-265).** With `DB_SET_ROLE` set, the draft read `information_schema` as the application role, which sees only the columns it holds a privilege on, so it proposed adding columns that already existed and refused tables as "missing id / tenant_id". It now opens its own read-only connection from `DATABASE_URL` and fails with `NOT_READY` / `MIGRATION_DRAFT_NO_OWNER_URL` when that is not set. That connection has an `error` listener, so a dropped idle connection cannot end the process (L-268).
