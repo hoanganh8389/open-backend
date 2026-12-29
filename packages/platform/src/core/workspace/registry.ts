@@ -55,6 +55,9 @@ export interface DutyDef {
   escalateRole?: string;
   /** Right to see and check. */
   permission: string;
+  // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] DUTY-VIEW-ANY (open-ketoan L2-02)
+  /** Other rights that also let a seat see and check (any one is enough), e.g. the sign right so whoever may sign always sees what they sign. Each is judged on the seat like `permission`. */
+  alsoSeeWith?: readonly string[];
   /** Right to sign, decided with purpose `approve`, amount limit and separation of duty. */
   signPermission: string;
   /** Right to reopen after signing. Without it nobody can. */

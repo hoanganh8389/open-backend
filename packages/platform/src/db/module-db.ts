@@ -27,6 +27,7 @@ import { env } from '../config/env.js';
 import { sql } from 'kysely';
 import type { Db } from './client.js';
 import { Errors } from '../core/errors.js';
+import { assertMigrationsReviewed } from './migration-safety.js'; // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04
 
 const KEY_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
@@ -230,6 +231,8 @@ export async function runModuleMigrations(key: string, dir: string | readonly st
     await client.query('ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS module text');
     await client.query("ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'app'");
     const done = new Set((await client.query<{ name: string }>('SELECT name FROM schema_migrations WHERE module = $1', [key])).rows.map((x) => x.name));
+    // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-272) — cùng cổng xoá dữ liệu như runMigrations, trước tệp module đầu tiên
+    assertMigrationsReviewed(await Promise.all(files.filter((f) => !done.has(`${key}/${f.file}`)).map(async (f) => ({ file: f.file, source: `mod_${key}`, sql: await readFile(path.join(f.dir, f.file), 'utf8') }))), log);
     for (const { file, dir: from } of files) {
       const name = `${key}/${file}`;
       if (done.has(name)) continue;

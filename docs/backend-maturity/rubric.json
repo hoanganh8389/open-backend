@@ -650,8 +650,16 @@
     {
       "id": "LEAN-04",
       "stage": "M2",
-      "lane": "OB-L1",
-      "what": "collection change produces a reviewed migration; deploy never runs unsafe DDL silently"
+      "lane": "OB-L3",
+      "what": "collection change produces a reviewed migration; deploy never runs unsafe DDL silently",
+      "ref": "docs/backend-maturity/LEAN-04-MIGRATION-SAFETY.md — destructive-DDL guard; 12 open-ketoan files exempt by exact checksum (owner decision 2026-12-29, option b)",
+      "checks": [
+        "packages/platform/test/lean04-destructive-migration.test.mjs",
+        "packages/platform/test/ob05-r2-migration-draft.test.mjs",
+        "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
+        "packages/platform/test/migrate.test.mjs",
+        "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
+      ]
     },
     {
       "id": "LEAN-05",
@@ -688,8 +696,19 @@
     {
       "id": "LEAN-09",
       "stage": "M2",
-      "lane": "OB-L4",
-      "what": "runtime denial across collection, record, storage, events, API and MCP, not only in the UI"
+      "lane": "OB-L3",
+      "what": "runtime denial across collection, record, storage, events, API and MCP, not only in the UI",
+      "checks": [
+        "packages/platform/test/lean09-runtime-denial.test.mjs",
+        "packages/platform/test/ob03-r2a-access.test.mjs",
+        "packages/platform/test/ob03-r2b-rows.test.mjs",
+        "packages/platform/test/ob03-r2c-list.test.mjs",
+        "packages/platform/test/file-links.test.mjs",
+        "packages/platform/test/ob11-upload.test.mjs",
+        "packages/platform/test/ob10-sse.test.mjs",
+        "packages/platform/test/ob10-domain-stream.test.mjs",
+        "packages/platform/test/ob14-mcp-human-confirm.test.mjs"
+      ]
     },
     {
       "id": "LEAN-10",

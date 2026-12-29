@@ -324,9 +324,14 @@ async function whereOf(tx: Db, tenantId: string, duty: Row): Promise<AuthzResour
 /** The record a sign / reopen decision is judged on. Without a check run there is no maker yet: `system:none` lets the right itself be judged first. */
 const signRecord = (where: AuthzResourceContext, c: DutyCheck | null): AuthzResourceContext => ({ ...where, amount: c?.amount ?? 0, createdBy: c ? c.madeBy[0] ?? null : 'system:none', alsoMadeBy: c?.madeBy ?? [] });
 
+/** `alsoSeeWith` rights other than `permission`. Seeing is not signing: they are judged before any maker exists (`system:none`, amount 0), like a sign right is judged before a check. */
+const extraViewRights = (def: DutyDef): string[] => [...new Set(def.alsoSeeWith ?? [])].filter((r) => r !== def.permission);
 /** Can one of the person's seats see it? The chosen seat, or any usable seat when none is chosen (reads may add up seats). */
 async function sees(ws: Workspace, def: DutyDef, where: AuthzResourceContext): Promise<boolean> {
-  for (const s of ws.current ? [ws.current] : ws.seats.filter((x) => x.selectable)) for (const p of ['operate', 'approve', 'report'] as const) if ((await authorizeSeat(ws, s, def.permission, where, p)).allowed) return true;
+  const asks: [string, AuthzResourceContext][] = [[def.permission, where], ...extraViewRights(def).map((r): [string, AuthzResourceContext] => [r, { ...where, amount: 0, createdBy: 'system:none' }])];
+  for (const s of ws.current ? [ws.current] : ws.seats.filter((x) => x.selectable)) {
+    for (const [right, w] of asks) for (const p of ['operate', 'approve', 'report'] as const) if ((await authorizeSeat(ws, s, right, w, p)).allowed) return true;
+  }
   return false;
 }
 // [2026-12-22 08:04 PM Johnny Chu - Chu Hoàng Anh] BA-C6 (ADR-0024)
@@ -342,7 +347,11 @@ function dayState(st: ReturnType<typeof closingState>['state'], carried: readonl
  */
 export async function countDay(ws: Workspace, type: string, businessDate: string): Promise<Omit<DayCount, 'context'>> {
   const seat = requireSeatOf(ws), def = await defOf(ws.conn, ws.tenantId, type), base = { type, businessDate };
-  const scope = await seatScope(ws, seat, def.permission, 'report');
+  // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] DUTY-VIEW-ANY: one scope per view right; a place counts when any right sees it
+  const scopes = [await seatScope(ws, seat, def.permission, 'report')];
+  for (const right of extraViewRights(def)) for (const p of ['report', 'operate', 'approve'] as const) scopes.push(await seatScope(ws, seat, right, p));
+  const usable = scopes.filter((x) => x.kind !== 'empty');
+  const scope = usable.find((x) => x.kind !== 'unknown') ?? usable[0] ?? scopes[0]!;
   if (scope.kind === 'empty') throw workspaceError('forbidden', scope.reason, 'Ghế này không xem được loại nghĩa vụ này');
   const no = (why: string) => ({ ...base, ...NOT_COUNTED, measured: false, why });
   if (scope.kind === 'unknown') return no('Chưa xác định được phạm vi của ghế');
@@ -362,7 +371,8 @@ export async function countDay(ws: Workspace, type: string, businessDate: string
   let where: Map<string, AuthzResourceContext | null>;
   try { where = await locatePlaces(ws.conn, ws.tenantId, [...items.map((i) => i.x.place), ...rows.map((r) => identityOf(r.d).place)]); } catch { return no('Chưa đọc được cây đơn vị / kho'); }
   // A place the tree does not know is seen only by a seat over the whole tenant: it must not vanish from the head office's count.
-  const visible = (p: WorkspacePlace) => { const w = where.get(placeKey(p)); return w ? seatSees(scope, w) : scope.kind === 'all'; };
+  const known = usable.filter((x) => x.kind !== 'unknown');
+  const visible = (p: WorkspacePlace) => { const w = where.get(placeKey(p)); return known.some((x) => (w ? seatSees(x, w) : x.kind === 'all')); };
   const byKey = new Map(rows.map((r) => [r.key, r.d]));
   const points = open.filter((i) => visible(i.x.place)).map((i) => {
     const d = byKey.get(i.key), st = d && closingState({ source: d.source_state ?? 'unknown', check: d.check_state ?? 'not_run', decision: d.kind ?? 'none' }).state;

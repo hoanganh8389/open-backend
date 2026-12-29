@@ -45,12 +45,12 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-01 | M2 | OB-L2 | fresh install and run from a pinned artifact without a core checkout | PASS |
 | LEAN-02 | M2 | OB-L1 | default instance needs only the agreed runtime and PostgreSQL | NOT_RUN |
 | LEAN-03 | M2 | OB-L2 | authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client | PASS |
-| LEAN-04 | M2 | OB-L1 | collection change produces a reviewed migration; deploy never runs unsafe DDL silently | NOT_RUN |
+| LEAN-04 | M2 | OB-L3 | collection change produces a reviewed migration; deploy never runs unsafe DDL silently | PASS |
 | LEAN-05 | M2 | OB-L4 | restart, backup and restore keep state and access rules | PASS |
 | LEAN-06 | M2 | OB-L2 | time to first backend and to first authenticated CRUD measured, preconditions stated | PASS |
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | NOT_RUN |
 | LEAN-08 | M5 | OB-L4 | an independent agent uses a canonical Silk with evidence | NOT_RUN |
-| LEAN-09 | M2 | OB-L4 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | NOT_RUN |
+| LEAN-09 | M2 | OB-L3 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | PASS |
 | LEAN-10 | M4 | OB-L4 | required service count, resource footprint and workload measured and published | NOT_RUN |
 
 A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.
@@ -149,7 +149,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/nguoi-dung.test.mjs` | PASS | 9 ca: 9 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/vai-quyen.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 12 ca: 12 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 14 ca: 14 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |

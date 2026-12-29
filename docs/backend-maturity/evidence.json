@@ -1954,7 +1954,7 @@
     "packages/cli/test/ob09-r2-receipt.test.mjs": {
       "sha": "7a7036ea1c4db6a246dc75e27a31bde97397f8bb0830836abb1378371a4a6f0a",
       "exit": 0,
-      "ms": 657,
+      "ms": 637,
       "tests": [
         {
           "name": "biên nhận OB09-R2: khuôn, máy, commit đo có trong kho",
@@ -1973,8 +1973,8 @@
           "status": "pass"
         }
       ],
-      "commit": "e4badc52f0640f1709425de1c30b7a664aaad242",
-      "at": "2026-12-29T05:08:45.388Z"
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.342Z"
     },
     "packages/platform/test/ob15-rate-limit.test.mjs": {
       "sha": "c99bd0dc0a821d73cdf01b288f1fcea775cd07fb206315b5fd847a518436e799",
@@ -2039,9 +2039,9 @@
       "at": "2026-12-28T19:55:50.383Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "395d79449edd568f6dc2c975814b95af635c29618ee14fef8f4966fc413a8c09",
+      "sha": "743b89b8fe1b9db311421f1e61bab99a9342f60267453f69389cae2fdc12a0ec",
       "exit": 0,
-      "ms": 35789,
+      "ms": 32105,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2090,10 +2090,18 @@
         {
           "name": "o2 count + o5 roles: list meta.total with count=estimate; roles/effective for the owner only; no role write route",
           "status": "pass"
+        },
+        {
+          "name": "model p2 / p3: routes, availability, job rows with locked Run now, consumer rows, writes only after confirmation",
+          "status": "pass"
+        },
+        {
+          "name": "p2 / p3 on a real server: the console adds no route; the app mounts the ops actions; the owner reads and writes through them; a reader is refused by the server",
+          "status": "pass"
         }
       ],
-      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
-      "at": "2026-12-29T04:16:51.917Z"
+      "commit": "27992cddaecbfbfcf33f8a847976c655c9a26bf7",
+      "at": "2026-12-29T04:27:12.249Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2412,10 +2420,84 @@
       "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
       "at": "2026-12-29T04:16:16.056Z"
     },
+    "packages/platform/test/lean09-runtime-denial.test.mjs": {
+      "sha": "e2428dded10d78c42db36026dab450388da500c1927e57bdd5afe07abfa4f11c",
+      "exit": 0,
+      "ms": 12519,
+      "tests": [
+        {
+          "name": "ma trận LEAN-09: đủ sáu lớp; mọi ô trỏ test cũ còn tồn tại đúng tên",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 khách: không phiên ⇒ 401 ở collection, lưu trữ, sự kiện, MCP",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 collection + REST: vai giới hạn ⇒ 403 ở list / get / tạo / sửa / lưu trữ; CSDL nguyên vẹn; chủ cùng đường ⇒ được",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 bản ghi: bản ghi của đơn vị khác ⇒ 404 cả với người có đủ quyền; danh sách không lộ",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 lưu trữ: không quyền ⇒ không xin được đường dẫn, không tải lên được; tệp đơn vị khác ⇒ 404; chủ ⇒ tải được",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 sự kiện: luồng sự kiện miền không quyền ⇒ 403; luồng thông báo không giao tin theo quyền người thiếu quyền",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 MCP: công cụ không quyền không có trong tools/list; gọi thẳng ⇒ NOT_FOUND, không chạy; chủ thấy và đọc được",
+          "status": "pass"
+        }
+      ],
+      "commit": "d0f826079833bb64234bf0ef80113dee6eafce96",
+      "at": "2026-12-29T04:27:56.995Z"
+    },
+    "packages/platform/test/lean04-destructive-migration.test.mjs": {
+      "sha": "3f9bf9c61b5432f41f10189eeca789ba1554e4c35fe396805105339b01eeb21f",
+      "exit": 0,
+      "ms": 15770,
+      "tests": [
+        {
+          "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
+          "status": "pass"
+        },
+        {
+          "name": "không nhầm: bỏ chính sách / chỉ mục / trigger / ràng buộc / mặc định / NOT NULL, REVOKE TRUNCATE, trigger BEFORE TRUNCATE, chuỗi, chú thích, bảng TEMP cùng tệp",
+          "status": "pass"
+        },
+        {
+          "name": "dấu duyệt: có lý do ≥ 10 ký tự ⇒ reviewed (kèm lý do); thiếu / quá ngắn ⇒ unreviewed; tệp sạch ⇒ clean",
+          "status": "pass"
+        },
+        {
+          "name": "danh sách 12 tệp open-ketoan (chủ 2026-12-29, phương án b): đúng dấu vân ⇒ legacy; sửa một ký tự ⇒ hết miễn; danh sách đóng băng",
+          "status": "pass"
+        },
+        {
+          "name": "bộ migration của lõi không có tệp nào bị chặn",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL thật: DROP TABLE / DROP COLUMN / TRUNCATE chưa duyệt ⇒ MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp tệp nào; có dấu ⇒ áp, lý do vào nhật ký",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL thật: migration module cũng qua cổng (MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp)",
+          "status": "pass"
+        }
+      ],
+      "commit": "a8c36d613dde5542ff825ac5c714a7637bfb6665",
+      "at": "2026-12-29T04:57:33.929Z"
+    },
     "packages/cli/test/lean06-time-to-first.test.mjs": {
       "sha": "051e9779b0a5d2b4849f2d70eb3c7c6b4f6edc42dffa21d7bc5339eba407797a",
       "exit": 0,
-      "ms": 670,
+      "ms": 557,
       "tests": [
         {
           "name": "LEAN-06 bản ghi đã cam kết: đúng khối README hiện tại, lượt đạt mỗi chế độ, số khớp lượt, có mốc + điều kiện",
@@ -2430,8 +2512,8 @@
           "status": "pass"
         }
       ],
-      "commit": "e4badc52f0640f1709425de1c30b7a664aaad242",
-      "at": "2026-12-29T05:08:46.149Z"
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.972Z"
     }
   }
 }

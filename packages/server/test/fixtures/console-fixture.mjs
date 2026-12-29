@@ -73,3 +73,23 @@ export function consoleModule() {
 export function consoleServer(extra = {}) {
   return S.createServer({ profile: 'dev', auth: true, openapi: true, console: true, modules: [consoleModule()], ...extra });
 }
+
+// [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 / p3 data: one schedule (obc.digest), one job (obc.export) and one subscriber (obc.audit-copy),
+//   registered once per process; the app mounts the core's JOBS_ACTIONS + EVENTS_ACTIONS itself (the console never mounts them — no new write path)
+let ops = null;
+/** The ops actions an app mounts with `createServer({ actions })` for the console's Jobs and Events screens. */
+export async function opsActions() {
+  if (ops) return ops;
+  const J = await import(`${P}/core/jobs.js`);
+  const E = await import(`${P}/core/events.js`);
+  const { JOBS_ACTIONS } = await import(`${P}/core/jobs-actions.js`);
+  const { EVENTS_ACTIONS } = await import(`${P}/core/events-actions.js`);
+  J.registerJobs([
+    J.defineSchedule({ id: 'obc.digest', module: 'obc', label: 'Daily digest', every: 'daily', handle: async () => {} }),
+    J.defineJob({ id: 'obc.export', module: 'obc', label: 'Export notes', handle: async () => {} }),
+  ]);
+  E.registerSubscribers([E.defineSubscriber({ id: 'obc.audit-copy', module: 'obc', on: ['obc.note.created'], handle: async () => {} })]);
+  // [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 — fixed: every jobs action mounts over HTTP, core.jobs.cancel included
+  ops = [...JOBS_ACTIONS, ...EVENTS_ACTIONS];
+  return ops;
+}
