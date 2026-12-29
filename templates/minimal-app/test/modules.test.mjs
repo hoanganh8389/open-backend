@@ -51,15 +51,17 @@ const ensureBuilt = async () => {
   if (built) return;
   const { buildApp } = await import('../app.mjs');
   built = await buildApp({ web: false });
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the app runs on the core's createServer: start it (state READY) so the core's readiness route answers
+  await built.server.start({ port: 0 });
   H = (method, u, body) => built.app.inject({ method, url: u, headers: { 'x-api-key': built.key, ...(method !== 'GET' ? { 'idempotency-key': `k-${Math.random()}` } : {}) }, ...(body ? { payload: body } : {}) });
 };
-after(async () => { if (built) { await built.app.close(); await built.db.destroy(); } });
+after(async () => { if (built) await built.server.close(); });
 
 test('after restart the module runs in THIS app on its own schema: menu, CRUD, totals; the app table and the module table stay apart', { skip }, async () => {
   await ensureBuilt();
   assert.deepEqual([built.modules.loaded, built.modules.skipped, built.modules.installReport.installed], [['insurance'], [], ['insurance']]);
   const ready = (await built.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' })).json();
-  assert.equal(ready.ok, true); assert.deepEqual(ready.modules, { insurance: 'loaded' });
+  assert.equal(ready.ok, true); assert.deepEqual(ready.data.modules, { insurance: 'loaded' }); // healthInfo of the app, inside the core's envelope
   const menu = (await H('GET', '/api/v1/meta/menu')).json().data.groups.flatMap((g) => g.items.map((i) => i.screen)).sort();
   assert.deepEqual(menu, ['insurance.policy', 'minimal.item']);
   const c = await H('POST', '/api/v1/m/insurance/policies', P1);

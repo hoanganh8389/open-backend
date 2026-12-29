@@ -51,6 +51,35 @@ export const MSG = {
     'evt.from': 'From', 'evt.to': 'To (optional)', 'evt.type': 'Event type (optional)', 'evt.subject': 'Subject (optional)', 'evt.replayed': '{n} deliveries reset.',
     'evt.needFrom': 'From is required.', 'evt.badTime': 'Not a date and time.', 'evt.toAfter': 'To must be after From.',
     // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip
+    // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
+    'nav.playground': 'API Playground', 'pg.title': 'API Playground', 'pg.find': 'Find an operation',
+    'pg.hint': 'Calls run with your signed-in session; your token is never shown and there is no key field. Only operations in your own OpenAPI document are listed (GET /api/v1/openapi.json).',
+    'pg.count': '{n} of {m} operations in your OpenAPI document', 'pg.empty': 'No operation matches', 'pg.emptyHint': 'Clear the search.', 'pg.none': 'Your OpenAPI document lists no operation.',
+    'pg.pick': 'Pick an operation from the list.', 'pg.read': 'read', 'pg.write': 'write', 'pg.perm': 'Permission {p}', 'pg.permYou': 'you have it', 'pg.public': 'public',
+    'pg.params': 'Parameters', 'pg.body': 'Body from the request schema', 'pg.optional': 'Optional fields: {f}', 'pg.auth': 'Authorization: Bearer · your session (not shown)',
+    'pg.send': 'Send', 'pg.sendWrite': 'Send…', 'pg.curl': 'Copy as curl', 'pg.curlHint': 'curl uses $TOKEN, never your token.', 'pg.copied': 'Copied.',
+    'pg.response': 'Response', 'pg.status': '{s} · {ms} ms · request {id}', 'pg.truncated': '… (cut at {n} characters)',
+    'pg.need': '{f} is required.', 'pg.badJson': 'The body is not valid JSON: {m}', 'pg.bodyObj': 'The body must be a JSON object.',
+    'pg.confirmTitle': 'Send a write: {a}', 'pg.c.request': 'Request', 'pg.c.action': 'Action', 'pg.c.tenant': 'Tenant', 'pg.c.as': 'As', 'pg.c.key': 'Idempotency-Key', 'pg.c.keyNew': 'new for this send',
+    'pg.c.warn': 'Not a sandbox: this changes real data on this instance. The server checks your permission again.', 'pg.sendNow': 'Send write',
+    // [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs
+    'nav.logs': 'Logs', 'log.title': 'Logs', 'log.requests': 'Requests', 'log.evidence': 'Evidence',
+    'log.hint': 'Recent requests the inspector captured (core.inspect.traces, devtools:read): the same data as the inspector bar. In production (sampled) no SQL text is kept, only fingerprint, table and time. Server logs stay on the server (stdout / LOG_DIR).',
+    'log.h.when': 'When', 'log.h.request': 'Request', 'log.h.result': 'Result', 'log.h.time': 'Time', 'log.h.sql': 'SQL',
+    'log.ok': 'ok', 'log.error': '{n} error', 'log.rejected': '{n} refused', 'log.empty': 'No request captured yet', 'log.emptyHint': 'Use the app, then reload. In sampled mode only the sampled share is kept.',
+    'log.off': 'The inspector is off on this server', 'log.offHint': 'Set INSPECTOR=sampled (production) or INSPECTOR=dev (development machine) and restart.',
+    'log.mode.dev': 'Inspector mode: dev · every request captured', 'log.mode.sampled': 'Inspector mode: sampled · not capturing', 'log.mode.on': 'Inspector mode: sampled · capturing {r} % until {t}',
+    'log.sample': 'Sample 5 % for 15 min', 'log.stop': 'Stop sampling', 'log.sampleSheet': 'Sample 5 % of requests for 15 minutes',
+    'log.sampleBody': 'The inspector keeps 5 % of requests for 15 minutes, in memory only, without SQL text or customer data. The flag is written to the audit log.',
+    'log.stopSheet': 'Stop sampling now', 'log.stopBody': 'The inspector stops keeping new requests. What it already kept stays until it expires.',
+    'log.sampleDev': 'Sampling is for INSPECTOR=sampled (production). This server runs the inspector in dev mode: every request is already captured.',
+    'log.sampleHow': 'Mount inspectSampleAction (@bizcity/platform/inspect/actions) in createServer({ actions }); createServer mounts only the read actions.',
+    'log.trace': 'Trace {t}', 'log.close': 'Close', 'log.status': 'Status', 'log.action': 'Action', 'log.spans': 'Spans', 'log.events': 'Events', 'log.audit': 'Evidence',
+    'log.none': '—', 'log.pack': 'Download trace pack', 'log.packHint': 'core.inspect.pack: one JSON file to reproduce the request, without customer data.',
+    'log.inBar': 'Open in the inspector bar', 'log.gone': 'This request is no longer kept (older than the inspector keeps, or another tenant).',
+    'ev.find': 'Evidence id', 'ev.open': 'Open', 'ev.hint': 'Look up one record by id: GET /api/v1/evidence/:id (core.evidence.get, hash checked). There is no list of evidence or of the run logs through the API (G7).',
+    'ev.badId': 'An evidence id is a whole number.', 'ev.h.at': 'At', 'ev.h.actor': 'Who', 'ev.h.action': 'Action', 'ev.h.object': 'Object', 'ev.h.request': 'Request', 'ev.h.result': 'Result', 'ev.h.chain': 'Chain', 'ev.h.changes': 'Changes',
+    'ev.valid': 'hash checked · linked', 'ev.broken': 'hash does not match', 'ev.unlinked': 'hash ok · not linked to the row before', 'ev.legacy': 'before the hash chain',
     'live.on': 'Live', 'live.new': 'Live · {n} new', 'live.connecting': 'Connecting…', 'live.reconnecting': 'Reconnecting…', 'live.off': 'Live off',
     'live.hint': 'Your own notifications, as they arrive (GET /api/v1/notifications/stream). Domain events have no live stream yet (G6).',
     'live.absent': 'This server does not mount the notification stream. Mount it with mountNotificationStreamRoutes(app) in createServer({ extend }).',
@@ -125,6 +154,35 @@ export const MSG = {
     'evt.replay': 'Phát lại…', 'evt.replaySheet': 'Phát lại sự kiện cho {c}', 'evt.replayBody': 'Xoá dấu đã xử lý của {c} cho sự kiện trong khoảng và giao lại. Nơi nhận phải chịu được giao lại. Ghi bằng chứng.',
     'evt.from': 'Từ', 'evt.to': 'Đến (tuỳ chọn)', 'evt.type': 'Loại sự kiện (tuỳ chọn)', 'evt.subject': 'Chủ thể (tuỳ chọn)', 'evt.replayed': 'Đã đặt lại {n} lượt giao.',
     'evt.needFrom': 'Cần thời điểm Từ.', 'evt.badTime': 'Không phải ngày giờ.', 'evt.toAfter': 'Đến phải sau Từ.',
+    // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
+    'nav.playground': 'Thử API', 'pg.title': 'Thử API (Playground)', 'pg.find': 'Tìm một operation',
+    'pg.hint': 'Lệnh chạy bằng phiên bạn đang đăng nhập; vé không bao giờ hiện và không có ô nhập khoá. Chỉ liệt kê operation trong tài liệu OpenAPI của chính bạn (GET /api/v1/openapi.json).',
+    'pg.count': '{n} / {m} operation trong tài liệu OpenAPI của bạn', 'pg.empty': 'Không operation nào khớp', 'pg.emptyHint': 'Xoá ô tìm.', 'pg.none': 'Tài liệu OpenAPI của bạn không có operation nào.',
+    'pg.pick': 'Chọn một operation trong danh sách.', 'pg.read': 'đọc', 'pg.write': 'ghi', 'pg.perm': 'Quyền {p}', 'pg.permYou': 'bạn có', 'pg.public': 'công khai',
+    'pg.params': 'Tham số', 'pg.body': 'Thân lệnh theo schema', 'pg.optional': 'Trường tuỳ chọn: {f}', 'pg.auth': 'Authorization: Bearer · phiên của bạn (không hiện)',
+    'pg.send': 'Gửi', 'pg.sendWrite': 'Gửi…', 'pg.curl': 'Chép lệnh curl', 'pg.curlHint': 'curl dùng $TOKEN, không bao giờ chèn vé của bạn.', 'pg.copied': 'Đã chép.',
+    'pg.response': 'Kết quả', 'pg.status': '{s} · {ms} ms · yêu cầu {id}', 'pg.truncated': '… (cắt ở {n} ký tự)',
+    'pg.need': 'Cần {f}.', 'pg.badJson': 'Thân lệnh không phải JSON hợp lệ: {m}', 'pg.bodyObj': 'Thân lệnh phải là một đối tượng JSON.',
+    'pg.confirmTitle': 'Gửi lệnh ghi: {a}', 'pg.c.request': 'Yêu cầu', 'pg.c.action': 'Action', 'pg.c.tenant': 'Đơn vị', 'pg.c.as': 'Với tư cách', 'pg.c.key': 'Idempotency-Key', 'pg.c.keyNew': 'mới cho lần gửi này',
+    'pg.c.warn': 'Không phải môi trường thử: lệnh này đổi dữ liệu thật của bản cài. Máy chủ kiểm lại quyền của bạn.', 'pg.sendNow': 'Gửi lệnh ghi',
+    // [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs
+    'nav.logs': 'Nhật ký', 'log.title': 'Nhật ký', 'log.requests': 'Yêu cầu', 'log.evidence': 'Bằng chứng',
+    'log.hint': 'Các yêu cầu gần đây Bàn soi giữ lại (core.inspect.traces, devtools:read): cùng dữ liệu với thanh Bàn soi. Ở bản thật (sampled) không giữ câu SQL, chỉ dấu vân, bảng và thời gian. Log máy chủ ở trên máy chủ (stdout / LOG_DIR).',
+    'log.h.when': 'Lúc', 'log.h.request': 'Yêu cầu', 'log.h.result': 'Kết quả', 'log.h.time': 'Thời gian', 'log.h.sql': 'SQL',
+    'log.ok': 'ổn', 'log.error': '{n} lỗi', 'log.rejected': '{n} bị từ chối', 'log.empty': 'Chưa có yêu cầu nào được giữ', 'log.emptyHint': 'Dùng app rồi tải lại. Chế độ lấy mẫu chỉ giữ phần được lấy mẫu.',
+    'log.off': 'Bàn soi đang tắt trên máy chủ này', 'log.offHint': 'Đặt INSPECTOR=sampled (bản thật) hoặc INSPECTOR=dev (máy phát triển) rồi khởi động lại.',
+    'log.mode.dev': 'Bàn soi: dev · giữ mọi yêu cầu', 'log.mode.sampled': 'Bàn soi: sampled · chưa lấy mẫu', 'log.mode.on': 'Bàn soi: sampled · đang lấy {r} % tới {t}',
+    'log.sample': 'Lấy mẫu 5 % trong 15 phút', 'log.stop': 'Dừng lấy mẫu', 'log.sampleSheet': 'Lấy mẫu 5 % yêu cầu trong 15 phút',
+    'log.sampleBody': 'Bàn soi giữ 5 % yêu cầu trong 15 phút, chỉ trong bộ nhớ, không câu SQL, không dữ liệu khách. Cờ được ghi vào nhật ký kiểm toán.',
+    'log.stopSheet': 'Dừng lấy mẫu ngay', 'log.stopBody': 'Bàn soi thôi giữ yêu cầu mới. Những gì đã giữ còn tới khi hết hạn.',
+    'log.sampleDev': 'Lấy mẫu dành cho INSPECTOR=sampled (bản thật). Máy chủ này chạy Bàn soi ở chế độ dev: mọi yêu cầu đã được giữ.',
+    'log.sampleHow': 'Gắn inspectSampleAction (@bizcity/platform/inspect/actions) vào createServer({ actions }); createServer chỉ gắn các action đọc.',
+    'log.trace': 'Trace {t}', 'log.close': 'Đóng', 'log.status': 'Mã trả về', 'log.action': 'Action', 'log.spans': 'Span', 'log.events': 'Sự kiện', 'log.audit': 'Bằng chứng',
+    'log.none': '—', 'log.pack': 'Tải gói truy vết', 'log.packHint': 'core.inspect.pack: một tệp JSON tái hiện yêu cầu, không dữ liệu khách.',
+    'log.inBar': 'Mở trong thanh Bàn soi', 'log.gone': 'Yêu cầu này không còn được giữ (quá hạn giữ của Bàn soi, hoặc thuộc đơn vị khác).',
+    'ev.find': 'Mã bằng chứng', 'ev.open': 'Mở', 'ev.hint': 'Tra một bản ghi theo mã: GET /api/v1/evidence/:id (core.evidence.get, có kiểm băm). API không có danh sách bằng chứng hay log chạy (G7).',
+    'ev.badId': 'Mã bằng chứng là một số nguyên.', 'ev.h.at': 'Lúc', 'ev.h.actor': 'Ai', 'ev.h.action': 'Action', 'ev.h.object': 'Đối tượng', 'ev.h.request': 'Yêu cầu', 'ev.h.result': 'Kết quả', 'ev.h.chain': 'Chuỗi', 'ev.h.changes': 'Thay đổi',
+    'ev.valid': 'băm đúng · nối đúng', 'ev.broken': 'băm không khớp', 'ev.unlinked': 'băm đúng · không nối với dòng trước', 'ev.legacy': 'trước khi có chuỗi băm',
     'live.on': 'Trực tiếp', 'live.new': 'Trực tiếp · {n} mới', 'live.connecting': 'Đang nối…', 'live.reconnecting': 'Đang nối lại…', 'live.off': 'Tắt trực tiếp',
     'live.hint': 'Thông báo của chính bạn khi vừa tới (GET /api/v1/notifications/stream). Sự kiện miền chưa có luồng trực tiếp (G6).',
     'live.absent': 'Máy chủ này không gắn luồng thông báo. Gắn bằng mountNotificationStreamRoutes(app) trong createServer({ extend }).',
@@ -164,7 +222,7 @@ export function tr(locale, key, params = {}) {
 }
 
 // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
-const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events']);
+const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground', 'logs']);
 const TABS = new Set(['records', 'schema', 'rules']);
 const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
 
@@ -188,6 +246,14 @@ export function parseRoute(hash) {
     }
     return r;
   }
+  // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: the picked operation lives in the URL (`op`)
+  if (parts[0] === 'playground') { const op = new URLSearchParams(query).get('op') ?? ''; return { page: 'playground', q, ...(op ? { op } : {}) }; }
+  // [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the tab, the opened trace and the evidence id live in the URL
+  if (parts[0] === 'logs') {
+    const u = new URLSearchParams(query); const tab = u.get('tab') === 'evidence' ? 'evidence' : 'requests';
+    const trace = /^[0-9a-f]{32}$/.test(u.get('trace') ?? '') ? u.get('trace') : null; const ev = /^\d{1,19}$/.test(u.get('ev') ?? '') ? u.get('ev') : null;
+    return { page: 'logs', q, tab, ...(tab === 'requests' && trace ? { trace } : {}), ...(tab === 'evidence' && ev ? { ev } : {}) };
+  }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
 }
@@ -195,6 +261,8 @@ export function parseRoute(hash) {
 /** Route ⇒ hash (inverse of parseRoute). */
 export function routeHash(r) {
   const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
+  if (r.page === 'logs') { const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace); if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`; }
+  if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
   if (r.page !== 'collection') return `#/${r.page}${qs}`;
   const base = `#/c/${encodeURIComponent(r.entity)}/${r.tab ?? 'records'}`;
   if ((r.tab ?? 'records') !== 'records') return base;
@@ -310,7 +378,9 @@ export function apiRows(routes) {
 // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events (docs/ui/CONSOLE-OPS.md, approved 2026-12-29). Reads and writes only through the core's own actions
 //   (core.jobs.list / run, core.events.status / replay) that the APP mounts; the console never mounts them and adds no write path.
 const OPS_SET = { 'core.jobs': 'JOBS_ACTIONS', 'core.events': 'EVENTS_ACTIONS' };
-const setOf = (id) => OPS_SET[id.split('.').slice(0, 2).join('.')] ?? id;
+// [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the inspector reads come with createServer; the sample write and evidence are mounted by the app
+const OPS_ONE = { 'core.inspect.sample': 'inspectSampleAction', 'core.evidence.get': 'EVIDENCE_ACTIONS' };
+const setOf = (id) => OPS_ONE[id] ?? OPS_SET[id.split('.').slice(0, 2).join('.')] ?? id;
 
 /** Can the caller use `id`? `ok` · `denied` (no `perm`: the OpenAPI document leaves it out) · `absent` (permission held, the server does not mount it). */
 export function opsAvailability(routes, perms, id, perm) {
@@ -551,4 +621,176 @@ export const retryDelay = (n) => Math.min(30_000, 1000 * 2 ** n);
 /** Headers of the stream request: Bearer of the signed-in person, and Last-Event-ID to resume (no key of any other kind). */
 export function streamHeaders(token, cursor) {
   return { authorization: `Bearer ${token}`, accept: 'text/event-stream', ...(cursor ? { 'last-event-id': String(cursor) } : {}) };
+}
+
+// ---- p5 · p6 API Playground (docs/ui/CONSOLE-OPS.md) --------------------------------------------------------------------------------------------
+// [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: operations come only from the caller's own OpenAPI document (it lists what the
+//   caller may call); the request runs with the signed-in session, whose token never reaches a model value, a curl line or the screen; a write is sent only from a
+//   ticked confirmation and each send carries a new Idempotency-Key.
+const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+
+/** Operations of an OpenAPI document (`x-bizcity-action` on each), sorted by action id, filtered by `q` (id, method, path or summary). `total` counts all of them. */
+export function playgroundOps(doc, q = '') {
+  const all = [];
+  for (const [path, item] of Object.entries(doc?.paths ?? {})) {
+    for (const m of HTTP_METHODS) {
+      const op = item?.[m]; const a = op?.['x-bizcity-action'];
+      if (!a?.id) continue;
+      const ps = op.parameters ?? [];
+      all.push({
+        id: a.id, method: m.toUpperCase(), path, summary: op.summary ?? '', permission: a.permission ?? 'public', effect: a.effect === 'write' ? 'write' : 'read', idempotency: a.idempotency ?? 'none',
+        params: ps.filter((p) => p.in === 'path' || p.in === 'query').map((p) => ({ name: p.name, in: p.in, required: p.in === 'path' || !!p.required, description: p.description ?? '', schema: p.schema ?? {} })),
+        body: op.requestBody?.content?.['application/json']?.schema ?? null, bodyRequired: !!op.requestBody?.required,
+      });
+    }
+  }
+  all.sort((x, y) => x.id.localeCompare(y.id) || x.method.localeCompare(y.method));
+  const needle = String(q ?? '').trim().toLowerCase();
+  const ops = needle ? all.filter((o) => `${o.id} ${o.method} ${o.path} ${o.summary}`.toLowerCase().includes(needle)) : all;
+  return { total: all.length, ops };
+}
+
+const firstType = (t) => (Array.isArray(t) ? t.find((x) => x !== 'null') : t);
+function sampleOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  if (s.default !== undefined) return s.default;
+  if (s.const !== undefined) return s.const;
+  if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];
+  const alt = s.anyOf ?? s.oneOf;
+  if (Array.isArray(alt) && alt.length) return sampleOf(alt.find((x) => firstType(x?.type) !== 'null') ?? alt[0]);
+  switch (firstType(s.type)) {
+    case 'string': return '';
+    case 'integer': case 'number': return 0;
+    case 'boolean': return false;
+    case 'array': return [];
+    case 'object': return s.properties ? templateObject(s) : {};
+    default: return null;
+  }
+}
+function templateObject(s) {
+  const out = {};
+  for (const k of s.required ?? []) if (s.properties?.[k]) out[k] = sampleOf(s.properties[k]);
+  return out;
+}
+
+/** Fields of a body schema: `required` (in the template) and `optional` (named under it). */
+export function bodyFields(schema) {
+  const props = Object.keys(schema?.properties ?? {});
+  const req = new Set(schema?.required ?? []);
+  return { required: props.filter((k) => req.has(k)), optional: props.filter((k) => !req.has(k)) };
+}
+
+/** Text of the body box for an operation: its required fields with a sample value each; '' when the operation takes no body. */
+export function bodyTemplate(schema) {
+  if (!schema) return '';
+  return JSON.stringify(firstType(schema.type) === 'object' || schema.properties ? templateObject(schema) : sampleOf(schema) ?? {}, null, 2);
+}
+
+/** `{ error }` for a field to fix, else `{ request: { method, url, body? } }` with a relative url. Path values are URL-encoded; empty query values are left out. */
+export function buildRequest(locale, op, values = {}, bodyText = '') {
+  const val = (n) => String(values?.[n] ?? '').trim();
+  for (const p of op.params) if (p.required && !val(p.name)) return { error: tr(locale, 'pg.need', { f: p.name }), request: null };
+  const path = op.path.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(val(n)));
+  const qs = new URLSearchParams();
+  for (const p of op.params) if (p.in === 'query' && val(p.name)) qs.set(p.name, val(p.name));
+  const url = qs.toString() ? `${path}?${qs}` : path;
+  if (!op.body) return { error: null, request: { method: op.method, url } };
+  const text = String(bodyText ?? '').trim();
+  if (!text) return op.bodyRequired ? { error: tr(locale, 'pg.bodyObj'), request: null } : { error: null, request: { method: op.method, url } };
+  let body;
+  try { body = JSON.parse(text); } catch (e) { return { error: tr(locale, 'pg.badJson', { m: e.message }), request: null }; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: tr(locale, 'pg.bodyObj'), request: null };
+  return { error: null, request: { method: op.method, url, body } };
+}
+
+const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+/** A curl line for `req` against `origin`. The token is always the shell variable $TOKEN; a write gets a new Idempotency-Key from uuidgen on every run. */
+export function curlOf(origin, req, effect) {
+  const parts = ['curl', '-X', req.method, sq(`${String(origin ?? '').replace(/\/$/, '')}${req.url}`), '-H', '"Authorization: Bearer $TOKEN"', '-H', sq('accept: application/json')];
+  if (effect === 'write') parts.push('-H', '"Idempotency-Key: $(uuidgen)"');
+  if (req.body !== undefined) parts.push('-H', sq('content-type: application/json'), '--data', sq(JSON.stringify(req.body)));
+  return parts.join(' ');
+}
+
+/** The write to send from the p6 sheet, or null until it is ticked. `sheet.key` is new for every send. */
+export function writeSend(sheet) {
+  if (!sheet?.confirmed || !sheet.key || !sheet.request) return null;
+  return { ...sheet.request, idempotencyKey: sheet.key };
+}
+
+/** Headers of one Playground send: Bearer from the session (never shown), JSON, and the Idempotency-Key of a write. */
+export function sendHeaders(token, req) {
+  return { ...(token ? { authorization: `Bearer ${token}` } : {}), accept: 'application/json', ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}),
+    ...(req.idempotencyKey ? { 'idempotency-key': req.idempotencyKey } : {}) };
+}
+
+/** Response text for the screen: pretty JSON when it parses, cut at `max` characters. */
+export function prettyBody(locale, text, max = 20_000) {
+  let out = String(text ?? '');
+  try { out = JSON.stringify(JSON.parse(out), null, 2); } catch { /* not JSON: shown as is */ }
+  return out.length > max ? `${out.slice(0, max)}\n${tr(locale, 'pg.truncated', { n: max })}` : out;
+}
+
+// ---- p4 Logs (docs/ui/CONSOLE-OPS.md) ----------------------------------------------------------------------------------------------------------
+// [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: recent requests from the inspector (core.inspect.traces / trace / links / pack), the sampling flag (core.inspect.sample, Q8)
+//   and one evidence record by id (core.evidence.get). Read-only except the sample flag, which is sent only from a ticked sheet with its own Idempotency-Key.
+
+/** Rows of the request table from core.inspect.traces `traces` (newest first, as the core gives them). */
+export function logRows(locale, traces) {
+  return (traces ?? []).map((t) => {
+    const errors = Number(t.errors ?? 0); const rejected = Number(t.rejected ?? 0);
+    const result = errors ? { text: tr(locale, 'log.error', { n: errors }), tone: 'danger' } : rejected ? { text: tr(locale, 'log.rejected', { n: rejected }), tone: 'warning' } : { text: tr(locale, 'log.ok'), tone: null };
+    return { traceId: String(t.traceId), startedAt: t.startedAt ?? null, request: String(t.root ?? '—'), ms: Number(t.durationMs ?? 0), sql: Number(t.sqlCount ?? 0), sqlMs: Number(t.sqlMs ?? 0), result };
+  });
+}
+
+/** The inspector mode line: dev · sampled without a flag · sampled with a live flag (rate in %, until as HH:MM from `fmtTime`). `null` when the inspector is off. */
+export function modeText(locale, data, now = Date.now(), fmtTime = (ms) => new Date(ms).toISOString().slice(11, 16)) {
+  if (!data?.enabled) return null;
+  if (data.mode !== 'sampled') return tr(locale, 'log.mode.dev');
+  const f = data.sampling;
+  if (!f || !(f.until > now)) return tr(locale, 'log.mode.sampled');
+  return tr(locale, 'log.mode.on', { r: Math.round(f.rate * 1000) / 10, t: fmtTime(f.until) });
+}
+
+/** What the sampling button shows (Q8): `{ action: 'start' | 'stop' }` usable, or `{ action, lock: { why, how } }`. Null when the inspector is off. */
+export function sampleControl(locale, data, routes, perms, now = Date.now()) {
+  if (!data?.enabled) return null;
+  const active = data.mode === 'sampled' && data.sampling && data.sampling.until > now;
+  const action = active ? 'stop' : 'start';
+  const avail = can(perms, 'devtools:write') ? opsAvailability(routes, perms, 'core.inspect.sample', 'devtools:write') : 'denied';
+  if (avail === 'denied') return { action, lock: lockReason(locale, perms, 'devtools:write') };
+  if (avail === 'absent') return { action, lock: { why: tr(locale, 'ops.notMounted'), how: tr(locale, 'log.sampleHow') } };
+  if (data.mode !== 'sampled') return { action, lock: { why: tr(locale, 'log.sampleDev'), how: tr(locale, 'log.offHint') } };
+  return { action };
+}
+
+/** The sample write from its sheet, or null until ticked: start = 5 % for 15 minutes (Q8), stop = off. */
+export function sampleRequest(sheet) {
+  if (!sheet?.confirmed || !sheet.key || (sheet.action !== 'start' && sheet.action !== 'stop')) return null;
+  return { action: 'core.inspect.sample', input: sheet.action === 'stop' ? { off: true } : { rate: 0.05, minutes: 15 }, idempotencyKey: sheet.key };
+}
+
+/** The evidence id typed in the box: `{ id }` or `{ error }`. */
+export function evidenceId(locale, text) {
+  const v = String(text ?? '').trim();
+  return /^\d{1,19}$/.test(v) ? { id: v } : { error: tr(locale, 'ev.badId') };
+}
+
+/** How the hash check of one evidence record reads: valid · broken · not linked · before the chain. */
+export function evidenceVerdict(locale, ev) {
+  const v = ev?.verify ?? {};
+  if (v.hashValid === null || v.hashValid === undefined) return { text: tr(locale, 'ev.legacy'), tone: null };
+  if (!v.hashValid) return { text: tr(locale, 'ev.broken'), tone: 'danger' };
+  if (v.linked === false) return { text: tr(locale, 'ev.unlinked'), tone: 'warning' };
+  return { text: tr(locale, 'ev.valid'), tone: 'success' };
+}
+
+/** Root status and the action blocks of one trace (core.inspect.trace), for the detail card. */
+export function traceFacts(d) {
+  const spans = d?.spans ?? [];
+  const root = spans.find((x) => !x.parentSpanId) ?? spans[0];
+  const st = root?.attributes?.['http.response.status_code'];
+  return { status: typeof st === 'number' ? st : null, actions: (d?.actions ?? []).map((a) => ({ action: a.action, outcome: a.outcome, code: a.code ?? null, ms: a.durationMs })),
+    spans: spans.length, sql: d?.sqlCount ?? 0, ms: d?.durationMs ?? 0 };
 }

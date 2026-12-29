@@ -2039,9 +2039,9 @@
       "at": "2026-12-28T19:55:50.383Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "638c479a04c40311f27e5ec55bb001b0357254270cfb4015bca27fd97cd663ae",
+      "sha": "4ae50898c88f815e6a1a88bf5fbd4cbd2928d1b57185d7b4dc458f19f118dca0",
       "exit": 0,
-      "ms": 33338,
+      "ms": 41786,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2106,10 +2106,26 @@
         {
           "name": "p3 Live on a real server: the app mounts the stream (extend); the owner gets ready + a notification + end; a reset on an unknown cursor; a guest is refused",
           "status": "pass"
+        },
+        {
+          "name": "model p5 · p6: route, operations of the document, body template, request, curl with $TOKEN, write only after confirmation with a new key",
+          "status": "pass"
+        },
+        {
+          "name": "p5 · p6 on a real server: the owner's document builds requests that the server answers; a write needs a key; a reader's document leaves writes out and the server refuses them",
+          "status": "pass"
+        },
+        {
+          "name": "model p4: route, rows, mode line, sampling button with reasons, sample write only after confirmation, evidence id and verdict",
+          "status": "pass"
+        },
+        {
+          "name": "p4 on a real server: the owner reads recent requests, one trace, its links and pack, and the evidence of a write; sampling is refused outside sampled mode; a reader is refused",
+          "status": "pass"
         }
       ],
-      "commit": "8efec7067f52d2ecb339110b98a0f70d702537be",
-      "at": "2026-12-29T07:49:38.025Z"
+      "commit": "79b27aa0e19960dc016853b438ebd52a40b9006f",
+      "at": "2026-12-29T13:50:08.403Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2536,9 +2552,9 @@
       "at": "2026-12-29T05:11:18.972Z"
     },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
-      "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
+      "sha": "801610de8f5623b6aa33c456ed20eaf5e3207a68647891c77ac54291165a98e6",
       "exit": 0,
-      "ms": 19544,
+      "ms": 20769,
       "tests": [
         {
           "name": "repo mẫu sạch: không lỗi, biên nhận ghi chỗ dùng lại",
@@ -2546,6 +2562,10 @@
         },
         {
           "name": "UAR + Action: máy chủ Fastify cài thêm và route tự đăng ký bị bắt, chỉ đúng tệp:dòng",
+          "status": "pass"
+        },
+        {
+          "name": "Action: cùng route trong extend của createServer KHÔNG bị bắt; trên Fastify / express tự dựng thì bị bắt",
           "status": "pass"
         },
         {
@@ -2577,8 +2597,8 @@
           "status": "pass"
         }
       ],
-      "commit": "30e4c1546418d2d37c0180ec709d7933f5b6c268",
-      "at": "2026-12-29T07:46:32.754Z"
+      "commit": "3f2b6589f4a92671950723d48adf6e5c17db11b8",
+      "at": "2026-12-29T13:46:05.483Z"
     },
     "packages/cli/test/lean04-migrate-plan.test.mjs": {
       "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",
@@ -2705,7 +2725,7 @@
     "packages/platform/test/ob11-upload-target-exists.test.mjs": {
       "sha": "fe6b72e352b498d1f722cf518a90473c827ca15719053c985ea476f3af663198",
       "exit": 0,
-      "ms": 6483,
+      "ms": 9564,
       "tests": [
         {
           "name": "entity target, authorize always true: a missing id or another tenant's id ⇒ 404 and nothing written",
@@ -2720,8 +2740,8 @@
           "status": "pass"
         }
       ],
-      "commit": "73ab2685486330c68ab5e578cb259cb12036dbce",
-      "at": "2026-12-29T14:00:32.390Z"
+      "commit": "7d960dcb88af93bdef5f6f9be1c74a33d250b6ae",
+      "at": "2026-12-29T14:12:20.773Z"
     }
   }
 }

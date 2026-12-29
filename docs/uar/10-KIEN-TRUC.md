@@ -218,7 +218,7 @@ Biên nhận nằm ở `docs/receipts/tai-dung/`, do `tools/bien-nhan-tai-dung.m
 |---|---|---|---|
 | UAR | app import một framework web riêng (`fastify`, `express`, `koa`, `hono`, `@hono/node-server`, `restify`, `@nestjs/*`), kể cả qua `require` hoặc `fromCore('fastify')`, hoặc app tự tạo máy chủ bằng `createServer` của `node:http` / `https` / `http2` | `createServer` của `@bizcity/server`, hoặc runner | có `from '@bizcity/server'`, `createServer({`, hoặc lệnh `opensilk run` / `opensilk start` |
 | Entity | trong một tệp không thuộc đường action, app ghi SQL thẳng (`INSERT INTO` / `UPDATE … SET` / `DELETE FROM`) vào bảng mà `defineEntity` / `defineCollection` đã khai (`storage.table` / `table`, của app hoặc của lõi). "Không thuộc đường action" nghĩa là tệp không có `defineAction(` và không dùng `ctx.data` / `ctx.tenant` / `ctx.actor` | action CRUD của thực thể | có `defineEntity`, `defineCollection` hoặc `extendEntity` |
-| Action | app tự đăng ký route HTTP: `app` / `server` / `fastify` / `router` / `srv` / `instance` gọi `.get` / `.post` / `.put` / `.patch` / `.delete` / `.all` / `.head` / `.options` với đường dẫn bắt đầu bằng `/`, hoặc gọi `.route({ … })` | `defineAction` + `mountActions` | có `defineAction` hoặc `mountActions` |
+| Action | app đăng ký route HTTP trên một máy chủ / router **tự dựng trong cùng tệp** (biến gán từ `Fastify(…)`, `fastify(…)`, `express(…)`, `new Koa(…)`, `new Hono(…)`, `Router(…)`, `express.Router(…)`, `restify.createServer(…)`): biến đó gọi `.get` / `.post` / `.put` / `.patch` / `.delete` / `.all` / `.head` / `.options` với đường dẫn bắt đầu bằng `/`, hoặc gọi `.route({ … })`. Route trong `extend` của `createServer` (và hàm phụ nhận `app` từ đó) **không** là phát hiện — quyết định (b) bên dưới | `defineAction` + `mountActions`; route ngoài action trong `extend` của `createServer` | có `defineAction` hoặc `mountActions` |
 | View | một tệp vẽ `<table>` / `<form>` (JSX, `h(…)` hoặc `createElement(…)`) từ siêu dữ liệu trường (`.fields….map(`, `columns….map(`, `entities.meta`, `/meta/entities`) mà không dùng `defineScreen`, `ScreenRenderer` hay `@bizcity/web-shell` | `defineScreen` + `ScreenRenderer` | có `defineScreen`, `ScreenRenderer` hoặc `@bizcity/web-shell` |
 | Trust | migration tạo bảng có tên chứa `audit`, `evidence`, `verification`, `activity_log` hoặc `bien_nhan`, hoặc mã dùng một định dạng biên nhận riêng `'<tên>_(verification_run\|evidence\|audit\|receipt)@N'` mà lõi không có | `ctx.evidence`, `logActivity`, `evidence:` của action, `bizcity_verification_run@1` | có `ctx.evidence`, `logActivity(`, `evidence: {` hoặc `bizcity_verification_run@1` |
 
@@ -251,9 +251,19 @@ Biên nhận nằm ở `docs/receipts/tai-dung/`, do `tools/bien-nhan-tai-dung.m
 - Với app ngoài (`docs/receipts/tai-dung/external/`), `--check` kiểm khuôn biên nhận và in số phát hiện. Phát hiện của app ngoài không chặn merge và không được sửa trong app đó.
 - Tạo lại biên nhận của app ngoài bằng `node tools/bien-nhan-tai-dung.mjs --ngoai <owner/repo>@<commit>`. Lệnh này đọc tarball của commit qua `gh api` và không sửa gì ở app đó.
 
+<!-- [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a/b — hai quyết định của chủ dự án, ghi theo chỉ đạo của điều phối OB-L0 -->
+**Quyết định (a) — chủ dự án, 2026-12-29 (source=decision):** `templates/minimal-app` và `examples/personal-assets` chuyển sang `createServer` của `@bizcity/server`.
+- Kiểm sẵn sàng riêng của app vào `readinessChecks` (báo ở `checks['app:schema']`, `checks['app:rls']`); danh sách module vào `healthInfo` (`data.modules`).
+- Bốn khẳng định readiness trong test của hai mẫu đổi sang khuôn của lõi (`data.checks`, `data.modules`).
+- Route ngoài action (danh sách route, trang, web-shell, `/preview/call` của bản mẫu không CSDL) nằm trong `extend`.
+
+**Quyết định (b) — chủ dự án, 2026-12-29 (source=decision):** route đăng ký trong `extend` của `createServer` là **dùng** lõi, không phải dựng lại. Vùng Action chỉ bắt route trên máy chủ tự dựng (bảng trên).
+
 **Kết quả lần đầu (2026-12-29):** 18 app trong repo và `hoanganh8389/open-kiot@4960488c` (1860 tệp, cây `7932664a…`).
 - open-kiot có 1 phát hiện, chỉ liệt kê: `apps/api/src/server.ts:69` [Action], route `/api/v1/system/core-routes` đăng ký trong `extend` của `createServer`.
-- Sổ nợ có 6 dòng, thuộc `templates/minimal-app` và `examples/personal-assets`. Hai mẫu này tự dựng máy chủ Fastify từ các mảnh của lõi (`mountActions`, `authPlugin`…) thay vì dùng `createServer`. Các route phụ đi theo máy chủ đó: health, `/app/routes`, phục vụ web, `/preview/call`. Việc chuyển hai mẫu sang `createServer` chờ OB-L0 / chủ mẫu quyết định.
+- Sổ nợ có 6 dòng, thuộc `templates/minimal-app` và `examples/personal-assets`. Hai mẫu này tự dựng máy chủ Fastify từ các mảnh của lõi (`mountActions`, `authPlugin`…) thay vì dùng `createServer`. Các route phụ đi theo máy chủ đó: health, `/app/routes`, phục vụ web, `/preview/call`.
+
+**Sau quyết định (a) + (b), cùng ngày:** sổ nợ còn 0 dòng; open-kiot tại cùng commit ghim `4960488c` còn 0 phát hiện (route `/api/v1/system/core-routes` nằm trong `extend`).
 
 **Điều kiện tiên quyết chưa có:** open-ketoan chưa phát hành dưới dạng Distribution (gói / artifact có phiên bản). Việc này nằm sau UAR-05B; trước đó, vertical slice chạy với **app độc lập** dùng `@bizcity/catalog` (ADR-0002) — đã có `item.ts`, `uom.ts`.
 

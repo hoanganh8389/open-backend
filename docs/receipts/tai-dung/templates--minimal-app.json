@@ -6,48 +6,19 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/minimal-app",
-    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "commit": "0da4afd9ba9c741602955aab67c84881560fa947",
     "tree": {
       "files": 17,
-      "sha256": "84afb0da9e6a8b1a1903e567e584a5bca7489a9cd8a2ba2c7d9a90a039afda1c"
+      "sha256": "760b33695941ad997963b1366b91c15df2bb582886ed06e70e9fc375146ac439"
     }
   },
   "reused": {
-    "UAR": 0,
+    "UAR": 1,
     "Entity": 1,
-    "Action": 1,
+    "Action": 0,
     "View": 2,
     "Trust": 0
   },
-  "findings": [
-    {
-      "area": "Action",
-      "file": "app.mjs",
-      "line": 112,
-      "what": "route HTTP tự đăng ký",
-      "use": "defineAction + mountActions"
-    },
-    {
-      "area": "Action",
-      "file": "app.mjs",
-      "line": 116,
-      "what": "route HTTP tự đăng ký",
-      "use": "defineAction + mountActions"
-    },
-    {
-      "area": "Action",
-      "file": "app.mjs",
-      "line": 123,
-      "what": "route HTTP tự đăng ký",
-      "use": "defineAction + mountActions"
-    },
-    {
-      "area": "UAR",
-      "file": "deps.mjs",
-      "line": 7,
-      "what": "framework web riêng",
-      "use": "createServer của @bizcity/server (hoặc runner)"
-    }
-  ],
+  "findings": [],
   "extensionErrors": []
 }
