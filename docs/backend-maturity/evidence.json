@@ -2535,35 +2535,6 @@
       "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
       "at": "2026-12-29T05:11:18.972Z"
     },
-    "packages/cli/test/lean02-runtime.test.mjs": {
-      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
-      "exit": -1,
-      "ms": 950543,
-      "tests": [
-        {
-          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
-          "status": "pass"
-        },
-        {
-          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
-          "status": "pass"
-        },
-        {
-          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
-          "status": "pass"
-        },
-        {
-          "name": "the gate definition is written in the maturity README",
-          "status": "pass"
-        },
-        {
-          "name": "every app template package.json declares engines.node = MIN_NODE",
-          "status": "pass"
-        }
-      ],
-      "commit": "3269abd915080e37af25803230b65499592d0fd1",
-      "at": "2026-12-29T08:53:03.331Z"
-    },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
       "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
       "exit": 0,
@@ -2684,6 +2655,35 @@
       ],
       "commit": "3269abd915080e37af25803230b65499592d0fd1",
       "at": "2026-12-29T08:53:08.706Z"
+    },
+    "packages/cli/test/lean02-runtime.test.mjs": {
+      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
+      "exit": 0,
+      "ms": 632,
+      "tests": [
+        {
+          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
+          "status": "pass"
+        },
+        {
+          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
+          "status": "pass"
+        },
+        {
+          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
+          "status": "pass"
+        },
+        {
+          "name": "the gate definition is written in the maturity README",
+          "status": "pass"
+        },
+        {
+          "name": "every app template package.json declares engines.node = MIN_NODE",
+          "status": "pass"
+        }
+      ],
+      "commit": "336ace45020b9e6f9064922d5ee46e765719d674",
+      "at": "2026-12-29T13:35:02.543Z"
     }
   }
 }
