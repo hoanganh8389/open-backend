@@ -25,17 +25,17 @@ Work package LF-10 (lane OB-L3): the four M3 runtime services already pass their
 
 The third mutation shows that the upload target check is the **app's** `authorize` callback. A callback that ignores the tenant does not leak across tenants: the attachment lands in the caller's own tenant, under the caller's RLS. It does create an orphan attachment there. The docs of `mountFileUploads` already make `authorize` required; nothing to change in the core.
 
-## Audit — what a Lean app wires by hand today
+## Audit — what a Lean app had to wire by hand (before slice B)
 
-`createServer` (`@bizcity/server`) mounts actions, auth, OpenAPI, the console and the event runtime (`events: true`). It has no option for the following, so a Lean app reaches them only through `extend` and `actions`:
+`createServer` (`@bizcity/server`) mounts actions, auth, OpenAPI, the console and the event runtime (`events: true`). Before slice B it had no option for the following, so a Lean app reached them only through `extend` and `actions`:
 
-| Service | Core piece | In `createServer` today |
-|---|---|---|
-| upload + revoke | `mountFileUploads`, `FILE_ACTIONS`, `mountFileLinks` | no option |
-| notification stream | `mountNotificationStreamRoutes` | no option |
-| domain-event stream | `mountDomainEventStreamRoutes` + `defineStreamEvent` | no option |
-| in-app notification reads | `notifyMineAction`, `notifyReadAction`, prefs | no option |
-| jobs, schedules, notification rules | module `subscribers` + `events: true` | yes |
+| Service | Core piece | In `createServer` before slice B | After slice B (#1190) |
+|---|---|---|---|
+| upload + revoke | `mountFileUploads`, `FILE_ACTIONS`, `mountFileLinks` | no option | `files` |
+| notification stream | `mountNotificationStreamRoutes` | no option | `streams` |
+| domain-event stream | `mountDomainEventStreamRoutes` + `defineStreamEvent` | no option | `streams` |
+| in-app notification reads | `notifyMineAction`, `notifyReadAction`, prefs | no option | `notifications` |
+| jobs, schedules, notification rules | module `subscribers` + `events: true` | yes | unchanged |
 
 <!-- [2026-12-29 03:24 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B -->
 ## Slice B — opt-in flags in createServer (done)
@@ -55,3 +55,10 @@ Proof: [`packages/server/test/lf10-server-flags.test.mjs`](../../packages/server
 - **On:** all ten routes are mounted. A guest gets 401 on each. A reader with no permission gets 403 on upload, link, revoke, the domain stream and the notification reads. Another tenant gets 404 on upload, link and revoke, and nothing on either stream or in its notification list. The owner uploads, downloads, mints a link, revokes it (then 410), and receives the domain event and the notification.
 - **Red before:** against `main`'s `createServer` the on-test finds 0 of the 10 routes.
 - `tools/api-surface.mjs --check`: 0 breaking, 3 additive members.
+
+<!-- [2026-12-29 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 close -->
+## Status
+
+LF-10 is closed (`merged`, #1187 and #1190). Its scope is files, SSE, jobs and notifications, integrated after M2. The audit table above has no in-scope gap left: each of the four services runs in one journey, and each can be turned on through `createServer`.
+
+Follow-up outside the LF-10 scope: the upload target check relies only on the app's `authorize` callback. Proposed core-side hardening: refuse with 404 when the target record is not visible to the caller.

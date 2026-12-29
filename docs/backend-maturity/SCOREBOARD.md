@@ -90,7 +90,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | LF-07 | OB-L3 | Silk owner | P0 | find existing Trust / Business Silk, use it in the sample tests, record reuse | LF-03, LF-06 | planned | — |
 | LF-08 | OB-L0 | R + reviewer | P0 | candidate integration, signing / checksum, approval to publish the Lean preview | LF-01, LF-02, LF-03, LF-04, LF-05, LF-06, LF-07 | planned | — |
 | LF-09 | OB-L1 | T / R / I | P1 | M2B: collection draft (UI or CLI), safe migration plan, external SDK, MCP read | LF-08 | in-progress | slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started |
-| LF-10 | OB-L3 | T / R / I | P1 | M3: files, SSE, jobs, notifications (audit now, integrate after M2) | LF-00, LF-03 | in-progress | slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md (#1187); slice B: createServer({ files, streams, notifications }), packages/server/test/lf10-server-flags.test.mjs |
+| LF-10 | OB-L3 | T / R / I | P1 | M3: files, SSE, jobs, notifications (audit now, integrate after M2) | LF-00, LF-03 | merged | #1187, #1190 — docs/backend-maturity/LF-10-M3-INTEGRATION.md |
 | LF-11 | OB-L4 | R + I | P2 | M4: backup / restore / upgrade / fault / security / load on one host | LF-10 | planned | — |
 | LF-12 | OB-L3 | Silk owner | P2 | M5: independent agent task, failure to Silk to reuse loop, paired measurement | LF-11 | planned | — |
 
