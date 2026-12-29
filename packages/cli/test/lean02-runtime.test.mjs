@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MIN_NODE, MIN_PG, pgVersionCheck } from '../src/doctor.mjs';
+import { composeServices } from '../scripts/measure-footprint.mjs'; // [2026-12-29 03:08 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 — one compose reader, shared with LEAN-10
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (...p) => readFileSync(path.join(REPO, ...p), 'utf8');
@@ -30,20 +31,6 @@ test('every released @bizcity/* package (release tarballs) declares engines.node
     assert.equal(pj.engines?.node, MIN_NODE, p + ' engines.node');
   }
 });
-
-/** Services of a compose file: name → { image, restart, build }. Only the two-space service level is read. */
-export function composeServices(text) {
-  const out = {}; let inServices = false; let cur = null;
-  for (const line of text.split(/\r?\n/)) {
-    if (/^\S/.test(line)) { inServices = line.startsWith('services:'); cur = null; continue; }
-    if (!inServices) continue;
-    const s = line.match(/^ {2}([A-Za-z0-9_-]+):\s*$/);
-    if (s) { cur = out[s[1]] = {}; continue; }
-    const kv = cur && line.match(/^ {4}(image|restart|build):\s*(.*)$/);
-    if (kv) cur[kv[1]] = kv[2].replace(/^"(.*)"$/, '$1');
-  }
-  return out;
-}
 
 test('default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22', () => {
   const svc = composeServices(read('templates', 'tarball-app', 'compose.yaml'));
