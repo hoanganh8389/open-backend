@@ -16,6 +16,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L3 | L-292: CSDL thử riêng từng tiến trình (pid + thẻ ngẫu nhiên), xoá khi thoát, quét pid chết | packages/platform/test/_csdl.mjs, tools/don-csdl-thu.mjs, ba test dùng tên CSDL | `fix/test-db-per-process` | đang làm | 2026-12-30 |
 | OB-L1 | FR04 trên đường artifact (OB-L0 duyệt 2026-12-29): app mẫu cài từ tarball, chạy production bằng vai runtime; CRUD hello.note + Idempotency-Key, đơn vị B bị chặn (NOT_FOUND), dữ liệu che, sai kiểu không ghi; FR04 vẫn NOT_RUN <!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact --> | `packages/server/test/fr04-artifact-collection.test.mjs`, `docs/backend-maturity/rubric.json` | feat/fr04-artifact-journey | xong (#1216) | 2026-12-29 |
 | OB-L2 | LF-05 phía app (chủ 2026-12-29, A; OB-L0 phương án B): mẫu tarball-app có `npm run setup` / `npm start` (`--env-file-if-exists`), test `lf05-run` (script trên tệp giả, RUN_COMMANDS, chống lệch README), `scripts/measure-run3.mjs` đo ba lệnh. Khối README sinh từ opensilk-growth chờ bản 0.9.18 (PR growth để nháp) | `templates/tarball-app/{package.json,README.md}`, `packages/cli/{scripts/measure-run3.mjs,test/lf05-run.test.mjs}` | feat/ob-l2-lf05-run | xong (PR này) | 2026-12-29 |
 | OB-L3 | UIF-C16 ổn định: item-perf chặn trên trung vị tuyệt đối + số dòng đọc mỗi lần gọi; tăng trễ giờ đồng hồ chỉ ghi | packages/platform/test/item-perf.test.mjs, tools/kiem-uif.mjs | `fix/item-perf-stable` · #1218 | xong trong #1218 | 2026-12-29 |
