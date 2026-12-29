@@ -2792,6 +2792,31 @@
       ],
       "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
       "at": "2026-12-29T14:54:49.941Z"
+    },
+    "packages/cli/test/lf09-collection-migration-plan.test.mjs": {
+      "sha": "489ff3f5fd26489ef937e6bde832fd826ff6d2e35084f35657f1b031b7ec6466",
+      "exit": 0,
+      "ms": 109077,
+      "tests": [
+        {
+          "name": "draft ⇒ bảng mới + RLS; plan không nhận nháp tới khi đổi tên; apply ⇒ bảng có RLS, vai chạy oc_app có DML",
+          "status": "pass"
+        },
+        {
+          "name": "đổi tên trường: nháp từ chối bỏ cột cũ (không phân biệt rename với bỏ + thêm), gợi ý RENAME COLUMN viết tay, thoát 1; chỉ phần cộng thêm vào nháp",
+          "status": "pass"
+        },
+        {
+          "name": "đổi không an toàn: nháp từ chối bỏ trường; DROP COLUMN viết tay ⇒ refused tới khi có dấu duyệt, rồi reviewed và apply chạy",
+          "status": "pass"
+        },
+        {
+          "name": "sau apply: createServer dưới oc_app — REST = MCP = SDK cho cùng người gọi; đơn vị khác ⇒ NOT_FOUND ở cả ba",
+          "status": "pass"
+        }
+      ],
+      "commit": "7ceac50bfac1694b00f8e09595130044e35d2743",
+      "at": "2026-12-29T15:28:29.147Z"
     }
   }
 }
