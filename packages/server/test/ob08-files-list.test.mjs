@@ -111,3 +111,19 @@ test('files on: targets + list scoped by tenant and permission; personal files h
     assert.equal(a.effect, 'read'); assert.equal(a.expose.mcp, false); assert.equal(a.expose.ai, 'deny');
   }
 });
+
+// [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — two createServer({ files }) in one process: each lists and accepts only its own targets and quota
+test('two servers in one process: each sees only its own targets and default quota, and refuses the other one\'s target', { skip }, async () => {
+  const A = await start({ files: { uploads: [noteTarget], quotaBytes: 1_000_000 } });
+  const B = await start({ files: { uploads: [{ key: 'tagt', docType: 'obc.tag', permission: 'documents:write' }], quotaBytes: 2_000_000 } });
+  const ta = await login(A.at, who.owner); const tb = await login(B.at, who.owner);
+  const [la, lb] = [await get(A.at, '/api/v1/files/targets', ta), await get(B.at, '/api/v1/files/targets', tb)];
+  assert.equal(la.status, 200, JSON.stringify(la.body)); assert.equal(lb.status, 200, JSON.stringify(lb.body));
+  assert.deepEqual(la.body.data.targets.map((t) => t.key), ['note']);
+  assert.deepEqual(lb.body.data.targets.map((t) => t.key), ['tagt']);
+  assert.equal(la.body.data.quotaBytes, 1_000_000); assert.equal(lb.body.data.quotaBytes, 2_000_000);
+  const refused = await get(A.at, '/api/v1/files?target=tagt&id=1', ta);
+  assert.equal(refused.status, 400); assert.equal(refused.body.error.details?.reason, 'FILE_TARGET_UNKNOWN');
+  assert.equal((await get(B.at, '/api/v1/files?target=note&id=1', tb)).status, 400);
+  assert.notEqual((await get(A.at, '/api/v1/files?target=note&id=1', ta)).status, 400, 'A still accepts its own target');
+});

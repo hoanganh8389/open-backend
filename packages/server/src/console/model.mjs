@@ -258,7 +258,7 @@ export function tr(locale, key, params = {}) {
 // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
 // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files (#/files?target=&id=)
 const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground', 'logs', 'files']);
-const FILE_TARGET = /^[a-z0-9][a-z0-9_.-]{0,39}$/;
+const FILE_TARGET = /^[a-z][a-z0-9._-]{0,63}$/; // same as the core's upload target key
 const FILE_RECORD = /^[A-Za-z0-9_.:-]{1,64}$/;
 const TABS = new Set(['records', 'schema', 'rules']);
 const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;

@@ -357,6 +357,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.files ? (await import('@bizcity/platform/core/file-links-upload')).FILE_LIST_ACTIONS.filter((a) => !own.has(a.id)) : []),
       ...(opts.notifications ? await notificationActions(own) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
+    // [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) the file targets + default quota of THIS server, bound before the actions (core.files.targets / core.files.list read them per request)
+    if (opts.files) { const fc = typeof opts.files === 'object' ? opts.files : {}; (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, { targets: fc.uploads ?? [], ...(fc.quotaBytes !== undefined ? { quotaBytes: fc.quotaBytes } : {}) }); }
     mountActions(app, actions as never);
     // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
     if (opts.files) await mountFiles(app, opts.files);
