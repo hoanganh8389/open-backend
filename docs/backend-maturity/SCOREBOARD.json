@@ -761,9 +761,11 @@
     },
     {
       "id": "LEAN-07",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/platform/test/lean07-reuse-receipts.test.mjs"
+      ]
     },
     {
       "id": "LEAN-08",

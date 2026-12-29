@@ -2468,7 +2468,7 @@
     "packages/platform/test/lean04-destructive-migration.test.mjs": {
       "sha": "4511c14068295de16147327042ab51b60522f74c028f831407641b853a2a5c8f",
       "exit": 0,
-      "ms": 11362,
+      "ms": 7535,
       "tests": [
         {
           "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
@@ -2503,8 +2503,8 @@
           "status": "pass"
         }
       ],
-      "commit": "df871f4510a2282841fd860ef626eff499a49cef",
-      "at": "2026-12-29T07:46:23.993Z"
+      "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
+      "at": "2026-12-29T07:54:50.250Z"
     },
     "packages/cli/test/lean06-time-to-first.test.mjs": {
       "sha": "051e9779b0a5d2b4849f2d70eb3c7c6b4f6edc42dffa21d7bc5339eba407797a",
@@ -2552,18 +2552,63 @@
       "commit": "ecae452c9aa69a9265a74a6815a8c08c18425381",
       "at": "2026-12-29T05:16:19.273Z"
     },
+    "packages/platform/test/lean07-reuse-receipts.test.mjs": {
+      "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
+      "exit": 0,
+      "ms": 19544,
+      "tests": [
+        {
+          "name": "repo mẫu sạch: không lỗi, biên nhận ghi chỗ dùng lại",
+          "status": "pass"
+        },
+        {
+          "name": "UAR + Action: máy chủ Fastify cài thêm và route tự đăng ký bị bắt, chỉ đúng tệp:dòng",
+          "status": "pass"
+        },
+        {
+          "name": "vẫn bắt bản chép tệp lõi (①) cùng với ④",
+          "status": "pass"
+        },
+        {
+          "name": "Entity: ghi SQL thẳng vào bảng của defineEntity ngoài đường action bị bắt; trong handler action thì không",
+          "status": "pass"
+        },
+        {
+          "name": "View: bộ vẽ bảng / biểu mẫu riêng từ siêu dữ liệu trường bị bắt; dùng ScreenRenderer thì không",
+          "status": "pass"
+        },
+        {
+          "name": "Trust: bảng audit riêng và định dạng biên nhận riêng bị bắt; bizcity_verification_run@1 thì không",
+          "status": "pass"
+        },
+        {
+          "name": "tệp test / vendor không tính (Fastify trong test là khung thử, không phải máy chủ của app)",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận: mọi app trong repo có biên nhận đúng nội dung; app ngoài ghim commit + băm cây",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận: đổi một tệp của app ⇒ biên nhận cũ; phát hiện mới ngoài sổ nợ ⇒ KHÔNG ĐẠT",
+          "status": "pass"
+        }
+      ],
+      "commit": "30e4c1546418d2d37c0180ec709d7933f5b6c268",
+      "at": "2026-12-29T07:46:32.754Z"
+    },
     "packages/cli/test/lean04-migrate-plan.test.mjs": {
       "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",
       "exit": 0,
-      "ms": 44356,
+      "ms": 34080,
       "tests": [
         {
           "name": "migrate plan / apply --dry-run: lệnh xoá dữ liệu chưa duyệt ⇒ liệt kê refused; dry-run dừng như apply thật; có dấu ⇒ reviewed và áp được",
           "status": "pass"
         }
       ],
-      "commit": "df871f4510a2282841fd860ef626eff499a49cef",
-      "at": "2026-12-29T07:47:08.433Z"
+      "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
+      "at": "2026-12-29T07:55:24.398Z"
     }
   }
 }
