@@ -243,6 +243,22 @@ class CliError extends Error {
   }
 }
 const usage = (message, remedy) => new CliError('CLI_USAGE', message, { remedy, exit: EXIT.USAGE });
+// [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — migrate plan / apply --dry-run: tệp chưa áp + lệnh xoá dữ liệu (tệp:dòng, loại, refused / reviewed / legacy, lệnh)
+const REVIEW_REMEDY = 'add a line \`-- bizcity:destructive-reviewed <reason, at least 10 characters>\` to each refused file (what is dropped, where the data went or which backup), or change the migration so it keeps the data; there is no flag or environment variable that skips this check';
+/** Text of \`migrate plan\` / \`migrate apply --dry-run\`: pending files, then each destructive statement and the verdict apply will reach. */
+export function renderMigratePlan(data) {
+  const out = [data.pending.length ? `${data.pending.length} migration(s) pending:\n  ${data.pending.join('\n  ')}` : 'no pending migrations'];
+  const d = data.destructive ?? [];
+  if (d.length) {
+    out.push(`statements that drop data (${d.reduce((n, f) => n + f.statements.length, 0)} in ${d.length} file(s)):`);
+    for (const f of d) {
+      for (const st of f.statements) out.push(`  ${f.verdict.padEnd(8)} ${f.file}:${st.line}  ${st.kind}  ${st.text}`);
+      if (f.reason) out.push(`           ${f.verdict === 'legacy' ? 'exempt' : 'reason'}: ${f.reason}`);
+    }
+    if (data.wouldRefuse) out.push(`migrate apply will stop with MIGRATION_DESTRUCTIVE_UNREVIEWED before applying anything — ${REVIEW_REMEDY}`);
+  }
+  return out.join('\n');
+}
 
 /** Tách cờ: `--x v` cho cờ có giá trị, `--x` cho cờ bật; còn lại là vị trí. */
 export function parseArgs(argv) {
@@ -405,8 +421,12 @@ async function local(cmd, pos, flags, env, cwd) {
   if (!env.DATABASE_URL?.trim()) throw new CliError('UAR_CONFIG_MISSING', 'required environment variables are not set', { details: ['DATABASE_URL'], remedy: 'Set DATABASE_URL to the database of this app (migration role). The runner never falls back to a default database.' });
   const [S, app] = await Promise.all([serverOf(dir), appModules(dir)]);
   if (cmd === 'migrate plan' || (cmd === 'migrate apply' && flags['dry-run'])) {
-    const pending = await S.pendingMigrationFiles({ migrations: app.migrations });
-    return { pending, ...(cmd === 'migrate apply' ? { dryRun: true } : {}) };
+    // [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — kèm mọi lệnh xoá dữ liệu của tệp chưa áp (tệp, dòng, lệnh, refused / reviewed / legacy), cùng phép xét với bộ chạy;
+    //   apply --dry-run mà apply sẽ dừng ⇒ lỗi MIGRATION_DESTRUCTIVE_UNREVIEWED như apply thật (mã thoát 1), kèm danh sách. Server cũ chưa có pendingMigrationReview ⇒ như trước.
+    const r = S.pendingMigrationReview ? await S.pendingMigrationReview({ migrations: app.migrations }) : { pending: await S.pendingMigrationFiles({ migrations: app.migrations }) };
+    const data = { pending: r.pending, ...(r.destructive ? { destructive: r.destructive, wouldRefuse: r.destructive.some((f) => f.verdict === 'refused') } : {}), ...(cmd === 'migrate apply' ? { dryRun: true } : {}) };
+    if (cmd === 'migrate apply' && data.wouldRefuse) throw new CliError('MIGRATION_DESTRUCTIVE_UNREVIEWED', 'migrate apply would stop: a pending migration drops data without a review marker — nothing was applied', { remedy: REVIEW_REMEDY, details: data });
+    return data;
   }
   if (cmd === 'migrate apply') return { applied: await S.migrate({ migrations: app.migrations }) };
   // [2026-12-11 05:46 PM Johnny Chu - Chu Hoàng Anh] T09-NO — lệnh instance / module tách khỏi local() (độ phức tạp 19 > 14 của sổ nợ ở 0.8.0-beta.19); cùng hành vi
@@ -736,7 +756,7 @@ function render(cmd, data) {
     : `${data.state}${data.reason ? ` — ${data.reason}` : ''}`;
   if (cmd === 'dev link-core' && data.undo) return data.restored.length || data.reinstalled.length ? [...data.restored.map((r) => `restored ${r.name} ${r.version ?? ''}`), ...data.reinstalled.map((n) => `${n}: already reinstalled`)].join('\n') : data.note;
   if (cmd === 'dev link-core') return [`linked to ${data.core}`, ...data.linked.map((l) => `  ${l.name} ${l.from ?? '?'} → ${l.to} (local)`), ...data.already.map((n) => `  ${n} already linked`), data.note].join('\n');
-  if (cmd === 'migrate plan' || data?.pending) return data.pending.length ? `${data.pending.length} migration(s) pending:\n  ${data.pending.join('\n  ')}` : 'no pending migrations';
+  if (cmd === 'migrate plan' || data?.pending) return renderMigratePlan(data); // [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — kèm lệnh xoá dữ liệu
   if (cmd === 'migrate apply') return `applied ${data.applied.length} migration(s)`;
   return JSON.stringify(data, null, 2);
 }
@@ -850,6 +870,7 @@ export async function main(argv, io = { env: process.env, cwd: process.cwd(), st
     if (json) io.stdout(`${JSON.stringify({ ok: false, command: cmd || null, error })}\n`);
     else {
       if (err.code === 'CLI_DOCTOR_FAILED') io.stdout(`${printDoctor(err.details)}\n`);
+      else if (err.code === 'MIGRATION_DESTRUCTIVE_UNREVIEWED' && err.details?.destructive) io.stdout(`${renderMigratePlan(err.details)}\n`); // [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — đủ danh sách, rồi dòng lỗi
       else if (err.code === 'UIU_RELEASE_NOT_READY') io.stdout(`${renderRelease(err.details)}\n`); // đủ bảy bước, rồi dòng lỗi
       else if (err.code === 'UIU_PHASE_NOT_CLOSABLE') io.stdout(`${renderClosure(err.details)}\n`); // từng cổng + lý do, rồi dòng lỗi
       else if (err.code === 'CLI_UIF_FAILED') io.stdout(`${err.details.lines.join('\n')}\n`); // đủ từng cổng, rồi dòng lỗi // báo cáo đầy đủ, rồi dòng lỗi
