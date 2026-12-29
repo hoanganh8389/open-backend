@@ -324,8 +324,8 @@
         {
           "file": "packages/platform/test/ob07-client-sdk.test.mjs",
           "status": "PASS",
-          "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
-          "tests": 7
+          "reason": "8 ca: 8 qua · 0 trượt · 0 bỏ qua",
+          "tests": 8
         },
         {
           "file": "packages/platform/test/ob07-r1-packed-client.test.mjs",

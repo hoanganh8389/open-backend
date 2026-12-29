@@ -142,7 +142,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB06 | `packages/platform/test/ob06-openapi.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB06 | `packages/platform/test/ob06-openapi-module-off.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB07 | `packages/web-shell/test/action-client.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
-| OB07 | `packages/platform/test/ob07-client-sdk.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
+| OB07 | `packages/platform/test/ob07-client-sdk.test.mjs` | PASS | 8 ca: 8 qua · 0 trượt · 0 bỏ qua |
 | OB07 | `packages/platform/test/ob07-r1-packed-client.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB07 | `packages/platform/test/lean03-scoped-external-client.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/dang-nhap.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
