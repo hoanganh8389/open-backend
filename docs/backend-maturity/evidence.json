@@ -2817,6 +2817,27 @@
       ],
       "commit": "7ceac50bfac1694b00f8e09595130044e35d2743",
       "at": "2026-12-29T15:28:29.147Z"
+    },
+    "packages/platform/test/lf09-draft-grants-note.test.mjs": {
+      "sha": "0b9cf0d9787ecf625561a49f5dc0e29ac739fb54cdff936df2befe09e707b7c0",
+      "exit": 0,
+      "ms": 2576,
+      "tests": [
+        {
+          "name": "mỗi bảng mới có đúng một dòng chú thích quyền của vai runtime, ngay dưới tiêu đề bảng",
+          "status": "pass"
+        },
+        {
+          "name": "dòng chú thích không đổi câu SQL: tách bản nháp ra câu lệnh thì giống hệt khi không có chú thích",
+          "status": "pass"
+        },
+        {
+          "name": "bảng đã có (diff trên bảng sống) không mang dòng này: quyền đã có từ trước",
+          "status": "pass"
+        }
+      ],
+      "commit": "9dc21654cde92364ca6998f2fe18a7a5e80ef4d1",
+      "at": "2026-12-29T15:51:05.977Z"
     }
   }
 }
