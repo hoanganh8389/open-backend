@@ -2267,12 +2267,12 @@
       "at": "2026-12-28T21:28:48.783Z"
     },
     "packages/server/test/ob15-r2-slo.test.mjs": {
-      "sha": "bf9fb33ebcae2c1dc9e070dfb92ec7fcff522d0229ccdc0de41d25f70cb56bb5",
+      "sha": "1e0db7c0ffbcf35aebdf7aece7384acf6ee25a864928c6be2a4786fd370c00ee",
       "exit": 0,
-      "ms": 72352,
+      "ms": 37391,
       "tests": [
         {
-          "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, targets = the owner's approval",
+          "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, nothing approved without the owner",
           "status": "pass"
         },
         {
@@ -2280,16 +2280,53 @@
           "status": "pass"
         },
         {
-          "name": "OB15-R2 size record: RTO on a ~1 GB dump, ≥ 3 runs, consistent (measured off the board)",
-          "status": "pass"
-        },
-        {
           "name": "OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate",
           "status": "pass"
         }
       ],
-      "commit": "91635719d1701d1b801fe9da57a15aedd53325e3",
-      "at": "2026-12-29T03:55:33.206Z"
+      "commit": "3cf19452b5be5673d9209b82a1e55a18fb0444a4",
+      "at": "2026-12-28T21:45:11.412Z"
+    },
+    "packages/platform/test/ob12-cron.test.mjs": {
+      "sha": "76a05c3df0539f7f5eb872abc4bc0849c72a0ed933103c923784eda61be95775",
+      "exit": 0,
+      "ms": 71841,
+      "tests": [
+        {
+          "name": "phân tích cron: 5 trường, khoảng / bước / danh sách, thứ 7 = Chủ nhật; ngày và thứ cùng giới hạn ⇒ khớp một trong hai; sai khuôn ⇒ ném",
+          "status": "pass"
+        },
+        {
+          "name": "giờ mùa (America/New_York): 02:30 ngày nhảy giờ không tồn tại ⇒ không có lượt; 01:30 ngày lùi giờ xảy ra hai lần ⇒ một lượt",
+          "status": "pass"
+        },
+        {
+          "name": "lượt lỡ (hàm thuần): latest bù đúng lượt gần nhất trong một chu kỳ (≤ 24 giờ) với kind catch-up; skip không bù; đúng giờ là clock",
+          "status": "pass"
+        },
+        {
+          "name": "tick + dispatcher thật: mỗi (đơn vị, slot) một lượt, gắn đúng đơn vị; latest bù sau khi dừng, skip không; tick lặp không chạy lại",
+          "status": "pass"
+        },
+        {
+          "name": "giờ lặp qua tickClock thật: 01:30 New York tick ở cả hai lần (EDT, EST) ⇒ một sự kiện, một lượt chạy",
+          "status": "pass"
+        },
+        {
+          "name": "hai TIẾN TRÌNH cùng tick một thời điểm ⇒ mỗi (đơn vị, slot) đúng một sự kiện",
+          "status": "pass"
+        },
+        {
+          "name": "tạm dừng = tắt module ở đơn vị: lượt có sự kiện nhưng bị bỏ qua (skipped), đơn vị khác vẫn chạy",
+          "status": "pass"
+        },
+        {
+          "name": "core.jobs.cancel: huỷ một lượt chờ theo slot (bằng chứng), lượt đó không chạy; huỷ lại ⇒ CONFLICT có cách sửa; không huỷ được lượt của đơn vị khác",
+          "status": "pass"
+        }
+      ],
+      "commit": "e9f1f644c07862cf2509da2efd5d4684ba668082",
+      "at": "2026-12-29T03:45:37.031Z"
     }
   }
 }
