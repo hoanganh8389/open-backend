@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2-FIX -->
+- **Reuse receipts of the three app templates rewritten.** The receipts added by LEAN-07 pin each template's tree hash; the `engines` field added to the templates' `package.json` in the same hour changed those hashes, so `bien-nhan-tai-dung --check` failed on main. `--write` records the new hashes; findings are unchanged (18 apps, debt 6, nothing new).
+
 <!-- [2026-12-29 02:49 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02b -->
 - **App templates declare the agreed Node.js runtime too.** `templates/tarball-app` (the template `bizcity init` copies), `templates/extension-app` and `templates/workspace-app` now carry `"engines": { "node": ">=22.12" }`, the same value as the core packages and `bizcity doctor`, so a new app states its runtime from the first commit. The `lean02-runtime` test now checks all three. The bundled template reaches users with the next release (lane R); nothing changes in 0.9.18.
 
