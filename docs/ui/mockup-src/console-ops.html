@@ -1,0 +1,331 @@
+<!doctype html>
+<!-- [2026-12-29 12:02 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — mockup "Open Backend console — operate" (p1…p8): Files, Jobs, Events, Logs, API playground — CHỜ DUYỆT.
+     Cùng khuôn với console.html (#1092, o1…o8): khung 1400 × 900, mở #p1 … #p8 để xem / chụp từng khung. Console chỉ cho vai cao nhất (Q3, chủ 2026-12-28).
+     Chỉ API công khai đang có trên main: files upload / link / revoke (#1076), core.jobs.list / run, core.events.status / replay, notifications stream (#1080),
+     core.inspect.*, core.evidence.get, OpenAPI theo người gọi. Playground không giữ / không hiện khoá quản trị hay khoá dịch vụ: chạy bằng phiên người đăng nhập, lệnh ghi phải xác nhận.
+     Chỗ thiếu API ghi G4…G7 trong docs/ui/CONSOLE-OPS.md. Mọi tên, mã, số liệu là MINH HOẠ. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open Backend console — operate — mockup p1…p8</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { background: #c9ced8; margin: 0; font-family: Manrope, "Segoe UI", sans-serif; color: var(--foreground); }
+  .fr { width: 1400px; height: 900px; margin: 24px auto; background: var(--background); position: relative; overflow: hidden; display: grid; grid-template-rows: 52px 1fr 24px; }
+  body.one .fr { margin: 0; } body.one .fr:not(:target) { display: none; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .top b { font-size: 16px; } .top span { color: var(--muted-foreground); font-size: 13px; } .top .me { margin-left: auto; font-size: 13px; color: var(--foreground); }
+  .body { display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+  .nav { background: var(--sidebar); padding: 14px 10px; display: grid; align-content: start; gap: 4px; }
+  .nav a { padding: 8px 12px; border-radius: 8px; font-size: 15px; } .nav a.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+  .nav .grp { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px 2px; }
+  .main { padding: 46px 28px 18px; display: grid; gap: 14px; align-content: start; min-height: 0; overflow: hidden; }
+  .foot { display: flex; justify-content: flex-end; align-items: center; padding: 0 16px; font-size: 12px; color: var(--muted-foreground); }
+  .cap { position: absolute; left: 240px; top: 60px; font-size: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; z-index: 5; }
+  .demo { position: absolute; right: 16px; top: 60px; font-size: 12px; color: var(--warning); background: var(--warning-soft); border: 1px solid #ecd9a3; border-radius: 6px; padding: 2px 8px; z-index: 5; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .sheet { width: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); display: grid; align-content: start; }
+  .sheet > header { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); } .sheet > header h2 { margin: 0; font-size: 18px; flex: 1; }
+  .sheet > footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .flds { padding: 14px 20px; display: grid; gap: 12px; align-content: start; }
+  .f { display: grid; gap: 4px; } .f label { font-size: 13px; font-weight: 600; } .f label small { font-weight: 400; color: var(--muted-foreground); }
+  .in { height: 36px; border: 1px solid var(--input); border-radius: 8px; padding: 0 10px; display: flex; align-items: center; font-size: 14px; background: var(--card); }
+  .in.ro { background: var(--muted); color: var(--muted-foreground); } .in.ta { height: auto; min-height: 52px; align-items: flex-start; padding-top: 8px; } .in.bad-in { border-color: var(--destructive); }
+  .btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; } .btn.sm { height: 30px; font-size: 13px; padding: 0 10px; }
+  .btn.dng { background: var(--destructive); border-color: var(--destructive); color: #fff; } .btn.off { opacity: .5; } .btn.wide { justify-content: center; width: 100%; box-sizing: border-box; }
+  .hint { font-size: 13px; color: var(--muted-foreground); } .err { font-size: 13px; color: var(--destructive); }
+  .ok { border: 1px solid var(--success); background: var(--success-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .bad { border: 1px solid var(--destructive); background: var(--destructive-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .warn { border: 1px solid #ecd9a3; background: var(--warning-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .h { display: flex; align-items: center; gap: 10px; } .h h1 { margin: 0; font-size: 24px; flex: 1; }
+  .src { display: inline-flex; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--muted-foreground); align-items: center; white-space: nowrap; }
+  .src.g { background: var(--success-soft); color: var(--success); } .src.y { background: var(--warning-soft); color: var(--warning); } .src.r { background: var(--destructive-soft); color: var(--destructive); } .src.b { background: var(--primary-soft); color: var(--primary); }
+  .chip { display: inline-flex; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 14px; align-items: center; font-size: 13px; background: var(--card); gap: 6px; }
+  .chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .fbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tb { width: 100%; border-collapse: collapse; font-size: 13px; } .tb th, .tb td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  .tb th { color: var(--muted-foreground); font-weight: 600; background: var(--muted); } .tb td small { display: block; color: var(--muted-foreground); font-size: 12px; }
+  .tb tr.sel { background: var(--primary-soft); } .tb tr.dim td { color: var(--muted-foreground); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 16px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .st4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .st { display: grid; gap: 8px; padding: 14px 16px; align-content: start; } .st b { font-size: 14px; }
+  .sk { height: 12px; border-radius: 6px; background: var(--muted); } .sk.w6 { width: 60%; } .sk.w8 { width: 80%; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; } .kv span { color: var(--muted-foreground); }
+  .sec { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); } .sec h3 { margin: 0; font-size: 15px; flex: 1; }
+  .radio { display: grid; gap: 6px; } .radio label { display: flex; gap: 8px; align-items: center; font-size: 14px; } .radio i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--input); display: inline-block; flex: none; } .radio i.on { border: 5px solid var(--primary); }
+  .ck { width: 14px; height: 14px; border: 2px solid var(--input); border-radius: 3px; display: inline-block; flex: none; } .ck.on { background: var(--primary); border-color: var(--primary); }
+  .dlg { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 18px 20px; display: grid; gap: 10px; }
+  .dlg h3 { margin: 0; } .dlg p { margin: 0; font-size: 14px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tb td.cc, .tb th.cc { text-align: center; width: 76px; } .tb .mg td { background: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted-foreground); }
+  .yk { color: var(--success); font-weight: 700; } .nk { color: var(--destructive); font-weight: 700; } .zk { color: var(--subtle-foreground); }
+  /* trang đăng nhập (không có khung app) */
+  .auth { grid-template-rows: 52px 1fr 24px; }
+  .authbody { display: grid; grid-template-columns: repeat(3, 380px); gap: 28px; justify-content: center; align-content: center; }
+  .acard { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 26px 26px 22px; display: grid; gap: 14px; align-content: start; }
+  .acard h2 { margin: 0; font-size: 20px; } .acard .lbl { font-size: 12px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; } .logo i { width: 22px; height: 22px; border-radius: 6px; background: var(--brand); display: inline-block; }
+  .lnk { color: var(--primary); font-size: 13px; font-weight: 600; }
+  .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .meter i { height: 5px; border-radius: 3px; background: var(--muted); } .meter i.on { background: var(--success); }
+  .phone { width: 390px; height: 820px; border-radius: 36px; border: 10px solid #1c2433; background: var(--background); overflow: hidden; display: grid; grid-template-rows: 52px 1fr; }
+  .ptop { display: flex; align-items: center; gap: 8px; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 15px; }
+  .pbody { padding: 12px; display: grid; gap: 10px; align-content: start; }
+  .psheet { margin-top: auto; background: var(--card); border-radius: 16px 16px 0 0; border-top: 1px solid var(--border); padding: 14px; display: grid; gap: 10px; }
+  .psheet .btn, .phone .btn.big { height: 44px; justify-content: center; }
+  .main { grid-template-columns: minmax(0, 1fr); } .st, .sheet, .dlg, .flds, .acard { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .grid2 > *, .grid3 > *, .st4 > *, .main > * { min-width: 0; }
+  .fr.ph { display: flex; gap: 40px; justify-content: center; align-items: center; grid-template-rows: none; }
+</style>
+</head>
+<body>
+<script>if (location.hash) document.body.classList.add('one');</script>
+<!-- Shared top bar + menu: the console of #1100 (admin only, Q3 owner 2026-12-28) with a new group "Operate". -->
+
+<!-- p1 — Files: upload to a declared target, signed download link, revoke -->
+<section class="fr" id="p1">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a class="on">Files</a><a>Jobs</a><a>Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Files</h1><span class="hint">Files belong to a record. Upload goes to an upload target the app declared; the server checks the target's permission, size, type (by content) and the tenant quota.</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>Files of a record</h3><span class="chip on">hello.note · 12</span><span class="btn sm pri">Upload…</span></div>
+          <table class="tb">
+            <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Added</th><th style="width:220px"></th></tr></thead>
+            <tbody>
+              <tr><td><b>invoice-0012.pdf</b><small class="mono">attachment 881</small></td><td>application/pdf</td><td>184 KB</td><td>28/12 21:10 · owner</td><td class="acts"><span class="btn sm">Get link…</span><span class="btn sm">Revoke links</span></td></tr>
+              <tr><td><b>shelf.jpg</b><small class="mono">attachment 880</small></td><td>image/jpeg</td><td>1.2 MB</td><td>28/12 20:54 · owner</td><td class="acts"><span class="btn sm">Get link…</span><span class="btn sm">Revoke links</span></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">The list comes from the record's own screen (attachments of <span class="mono">hello.note</span>). There is no core API that lists files or upload targets yet: <b>G4</b>.</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Signed link — invoice-0012.pdf</h2><span class="src">core.files.link</span></header>
+          <div class="flds">
+            <div class="f"><label>Valid for <small>30 s … the server's maximum</small></label><div class="in">15 minutes</div></div>
+            <div class="radio"><label><i class="on"></i>Download</label><label><i></i>Open in the browser (inline)</label></div>
+            <div class="ok">Link ready · expires 29/12 00:24 · <span class="mono">/api/v1/files/d/…</span> <span class="lnk">Copy</span></div>
+            <span class="hint">The link carries a signature, not your session. Anyone with it can download until it expires or is revoked. <b>Revoke links</b> = <span class="mono">POST /api/v1/files/link/revoke</span>.</span>
+          </div>
+          <footer><span class="btn">Close</span><span class="btn pri">Get link</span></footer>
+        </div>
+      </div>
+      <div class="card st"><b>Upload… (sheet)</b><span class="hint">Pick a file → target and record id are fixed by where you opened it → <span class="mono">POST /api/v1/files/upload</span> (multipart: <span class="mono">target</span>, <span class="mono">id</span>, <span class="mono">file</span>). Errors shown in the sheet with their code: <span class="mono">FILE_TOO_LARGE</span> (limit of the target), <span class="mono">FILE_TYPE_NOT_ALLOWED</span> (detected type), <span class="mono">FILE_QUOTA_EXCEEDED</span> (used / quota).</span></div>
+    </main></div>
+  <div class="foot">Open Backend console · files upload / link / revoke (#1076)</div>
+  <span class="cap">p1 · Files — upload to a declared target, signed link, revoke</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p2 — Jobs: list + run a schedule now -->
+<section class="fr" id="p2">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a class="on">Jobs</a><a>Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Jobs and schedules</h1><span class="hint">Source: <span class="mono">GET /api/v1/jobs</span> (core.jobs.list) — counts for this tenant.</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <table class="tb">
+            <thead><tr><th>Job</th><th>Kind</th><th>Every</th><th>Waiting</th><th>Retrying</th><th>Dead</th><th>Last done</th><th style="width:110px"></th></tr></thead>
+            <tbody>
+              <tr><td><b>Remove old domain events</b><small class="mono">core.events-retention</small></td><td>schedule</td><td>daily 03:00</td><td>0</td><td>0</td><td>0</td><td>28/12 03:00</td><td><span class="btn sm">Run now…</span></td></tr>
+              <tr class="sel"><td><b>Weekly digest</b><small class="mono">hello.weekly-digest</small></td><td>schedule</td><td>weekly Mon 07:00</td><td>0</td><td>1</td><td>0</td><td>22/12 07:00</td><td><span class="btn sm">Run now…</span></td></tr>
+              <tr><td><b>Send note e-mail</b><small class="mono">hello.note-mail</small></td><td>job</td><td>—</td><td>2</td><td>0</td><td><span class="nk">3</span></td><td>28/12 23:41</td><td><span class="btn sm off" title="Run now is for schedules">Run now…</span></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="bad" style="flex:1">hello.note-mail · last error: <span class="mono">SMTP 421 try again later</span> (first 200 characters, as the server returns it). Dead deliveries are replayed from <b>Events</b>.</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Run "Weekly digest" now?</h2><span class="src y">write</span></header>
+          <div class="flds">
+            <div class="kv"><span>Action</span><b class="mono">core.jobs.run</b><span>Request</span><b class="mono">POST /api/v1/jobs/hello.weekly-digest/run</b><span>Needs</span><b class="mono">settings:write</b><span>Effect</span><b>queues one run for this tenant now (event hello.weekly-digest.run-requested); the regular schedule is not changed</b></div>
+            <div class="warn">The run sends what the job sends (e-mails, webhooks). It is recorded as evidence with your name.</div>
+          </div>
+          <footer><span class="btn">Cancel</span><span class="btn pri">Run now</span></footer>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · core.jobs.list · core.jobs.run (Idempotency-Key set by the console)</div>
+  <span class="cap">p2 · Jobs — what runs, what waits, what died; run a schedule now (confirm)</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p3 — Events: delivery status per consumer, replay a window, live notifications -->
+<section class="fr" id="p3">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a class="on">Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Domain events</h1><span class="chip on">● Live · notifications stream</span><span class="hint">Source: <span class="mono">GET /api/v1/system/events</span> (core.events.status).</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>Delivery per consumer</h3></div>
+          <table class="tb">
+            <thead><tr><th>Consumer</th><th>Listens to</th><th>Waiting</th><th>Done</th><th>Dead</th><th>Oldest waiting</th><th style="width:100px"></th></tr></thead>
+            <tbody>
+              <tr><td><b class="mono">hello.note-mail</b><small>module hello</small></td><td class="mono">hello.note.created</td><td>2</td><td>418</td><td><span class="nk">3</span></td><td>23:41 (9 min)</td><td><span class="btn sm">Replay…</span></td></tr>
+              <tr><td><b class="mono">hello.search-index</b><small>module hello</small></td><td class="mono">hello.note.*</td><td>0</td><td>1 204</td><td>0</td><td>—</td><td><span class="btn sm">Replay…</span></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">The core returns counts, not the dead rows themselves: the console cannot show which event died or why (<b>G5</b>). Replay works on a time window.</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Replay to hello.note-mail</h2><span class="src y">write</span></header>
+          <div class="flds">
+            <div class="f"><label>From <small>required, ISO 8601</small></label><div class="in">2026-12-28T23:00:00+07:00</div></div>
+            <div class="f"><label>To <small>optional</small></label><div class="in">2026-12-29T00:00:00+07:00</div></div>
+            <div class="f"><label>Event type <small>optional</small></label><div class="in mono">hello.note.created</div></div>
+            <div class="warn">The consumer gets these events again. It must handle a repeat delivery (R-OUTBOX-7). Recorded as evidence.</div>
+          </div>
+          <footer><span class="btn">Cancel</span><span class="btn pri">Replay</span></footer>
+        </div>
+      </div>
+      <div class="card st"><b>Live</b><span class="hint">The chip reads <span class="mono">GET /api/v1/notifications/stream</span> (SSE, #1080) with the signed-in session — a fetch stream, since EventSource cannot send a Bearer header. It resumes with <span class="mono">Last-Event-ID</span>; on <span class="mono">event: reset</span> the console reloads the list. It shows <b>your notifications</b>, not every domain event: a live tail of domain events has no API (<b>G6</b>).</span></div>
+    </main></div>
+  <div class="foot">Open Backend console · core.events.status · core.events.replay · notifications stream</div>
+  <span class="cap">p3 · Events — delivery per consumer, replay a window (confirm), live bell</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p4 — Logs: recent requests from the inspector, one trace, evidence by id -->
+<section class="fr" id="p4">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a>Events</a><a class="on">Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Logs</h1><span class="chip on">Requests</span><span class="chip">Evidence</span><span class="hint">Inspector mode: <b>sampled</b> · capturing 5 % until 00:40</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <table class="tb">
+            <thead><tr><th>When</th><th>Request</th><th>Status</th><th>Time</th><th>SQL</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td>00:03:12</td><td class="mono">POST /api/v1/hello/notes</td><td>200</td><td>38 ms</td><td>4</td></tr>
+              <tr><td>00:03:05</td><td class="mono">GET /api/v1/hello/notes</td><td>200</td><td>12 ms</td><td>2</td></tr>
+              <tr><td>00:02:51</td><td class="mono">POST /api/v1/jobs/…/run</td><td><span class="nk">403</span></td><td>3 ms</td><td>0</td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Source: <span class="mono">core.inspect.traces</span> (devtools:read) — the same data as the inspector bar. SQL text is kept only in development; in production (sampled) only fingerprint, table and time.</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2 class="mono">POST /api/v1/hello/notes</h2><span class="src g">200 · 38 ms</span></header>
+          <div class="flds">
+            <div class="kv"><span>Trace</span><b class="mono">4bf9…e1a0</b><span>Action</span><b class="mono">hello.note.create</b><span>Who</span><b>user:1 (you)</b><span>Spans</span><b>auth 1 ms · action 30 ms · outbox 4 ms</b><span>Events</span><b class="mono">hello.note.created</b><span>Evidence</span><b class="mono">ev 2291 <span class="lnk">open</span></b></div>
+            <span class="hint">Opened with <span class="mono">core.inspect.trace</span> + <span class="mono">core.inspect.links</span>. <span class="lnk">Download trace pack</span> = <span class="mono">core.inspect.pack</span>.</span>
+          </div>
+          <footer><span class="btn">Close</span></footer>
+        </div>
+      </div>
+      <div class="card st"><b>Evidence tab</b><span class="hint">Look up one record by id: <span class="mono">GET /api/v1/evidence/:id</span> (core.evidence.get, hash checked). There is no list of evidence or of the run logs (JSONL on the server) through the API: the console can open one, not browse (<b>G7</b>). Server logs stay on the server (stdout / LOG_DIR).</span></div>
+    </main></div>
+  <div class="foot">Open Backend console · core.inspect.* · core.evidence.get</div>
+  <span class="cap">p4 · Logs — recent requests (inspector), one trace with its events and evidence</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p5 — Playground: operations from the caller's OpenAPI, run a read -->
+<section class="fr" id="p5">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a>Events</a><a>Logs</a><a class="on">Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>API playground</h1><span class="hint">Calls run as <b>you</b>: your session, your permissions. No key can be typed or stored here.</span></div>
+      <div class="grid2" style="grid-template-columns: 360px minmax(0,1fr)">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><div class="in" style="flex:1">⌕ note</div></div>
+          <table class="tb">
+            <tbody>
+              <tr class="sel"><td><span class="src g">GET</span> <span class="mono">/api/v1/hello/notes</span><small>hello.note.list · read</small></td></tr>
+              <tr><td><span class="src y">POST</span> <span class="mono">/api/v1/hello/notes</span><small>hello.note.create · write</small></td></tr>
+              <tr><td><span class="src y">POST</span> <span class="mono">/api/v1/hello/notes/:id/archive</span><small>hello.note.archive · write</small></td></tr>
+              <tr class="dim"><td>3 of 61 operations in <b>your</b> OpenAPI document</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="display:grid">
+          <div class="sec"><span class="src g">GET</span><h3 class="mono">/api/v1/hello/notes</h3><span class="src">documents:read · you have it</span></div>
+          <div class="flds">
+            <div class="grid3"><div class="f"><label>limit</label><div class="in">2</div></div><div class="f"><label>cursor</label><div class="in ro">—</div></div><div class="f"><label>q</label><div class="in ro">—</div></div></div>
+            <div class="kv"><span>Authorization</span><b>Bearer · your session (not shown)</b></div>
+            <div class="acts"><span class="btn pri">Send</span><span class="btn">Copy as curl</span><span class="hint">curl uses <span class="mono">$TOKEN</span>, never your token</span></div>
+            <div class="ok">200 · 14 ms · request <span class="mono">req-6a1f…</span> <span class="lnk">open in Logs</span></div>
+            <div class="in ta mono" style="min-height:150px;white-space:pre">{ "ok": true,
+  "data": { "items": [ { "id": "12", "title": "Weekly stock check" },
+                       { "id": "11", "title": "Call supplier" } ] },
+  "meta": { "nextCursor": "eyJpZCI6IjExIn0" } }</div>
+          </div>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · GET /api/v1/openapi.json (filtered for the caller) · x-bizcity-action</div>
+  <span class="cap">p5 · Playground — operations of your OpenAPI, form from the schema, run a read</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p6 — Playground: a write needs an explicit confirm -->
+<section class="fr" id="p6">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a>Events</a><a>Logs</a><a class="on">Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>API playground</h1></div>
+      <div class="grid2" style="grid-template-columns: minmax(0,1fr) 560px">
+        <div class="card" style="display:grid">
+          <div class="sec"><span class="src y">POST</span><h3 class="mono">/api/v1/hello/notes</h3><span class="src">documents:write · you have it</span></div>
+          <div class="flds">
+            <div class="f"><label>Body <small>from the request schema</small></label><div class="in ta mono" style="white-space:pre">{ "title": "Test from the playground" }</div></div>
+            <div class="acts"><span class="btn pri">Send…</span><span class="hint">Writes always open the confirm first.</span></div>
+          </div>
+        </div>
+        <div class="sheet">
+          <header><h2>Send this write?</h2><span class="src y">write · changes data</span></header>
+          <div class="flds">
+            <div class="kv"><span>Request</span><b class="mono">POST /api/v1/hello/notes</b><span>Action</span><b class="mono">hello.note.create</b><span>Tenant</span><b>main (real data of this instance)</b><span>As</span><b>owner@main.local (you)</b><span>Idempotency-Key</span><b class="mono">pg-7c21… (new for this send)</b></div>
+            <div class="warn">This is not a sandbox. The record is created for real and recorded as evidence with your name. Sending again with the same key returns the same result.</div>
+            <div class="radio"><label><i class="ck on"></i>I understand this changes data</label></div>
+          </div>
+          <footer><span class="btn">Cancel</span><span class="btn pri">Send write</span></footer>
+        </div>
+      </div>
+      <div class="card st"><b>Rules of the playground</b><span class="hint">· Only operations of the caller's OpenAPI document; an operation you may not call is not listed. · <span class="mono">x-bizcity-action.effect = write</span> ⇒ this confirm, with the box ticked, every time. · No field for an API key, service key or admin key; the token stays in memory and is never shown, copied or saved. · Routes marked <span class="mono">ai: deny</span> or money / R3 work the same way — the server decides.</span></div>
+    </main></div>
+  <div class="foot">Open Backend console · writes need an explicit confirm</div>
+  <span class="cap">p6 · Playground — a write: explicit confirm, new Idempotency-Key, real data warning</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p7 — four states on these screens -->
+<section class="fr" id="p7">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a class="on">Jobs</a><a>Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>States (every screen)</h1></div>
+      <div class="st4">
+        <div class="card st"><b>Loading</b><div class="sk w8"></div><div class="sk w6"></div><div class="sk"></div><span class="hint">Jobs · Events · Logs · Playground list</span></div>
+        <div class="card st"><b>Empty</b><span>No job or schedule is declared.</span><span class="hint">Modules declare them with <span class="mono">defineJob</span> / <span class="mono">defineSchedule</span>. Logs: "Inspector is off — set INSPECTOR=sampled". Events: "No consumer is registered."</span></div>
+        <div class="card st"><b class="err">Error with code</b><div class="bad"><span class="mono">VALIDATION_ERROR</span> · From must be an ISO 8601 time · request <span class="mono">req-91c2…</span></div><span class="hint">Shown inside the sheet; the sheet keeps what was typed. Upload: <span class="mono">FILE_TOO_LARGE</span> with the limit.</span><span class="btn sm">Try again</span></div>
+        <div class="card st"><b>No permission</b><span>Run now needs <span class="mono">settings:write</span>.</span><span class="hint">The button is locked with the reason (Locked of the ui-kit). Server side the call is refused anyway (403). Logs needs <span class="mono">devtools:read</span>, which every console user has (Q3).</span></div>
+      </div>
+      <div class="grid3">
+        <div class="card st"><b>Session ended</b><span class="hint">401 on any call ⇒ back to <span class="mono">/signin/</span>.</span></div>
+        <div class="card st"><b>Not on this instance</b><span class="hint">An action the server does not mount (e.g. files upload when no target is declared) is absent from OpenAPI ⇒ the screen says which action it needs.</span></div>
+        <div class="card st"><b>Stream lost</b><span class="hint">Live chip turns grey "reconnecting…", retries with Last-Event-ID; <span class="mono">event: reset</span> ⇒ reload the list.</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · R-UX-5 states</div>
+  <span class="cap">p7 · States — loading · empty · error with code · no permission (+ session ended, not mounted, stream lost)</span><span class="demo">Sample data</span>
+</section>
+
+<!-- p8 — phone -->
+<section class="fr ph" id="p8">
+  <div class="phone">
+    <div class="ptop"><b>Jobs</b><span class="hint" style="margin-left:auto">☰</span></div>
+    <div class="pbody">
+      <div class="card st"><b>Weekly digest</b><span class="mono hint">hello.weekly-digest · weekly Mon 07:00</span><span>retrying 1 · dead 0 · last 22/12 07:00</span><span class="btn big">Run now…</span></div>
+      <div class="card st"><b>Send note e-mail</b><span class="mono hint">hello.note-mail · job</span><span>waiting 2 · <span class="nk">dead 3</span></span><span class="bad">SMTP 421 try again later</span></div>
+      <div class="psheet"><b>Run "Weekly digest" now?</b><span class="hint">POST /api/v1/jobs/hello.weekly-digest/run · needs settings:write</span><span class="btn pri">Run now</span><span class="btn">Cancel</span></div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="ptop"><b>Playground</b><span class="hint" style="margin-left:auto">☰</span></div>
+    <div class="pbody">
+      <div class="card st"><span><span class="src y">POST</span> <span class="mono">/api/v1/hello/notes</span></span><div class="in ta mono">{ "title": "Test" }</div></div>
+      <div class="psheet"><b>Send this write?</b><span class="warn">Real data of tenant main, as you. New Idempotency-Key.</span><label class="hint"><i class="ck on"></i> I understand this changes data</label><span class="btn pri">Send write</span><span class="btn">Cancel</span></div>
+    </div>
+  </div>
+  <span class="cap" style="left:24px;top:8px">p8 · Phone — tables become cards, sheets from the bottom, 44 px buttons</span><span class="demo">Sample data</span>
+</section>
+</body>
+</html>
