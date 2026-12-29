@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 36.8 / 100 · stage M1 · checks 88/89 PASS**
+**Verified score 38 / 100 · stage M1 · checks 89/89 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -27,7 +27,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | OB-L3 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB13 Notifications | 3 | C2 | 1.2 | OB-L2 | OB-L2 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB15 Operations / trust | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 45 % | 1 check(s) not PASS |
+| OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB16 Silk experience | 4 | C1 | 0.8 | OB-L3 | OB-L3 | 20 % | Lean requirement missing: OB16-R2 |
 
 ## Lean requirements still missing
@@ -188,7 +188,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB15 | `packages/cli/test/upgrade.test.mjs` | PASS | 20 ca: 20 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/server/test/at33-tarball-app-upgrade.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/ob15-rate-limit.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
-| OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | FAIL | 7 ca: 6 qua · 1 trượt · 0 bỏ qua |
+| OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/uiu10-silk-maturity.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/silk-intake.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
