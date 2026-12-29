@@ -1,6 +1,6 @@
 # ADR-0027 — Refresh tokens across several windows, and the client address behind a proxy
 
-<!-- [2026-12-28 10:33 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (L-272, L-273) -->
+<!-- [2026-12-28 10:33 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (L-290, L-291) -->
 
 <!-- [2026-12-28 11:44 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE — tightened: the grace period yields an access token only -->
 **Status:** Approved by the owner on 2026-12-28, on condition that a token used in the grace period can only yield a short access token (point 1).

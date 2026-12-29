@@ -1,4 +1,4 @@
-// [2026-12-28 10:21 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-273) — địa chỉ khách sau máy chủ web: mặc định không tin X-Forwarded-For; chỉ tin khi kết nối đến từ địa chỉ đã khai.
+// [2026-12-28 10:21 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-291) — địa chỉ khách sau máy chủ web: mặc định không tin X-Forwarded-For; chỉ tin khi kết nối đến từ địa chỉ đã khai.
 //   Bộ hãm đăng nhập (login.ip) đếm theo địa chỉ đó ⇒ chưa khai thì mọi cửa hàng sau cùng một máy chủ web chung một mức hãm; khai rồi thì mỗi khách một mức.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
