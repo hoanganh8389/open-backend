@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38 / 100 · stage M1 · checks 91/91 PASS**
+**Verified score 38 / 100 · stage M1 · checks 92/92 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -132,6 +132,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB04 | `packages/platform/test/lf03-lean-collection-journey.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/lf09-mcp-collection-read.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/lf09-sdk-collection-read.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
+| OB04 | `packages/server/test/fr04-artifact-collection.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/migrate.test.mjs` | PASS | 12 ca: 12 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/schema-snapshot.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/stab-sm01-migration-integrity.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
