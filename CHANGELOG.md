@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 12:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 kiem-cach-dung -->
+- **Usage lines are run as written** (`node tools/kiem-cach-dung.mjs`, OB-L3 proposal). L-277 and L-278 were one bug: tests always passed the optional flag, so the default path never ran. The check takes every `node tools/<file> …` line from each tool header and the CLI examples in CHANGELOG, drops the optional `[…]` groups and runs them:
+  - exit 0, or a refusal declared in `tools/kiem-cach-dung.json`, passes; exit 2 on a documented form is red; a line that changes the git tree is red and is undone;
+  - lines that need a database, network, other repos, a bizcity-platform checkout, or that write, are listed as SKIP with a reason, never counted as passing; lines `kiem-truoc-merge` already runs are listed as GATE.
+  - Red before: run on `silk-ref.mjs` from before the L-277 fix, all four documented forms exit 2 and the check is red (`packages/platform/test/kiem-cach-dung.test.mjs`).
+  - Report only, not in `kiem-truoc-merge`: a full run takes about 45–55 s here, over the 30 s gate budget.
+  - First run on main: 4 lines red, all in other lanes' tools — `opensilk-template list` (TPL-4 digest mismatch on `personal-assets` and `minimal-app` after #1193), `stability-maturity --check` and `trust-scoreboard --check` (boards differ from the rebuild; neither check is in the gate), and `trust-scoreboard --gate` from CHANGELOG (`app:personal-assets` coverage 30.5 % vs baseline 100 %).
+
 <!-- [2026-12-30 12:19 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-P -->
 - **Where the 1 GB restore time goes, measured** (`docs/ops/ob15-rto-size-1024mb-phases.json`, third record; the other two are unchanged). One serial `pg_restore --verbose` per variant on its own container, same custom-format export:
   - copying table data is 89–93 % of every run; index and constraint builds together take 20–43 s;
