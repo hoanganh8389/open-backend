@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38.8 / 100 · stage M1 · checks 94/94 PASS**
+**Verified score 38.8 / 100 · stage M1 · checks 95/95 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -34,7 +34,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Requirement | Stage | What | Where |
 |---|---|---|---|
-| OB08-R3 | M3 | files, jobs / events, logs, API playground screens | console ops screens built from the approved mockup docs/ui/mockup-src/console-ops.html (#1105). Frame ⇒ check: p1 Files #1229 (packages/server/test/ob08-files-list.test.mjs on real Fastify + Postgres: guest 401, reader 403, viewer read-only, other tenant 404, per-server targets; model test in ob08-console.test.mjs); p2 Jobs + p3 Events #1172, Live chip #1185 (ob08-console 'p2 / p3 on a real server', 'p3 Live on a real server'); p4 Logs + p5 Playground + p6 write confirmation #1191 (ob08-console 'p4 on a real server', 'p5 · p6 on a real server' + model tests). Partial because: p7 (four states per ops screen) is checked only through the shared model (viewState, opsAvailability, notMountedLock), not per screen; p8 (phone) has browser shots only (docs/ui/console-shots/ops-p8-*.png), no automated check; API gaps G5 dead-letter rows, G6 live domain-event stream, G7 log browsing, and job cancel (core.jobs.cancel) not on screen (docs/ui/CONSOLE-OPS.md §3) |
+| OB08-R3 | M3 | files, jobs / events, logs, API playground screens | console ops screens built from the approved mockup docs/ui/mockup-src/console-ops.html (#1105). Frame ⇒ check: p1 Files #1229 (packages/server/test/ob08-files-list.test.mjs on real Fastify + Postgres: guest 401, reader 403, viewer read-only, other tenant 404, per-server targets; model test in ob08-console.test.mjs); p2 Jobs + p3 Events #1172, Live chip #1185 (ob08-console 'p2 / p3 on a real server', 'p3 Live on a real server'); p4 Logs + p5 Playground + p6 write confirmation #1191 (ob08-console 'p4 on a real server', 'p5 · p6 on a real server' + model tests). p7 + p8 in a real headless browser against the same server: packages/server/test/ob08-console-browser.test.mjs (each of p1…p5 shows loading, empty, error with code + Retry, and no permission (403); writes locked with the reason for a read-only person; at 390 px one column, no sideways scroll, tables as labelled cards, 44 px buttons, sheets from the bottom; 1400 px keeps table heads; mutations: the phone media block off ⇒ 5 p8 tests red, 403 read as error ⇒ 5 denied tests red). Partial because of API gaps G5 dead-letter rows, G6 live domain-event stream, G7 log browsing, and job cancel (core.jobs.cancel) not on screen (docs/ui/CONSOLE-OPS.md §3) |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), targets approved by the owner 2026-12-29 (RTO ≤ 5 min at the measured small size, met; one export every 24 h; docs/ops/OB15-SLO-RTO-RPO.md); size-scaled drill at ~1 GB dump does not meet 5 min on this machine (docs/ops/ob15-rto-size-1024mb.json); CI still missing (ADR-0016), so partial |
 
 ## Gates
@@ -155,6 +155,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 21 ca: 21 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-files-list.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 27 ca: 27 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
