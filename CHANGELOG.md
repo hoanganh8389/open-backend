@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2-L82 -->
+- **L-82 red/green control re-run, so FL-02 and FL7-09 pass again (L-296).** c536fb94 changed `action-negative.test.mjs` (it now also loads `golden/test-grant.sql`), so the control in `docs/trust/fl-doi-chung.json` pinned an old file hash and read as stale. Re-run for real on e09959a3: with the caller check at `actions.ts:711` disabled and dist rebuilt, 7 tests, 6 pass, 1 fail (the idempotency-key-by-caller case); fix restored, 7/7. The new hash, commit and time are recorded.
+
 <!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-295 -->
 - **`migrate.test.mjs` no longer reads the shell's `DATABASE_URL` (L-295).** The file gets a fresh database from `csdlTrong`, which does not set `DATABASE_URL` (unlike `csdlMoi`), and then used `DATABASE_URL ??= url`. When the shell already had a `DATABASE_URL`, the three calls made without a connection (`pendingMigrations(undefined)`, `runMigrations()`, `runDiagnostics`) read that other database, so 3 tests failed in the full suite on main 65ffdd85 while the file passed alone. The test now sets `DATABASE_URL` to its own database. With a foreign `DATABASE_URL` in the shell: before 9/12, after 12/12. The six other test files with the same `??= url` pattern pass with a foreign `DATABASE_URL` (they pass the connection explicitly). Not caused by #1226 or LEAN-04.
 

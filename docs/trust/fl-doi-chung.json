@@ -4,12 +4,13 @@
     {
       "failureId": "open-silk:L-82",
       "test": "packages/platform/test/action-negative.test.mjs",
-      "testSha": "e7d0615685f8f71b855489350a5e76d4a1475312dc88fe1f8a8258cbe7747a66",
-      "commit": "7f9a1304c8944a3c7b1957fdd6e28596cda2bb93",
-      "mutation": { "file": "packages/platform/src/core/actions.ts", "line": 526, "change": "if (prev.actor !== (auth?.actor ?? 'public')) → if (false && prev.actor !== (auth?.actor ?? 'public')) — bỏ so sánh người gọi" },
+      "testSha": "6449e800117df4143c018bffbb947d262b420a0ec8656fd744699a944b0a8e88",
+      "commit": "e09959a367aea61f45149df02b5fa6fb7cc775d6",
+      "mutation": { "file": "packages/platform/src/core/actions.ts", "line": 711, "change": "if (prev.actor !== (auth?.actor ?? 'public')) → if (false && prev.actor !== (auth?.actor ?? 'public')) — bỏ so sánh người gọi" },
       "red": { "exit": 1, "tests": 7, "pass": 6, "fail": 1, "failed": ["khoá idempotency theo người gọi: người khác cùng đơn vị dùng trùng khoá ⇒ không nhận phản hồi của người kia"] },
       "green": { "exit": 0, "tests": 7, "pass": 7, "fail": 0 },
-      "db": true, "node": "v24.15.0", "provenance": "LOCAL", "at": "2026-12-06T08:20:00Z"
+      "db": true, "node": "v24.15.0", "provenance": "LOCAL", "at": "2026-12-29T19:17:07Z",
+      "note": "chạy lại 2026-12-30 (OB-L2): c536fb94 (2026-12-29, test(golden): chuyển GRANT oc_app ra golden/test-grant.sql) sửa tệp test — băm e7d06156… → 6449e800…, đối chứng cũ (commit 7f9a1304, 2026-12-06, dòng 526) thành stale. Ca kiểm không đổi; đột biến cùng một dòng (nay 711), build lại dist, đỏ đúng ca, trả bản sửa thì xanh. Postgres 16 cục bộ."
     },
     {
       "failureId": "open-silk:L-233",
