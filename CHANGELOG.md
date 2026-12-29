@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **Console Jobs and Events screens (OB08-R3 step 2, ops mockup approved 2026-12-29).** A new **Operate** menu group. `#/jobs` lists the jobs and schedules from `core.jobs.list` (kind, how often, waiting / retrying / dead, last done, last error); **Run now…** on a schedule opens a sheet and calls `core.jobs.run` only after the box "I understand this changes data" is ticked, with one Idempotency-Key per opened sheet. `#/events` lists every receiver from `core.events.status` (what it listens to, waiting / done / dead, oldest waiting); **Replay…** asks for From / To / type / subject and calls `core.events.replay` the same way. The console mounts none of these actions and adds no route: an app mounts `JOBS_ACTIONS` / `EVENTS_ACTIONS` itself, and a server without them gets a screen that says how. A user without the permission is refused by the server. The Live chip of Events (SSE) comes in a later step. Found while testing: mounting `JOBS_ACTIONS` over HTTP fails since `core.jobs.cancel` (#1169, lane OB-L3).
+
 <!-- [2026-12-29 10:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3a -->
 - **Changing a role so that it grants a high-risk permission now needs a fresh password, like assigning such a role.** `core.roles.update` refuses with `FORBIDDEN` · `AUTH_STEP_UP_REQUIRED` when the change adds an allow rule for a high-risk permission (or one that implies it), or removes a deny rule that was blocking one, unless the session re-entered its password in the last 10 minutes (`POST /api/v1/auth/step-up`, `core.auth.step-up`). The input of `core.roles.update` is unchanged. Before, only `core.roles.assign` asked, so adding a high-risk permission to a role people already held skipped the check. Changes that grant only ordinary permissions are unchanged.
 

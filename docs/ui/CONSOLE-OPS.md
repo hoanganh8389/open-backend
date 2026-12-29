@@ -56,11 +56,13 @@ Chủ duyệt các đề xuất dưới đây đúng như viết.
 
 ## 5. Checklist (sau khi duyệt)
 
+<!-- [2026-12-29 11:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — bước 2: p2 + p3 theo Q6. Console không gắn JOBS_ACTIONS / EVENTS_ACTIONS: app gắn; không gắn thì màn nói cách gắn. Mỗi sheet một Idempotency-Key, chỉ gửi khi đã tick "I understand this changes data". -->
+
 **A — màn theo mockup:**
 
 - p1 (danh sách tệp khi có G4; sheet tải lên, link ký, thu hồi);
-- p2 (danh sách + Run now có xác nhận);
-- p3 (bảng nơi nhận + Replay có xác nhận + chip Live);
+- [x] p2 (danh sách + Run now có xác nhận) — #/jobs, `feat/ob08-r3-jobs-events`; huỷ một lượt (`core.jobs.cancel`) chưa đưa lên màn, chờ #1169;
+- [~] p3 (bảng nơi nhận + Replay có xác nhận + chip Live) — #/events: bảng nơi nhận + Replay xong; chip Live (luồng SSE) làm ở lượt sau;
 - p4 (yêu cầu gần đây + một lượt + tra bằng chứng);
 - p5 (danh sách operation + form từ schema + gửi lệnh đọc);
 - p6 (xác nhận lệnh ghi);

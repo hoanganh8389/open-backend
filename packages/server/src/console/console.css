@@ -30,7 +30,8 @@ body { background: var(--background); color: var(--foreground); font-family: var
 .oc-scroll { overflow-x: auto; }
 .oc-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 16px; align-items: start; }
 .oc-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
-.oc-field textarea { font: inherit; font-weight: 400; border: 1px solid var(--input); border-radius: 8px; padding: 8px 10px; }
+/* [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — inputs of the Replay sheet and the confirmation box */
+.oc-field input, .oc-field textarea { font: inherit; font-weight: 400; border: 1px solid var(--input); border-radius: 8px; padding: 8px 10px; }
 
 /* o8 — phone: the menu becomes a row, tables become cards, buttons 44 px */
 @media (max-width: 720px) {
@@ -46,3 +47,5 @@ body { background: var(--background); color: var(--foreground); font-family: var
   .oc-cards td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .03em; }
   .oc-app .bz-btn { min-height: 44px; }
 }
+
+.oc-check { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; margin-top: 10px; }
