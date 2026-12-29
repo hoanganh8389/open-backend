@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] DUTY-VIEW-ANY -->
+- **A duty can name more rights that let a seat see and check it: `DutyDef.alsoSeeWith` (open-ketoan L2-02, owner decision 2026-12-29).** Any one is enough, judged on the seat like `permission`, at any purpose (operate, approve, report). Seeing is not signing: these rights are judged before a maker exists (`system:none`, amount 0), the way a sign right is judged before a check, so a separation rule on a sign right does not hide the duty from the person who signs it. Used by `core.duty.get`, `core.duty.check` and the day count (`/api/v1/workspace/day`, a place counts when any right sees it). Signing still needs `signPermission`; a seat still sees only its own places. Without `alsoSeeWith` nothing changes. Typical use: `alsoSeeWith: [signPermission]` so a store lead who holds only the close-day right sees the close-day duty. Test: `packages/platform/test/duty-view-any.test.mjs` (6).
 <!-- [2026-12-29 11:38 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 -->
 - **`@bizcity/web-shell/dock-kit` tab workspace and dock seams, slices 06b-2…06b-4 (PHASE-008 SUC-06b; open-ketoan S047-50).** All additive (K1).
   - T4 `TabWorkspaceProps.metaKey`: when it changes, `metaOf` runs again for tabs that have no `meta` yet (never overwrites). New pure `fillTabMeta`.
