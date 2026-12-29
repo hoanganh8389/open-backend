@@ -463,9 +463,9 @@
       ]
     },
     "packages/platform/test/migrate.test.mjs": {
-      "sha": "dda5e028fd0ba6e1fc381f35b776ac8050b697f595d6617c0fcc1eff3004c3f9",
+      "sha": "e10135370f00910616088824a5382fb7a9c7485264e020152defda81c01297bd",
       "exit": 0,
-      "ms": 27879,
+      "ms": 14156,
       "tests": [
         {
           "name": "gộp nhiều nguồn theo tên, bỏ tệp không phải NNNN_*.sql",
@@ -515,7 +515,9 @@
           "name": "TE-AT-23: tệp đã áp bị sửa ⇒ dừng TRƯỚC khi áp tệp mới, nêu tên tệp; chấp nhận có lý do; dòng cũ ghi lần đầu; MIGRATION_CHECKSUM thấy đúng tệp",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "1adccabf693e977534dc939b49edd749ebbe67ba",
+      "at": "2026-12-29T19:23:15.898Z"
     },
     "packages/platform/test/schema-snapshot.test.mjs": {
       "sha": "95e21155c96b75b36f836be91470d3677e0b84d3233b7247489b010264149322",
