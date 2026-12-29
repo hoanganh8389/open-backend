@@ -12,7 +12,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { seedSize, machineProfile, preconditionsOf, APPROVED } from './ob15-measure.mjs';
+import { seedSize, machineProfile, preconditionsOf, APPROVED, step, setStepTimeout } from './ob15-measure.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const phasesEvidence = (mb) => path.join(ROOT, `docs/ops/ob15-rto-size-${mb}mb-phases.json`);
@@ -107,6 +107,8 @@ export async function measurePhases({ mb, only = null, preconditions, log = () =
   const runs = [];
   let data; let exportMs; let copyOutMs; let copyInMs; let dumpBytes;
   try {
+    setStepTimeout(4 * 3_600_000);
+    step(src, { op: 'seed' }); // the sample app (tenants main + a second one), as the size drill does
     data = await seedSize(src, mb, log);
     log(`seed done: ${JSON.stringify(data)}`);
     const c = conn(base);
