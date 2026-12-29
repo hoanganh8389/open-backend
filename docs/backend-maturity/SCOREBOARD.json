@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 90,
-  "checksTotal": 90,
+  "checksPass": 91,
+  "checksTotal": 91,
   "pillars": [
     {
       "id": "OB01",
@@ -276,6 +276,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/platform/test/lf09-draft-grants-note.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
         }
       ]
     },
