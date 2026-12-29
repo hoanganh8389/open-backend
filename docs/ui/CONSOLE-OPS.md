@@ -63,6 +63,7 @@ Chủ duyệt các đề xuất dưới đây đúng như viết.
 - p1 (danh sách tệp khi có G4; sheet tải lên, link ký, thu hồi);
 - [x] p2 (danh sách + Run now có xác nhận) — #/jobs, `feat/ob08-r3-jobs-events`; huỷ một lượt (`core.jobs.cancel`) chưa đưa lên màn, chờ #1169;
 - [~] p3 (bảng nơi nhận + Replay có xác nhận + chip Live) — #/events: bảng nơi nhận + Replay xong; chip Live (luồng SSE) làm ở lượt sau;
+- ảnh bản dựng thật (bước 2) <!-- [2026-12-29 11:26 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->: `docs/ui/console-shots/ops-p2-jobs.png`, `ops-p2-run-sheet.png`, `ops-p3-events.png`, `ops-p3-replay-sheet.png`, `ops-p8-phone-jobs.png` (sinh bằng `packages/server/test/fixtures/console-shots.mjs`);
 - p4 (yêu cầu gần đây + một lượt + tra bằng chứng);
 - p5 (danh sách operation + form từ schema + gửi lệnh đọc);
 - p6 (xác nhận lệnh ghi);
