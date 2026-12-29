@@ -2,7 +2,22 @@
 
 ## [Chưa phát hành]
 
-<!-- [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-271) -->
+<!-- [2026-12-29 11:38 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 -->
+- **`@bizcity/web-shell/dock-kit` tab workspace and dock seams, slices 06b-2…06b-4 (PHASE-008 SUC-06b; open-ketoan S047-50).** All additive (K1).
+  - T4 `TabWorkspaceProps.metaKey`: when it changes, `metaOf` runs again for tabs that have no `meta` yet (never overwrites). New pure `fillTabMeta`.
+  - T5 `TabWorkspaceProps.onBlocked(pathnames)`: called once when a tab turns blocked through `status`; again if it is unblocked and blocked again. New pure `newlyBlocked`.
+  - T7 server drafts: `AsyncDraftKeeper`, `AnyDraftKeeper`, `coreDraftKeeper(transport, { docType, title })` over `core.draft.mine / get / save / discard` (key ⇒ `docRef` of one draft of the keeper's own `docType`; writes per key serialised and coalesced; version conflict ⇒ reload and write once more; read failure ⇒ undefined; no `core.draft` ⇒ no-op), `CoreDraftTransport`, `DraftsProvider`, and `useKeptDraftAsync` (returns `ready`; never writes before the first read).
+  - T8 `useDockWindow` takes an optional third argument `kept: DockKept` (`{ kind, draft() }`); `setDockKept(store, id, kept)` (kept drafts live beside the store, not on `DockWin`); `dockDraftKey`; `keepDockDrafts(store, keeper, { tabs?, all? })` keeps the drafts of unsaved windows when a tab closes or before sign-out.
+  - Fix: opening a new tab in `TabWorkspace` mounted its body twice; it now mounts once.
+  - Tests: `packages/web-shell/test/suc-06b-2-khung.test.mjs` (9); browser check `packages/web-shell/test/chup/thu-khung-the.mjs` (Edge headless, 16).
+
+<!-- [2026-12-29 11:28 AM Johnny Chu - Chu Hoàng Anh] AT-30 kiem-repo-khach-nguon -->
+- **`kiem-repo-khach` reads a source tree the way a release package ships it.** With `--loi <source dir>`, only the files listed in the outermost `package.json` `files` (plus package.json, README, LICENSE) count as core. Before, test fixtures counted too: `packages/server/test/fixtures/at31/ext/migrations/0200_shop_ext.sql` became the "last core migration" and the sample repo `templates/extension-app` failed with a false migration-order error. A pasted core file and a migration that sorts before the real core migrations are still caught.
+
+<!-- [2026-12-29 11:35 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 -->
+- **Fixed: an app that mounts `JOBS_ACTIONS` over HTTP starts again (#1169).** Since `core.jobs.cancel` (#1161) the server refused to start with ".omit() cannot be used on object schemas containing refinements": the input had a `.refine` (exactly one of `slot` / `eventId`) and mounting omits the path parameter `id` from the body schema. The rule now runs at the start of the handler with the same message and the same answer over HTTP (400 `VALIDATION_ERROR`). A new test mounts every jobs action on a real server and cancels a waiting run by `eventId`. Not in `release/0.9.18`, which does not contain #1161.
+
+<!-- [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-272) -->
 - **Migrations that drop data now need a review marker, or the migration run stops before anything is applied (gate LEAN-04).** Before applying the first file, `runMigrations` and `runModuleMigrations` check every file they are about to run. `DROP TABLE`, `DROP SCHEMA`, `DROP DATABASE`, `TRUNCATE` or `ALTER TABLE … DROP [COLUMN]` without a line `-- bizcity:destructive-reviewed <reason>` in the same file fails with `MIGRATION_DESTRUCTIVE_UNREVIEWED`, naming the file, line and statement; no file of the run is applied. The reason (at least 10 characters) goes to the migration log. There is no flag and no environment variable that skips the check. Dropping policies, triggers, indexes, constraints or defaults is not counted, and neither is dropping a temporary table created in the same file. Twelve open-ketoan migrations that already shipped with such statements (at b871c79) are exempt by exact checksum, as the owner decided on 2026-12-29; editing one of them removes the exemption. Files already applied are not checked again. See `docs/backend-maturity/LEAN-04-MIGRATION-SAFETY.md`.
 
 <!-- [2026-12-29 11:19 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN01 -->
@@ -19,6 +34,9 @@
 
 <!-- [2026-12-29 11:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **sync-pull passes under the app role (13/0).** Its changelog-prune case now calls `pruneChangelog` and `prunedThrough` in a transaction bound to the tenant, as the daily `core.sync-changelog-prune` schedule does; unbound, row-level security hid every row, so the prune deleted nothing and the final "nothing left to prune" check passed for the wrong reason. Test setup only. The other red cases seen earlier were L-219 under a shared-server load and pass once the load is gone.
+
+<!-- [2026-12-29 11:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **Console Jobs and Events screens (OB08-R3 step 2, ops mockup approved 2026-12-29).** A new **Operate** menu group. `#/jobs` lists the jobs and schedules from `core.jobs.list` (kind, how often, waiting / retrying / dead, last done, last error); **Run now…** on a schedule opens a sheet and calls `core.jobs.run` only after the box "I understand this changes data" is ticked, with one Idempotency-Key per opened sheet. `#/events` lists every receiver from `core.events.status` (what it listens to, waiting / done / dead, oldest waiting); **Replay…** asks for From / To / type / subject and calls `core.events.replay` the same way. The console mounts none of these actions and adds no route: an app mounts `JOBS_ACTIONS` / `EVENTS_ACTIONS` itself, and a server without them gets a screen that says how. A user without the permission is refused by the server. The Live chip of Events (SSE) comes in a later step. Found while testing: mounting `JOBS_ACTIONS` over HTTP fails since `core.jobs.cancel` (#1169, lane OB-L3).
 
 <!-- [2026-12-29 10:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3a -->
 - **Changing a role so that it grants a high-risk permission now needs a fresh password, like assigning such a role.** `core.roles.update` refuses with `FORBIDDEN` · `AUTH_STEP_UP_REQUIRED` when the change adds an allow rule for a high-risk permission (or one that implies it), or removes a deny rule that was blocking one, unless the session re-entered its password in the last 10 minutes (`POST /api/v1/auth/step-up`, `core.auth.step-up`). The input of `core.roles.update` is unchanged. Before, only `core.roles.assign` asked, so adding a high-risk permission to a role people already held skipped the check. Changes that grant only ordinary permissions are unchanged.

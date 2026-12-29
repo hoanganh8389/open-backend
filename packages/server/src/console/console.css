@@ -47,6 +47,8 @@ body { background: var(--background); color: var(--foreground); font-family: var
   .oc-app .bz-btn { min-height: 44px; }
 }
 
+/* [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — the confirmation box of Run now / Replay */
+.oc-check { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; margin-top: 10px; }
 /* [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor r1…r5: side cards, marked cells, the sheet's diff; phone: one role at a time (r5) */
 .oc-st { display: grid; gap: 6px; padding: 14px 16px; justify-items: start; }
 .oc-picks { flex-wrap: wrap; gap: 6px; }

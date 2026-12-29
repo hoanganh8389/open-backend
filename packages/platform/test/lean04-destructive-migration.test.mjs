@@ -1,4 +1,4 @@
-// [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-271) — cổng M2 LEAN-04: thay đổi collection ra migration đã duyệt; triển khai không bao giờ âm thầm chạy DDL xoá dữ liệu.
+// [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-272) — cổng M2 LEAN-04: thay đổi collection ra migration đã duyệt; triển khai không bao giờ âm thầm chạy DDL xoá dữ liệu.
 //   Thuần: nhận ra DROP TABLE / DROP COLUMN (cả dạng ngắn) / TRUNCATE / DROP SCHEMA, kể cả trong khối DO; không nhầm DROP POLICY / INDEX / TRIGGER / CONSTRAINT / DEFAULT,
 //   REVOKE TRUNCATE, trigger BEFORE TRUNCATE, chuỗi, chú thích, bảng TEMP cùng tệp. Danh sách 12 tệp open-ketoan (quyết định của chủ 2026-12-29, phương án b): đúng dấu vân
 //   ⇒ miễn; sửa một ký tự ⇒ hết miễn. CSDL thật: tệp có DROP TABLE / DROP COLUMN / TRUNCATE không dấu duyệt ⇒ MIGRATION_DESTRUCTIVE_UNREVIEWED, KHÔNG áp tệp nào (cả tệp sạch

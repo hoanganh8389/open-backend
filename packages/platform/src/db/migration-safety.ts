@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
-// [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-271) — cổng xoá dữ liệu của migration: bộ chạy trước đây áp mọi tệp NNNN_*.sql, kể cả DROP TABLE /
+// [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-272) — cổng xoá dữ liệu của migration: bộ chạy trước đây áp mọi tệp NNNN_*.sql, kể cả DROP TABLE /
 //   DROP COLUMN / TRUNCATE, không cần ai duyệt. Từ nay tệp chưa áp có lệnh xoá dữ liệu phải mang dấu `-- bizcity:destructive-reviewed <lý do>` trong tệp; không có cờ,
 //   không có biến môi trường bỏ qua. Ngoại lệ duy nhất: 12 tệp open-ketoan đã chạy ở mọi bản cài (quyết định của chủ 2026-12-29, phương án b), khớp đúng dấu vân.
 /**

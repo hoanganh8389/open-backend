@@ -3,7 +3,7 @@
 // [2026-12-08 09:10 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-30 (docs/uar/10-KIEN-TRUC.md §5) — `opensilk check extension`: repo khách (app / phần mở rộng
 //   trên lõi hoặc trên một Distribution) chỉ THÊM thuộc tính / action / bảng của mình, không chép và không sửa lõi.
 //   Dùng: node tools/kiem-repo-khach.mjs <repo> --loi <nguồn> [--loi <nguồn>…] [--json]   ⇒ thoát 0 = đạt, 1 = có lỗi (liệt kê), 2 = dùng sai.
-//   <nguồn> = thư mục phát hành (mọi .tgz trong đó), một tệp .tgz, hoặc thư mục nguồn (bỏ node_modules / .git). Nhiều --loi = lõi + Distribution.
+//   <nguồn> = thư mục phát hành (mọi .tgz trong đó), một tệp .tgz, hoặc thư mục nguồn (bỏ node_modules / .git; chỉ tệp trong "files" của package.json ngoài cùng, như gói phát hành). Nhiều --loi = lõi + Distribution.
 //   Kiểm:
 //     ① băm: không tệp nào của repo trùng băm (sha256 sau khi bỏ BOM, CRLF → LF, bỏ khoảng trắng cuối tệp) với một tệp của lõi;
 //        bỏ qua tệp giấy phép (LICENSE / COPYING / NOTICE) và tệp dưới MIN_BYTES byte (`{}`, `export {};`… trùng ngẫu nhiên, không phải bản chép);
@@ -56,7 +56,33 @@ function sourceFiles(src) {
   if (statSync(abs).isFile()) return tgzEntries(abs).map((e) => ({ where: `${path.basename(abs)}:${e.name}`, name: e.name, body: e.body, starter: isStarterEntry(path.basename(abs), e.name) }));
   const tgzs = readdirSync(abs).filter((f) => f.endsWith('.tgz')).sort();
   if (tgzs.length) return tgzs.flatMap((f) => tgzEntries(path.join(abs, f)).map((e) => ({ where: `${f}:${e.name}`, name: e.name, body: e.body, starter: isStarterEntry(f, e.name) })));
-  return walk(abs).map((e) => ({ where: `${path.basename(abs)}/${e.name}`, name: e.name, body: e.body }));
+  // [2026-12-29 11:26 AM Johnny Chu - Chu Hoàng Anh] AT-30 (LEAN-07 prep) — cây mã: chỉ tệp gói phát hành mang ("files" của package.json gần nhất), như .tgz;
+  //   trước đây duyệt cả test / fixtures ⇒ migration thử (server/test/fixtures/at31/…/0200_shop_ext.sql) thành "migration cuối của lõi" ⇒ báo sai thứ tự
+  return walk(abs).filter((e) => shipped(abs, e.name)).map((e) => ({ where: `${path.basename(abs)}/${e.name}`, name: e.name, body: e.body }));
+}
+
+const ALWAYS_PACKED = /^(package\.json|README(\.[^/]*)?|LICEN[CS]E(\.[^/]*)?|CHANGELOG(\.[^/]*)?)$/i;
+const filesCache = new Map();
+/** Tệp `name` (tương đối `root`) có trong gói npm của package ngoài cùng chứa nó không: package.json có "files" ⇒ chỉ các mục đó (+ package.json, README, LICENSE); không có "files" ⇒ có. */
+function shipped(root, name) {
+  const parts = name.split('/');
+  for (let i = 0; i < parts.length; i++) { // gói NGOÀI CÙNG quyết định (package.json lồng trong test/fixtures không tự thành gói phát hành)
+    const dir = path.join(root, ...parts.slice(0, i));
+    const pj = path.join(dir, 'package.json');
+    if (!filesCache.has(pj)) {
+      let f = null; // null = không có package.json, hoặc gốc workspace (không phải gói phát hành): xuống một cấp
+      if (existsSync(pj)) {
+        try { const j = JSON.parse(readFileSync(pj, 'utf8')); f = Array.isArray(j.files) ? j.files.map((x) => String(x).replace(/^\.\//, '').replace(/\/+$/, '')) : j.workspaces ? null : false; } catch { f = false; }
+      }
+      filesCache.set(pj, f);
+    }
+    const files = filesCache.get(pj);
+    if (files === null) continue; // không có package.json (hoặc gốc workspace) ở đây: xuống một cấp
+    if (files === false) return true;
+    const rel = parts.slice(i).join('/');
+    return ALWAYS_PACKED.test(rel) || files.some((f) => rel === f || rel.startsWith(`${f}/`));
+  }
+  return true;
 }
 
 const NAME = String.raw`((?:"?[A-Za-z_][\w$]*"?\.)?"?[A-Za-z_][\w$]*"?)`;

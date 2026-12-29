@@ -10,11 +10,12 @@ import { createHttpCall } from '@bizcity/web-shell/action-client';
 import { InspectorBar } from '@bizcity/web-shell/inspector-bar';
 import { ScreenRenderer } from '@bizcity/web-shell/components';
 // [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — numbers go through the shared web-shell formatter (R-STD-I18N-10), not toLocaleString
-import { num, intlLocale } from '@bizcity/web-shell/format';
+import { num, intlLocale, dateTime } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
+  opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest,
   accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
@@ -305,6 +306,117 @@ function Modules() {
       h('label', { className: 'oc-field' }, t('mod.reason'), h('textarea', { value: reason, onChange: (e) => setReason(e.target.value), rows: 3, maxLength: 500 }))));
 }
 
+// [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs and p3 Events (docs/ui/CONSOLE-OPS.md, approved 2026-12-29, Q6 first). Read core.jobs.list / core.events.status;
+//   "Run now" / "Replay" call core.jobs.run / core.events.replay only after the confirmation box, with one Idempotency-Key per opened sheet (a retry in the sheet runs once).
+//   The console mounts none of these: an app that does not mount JOBS_ACTIONS / EVENTS_ACTIONS gets a screen that says how; the server decides every call.
+const when = (iso, locale) => (iso ? dateTime(iso, { locale: intlLocale(locale) }) : '—');
+const newKey = () => globalThis.crypto.randomUUID();
+
+/** Loads routes once, then the read action when the caller may use it; `gate` = 'ok' | 'denied' | 'absent'. */
+function useOps(readId, perm) {
+  const { perms } = useCtx();
+  return useLoad(async () => {
+    const routes = await client.routes();
+    const gate = opsAvailability(routes, perms, readId, perm);
+    return { routes, gate, data: gate === 'ok' ? await call(readId) : null };
+  }, [readId, perms]);
+}
+
+function OpsGate({ load, readId, perm, reload, isEmpty, empty, children }) {
+  const { t, locale } = useCtx();
+  if (load.status === 'done' && load.data.gate === 'denied') return h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: perm }) });
+  if (load.status === 'done' && load.data.gate === 'absent') { const l = notMountedLock(locale, readId); return h(State, { kind: 'empty', title: t('na.title'), desc: `${l.why} ${l.how}` }); }
+  return h(Block, { load, reload, perm, isEmpty: (d) => isEmpty(d.data), empty }, (d) => children(d));
+}
+
+function Confirm({ checked, onChange }) {
+  const { t } = useCtx();
+  return h('label', { className: 'oc-check' }, h('input', { type: 'checkbox', checked, onChange: (e) => onChange(e.target.checked) }), ' ', t('ops.confirm'));
+}
+
+function Jobs() {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useOps('core.jobs.list', 'documents:read');
+  const [sheet, setSheet] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const open = (r) => { setSheet({ id: r.id, label: r.label, key: newKey(), confirmed: false }); setErr(null); };
+  const save = async () => {
+    const req = runRequest(sheet);
+    if (!req) return;
+    setBusy(true); setErr(null);
+    try { await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setSheet(null); reload(); }
+    catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('job.title'))), h('p', { className: 'oc-hint' }, t('job.hint')),
+    h(OpsGate, { load, reload, readId: 'core.jobs.list', perm: 'documents:read', isEmpty: (d) => d.items.length === 0, empty: { title: t('job.empty'), desc: t('job.emptyHint') } }, (d) => h('div', { className: 'oc-card' },
+      h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['job', 'kind', 'every', 'pending', 'retry', 'dead', 'last', 'error'].map((k) => h('th', { key: k }, t(`job.h.${k}`))), h('th', null))),
+        h('tbody', null, jobRows(locale, d.data.items, perms, d.routes).map((r) => h('tr', { key: r.id },
+          h('td', { 'data-l': t('job.h.job') }, h('b', null, r.label), small(mono(r.id))),
+          h('td', { 'data-l': t('job.h.kind') }, h(Badge, null, t(r.kind === 'schedule' ? 'job.schedule' : 'job.job'))),
+          h('td', { 'data-l': t('job.h.every') }, r.every),
+          h('td', { 'data-l': t('job.h.pending') }, mono(num(r.pending, { locale: intlLocale(locale) }))),
+          h('td', { 'data-l': t('job.h.retry') }, r.retry ? h(Badge, { tone: 'warning' }, num(r.retry, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('job.h.dead') }, r.dead ? h(Badge, { tone: 'danger' }, num(r.dead, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('job.h.last') }, when(r.lastDoneAt, locale)),
+          h('td', { 'data-l': t('job.h.error') }, r.lastError ? small(r.lastError) : '—'),
+          h('td', { className: 'oc-acts' }, !r.run ? h('span', { className: 'oc-hint', title: t('job.byEnqueue') }, '—')
+            : r.run.lock ? h(Locked, { label: t('job.run'), why: r.run.lock.why, how: r.run.lock.how })
+              : h(Btn, { size: 'sm', tone: 'primary', onClick: () => open(r) }, t('job.run'))))))))),
+    h(Sheet, { open: !!sheet, title: sheet ? t('job.runSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'primary', busy, disabled: !runRequest(sheet), onClick: save }, t('job.run').replace('…', ''))) },
+      sheet ? h('p', null, t('job.runBody', { j: sheet.id })) : null,
+      sheet ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
+}
+
+function Events() {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useOps('core.events.status', 'reports:read');
+  const [sheet, setSheet] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [done, setDone] = useState(null);
+  const open = (c) => { setSheet({ consumer: c, from: '', to: '', type: '', subject: '', key: newKey(), confirmed: false }); setErr(null); setDone(null); };
+  const set = (k) => (e) => setSheet({ ...sheet, [k]: e.target.value });
+  const check = sheet ? replayRequest(locale, sheet) : { error: null, request: null };
+  const save = async () => {
+    if (check.error) { setErr(check.error); return; }
+    if (!check.request) return;
+    setBusy(true); setErr(null);
+    try { const out = await client.call(check.request.action, check.request.input, { idempotencyKey: check.request.idempotencyKey }); setSheet(null); setDone(t('evt.replayed', { n: num(out?.replayed ?? 0, { locale: intlLocale(locale) }) })); reload(); }
+    catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('evt.title'))), h('p', { className: 'oc-hint' }, t('evt.hint')),
+    done ? h('p', { className: 'oc-hint', role: 'status' }, done) : null,
+    h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
+      const replayLock = !d.routes['core.events.replay'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.events.replay') : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') })
+        : can(perms, 'settings:write') ? null : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') };
+      return h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
+        h('thead', null, h('tr', null, ['consumer', 'on', 'pending', 'done', 'dead', 'oldest'].map((k) => h('th', { key: k }, t(`evt.h.${k}`))), h('th', null))),
+        h('tbody', null, consumerRows(d.data).map((r) => h('tr', { key: r.consumer },
+          h('td', { 'data-l': t('evt.h.consumer') }, mono(r.consumer), r.registered ? null : small(t('evt.gone'))),
+          h('td', { 'data-l': t('evt.h.on') }, r.on.length ? r.on.map((x) => h(Badge, { key: x }, x)) : '—'),
+          h('td', { 'data-l': t('evt.h.pending') }, mono(num(r.pending, { locale: intlLocale(locale) }))),
+          h('td', { 'data-l': t('evt.h.done') }, mono(num(r.done, { locale: intlLocale(locale) }))),
+          h('td', { 'data-l': t('evt.h.dead') }, r.dead ? h(Badge, { tone: 'danger' }, num(r.dead, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('evt.h.oldest') }, when(r.oldestPendingAt, locale)),
+          h('td', { className: 'oc-acts' }, !r.registered ? '—' : replayLock ? h(Locked, { label: t('evt.replay'), why: replayLock.why, how: replayLock.how })
+            : h(Btn, { size: 'sm', onClick: () => open(r.consumer) }, t('evt.replay'))))))));
+    }),
+    h(Sheet, { open: !!sheet, title: sheet ? t('evt.replaySheet', { c: sheet.consumer }) : '', onClose: () => setSheet(null), busy, error: err ?? check.error,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'danger', busy, disabled: !check.request, onClick: save }, t('evt.replay').replace('…', ''))) },
+      sheet ? h(React.Fragment, null, h('p', null, t('evt.replayBody', { c: sheet.consumer })),
+        h('label', { className: 'oc-field' }, t('evt.from'), h('input', { type: 'datetime-local', value: sheet.from, onChange: set('from') })),
+        h('label', { className: 'oc-field' }, t('evt.to'), h('input', { type: 'datetime-local', value: sheet.to, onChange: set('to') })),
+        h('label', { className: 'oc-field' }, t('evt.type'), h('input', { value: sheet.type, onChange: set('type'), maxLength: 200 })),
+        h('label', { className: 'oc-field' }, t('evt.subject'), h('input', { value: sheet.subject, onChange: set('subject'), maxLength: 200 })),
+        h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null));
+}
+
 // ---- API page and screens this instance does not mount ------------------------------------------------------------------------
 function Api() {
   const { t } = useCtx();
@@ -320,13 +432,15 @@ function NotMounted({ actions }) {
 
 // ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
 const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+  // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
+  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events']]],
   ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api)
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events)
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

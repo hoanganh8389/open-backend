@@ -291,7 +291,7 @@ export async function runMigrations(log: (msg: string) => void = console.log, gi
       await opts.hooks?.beforeApply?.(client, done, log);
       const last: typeof plan = []; // [2026-12-01 07:56 PM Johnny Chu - Chu Hoàng Anh] K-12b — tệp runLast: áp sau dãy chính
       const waits = deferralsOf(plan, opts.hooks, done); // [2026-12-22 09:36 PM Johnny Chu - Chu Hoàng Anh] MIG-AFTER — hoãn của app + hoãn theo `after`
-      // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-271) — mọi tệp SẼ CHẠY lần này (chưa áp, không hoãn, không coveredBy) qua cổng xoá dữ liệu
+      // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-272) — mọi tệp SẼ CHẠY lần này (chưa áp, không hoãn, không coveredBy) qua cổng xoá dữ liệu
       //   TRƯỚC tệp đầu tiên: có DROP TABLE / DROP COLUMN / TRUNCATE mà không có dấu duyệt ⇒ MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp tệp nào. Không cờ, không biến môi trường.
       const willRun = plan.filter((m) => !done.has(m.file) && !waits.has(m.file) && !opts.hooks?.coveredBy?.(m.file, m.source));
       assertMigrationsReviewed(await Promise.all(willRun.map(async (m) => ({ file: m.file, source: m.source, sql: await readFile(m.full, 'utf8') }))), log);

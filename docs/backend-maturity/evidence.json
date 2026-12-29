@@ -2039,9 +2039,9 @@
       "at": "2026-12-28T19:55:50.383Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "395d79449edd568f6dc2c975814b95af635c29618ee14fef8f4966fc413a8c09",
+      "sha": "743b89b8fe1b9db311421f1e61bab99a9342f60267453f69389cae2fdc12a0ec",
       "exit": 0,
-      "ms": 35789,
+      "ms": 32105,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2090,10 +2090,18 @@
         {
           "name": "o2 count + o5 roles: list meta.total with count=estimate; roles/effective for the owner only; no role write route",
           "status": "pass"
+        },
+        {
+          "name": "model p2 / p3: routes, availability, job rows with locked Run now, consumer rows, writes only after confirmation",
+          "status": "pass"
+        },
+        {
+          "name": "p2 / p3 on a real server: the console adds no route; the app mounts the ops actions; the owner reads and writes through them; a reader is refused by the server",
+          "status": "pass"
         }
       ],
-      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
-      "at": "2026-12-29T04:16:51.917Z"
+      "commit": "27992cddaecbfbfcf33f8a847976c655c9a26bf7",
+      "at": "2026-12-29T04:27:12.249Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2450,9 +2458,9 @@
       "at": "2026-12-29T04:27:56.995Z"
     },
     "packages/platform/test/lean04-destructive-migration.test.mjs": {
-      "sha": "f790cb2a091c9dabc649cd36a3ee9adcbec24cf1f6ea1d8f9afd04f3bf9f6f9d",
+      "sha": "3f9bf9c61b5432f41f10189eeca789ba1554e4c35fe396805105339b01eeb21f",
       "exit": 0,
-      "ms": 9578,
+      "ms": 15770,
       "tests": [
         {
           "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
@@ -2483,8 +2491,8 @@
           "status": "pass"
         }
       ],
-      "commit": "f690b1a7dd33ba8c26f082abe9bae6a947f0849d",
-      "at": "2026-12-29T04:48:57.772Z"
+      "commit": "a8c36d613dde5542ff825ac5c714a7637bfb6665",
+      "at": "2026-12-29T04:57:33.929Z"
     }
   }
 }

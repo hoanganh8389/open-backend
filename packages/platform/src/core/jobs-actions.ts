@@ -71,6 +71,14 @@ export const jobsRunAction = defineAction({
   },
 });
 
+const CancelInput = z.object({
+  id: z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'mã việc / lịch dạng <module>.<tên>'),
+  slot: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'lượt cron dạng YYYY-MM-DDTHH:MM (giờ địa phương của lịch)').optional(),
+  eventId: z.string().uuid().optional(),
+  reason: z.string().max(200).optional(),
+});
+const ONE_OF = CancelInput.refine((i) => (i.slot === undefined) !== (i.eventId === undefined), 'chọn đúng một trong slot hoặc eventId');
+
 /**
  * Action `core.jobs.cancel` (`POST /api/v1/jobs/:id/cancel`) cancelling ONE pending run (0 attempts) of a job or schedule in this tenant, by cron `slot` or `eventId`.
  * Anything else is an error with a code and a remedy (never a silent false).
@@ -78,16 +86,14 @@ export const jobsRunAction = defineAction({
  */
 export const jobsCancelAction = defineAction({
   id: 'core.jobs.cancel', title: 'Việc nền: huỷ một lượt chưa chạy', permission: 'settings:write', effect: 'write', idempotency: 'required', sideEffects: ['settings'],
-  input: z.object({
-    id: z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'mã việc / lịch dạng <module>.<tên>'),
-    slot: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, 'lượt cron dạng YYYY-MM-DDTHH:MM (giờ địa phương của lịch)').optional(),
-    eventId: z.string().uuid().optional(),
-    reason: z.string().max(200).optional(),
-  }).refine((i) => (i.slot === undefined) !== (i.eventId === undefined), 'chọn đúng một trong slot hoặc eventId'),
+  // [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 — no .refine on the input: mountActions omits the path param `id` from the body schema, and zod 4
+  //   refuses .omit() on a refined object, so createServer could not mount JOBS_ACTIONS. The same rule runs first in the handler (ONE_OF: same ZodError ⇒ 400 VALIDATION_ERROR).
+  input: CancelInput,
   output: z.object({ id: z.string(), eventId: z.string(), cancelled: z.literal(true) }),
   expose: { http: { method: 'POST', path: '/api/v1/jobs/:id/cancel' }, mcp: false, ai: 'deny' },
   evidence: { objectType: 'job', objectId: (i) => i.id },
   async handler(ctx, i) {
+    ONE_OF.parse(i); // [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 — exactly one of slot / eventId (was the input's .refine)
     const d = jobDefOf(i.id);
     if (!d) throw Errors.notFound(`việc / lịch "${i.id}" — xem mã trong core.jobs.list`);
     const r = await cancelPendingRun(ctx.data.tx as Db, { tenantId: ctx.tenant.id, id: i.id, ...(i.slot ? { slot: i.slot } : { eventId: i.eventId! }), reason: i.reason ?? `huỷ bởi ${ctx.actor.id}` });
