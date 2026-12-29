@@ -80,3 +80,39 @@ test('OB15-R2 live: one restore drill gives back exactly the export snapshot and
   assert.equal(r.rtoMs, r.restoreMs + r.migrateMs + r.firstReadyMs);
   console.log(`OB15-R2 live drill: RTO ${r.rtoMs} ms (restore ${r.restoreMs} · migrate ${r.migrateMs} · first ready ${r.firstReadyMs}) · export ${r.backupMs} ms · dump ${r.dumpBytes} B`);
 });
+
+// [2026-12-29 11:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — parallel restore (pg_restore --jobs) through restoreInstance({ jobs }) / `bizcity instance restore --jobs N`:
+//   same snapshot and same checks as the serial restore; a bad jobs value is refused before the target is touched; a size record says how many connections it used
+test('OB15-R2 parallel restore: jobs 4 runs pg_restore --jobs=4 and gives back the same snapshot; a bad jobs value is refused before anything is touched', { skip, timeout: 600_000 }, async () => {
+  const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
+  const admin = async (sql) => { const c = new pg.Client({ connectionString: base }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+  const src = await csdlMoi('oc_t_ob15_jobs');
+  step(src, { op: 'seed' });
+  const r = await rtoRun({ base, src, i: 0, dir, admin, jobs: 4 });
+  assert.ok(r.restoreArgs.includes('--jobs=4'), JSON.stringify(r.restoreArgs));
+  assert.deepEqual(r.restorePoint, { beforeKept: true, afterLost: true }, 'the parallel restore gives back the export snapshot too');
+  assert.equal(r.ready, true);
+  // a bad jobs value: refused, and the target database stays empty
+  const file = path.join(dir, 'jobs-bad.dump');
+  step(src, { op: 'export', file });
+  const name = `oc_t_ob15_jobs_bad_${process.pid}`;
+  const tgt = Object.assign(new URL(base), { pathname: `/${name}` }).toString();
+  await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await admin(`CREATE DATABASE ${name}`);
+  try {
+    for (const jobs of [0, 17, 1.5]) assert.throws(() => step(tgt, { op: 'restore', file, jobs }), /UAR_STATE.*jobs must be a whole number from 1 to 16/, `jobs ${jobs}`);
+    const c = new pg.Client({ connectionString: tgt }); await c.connect();
+    try { assert.equal((await c.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'")).rows[0].n, 0, 'nothing was restored'); } finally { await c.end(); }
+  } finally { await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {}); }
+  console.log(`OB15-R2 parallel restore (small): restore ${r.restoreMs} ms with --jobs=4`);
+});
+
+test('OB15-R2 size record with jobs: restoreJobs and --jobs in every run, or the record is refused', () => {
+  const ev = JSON.parse(readFileSync(sizeEvidence(1024), 'utf8'));
+  assert.equal(path.basename(sizeEvidence(1024, 4)), 'ob15-rto-size-1024mb-j4.json', 'a parallel record sits next to the serial one');
+  assert.equal(sizeEvidence(1024, 1), sizeEvidence(1024));
+  assert.ok(validateSizeEvidence(ev, 1024, 4).some((b) => /restoreJobs 1 ≠ 4/.test(b)), 'the serial record is not a jobs-4 record');
+  const j = structuredClone(ev); j.restoreJobs = 4;
+  assert.ok(validateSizeEvidence(j, 1024, 4).some((b) => /runs\[0\]: restore did not run with --jobs=4/.test(b)), 'every run must show pg_restore ran with --jobs');
+  j.runs.forEach((r) => { r.restoreArgs = ['--jobs=4']; });
+  assert.deepEqual(validateSizeEvidence(j, 1024, 4), []);
+});

@@ -180,7 +180,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB15 | `packages/cli/test/upgrade.test.mjs` | PASS | 20 ca: 20 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/server/test/at33-tarball-app-upgrade.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/ob15-rate-limit.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
-| OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/uiu10-silk-maturity.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/silk-intake.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |

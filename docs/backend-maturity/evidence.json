@@ -2275,9 +2275,9 @@
       "at": "2026-12-28T21:28:48.783Z"
     },
     "packages/server/test/ob15-r2-slo.test.mjs": {
-      "sha": "bf9fb33ebcae2c1dc9e070dfb92ec7fcff522d0229ccdc0de41d25f70cb56bb5",
+      "sha": "88501bb93667c944d54004084d268dd8a7e655d617fa86ab0ae719ea700ff4cd",
       "exit": 0,
-      "ms": 54228,
+      "ms": 142750,
       "tests": [
         {
           "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, targets = the owner's approval",
@@ -2294,10 +2294,18 @@
         {
           "name": "OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate",
           "status": "pass"
+        },
+        {
+          "name": "OB15-R2 parallel restore: jobs 4 runs pg_restore --jobs=4 and gives back the same snapshot; a bad jobs value is refused before anything is touched",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 size record with jobs: restoreJobs and --jobs in every run, or the record is refused",
+          "status": "pass"
         }
       ],
-      "commit": "3c8dec356bf8dd0ea868961986017133a3d8c7cb",
-      "at": "2026-12-29T04:00:52.549Z"
+      "commit": "1ea74355db348f13e67489d99c18b990b4605693",
+      "at": "2026-12-29T04:56:06.990Z"
     },
     "packages/platform/test/ob12-cron.test.mjs": {
       "sha": "76a05c3df0539f7f5eb872abc4bc0849c72a0ed933103c923784eda61be95775",
