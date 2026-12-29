@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-293 -->
+- **`runner-pg` test no longer fails when other tests run at the same time.** It compared the whole server's database list before and after a run, so databases made by other test files or lanes turned it red. It now checks only its own run's databases are gone (by run token) and that look-alike decoy databases and the kept database survive.
+
 <!-- [2026-12-30 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 limited user -->
 - **FR04 artifact test covers a limited user.** `packages/server/test/fr04-artifact-collection.test.mjs` now uses the operator commands from #1225 instead of SQL: tenant B and its owner come from `node ops.mjs tenant add`, and a `viewer` of tenant A (`documents:read`) from `node ops.mjs user add`. The viewer lists and reads A's note (200); create, update and archive return 403 `FORBIDDEN` and write nothing. Mutation: giving `viewer` `documents:write` in the installed app turns the test red (create returns 200). The tenant-B checks are unchanged. FR04 stays NOT_RUN until a journey evidence kind exists.
 
