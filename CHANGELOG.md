@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 -->
+- **`createServer` no longer triggers Fastify's FSTDEP023 deprecation warning.** It turned off Fastify's own request log lines (the core writes one 'xong yêu cầu' line per request) with the top-level `disableRequestLogging` option, which Fastify 5.12 deprecates and Fastify 6 removes. It now passes `logController: new LogController({ disableRequestLogging: true })`. Behaviour is unchanged: with observability on, no 'incoming request' / 'request completed' lines and the core line is written; with `observability: false`, Fastify's own lines stay. Test: `packages/server/test/fstdep023-request-logging.test.mjs` (2; red before the change: the warning fired on start).
+
 <!-- [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LEAN-07a/b -->
 - **LEAN-07: the two hand-built samples now run on `createServer`, and a route inside `extend` counts as using the core (owner decisions (a) and (b), 2026-12-29).**
   - `templates/minimal-app` and `examples/personal-assets` build their server with `createServer` of `@bizcity/server`: no Fastify of their own, no health route of their own. Their checks (app table present, session role cannot bypass RLS) are `readinessChecks` (`checks['app:schema']`, `checks['app:rls']`); the module list is `healthInfo` (`data.modules`). Route list, page, web-shell and the no-database mockup `/preview/call` sit in `extend`. `run.mjs` starts the core's server; the mockup forces an unreachable database URL so it never touches a real database.
