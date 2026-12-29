@@ -52,6 +52,9 @@ curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new acc
 ```
 <!-- bizcity:quickstart:end -->
 
+<!-- [2026-12-29 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 — the same steps 3–5 as package.json scripts -->
+Short form of steps 3–5 (release after 0.9.17): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
+
 The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
 
 <!-- [2026-12-28 05:07 PM Johnny Chu - Chu Hoàng Anh] LF-01 — one documented path to a running Lean preview on one host; same steps as packages/server AT-01 (last stage) -->

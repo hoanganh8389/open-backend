@@ -192,7 +192,8 @@
         "packages/platform/test/stab-ps02-query-budget.test.mjs",
         "packages/platform/test/lf03-lean-collection-journey.test.mjs",
         "packages/platform/test/lf09-mcp-collection-read.test.mjs",
-        "packages/platform/test/lf09-sdk-collection-read.test.mjs"
+        "packages/platform/test/lf09-sdk-collection-read.test.mjs",
+        "packages/server/test/fr04-artifact-collection.test.mjs"
       ]
     },
     {
@@ -231,7 +232,8 @@
         "packages/cli/test/migration-meta.test.mjs",
         "packages/platform/test/ob05-r2-migration-draft.test.mjs",
         "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
-        "packages/cli/test/lf09-collection-migration-plan.test.mjs", "packages/platform/test/lf09-draft-grants-note.test.mjs"
+        "packages/cli/test/lf09-collection-migration-plan.test.mjs",
+        "packages/platform/test/lf09-draft-grants-note.test.mjs"
       ]
     },
     {
@@ -988,8 +990,8 @@
           "LF-01",
           "LF-02"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "in-progress",
+        "ref": "template setup/start + lf05-run test merged; README run block waits on the 0.9.18 release (OB-L0 option B)"
       },
       {
         "id": "LF-06",
