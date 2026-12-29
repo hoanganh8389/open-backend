@@ -2638,6 +2638,31 @@
       ],
       "commit": "efa53ac35cfdaf3a0c5c2c6824a8a280952b1f4a",
       "at": "2026-12-29T08:11:25.883Z"
+    },
+    "packages/platform/test/lf09-mcp-collection-read.test.mjs": {
+      "sha": "23049513d08b31aca9475f0dc96a4e171b23e7640101115ba6ac2fbbd5d383e4",
+      "exit": 0,
+      "ms": 15486,
+      "tests": [
+        {
+          "name": "tools/list: ai có quyền đọc thấy lfm.phieu.list và lfm.phieu.get",
+          "status": "pass"
+        },
+        {
+          "name": "MCP list = REST list cho từng người: cùng dòng, cùng tổng (lọc nơi + người lập trước khi đếm)",
+          "status": "pass"
+        },
+        {
+          "name": "MCP get = REST get cho từng người × từng dòng; dòng đơn vị khác ⇒ NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "MCP list: tìm và phân trang đi qua cùng lọc (không lộ dòng ngoài phạm vi qua tham số)",
+          "status": "pass"
+        }
+      ],
+      "commit": "1521e2592ce9b88d4adaf460d1913678b681e306",
+      "at": "2026-12-29T08:19:35.613Z"
     }
   }
 }
