@@ -144,6 +144,7 @@ test('LEAN-09 khách: không phiên ⇒ 401 ở collection, lưu trữ, sự ki�
   assert.equal((await rpc(null, 'tools/list', {})).statusCode, 401);
 });
 
+// [2026-12-29 09:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-07 — Silk trust.authorization R01 (SI-02): thao tác trái quyền bị từ chối VÀ không có hiệu ứng (đếm dòng, tiêu đề, archived_at không đổi)
 test('LEAN-09 collection + REST: vai giới hạn ⇒ 403 ở list / get / tạo / sửa / lưu trữ; CSDL nguyên vẹn; chủ cùng đường ⇒ được', { skip }, async () => {
   const before0 = await count('SELECT count(*) n FROM lean_note WHERE tenant_id = $1', [tA]);
   assert.deepEqual(errOf(await call('GET', NOTES, { token: tok.scoped })), { status: 403, code: 'FORBIDDEN' });

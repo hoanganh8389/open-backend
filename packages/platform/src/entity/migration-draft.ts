@@ -133,6 +133,8 @@ export function diffEntity(def: EntityDef, live: LiveTable | undefined): EntityD
   const fields = Object.entries(def.fields);
   if (!live) {
     out.create = true;
+    // [2026-12-29 10:37 PM Johnny Chu - Chu Hoàng Anh] LF-09 (OB-L1) — nói rõ vai runtime có quyền gì trên bảng mới (chú thích, không phải câu SQL)
+    out.notes.push('runtime role: no GRANT in this file — `bizcity migrate apply` gives the role named in APP_RUNTIME_ROLE SELECT, INSERT, UPDATE, DELETE on new tables through default privileges (no TRUNCATE)');
     out.statements.push([
       `CREATE TABLE IF NOT EXISTS ${q(t)} (`,
       [
