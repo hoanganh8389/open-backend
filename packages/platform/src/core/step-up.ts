@@ -82,7 +82,7 @@ export const authStepUpAction = defineAction({
     const tx = ctx.data.tx as unknown as Db;
     await proveOwnPassword(tx, me, input.password);
     const now = P.unixSec();
-    const r = await tx.updateTable('user_sessions').set({ step_up_at: sql`now()` }).where('id', '=', me.sessionId).where('user_id', '=', me.userId).where('revoked_at', 'is', null).executeTakeFirst();
+    const r = await tx.updateTable('user_sessions').set({ step_up_at: sql`now()` }).where('id', '=', me.sessionId).where('user_id', '=', me.userId).executeTakeFirst(); // phiên còn hiệu lực đã được checkSession kiểm ở cửa (kể cả phiên vừa được thay — ADR-0027)
     if (!Number(r.numUpdatedRows ?? 0)) throw authError('AUTH_SESSION_REVOKED');
     return { ok: true as const, expiresAt: iso(now + P.AUTH_POLICY.stepUpSeconds) };
   },

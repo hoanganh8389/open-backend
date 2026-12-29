@@ -12,7 +12,7 @@
 //   node tools/silk-ref.mjs check <tham chiếu>… [--at <ref>]      kiểm từng tham chiếu; thoát 1 nếu một cái sai
 //   node tools/silk-ref.mjs receipt <tệp biên nhận> [--at <ref>]  kiểm mọi tham chiếu Silk trong reused_assets; thoát 1 nếu sai, hoặc không có cái nào
 //   node tools/silk-ref.mjs pinned <thư mục ghim>             biên nhận NGOÀI đã ghim (docs/receipts/external/<repo>@<commit>/): sha256 tệp = SOURCE.json, rồi
-//                                                              kiểm tham chiếu Silk ở SOURCE.coreRef (thiếu thẻ ⇒ HEAD); lệch một byte ⇒ thoát 1 (OB16-R2, 2026-12-29)
+//                                                              kiểm tham chiếu Silk ở SOURCE.coreRef (không --at; --at thắng; L-278); lệch một byte ⇒ thoát 1 (OB16-R2, 2026-12-29)
 //   --json: in kết quả JSON. Chỉ đọc (git show / cat-file); commit ghim chưa có trong bản sao ⇒ từ chối kèm lệnh git fetch.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -97,6 +97,12 @@ export function checkPinned(dir, index, readFile, at) {
   return { ...r, source: src, sha256: actual };
 }
 
+// [2026-12-29 11:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-278: `pinned` không --at phải kiểm ở SOURCE.coreRef (bản lõi app ghim), không phải HEAD
+/** The core ref a pinned directory names (`SOURCE.coreRef`), or null when SOURCE.json is unreadable or has none. Pure read. */
+export function pinnedCoreRef(dir) {
+  try { const c = JSON.parse(readFileSync(path.join(dir, 'SOURCE.json'), 'utf8')).coreRef; return typeof c === 'string' && c ? c : null; } catch { return null; }
+}
+
 /** Git-backed reader for a checkout at `root`: index at `at`, files at the pinned commit. Read-only. */
 export function gitSource(root = ROOT, at = 'HEAD') {
   const git = (args) => execFileSync('git', ['-C', root, ...args], { maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -114,10 +120,11 @@ export function gitSource(root = ROOT, at = 'HEAD') {
 function main(argv) {
   const json = argv.includes('--json');
   const atI = argv.indexOf('--at');
-  const at = atI >= 0 ? argv[atI + 1] : 'HEAD';
   // [2026-12-29 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-277: bỏ cặp --at chỉ khi có --at; trước đây atI = -1 ⇒ i !== atI + 1 loại argv[0] (lệnh) ⇒ mọi lệnh không --at in cách dùng, thoát 2
   const rest = argv.filter((a, i) => a !== '--json' && (atI < 0 || (i !== atI && i !== atI + 1)));
   const [cmd, ...args] = rest;
+  // [2026-12-29 11:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-278: --at thắng; không có --at thì `pinned` lấy SOURCE.coreRef (thiếu ⇒ HEAD, checkPinned sẽ từ chối PIN_SOURCE_INVALID)
+  const at = atI >= 0 ? argv[atI + 1] : (cmd === 'pinned' && args[0] && pinnedCoreRef(args[0])) || 'HEAD';
   const src = gitSource(ROOT, at);
   let index;
   try { index = src.index(); } catch { console.error(`silk-ref: không đọc được ${INDEX_PATH} ở ${at}`); return 2; }
