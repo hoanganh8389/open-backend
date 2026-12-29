@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 close -->
+- LF-10 (M3: files, SSE, jobs, notifications) is closed: merged in #1187 and #1190, and no in-scope gap is left in `docs/backend-maturity/LF-10-M3-INTEGRATION.md`.
+
 <!-- [2026-12-29 03:36 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 -->
 - **Lean gate LEAN-10 (required service count, resource footprint and workload measured and published) now has a record and checks.** A new measurement (`packages/cli/scripts/measure-footprint.mjs`) publishes `docs/receipts/LEAN-10-footprint.{json,md}`. It covers three things. Services: from the app template compose, 2 long-running (app, PostgreSQL) and 1 one-shot (setup). Footprint: 5 fresh installs of the quick start from the packed release; after the first authenticated CRUD the app process uses median 141.7 MB (max 142.6 MB), installed node_modules 49.9 MB, database 11.8 MB. Workload: the owner-approved PS-01 load (1 000 rounds × 4 on 10 000 seed rows), 5 runs, 0 errors, p95 median 46.3 ms (max 171.5 ms), p99 median 71.2 ms (max 222.8 ms); load-process memory 130.8 MB before and 225.9 MB after; database 17.8 MB. The record states its preconditions and machine profile (windows-dev: published, not counted against any target; no footprint target is set). It also samples other sessions on the shared PostgreSQL every 10 s; none were active in 34 samples. A new `lean10-footprint` test refuses a record that is incomplete, edited, from a dirty tree, or no longer matches the template. The gate moves from lane OB-L4 to OB-L2.
 
