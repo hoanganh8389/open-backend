@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:51 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-1 -->
+- **`@bizcity/web-shell/dock-kit` tab workspace seams, slice 06b-1 (PHASE-008 SUC-06b, owner approved §6 on 2026-12-29; open-ketoan S047-50).** All additive; nothing changes when the new props are not passed (K1).
+  - `TabWorkspaceProps.resolve` (new type `TabResolve`) maps an address the way the app does: an old path to its new one, or `null` when the screen does not exist. It runs on restored tabs (local and remote; duplicates are dropped after mapping) and on the address being opened. An old path redirects and an unknown path goes to `home`; neither opens a tab. The redirect goes through the new `onRedirect(href)` (the app replaces the address), or `onNavigate(href, { fromTab: true })` when it is not passed. New pure `routeTab(at, resolve, home)`. `parseTabs` and `loadTabs` take `resolve` as a new last argument.
+  - `TabWorkspaceProps.storeOwner`: tab memory belongs to one owner. The key becomes `<storeKey>:<storeOwner>`; `null` (signed out) reads and writes nothing, local or remote. A new owner drops the list in memory and loads that owner's tabs.
+  - Relink: `Address` gains optional `nav` (the router's navigation key) and `replace`; `Tab` remembers the `nav` that last opened it. A link to the same screen with the same non-empty parameters remounts the tab so the link's command runs again; a tab switch or an address replace keeps it. Arriving through an alias counts as a link. `nav` is never stored.
+  - Test: `packages/web-shell/test/suc-06b-1-khung.test.mjs` (10).
+
 <!-- [2026-12-29 10:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2 cron -->
 - **Cron schedules.** `defineSchedule({ every: { cron: 'm h dom mon dow', tz?, missed? } })` adds standard 5-field cron at 1-minute resolution (owner decision Q009-29). The zone defaults to `CLOCK_TZ`; a nonexistent local time is skipped and a repeated one fires once. After downtime, `missed: 'latest'` (the default) catches up only the latest missed slot within one period and at most 24 h, with `run.kind = 'catch-up'`; `missed: 'skip'` never catches up. Fires come from the existing clock loop (`tickClock`, new `registerClockSource`) as outbox events keyed by local slot, so each (tenant, slot) runs at most once across processes and restarts. There is no new table and no new timer. New action `core.jobs.cancel` (`POST /api/v1/jobs/:id/cancel`) cancels one run that has not started, by `slot` or `eventId`, in the caller's tenant; anything else is `NOT_FOUND` or `CONFLICT` (`JOB_RUN_NOT_PENDING`) with a remedy. Turning the module off pauses a schedule. Existing cadences are unchanged.
 
