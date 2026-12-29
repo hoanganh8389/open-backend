@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38 / 100 · stage M1 · checks 86/86 PASS**
+**Verified score 38 / 100 · stage M1 · checks 87/87 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -167,6 +167,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB11 | `packages/platform/test/file-links.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/import-nen.test.mjs` | PASS | 10 ca: 10 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/ob11-upload.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
+| OB11 | `packages/platform/test/ob11-upload-target-exists.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/lf10-m3-journey.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/server/test/lf10-server-flags.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/jobs.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
