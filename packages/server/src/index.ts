@@ -307,7 +307,11 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const loggerOpt = opts.logger === true
     ? (() => { const lo = core.loggerOptions({ service, level: process.env.LOG_LEVEL ?? 'info', dir: process.env.LOG_DIR }); return opts.version && 'base' in lo && lo.base ? { ...lo, base: { ...lo.base, version: opts.version } } : lo; })()
     : (opts.logger ?? false);
-  const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...(opts.observability === false ? {} : { disableRequestLogging: true }) });
+  // [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 — tắt log yêu cầu của Fastify (lõi tự ghi 'xong yêu cầu') qua logController, không qua tuỳ chọn gốc
+  //   disableRequestLogging (Fastify 5.12 cảnh báo FSTDEP023, Fastify 6 bỏ). Hành vi như cũ; Fastify không có LogController (bản cũ hơn) ⇒ quay về tuỳ chọn cũ.
+  const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
+  const quietRequests = opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
+  const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
   if (tracingOff) { if (loggerOpt) app.log.warn({ tracing: 'off' }, tracingOff); else process.emitWarning(tracingOff, 'BizcityTracing'); }
