@@ -466,15 +466,16 @@
           "id": "OB12-R2",
           "stage": "M4",
           "what": "job timeout, crash counter for poison events, cron expressions",
-          "status": "partial",
-          "ref": "job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision)"
+          "status": "present",
+          "ref": "job timeout (#1069); claim/lease before handler for poison events (L-259, #1062); cron expressions (packages/platform/src/core/jobs-cron.ts, owner decision Q009-29 2026-12-29): 5-field cron with tz, DST skip/once, missed latest (≤ 1 period, ≤ 24 h) or skip, at-most-once per (tenant, slot) across processes via outbox dedupe, core.jobs.cancel for one pending fire, pause = module off"
         }
       ],
       "checks": [
         "packages/platform/test/jobs.test.mjs",
         "packages/platform/test/jobs-run-at.test.mjs",
         "packages/platform/test/ob12-job-timeout.test.mjs",
-        "packages/platform/test/ob-l3-dispatcher-notify.test.mjs"
+        "packages/platform/test/ob-l3-dispatcher-notify.test.mjs",
+        "packages/platform/test/ob12-cron.test.mjs"
       ]
     },
     {

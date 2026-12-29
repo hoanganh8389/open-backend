@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2 cron -->
+- **Cron schedules.** `defineSchedule({ every: { cron: 'm h dom mon dow', tz?, missed? } })` adds standard 5-field cron at 1-minute resolution (owner decision Q009-29). The zone defaults to `CLOCK_TZ`; a nonexistent local time is skipped and a repeated one fires once. After downtime, `missed: 'latest'` (the default) catches up only the latest missed slot within one period and at most 24 h, with `run.kind = 'catch-up'`; `missed: 'skip'` never catches up. Fires come from the existing clock loop (`tickClock`, new `registerClockSource`) as outbox events keyed by local slot, so each (tenant, slot) runs at most once across processes and restarts. There is no new table and no new timer. New action `core.jobs.cancel` (`POST /api/v1/jobs/:id/cancel`) cancels one run that has not started, by `slot` or `eventId`, in the caller's tenant; anything else is `NOT_FOUND` or `CONFLICT` (`JOB_RUN_NOT_PENDING`) with a remedy. Turning the module off pauses a schedule. Existing cadences are unchanged.
+
 <!-- [2026-12-29 10:37 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3-G4 -->
 - **`core.meta.entities` lists the per-operation permissions of a collection.** A collection declared with `access` now carries an optional `access` object: `list`, `view`, `create`, `update`, `delete` (null when the operation does not exist), plus `place` and `docDate` when declared. Entities declared with the old `permissions` are unchanged, and so is `entityMeta`. The rules editor (OB03-R3) reads it to show one row per operation.
 

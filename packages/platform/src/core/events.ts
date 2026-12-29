@@ -512,15 +512,33 @@ export function localClock(now: Date): { date: string; hour: number } {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
 }
 
+// [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2 cron: nguồn đồng hồ thêm (lịch cron của jobs.ts) phát qua CÙNG tickClock — không hẹn giờ mới, không bảng mới.
+//   Mỗi nguồn trả các lượt đến hạn ở `now` (khoá lượt + dữ liệu); tickClock phát một sự kiện mỗi (đơn vị, lượt) với dedupeKey `<type>:<khoá>`
+//   ⇒ nhiều tiến trình / khởi động lại vẫn tối đa một lần mỗi lượt (chỉ mục duy nhất event_outbox_dedupe_uq).
+/**
+ * A clock source ticked by `tickClock`: event `type` and the slots due at `now` (slot key + event data). Used by cron schedules.
+ * @bizcity-role EVT RNT
+ */
+export interface ClockSource { type: string; due(now: Date): { key: string; data: Record<string, unknown> }[] }
+const clockSources = new Map<string, ClockSource>();
+/**
+ * Register a clock source (same type ⇒ replaced). Emitted only while a subscriber listens on its type.
+ * @bizcity-role EVT RNT
+ */
+export function registerClockSource(src: ClockSource): void { clockSources.set(src.type, src); }
+
 /**
  * Phát sự kiện đồng hồ đến hạn (chỉ loại có subscriber) cho mọi đơn vị đang dùng, hoặc chỉ các đơn vị chỉ định. Trả số sự kiện mới phát.
  * @bizcity-role EVT
  */
 export async function tickClock(now = new Date(), opts: { tenantIds?: string[] } = {}): Promise<number> {
   const { date, hour } = localClock(now);
-  const due: { type: string; key: string }[] = [];
-  if (subscribersOf('bizcity.clock.hourly').length) due.push({ type: 'bizcity.clock.hourly', key: `${date}T${String(hour).padStart(2, '0')}` });
-  if (hour >= 1 && subscribersOf('bizcity.clock.daily').length) due.push({ type: 'bizcity.clock.daily', key: date });
+  const tick = { at: now.toISOString(), date, hour };
+  const due: { type: string; key: string; data: Record<string, unknown> }[] = [];
+  if (subscribersOf('bizcity.clock.hourly').length) due.push({ type: 'bizcity.clock.hourly', key: `${date}T${String(hour).padStart(2, '0')}`, data: tick });
+  if (hour >= 1 && subscribersOf('bizcity.clock.daily').length) due.push({ type: 'bizcity.clock.daily', key: date, data: tick });
+  // [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2 cron: lượt đến hạn của các nguồn đồng hồ đã đăng ký (chỉ khi có subscriber)
+  for (const src of clockSources.values()) if (subscribersOf(src.type).length) for (const d of src.due(now)) due.push({ type: src.type, key: d.key, data: d.data });
   if (!due.length) return 0;
   // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — đồng hồ ghi outbox cho MỌI đơn vị trong một giao dịch, không ngữ cảnh đơn vị ⇒ phạm vi hệ thống
   return withSystemScope(db, 'events.clock', async (trx) => {
@@ -532,7 +550,7 @@ export async function tickClock(now = new Date(), opts: { tenantIds?: string[] }
       for (const c of due) {
         const id = await emitEvent(trx, {
           tenantId: t.id, type: c.type, subject: 'clock', source: 'bizcity.platform', actor: { kind: 'system', id: 'clock' },
-          dedupeKey: `${c.type}:${c.key}`, data: { at: now.toISOString(), date, hour },
+          dedupeKey: `${c.type}:${c.key}`, data: c.data,
         });
         if (id) n += 1;
       }
