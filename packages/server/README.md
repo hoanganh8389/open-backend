@@ -51,6 +51,19 @@ Both are pulled up from open-cake and open-ketoan, which each had their own near
 - **Events.** `events: true` starts the core event runtime after `listen`: the dispatcher (every second) and the clock (every minute), per site. It is off by default, so only apps that use events or the outbox turn it on.
 - **Shutdown order** in `close()`: stop taking work, stop the event runtime and wait for the job in flight, close HTTP, flush spans, close the database pool.
 
+## Behind a reverse proxy (`trustedProxies`) <!-- [2026-12-28 10:33 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE -->
+
+By default `X-Forwarded-For` is ignored and `req.ip` is the address that opened the connection. Behind nginx or a load balancer that is the proxy, so all clients share one sign-in limit. List your proxies to count each client separately:
+
+```js
+await createServer({ trustedProxies: ['10.0.0.5', '172.18.0.0/16'] });   // or BIZCITY_TRUSTED_PROXIES=10.0.0.5,172.18.0.0/16
+```
+
+- Exact IP addresses, or IPv4 CIDR ranges of at least `/8`. One list for the whole server: `rateLimit` uses it too. `*`, `true`, host names and invalid entries stop the start with `UAR_CONFIG_MISSING`.
+- List only proxies you run, and make sure clients cannot reach the app from those addresses without going through the proxy.
+- The proxy must append the client address to `X-Forwarded-For` (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
+- Only the address changes. `X-Forwarded-Host` and `X-Forwarded-Proto` are still not trusted.
+
 ## Background loops (`loops`, `leased`) <!-- [2026-12-06 04:20 AM Johnny Chu - Chu Hoàng Anh] UAR-01c -->
 
 Replace your own `setInterval` workers with loops that run inside the core event runtime (it needs `events: true`):

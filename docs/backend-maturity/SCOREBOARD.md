@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38 / 100 · stage M1 · checks 90/90 PASS**
+**Verified score 38 / 100 · stage M1 · checks 91/91 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -49,7 +49,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-05 | M2 | OB-L4 | restart, backup and restore keep state and access rules | PASS |
 | LEAN-06 | M2 | OB-L2 | time to first backend and to first authenticated CRUD measured, preconditions stated | PASS |
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | PASS |
-| LEAN-08 | M5 | OB-L4 | an independent agent uses a canonical Silk with evidence | NOT_RUN |
+| LEAN-08 | M5 | OB-L2 | an independent agent uses a canonical Silk with evidence | PASS |
 | LEAN-09 | M2 | OB-L3 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | PASS |
 | LEAN-10 | M4 | OB-L2 | required service count, resource footprint and workload measured and published | PASS |
 
@@ -139,13 +139,14 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB05 | `packages/platform/test/ob05-r2-migration-draft.test.mjs` | PASS | 8 ca: 8 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/cli/test/ob05-r2-migrate-draft.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/cli/test/lf09-collection-migration-plan.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB05 | `packages/platform/test/lf09-draft-grants-note.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB06 | `packages/platform/test/actions-runtime.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB06 | `packages/platform/test/stab-di02-idempotency.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB06 | `packages/platform/test/stab-bc01-public-surface.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB06 | `packages/platform/test/ob06-openapi.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB06 | `packages/platform/test/ob06-openapi-module-off.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB07 | `packages/web-shell/test/action-client.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
-| OB07 | `packages/platform/test/ob07-client-sdk.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
+| OB07 | `packages/platform/test/ob07-client-sdk.test.mjs` | PASS | 8 ca: 8 qua · 0 trượt · 0 bỏ qua |
 | OB07 | `packages/platform/test/ob07-r1-packed-client.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB07 | `packages/platform/test/lean03-scoped-external-client.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/dang-nhap.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
@@ -192,7 +193,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/uiu10-silk-maturity.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/silk-intake.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
-| OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
+| OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-external-receipt.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/lf07-silk-reuse.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 
