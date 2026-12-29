@@ -48,6 +48,7 @@ test('the check refuses a record that is old, incomplete, edited or no longer ma
   bad((r) => { r.installs.summary.appRssMb.median += 1; }, /installs: summary/);
   bad((r) => { r.workload.runs[0] = { ok: true, data: { ...r.workload.runs[0].data, p95Ms: undefined } }; }, /workload run 1: p95Ms/);
   bad((r) => { r.workload.runs[0] = { ok: false }; }, /without error/);
+  bad((r) => { delete r.concurrentDbActivity; }, /concurrentDbActivity/);
   assert.equal(SCHEMA, 'lean10-footprint@1');
   assert.deepEqual(serviceCount(ctx().composeText).longRunning, ['app', 'db']);
 });

@@ -68,6 +68,21 @@ export function folderBytes(dir) {
 const mb = (b) => Math.round((b / 1048576) * 10) / 10;
 async function dbMb(url) { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return mb(Number((await c.query('SELECT pg_database_size(current_database()) AS b')).rows[0].b)); } finally { await c.end(); } }
 
+// [2026-12-29 03:25 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 — L-219: sample other sessions on the shared PostgreSQL every 10 s during the runs; the record states what it saw (busy samples + database names).
+export function watchOtherLoad(adminUrl, mine = /^(lean10_|oc_t_lean10_)/) {
+  const samples = []; const seen = new Set();
+  const tick = async () => {
+    const c = new pg.Client({ connectionString: adminUrl });
+    try {
+      await c.connect();
+      const r = await c.query("SELECT DISTINCT datname FROM pg_stat_activity WHERE state <> 'idle' AND datname IS NOT NULL AND datname <> 'postgres' AND pid <> pg_backend_pid()");
+      const dbs = r.rows.map((x) => x.datname).filter((d) => !mine.test(d));
+      dbs.forEach((d) => seen.add(d)); samples.push(dbs.length);
+    } catch { samples.push(null); } finally { await c.end().catch(() => {}); }
+  };
+  const h = setInterval(tick, 10_000); tick();
+  return () => { clearInterval(h); const ok = samples.filter((x) => x != null); return { samples: ok.length, busySamples: ok.filter((x) => x > 0).length, databases: [...seen].sort() }; };
+}
 /** Nearest-rank median (a value that was measured, no interpolation) and max. */
 export function stat(xs) { const s = [...xs].sort((a, b) => a - b); return s.length ? { median: s[Math.ceil(s.length / 2) - 1], max: s.at(-1) } : { median: null, max: null }; }
 export const INSTALL_KEYS = ['appRssMb', 'nodeModulesMb', 'dbMb'];
@@ -83,7 +98,7 @@ export const PRECONDITIONS = [
   'Installs share one npm cache filled by an uncounted priming install, so network speed does not change the footprint. Port 4100 on 127.0.0.1 is free; runs are sequential on one machine.',
   'Install footprint: resident memory of the app process (Windows working set, elsewhere ps rss), read about 2 s after the quick start first authenticated CRUD; node_modules size of the app folder; database size (pg_database_size) at that moment.',
   'Workload: the owner-approved PS-01 load (Q-STAB-2 A, 2026-12-18): seed_rows through the core import path, then rounds × concurrency on the golden module through runAction in one load process (no HTTP). Recorded: latency p50 / p95 / p99, error count, load-process RSS before and after the measured rounds, database size after.',
-  'Measured only: no footprint target is set. PS-01 latency limits count only on the linux-ref profile; on any other profile the numbers are published and not counted against any target. Other load on the machine is not controlled; the shared PostgreSQL was checked idle before the runs.',
+  'Measured only: no footprint target is set. PS-01 latency limits count only on the linux-ref profile; on any other profile the numbers are published and not counted against any target. Other load on the machine is not controlled; other sessions on the shared PostgreSQL are sampled every 10 s during the runs and reported (concurrentDbActivity).',
 ];
 
 /** Problems of a record (empty = good). */
@@ -95,6 +110,8 @@ export function checkRecord(rep, { composeText, commands }) {
   if (JSON.stringify(rep.commands) !== JSON.stringify(commands)) out.push('the record measured another quick start block than the README has now: rerun the measurement');
   if (JSON.stringify(rep.services) !== JSON.stringify(serviceCount(composeText))) out.push('service count does not match templates/tarball-app/compose.yaml now');
   for (const k of ['profile', 'os', 'cpu', 'node', 'npm', 'postgres']) if (!rep.machine?.[k]) out.push(`machine.${k} missing`);
+  const oc = rep.concurrentDbActivity;
+  if (!oc || !(oc.samples > 0) || typeof oc.busySamples !== 'number' || !Array.isArray(oc.databases)) out.push('concurrentDbActivity missing');
   if (rep.countsAgainstTarget !== (rep.machine?.profile === 'linux-ref' ? 'ps01-latency-only' : false)) out.push('countsAgainstTarget wrong for the machine profile');
   for (const [part, keys, pick] of [['installs', INSTALL_KEYS, (r) => r.footprint], ['workload', WORKLOAD_KEYS, (r) => r.data]]) {
     const p = rep[part];
@@ -123,6 +140,7 @@ function markdown(rep) {
     row('App process memory after the first authenticated CRUD', i.appRssMb, 'MB'), row('Installed node_modules', i.nodeModulesMb, 'MB'), row('Database size', i.dbMb, 'MB'), '',
     `## Workload PS-01 (${w.passed}/${w.runs} runs passed; ${rep.workload.load.rounds} rounds × ${rep.workload.load.concurrency} on ${rep.workload.load.seedRows} seed rows)`, '', '| Measure | Median | Max |', '|---|---|---|',
     row('Latency p50', w.p50Ms, 'ms'), row('Latency p95', w.p95Ms, 'ms'), row('Latency p99', w.p99Ms, 'ms'), row('Errors', w.errors, ''), row('Load process memory before', w.rssBeforeMb, 'MB'), row('Load process memory after', w.rssAfterMb, 'MB'), row('Database size after', w.dbMb, 'MB'), '',
+    '## Other load on the shared PostgreSQL', '', rep.concurrentDbActivity.busySamples ? `Other sessions were active in ${rep.concurrentDbActivity.busySamples} of ${rep.concurrentDbActivity.samples} samples (every 10 s): ${rep.concurrentDbActivity.databases.join(', ')}. Latency figures may be affected.` : `No other session was active in ${rep.concurrentDbActivity.samples} samples (every 10 s).`, '',
     'Every run is in the JSON record next to this file.', '',
   ].join('\n');
 }
@@ -150,6 +168,7 @@ async function main() {
   const prof = await machineProfile(o.adminUrl);
   const m = await machine(o.adminUrl);
   const rep = { schema: SCHEMA, preconditions: PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, machine: { profile: prof.profile, ...m }, countsAgainstTarget: prof.profile === 'linux-ref' ? 'ps01-latency-only' : false, services: serviceCount(readFileSync(COMPOSE, 'utf8')) };
+  const stopWatch = watchOtherLoad(o.adminUrl);
   const cache = path.join(home, 'cache');
   const probe = async ({ pid, appDir, dbUrl }) => { await new Promise((r) => setTimeout(r, 2000)); return { appRssMb: rssMbOf(pid), nodeModulesMb: mb(folderBytes(path.join(appDir, 'node_modules'))), dbMb: await dbMb(dbUrl) }; };
   { const w = path.join(home, 'prime'); mkdirSync(w); const p = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, 'lean10_prime'), cache, work: w }); if (!p.ok) throw new Error(`priming install failed at ${p.failedStep}: ${p.error}`); }
@@ -169,6 +188,8 @@ async function main() {
     work.push(x);
     console.error(`workload ${i + 1}/${o.runs}: ${x.ok ? JSON.stringify(x.data) : `FAILED: ${x.error}`}`);
   }
+  rep.concurrentDbActivity = stopWatch();
+  console.error('TIMING DONE');
   const first = work.find((x) => x.ok)?.data;
   rep.workload = { name: 'PS-01', approved: 'owner 2026-12-18, Q-STAB-2 A', load: first ? { rounds: first.rounds, concurrency: first.concurrency, seedRows: first.seedRows } : null, runs: work, summary: stats(work, WORKLOAD_KEYS, (r) => r.data) };
   const bad = checkRecord(rep, { composeText: readFileSync(COMPOSE, 'utf8'), commands });

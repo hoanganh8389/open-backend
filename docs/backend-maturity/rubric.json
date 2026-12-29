@@ -721,8 +721,12 @@
     {
       "id": "LEAN-10",
       "stage": "M4",
-      "lane": "OB-L4",
-      "what": "required service count, resource footprint and workload measured and published"
+      "lane": "OB-L2",
+      "what": "required service count, resource footprint and workload measured and published",
+      "checks": [
+        "packages/cli/test/lean10-footprint.test.mjs",
+        "packages/cli/test/lean02-runtime.test.mjs"
+      ]
     }
   ],
   "blockers": [
