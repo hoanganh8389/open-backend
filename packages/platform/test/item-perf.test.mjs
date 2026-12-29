@@ -14,9 +14,9 @@
 //   (c) N+1, chỉ mục (EXPLAIN), 0 bảng mới — giữ nguyên. CHỈ GHI: tăng trễ theo giờ đồng hồ (grow_raw) và p95.
 //   Số đo (210 lần gọi; số dòng = mỗi lần gọi, đầu → cuối):
 //     ca                         | số dòng đọc       | tăng số dòng | tăng trễ (trung vị) | trung vị tuyệt đối | kết quả
-//     không cấy (máy rảnh)       | 7,8 → 7,1         | 0,91×        | 0,98×               | 31 ms              | đạt
-//     cấy scan (quét cả bảng)    | 32,9 → 159,5      | 4,85×        | 1,33×               | 34 ms              | ĐỎ (số dòng) — luật cũ cho qua
-//     cấy const (+1,1 s mỗi lần) | —                 | —            | 0,89–0,95×          | 1252–1305 ms       | ĐỎ (trung vị tuyệt đối)
+//     không cấy (máy rảnh)       | 7,8–11,2          | 0,91–1,22×     | 0,98×               | 31 ms              | đạt
+//     cấy scan (quét cả bảng)    | 33 → 160–246      | 4,85–6,54×     | 1,33×               | 34 ms              | ĐỎ (số dòng) — luật cũ cho qua
+//     cấy const (+1,1 s mỗi lần) | —                 | —            | 0,89–0,95×          | 1140–1305 ms       | ĐỎ (trung vị tuyệt đối)
 //     cấy grow (2 ms × lần gọi)  | 10,3 → 8,7        | 0,85×        | 1,53–5,04×          | 253–432 ms         | ĐẠT — ĐIỂM MÙ ĐÃ BIẾT: chậm thuần giờ đồng hồ, không thêm việc CSDL
 //   Chạy lại một ca: UIF_AT14_PLANT=scan|const|grow UIF_AT14_OUT=<tệp> node --test packages/platform/test/item-perf.test.mjs (cổng không đặt biến này).
 import { test, before, after, beforeEach } from 'node:test';
