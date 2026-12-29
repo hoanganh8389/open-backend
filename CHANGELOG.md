@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **sync-pull passes under the app role (13/0).** Its changelog-prune case now calls `pruneChangelog` and `prunedThrough` in a transaction bound to the tenant, as the daily `core.sync-changelog-prune` schedule does; unbound, row-level security hid every row, so the prune deleted nothing and the final "nothing left to prune" check passed for the wrong reason. Test setup only. The other red cases seen earlier were L-219 under a shared-server load and pass once the load is gone.
+
 <!-- [2026-12-29 10:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3a -->
 - **Changing a role so that it grants a high-risk permission now needs a fresh password, like assigning such a role.** `core.roles.update` refuses with `FORBIDDEN` · `AUTH_STEP_UP_REQUIRED` when the change adds an allow rule for a high-risk permission (or one that implies it), or removes a deny rule that was blocking one, unless the session re-entered its password in the last 10 minutes (`POST /api/v1/auth/step-up`, `core.auth.step-up`). The input of `core.roles.update` is unchanged. Before, only `core.roles.assign` asked, so adding a high-risk permission to a role people already held skipped the check. Changes that grant only ordinary permissions are unchanged.
 
