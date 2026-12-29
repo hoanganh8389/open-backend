@@ -61,4 +61,9 @@ Proof: [`packages/server/test/lf10-server-flags.test.mjs`](../../packages/server
 
 LF-10 is closed (`merged`, #1187 and #1190). Its scope is files, SSE, jobs and notifications, integrated after M2. The audit table above has no in-scope gap left: each of the four services runs in one journey, and each can be turned on through `createServer`.
 
-Follow-up outside the LF-10 scope: the upload target check relies only on the app's `authorize` callback. Proposed core-side hardening: refuse with 404 when the target record is not visible to the caller.
+<!-- [2026-12-29 09:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening -->
+Follow-up outside the LF-10 scope, done: the upload target check no longer depends only on the app's `authorize` callback.
+- When a target's `docType` is an entity registered with `defineEntity` / `defineCollection`, the core first reads that entity's table inside the caller's tenant (`tenant_id` filter + RLS). A missing id or another tenant's id gives 404 and writes nothing, whatever `authorize` returns. An archived record is still accepted.
+- Any other `docType` (one the core does not know) keeps the old behaviour: `authorize` is the only check.
+- Proof: [`packages/platform/test/ob11-upload-target-exists.test.mjs`](../../packages/platform/test/ob11-upload-target-exists.test.mjs). Red before: with an always-true `authorize`, a missing or other-tenant id gives 201.
+- open-ketoan, open-kiot and open-cake (origin/main, read-only) do not call `mountFileUploads`, so nothing depends on the old behaviour.

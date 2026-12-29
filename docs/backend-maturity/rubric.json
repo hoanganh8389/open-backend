@@ -438,13 +438,14 @@
           "stage": "M3",
           "what": "authorized multipart upload endpoint, type check, quota, link revoke",
           "status": "present",
-          "ref": "packages/platform/src/core/file-links-upload.ts — opt-in upload route, sniffed type, per-tenant quota with lock, link revoke (#1076)"
+          "ref": "packages/platform/src/core/file-links-upload.ts — opt-in upload route, sniffed type, per-tenant quota with lock, link revoke (#1076); a target whose docType is a registered entity is checked by the core in the caller's tenant before authorize (LF-10 hardening)"
         }
       ],
       "checks": [
         "packages/platform/test/file-links.test.mjs",
         "packages/platform/test/import-nen.test.mjs",
         "packages/platform/test/ob11-upload.test.mjs",
+        "packages/platform/test/ob11-upload-target-exists.test.mjs",
         "packages/platform/test/lf10-m3-journey.test.mjs",
         "packages/server/test/lf10-server-flags.test.mjs"
       ]

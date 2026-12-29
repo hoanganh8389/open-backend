@@ -31,6 +31,8 @@ import { Errors } from './errors.js';
 import { FILE_LINK_TTL_DEFAULT, FILE_LINK_TTL_MAX, mintFileLink, revokeFileLinks } from './file-links.js';
 import { ok } from './http.js';
 import { currentRequest, withRequestContext } from './request-context.js';
+// [2026-12-29 08:56 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening — the core checks the target record itself when the docType is a registered entity
+import { getEntity, onTable, tableOf } from '../entity/entity.js';
 
 /**
  * Kiểu tệp nhận được — xác định bằng byte đầu (và đuôi tên cho tệp văn bản / Office), không theo header của trình duyệt.
@@ -54,6 +56,7 @@ export const FILE_UPLOAD_QUOTA_DEFAULT = 1024 * 1024 * 1024;
 /**
  * Đích tải lên mà app khai báo: tệp gắn vào chứng từ `<docType>:<id>`, ai có `permission` mới được tải / thu hồi.
  * `authorize` (khuyên dùng) kiểm bản ghi `id` có thật trong đơn vị của người gọi — trả false ⇒ 404.
+ * docType là thực thể đã đăng ký (defineEntity / defineCollection) ⇒ lõi tự kiểm bản ghi có trong đơn vị của người gọi trước authorize (không có ⇒ 404); docType khác ⇒ chỉ authorize.
  * @bizcity-role CTR GRD
  */
 export interface FileUploadTarget {
@@ -134,6 +137,20 @@ export function parseMultipart(body: Buffer, contentType: string): Part[] | null
   return null;
 }
 
+// [2026-12-29 08:56 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening — core-side existence check of the upload target
+/**
+ * Is the target record visible to the caller? When `docType` is an entity registered with `defineEntity` / `defineCollection`, the core reads its table
+ * inside the caller's tenant (tenant_id filter + RLS of the request): missing, archived or not, ⇒ false ⇒ 404 even when `authorize` returns true.
+ * Any other docType (not an entity the core knows) ⇒ null: the core cannot check, the target's `authorize` stays the only check, as before.
+ */
+async function targetVisible(trx: Db, docType: string, tenantId: string, id: string): Promise<boolean | null> {
+  const ent = getEntity(docType);
+  if (!ent) return null;
+  if (!/^\d{1,19}$/.test(id)) return false;
+  const r = await onTable(ent, trx, (tx) => sql<{ x: number }>`SELECT 1 AS x FROM ${sql.table(tableOf(ent))} WHERE tenant_id = ${tenantId} AND id = ${id}::bigint LIMIT 1`.execute(tx as Db));
+  return r.rows.length > 0;
+}
+
 const fail = (reply: FastifyReply, status: number, code: string, message: string, details: Record<string, unknown>) =>
   reply.status(status).send({ ok: false, error: { code, message, details } });
 
@@ -208,6 +225,8 @@ export async function mountFileUploads(app: FastifyInstance, opts: FileUploadOpt
       const sha256 = createHash('sha256').update(file.data).digest('hex');
 
       const out = await inTenant(tenantId, 'upload', () => db.transaction().execute(async (trx): Promise<UploadOutcome> => {
+        // [2026-12-29 08:56 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening — a registered entity's record must exist in the caller's tenant (RLS + tenant_id), whatever authorize says
+        if ((await targetVisible(trx, target.docType, tenantId, id)) === false) return { kind: 'not_found' };
         if (target.authorize && !(await target.authorize({ tx: trx, tenantId, actor: a.actor, id }))) return { kind: 'not_found' };
         // Khoá theo đơn vị: hai lần tải song song không cùng đọc "còn chỗ" rồi cùng ghi
         await sql`SELECT pg_advisory_xact_lock(hashtext(${`bizcity.files.quota:${tenantId}`}))`.execute(trx);

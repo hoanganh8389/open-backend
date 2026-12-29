@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening -->
+- File uploads (`mountFileUploads`, `createServer({ files })`): when a target's `docType` is a registered entity, the core itself checks that the record exists in the caller's tenant before the app's `authorize`. A missing or other-tenant id now gets 404 instead of creating an orphan attachment. Targets with any other `docType` keep the old behaviour.
+
 <!-- [2026-12-29 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 close -->
 - LF-10 (M3: files, SSE, jobs, notifications) is closed: merged in #1187 and #1190, and no in-scope gap is left in `docs/backend-maturity/LF-10-M3-INTEGRATION.md`.
 

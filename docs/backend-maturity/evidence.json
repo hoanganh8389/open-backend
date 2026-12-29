@@ -2701,6 +2701,27 @@
       ],
       "commit": "0c7a5672de249ca2b66a441f710c6aeb6946fbb3",
       "at": "2026-12-29T13:42:15.891Z"
+    },
+    "packages/platform/test/ob11-upload-target-exists.test.mjs": {
+      "sha": "fe6b72e352b498d1f722cf518a90473c827ca15719053c985ea476f3af663198",
+      "exit": 0,
+      "ms": 6483,
+      "tests": [
+        {
+          "name": "entity target, authorize always true: a missing id or another tenant's id ⇒ 404 and nothing written",
+          "status": "pass"
+        },
+        {
+          "name": "entity target: the caller's own record (archived or not) is accepted",
+          "status": "pass"
+        },
+        {
+          "name": "docType that is not a registered entity: the core cannot check, authorize stays the only check (today's behaviour)",
+          "status": "pass"
+        }
+      ],
+      "commit": "73ab2685486330c68ab5e578cb259cb12036dbce",
+      "at": "2026-12-29T14:00:32.390Z"
     }
   }
 }
