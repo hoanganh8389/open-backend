@@ -184,7 +184,7 @@ test('what the console reads: an owner sees collections, screens, modules, route
   const owner = await login(s.app, who.owner);
   const get = async (h, u) => s.app.inject({ method: 'GET', url: u, headers: h });
   const ents = (await get(owner, '/api/v1/meta/entities')).json().data.entities.map((e) => e.key).sort();
-  assert.deepEqual(ents, ['obc.note', 'obc.tag']);
+  assert.deepEqual(ents, ['obc.note', 'obc.tag', 'obc.ticket']); // [2026-12-29 11:11 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — obc.ticket (per-operation access) added to the sample module
   const screens = (await get(owner, '/api/v1/meta/screens')).json().data.screens.map((x) => x.entity ?? x.key);
   assert.deepEqual(screens, ['obc.note'], 'obc.tag has no screen ⇒ Records is locked with a reason');
   const mods = (await get(owner, '/api/v1/modules')).json();
@@ -340,7 +340,9 @@ test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective 
   assert.equal((await get(reader, '/api/v1/roles/effective')).statusCode, 403, 'users:write: a non-admin is refused by the server');
   const ops = Object.values((await get(owner, '/api/v1/openapi.json')).json().paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id).filter(Boolean);
   assert.ok(ops.includes('core.roles.effective'));
-  for (const id of ['core.roles.create', 'core.roles.update', 'core.roles.archive', 'core.roles.restore', 'core.roles.assign', 'core.roles.revoke']) assert.ok(!ops.includes(id), `${id}: no role write from the console path`);
+  // [2026-12-29 11:06 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — narrowed: the approved rules editor writes through core.roles.update only (users:write, step-up for high risk); every other role write stays off
+  for (const id of ['core.roles.create', 'core.roles.archive', 'core.roles.restore', 'core.roles.assign', 'core.roles.revoke']) assert.ok(!ops.includes(id), `${id}: no role write from the console path`);
+  assert.ok(ops.includes('core.roles.update') && ops.includes('core.roles.get'), 'the rules editor: one role read and one role write');
   const create = await s.app.inject({ method: 'POST', url: '/api/v1/roles', headers: { ...owner, 'idempotency-key': 'ob08-role-1' }, payload: { code: 'x', label: 'X' } });
   assert.equal(create.statusCode, 404, 'POST /api/v1/roles is not mounted');
 });

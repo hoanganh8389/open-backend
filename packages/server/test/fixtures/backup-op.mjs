@@ -18,4 +18,5 @@ try {
 }
 await S.closeDatabase().catch(() => {});
 process.stdout.write(JSON.stringify(out));
-process.exit(out.ok ? 0 : 1);
+// [2026-12-29 03:03 AM Johnny Chu - Chu Hoàng Anh] CER-06A — không process.exit(): thoát ngay sau khi đóng pool từng làm node trên Windows huỷ tiến trình (0xC0000409, mất dòng JSON)
+process.exitCode = out.ok ? 0 : 1;

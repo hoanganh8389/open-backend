@@ -85,7 +85,7 @@ Nguyên văn yêu cầu theo CER-SCOREBOARD của chủ. OBSERVED = có thấy c
 | CER-04B | Degradation contract cho phụ thuộc tuỳ chọn; đồ thị phụ thuộc chọn test bị ảnh hưởng | NOT_RUN |
 | CER-05A | Build / test Purchase từ package sạch, fixture độc lập, PostgreSQL thật | NOT_RUN |
 | CER-05B | Chọn hồi quy theo ảnh hưởng + test tích hợp chéo module, phát hiện lỗi cài cắm | OBSERVED |
-| CER-06A | Cài trên DB sạch, nâng N-1 → N có dữ liệu, vòng đời idempotent, backup + khôi phục | NOT_RUN |
+| CER-06A | Cài trên DB sạch, nâng N-1 → N có dữ liệu, vòng đời idempotent, backup + khôi phục | OBSERVED (CER-06A: gói module thử trên H2, vai `oc_app`; Mua hàng thật chưa) |
 | CER-06B | Host chạy khi Kế toán offline: outbox / replay / dedup, fail-closed với sổ cái và quyền | OBSERVED (CER-A5: outbox giao một lần, phát lại / giao lại ⇒ một biên nhận intake; ca Kế toán offline, sổ cái, quyền chưa chạy) |
 | CER-07A | API surface + tương thích ứng viên, npm / pnpm, migration + test trên Kế toán, Kiot, Cake (không SKIP) | OBSERVED |
 | CER-07B | Upgrade plan/apply, lock / artifact / authz / AGENTS đúng, từ chối drift, rollback | OBSERVED |
@@ -118,6 +118,11 @@ Nguyên văn yêu cầu theo CER-SCOREBOARD của chủ. OBSERVED = có thấy c
 > - **Mục 6 — đã đặt:** OB-L3 đặt hai Silk vào `docs/silk/` (#1111): [cer.accounting-intake](../../silk/cer.accounting-intake.silk.md), [cer.purchase-approval-idempotency](../../silk/cer.purchase-approval-idempotency.silk.md). Bản nháp ở `64-cer-silk-drafts/` đã xoá; nguồn duy nhất là `docs/silk/`. <!-- [2026-12-29 02:39 AM Johnny Chu - Chu Hoàng Anh] CER-L1 mục 6 -->
 > - **Bước sau:** OB-L3 đang thêm `ctx.port` vào `SubscriberContext`. Khi có, một bước CER sau dời lời gọi outbox → intake từ host H2 vào subscriber của module rồi chạy lại các ca chống trùng.
 > - **Đã làm (CER-A5b, lane T):** lời gọi outbox → intake nay nằm trong subscriber của CHÍNH module (`mua-hang.accounting-intake`, gọi `subscriberPort(ctx, ACCOUNTING_INTAKE_PORT)`, #1102); host H2 chỉ CẤP hai cổng. Ca 5a–5f + phiên bản 2 chạy lại trên Postgres thật bằng vai `oc_app` (RLS đóng khi thiếu tenant): một lần duyệt ⇒ một biên nhận, phát lại ⇒ duplicate, tenant khác có biên nhận riêng, cùng digest D chỉ trên H2. <!-- [2026-12-29 02:12 AM Johnny Chu - Chu Hoàng Anh] CER-A5b -->
+
+<!-- [2026-12-29 11:01 AM Johnny Chu - Chu Hoàng Anh] CER-06A -->
+> **CER-06A (2026-12-29, lane T):** bằng chứng `packages/cli/test/cer-06a-h2-lifecycle.test.mjs` (Postgres thật, mỗi bước một tiến trình CLI riêng, vai `oc_app`): gói module có lược đồ riêng `mod_<khoá>` và migration có RLS · cài trên CSDL sạch · ghi dữ liệu cho hai đơn vị · cài lại cùng bản ⇒ `unchanged` · nâng 1.0.0 → 1.1.0 (migration thêm cột có mặc định) ⇒ `upgraded`, dữ liệu giữ nguyên, lock ghi `previous` · cài lại bản 1.0.0 ⇒ từ chối `MODULE_DOWNGRADE` (lỗi tìm thấy khi viết ca này, sửa ở #1127) · gỡ ⇒ `disabled`, gỡ lại ⇒ `unchanged`, cài lại 1.1.0 · sao lưu, khôi phục vào CSDL tạm, so sổ module, migration và dữ liệu từng đơn vị ⇒ khớp. Ghi nhận OBSERVED, không PASS: gói là module thử, không phải Mua hàng thật.
+> - **Việc tiếp (chưa sửa):** `loadArtifactDir` (`packages/module-sdk/src/artifacts.ts`) nạp `module.mjs` theo đường dẫn cố định, nên trong MỘT tiến trình, thư mục đã bị thay bằng bản mới vẫn trả về module cũ (bộ nhớ đệm import của ESM). CLI không bị vì mỗi lệnh là một tiến trình; host chạy lâu mà nâng module tại chỗ thì sẽ dùng mã cũ tới khi khởi động lại. Ca 06A vì vậy chạy mỗi bước trong tiến trình riêng. Cách sửa đề xuất (chờ lane sở hữu module-sdk): nạp theo URL có băm của gói (`?sha=<D>`) hoặc ghi rõ "nâng module cần khởi động lại".
+
 
 ## 8. Lát P0 (CER-L3, theo quyết định 2)
 
