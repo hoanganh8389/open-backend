@@ -37,6 +37,23 @@ export const MSG = {
     'na.title': 'Not on this instance', 'na.hint': 'This screen needs the {a} actions, which this server does not mount.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Every action you may call, read from /api/v1/openapi.json with your session.',
     // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events words (CONSOLE-OPS.md, approved 2026-12-29)
+    // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files (core.files.targets / core.files.list, upload, signed link, revoke)
+    'nav.files': 'Files', 'fil.title': 'Files',
+    'fil.hint': 'Files belong to a record. Upload goes to an upload target the app declared; the server checks the target\'s permission, size, type (by content) and the tenant quota. Source: GET /api/v1/files/targets and GET /api/v1/files.',
+    'fil.absent': 'This server does not serve files. Turn them on with createServer({ files: { uploads: [ … ] } }).',
+    'fil.quota': 'Used {u} of {q}', 'fil.target': 'Upload target', 'fil.record': 'Record id', 'fil.open': 'Show files', 'fil.badRecord': 'A record id is letters, digits, - _ . : (1–64).',
+    'fil.noTargets': 'No upload target applies to you', 'fil.noTargetsHint': 'The app declares targets in createServer({ files: { uploads } }); each needs a permission of yours.',
+    'fil.pick': 'Pick a target and a record', 'fil.pickHint': 'Files are listed per record: type the id of a record of that collection.',
+    'fil.of': 'Files of {d}', 'fil.empty': 'No file on this record', 'fil.emptyHint': 'Upload one with Upload….', 'fil.truncated': 'Showing the newest 200.',
+    'fil.h.file': 'File', 'fil.h.type': 'Type', 'fil.h.size': 'Size', 'fil.h.added': 'Added',
+    'fil.upload': 'Upload…', 'fil.uploadSheet': 'Upload to {d}', 'fil.uploadHint': 'Up to {m}, types: {a}. The server decides the type from the content, not the name.',
+    'fil.file': 'File', 'fil.send': 'Upload', 'fil.readOnly': 'Read only: uploading here needs {p}.',
+    'fil.link': 'Get link…', 'fil.linkSheet': 'Signed link — {f}', 'fil.ttl': 'Valid for', 'fil.inline': 'Open in the browser (inline) when the type is safe',
+    'fil.linkReady': 'Link ready · expires {t}', 'fil.copy': 'Copy', 'fil.linkHint': 'The link carries a signature, not your session. Anyone with it can download until it expires or is revoked.',
+    'fil.get': 'Get link', 'fil.revoke': 'Revoke links…', 'fil.revokeSheet': 'Revoke every link of {f}?', 'fil.revokeBody': 'Every signed link handed out for this file stops working (410). New links can still be made.',
+    'fil.err.FILE_TOO_LARGE': 'Too large for this target ({m} at most).', 'fil.err.FILE_TYPE_NOT_ALLOWED': 'This type is not accepted here (detected: {d}).',
+    'fil.err.FILE_QUOTA_EXCEEDED': 'The tenant quota is used up ({u} of {q}). Remove files or ask for a bigger quota.',
+    'fil.s30': '30 seconds', 'fil.s300': '5 minutes', 'fil.s900': '15 minutes',
     'nav.operate': 'Operate', 'nav.jobs': 'Jobs', 'nav.events': 'Events',
     'job.title': 'Jobs', 'job.hint': 'Background jobs and schedules this app defines, and how their runs are doing in this tenant. Source: GET /api/v1/jobs (core.jobs.list).',
     'job.h.job': 'Job', 'job.h.kind': 'Kind', 'job.h.every': 'Runs', 'job.h.pending': 'Waiting', 'job.h.retry': 'Retrying', 'job.h.dead': 'Dead', 'job.h.last': 'Last done', 'job.h.error': 'Last error',
@@ -141,6 +158,23 @@ export const MSG = {
     'st.retry': 'Thử lại', 'st.signIn': 'Đăng nhập lại',
     'na.title': 'Bản cài này không có', 'na.hint': 'Màn này cần các action {a}, máy chủ này không gắn.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Mọi action bạn được gọi, đọc từ /api/v1/openapi.json bằng phiên của bạn.',
+    // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Tệp
+    'nav.files': 'Tệp', 'fil.title': 'Tệp',
+    'fil.hint': 'Tệp thuộc về một bản ghi. Tải lên đi vào một đích tải lên app đã khai; máy chủ kiểm quyền của đích, cỡ, kiểu (theo nội dung) và hạn mức đơn vị. Nguồn: GET /api/v1/files/targets và GET /api/v1/files.',
+    'fil.absent': 'Máy chủ này không phục vụ tệp. Bật bằng createServer({ files: { uploads: [ … ] } }).',
+    'fil.quota': 'Đã dùng {u} trên {q}', 'fil.target': 'Đích tải lên', 'fil.record': 'Mã bản ghi', 'fil.open': 'Xem tệp', 'fil.badRecord': 'Mã bản ghi gồm chữ, số, - _ . : (1–64 ký tự).',
+    'fil.noTargets': 'Không có đích tải lên nào dùng được với bạn', 'fil.noTargetsHint': 'App khai đích trong createServer({ files: { uploads } }); mỗi đích cần một quyền bạn có.',
+    'fil.pick': 'Chọn một đích và một bản ghi', 'fil.pickHint': 'Tệp liệt kê theo bản ghi: gõ mã một bản ghi của bộ sưu tập đó.',
+    'fil.of': 'Tệp của {d}', 'fil.empty': 'Bản ghi này chưa có tệp', 'fil.emptyHint': 'Tải lên bằng Tải lên….', 'fil.truncated': 'Đang hiện 200 tệp mới nhất.',
+    'fil.h.file': 'Tệp', 'fil.h.type': 'Kiểu', 'fil.h.size': 'Cỡ', 'fil.h.added': 'Thêm lúc',
+    'fil.upload': 'Tải lên…', 'fil.uploadSheet': 'Tải lên {d}', 'fil.uploadHint': 'Tối đa {m}, kiểu: {a}. Máy chủ xét kiểu theo nội dung, không theo tên.',
+    'fil.file': 'Tệp', 'fil.send': 'Tải lên', 'fil.readOnly': 'Chỉ xem: tải lên ở đây cần {p}.',
+    'fil.link': 'Lấy đường dẫn…', 'fil.linkSheet': 'Đường dẫn ký — {f}', 'fil.ttl': 'Hiệu lực', 'fil.inline': 'Mở trong trình duyệt (inline) khi kiểu an toàn',
+    'fil.linkReady': 'Đã có đường dẫn · hết hạn {t}', 'fil.copy': 'Chép', 'fil.linkHint': 'Đường dẫn mang chữ ký, không mang phiên của bạn. Ai có nó đều tải được cho tới khi hết hạn hoặc bị thu hồi.',
+    'fil.get': 'Lấy đường dẫn', 'fil.revoke': 'Thu hồi đường dẫn…', 'fil.revokeSheet': 'Thu hồi mọi đường dẫn của {f}?', 'fil.revokeBody': 'Mọi đường dẫn ký đã cấp cho tệp này ngừng dùng được (410). Vẫn cấp được đường dẫn mới.',
+    'fil.err.FILE_TOO_LARGE': 'Quá cỡ của đích này (tối đa {m}).', 'fil.err.FILE_TYPE_NOT_ALLOWED': 'Đích này không nhận kiểu tệp này (nhận ra: {d}).',
+    'fil.err.FILE_QUOTA_EXCEEDED': 'Đơn vị đã dùng hết hạn mức ({u} trên {q}). Gỡ bớt tệp hoặc xin nâng hạn mức.',
+    'fil.s30': '30 giây', 'fil.s300': '5 phút', 'fil.s900': '15 phút',
     'nav.operate': 'Vận hành', 'nav.jobs': 'Việc nền', 'nav.events': 'Sự kiện',
     'job.title': 'Việc nền', 'job.hint': 'Việc nền và lịch app khai, cùng tình trạng các lượt chạy ở đơn vị này. Nguồn: GET /api/v1/jobs (core.jobs.list).',
     'job.h.job': 'Việc', 'job.h.kind': 'Loại', 'job.h.every': 'Nhịp', 'job.h.pending': 'Chờ', 'job.h.retry': 'Đang thử lại', 'job.h.dead': 'Hết lượt', 'job.h.last': 'Xong lần cuối', 'job.h.error': 'Lỗi cuối',
@@ -222,7 +256,10 @@ export function tr(locale, key, params = {}) {
 }
 
 // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
-const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground', 'logs']);
+// [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files (#/files?target=&id=)
+const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground', 'logs', 'files']);
+const FILE_TARGET = /^[a-z0-9][a-z0-9_.-]{0,39}$/;
+const FILE_RECORD = /^[A-Za-z0-9_.:-]{1,64}$/;
 const TABS = new Set(['records', 'schema', 'rules']);
 const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
 
@@ -254,6 +291,11 @@ export function parseRoute(hash) {
     const trace = /^[0-9a-f]{32}$/.test(u.get('trace') ?? '') ? u.get('trace') : null; const ev = /^\d{1,19}$/.test(u.get('ev') ?? '') ? u.get('ev') : null;
     return { page: 'logs', q, tab, ...(tab === 'requests' && trace ? { trace } : {}), ...(tab === 'evidence' && ev ? { ev } : {}) };
   }
+  // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: the picked target and record live in the URL
+  if (parts[0] === 'files') {
+    const u = new URLSearchParams(query); const target = u.get('target') ?? ''; const id = u.get('id') ?? '';
+    return { page: 'files', ...(FILE_TARGET.test(target) ? { target } : {}), ...(FILE_TARGET.test(target) && FILE_RECORD.test(id) ? { id } : {}) };
+  }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
 }
@@ -262,6 +304,7 @@ export function parseRoute(hash) {
 export function routeHash(r) {
   const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
   if (r.page === 'logs') { const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace); if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`; }
+  if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
   if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
   if (r.page !== 'collection') return `#/${r.page}${qs}`;
   const base = `#/c/${encodeURIComponent(r.entity)}/${r.tab ?? 'records'}`;
@@ -793,4 +836,43 @@ export function traceFacts(d) {
   const st = root?.attributes?.['http.response.status_code'];
   return { status: typeof st === 'number' ? st : null, actions: (d?.actions ?? []).map((a) => ({ action: a.action, outcome: a.outcome, code: a.code ?? null, ms: a.durationMs })),
     spans: spans.length, sql: d?.sqlCount ?? 0, ms: d?.durationMs ?? 0 };
+}
+
+// [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: pure helpers (sizes, the record form, the three sheets). Reads go through core.files.targets / core.files.list; writes are the
+//   existing upload and revoke routes and the core.files.link read. The server checks everything again.
+const UNITS = ['B', 'KB', 'MB', 'GB'];
+/** Size in bytes ⇒ "184 KB" (1024 steps); the number itself goes through the caller's formatter `fmt`. */
+export function sizeText(bytes, fmt = (n) => String(n)) {
+  let v = Number(bytes) || 0; let i = 0;
+  while (v >= 1024 && i < UNITS.length - 1) { v /= 1024; i += 1; }
+  return `${fmt(i === 0 ? v : Math.round(v * 10) / 10)} ${UNITS[i]}`;
+}
+
+/** The record form: `{ route }` to open, or `{ error }`. */
+export function filesOpen(locale, target, id) {
+  const t = String(target ?? '').trim(); const i = String(id ?? '').trim();
+  if (!FILE_TARGET.test(t) || !FILE_RECORD.test(i)) return { error: tr(locale, 'fil.badRecord') };
+  return { route: { page: 'files', target: t, id: i } };
+}
+
+/** An upload refusal in words, from the core's error (code + details). Other errors keep their own message. */
+export function uploadError(locale, err, fmt) {
+  const code = err?.code; const d = err?.details ?? {};
+  if (code === 'FILE_TOO_LARGE') return tr(locale, 'fil.err.FILE_TOO_LARGE', { m: sizeText(d.maxBytes, fmt) });
+  if (code === 'FILE_TYPE_NOT_ALLOWED') return tr(locale, 'fil.err.FILE_TYPE_NOT_ALLOWED', { d: d.detected ?? '—' });
+  if (code === 'FILE_QUOTA_EXCEEDED') return tr(locale, 'fil.err.FILE_QUOTA_EXCEEDED', { u: sizeText(d.usedBytes, fmt), q: sizeText(d.quotaBytes, fmt) });
+  return err?.message ?? String(err);
+}
+
+/** Link lifetimes the sheet offers (seconds), within the core's 30 … 3600. */
+export const LINK_TTLS = [30, 300, 900];
+/** The core.files.link read from its sheet. */
+export function linkRequest(sheet) {
+  if (!sheet?.attachmentId || !LINK_TTLS.includes(Number(sheet.ttlSec))) return null;
+  return { action: 'core.files.link', input: { attachmentId: String(sheet.attachmentId), ttlSec: Number(sheet.ttlSec), inline: !!sheet.inline } };
+}
+/** The revoke write from its sheet, or null until ticked. */
+export function revokeRequest(sheet) {
+  if (!sheet?.confirmed || !sheet.attachmentId) return null;
+  return { method: 'POST', path: '/api/v1/files/link/revoke', body: { attachmentId: String(sheet.attachmentId) } };
 }
