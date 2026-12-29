@@ -3,12 +3,12 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 38,
+  "score": 38.8,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 92,
-  "checksTotal": 92,
+  "checksPass": 93,
+  "checksTotal": 93,
   "pillars": [
     {
       "id": "OB01",
@@ -733,9 +733,9 @@
       "weight": 4,
       "lane": "OB-L3",
       "owner": "OB-L3",
-      "level": 1,
-      "points": 0.8,
-      "why": "Lean requirement missing: OB16-R2",
+      "level": 2,
+      "points": 1.6,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 20,
       "checks": [
         {
@@ -764,6 +764,12 @@
         },
         {
           "file": "packages/platform/test/lf07-silk-reuse.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/cli/test/lean08-independent-silk.test.mjs",
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
