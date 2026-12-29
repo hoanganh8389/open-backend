@@ -473,15 +473,16 @@ test('model p3 Live: SSE parser across chunks, the chip state from every frame, 
 
 test('p3 Live on a real server: the app mounts the stream (extend); the owner gets ready + a notification + end; a reset on an unknown cursor; a guest is refused', { skip }, async () => {
   await seed();
-  const { mountNotificationStreamRoutes } = await import('../../platform/dist/core/events-stream.js');
-  const s = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app, { maxMs: 700, pollMs: 100 }) });
+  const { mountNotificationStreamRoutes, openNotificationStreams } = await import('../../platform/dist/core/events-stream.js');
+  const s = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app, { maxMs: 3000, pollMs: 100 }) });
   handles.push(s);
   const owner = await login(s.app, who.owner);
   const me = (await s.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: owner })).json().data;
   const pg = (await import('node:module')).createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
   // the stream gives what arrives AFTER it opens: open it, then a notification for the owner comes in
   const open = s.app.inject({ method: 'GET', url: '/api/v1/notifications/stream', headers: M.streamHeaders(owner.authorization.slice(7), null) });
-  await new Promise((ok) => setTimeout(ok, 200));
+  for (let i = 0; i < 100 && openNotificationStreams() === 0; i++) await new Promise((ok) => setTimeout(ok, 50)); // wait until the stream is open (no race under load)
+  assert.ok(openNotificationStreams() > 0, 'the stream opened');
   const c = new pg.Client({ connectionString: url }); await c.connect();
   try {
     const t = (await c.query("SELECT id FROM tenants WHERE code = 'main'")).rows[0].id;
