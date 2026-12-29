@@ -677,8 +677,19 @@
     {
       "id": "LEAN-09",
       "stage": "M2",
-      "lane": "OB-L4",
-      "what": "runtime denial across collection, record, storage, events, API and MCP, not only in the UI"
+      "lane": "OB-L3",
+      "what": "runtime denial across collection, record, storage, events, API and MCP, not only in the UI",
+      "checks": [
+        "packages/platform/test/lean09-runtime-denial.test.mjs",
+        "packages/platform/test/ob03-r2a-access.test.mjs",
+        "packages/platform/test/ob03-r2b-rows.test.mjs",
+        "packages/platform/test/ob03-r2c-list.test.mjs",
+        "packages/platform/test/file-links.test.mjs",
+        "packages/platform/test/ob11-upload.test.mjs",
+        "packages/platform/test/ob10-sse.test.mjs",
+        "packages/platform/test/ob10-domain-stream.test.mjs",
+        "packages/platform/test/ob14-mcp-human-confirm.test.mjs"
+      ]
     },
     {
       "id": "LEAN-10",

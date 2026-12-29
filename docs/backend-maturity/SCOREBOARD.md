@@ -50,7 +50,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-06 | M2 | OB-L4 | time to first backend and to first authenticated CRUD measured, preconditions stated | NOT_RUN |
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | NOT_RUN |
 | LEAN-08 | M5 | OB-L4 | an independent agent uses a canonical Silk with evidence | NOT_RUN |
-| LEAN-09 | M2 | OB-L4 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | NOT_RUN |
+| LEAN-09 | M2 | OB-L3 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | PASS |
 | LEAN-10 | M4 | OB-L4 | required service count, resource footprint and workload measured and published | NOT_RUN |
 
 A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.

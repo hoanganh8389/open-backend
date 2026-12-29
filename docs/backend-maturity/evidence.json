@@ -2332,6 +2332,42 @@
       "commit": "e9f1f644c07862cf2509da2efd5d4684ba668082",
       "at": "2026-12-29T03:45:37.031Z"
     },
+    "packages/platform/test/lean09-runtime-denial.test.mjs": {
+      "sha": "e2428dded10d78c42db36026dab450388da500c1927e57bdd5afe07abfa4f11c",
+      "exit": 0,
+      "ms": 12597,
+      "tests": [
+        {
+          "name": "ma trận LEAN-09: đủ sáu lớp; mọi ô trỏ test cũ còn tồn tại đúng tên",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 khách: không phiên ⇒ 401 ở collection, lưu trữ, sự kiện, MCP",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 collection + REST: vai giới hạn ⇒ 403 ở list / get / tạo / sửa / lưu trữ; CSDL nguyên vẹn; chủ cùng đường ⇒ được",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 bản ghi: bản ghi của đơn vị khác ⇒ 404 cả với người có đủ quyền; danh sách không lộ",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 lưu trữ: không quyền ⇒ không xin được đường dẫn, không tải lên được; tệp đơn vị khác ⇒ 404; chủ ⇒ tải được",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 sự kiện: luồng sự kiện miền không quyền ⇒ 403; luồng thông báo không giao tin theo quyền người thiếu quyền",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 MCP: công cụ không quyền không có trong tools/list; gọi thẳng ⇒ NOT_FOUND, không chạy; chủ thấy và đọc được",
+          "status": "pass"
+        }
+      ],
+      "commit": "fe31f108e8da3624de0bd663cf297da861829a60",
+      "at": "2026-12-29T04:15:38.548Z"
     "packages/server/test/ob03-r3-rules-editor.test.mjs": {
       "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
       "exit": 0,

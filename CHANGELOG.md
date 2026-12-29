@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-09 -->
+- **Gate LEAN-09 now has evidence: a person without permission is refused by the server at every layer, not only hidden in the UI.** A new matrix test (`lean09-runtime-denial`) signs in a real user with a limited role over HTTP under the `oc_app` database role and checks the server answer at each layer: collection list / get / create / update / archive (403), another tenant's record (404, not in the list), file link and upload (403, no file written; another tenant's file 404), domain-event stream (403) and notification stream (permission-addressed messages not delivered), and MCP (tools hidden from `tools/list`, direct calls `NOT_FOUND`, nothing runs). A user with the permission takes the same routes and succeeds. Cells already proven elsewhere (row rules, revoked links, permission loss mid-stream, agent self-approval) are referenced by file and test name, and the matrix fails if one of them is renamed or removed. No runtime code changed.
+
 <!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 -->
 - **The console edits the rules of a collection (OB03-R3).** On a collection declared with `access`, the Rules tab shows each operation (list, view, create, update, delete = archive) × each role, read only first. With `users:write`, **Edit rules…** lets an admin mark cells of one tenant role, give a reason, confirm (before → after, people holding the role) and save through `core.roles.update` only. A stale version asks to reload; a change that opens a high-risk permission asks for the password (`core.auth.step-up`) and saves again. System roles, grants from the base role and deny rules are locked with a reason; rule conditions are shown read only. With the console on, the server now also mounts `core.roles.get` and `core.roles.update`; other role writes stay off. Phone: one role at a time.
 
