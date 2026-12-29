@@ -94,7 +94,7 @@ OB03-R3 trên bảng Lean ("policy editor in the console") còn thiếu. Khung o
 - r5.
 
 **B — mã:**
-- G4 (OB-L1): `access` tuỳ chọn trong `core.meta.entities` + test;
+- [x] G4 (OB-L1): `access` tuỳ chọn trong `core.meta.entities` + test (`ob03-g4-meta-access`); <!-- [2026-12-29 10:37 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 -->
 - màn trong console (OB-L4), chỉ gọi `core.roles.matrix` / `core.roles.list` / `core.roles.update`;
 - test: thiếu `users:write` ⇒ nút khoá và `PATCH` trả `FORBIDDEN`; `version` cũ ⇒ `VERSION_STALE`, không ghi; không có `devtools:read` ⇒ 404;
 - self-check trình duyệt cho màn.

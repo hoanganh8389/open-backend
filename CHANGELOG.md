@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:37 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3-G4 -->
+- **`core.meta.entities` lists the per-operation permissions of a collection.** A collection declared with `access` now carries an optional `access` object: `list`, `view`, `create`, `update`, `delete` (null when the operation does not exist), plus `place` and `docDate` when declared. Entities declared with the old `permissions` are unchanged, and so is `entityMeta`. The rules editor (OB03-R3) reads it to show one row per operation.
+
 <!-- [2026-12-29 10:08 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **Core tests now run as the app role by default.** `csdlMoi` sets `DB_SET_ROLE=oc_app` before the core configuration loads, so every test that builds its database through it runs under row-level security, as a real install does. A test that genuinely needs the database owner must say so with `process.env.BIZCITY_TEST_VAI = 'chu'` before `csdlMoi`; on the first `csdlMoi` of a process a gate throws when the loaded configuration runs with no role and no such declaration, or when the declared and loaded roles disagree. New test `csdl-vai-mac-dinh` (red before: 0/3, after: 3/0) checks that the core connection is `oc_app` and cannot bypass RLS. The oc_app sweep ran every test file under this role; no test needed the owner opt-in.
 

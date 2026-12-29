@@ -367,6 +367,9 @@ function labelKeyProblems(input: AnyEntityInput): string[] {
   return all.filter(([, k]) => k !== undefined && !isMessageId(k)).map(([n, k]) => `${n}labelKey "${String(k)}" phải dạng <vùng tên>:<khoá>`);
 }
 
+// [2026-12-29 10:34 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 — giữ ngoài EntityDef / entityMeta để không đổi chữ ký công khai (api-surface 0 phá vỡ); createdAt là tên cột nên không nêu
+const declaredAccess = new WeakMap<EntityDef, Record<string, unknown>>();
+
 // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — chuẩn hoá quyền: access (theo thao tác) hoặc permissions cũ; báo lỗi khai vào bad
 type AnyEntityInput = Omit<EntityInput, 'permissions'> & { permissions?: EntityInput['permissions']; access?: EntityAccess };
 function accessOf(input: AnyEntityInput, bad: string[]): { acc: Record<EntityOperation, Permission | null>; perms: { read: Permission; write?: Permission } } {
@@ -870,6 +873,8 @@ function buildEntity(input: AnyEntityInput): EntityDef {
 
   const def: EntityDef = { ...input, permissions: perms, access: acc, schemas: { create, patch, output }, listDef: listed.def, actions, ...(importer ? { importer } : {}) };
   registry.set(input.key, def);
+  // [2026-12-29 10:34 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 — nhớ access ĐÃ KHAI (năm quyền + place + docDate) cho core.meta.entities; thực thể khai permissions cũ không có
+  if (input.access) declaredAccess.set(def, { ...acc, ...(input.access.place ? { place: { ...input.access.place } } : {}), ...(input.access.docDate ? { docDate: input.access.docDate } : {}) });
   return def;
 }
 
@@ -1218,6 +1223,6 @@ export const entitiesMetaAction = defineAction({
   // [2026-12-07 12:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-09 L-179 — thực thể của module đã tắt ở đơn vị / không nạp ⇒ không nêu (như màn, menu, tìm). Trước đây vẫn nêu: giao diện dựng form cho API 404 / bị chặn.
   async handler(ctx) {
     const off = await disabledGatedModules(ctx.tenant?.id || undefined);
-    return { entities: listEntities().filter((e) => ctx.can(e.permissions.read) && !off.has(e.key.split('.')[0]!)).map((e) => entityMeta(e)) };
+    return { entities: listEntities().filter((e) => ctx.can(e.permissions.read) && !off.has(e.key.split('.')[0]!)).map((e) => { const acc = declaredAccess.get(e); return acc ? { ...entityMeta(e), access: acc } : entityMeta(e); }) }; // [2026-12-29 10:34 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 — access tuỳ chọn, chỉ collection khai access
   },
 });
