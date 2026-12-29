@@ -70,7 +70,8 @@ try {
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); res.raw = { role, error: e.code ?? e.message }; } finally { await c.end(); }
     data = res;
   } else if (arg.op === 'export') data = await S.exportInstance({ file: arg.file, tools });
-  else if (arg.op === 'restore') data = await S.restoreInstance({ file: arg.file, tools });
+  // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — restore with arg.jobs (parallel pg_restore); returns the pg_restore flags that ran
+  else if (arg.op === 'restore') data = { ...(await S.restoreInstance({ file: arg.file, tools, ...(arg.jobs !== undefined ? { jobs: arg.jobs } : {}) })), restoreArgs: tools.lastRestoreArgs ?? null };
   // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — negative case: take ONE table away from a role that keeps its other grants
   else if (arg.op === 'revoke-one') { await q(`REVOKE SELECT ON ${arg.table} FROM ${arg.role}`); data = { revoked: arg.table }; }
   else if (arg.op === 'migrate') data = { applied: await S.migrate({ runtimeRole: arg.role }) };

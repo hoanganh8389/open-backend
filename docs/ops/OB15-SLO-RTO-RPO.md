@@ -32,6 +32,17 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measu
 - The large database and every dump are removed afterwards.
 - The 1 GB run takes over an hour, so it is **not** part of the board check. The board check only verifies the record: at least 3 runs, stats recomputed, a dump of about 1 GB (0.75–1.5×), the restore point property, and the machine profile.
 
+### Parallel restore (second record, not measured yet)
+
+<!-- [2026-12-29 11:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — the serial 1 GB restore misses the approved 5 min (median 11.5 min): try pg_restore --jobs before the owner decides -->
+```bash
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --jobs 4 --write
+```
+
+- `bizcity instance restore <file.dump> --jobs N` (and `restoreInstance({ jobs })`) runs `pg_restore --jobs=N` on the same custom-format export. The checks after the restore are the same. N is 1–16; a bad value is refused before the target database is touched.
+- The parallel run is written to `ob15-rto-size-1024mb-j4.json`, next to the serial record, and does not overwrite it. The record carries `restoreJobs`, and every run shows that pg_restore ran with `--jobs=4`.
+- Status: the code and a small live drill pass. **The 1 GB run has not been measured yet.** It needs a quiet window on the shared Postgres: seeding 1 GB took 4.7 h last time.
+
 ## What the numbers do not say
 
 - The small drill uses the sample app (a few hundred kB dump). The size drill covers one larger size; restore time for other sizes is not measured.
