@@ -689,7 +689,10 @@
       "id": "LEAN-07",
       "stage": "M2",
       "lane": "OB-L0",
-      "what": "no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust"
+      "what": "no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust",
+      "checks": [
+        "packages/platform/test/lean07-reuse-receipts.test.mjs"
+      ]
     },
     {
       "id": "LEAN-08",

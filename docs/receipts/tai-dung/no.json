@@ -1,0 +1,66 @@
+{
+  "schema": "bizcity_reuse_debt@1",
+  "note": "[2026-12-29 11:49 AM Johnny Chu - Chu Hoàng Anh] LEAN-07 — sổ nợ của app TRONG repo: phát hiện đã biết, có lý do. Nợ chỉ giảm: tools/bien-nhan-tai-dung.mjs --check KHÔNG ĐẠT khi có phát hiện mới ngoài sổ hoặc một dòng không còn xảy ra.",
+  "items": [
+    {
+      "app": "examples/personal-assets",
+      "file": "app.mjs",
+      "area": "Action",
+      "what": "route HTTP tự đăng ký",
+      "reason": "Mẫu tự dựng máy chủ Fastify từ mảnh lõi (mountActions, authPlugin…) thay vì createServer của @bizcity/server; route phụ (health, /app/routes, phục vụ web) đi theo. Chuyển sang createServer là việc của chủ mẫu, không làm trong PR LEAN-07.",
+      "recordedBy": "OB-L1",
+      "since": "2026-12-29",
+      "decision": "chờ OB-L0 / chủ mẫu: chuyển sang createServer hay giữ làm mẫu ghép tay"
+    },
+    {
+      "app": "examples/personal-assets",
+      "file": "deps.mjs",
+      "area": "UAR",
+      "what": "framework web riêng",
+      "reason": "Mẫu tự dựng máy chủ Fastify từ mảnh lõi (mountActions, authPlugin…) thay vì createServer của @bizcity/server; route phụ (health, /app/routes, phục vụ web) đi theo. Chuyển sang createServer là việc của chủ mẫu, không làm trong PR LEAN-07.",
+      "recordedBy": "OB-L1",
+      "since": "2026-12-29",
+      "decision": "chờ OB-L0 / chủ mẫu: chuyển sang createServer hay giữ làm mẫu ghép tay"
+    },
+    {
+      "app": "examples/personal-assets",
+      "file": "run.mjs",
+      "area": "Action",
+      "what": "route HTTP tự đăng ký",
+      "reason": "Mẫu tự dựng máy chủ Fastify từ mảnh lõi (mountActions, authPlugin…) thay vì createServer của @bizcity/server; route phụ (health, /app/routes, phục vụ web) đi theo. Chuyển sang createServer là việc của chủ mẫu, không làm trong PR LEAN-07.",
+      "recordedBy": "OB-L1",
+      "since": "2026-12-29",
+      "decision": "chờ OB-L0 / chủ mẫu: chuyển sang createServer hay giữ làm mẫu ghép tay"
+    },
+    {
+      "app": "examples/personal-assets",
+      "file": "serve.mjs",
+      "area": "Action",
+      "what": "route HTTP tự đăng ký",
+      "reason": "Mẫu tự dựng máy chủ Fastify từ mảnh lõi (mountActions, authPlugin…) thay vì createServer của @bizcity/server; route phụ (health, /app/routes, phục vụ web) đi theo. Chuyển sang createServer là việc của chủ mẫu, không làm trong PR LEAN-07.",
+      "recordedBy": "OB-L1",
+      "since": "2026-12-29",
+      "decision": "chờ OB-L0 / chủ mẫu: chuyển sang createServer hay giữ làm mẫu ghép tay"
+    },
+    {
+      "app": "templates/minimal-app",
+      "file": "app.mjs",
+      "area": "Action",
+      "what": "route HTTP tự đăng ký",
+      "reason": "Mẫu tự dựng máy chủ Fastify từ mảnh lõi (mountActions, authPlugin…) thay vì createServer của @bizcity/server; route phụ (health, /app/routes, phục vụ web) đi theo. Chuyển sang createServer là việc của chủ mẫu, không làm trong PR LEAN-07.",
+      "recordedBy": "OB-L1",
+      "since": "2026-12-29",
+      "decision": "chờ OB-L0 / chủ mẫu: chuyển sang createServer hay giữ làm mẫu ghép tay"
+    },
+    {
+      "app": "templates/minimal-app",
+      "file": "deps.mjs",
+      "area": "UAR",
+      "what": "framework web riêng",
+      "reason": "Mẫu tự dựng máy chủ Fastify từ mảnh lõi (mountActions, authPlugin…) thay vì createServer của @bizcity/server; route phụ (health, /app/routes, phục vụ web) đi theo. Chuyển sang createServer là việc của chủ mẫu, không làm trong PR LEAN-07.",
+      "recordedBy": "OB-L1",
+      "since": "2026-12-29",
+      "decision": "chờ OB-L0 / chủ mẫu: chuyển sang createServer hay giữ làm mẫu ghép tay"
+    }
+  ]
+}
