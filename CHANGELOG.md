@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L2 runner-pg churn -->
+- **`runner-pg` now proves its isolation while other databases come and go.** The three runner cases (1 / 2 / 4 workers, two concurrent runs, batch timeout) run with a loop that keeps creating and dropping foreign databases named like other test files' (`oc_t_console_<hash>_p<pid>_…`, `oc_t_console_browser_…_r000000b1`), and check "no orphan of this run, decoys kept" (L-293, #1230) while those databases still exist. The whole-server before / after check that the full suite on 65ffdd85 ran (before #1230) goes red 3/3 under the same loop; the current check is green 4/4.
+
 <!-- [2026-12-30 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2-L82 -->
 - **L-82 red/green control re-run, so FL-02 and FL7-09 pass again (L-296).** c536fb94 changed `action-negative.test.mjs` (it now also loads `golden/test-grant.sql`), so the control in `docs/trust/fl-doi-chung.json` pinned an old file hash and read as stale. Re-run for real on e09959a3: with the caller check at `actions.ts:711` disabled and dist rebuilt, 7 tests, 6 pass, 1 fail (the idempotency-key-by-caller case); fix restored, 7/7. The new hash, commit and time are recorded.
 
