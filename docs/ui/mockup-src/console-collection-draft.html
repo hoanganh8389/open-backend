@@ -1,0 +1,276 @@
+<!doctype html>
+<!-- [2026-12-29 10:44 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 — mockup "collection draft from the console" (m1…m5) — CHỜ DUYỆT, chưa có mã.
+     Khung 1400 × 900; mở #m1 … #m5 để xem / chụp. Cùng khuôn + token với console.html (o1…o8) và console-rules.html (r1…r5).
+     Ba bước trong một ActionSheet: ① khai báo (không ghi gì) ② plan (bản nháp + mọi tệp chờ: pending / refused / reviewed) ③ apply (gõ tên bảng + step-up).
+     Chỉ quản trị (devtools:read); người khác nhận 404 của lõi như console. Mọi tên, mã, số liệu là MINH HOẠ. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open Backend console — Collection draft mockup m1…m5</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { background: #c9ced8; margin: 0; font-family: Manrope, "Segoe UI", sans-serif; color: var(--foreground); }
+  .fr { width: 1400px; height: 900px; margin: 24px auto; background: var(--background); position: relative; overflow: hidden; display: grid; grid-template-rows: 52px 1fr 24px; }
+  body.one .fr { margin: 0; } body.one .fr:not(:target) { display: none; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .top b { font-size: 16px; } .top span { color: var(--muted-foreground); font-size: 13px; } .top .me { margin-left: auto; font-size: 13px; color: var(--foreground); }
+  .body { display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+  .nav { background: var(--sidebar); padding: 14px 10px; display: grid; align-content: start; gap: 4px; }
+  .nav a { padding: 8px 12px; border-radius: 8px; font-size: 15px; } .nav a.on { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+  .nav .grp { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; padding: 10px 12px 2px; }
+  .main { padding: 46px 28px 18px; display: grid; gap: 14px; align-content: start; min-height: 0; overflow: hidden; }
+  .foot { display: flex; justify-content: flex-end; align-items: center; padding: 0 16px; font-size: 12px; color: var(--muted-foreground); }
+  .cap { position: absolute; left: 240px; top: 60px; font-size: 13px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; z-index: 5; }
+  .demo { position: absolute; right: 16px; top: 60px; font-size: 12px; color: var(--warning); background: var(--warning-soft); border: 1px solid #ecd9a3; border-radius: 6px; padding: 2px 8px; z-index: 5; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+  .sheet { width: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); display: grid; align-content: start; }
+  .sheet > header { display: flex; align-items: baseline; gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); } .sheet > header h2 { margin: 0; font-size: 18px; flex: 1; }
+  .sheet > footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .flds { padding: 14px 20px; display: grid; gap: 12px; align-content: start; }
+  .f { display: grid; gap: 4px; } .f label { font-size: 13px; font-weight: 600; } .f label small { font-weight: 400; color: var(--muted-foreground); }
+  .in { height: 36px; border: 1px solid var(--input); border-radius: 8px; padding: 0 10px; display: flex; align-items: center; font-size: 14px; background: var(--card); }
+  .in.ro { background: var(--muted); color: var(--muted-foreground); } .in.ta { height: auto; min-height: 52px; align-items: flex-start; padding-top: 8px; } .in.bad-in { border-color: var(--destructive); }
+  .btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+  .btn.pri { background: var(--primary); border-color: var(--primary); color: #fff; } .btn.sm { height: 30px; font-size: 13px; padding: 0 10px; }
+  .btn.dng { background: var(--destructive); border-color: var(--destructive); color: #fff; } .btn.off { opacity: .5; } .btn.wide { justify-content: center; width: 100%; box-sizing: border-box; }
+  .hint { font-size: 13px; color: var(--muted-foreground); } .err { font-size: 13px; color: var(--destructive); }
+  .ok { border: 1px solid var(--success); background: var(--success-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .bad { border: 1px solid var(--destructive); background: var(--destructive-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .warn { border: 1px solid #ecd9a3; background: var(--warning-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .h { display: flex; align-items: center; gap: 10px; } .h h1 { margin: 0; font-size: 24px; flex: 1; }
+  .src { display: inline-flex; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--muted); color: var(--muted-foreground); align-items: center; white-space: nowrap; }
+  .src.g { background: var(--success-soft); color: var(--success); } .src.y { background: var(--warning-soft); color: var(--warning); } .src.r { background: var(--destructive-soft); color: var(--destructive); } .src.b { background: var(--primary-soft); color: var(--primary); }
+  .chip { display: inline-flex; height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 14px; align-items: center; font-size: 13px; background: var(--card); gap: 6px; }
+  .chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+  .fbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tb { width: 100%; border-collapse: collapse; font-size: 13px; } .tb th, .tb td { text-align: left; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  .tb th { color: var(--muted-foreground); font-weight: 600; background: var(--muted); } .tb td small { display: block; color: var(--muted-foreground); font-size: 12px; }
+  .tb tr.sel { background: var(--primary-soft); } .tb tr.dim td { color: var(--muted-foreground); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 16px; align-items: start; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .st4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .st { display: grid; gap: 8px; padding: 14px 16px; align-content: start; } .st b { font-size: 14px; }
+  .sk { height: 12px; border-radius: 6px; background: var(--muted); } .sk.w6 { width: 60%; } .sk.w8 { width: 80%; }
+  .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; } .kv span { color: var(--muted-foreground); }
+  .sec { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); } .sec h3 { margin: 0; font-size: 15px; flex: 1; }
+  .radio { display: grid; gap: 6px; } .radio label { display: flex; gap: 8px; align-items: center; font-size: 14px; } .radio i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--input); display: inline-block; flex: none; } .radio i.on { border: 5px solid var(--primary); }
+  .ck { width: 14px; height: 14px; border: 2px solid var(--input); border-radius: 3px; display: inline-block; flex: none; } .ck.on { background: var(--primary); border-color: var(--primary); }
+  .dlg { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 18px 20px; display: grid; gap: 10px; }
+  .dlg h3 { margin: 0; } .dlg p { margin: 0; font-size: 14px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tb td.cc, .tb th.cc { text-align: center; width: 76px; } .tb .mg td { background: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted-foreground); }
+  .yk { color: var(--success); font-weight: 700; } .nk { color: var(--destructive); font-weight: 700; } .zk { color: var(--subtle-foreground); }
+  /* trang đăng nhập (không có khung app) */
+  .auth { grid-template-rows: 52px 1fr 24px; }
+  .authbody { display: grid; grid-template-columns: repeat(3, 380px); gap: 28px; justify-content: center; align-content: center; }
+  .acard { background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 26px 26px 22px; display: grid; gap: 14px; align-content: start; }
+  .acard h2 { margin: 0; font-size: 20px; } .acard .lbl { font-size: 12px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .05em; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; } .logo i { width: 22px; height: 22px; border-radius: 6px; background: var(--brand); display: inline-block; }
+  .lnk { color: var(--primary); font-size: 13px; font-weight: 600; }
+  .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; } .meter i { height: 5px; border-radius: 3px; background: var(--muted); } .meter i.on { background: var(--success); }
+  .phone { width: 390px; height: 820px; border-radius: 36px; border: 10px solid #1c2433; background: var(--background); overflow: hidden; display: grid; grid-template-rows: 52px 1fr; }
+  .ptop { display: flex; align-items: center; gap: 8px; padding: 0 16px; background: var(--card); border-bottom: 1px solid var(--border); font-size: 15px; }
+  .pbody { padding: 12px; display: grid; gap: 10px; align-content: start; }
+  .psheet { margin-top: auto; background: var(--card); border-radius: 16px 16px 0 0; border-top: 1px solid var(--border); padding: 14px; display: grid; gap: 10px; }
+  .psheet .btn, .phone .btn.big { height: 44px; justify-content: center; }
+  .main { grid-template-columns: minmax(0, 1fr); } .st, .sheet, .dlg, .flds, .acard { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .grid2 > *, .grid3 > *, .st4 > *, .main > * { min-width: 0; }
+  .fr.ph { display: flex; gap: 40px; justify-content: center; align-items: center; grid-template-rows: none; }
+  .tb td.ed { cursor: pointer; } .tb td.chg { outline: 2px solid var(--primary); outline-offset: -3px; background: var(--primary-soft); }
+  .diff { display: grid; grid-template-columns: 1fr 24px 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+  .step { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted-foreground); } .step b { color: var(--primary); }
+  .lock { font-size: 12px; color: var(--muted-foreground); }
+  .tb th small { display: block; font-weight: 400; font-size: 11px; }
+</style>
+<!-- extra styles for this mockup -->
+<style>
+  .code { background: #141c28; color: #dbe3ee; border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 1.5; white-space: pre; overflow: hidden; }
+  .code .c { color: #8a97a8; } .code .k { color: #9ecbff; } .code .s { color: #b5e3a1; } .code .d { color: #ff9d9d; }
+  .vd { display: inline-flex; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 700; align-items: center; }
+  .vd.p { background: var(--primary-soft); color: var(--primary); } .vd.r { background: var(--destructive-soft); color: var(--destructive); } .vd.v { background: var(--success-soft); color: var(--success); }
+  .tb td.fx { width: 30%; }
+</style>
+</head>
+<body>
+<script>if (location.hash) document.body.classList.add('one');</script>
+
+<!-- m1 — new collection: draft form (ActionSheet step 1 of 3). Nothing is written. -->
+<section class="fr" id="m1">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main · profile dev</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a class="on">Collections</a><a>Modules</a><a>Migrations</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>New collection <small class="hint">· draft</small></h1><span class="chip on">① Define</span><span class="chip">② Plan</span><span class="chip">③ Apply</span></div>
+      <div class="hint">Describe the collection. The console writes <b>nothing</b> in this step: it builds the declaration and asks the server for a migration draft against the live schema (read-only owner connection, like <span class="mono">bizcity migrate draft</span>).</div>
+      <div class="grid2">
+        <div class="sheet">
+          <header><h2>Define collection</h2><span class="hint mono">defineCollection</span></header>
+          <div class="flds">
+            <div class="grid3" style="grid-template-columns:1fr 1fr 1fr;gap:12px">
+              <div class="f"><label>Key * <small>module.name</small></label><div class="in">support.feedback</div></div>
+              <div class="f"><label>Label *</label><div class="in">Feedback</div></div>
+              <div class="f"><label>Table <small>from the key</small></label><div class="in ro">support_feedback</div></div>
+            </div>
+            <div class="f"><label>Lifecycle</label><div class="radio" style="display:flex;gap:18px"><label><i class="on"></i>archive (can be restored)</label><label><i></i>delete</label></div></div>
+            <div class="f"><label>Fields *</label>
+              <table class="tb">
+                <thead><tr><th>Name</th><th>Type</th><th>Required</th><th>Search</th><th>Default</th><th></th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">title</td><td>text · max 120</td><td><i class="ck on"></i></td><td><i class="ck on"></i></td><td>—</td><td class="hint">✕</td></tr>
+                  <tr><td class="mono">rating</td><td>number</td><td><i class="ck on"></i></td><td><i class="ck"></i></td><td class="mono">0</td><td class="hint">✕</td></tr>
+                  <tr><td class="mono">note</td><td>text</td><td><i class="ck"></i></td><td><i class="ck"></i></td><td>—</td><td class="hint">✕</td></tr>
+                  <tr class="dim"><td colspan="6">＋ Add field · id, tenant_id, created_by, created_at, updated_at, archived_at are added for you</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="f"><label>Who may read / write <small>existing permissions; per-operation rules are edited on Rules after apply</small></label><div class="fbar"><span class="chip on">documents:read</span><span class="chip on">documents:write</span><span class="chip">＋</span></div></div>
+            <div class="err">rating: a required field needs a default when the table already has rows. New table: fine.</div>
+          </div>
+          <footer><span class="hint" style="flex:1">Your marks stay in this sheet until you close it.</span><span class="btn">Cancel</span><span class="btn pri">Build draft →</span></footer>
+        </div>
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="card st"><b>Declaration (code)</b><div class="code"><span class="k">export const</span> Feedback = defineCollection({
+  key: <span class="s">'support.feedback'</span>, label: <span class="s">'Feedback'</span>,
+  storage: { table: <span class="s">'support_feedback'</span> }, lifecycle: <span class="s">'archive'</span>,
+  access: { read: <span class="s">'documents:read'</span>, write: <span class="s">'documents:write'</span> },
+  fields: {
+    title: field.text(<span class="s">'Title'</span>, { max: 120, search: true }),
+    rating: field.number(<span class="s">'Rating'</span>, { default: 0 }),
+    note: field.text(<span class="s">'Note'</span>, { optional: true }),
+  },
+});</div><span class="hint">A collection is code. This text goes into the app's entities file (Q2), so the next deploy registers its list / get / create / update / archive actions.</span></div>
+          <div class="card st"><b>Change an existing collection</b><span class="hint">Open it from <b>Collections</b> → <b>Schema</b> → <b>Change fields…</b>: same three steps. Removing or renaming a field is allowed here but the plan will refuse it until someone reviews it (m2).</span></div>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Collections · new (ActionSheet, step 1 of 3)</div>
+  <span class="cap">m1 · Define — form builds the declaration; nothing written; draft built read-only</span><span class="demo">Sample data</span>
+</section>
+
+<!-- m2 — plan preview: draft SQL + plan with pending / refused / reviewed -->
+<section class="fr" id="m2">
+  <style>#m2 .grid2 { grid-template-columns: minmax(0, 1fr) 470px; } #m2 .code { font-size: 11px; }</style>
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main · profile dev</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><a class="on">Migrations</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Plan <small class="hint">· support.feedback</small></h1><span class="chip">① Define</span><span class="chip on">② Plan</span><span class="chip">③ Apply</span><span class="btn">← Back</span><span class="btn pri off">Apply locked: 1 refused file</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <div class="sec"><h3>What apply would run</h3><span class="src">same scan as&nbsp;<span class="mono">bizcity migrate plan</span></span></div>
+          <table class="tb">
+            <thead><tr><th>File</th><th>Verdict</th><th>Statement</th><th class="fx">What to do</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">0007_draft_support_feedback.sql<small>new table · from this draft</small></td><td><span class="vd p">pending</span></td><td class="mono">CREATE TABLE · RLS · policy · 1 index</td><td>Nothing: adds only.</td></tr>
+              <tr><td class="mono">0006_crm_drop_note.sql<small>already in the app, not applied</small></td><td><span class="vd r">refused</span></td><td class="mono">:3 DROP COLUMN note</td><td>Drops data. Back up, add the reviewed marker with a reason, or remove the file. <b>Apply is locked</b> until then.</td></tr>
+              <tr><td class="mono">0005_price_type.sql<small>already in the app, not applied</small></td><td><span class="vd v">reviewed</span></td><td class="mono">:1 ALTER COLUMN price TYPE</td><td><span class="hint">Reviewed: "prices fit numeric(18,2), checked 2026-12-29"</span></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">pending = will run · refused = <span class="mono">MIGRATION_DESTRUCTIVE_UNREVIEWED</span>, apply stops before any file · reviewed = carries the reviewed marker and a reason. Apply runs <b>every</b> pending file, not only this draft.</span></div>
+          <div class="sec" style="border-bottom:0"><h3>Refused by the draft</h3><span class="src y">1</span></div>
+          <div style="padding:0 18px 14px" class="warn">support_feedback.comment [drop-column]: in the database but not in the model. If it was renamed to <span class="mono">note</span>, write <span class="mono">ALTER TABLE … RENAME COLUMN</span> by hand. The draft never writes DROP or RENAME. <small class="hint">(shown when changing an existing collection)</small></div>
+        </div>
+        <div class="card st"><b>Draft SQL <small class="hint">· 0007_draft_support_feedback.sql.draft</small></b><div class="code"><span class="c">-- support.feedback → support_feedback (new table)</span>
+<span class="c">-- note: runtime role: no GRANT in this file —</span>
+<span class="c">--   `bizcity migrate apply` gives the role in</span>
+<span class="c">--   APP_RUNTIME_ROLE SELECT, INSERT, UPDATE, DELETE</span>
+<span class="c">--   through default privileges (no TRUNCATE)</span>
+<span class="k">CREATE TABLE IF NOT EXISTS</span> support_feedback (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  tenant_id bigint NOT NULL REFERENCES tenants(id) …,
+  title text NOT NULL CHECK (length(title) &lt;= 120),
+  rating numeric NOT NULL DEFAULT 0,
+  note text, archived_at timestamptz, …
+);
+<span class="k">ALTER TABLE</span> support_feedback <span class="k">ENABLE ROW LEVEL SECURITY</span>;
+<span class="k">ALTER TABLE</span> support_feedback <span class="k">FORCE ROW LEVEL SECURITY</span>;
+<span class="k">CREATE POLICY</span> tenant_isolation ON support_feedback …;</div>
+          <span class="hint">Read-only preview. Copy or download it; edits to SQL happen in the file, not here.</span><div class="acts"><span class="btn sm">Copy</span><span class="btn sm">Download .sql.draft</span></div></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Migrations · plan (step 2 of 3)</div>
+  <span class="cap">m2 · Plan — draft SQL + every pending file: pending · refused (locks apply) · reviewed</span><span class="demo">Sample data</span>
+</section>
+
+<!-- m3 — apply confirmation + results -->
+<section class="fr" id="m3">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main · profile dev</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><a class="on">Migrations</a><span class="grp">Access</span><a>Users</a><a>Roles</a><a>Rules</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Apply <small class="hint">· support.feedback</small></h1><span class="chip">① Define</span><span class="chip">② Plan</span><span class="chip on">③ Apply</span></div>
+      <div class="grid2">
+        <div style="display:grid;gap:12px;align-content:start">
+          <div class="card st"><b class="yk">Applied</b><span class="hint">1 file applied. Table <span class="mono">support_feedback</span>: row-level security on and forced, runtime role can read and write. After the app restarts with the declaration, the collection is readable the same way three ways:</span><span class="mono hint">GET /api/v1/support/feedback · MCP support.feedback.list · client.list('support.feedback.list')</span><span class="mono hint">migration ledger · evidence ev-41d0</span></div>
+          <div class="card st"><b class="err">Stopped: a file drops data</b><span class="hint"><span class="mono">0006_crm_drop_note.sql</span> line 3 drops a column and has no review marker. Nothing was applied. Fix: back up, add the marker with a reason, then plan again.</span><span class="mono hint">MIGRATION_DESTRUCTIVE_UNREVIEWED</span></div>
+          <div class="card st"><b class="err">The plan changed</b><span class="hint">Someone applied or added a migration since you planned. Nothing was applied. Fix: go back to Plan and review the new list.</span><span class="mono hint">CONFLICT · MIGRATION_PLAN_STALE</span><span class="btn sm" style="justify-self:start">Back to plan</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Apply 1 migration</h2><span class="hint mono">plan 3f9a · 1 pending</span></header>
+          <div class="flds">
+            <div class="step">① Define · ② Plan · <b>③ Apply</b></div>
+            <div class="kv"><span>Files</span><b class="mono">0007_draft_support_feedback.sql</b><span>Creates</span><b>table support_feedback, RLS, 1 policy, 1 index</b><span>Drops</span><b>nothing</b><span>Database</span><b>dev · my-app</b></div>
+            <div class="warn">Schema changes are not undone by this screen. In production this button is not shown: run <span class="mono">bizcity migrate apply</span> from the deploy job (Q1).</div>
+            <div class="f"><label>Type the table name to confirm *</label><div class="in">support_feedback</div></div>
+            <div class="f"><label>Your password <small>high-risk change: the server asks you to sign in again (step-up)</small></label><div class="in">••••••••••</div></div>
+          </div>
+          <footer><span class="btn">← Back</span><span class="btn dng">Apply 1 migration</span></footer>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Migrations · apply (step 3 of 3) and results</div>
+  <span class="cap">m3 · Apply — confirm by name + step-up, then applied · stopped (refused file) · plan changed</span><span class="demo">Sample data</span>
+</section>
+
+<!-- m4 — states -->
+<section class="fr" id="m4">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">dev@main.local · Developer ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a class="on">Migrations</a></div>
+    <main class="main">
+      <div class="h"><h1>States of the collection draft screens</h1></div>
+      <div class="st4">
+        <div class="card st"><b>Loading</b><div class="sk w8"></div><div class="sk"></div><div class="sk w6"></div><div class="sk w8"></div><span class="hint">Reading the live schema (read-only). <b>Continue</b> stays locked until the draft and the plan arrive.</span></div>
+        <div class="card st"><b>Nothing to change</b><span class="hint">The model and the database already match: no draft file, no pending migration. (Same as <span class="mono">migrate draft</span> answering "no changes".)</span></div>
+        <div class="card st"><b class="err">Could not read the schema</b><span class="hint">The server has no owner connection for drafts. Fix: set <span class="mono">DATABASE_URL</span> to the owner (migration) role on the server; the runtime role is never used for drafts.</span><span class="mono hint">NOT_READY · MIGRATION_DRAFT_NO_OWNER_URL</span><span class="btn sm" style="justify-self:start">Retry</span></div>
+        <div class="card st"><b>Read only for you</b><span class="hint">You can open the console and see plans, but your role lacks <span class="mono">devtools:write</span>: <b>Build draft</b> and <b>Apply</b> are locked with this reason.</span><span class="btn sm off" style="justify-self:start">Apply…</span></div>
+      </div>
+      <div class="grid3">
+        <div class="card st"><b>Not an admin: nothing at all</b><span class="hint">Without <span class="mono">devtools:read</span> the console does not exist for you: every <span class="mono">GET /console/…</span> answers the core's plain <b>404</b>, and the draft / plan / apply routes answer 404 too. No "forbidden" page.</span><span class="mono hint">404 · NOT_FOUND</span></div>
+        <div class="card st"><b>Production</b><span class="hint">Profile <span class="mono">prod</span>: Define and Plan work (read-only); <b>Apply</b> is replaced by the command to run in the deploy job.</span><span class="mono hint">bizcity migrate apply</span></div>
+        <div class="card st"><b class="err">Session ended</b><span class="hint">You were signed out; nothing was applied. Sign in again.</span><span class="mono hint">UNAUTHORIZED · AUTH_SESSION_REVOKED</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · Collections / Migrations</div>
+  <span class="cap">m4 · Loading · nothing to change · error with fix + code · read only · not an admin ⇒ 404 · production · session ended</span><span class="demo">Sample data</span>
+</section>
+
+<!-- m5 — phone -->
+<section class="fr ph" id="m5">
+  <div class="phone"><div class="ptop">← <b>New collection</b></div>
+    <div class="pbody">
+      <div class="step"><b>① Define</b> · ② Plan · ③ Apply</div>
+      <div class="f"><label>Key *</label><div class="in">support.feedback</div></div>
+      <div class="f"><label>Label *</label><div class="in">Feedback</div></div>
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b class="mono">title</b><span class="hint">text · required · search</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b class="mono">rating</b><span class="hint">number · required · default 0</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:4px"><b class="mono">note</b><span class="hint">text · optional</span></div>
+      <span class="btn big">＋ Add field</span><span class="btn pri big">Build draft →</span>
+    </div></div>
+  <div class="phone"><div class="ptop">← <b>Plan</b></div>
+    <div class="pbody">
+      <div class="step">① Define · <b>② Plan</b> · ③ Apply</div>
+      <div class="card" style="padding:12px;display:grid;gap:6px"><span class="vd p" style="justify-self:start">pending</span><b class="mono">0007_draft_support_feedback.sql</b><span class="hint">new table · RLS · policy</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:6px"><span class="vd r" style="justify-self:start">refused</span><b class="mono">0006_crm_drop_note.sql :3</b><span class="hint">DROP COLUMN note — add the review marker or remove the file</span></div>
+      <div class="card" style="padding:12px;display:grid;gap:6px"><span class="vd v" style="justify-self:start">reviewed</span><b class="mono">0005_price_type.sql :1</b></div>
+      <span class="btn big off">Apply locked: 1 refused file</span>
+    </div></div>
+  <div class="phone"><div class="ptop">← <b>Apply</b></div>
+    <div class="pbody" style="background:rgba(20,28,40,.35);height:100%;align-content:end;padding:0">
+      <div class="psheet"><div class="step">① Define · ② Plan · <b>③ Apply</b></div>
+        <span class="hint">Creates table support_feedback. Drops nothing.</span>
+        <div class="f"><label>Type the table name *</label><div class="in">support_feedback</div></div>
+        <div class="f"><label>Password</label><div class="in">••••••••</div></div>
+        <span class="btn dng">Apply 1 migration</span><span class="btn">← Back</span></div></div></div>
+  <span class="cap" style="left:24px;top:12px">m5 · Phone 390 px: fields as cards · plan as cards with verdicts · apply in a bottom sheet · 44 px targets</span><span class="demo">Sample data</span>
+</section>
+
+</body>
+</html>
