@@ -8,6 +8,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { csdlMoi, skip } from '../../platform/test/_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 09:44 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_dang_nhap');
 const W = await import('../dist/index.js');
 const { createHttpCall } = await import('../dist/action-client.js');
@@ -64,6 +65,8 @@ test('kiểu: AUTH_CSS chỉ dùng token (không mã màu cứng) và có bản 
 const { buildViDuApp } = await import('../../../examples/app.mjs');
 const { AUTH_ACTIONS } = url ? await import('../../platform/dist/core/auth-actions.js') : { AUTH_ACTIONS: [] };
 const { hashPassword } = await import('../../platform/dist/core/security/password.js');
+// [2026-12-29 09:44 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test gieo người dùng / mã một lần trong đơn vị của app mẫu (users, user_tokens có RLS), như action đăng ký làm trong yêu cầu đã gắn đơn vị
+const { withKnownTenant } = await import('../../platform/dist/core/security/tenant-bind.js');
 const built = url ? await buildViDuApp({ extraActions: [...AUTH_ACTIONS] }) : null;
 after(async () => { await built?.app.close(); await built?.db.destroy(); });
 
@@ -75,8 +78,8 @@ const callWith = (headers = {}) => createHttpCall(built.routes, { fetch: fetchVi
 const bearer = (token) => callWith({ authorization: `Bearer ${token}` });
 const MAT_KHAU = 'Bau-troi-xanh-2026';
 async function nguoiDung(email, { tam = false } = {}) {
-  await built.db.insertInto('users').values({ tenant_id: Number(built.tenantId), email, full_name: 'Người thử đăng nhập', password_hash: await hashPassword(MAT_KHAU),
-    role: 'owner', is_active: true, password_set_at: new Date(), must_change_password: tam }).execute();
+  await withKnownTenant(built.db, String(built.tenantId), async () => built.db.insertInto('users').values({ tenant_id: Number(built.tenantId), email, full_name: 'Người thử đăng nhập', password_hash: await hashPassword(MAT_KHAU),
+    role: 'owner', is_active: true, password_set_at: new Date(), must_change_password: tam }).execute());
 }
 const loiCua = async (p) => { try { await p; return null; } catch (e) { return e; } };
 

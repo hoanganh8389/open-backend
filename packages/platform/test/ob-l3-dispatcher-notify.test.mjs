@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_ob_l3');
 const { emitEvent, defineSubscriber, registerSubscribers, dispatchOnce, eventStatus } = await import('../dist/core/events.js');
 const N = await import('../dist/core/notify-rules.js');
@@ -54,7 +55,7 @@ test('(a) handler luôn ném: mỗi lần đếm một lượt, hết maxAttempt
   assert.equal(goiNem, 8, 'gọi đúng 8 lần rồi dừng (không vòng lặp vô hạn)');
   const [v] = await viec('obl3.nem');
   assert.equal(v.status, 'dead'); assert.equal(v.attempts, 8); assert.match(v.last_error, /obl3 luôn hỏng/);
-  const st = await db.transaction().execute((trx) => eventStatus(trx, t));
+  const st = await trongDonVi(db, t, (trx) => eventStatus(trx, t));
   assert.deepEqual(st.find((x) => x.consumer === 'obl3.nem')?.dead, 1, 'việc dead hiện ở core.events.status');
 });
 

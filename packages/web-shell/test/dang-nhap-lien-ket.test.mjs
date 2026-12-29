@@ -7,6 +7,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { csdlMoi, skip } from '../../platform/test/_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 09:44 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_dang_nhap_lk');
 const W = await import('../dist/index.js');
 const { createHttpCall } = await import('../dist/action-client.js');
@@ -88,6 +89,8 @@ const { buildViDuApp } = await import('../../../examples/app.mjs');
 const { AUTH_ACTIONS } = url ? await import('../../platform/dist/core/auth-actions.js') : { AUTH_ACTIONS: [] };
 const { issueToken } = url ? await import('../../platform/dist/core/auth-token-actions.js') : {};
 const { hashPassword } = await import('../../platform/dist/core/security/password.js');
+// [2026-12-29 09:44 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test gieo người dùng / mã một lần trong đơn vị của app mẫu (users, user_tokens có RLS), như action đăng ký làm trong yêu cầu đã gắn đơn vị
+const { withKnownTenant } = await import('../../platform/dist/core/security/tenant-bind.js');
 const built = url ? await buildViDuApp({ extraActions: [...AUTH_ACTIONS] }) : null;
 after(async () => { await built?.app.close(); await built?.db.destroy(); });
 
@@ -99,11 +102,11 @@ const callWith = (headers = {}) => createHttpCall(built.routes, { fetch: fetchVi
 const loiCua = async (p) => { try { await p; return null; } catch (e) { return e; } };
 const MAT_KHAU = 'Bau-troi-xanh-2026';
 async function nguoiDung(email, { daCoMatKhau = true } = {}) {
-  const row = await built.db.insertInto('users').values({ tenant_id: Number(built.tenantId), email, full_name: 'Người thử liên kết', password_hash: await hashPassword(MAT_KHAU),
-    role: 'owner', is_active: true, password_set_at: daCoMatKhau ? new Date() : null, invited_at: daCoMatKhau ? null : new Date(), must_change_password: false }).returning('id').executeTakeFirstOrThrow();
+  const row = await withKnownTenant(built.db, String(built.tenantId), async () => built.db.insertInto('users').values({ tenant_id: Number(built.tenantId), email, full_name: 'Người thử liên kết', password_hash: await hashPassword(MAT_KHAU),
+    role: 'owner', is_active: true, password_set_at: daCoMatKhau ? new Date() : null, invited_at: daCoMatKhau ? null : new Date(), must_change_password: false }).returning('id').executeTakeFirstOrThrow());
   return String(row.id);
 }
-const maMot = async (userId, kind) => (await issueToken(built.db, String(built.tenantId), userId, kind, 'test', 600)).raw;
+const maMot = async (userId, kind) => (await withKnownTenant(built.db, String(built.tenantId), () => issueToken(built.db, String(built.tenantId), userId, kind, 'test', 600))).raw;
 
 test('qua HTTP: u9 ① — đọc lời mời, đặt mật khẩu bằng đúng đầu vào của màn ⇒ vào luôn; dùng lại liên kết ⇒ khung ③', { skip }, async () => {
   const id = await nguoiDung('tuan@vi-du.invalid', { daCoMatKhau: false });

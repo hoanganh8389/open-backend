@@ -10,6 +10,7 @@ import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'oc-s046b-app-'));
 process.env.JWT_SECRET ??= 'khoa-thu-phien-dang-nhap-32-ky-tu-tro-len';
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_s046_luot_b_app');
 const Fastify = (await import('fastify')).default;
 const { validatorCompiler, serializerCompiler } = await import('fastify-type-provider-zod');
@@ -18,6 +19,7 @@ const { registerAppManifests } = await import('../dist/core/apps.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { registerErrorHandler } = await import('../dist/core/http.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 registerAppManifests([{
   contract: 'bizcity_module@1', id: 'thu-app', key: 'thu-app', kind: 'app', version: '1.0.0', label: 'App thử', description: 'thử',
@@ -46,6 +48,8 @@ after(async () => { await c?.end(); await db.destroy(); });
 let k = 0;
 const admin = () => ({ ...nguoi(t1, 1, 'users:write', 'documents:read'), role: 'owner' });
 const goi = (id, key) => runAction(APP_ACTIONS.find((a) => a.id === id), { key }, { auth: admin(), requestId: `r-s046b-app-${++k}`, idempotencyKey: `idem-s046b-app-${k}-x` });
+// [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gọi thẳng dịch vụ appInstallations như route HTTP: yêu cầu đã gắn đơn vị của người gọi (core/auth.ts:608)
+const trong = (fn) => withKnownTenant(db, t1, fn);
 const khoaCon = async () => (await c.query(`SELECT count(*)::int AS n FROM api_keys WHERE tenant_id = $1 AND app_key = 'thu-app' AND revoked_at IS NULL`, [t1])).rows[0].n;
 
 test('kết nối: khoá API trả một lần, kết nối lại ⇒ CONFLICT; tắt / bật; xoay khoá thu hồi khoá cũ; app lạ ⇒ NOT_FOUND', { skip }, async () => {
@@ -61,27 +65,27 @@ test('kết nối: khoá API trả một lần, kết nối lại ⇒ CONFLICT; 
   assert.equal(await khoaCon(), 1, 'khoá cũ bị thu hồi');
   assert.equal((await goi('core.app.scope', 'thu-app')).data.version, '1.0.0');
   assert.equal(await ma(goi('core.app.install', 'khong-co')), 'NOT_FOUND');
-  const l = await appInstallations.list(admin());
+  const l = await trong(() => appInstallations.list(admin()));
   assert.equal(l[0].installation.status, 'active'); assert.equal(l[0].installation.scopeChanged, false); assert.deepEqual(l[0].ui, { origin: 'https://app.thu.vn', entry: '/nhung' });
 });
 
 test('vé iframe: chỉ người dùng; đổi vé bằng khoá app ⇒ ngữ cảnh + quyền lọc theo danh sách app chọn; app khác / vé hỏng ⇒ từ chối', { skip }, async () => {
-  const t = await appInstallations.ticket(admin(), 'thu-app');
+  const t = await trong(() => appInstallations.ticket(admin(), 'thu-app'));
   assert.equal(t.url, 'https://app.thu.vn/nhung');
-  assert.equal(await ma(appInstallations.ticket({ ...admin(), kind: 'apikey' }, 'thu-app')), 'FORBIDDEN');
+  assert.equal(await ma(trong(() => appInstallations.ticket({ ...admin(), kind: 'apikey' }, 'thu-app'))), 'FORBIDDEN');
   const appAuth = { ...nguoi(t1, 9, 'documents:read', 'reports:read', 'thu:rieng'), kind: 'apikey', app: 'thu-app' };
-  const ex = await appInstallations.exchange(appAuth, t.ticket);
+  const ex = await trong(() => appInstallations.exchange(appAuth, t.ticket));
   assert.equal(ex.user.id, '1'); assert.equal(ex.tenant.code, 's046b-app');
   assert.deepEqual(ex.permissions, ['documents:read', 'reports:read'], 'mặc định: quyền lõi + quyền module đã đăng ký; thu:rieng chưa đăng ký ⇒ không báo');
-  assert.equal(await ma(appInstallations.exchange({ ...appAuth, app: 'app-khac' }, t.ticket)), 'FORBIDDEN');
-  assert.equal(await ma(appInstallations.exchange(appAuth, 'x'.repeat(40))), 'UNAUTHORIZED');
+  assert.equal(await ma(trong(() => appInstallations.exchange({ ...appAuth, app: 'app-khac' }, t.ticket))), 'FORBIDDEN');
+  assert.equal(await ma(trong(() => appInstallations.exchange(appAuth, 'x'.repeat(40)))), 'UNAUTHORIZED');
   // App chọn danh sách quyền báo ra (open-ketoan: danh sách quyền 0.1).
   const app = Fastify();
   app.setValidatorCompiler(validatorCompiler); app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app); app.decorateRequest('auth', undefined);
   await mountAppRoutes(app, { reportedPermissions: () => ['reports:read'] });
   await app.ready();
-  assert.deepEqual((await appInstallations.exchange(appAuth, t.ticket)).permissions, ['reports:read']);
+  assert.deepEqual((await trong(() => appInstallations.exchange(appAuth, t.ticket))).permissions, ['reports:read']);
   assert.equal((await app.inject({ method: 'GET', url: '/api/v1/apps' })).statusCode, 401);
   await app.close();
 });
