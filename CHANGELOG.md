@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 -->
+- **`createServer` no longer triggers Fastify's FSTDEP023 deprecation warning.** It turned off Fastify's own request log lines (the core writes one 'xong yêu cầu' line per request) with the top-level `disableRequestLogging` option, which Fastify 5.12 deprecates and Fastify 6 removes. It now passes `logController: new LogController({ disableRequestLogging: true })`. Behaviour is unchanged: with observability on, no 'incoming request' / 'request completed' lines and the core line is written; with `observability: false`, Fastify's own lines stay. Test: `packages/server/test/fstdep023-request-logging.test.mjs` (2; red before the change: the warning fired on start).
+
 <!-- [2026-12-29 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-277 -->
 - `tools/silk-ref.mjs` without `--at` now runs at HEAD as documented. Before, every command without `--at` printed usage and exited 2, including `pinned <dir>` as shown in an earlier entry below (L-277).
 
