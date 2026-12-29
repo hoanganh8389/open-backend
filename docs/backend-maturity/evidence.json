@@ -1952,9 +1952,9 @@
       "at": "2026-12-28T19:55:07.228Z"
     },
     "packages/cli/test/ob09-r2-receipt.test.mjs": {
-      "sha": "16c24087084e536234f197e09c4427225a286d449f2ad72d86bdd3c3540fcb2d",
+      "sha": "7a7036ea1c4db6a246dc75e27a31bde97397f8bb0830836abb1378371a4a6f0a",
       "exit": 0,
-      "ms": 410,
+      "ms": 637,
       "tests": [
         {
           "name": "biên nhận OB09-R2: khuôn, máy, commit đo có trong kho",
@@ -1973,8 +1973,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:07.692Z"
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.342Z"
     },
     "packages/platform/test/ob15-rate-limit.test.mjs": {
       "sha": "c99bd0dc0a821d73cdf01b288f1fcea775cd07fb206315b5fd847a518436e799",
@@ -2275,9 +2275,9 @@
       "at": "2026-12-28T21:28:48.783Z"
     },
     "packages/server/test/ob15-r2-slo.test.mjs": {
-      "sha": "bf9fb33ebcae2c1dc9e070dfb92ec7fcff522d0229ccdc0de41d25f70cb56bb5",
+      "sha": "88501bb93667c944d54004084d268dd8a7e655d617fa86ab0ae719ea700ff4cd",
       "exit": 0,
-      "ms": 54228,
+      "ms": 142750,
       "tests": [
         {
           "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, targets = the owner's approval",
@@ -2294,10 +2294,18 @@
         {
           "name": "OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate",
           "status": "pass"
+        },
+        {
+          "name": "OB15-R2 parallel restore: jobs 4 runs pg_restore --jobs=4 and gives back the same snapshot; a bad jobs value is refused before anything is touched",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 size record with jobs: restoreJobs and --jobs in every run, or the record is refused",
+          "status": "pass"
         }
       ],
-      "commit": "3c8dec356bf8dd0ea868961986017133a3d8c7cb",
-      "at": "2026-12-29T04:00:52.549Z"
+      "commit": "1ea74355db348f13e67489d99c18b990b4605693",
+      "at": "2026-12-29T04:56:06.990Z"
     },
     "packages/platform/test/ob12-cron.test.mjs": {
       "sha": "76a05c3df0539f7f5eb872abc4bc0849c72a0ed933103c923784eda61be95775",
@@ -2458,9 +2466,9 @@
       "at": "2026-12-29T04:27:56.995Z"
     },
     "packages/platform/test/lean04-destructive-migration.test.mjs": {
-      "sha": "4511c14068295de16147327042ab51b60522f74c028f831407641b853a2a5c8f",
+      "sha": "3f9bf9c61b5432f41f10189eeca789ba1554e4c35fe396805105339b01eeb21f",
       "exit": 0,
-      "ms": 7861,
+      "ms": 15770,
       "tests": [
         {
           "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
@@ -2468,10 +2476,6 @@
         },
         {
           "name": "không nhầm: bỏ chính sách / chỉ mục / trigger / ràng buộc / mặc định / NOT NULL, REVOKE TRUNCATE, trigger BEFORE TRUNCATE, chuỗi, chú thích, bảng TEMP cùng tệp",
-          "status": "pass"
-        },
-        {
-          "name": "SQL động: chuỗi literal sau EXECUTE có lệnh xoá dữ liệu ⇒ bị tính (dòng của EXECUTE); EXECUTE FUNCTION / chuỗi bỏ policy, ràng buộc ⇒ không",
           "status": "pass"
         },
         {
@@ -2495,21 +2499,54 @@
           "status": "pass"
         }
       ],
-      "commit": "654c8c7856802495e9c1c1feabca8cf8a5bcbc35",
-      "at": "2026-12-29T05:18:30.410Z"
+      "commit": "a8c36d613dde5542ff825ac5c714a7637bfb6665",
+      "at": "2026-12-29T04:57:33.929Z"
     },
-    "packages/cli/test/lean04-migrate-plan.test.mjs": {
-      "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",
+    "packages/cli/test/lean06-time-to-first.test.mjs": {
+      "sha": "051e9779b0a5d2b4849f2d70eb3c7c6b4f6edc42dffa21d7bc5339eba407797a",
       "exit": 0,
-      "ms": 46050,
+      "ms": 557,
       "tests": [
         {
-          "name": "migrate plan / apply --dry-run: lệnh xoá dữ liệu chưa duyệt ⇒ liệt kê refused; dry-run dừng như apply thật; có dấu ⇒ reviewed và áp được",
+          "name": "LEAN-06 bản ghi đã cam kết: đúng khối README hiện tại, lượt đạt mỗi chế độ, số khớp lượt, có mốc + điều kiện",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-06 mốc = cộng các bước đã đo; backend đầu tiên dừng ở start-ready",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-06 checkRecord bắt được: khối README khác, thiếu điều kiện, lượt hỏng không nêu lỗi, tổng hợp lệch, cây bẩn, khuôn cũ",
           "status": "pass"
         }
       ],
-      "commit": "654c8c7856802495e9c1c1feabca8cf8a5bcbc35",
-      "at": "2026-12-29T05:19:16.557Z"
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.972Z"
+    },
+    "packages/cli/test/lean02-runtime.test.mjs": {
+      "sha": "5ee61aa70d9a2e354c911e38b1d88186db4697b8c4aba0689c1a29472ae96262",
+      "exit": 0,
+      "ms": 422,
+      "tests": [
+        {
+          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
+          "status": "pass"
+        },
+        {
+          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
+          "status": "pass"
+        },
+        {
+          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
+          "status": "pass"
+        },
+        {
+          "name": "the gate definition is written in the maturity README",
+          "status": "pass"
+        }
+      ],
+      "commit": "ecae452c9aa69a9265a74a6815a8c08c18425381",
+      "at": "2026-12-29T05:16:19.273Z"
     }
   }
 }

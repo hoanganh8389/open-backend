@@ -96,7 +96,8 @@ export const step = (url, arg, role) => {
 };
 
 /** One RTO / RPO run: snapshot point, export, a later write, restore into an empty database, migrate, first ready, then what the restore holds. */
-export async function rtoRun({ base, src, i, dir, admin }) {
+// [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — `jobs` > 1 ⇒ the restore step runs pg_restore --jobs; the run records the flags that ran
+export async function rtoRun({ base, src, i, dir, admin, jobs = 1 }) {
   const tag = `ob15-${process.pid}-${i}`;
   step(src, { op: 'check', write: `${tag} before` }, ROLE);
   const file = path.join(dir, `${tag}.dump`);
@@ -106,11 +107,12 @@ export async function rtoRun({ base, src, i, dir, admin }) {
   const tgt = Object.assign(new URL(base), { pathname: `/${name}` }).toString();
   await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await admin(`CREATE DATABASE ${name}`);
   try {
-    const rest = step(tgt, { op: 'restore', file });
+    const rest = step(tgt, { op: 'restore', file, ...(jobs > 1 ? { jobs } : {}) });
+    if (jobs > 1 && !(rest.restoreArgs ?? []).includes(`--jobs=${jobs}`)) throw new Error(`restore did not run with --jobs=${jobs}: ${JSON.stringify(rest.restoreArgs)}`);
     const mig = step(tgt, { op: 'migrate', role: ROLE });
     const rdy = step(tgt, { op: 'ready' }, ROLE);
     const seen = step(tgt, { op: 'check' }, ROLE).titles ?? [];
-    return { backupMs: exp.wall, restoreMs: rest.wall, migrateMs: mig.wall, firstReadyMs: rdy.wall, rtoMs: rest.wall + mig.wall + rdy.wall, ready: rdy.ready === true && rdy.grants === 'pass', dumpBytes: statSync(file).size, restoredRows: rest.restoredRows, restorePoint: { beforeKept: seen.includes(`${tag} before`), afterLost: !seen.includes(`${tag} after`) } };
+    return { backupMs: exp.wall, restoreMs: rest.wall, migrateMs: mig.wall, firstReadyMs: rdy.wall, rtoMs: rest.wall + mig.wall + rdy.wall, ready: rdy.ready === true && rdy.grants === 'pass', ...(jobs > 1 ? { restoreArgs: rest.restoreArgs } : {}), dumpBytes: statSync(file).size, restoredRows: rest.restoredRows, restorePoint: { beforeKept: seen.includes(`${tag} before`), afterLost: !seen.includes(`${tag} after`) } };
   } finally {
     await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
     // [2026-12-29 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — a sized dump is gigabytes: remove it as soon as its run is done
@@ -191,7 +193,8 @@ export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
 //   `mb` MB of dump. Data goes into REAL core tables (business_documents + document_versions: one document and its first version snapshot per row, 8 lines each),
 //   by bulk INSERT … SELECT generate_series as the login role (the deploy / import role), never into a table made for the test. Calibrated: seed 100 000
 //   documents, measure the compressed dump, scale to the target. Too slow for the board check: the board keeps the small drill.
-export const sizeEvidence = (mb) => path.join(ROOT, `docs/ops/ob15-rto-size-${mb}mb.json`);
+// [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — a parallel-restore run is a SECOND record next to the first (…-j<N>.json), never an overwrite
+export const sizeEvidence = (mb, jobs = 1) => path.join(ROOT, `docs/ops/ob15-rto-size-${mb}mb${jobs > 1 ? `-j${jobs}` : ''}.json`);
 const SIZE_STATS = ['backupMs', 'restoreMs', 'migrateMs', 'firstReadyMs', 'rtoMs', 'dumpBytes'];
 const CALIBRATE = 100_000;
 const BATCH = 50_000;
@@ -233,9 +236,12 @@ export async function seedSize(url, mb, log = () => {}) {
 }
 
 /** Problems of a size record; [] = consistent. */
-export function validateSizeEvidence(ev, mb) {
+export function validateSizeEvidence(ev, mb, jobs = 1) {
   const bad = [];
   if (ev?.schema !== 'ob15-ops-rto-size@1') return ['schema is not ob15-ops-rto-size@1'];
+  // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — the record says how many restore connections it used, and every run shows pg_restore ran with them
+  if ((ev.restoreJobs ?? 1) !== jobs) bad.push(`restoreJobs ${ev.restoreJobs ?? 1} ≠ ${jobs}`);
+  if (jobs > 1) (ev.runs ?? []).forEach((r, i) => { if (!(r.restoreArgs ?? []).includes(`--jobs=${jobs}`)) bad.push(`runs[${i}]: restore did not run with --jobs=${jobs}`); });
   if (ev.targetDumpMB !== mb) bad.push(`targetDumpMB ${ev.targetDumpMB} ≠ ${mb}`);
   for (const k of ['profile', 'os', 'cpu', 'cores', 'memGiB', 'node', 'postgres']) if (ev.machine?.[k] == null || ev.machine[k] === '') bad.push(`machine.${k} missing`);
   if (!/^[0-9a-f]{40}$/.test(ev.commit ?? '')) bad.push('commit missing');
@@ -258,7 +264,7 @@ export function validateSizeEvidence(ev, mb) {
 /** How a size record compares with the approved RTO (computed from its stats). */
 export const rtoVsApproved = (st) => ({ limitMs: APPROVED.rto.limitMs, approvedFor: APPROVED.rto.appliesTo, medianMet: (st.rtoMs?.median ?? Infinity) <= APPROVED.rto.limitMs, maxMet: (st.rtoMs?.max ?? Infinity) <= APPROVED.rto.limitMs });
 
-export async function measureSize({ mb, runs = MIN_RUNS, log = () => {} }) {
+export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, log = () => {} }) {
   const base = process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('TEST_DATABASE_URL is not set');
   setStepTimeout(4 * 3_600_000);
@@ -274,14 +280,14 @@ export async function measureSize({ mb, runs = MIN_RUNS, log = () => {} }) {
     step(src, { op: 'seed' });
     data = await seedSize(src, mb, log);
     log(`size seed done: ${JSON.stringify(data)}`);
-    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src, i, dir, admin }); list.push(r); log(`size run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
+    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src, i, dir, admin, jobs }); list.push(r); log(`size run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
   } finally {
     rmSync(dir, { recursive: true, force: true });
     await admin(`DROP DATABASE IF EXISTS ${srcName} WITH (FORCE)`).catch((e) => log(`could not drop ${srcName}: ${e.message}`));
   }
   const git = (a) => spawnSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).stdout.trim();
   return {
-    schema: 'ob15-ops-rto-size@1', targetDumpMB: mb, measuredAt: new Date().toISOString(), commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', 'packages']) !== '',
+    schema: 'ob15-ops-rto-size@1', targetDumpMB: mb, ...(jobs > 1 ? { restoreJobs: jobs } : {}), measuredAt: new Date().toISOString(), commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', 'packages']) !== '',
     machine: await machineProfile(base),
     data: { ...data, how: 'bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant "main" of the sample app' },
     runs: list, stats: Object.fromEntries(SIZE_STATS.map((k) => [k, stats(list.map((r) => r[k]))])),
@@ -298,11 +304,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (si > 0) {
     const mb = Number(process.argv[si + 1]);
     if (!(mb >= 1)) { console.error('--size takes the target dump size in MB (for example 1024)'); process.exit(2); }
-    const ev = await measureSize({ mb, runs, log: (s) => console.error(s) });
-    const bad = validateSizeEvidence(ev, mb);
+    // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — --jobs N: parallel pg_restore, recorded next to the serial record
+    const ji = process.argv.indexOf('--jobs');
+    const jobs = ji > 0 ? Number(process.argv[ji + 1]) : 1;
+    if (!(Number.isInteger(jobs) && jobs >= 1 && jobs <= 16)) { console.error('--jobs takes 1…16 restore connections'); process.exit(2); }
+    const ev = await measureSize({ mb, runs, jobs, log: (s) => console.error(s) });
+    const bad = validateSizeEvidence(ev, mb, jobs);
     console.log(JSON.stringify({ data: ev.data, stats: ev.stats }, null, 1));
     if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }
-    else if (process.argv.includes('--write')) { writeFileSync(sizeEvidence(mb), `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, sizeEvidence(mb))}`); }
+    else if (process.argv.includes('--write')) { writeFileSync(sizeEvidence(mb, jobs), `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, sizeEvidence(mb, jobs))}`); }
     await (await import('../../platform/dist/db/client.js')).db.destroy().catch(() => {});
     process.exit(process.exitCode ?? 0);
   }

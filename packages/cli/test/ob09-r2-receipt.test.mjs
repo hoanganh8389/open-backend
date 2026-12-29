@@ -16,7 +16,7 @@ const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.le
 const near = (a, b) => Math.abs(a - b) <= 0.15;
 
 test('biên nhận OB09-R2: khuôn, máy, commit đo có trong kho', () => {
-  assert.equal(R.schema, 'ob09-r2-quickstart@1');
+  assert.equal(R.schema, 'ob09-r2-quickstart@2'); // [2026-12-29 11:41 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — @2 thêm preconditions + mốc (LEAN-06)
   for (const k of ['os', 'cpu', 'node', 'npm', 'postgres']) assert.ok(R.machine?.[k], `thiếu machine.${k}`);
   assert.equal(R.source?.dirty, false, 'đo trên cây sạch');
   // commit đo có thể là commit nhánh trước khi rebase (không nằm trên lịch sử main); chỉ đòi nó có thật trong kho

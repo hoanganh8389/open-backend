@@ -656,8 +656,8 @@
         {
           "file": "packages/server/test/ob15-r2-slo.test.mjs",
           "status": "PASS",
-          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
-          "tests": 4
+          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
+          "tests": 6
         }
       ]
     },
@@ -713,9 +713,12 @@
     },
     {
       "id": "LEAN-02",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/cli/test/lean02-runtime.test.mjs",
+        "packages/cli/test/doctor.test.mjs"
+      ]
     },
     {
       "id": "LEAN-03",
@@ -733,7 +736,6 @@
         "packages/platform/test/lean04-destructive-migration.test.mjs",
         "packages/platform/test/ob05-r2-migration-draft.test.mjs",
         "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
-        "packages/cli/test/lean04-migrate-plan.test.mjs",
         "packages/platform/test/migrate.test.mjs",
         "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
       ]
@@ -748,9 +750,13 @@
     },
     {
       "id": "LEAN-06",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/cli/test/lean06-time-to-first.test.mjs",
+        "packages/cli/test/ob09-r2-receipt.test.mjs",
+        "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ]
     },
     {
       "id": "LEAN-07",
