@@ -2813,6 +2813,27 @@
       ],
       "commit": "7ceac50bfac1694b00f8e09595130044e35d2743",
       "at": "2026-12-29T15:28:29.147Z"
+    },
+    "packages/cli/test/lean08-independent-silk.test.mjs": {
+      "sha": "7fc21c84546490f38ef17b9801f93a32b869df7e0649e5b2b7e31804b66242cb",
+      "exit": 0,
+      "ms": 3624,
+      "tests": [
+        {
+          "name": "LEAN-08 pin: v0.9.17 present, given README + catalog are exactly v0.9.17, pin passes, five parts kept",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-08 pin: the agent's own tests still pass",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-08 pin refuses: changed byte, wrong digest, Silk not in catalog, statement without the inherited line",
+          "status": "pass"
+        }
+      ],
+      "commit": "b40873101adb0ecf9ffb2162209b2bc6f5451dd6",
+      "at": "2026-12-29T15:47:16.688Z"
     }
   }
 }

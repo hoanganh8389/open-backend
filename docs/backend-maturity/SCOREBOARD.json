@@ -829,9 +829,11 @@
     },
     {
       "id": "LEAN-08",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/cli/test/lean08-independent-silk.test.mjs"
+      ]
     },
     {
       "id": "LEAN-09",
