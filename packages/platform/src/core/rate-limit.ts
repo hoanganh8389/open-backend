@@ -17,6 +17,7 @@
  * - Storage is in-process by default. Several API instances each keep their own counters: pass a shared `store` for a cluster-wide limit.
  * @bizcity-role GRD RNT
  */
+import { isIP } from 'node:net';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ERROR_CODES } from '@bizcity/contracts';
 import { AppError } from './errors.js';
@@ -119,14 +120,14 @@ export function isTrustedProxy(ip: string, trusted: readonly string[]): boolean 
 
 /**
  * Client IP: the socket address, unless the socket is a trusted proxy — then the right-most X-Forwarded-For entry that is not itself a trusted proxy.
- * Never reads X-Forwarded-For when `trusted` is empty. Pure.
+ * An entry that is not an IP address stops the walk: the socket address is used, so the caller is still counted. Never reads X-Forwarded-For when `trusted` is empty. Pure.
  * @bizcity-role GRD
  */
 export function clientIp(socketIp: string | undefined, forwardedFor: string | string[] | undefined, trusted: readonly string[]): string {
   const sock = norm(socketIp ?? 'unknown');
   if (!trusted.length || !isTrustedProxy(sock, trusted) || !forwardedFor) return sock;
   const hops = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor).split(',').map((x) => norm(x)).filter(Boolean);
-  for (let i = hops.length - 1; i >= 0; i--) { const h = hops[i]!; if (!isTrustedProxy(h, trusted)) return h; }
+  for (let i = hops.length - 1; i >= 0; i--) { const h = hops[i]!; if (!isTrustedProxy(h, trusted)) return isIP(h) ? h : sock; } // [2026-12-29 03:16 AM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE — req.ip cũng dùng hàm này: giá trị rác không được thành "địa chỉ"
   return hops[0] ?? sock;
 }
 

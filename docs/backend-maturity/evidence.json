@@ -44,9 +44,9 @@
       ]
     },
     "packages/platform/test/auth-actions.test.mjs": {
-      "sha": "6d0351c0ece7c49be24bbe67faab6adf4e5299dde6c39655471a4a5116b04791",
+      "sha": "9f4426030be46679a70b820f69ba3a7a19edd10a444348b13cbf538b99e3b991",
       "exit": 0,
-      "ms": 9556,
+      "ms": 48779,
       "tests": [
         {
           "name": "bộ action: 5 id phiên + 6 id mã một lần, không mở cho trợ lý, gắn HTTP được (input.omit — L-138)",
@@ -89,7 +89,7 @@
           "status": "pass"
         },
         {
-          "name": "làm mới vé: xoay qua cookie; vé truy cập của dòng cũ hết dùng; dùng lại vé đã xoay ⇒ thu hồi CẢ HỌ + bằng chứng",
+          "name": "làm mới vé: xoay qua cookie; vé truy cập của dòng cũ còn dùng; dùng lại vé đã xoay sau khoảng cho phép ⇒ thu hồi CẢ HỌ + bằng chứng",
           "status": "pass"
         },
         {
@@ -121,8 +121,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:52:36.313Z"
+      "commit": "7f4e71c870bcd18ba816c6d17cec7a929b89691b",
+      "at": "2026-12-29T04:43:50.578Z"
     },
     "packages/platform/test/auth-token-actions.test.mjs": {
       "sha": "77cbb9f50d14aa4b4de768702bd58b8653d86e00250646b443fa3b5b5302f704",
@@ -747,9 +747,9 @@
       ]
     },
     "packages/platform/test/ob07-client-sdk.test.mjs": {
-      "sha": "d9b26c22a4e4d4b0e900a38b0d1498c6840fdf16bb5f380cc70d48c819729ccf",
+      "sha": "b7a37b755d21910eb513758c0008a7ca819be441d050681402516f04c89d6f37",
       "exit": 0,
-      "ms": 18877,
+      "ms": 16449,
       "tests": [
         {
           "name": "routesFromOpenApi: {id} ⇒ :id, đọc không phải ghi; bỏ thao tác không có x-bizcity-action",
@@ -764,7 +764,11 @@
           "status": "pass"
         },
         {
-          "name": "làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; vé làm mới cũ dùng lại bị từ chối",
+          "name": "làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; đăng xuất rồi thì vé làm mới cũ bị từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "vé làm mới vừa bị máy khách khác đổi: nhận vé truy cập, BỎ vé cũ, hết hạn thì 401; máy khách kia không bị đăng xuất",
           "status": "pass"
         },
         {
@@ -780,8 +784,8 @@
           "status": "pass"
         }
       ],
-      "commit": "8ec42e69b2550a51527d64314a6ec0e186ad782f",
-      "at": "2026-12-28T11:49:02.833Z"
+      "commit": "7f4e71c870bcd18ba816c6d17cec7a929b89691b",
+      "at": "2026-12-29T04:44:07.099Z"
     },
     "packages/web-shell/test/dang-nhap.test.mjs": {
       "sha": "35c401c751d47d1b4119f87307144316581500af9ae77bb0b3ccf295a462cb3e",
@@ -2014,9 +2018,9 @@
       "at": "2026-12-28T19:55:47.201Z"
     },
     "packages/platform/test/ob16-silk-ref.test.mjs": {
-      "sha": "06057d696b0781e6b1bda3662e06c75003f2df8779a2cdee94f7097a17d032a3",
+      "sha": "d1cb293bcabb52c8d0ad9ad75d3770e7cc28523f2967db2aaf4c128705d414eb",
       "exit": 0,
-      "ms": 15032,
+      "ms": 10191,
       "tests": [
         {
           "name": "OB16 tham chiếu đúng của một Silk chuẩn ⇒ ĐẠT; digest = sha256 tệp .silk.md ở bản ghim",
@@ -2037,10 +2041,14 @@
         {
           "name": "L-277: CLI không --at ⇒ chạy ở HEAD (ref / check), không in cách dùng",
           "status": "pass"
+        },
+        {
+          "name": "L-278: pinned không --at dùng SOURCE.coreRef; --at ghi đè",
+          "status": "pass"
         }
       ],
-      "commit": "d302fc7bc6993d39e8ae78f2ee907516de94ee80",
-      "at": "2026-12-29T14:22:25.719Z"
+      "commit": "772be51f1823750573dc4d4bee80a9fb92309042",
+      "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
       "sha": "4ae50898c88f815e6a1a88bf5fbd4cbd2928d1b57185d7b4dc458f19f118dca0",
@@ -2838,6 +2846,27 @@
       ],
       "commit": "9dc21654cde92364ca6998f2fe18a7a5e80ef4d1",
       "at": "2026-12-29T15:51:05.977Z"
+    },
+    "packages/cli/test/lean08-independent-silk.test.mjs": {
+      "sha": "7fc21c84546490f38ef17b9801f93a32b869df7e0649e5b2b7e31804b66242cb",
+      "exit": 0,
+      "ms": 2884,
+      "tests": [
+        {
+          "name": "LEAN-08 pin: v0.9.17 present, given README + catalog are exactly v0.9.17, pin passes, five parts kept",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-08 pin: the agent's own tests still pass",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-08 pin refuses: changed byte, wrong digest, Silk not in catalog, statement without the inherited line",
+          "status": "pass"
+        }
+      ],
+      "commit": "f75ae4e0db9fd6b322e4627c6512fac3d8155e7d",
+      "at": "2026-12-29T15:58:01.618Z"
     }
   }
 }

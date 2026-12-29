@@ -59,6 +59,7 @@ await api.logout();
 
 - Tuyến đọc từ `GET /api/v1/openapi.json` của máy chủ (chỉ những action người gọi được gọi); máy chủ phải gắn `mountOpenApi`. Gọi action theo mã, không viết URL tay.
 - Phiên tự làm mới: vé truy cập hết hạn (hoặc 401) ⇒ một lần `core.auth.refresh` chung cho mọi lời gọi đang chạy, rồi gửi lại cùng `Idempotency-Key`. Gọi `api.refresh()` để làm mới chủ động.
+- Hai máy khách giữ chung một vé làm mới (`refreshTransport: 'body'`) mà cùng làm mới <!-- [2026-12-28 11:44 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE -->: máy đến sau chỉ nhận vé truy cập, `onSession` được gọi **không có** `refreshToken` và máy khách bỏ vé cũ. Nơi lưu chung thì đừng ghi đè vé mới của máy kia bằng phiên không có `refreshToken`. Hết hạn vé truy cập ⇒ `UNAUTHORIZED`, đăng nhập lại. Trình duyệt cùng gốc dùng `refreshTransport: 'cookie'` thì không gặp: lần làm mới sau lấy cookie mới (ADR-0027).
 - Bằng chứng: [`packages/platform/test/ob07-r1-packed-client.test.mjs`](../platform/test/ob07-r1-packed-client.test.mjs) đóng gói bằng `pnpm pack`, cài bằng npm vào thư mục tạm ngoài kho, rồi chạy đăng nhập · làm mới · tạo / đọc / sửa / lưu trữ trên máy chủ Fastify + PostgreSQL thật; gói import tên gói không khai trong `dependencies` / `peerDependencies` ⇒ test đỏ.
 
 ## Luật (đọc trước khi sửa gói)

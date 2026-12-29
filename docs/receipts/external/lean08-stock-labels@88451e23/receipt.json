@@ -1,0 +1,12 @@
+{
+  "reused_assets": [
+    "hoanganh8389/open-silk:platform.i18n-locale-invariants@0.1.0#sha256:8479a4af5fc05e64b273086cfb0b9e921ae018d582c2f85c65ede0dbda64ed7f"
+  ],
+  "rules_applied": [
+    "R01: Vietnamese is the source and required; defineMessages refuses an English catalog with an unknown key or different {params} at declaration (tested)",
+    "R02: missing translation falls back to Vietnamese, then to the key itself; screen never blank (tested)",
+    "R03: missing or unknown locale resolves to Vietnamese (tested)",
+    "R04 (partial): only the requested locale is available in this piece; anything unresolved ends at Vietnamese",
+    "Warning 2: labels are addressed by stable keys, never by displayed text"
+  ]
+}
