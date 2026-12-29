@@ -2524,9 +2524,9 @@
       "at": "2026-12-29T05:11:18.972Z"
     },
     "packages/cli/test/lean02-runtime.test.mjs": {
-      "sha": "5ee61aa70d9a2e354c911e38b1d88186db4697b8c4aba0689c1a29472ae96262",
+      "sha": "62e82ecb750fece2bece37b7ea4c2196ab2a984acf47f21a577808fa3599573b",
       "exit": 0,
-      "ms": 422,
+      "ms": 424,
       "tests": [
         {
           "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
@@ -2543,10 +2543,14 @@
         {
           "name": "the gate definition is written in the maturity README",
           "status": "pass"
+        },
+        {
+          "name": "every app template package.json declares engines.node = MIN_NODE",
+          "status": "pass"
         }
       ],
-      "commit": "ecae452c9aa69a9265a74a6815a8c08c18425381",
-      "at": "2026-12-29T05:16:19.273Z"
+      "commit": "6117a904714f65834c1bc012b5c1611b8f5cb2ee",
+      "at": "2026-12-29T07:49:33.377Z"
     }
   }
 }
