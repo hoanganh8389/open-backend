@@ -2867,6 +2867,19 @@
       ],
       "commit": "f75ae4e0db9fd6b322e4627c6512fac3d8155e7d",
       "at": "2026-12-29T15:58:01.618Z"
+    },
+    "packages/server/test/fr04-artifact-collection.test.mjs": {
+      "sha": "9a8581c59c3a3c2097380c832c52d19e2b2f64962143a1896f08d84cff6752f5",
+      "exit": 0,
+      "ms": 63864,
+      "tests": [
+        {
+          "name": "FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệu che, sai kiểu không ghi",
+          "status": "pass"
+        }
+      ],
+      "commit": "cf26ea0f349b5895b6aae5db06daacbb8dcb4c68",
+      "at": "2026-12-29T16:37:06.987Z"
     }
   }
 }

@@ -2,6 +2,20 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact -->
+- **FR04 evidence on the artifact path: the sample app installed from the packed tarball keeps tenant B out of tenant A's notes.** New check `packages/server/test/fr04-artifact-collection.test.mjs` (1). It packs the core, copies `templates/tarball-app` outside the repo, installs it offline, migrates with `APP_RUNTIME_ROLE`, installs modules, bootstraps the owner, then runs it in production as the runtime role. Over HTTP only:
+  - `hello.note` create, get, update, list and archive work, and a resend with the same Idempotency-Key returns the same row;
+  - a create with an empty title returns `VALIDATION_ERROR` and writes nothing;
+  - tenant B lists nothing, and gets `NOT_FOUND` (with none of A's text) on get, update and archive of A's note;
+  - without a token: 401; `body` is not in the list output; no password hash appears in any answer.
+  - The database then holds exactly A's one note, edited and archived by A.
+  AT-01 already covered CRUD and idempotency on this path; this check adds tenant B and the protected-data cases. FR04 stays NOT_RUN until journey evidence exists (OB-L0).
+  - **Finding:** the stock template has only the `owner` role, and `bootstrap` creates only the first tenant. The test therefore adds tenant B with one SQL row (as the operator would), then runs `ops.mjs bootstrap` to create B's owner. The template has no supported way to add a second tenant or a limited user.
+  - **Mutation check:** with row-level security turned off on `hello_note` the test still passes, because the entity layer also filters by `tenant_id`. The second mutation (RLS off and the tenant filter removed) is reported in the PR.
+
+<!-- [2026-12-29 11:17 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 -->
+- **LF-05 (Run Open Backend in three commands), app side:** the tarball app template gets `npm run setup` (migrate → install → bootstrap) and `npm start` (the server with `.env` + `.env.run`). Both load those files with `--env-file-if-exists`, so exported variables still win and the container (`node main.mjs`, compose env) is unchanged. A new `lf05-run` test checks the scripts on stub files, the three `RUN_COMMANDS` (`packages/cli/scripts/measure-run3.mjs`, which also times them from packed tarballs) and README drift: the run block rendered by opensilk-growth must equal `RUN_COMMANDS` for this CLI version in en / vi / zh-CN, and until then no README shows `npm run setup`. Measured from packed tarballs, new empty database each run (`docs/receipts/LF-05-run3.md`): cold npm cache 5/5, median 49.2 s, max 54.4 s; warm 5/5, median 28.1 s, max 29.0 s. The README block itself waits on the 0.9.18 release (OB-L0 option B: no public command that fails on the published 0.9.17 CLI).
+
 <!-- [2026-12-29 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-278 -->
 - `node tools/silk-ref.mjs pinned <dir>` without `--at` now checks at the pinned `SOURCE.coreRef`, as its header and the earlier entry say; `--at` still overrides. Before, it checked at HEAD, so both pinned receipts (open-kiot, LEAN-08) were refused because Silk `platform.i18n-locale-invariants` is 0.2.0 at HEAD and 0.1.0 at v0.9.17. The L-277 entry below said `pinned <dir>` runs at HEAD; that was the bug (L-278).
 
