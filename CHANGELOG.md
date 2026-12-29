@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:28 AM Johnny Chu - Chu Hoàng Anh] AT-30 kiem-repo-khach-nguon -->
+- **`kiem-repo-khach` reads a source tree the way a release package ships it.** With `--loi <source dir>`, only the files listed in the outermost `package.json` `files` (plus package.json, README, LICENSE) count as core. Before, test fixtures counted too: `packages/server/test/fixtures/at31/ext/migrations/0200_shop_ext.sql` became the "last core migration" and the sample repo `templates/extension-app` failed with a false migration-order error. A pasted core file and a migration that sorts before the real core migrations are still caught.
+
 <!-- [2026-12-29 11:35 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 -->
 - **Fixed: an app that mounts `JOBS_ACTIONS` over HTTP starts again (#1169).** Since `core.jobs.cancel` (#1161) the server refused to start with ".omit() cannot be used on object schemas containing refinements": the input had a `.refine` (exactly one of `slot` / `eventId`) and mounting omits the path parameter `id` from the body schema. The rule now runs at the start of the handler with the same message and the same answer over HTTP (400 `VALIDATION_ERROR`). A new test mounts every jobs action on a real server and cancels a waiting run by `eventId`. Not in `release/0.9.18`, which does not contain #1161.
 
