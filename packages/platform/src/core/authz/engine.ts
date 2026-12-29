@@ -162,6 +162,8 @@ export function checkConditions(c: AuthzConditions, r: AuthzResourceContext | un
     const me = `${p.kind}:${p.id}`;
     if (r.createdBy !== me) return { condition: 'creator', need: 'self', have: r.createdBy ?? null };
   }
+  // [2026-12-29 10:24 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A3 — bộ tính chưa biết chi nhánh của người lập: `branch` (hay giá trị lạ) mà cho qua là cấp rộng hơn luật đã ghi ⇒ từ chối
+  if (c.creator != null && c.creator !== 'self' && c.creator !== 'all') return { condition: 'creator', need: c.creator, have: null };
   if (c.amount_max != null) {
     if (r.amount == null || r.amount > c.amount_max) return { condition: 'amount_max', need: c.amount_max, have: r.amount ?? null };
   }
