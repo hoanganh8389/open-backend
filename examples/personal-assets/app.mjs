@@ -23,21 +23,19 @@ import { core, fromCore } from './core.mjs'; // TPL-5: the core is located by co
 process.env.DATA_DIR ??= path.join(tmpdir(), 'opensilk-personal-assets');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const P = (f) => core(`platform/dist/${f}`);
-const { Fastify, serializerCompiler, validatorCompiler, sql } = await import('./deps.mjs');
+const { sql } = await import('./deps.mjs');
+// [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — quyết định (a) của chủ dự án 2026-12-29: app chạy trên createServer của lõi (không tự dựng Fastify, không tự gắn health/ready)
+const { createServer } = await import(core('server/dist/index.js'));
 const pg = (await fromCore('pg')).default;
 const { runMigrations, registerMigrationSources } = await import(P('db/migrate.js'));
 const { PLATFORM_MIGRATIONS_DIR } = await import(P('db/paths.js'));
 const { db } = await import(P('db/client.js'));
-const { registerRequestContext } = await import(P('core/request-context.js'));
-const { registerErrorHandler } = await import(P('core/http.js'));
-const { authPlugin, registerApiKeyResolver, rolePermissions } = await import(P('core/auth.js'));
-const { mountActions, runAction } = await import(P('core/actions.js'));
-const { aboutMetaAction } = await import(P('core/about.js'));
-const { screensMetaAction, menuMetaAction } = await import(P('entity/screen.js'));
+const { registerApiKeyResolver, rolePermissions } = await import(P('core/auth.js'));
+const { runAction, listActions } = await import(P('core/actions.js'));
 const { Asset } = await import('./module.mjs');
 const { mountWeb } = await import('./serve.mjs');
 // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — drop-in modules: only those in modules.lock.json, hash re-checked before import (modules.mjs); core lifecycle installs / gates them
-const { registerModules, installModules, MODULE_ACTIONS, moduleHealth } = await import(P('core/module-lifecycle.js'));
+const { installModules } = await import(P('core/module-lifecycle.js'));
 // [2026-12-05 08:40 PM Johnny Chu - Chu Hoàng Anh] DT-UI-2 — action chỉ đọc core.trust.summary: phép kiểm kỹ thuật của lõi + lượt có mã bằng chứng (Dual Trust UI, docs/ui/DUAL-TRUST.md D-DT-5)
 const { TRUST_ACTIONS, registerTrustProbes } = await import(P('core/trust-summary.js'));
 // [2026-12-06 06:50 AM Johnny Chu - Chu Hoàng Anh] DT-UI-4 — phép kiểm NGHIỆP VỤ của app cho Trung tâm tin cậy: số tài sản và tổng giá mua khớp tổng từng bản ghi
@@ -49,7 +47,8 @@ const { loadLockedModules } = await import('./modules.mjs');
 export const MIGRATIONS_DIR = path.join(here, 'migrations');
 export const APP_ROLE = process.env.DB_SET_ROLE ?? 'pa_app';
 if (!/^[a-z_][a-z0-9_]*$/.test(APP_ROLE)) throw new Error(`DB_SET_ROLE "${APP_ROLE}" is not a valid role name`);
-export const ACTIONS = [...Object.values(Asset.actions), screensMetaAction, menuMetaAction, aboutMetaAction];
+// [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — core.meta.* + core.module.* are mounted by createServer itself
+export const ACTIONS = [...Object.values(Asset.actions)];
 export const fixtures = () => JSON.parse(readFileSync(path.join(here, 'fixtures.json'), 'utf8'));
 
 /** Schema: core + this app (additive). Then the app role (NOLOGIN, no RLS bypass) gets DML on the tables it needs. */
@@ -88,28 +87,28 @@ export async function seedIfEmpty(tenantId, auth) {
   return rows.length;
 }
 
-/** Readiness that does not lie: DB reachable, app table present, and RLS effective for the session the app uses. */
-export async function readiness() {
-  const checks = {};
-  try {
-    const r = (await sql`SELECT to_regclass('public.pa_assets') IS NOT NULL AS has_table, r.rolsuper, r.rolbypassrls, current_user AS role
-      FROM pg_roles r WHERE r.rolname = current_user`.execute(db)).rows[0];
-    checks.database = 'pass';
-    checks.schema = r.has_table ? 'pass' : 'fail: table pa_assets missing — run migrations';
-    checks.rls = !r.rolsuper && !r.rolbypassrls ? 'pass' : `fail: role ${r.role} bypasses RLS — set DB_SET_ROLE to a non-superuser role`;
-  } catch (e) { checks.database = `fail: ${e.code ?? e.message}`; }
-  return { ok: Object.values(checks).every((v) => v === 'pass'), checks };
-}
+/**
+ * [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — this app's own readiness checks, run by the core inside GET /api/v1/system/health/ready
+ * (reported as checks['app:schema'], checks['app:rls']); database, migrations, grants and RLS fail-closed are the core's checks.
+ */
+export const READINESS_CHECKS = [
+  { name: 'schema', async run() {
+    const r = (await sql`SELECT to_regclass('public.pa_assets') IS NOT NULL AS has_table`.execute(db)).rows[0];
+    return r.has_table ? { ok: true } : { ok: false, detail: 'table pa_assets missing — run migrations' };
+  } },
+  { name: 'rls', async run() {
+    const r = (await sql`SELECT r.rolsuper, r.rolbypassrls, current_user AS role FROM pg_roles r WHERE r.rolname = current_user`.execute(db)).rows[0];
+    return !r.rolsuper && !r.rolbypassrls ? { ok: true } : { ok: false, detail: `role ${r.role} bypasses RLS — set DB_SET_ROLE to a non-superuser role` };
+  } },
+];
 
 export async function buildPersonalAssetsApp({ log = () => {}, seed = true, tenantCode = 'demo', web = false, extraWorkspaces = [], modules = true } = {}) {
   await migrate(log);
   // DX-P1: locked modules ⇒ core installModules (dependency order, migrations into mod_<key> as mod_<key>_owner, module_registry + hash); a failing module is reported, not fatal
   const mods = modules ? await loadLockedModules({ log }) : { loaded: [], skipped: [] };
-  registerModules(mods.loaded);
   const installed = await installModules(mods.loaded, { by: 'personal-assets dev', log, connectionString: process.env.DATABASE_URL });
   for (const e of installed.errors) { const k = e.split(':')[0]; mods.skipped.push({ key: k, reason: e }); log(`module ${k}: NOT INSTALLED — ${e}`); }
   const okMods = mods.loaded.filter((m) => !installed.errors.some((e) => e.startsWith(`${m.manifest.key}:`)));
-  const actions = [...ACTIONS, ...MODULE_ACTIONS, ...TRUST_ACTIONS, ...SETUP_ACTIONS, ...okMods.flatMap((m) => m.actions)];
   registerTrustProbes([totalsProbe]);
   const jsonOrNull = (f) => () => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null);
   registerSetupSources({ approval: jsonOrNull(process.env.PA_APPROVALS ?? path.join(here, 'approval.json')), modules: jsonOrNull(process.env.PA_MODULES_LOCK ?? path.join(here, 'modules.lock.json')), template: jsonOrNull(path.join(here, 'bizcity.template.lock.json')) });
@@ -126,19 +125,25 @@ export async function buildPersonalAssetsApp({ log = () => {}, seed = true, tena
   /** Extra dev keys for tests (other workspace, read-only viewer). */
   const issueKey = (a) => { const k = `pa_${randomBytes(18).toString('hex')}`; keys.set(k, a); return k; };
 
-  const app = Fastify({ logger: false });
-  app.setValidatorCompiler(validatorCompiler);
-  app.setSerializerCompiler(serializerCompiler);
-  registerRequestContext(app);
-  registerErrorHandler(app);
-  await app.register(authPlugin);
-  mountActions(app, actions);
-  const routes = Object.fromEntries(actions.filter((a) => a.expose?.http).map((a) => [a.id, { method: a.expose.http.method, path: a.expose.http.path, write: a.effect === 'write' }]));
-  app.get('/pa/routes', async () => routes);
-  // public like the core's L1 readiness (system/diagnostics.ts): pass / fail per check only, no data. Modules: listed, a skipped module does not make the app "not ready".
-  const moduleState = async () => ({ ...Object.fromEntries(okMods.map((m) => [m.manifest.key, 'loaded'])), ...Object.fromEntries(mods.skipped.map((s) => [s.key, `skipped: ${s.reason}`])),
-    ...Object.fromEntries(Object.entries(await moduleHealth(okMods)).filter(([, h]) => !h.ok).map(([k, h]) => [k, `unhealthy: ${h.detail ?? ''}`])) });
-  app.get('/api/v1/system/health/ready', { config: { public: true } }, async (_req, reply) => { const r = await readiness(); return reply.code(r.ok ? 200 : 503).send({ ...r, modules: await moduleState() }); });
-  if (web) mountWeb(app, { mode: 'app', key });
-  return { app, routes, key, issueKey, tenantId, ownerId, seeded, others, db, modules: { loaded: okMods.map((m) => m.manifest.key), skipped: mods.skipped, installReport: installed } };
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the core assembles the server: context, auth, errors, actions (+ core.meta.* / core.module.*), health and readiness
+  //   (READINESS_CHECKS ⇒ checks['app:…'], healthInfo ⇒ the module list in data.modules). Routes outside actions (route list, page, web-shell) go in extend.
+  let server;
+  const moduleList = () => ({ ...Object.fromEntries(Object.entries(server?.status().modules ?? {}).map(([k, v]) => [k, v.startsWith('loaded') ? 'loaded' : v])),
+    ...Object.fromEntries(mods.skipped.map((s) => [s.key, `skipped: ${s.reason}`])) });
+  server = await createServer({
+    modules: okMods,
+    actions: [...ACTIONS, ...TRUST_ACTIONS, ...SETUP_ACTIONS],
+    migrations: [{ name: 'personal-assets', dir: MIGRATIONS_DIR }],
+    readinessChecks: READINESS_CHECKS,
+    healthInfo: () => ({ modules: moduleList() }),
+    service: 'personal-assets',
+    extend(app) {
+      app.get('/pa/routes', async () => routes());
+      if (web) mountWeb(app, { mode: 'app', key });
+    },
+  });
+  return { server, app: server.app, routes: routes(), key, issueKey, tenantId, ownerId, seeded, others, db, modules: { loaded: okMods.map((m) => m.manifest.key), skipped: mods.skipped, installReport: installed } };
 }
+
+/** Every HTTP action the core mounted: the page asks which actions exist and where. */
+const routes = () => Object.fromEntries(listActions().filter((a) => a.expose?.http).map((a) => [a.id, { method: a.expose.http.method, path: a.expose.http.path, write: a.effect === 'write' }]));

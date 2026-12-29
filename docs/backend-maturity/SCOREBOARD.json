@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 84,
-  "checksTotal": 84,
+  "checksPass": 89,
+  "checksTotal": 89,
   "pillars": [
     {
       "id": "OB01",
@@ -215,6 +215,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/platform/test/lf09-sdk-collection-read.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
         }
       ]
     },
@@ -385,8 +391,8 @@
         {
           "file": "packages/server/test/ob08-console.test.mjs",
           "status": "PASS",
-          "reason": "16 ca: 16 qua · 0 trượt · 0 bỏ qua",
-          "tests": 16
+          "reason": "20 ca: 20 qua · 0 trượt · 0 bỏ qua",
+          "tests": 20
         }
       ]
     },
@@ -485,6 +491,12 @@
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
+        },
+        {
+          "file": "packages/server/test/lf10-server-flags.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -518,7 +530,19 @@
           "tests": 7
         },
         {
+          "file": "packages/platform/test/ob11-upload-target-exists.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
           "file": "packages/platform/test/lf10-m3-journey.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
+        },
+        {
+          "file": "packages/server/test/lf10-server-flags.test.mjs",
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
@@ -711,11 +735,17 @@
         {
           "file": "packages/platform/test/ob16-silk-ref.test.mjs",
           "status": "PASS",
-          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
-          "tests": 4
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
         },
         {
           "file": "packages/platform/test/ob16-external-receipt.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
+        },
+        {
+          "file": "packages/platform/test/lf07-silk-reuse.test.mjs",
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
@@ -815,9 +845,12 @@
     },
     {
       "id": "LEAN-10",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/cli/test/lean10-footprint.test.mjs",
+        "packages/cli/test/lean02-runtime.test.mjs"
+      ]
     }
   ],
   "m2a": {
@@ -905,8 +938,8 @@
     },
     {
       "id": "LF-07",
-      "status": "planned",
-      "ref": null
+      "status": "merged",
+      "ref": "docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent"
     },
     {
       "id": "LF-08",
@@ -916,12 +949,12 @@
     {
       "id": "LF-09",
       "status": "in-progress",
-      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started"
+      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; collection draft and migration plan not started"
     },
     {
       "id": "LF-10",
-      "status": "in-progress",
-      "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md; slice B (createServer opt-in files / streams / notifications) after OB-L4 #1169"
+      "status": "merged",
+      "ref": "#1187, #1190 — docs/backend-maturity/LF-10-M3-INTEGRATION.md"
     },
     {
       "id": "LF-11",

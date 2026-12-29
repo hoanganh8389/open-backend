@@ -2,6 +2,39 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-07 -->
+- LF-07: the Lean sample tests on `examples/lean-notes` reuse three Trust Silks — `trust.authorization`, `trust.effect-uniqueness` and `trust.idempotency` (R01 each) — and the LF-10 journey now retries a job that fails after writing, with one effect. The reuse is recorded in `docs/receipts/LF-07-lean-silk-reuse.json` and checked fail-closed by `tools/silk-ref.mjs receipt`.
+
+<!-- [2026-12-29 09:21 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 SDK -->
+- **LF-09, "SDK read" slice: an external app reading a collection with the JS/TS client sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-sdk-collection-read.test.mjs` (3): real server listening on a port, real HTTP from `createClient` (`@bizcity/web-shell/api-client`, routes read from `/api/v1/openapi.json`), real API keys, Postgres under `oc_app`, the same four callers as the MCP slice.
+  - `list<T>` returns the same rows and total as REST; `call<T>('<key>.get')` gives the same result for every person × row, and a denial is an `ApiError` with the same code (NOT_FOUND for another tenant, FORBIDDEN for another branch or creator).
+  - Search, cursor paging and `listAll` go through the same filters.
+  - Only the existing generic client is used; no new client API (coordinator, 2026-12-29). No code change was needed. A mutation check confirms the test can fail: with the list row filter removed, 2 of 3 tests fail.
+  - Not covered by this slice: collection draft, migration plan.
+
+<!-- [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 -->
+- **`createServer` no longer triggers Fastify's FSTDEP023 deprecation warning.** It turned off Fastify's own request log lines (the core writes one 'xong yêu cầu' line per request) with the top-level `disableRequestLogging` option, which Fastify 5.12 deprecates and Fastify 6 removes. It now passes `logController: new LogController({ disableRequestLogging: true })`. Behaviour is unchanged: with observability on, no 'incoming request' / 'request completed' lines and the core line is written; with `observability: false`, Fastify's own lines stay. Test: `packages/server/test/fstdep023-request-logging.test.mjs` (2; red before the change: the warning fired on start).
+
+<!-- [2026-12-29 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-277 -->
+- `tools/silk-ref.mjs` without `--at` now runs at HEAD as documented. Before, every command without `--at` printed usage and exited 2, including `pinned <dir>` as shown in an earlier entry below (L-277).
+
+<!-- [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LEAN-07a/b -->
+- **LEAN-07: the two hand-built samples now run on `createServer`, and a route inside `extend` counts as using the core (owner decisions (a) and (b), 2026-12-29).**
+  - `templates/minimal-app` and `examples/personal-assets` build their server with `createServer` of `@bizcity/server`: no Fastify of their own, no health route of their own. Their checks (app table present, session role cannot bypass RLS) are `readinessChecks` (`checks['app:schema']`, `checks['app:rls']`); the module list is `healthInfo` (`data.modules`). Route list, page, web-shell and the no-database mockup `/preview/call` sit in `extend`. `run.mjs` starts the core's server; the mockup forces an unreachable database URL so it never touches a real database.
+  - **Changed shape:** `GET /api/v1/system/health/ready` of the two samples now answers the core envelope (`{ ok, data: { status, state, checks, modules } }`, 503 `NOT_READY` with `error.details.checks`). Four test assertions and the personal-assets doctor's port check follow it. `deps.mjs` no longer exports `Fastify`.
+  - `tools/kiem-repo-khach.mjs` ④ Action: a route is a finding only on a server or router built by hand in the same file (`Fastify()`, `express()`, `new Koa()`, `new Hono()`, `Router()`…). New fixture: the same `/api/v1/items` route inside `extend` is clean; the planted hand-built Fastify server is still red (red before the change).
+  - Public surface `docs/trust/be-mat-cong-khai.json`: `server/index#createServer` added (the samples now import it; `be-mat --ghi --chi-goi server`).
+  - Debt list `docs/receipts/tai-dung/no.json`: 6 rows → 0. open-kiot receipt regenerated at the same pinned commit `4960488c`: 1 finding → 0 (open-kiot itself untouched). Decisions recorded in `docs/uar/10-KIEN-TRUC.md` §5.1.
+
+<!-- [2026-12-29 09:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 hardening -->
+- File uploads (`mountFileUploads`, `createServer({ files })`): when a target's `docType` is a registered entity, the core itself checks that the record exists in the caller's tenant before the app's `authorize`. A missing or other-tenant id now gets 404 instead of creating an orphan attachment. Targets with any other `docType` keep the old behaviour.
+
+<!-- [2026-12-29 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 close -->
+- LF-10 (M3: files, SSE, jobs, notifications) is closed: merged in #1187 and #1190, and no in-scope gap is left in `docs/backend-maturity/LF-10-M3-INTEGRATION.md`.
+
+<!-- [2026-12-29 03:36 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 -->
+- **Lean gate LEAN-10 (required service count, resource footprint and workload measured and published) now has a record and checks.** A new measurement (`packages/cli/scripts/measure-footprint.mjs`) publishes `docs/receipts/LEAN-10-footprint.{json,md}`. It covers three things. Services: from the app template compose, 2 long-running (app, PostgreSQL) and 1 one-shot (setup). Footprint: 5 fresh installs of the quick start from the packed release; after the first authenticated CRUD the app process uses median 141.7 MB (max 142.6 MB), installed node_modules 49.9 MB, database 11.8 MB. Workload: the owner-approved PS-01 load (1 000 rounds × 4 on 10 000 seed rows), 5 runs, 0 errors, p95 median 46.3 ms (max 171.5 ms), p99 median 71.2 ms (max 222.8 ms); load-process memory 130.8 MB before and 225.9 MB after; database 17.8 MB. The record states its preconditions and machine profile (windows-dev: published, not counted against any target; no footprint target is set). It also samples other sessions on the shared PostgreSQL every 10 s; none were active in 34 samples. A new `lean10-footprint` test refuses a record that is incomplete, edited, from a dirty tree, or no longer matches the template. The gate moves from lane OB-L4 to OB-L2.
+
 <!-- [2026-12-29 02:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 -->
 - **LF-09, "MCP read" slice: an agent reading a collection over `/mcp` sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-mcp-collection-read.test.mjs`, run on a real Fastify server with real API keys and real PostgreSQL under `oc_app`:
   - `tools/list` shows the collection's read tools;
@@ -9,6 +42,9 @@
   - `<key>.get` gives the same result or error code as REST for every person × row; another tenant's row returns NOT_FOUND.
   - No code change was needed: parity already held. A mutation check confirms the test can fail: with the list row filter removed, 2 of 4 tests fail.
   - Not covered by this slice: collection draft, migration plan, external SDK.
+
+<!-- [2026-12-29 03:24 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B -->
+- `createServer` gains three opt-in flags, all off by default: `files` (signed links, download, revoke, uploads for declared targets), `streams` (notification and domain-event SSE) and `notifications` (in-app notification reads and settings). With the flags off, routes and OpenAPI are unchanged.
 
 <!-- [2026-12-29 02:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2-FIX -->
 - **Reuse receipts of the three app templates rewritten.** The receipts added by LEAN-07 pin each template's tree hash; the `engines` field added to the templates' `package.json` in the same hour changed those hashes, so `bien-nhan-tai-dung --check` failed on main. `--write` records the new hashes; findings are unchanged (18 apps, debt 6, nothing new).
@@ -46,6 +82,10 @@
 - **`bizcity migrate plan` and `migrate apply --dry-run` now show the migrations that drop data, so the refusal is visible before applying.** After the pending files they list each statement that drops data, with the verdict apply will reach (`refused`, `reviewed` with its reason, or `legacy`), then file:line, kind and statement. The scan is the same one the migration runner uses. With `--json`, `data` gains `destructive` and `wouldRefuse`; `pending` is unchanged. `plan` still exits 0. `apply --dry-run` now fails with `MIGRATION_DESTRUCTIVE_UNREVIEWED` (exit 1) when the real apply would, and still prints the list. New in `@bizcity/server`: `pendingMigrationReview()`. New in the core: `reviewPendingMigrations()` (`@bizcity/platform/db/migration-safety`).
 - **The destructive-migration guard also checks dynamic SQL, narrowly.** It checks the string literals in the expression after `EXECUTE` (not `EXECUTE FUNCTION` / `PROCEDURE` of a trigger) with the same rules, so `EXECUTE format('DROP TABLE %I', t)` or `EXECUTE 'TRUNCATE ' || t` needs the review marker too. A statement built from a variable is still not seen. No up-migration of the core, open-ketoan, open-kiot or open-cake changes verdict.
 - **`tools/kiem-dau.mjs` skips verbatim copies of files from another repository.** Put a `SOURCE.json` with `"verbatim": true` (plus `repo`, `commit`, `path`, `why`) next to the copied files: files in that folder are not checked for change stamps, because the original authors' stamps cannot be edited without breaking the files' hashes. Subfolders are not covered, and `SOURCE.json` itself is still checked. The rule is written in the tool's header; first use: `packages/platform/test/fixtures/lean04-open-ketoan-b871c79/`.
+
+<!-- [2026-12-29 03:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **Console Logs (OB08-R3 step 4, frame p4).** `#/logs` lists the requests the inspector kept (`core.inspect.traces`, `devtools:read`) and opens one (`?trace=`) with its status, actions, spans, events with their receivers and evidence rows, a trace-pack download and a link into the inspector bar. The inspector mode line shows dev / sampled / capturing N % until HH:MM; "Sample 5 % for 15 min" and "Stop sampling" go through a confirmation, and are locked with the reason when the app does not mount `core.inspect.sample` or the inspector is not in sampled mode (Q8). The Evidence tab opens one record by id (`core.evidence.get`, mounted by the app with `EVIDENCE_ACTIONS`) and shows the hash check.
+- **Console API Playground (OB08-R3 step 4, frames p5 · p6).** `#/playground?q=&op=<actionId>` lists the operations of the caller's own OpenAPI document (`GET /api/v1/openapi.json`), builds the request from its parameters and request schema, and sends it with the signed-in session: the token stays in memory and is never shown or copied, and there is no key field. "Copy as curl" writes `$TOKEN` and, for a write, `Idempotency-Key: $(uuidgen)`. A write (`x-bizcity-action.effect = write`) always opens a confirmation (request, action, tenant, you, a new Idempotency-Key) that must be ticked; every send uses a new key. No new route or write path: the server checks each call, so a reader's document leaves writes out and a copied request gets 403.
 
 <!-- [2026-12-29 12:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
 - **Console Events: a Live chip (OB08-R3 step 3).** `#/events` shows the signed-in person's own notifications as they arrive. It reads `GET /api/v1/notifications/stream` with fetch and a Bearer token (EventSource cannot send one), resumes with `Last-Event-ID`, reconnects after `end reconnect` or a dropped connection (1 s up to 30 s), and reloads the counts after a `reset`. When the app does not mount the stream, the chip reads "Live off" and says how to mount it (`mountNotificationStreamRoutes(app)` in `createServer({ extend })`). The console mounts no stream itself. Domain events still have no live stream (G6).

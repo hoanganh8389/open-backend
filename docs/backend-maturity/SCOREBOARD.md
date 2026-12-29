@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38 / 100 · stage M1 · checks 84/84 PASS**
+**Verified score 38 / 100 · stage M1 · checks 89/89 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -51,7 +51,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | PASS |
 | LEAN-08 | M5 | OB-L4 | an independent agent uses a canonical Silk with evidence | NOT_RUN |
 | LEAN-09 | M2 | OB-L3 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | PASS |
-| LEAN-10 | M4 | OB-L4 | required service count, resource footprint and workload measured and published | NOT_RUN |
+| LEAN-10 | M4 | OB-L2 | required service count, resource footprint and workload measured and published | PASS |
 
 A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.
 
@@ -87,10 +87,10 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | LF-04 | OB-L4 | I / T | P0 | minimal console (users, collection, API examples) + external JS / HTTP consumer | LF-03 | in-progress | #1077 (external JS / HTTP consumer, examples/lean-client); console #1100 open |
 | LF-05 | OB-L2 | Growth + R | P0 | Run Open Backend / Reuse with AI quick start, copy-tested, EN / VI / ZH | LF-01, LF-02 | planned | — |
 | LF-06 | OB-L0 | I + code lanes | P0 | gate harness on Trust / UAR / Evidence; external J01–J07 and negative cases; T09 review | LF-01, LF-02, LF-03, LF-04, LF-05 | in-progress | #1041 (board) |
-| LF-07 | OB-L3 | Silk owner | P0 | find existing Trust / Business Silk, use it in the sample tests, record reuse | LF-03, LF-06 | planned | — |
+| LF-07 | OB-L3 | Silk owner | P0 | find existing Trust / Business Silk, use it in the sample tests, record reuse | LF-03, LF-06 | merged | docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent |
 | LF-08 | OB-L0 | R + reviewer | P0 | candidate integration, signing / checksum, approval to publish the Lean preview | LF-01, LF-02, LF-03, LF-04, LF-05, LF-06, LF-07 | planned | — |
-| LF-09 | OB-L1 | T / R / I | P1 | M2B: collection draft (UI or CLI), safe migration plan, external SDK, MCP read | LF-08 | in-progress | slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started |
-| LF-10 | OB-L3 | T / R / I | P1 | M3: files, SSE, jobs, notifications (audit now, integrate after M2) | LF-00, LF-03 | in-progress | slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md; slice B (createServer opt-in files / streams / notifications) after OB-L4 #1169 |
+| LF-09 | OB-L1 | T / R / I | P1 | M2B: collection draft (UI or CLI), safe migration plan, external SDK, MCP read | LF-08 | in-progress | slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; collection draft and migration plan not started |
+| LF-10 | OB-L3 | T / R / I | P1 | M3: files, SSE, jobs, notifications (audit now, integrate after M2) | LF-00, LF-03 | merged | #1187, #1190 — docs/backend-maturity/LF-10-M3-INTEGRATION.md |
 | LF-11 | OB-L4 | R + I | P2 | M4: backup / restore / upgrade / fault / security / load on one host | LF-10 | planned | — |
 | LF-12 | OB-L3 | Silk owner | P2 | M5: independent agent task, failure to Silk to reuse loop, paired measurement | LF-11 | planned | — |
 
@@ -131,6 +131,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB04 | `packages/platform/test/stab-ps02-query-budget.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/lf03-lean-collection-journey.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/lf09-mcp-collection-read.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB04 | `packages/platform/test/lf09-sdk-collection-read.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/migrate.test.mjs` | PASS | 12 ca: 12 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/schema-snapshot.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/stab-sm01-migration-integrity.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
@@ -150,7 +151,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/nguoi-dung.test.mjs` | PASS | 9 ca: 9 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/vai-quyen.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 16 ca: 16 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 20 ca: 20 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
@@ -163,10 +164,13 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB10 | `packages/platform/test/ob10-sse.test.mjs` | PASS | 8 ca: 8 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/ob10-domain-stream.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/lf10-m3-journey.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
+| OB10 | `packages/server/test/lf10-server-flags.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/file-links.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/import-nen.test.mjs` | PASS | 10 ca: 10 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/ob11-upload.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
+| OB11 | `packages/platform/test/ob11-upload-target-exists.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB11 | `packages/platform/test/lf10-m3-journey.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
+| OB11 | `packages/server/test/lf10-server-flags.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/jobs.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/jobs-run-at.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/ob12-job-timeout.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
@@ -187,8 +191,9 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/uiu10-silk-maturity.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/cli/test/silk-intake.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
-| OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-external-receipt.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
+| OB16 | `packages/platform/test/lf07-silk-reuse.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 
 ## Deferred (outside the Lean roadmap, not counted as pass or N/A)
 

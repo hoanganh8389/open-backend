@@ -50,7 +50,7 @@ export function classify(line) {
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 const r1 = (ms) => (ms == null ? null : Math.round(ms / 100) / 10);
 const scrub = (s, secrets) => { let t = String(s ?? ''); for (const x of secrets) if (x) t = t.split(x).join('<redacted>'); return t.replace(/postgres(ql)?:\/\/[^\s"']+/g, 'postgres://<redacted>').split(os.homedir()).join('~').slice(-1500); };
-const portFree = (p) => new Promise((ok) => { const s = createServer(); s.once('error', () => ok(false)); s.listen(p, '127.0.0.1', () => s.close(() => ok(true))); });
+export const portFree = (p) => new Promise((ok) => { const s = createServer(); s.once('error', () => ok(false)); s.listen(p, '127.0.0.1', () => s.close(() => ok(true))); });
 
 function args(argv) {
   const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null };
@@ -63,14 +63,15 @@ function args(argv) {
   return o;
 }
 
-async function freshDb(adminUrl, name) {
+export async function freshDb(adminUrl, name) {
   const c = new pg.Client({ connectionString: adminUrl }); await c.connect();
   try { await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await c.query(`CREATE DATABASE ${name}`); } finally { await c.end(); }
   const u = new URL(adminUrl); u.pathname = `/${name}`; return u.toString();
 }
 
 /** Một lượt: chạy khối README từ đầu tới cuối. Trả { ok, steps: {step: ms}, failed?, error? } — không ném. */
-async function oneRun({ commands, rel, dbUrl, cache, work }) {
+// [2026-12-29 03:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 — xuất cho measure-footprint.mjs; probe({ pid, appDir, dbUrl }) chạy SAU bước cuối, khi app còn chạy (không tính giờ) ⇒ r.footprint
+export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }) {
   const env = { ...process.env, npm_config_cache: cache, npm_config_update_notifier: 'false', OTEL_SDK_DISABLED: 'true' };
   for (const k of ['DATABASE_URL', 'JWT_SECRET', 'BIZCITY_SECRETS_KEY', 'DB_SET_ROLE', 'APP_RUNTIME_ROLE', 'PORT', 'NODE_ENV', 'TENANT_CODE', 'TEST_DATABASE_URL', 'OB09_ADMIN_URL', 'npm_config_prefix', 'INIT_CWD']) delete env[k];
   const steps = Object.fromEntries(STEPS.map((s) => [s, 0]));
@@ -126,7 +127,8 @@ async function oneRun({ commands, rel, dbUrl, cache, work }) {
         if (c.call === 'GET /api/v1/hello/notes' && !text.includes('first note')) throw new Error('the note just created is not in the list');
       });
     }
-    return { ok: true, steps: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, r1(v)])), total: r1(Object.values(steps).reduce((a, b) => a + b, 0)) };
+    step = 'footprint'; const footprint = probe && server ? await probe({ pid: server.pid, appDir: cwd, dbUrl }) : undefined;
+    return { ok: true, steps: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, r1(v)])), total: r1(Object.values(steps).reduce((a, b) => a + b, 0)), ...(footprint ? { footprint } : {}) };
   } catch (e) {
     return { ok: false, failedStep: step, error: scrub(e.message, secrets), output: scrub(e.out, secrets), steps: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, r1(v)])) };
   } finally {
@@ -134,7 +136,7 @@ async function oneRun({ commands, rel, dbUrl, cache, work }) {
   }
 }
 
-async function machine(adminUrl) {
+export async function machine(adminUrl) {
   const c = new pg.Client({ connectionString: adminUrl }); await c.connect();
   let pgVersion, superuser; try { pgVersion = (await c.query('SHOW server_version')).rows[0].server_version; superuser = (await c.query('SELECT rolsuper FROM pg_roles WHERE rolname = current_user')).rows[0]?.rolsuper ?? null; } finally { await c.end(); }
   const npmV = (await run(WIN ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf8', shell: WIN })).stdout.trim();

@@ -1,0 +1,31 @@
+{
+  "work_item": "LF-07",
+  "summary": "The Lean sample tests on examples/lean-notes reuse three Trust Silks of the core. Each Silk rule is asserted on the sample's own server path with its oracle (row counts, delivery attempts, one notification), not only an HTTP status: authorization R01 in lean09-runtime-denial; effect-uniqueness R01 and idempotency R01 in lf10-m3-journey (a job that writes then fails once is retried with one effect). The core owner made this reuse; it is not the independent-agent reuse of OB16-R2.",
+  "capability_learning": {
+    "applicability": "applicable",
+    "reason": null,
+    "searched": [
+      "docs/silk/index.json at HEAD: 33 Silks — Trust (trust.*), platform.i18n-locale-invariants, and two Business drafts",
+      "trust.authorization R01 (SI-02): a denied action has no effect — matches the lean-notes denials of LEAN-09",
+      "trust.effect-uniqueness R01 (DI-02): one business operation, at most one committed effect — matches Idempotency-Key resend and the one-job / one-notification chain of LF-10",
+      "trust.idempotency R01 (TS-03): retry after failure does not double the effect — matches a background job that fails after writing and is retried",
+      "Business Silks cer.accounting-intake and cer.purchase-approval-idempotency (drafts): accounting intake / purchase approval, not applicable to lean-notes",
+      "trust.permission-revocation R01 (SI-03): covered by ob10-sse / ob10-domain-stream, not by the lean-notes samples; not claimed here"
+    ],
+    "core_first_route": "none",
+    "core_change": "no",
+    "reused_assets": [
+      "hoanganh8389/open-silk:trust.authorization@0.1.0#sha256:16d56f96bebe9c27b670ab4a7d7d8fd16abcf7ef341bb5d9af27705b547613b0",
+      "hoanganh8389/open-silk:trust.effect-uniqueness@0.1.0#sha256:3160a67ba318f501b240c8fb9e3f65108b2a8c405edc91d37f2f75f8dcfa4ed1",
+      "hoanganh8389/open-silk:trust.idempotency@0.1.0#sha256:628489aa152fe1953d3af0a5d8f22724eba6deafe08039bb497216867df30d7b",
+      "examples/lean-notes"
+    ],
+    "observation_refs": [],
+    "case_refs": [
+      "packages/platform/test/lean09-runtime-denial.test.mjs#LEAN-09 collection + REST",
+      "packages/platform/test/lf10-m3-journey.test.mjs#LF-10 M3: tạo ghi chú"
+    ],
+    "admission_ref": null,
+    "cleanup": []
+  }
+}

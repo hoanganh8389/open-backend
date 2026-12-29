@@ -17,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { explainDbError } from './doctor.mjs';
-import { coreRoot, fromCore } from './core.mjs'; // TPL-5: the core is located by core.mjs
+import { core, coreRoot, fromCore } from './core.mjs'; // TPL-5: the core is located by core.mjs
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // [2026-12-03 10:32 PM Johnny Chu - Chu Hoàng Anh] DX-P1B — settings from examples/personal-assets/.env (copy of .env.example, git-ignored): same on Windows / Linux / macOS,
@@ -104,17 +104,24 @@ function printSpec(spec, hash) {
 }
 
 if (cmd === 'preview') {
+  process.env.DATABASE_URL = 'postgres://no-database@preview.invalid/none'; // LEAN-07a: forced before the core loads — the mockup never reaches a real database
   const { call, hash, spec } = await mockupSpec();
-  const { Fastify } = await import('./deps.mjs');
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the mockup runs on the core's createServer too (no Fastify of its own). Still no database: the URL is forced
+  //   to an address that cannot resolve (a real DATABASE_URL in the shell is ignored here), the core's registry read fails closed and readiness says DEGRADED.
+  const { createServer } = await import(core('server/dist/index.js'));
   const { mountWeb } = await import('./serve.mjs');
-  const app = Fastify({ logger: false });
-  app.post('/preview/call', async (req) => {
-    try { return { ok: true, data: await call(req.body?.id, req.body?.input) }; }
-    catch (e) { return { ok: false, error: { code: e.code ?? 'INTERNAL_ERROR', message: e.message, ...(e.details ? { details: e.details } : {}) } }; }
+  const server = await createServer({
+    service: 'personal-assets-preview', tracing: false, observability: false, moduleActions: false, repairActions: false, inspectorActions: false,
+    extend(app) {
+      app.post('/preview/call', { config: { public: true } }, async (req) => {
+        try { return { ok: true, data: await call(req.body?.id, req.body?.input) }; }
+        catch (e) { return { ok: false, error: { code: e.code ?? 'INTERNAL_ERROR', message: e.message, ...(e.details ? { details: e.details } : {}) } }; }
+      });
+      mountWeb(app, { mode: 'preview' });
+    },
   });
-  mountWeb(app, { mode: 'preview' });
   const port = Number(opt.port ?? 8140);
-  await app.listen({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, `free the port or pass --port <n>`));
+  await server.start({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, `free the port or pass --port <n>`));
   printSpec(spec, hash);
   console.log(`\nMOCKUP ready in ${ms()} ms (no database): http://127.0.0.1:${port}/`);
   console.log(`Approve what you see: node examples/personal-assets/run.mjs approve --by "<your name>"`);
@@ -188,23 +195,24 @@ if (cmd === 'preview') {
     console.log(`${exists ? '·' : '✓'} database ${dbName} ${exists ? 'already exists' : 'created'} (${ms()} ms)`);
   }
   const marks = { approvalCheckedMs: ms() };
-  const { buildPersonalAssetsApp, readiness } = await import('./app.mjs').catch((e) => die(2, `cannot load the app: ${e.code ?? e.message}`, 'run `pnpm install && pnpm run build` at the repo root first'));
+  const { buildPersonalAssetsApp } = await import('./app.mjs').catch((e) => die(2, `cannot load the app: ${e.code ?? e.message}`, 'run `pnpm install && pnpm run build` at the repo root first'));
   let migrated = 0;
   const built = await buildPersonalAssetsApp({ web: true, log: () => { migrated += 1; } })
     .catch((e) => { const x = explainDbError(e, url); die(5, `start failed — ${x.message}`, `${x.remedy}\n  → full check: node examples/personal-assets/run.mjs doctor`); });
   marks.migratedSeededMs = ms();
   const port = Number(opt.port ?? 8141);
-  await built.app.listen({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, 'free the port or pass --port <n>'));
-  const ready = await readiness();
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the core's server starts (listen + instance state) and answers readiness
+  await built.server.start({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, 'free the port or pass --port <n>'));
+  const ready = await built.server.readiness();
   marks.listeningMs = ms();
-  if (!ready.ok) { console.error('✗ not ready:', ready.checks); await built.app.close(); process.exit(6); }
+  if (!ready.ok) { console.error('✗ not ready:', ready.checks); await built.server.close(); process.exit(6); }
   const ev = { at: new Date().toISOString(), app: 'personal-assets', mockupHash: hash, approvedBy: last.approvedBy, approvedAt: last.approvedAt, url: `http://127.0.0.1:${port}/`, database: dbName, role: process.env.DB_SET_ROLE, seeded: built.seeded, migrationsLogLines: migrated, ready, ...marks, node: process.version, platform: process.platform };
   if (opt.evidence) writeFileSync(opt.evidence, `${JSON.stringify(ev, null, 2)}\n`);
   console.log(`✓ approved mockup ${hash.slice(0, 12)} (by ${last.approvedBy})`);
   console.log(`✓ migrations + workspace "demo"${built.seeded ? ` + ${built.seeded} demo assets` : ' (data kept, nothing re-seeded)'} (${marks.migratedSeededMs} ms)`);
   console.log(`✓ ready: ${Object.entries(ready.checks).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
   console.log(`\nRUNNING APP (dev) in ${marks.listeningMs} ms: http://127.0.0.1:${port}/   ·   Ctrl+C to stop`);
-  const stop = async () => { await built.app.close(); await built.db.destroy(); process.exit(0); };
+  const stop = async () => { await built.server.close(); process.exit(0); };
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
 } else if (cmd === 'modules') {
   // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — drop-in modules: discover (read-only) → install (lock entry) → restart; enable / disable on the running app

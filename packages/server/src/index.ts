@@ -118,9 +118,34 @@ export interface CreateServerOptions {
   // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
   /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
   rateLimit?: boolean | import('@bizcity/platform/core/rate-limit').RateLimitOptions;
+  // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B (cross-lane exception, OB-L0 2026-12-29) — the M3 services a Lean app used to wire through `extend`; off by default like openapi / auth
+  /** Files (OB11): `POST /api/v1/files/link` (signed download link of an attachment), `GET /api/v1/files/dl`, `POST /api/v1/files/link/revoke` and `POST /api/v1/files/upload` for the declared `uploads` targets (none ⇒ every upload is 404). Default `false`. */
+  files?: boolean | { uploads?: readonly import('@bizcity/platform/core/file-links-upload').FileUploadTarget[]; quotaBytes?: number; linkTtlSec?: number };
+  /** Server-sent event streams (OB10): `GET /api/v1/notifications/stream` and `GET /api/v1/events/stream` (types declared with `defineStreamEvent`). Session only; permission re-checked on every delivery. Default `false`; an object picks one stream with `notifications` / `events: false` and tunes both. */
+  streams?: boolean | ({ notifications?: boolean; events?: boolean } & import('@bizcity/platform/core/events-stream').NotificationStreamOptions);
+  /** In-app notification reads and settings of the signed-in user (OB13): `GET /api/v1/notifications`, `POST /api/v1/notifications/read`, `GET` / `POST /api/v1/notifications/prefs`. Default `false`; an app action with the same id wins. */
+  notifications?: boolean;
   // [2026-12-09 07:46 PM Johnny Chu - Chu Hoàng Anh] S045-13 H1/H2 — chủ dự án chọn: health của lõi theo khuôn BIZCITY-API-v1 (vỏ data / error); app góp trường thông tin bản cài
   /** Trường thêm vào `data` của `/system/health` và `/system/health/ready` (vd phiên bản app, chuẩn, chế độ sổ). Không chạm CSDL; gọi mỗi lần hỏi. */
   healthInfo?: () => Record<string, unknown>;
+}
+
+// [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — the three opt-in M3 services of createServer (files, streams, notifications), each made of core pieces only
+async function notificationActions(own: Set<string>): Promise<unknown[]> {
+  const n = await import('@bizcity/platform/core/notify-rules');
+  return [n.notifyMineAction, n.notifyReadAction, n.notifyPrefsAction, n.notifyPrefsSetAction].filter((a) => !own.has(a.id));
+}
+async function mountFiles(app: FastifyInstance, o: NonNullable<CreateServerOptions['files']>): Promise<void> {
+  const cfg = typeof o === 'object' ? o : {};
+  await (await import('@bizcity/platform/core/file-links')).mountFileLinks(app as never);
+  await (await import('@bizcity/platform/core/file-links-upload')).mountFileUploads(app as never, {
+    targets: cfg.uploads ?? [], ...(cfg.quotaBytes !== undefined ? { quotaBytes: cfg.quotaBytes } : {}), ...(cfg.linkTtlSec !== undefined ? { linkTtlSec: cfg.linkTtlSec } : {}),
+  });
+}
+async function mountStreams(app: FastifyInstance, o: NonNullable<CreateServerOptions['streams']>): Promise<void> {
+  const { notifications = true, events = true, ...tune } = typeof o === 'object' ? o : {};
+  if (notifications) await (await import('@bizcity/platform/core/events-stream')).mountNotificationStreamRoutes(app as never, tune);
+  if (events) await (await import('@bizcity/platform/core/domain-event-stream')).mountDomainEventStreamRoutes(app as never, tune);
 }
 
 /**
@@ -282,7 +307,11 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const loggerOpt = opts.logger === true
     ? (() => { const lo = core.loggerOptions({ service, level: process.env.LOG_LEVEL ?? 'info', dir: process.env.LOG_DIR }); return opts.version && 'base' in lo && lo.base ? { ...lo, base: { ...lo.base, version: opts.version } } : lo; })()
     : (opts.logger ?? false);
-  const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...(opts.observability === false ? {} : { disableRequestLogging: true }) });
+  // [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 — tắt log yêu cầu của Fastify (lõi tự ghi 'xong yêu cầu') qua logController, không qua tuỳ chọn gốc
+  //   disableRequestLogging (Fastify 5.12 cảnh báo FSTDEP023, Fastify 6 bỏ). Hành vi như cũ; Fastify không có LogController (bản cũ hơn) ⇒ quay về tuỳ chọn cũ.
+  const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
+  const quietRequests = opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
+  const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
   if (tracingOff) { if (loggerOpt) app.log.warn({ tracing: 'off' }, tracingOff); else process.emitWarning(tracingOff, 'BizcityTracing'); }
@@ -305,8 +334,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
       ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
+      // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
+      ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      ...(opts.notifications ? await notificationActions(own) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
     mountActions(app, actions as never);
+    // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
+    if (opts.files) await mountFiles(app, opts.files);
+    if (opts.streams) await mountStreams(app, opts.streams);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
     if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
     // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console off ⇒ no route under /console/ at all

@@ -4,5 +4,4 @@ import { fromCore } from './core.mjs';
 
 export const { z } = await fromCore('zod');
 export const { sql } = await fromCore('kysely');
-export const Fastify = (await fromCore('fastify')).default;
-export const { serializerCompiler, validatorCompiler } = await fromCore('fastify-type-provider-zod');
+// [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — no Fastify here any more: the server is the core's createServer (app.mjs)

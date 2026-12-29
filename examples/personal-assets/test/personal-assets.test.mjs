@@ -85,14 +85,17 @@ before(async () => {
   if (!url) return;
   A = await import('../app.mjs');
   built = await A.buildPersonalAssetsApp({ seed: true, extraWorkspaces: ['other'] });
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the app runs on the core's createServer: start it (state READY) so the core's readiness route answers
+  await built.server.start({ port: 0 });
   H = (key) => (method, u, body, extra = {}) => built.app.inject({ method, url: u, headers: { 'x-api-key': key, ...(method !== 'GET' ? { 'idempotency-key': `k-${Math.random()}` } : {}), ...extra }, ...(body ? { payload: body } : {}) });
 });
-after(async () => { if (built) { await built.app.close(); await built.db.destroy(); } });
+after(async () => { if (built) await built.server.close(); });
 
 test('DX-AT-03 running app: readiness tells the truth (DB, schema, RLS) and the screens come from the approved declarations', { skip }, async () => {
   const r = await built.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' });
   assert.equal(r.statusCode, 200, r.body);
-  assert.deepEqual(r.json().checks, { database: 'pass', schema: 'pass', rls: 'pass' });
+  const checks = r.json().data.checks; // the core's readiness: its own checks + this app's (app:<name>)
+  assert.deepEqual([checks.database, checks.schema, checks.rls, checks['app:schema'], checks['app:rls']], ['pass', 'pass', 'pass', 'pass', 'pass']);
   const owner = H(built.key);
   const m = (await owner('GET', '/api/v1/meta/screens?key=personal.asset')).json();
   assert.deepEqual(m.data.screens[0].form.fields.map((f) => f.name), ['name', 'category', 'purchased_on', 'purchase_price', 'status', 'warranty_until', 'note'], 'revision 2 fields (approved 2026-12-03)');

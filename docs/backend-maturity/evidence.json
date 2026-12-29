@@ -2014,9 +2014,9 @@
       "at": "2026-12-28T19:55:47.201Z"
     },
     "packages/platform/test/ob16-silk-ref.test.mjs": {
-      "sha": "5cc6e1f0bded5055b123645103ebd645194dc239efa44d6899763e2927e0ef9c",
+      "sha": "06057d696b0781e6b1bda3662e06c75003f2df8779a2cdee94f7097a17d032a3",
       "exit": 0,
-      "ms": 3134,
+      "ms": 15032,
       "tests": [
         {
           "name": "OB16 tham chiếu đúng của một Silk chuẩn ⇒ ĐẠT; digest = sha256 tệp .silk.md ở bản ghim",
@@ -2033,15 +2033,19 @@
         {
           "name": "OB16 biên nhận qua tiến trình riêng: Silk đúng ⇒ thoát 0; có một Silk bịa ⇒ thoát 1 và không tính; không có Silk ⇒ thoát 1",
           "status": "pass"
+        },
+        {
+          "name": "L-277: CLI không --at ⇒ chạy ở HEAD (ref / check), không in cách dùng",
+          "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:50.383Z"
+      "commit": "d302fc7bc6993d39e8ae78f2ee907516de94ee80",
+      "at": "2026-12-29T14:22:25.719Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "638c479a04c40311f27e5ec55bb001b0357254270cfb4015bca27fd97cd663ae",
+      "sha": "4ae50898c88f815e6a1a88bf5fbd4cbd2928d1b57185d7b4dc458f19f118dca0",
       "exit": 0,
-      "ms": 33338,
+      "ms": 41786,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2106,10 +2110,26 @@
         {
           "name": "p3 Live on a real server: the app mounts the stream (extend); the owner gets ready + a notification + end; a reset on an unknown cursor; a guest is refused",
           "status": "pass"
+        },
+        {
+          "name": "model p5 · p6: route, operations of the document, body template, request, curl with $TOKEN, write only after confirmation with a new key",
+          "status": "pass"
+        },
+        {
+          "name": "p5 · p6 on a real server: the owner's document builds requests that the server answers; a write needs a key; a reader's document leaves writes out and the server refuses them",
+          "status": "pass"
+        },
+        {
+          "name": "model p4: route, rows, mode line, sampling button with reasons, sample write only after confirmation, evidence id and verdict",
+          "status": "pass"
+        },
+        {
+          "name": "p4 on a real server: the owner reads recent requests, one trace, its links and pack, and the evidence of a write; sampling is refused outside sampled mode; a reader is refused",
+          "status": "pass"
         }
       ],
-      "commit": "8efec7067f52d2ecb339110b98a0f70d702537be",
-      "at": "2026-12-29T07:49:38.025Z"
+      "commit": "79b27aa0e19960dc016853b438ebd52a40b9006f",
+      "at": "2026-12-29T13:50:08.403Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2437,9 +2457,9 @@
       "at": "2026-12-29T04:16:16.056Z"
     },
     "packages/platform/test/lean09-runtime-denial.test.mjs": {
-      "sha": "e2428dded10d78c42db36026dab450388da500c1927e57bdd5afe07abfa4f11c",
+      "sha": "30b7b2f10549c92ac2a3bc6a90419a3f8c049a29228038b6c06326c66983f869",
       "exit": 0,
-      "ms": 12519,
+      "ms": 29977,
       "tests": [
         {
           "name": "ma trận LEAN-09: đủ sáu lớp; mọi ô trỏ test cũ còn tồn tại đúng tên",
@@ -2470,8 +2490,8 @@
           "status": "pass"
         }
       ],
-      "commit": "d0f826079833bb64234bf0ef80113dee6eafce96",
-      "at": "2026-12-29T04:27:56.995Z"
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:55:20.120Z"
     },
     "packages/platform/test/lean04-destructive-migration.test.mjs": {
       "sha": "4511c14068295de16147327042ab51b60522f74c028f831407641b853a2a5c8f",
@@ -2535,39 +2555,10 @@
       "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
       "at": "2026-12-29T05:11:18.972Z"
     },
-    "packages/cli/test/lean02-runtime.test.mjs": {
-      "sha": "62e82ecb750fece2bece37b7ea4c2196ab2a984acf47f21a577808fa3599573b",
-      "exit": 0,
-      "ms": 533,
-      "tests": [
-        {
-          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
-          "status": "pass"
-        },
-        {
-          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
-          "status": "pass"
-        },
-        {
-          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
-          "status": "pass"
-        },
-        {
-          "name": "the gate definition is written in the maturity README",
-          "status": "pass"
-        },
-        {
-          "name": "every app template package.json declares engines.node = MIN_NODE",
-          "status": "pass"
-        }
-      ],
-      "commit": "5a09c0120c69354d02ea4abda3ad7f3fbba1f5a0",
-      "at": "2026-12-29T07:51:44.288Z"
-    },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
-      "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
+      "sha": "801610de8f5623b6aa33c456ed20eaf5e3207a68647891c77ac54291165a98e6",
       "exit": 0,
-      "ms": 19544,
+      "ms": 20769,
       "tests": [
         {
           "name": "repo mẫu sạch: không lỗi, biên nhận ghi chỗ dùng lại",
@@ -2575,6 +2566,10 @@
         },
         {
           "name": "UAR + Action: máy chủ Fastify cài thêm và route tự đăng ký bị bắt, chỉ đúng tệp:dòng",
+          "status": "pass"
+        },
+        {
+          "name": "Action: cùng route trong extend của createServer KHÔNG bị bắt; trên Fastify / express tự dựng thì bị bắt",
           "status": "pass"
         },
         {
@@ -2606,8 +2601,8 @@
           "status": "pass"
         }
       ],
-      "commit": "30e4c1546418d2d37c0180ec709d7933f5b6c268",
-      "at": "2026-12-29T07:46:32.754Z"
+      "commit": "3f2b6589f4a92671950723d48adf6e5c17db11b8",
+      "at": "2026-12-29T13:46:05.483Z"
     },
     "packages/cli/test/lean04-migrate-plan.test.mjs": {
       "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",
@@ -2623,9 +2618,9 @@
       "at": "2026-12-29T07:55:24.398Z"
     },
     "packages/platform/test/lf10-m3-journey.test.mjs": {
-      "sha": "13ef4b20670eb2d7dda3036bb82f413f5aadac70facc28045911bbd3b7ebe442",
+      "sha": "a255cb3ac7a85cebdaff21ab634524f1f749829ba58f02af02cc540c76e83167",
       "exit": 0,
-      "ms": 15615,
+      "ms": 40914,
       "tests": [
         {
           "name": "LF-10 M3: tạo ghi chú ⇒ luồng sự kiện miền ⇒ việc nền (một lần) ⇒ thông báo trong ứng dụng qua SSE; người đọc và đơn vị khác không nhận gì ngoài phần của mình",
@@ -2636,8 +2631,8 @@
           "status": "pass"
         }
       ],
-      "commit": "efa53ac35cfdaf3a0c5c2c6824a8a280952b1f4a",
-      "at": "2026-12-29T08:11:25.883Z"
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:54:33.772Z"
     },
     "packages/platform/test/lf09-mcp-collection-read.test.mjs": {
       "sha": "23049513d08b31aca9475f0dc96a4e171b23e7640101115ba6ac2fbbd5d383e4",
@@ -2663,6 +2658,136 @@
       ],
       "commit": "1521e2592ce9b88d4adaf460d1913678b681e306",
       "at": "2026-12-29T08:19:35.613Z"
+    },
+    "packages/cli/test/lean10-footprint.test.mjs": {
+      "sha": "249e3bbb7c49dc66b5b79e7bb8bb3473c551f12e9cc716ef3b75210229668c06",
+      "exit": 0,
+      "ms": 4757,
+      "tests": [
+        {
+          "name": "the committed LEAN-10 record passes its check; its commit exists; the markdown carries the numbers",
+          "status": "pass"
+        },
+        {
+          "name": "stat is nearest-rank (a measured value), stats counts passed / failed",
+          "status": "pass"
+        },
+        {
+          "name": "the check refuses a record that is old, incomplete, edited or no longer matches the template",
+          "status": "pass"
+        }
+      ],
+      "commit": "3269abd915080e37af25803230b65499592d0fd1",
+      "at": "2026-12-29T08:53:08.706Z"
+    },
+    "packages/cli/test/lean02-runtime.test.mjs": {
+      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
+      "exit": 0,
+      "ms": 632,
+      "tests": [
+        {
+          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
+          "status": "pass"
+        },
+        {
+          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
+          "status": "pass"
+        },
+        {
+          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
+          "status": "pass"
+        },
+        {
+          "name": "the gate definition is written in the maturity README",
+          "status": "pass"
+        },
+        {
+          "name": "every app template package.json declares engines.node = MIN_NODE",
+          "status": "pass"
+        }
+      ],
+      "commit": "336ace45020b9e6f9064922d5ee46e765719d674",
+      "at": "2026-12-29T13:35:02.543Z"
+    },
+    "packages/server/test/lf10-server-flags.test.mjs": {
+      "sha": "8de2c565aa90573563aa7ec35840df8c14e818ae9e84179ac5d00892f11f265f",
+      "exit": 0,
+      "ms": 12439,
+      "tests": [
+        {
+          "name": "LF-10 flags off (default): same routes and same OpenAPI as no flag; none of the new paths exists",
+          "status": "pass"
+        },
+        {
+          "name": "LF-10 flags on: routes mounted; guest 401, reader 403, other tenant 404 / nothing delivered; owner gets each service",
+          "status": "pass"
+        }
+      ],
+      "commit": "0c7a5672de249ca2b66a441f710c6aeb6946fbb3",
+      "at": "2026-12-29T13:42:15.891Z"
+    },
+    "packages/platform/test/ob11-upload-target-exists.test.mjs": {
+      "sha": "fe6b72e352b498d1f722cf518a90473c827ca15719053c985ea476f3af663198",
+      "exit": 0,
+      "ms": 9564,
+      "tests": [
+        {
+          "name": "entity target, authorize always true: a missing id or another tenant's id ⇒ 404 and nothing written",
+          "status": "pass"
+        },
+        {
+          "name": "entity target: the caller's own record (archived or not) is accepted",
+          "status": "pass"
+        },
+        {
+          "name": "docType that is not a registered entity: the core cannot check, authorize stays the only check (today's behaviour)",
+          "status": "pass"
+        }
+      ],
+      "commit": "7d960dcb88af93bdef5f6f9be1c74a33d250b6ae",
+      "at": "2026-12-29T14:12:20.773Z"
+    },
+    "packages/platform/test/lf09-sdk-collection-read.test.mjs": {
+      "sha": "8f4b55b0820fb855624ce95c64121139ad9bed70ec8676c4249fe1b74fd11d41",
+      "exit": 0,
+      "ms": 13760,
+      "tests": [
+        {
+          "name": "SDK list<T> = REST list cho từng người: cùng dòng, cùng tổng (lọc nơi + người lập trước khi đếm)",
+          "status": "pass"
+        },
+        {
+          "name": "SDK call<T>(get) = REST get cho từng người × từng dòng; từ chối là ApiError cùng mã (NOT_FOUND đơn vị khác, FORBIDDEN chi nhánh / người lập khác)",
+          "status": "pass"
+        },
+        {
+          "name": "SDK: tìm, phân trang theo con trỏ và listAll đi qua cùng lọc (không lộ dòng ngoài phạm vi qua tham số)",
+          "status": "pass"
+        }
+      ],
+      "commit": "3a92fb7397182c5028a2e899aa97ba5f2d48137b",
+      "at": "2026-12-29T14:34:16.526Z"
+    },
+    "packages/platform/test/lf07-silk-reuse.test.mjs": {
+      "sha": "5b7d4c7565858b4f0f26f7570ce37f725c195e7d3ba145817f385e3db723c289",
+      "exit": 0,
+      "ms": 15861,
+      "tests": [
+        {
+          "name": "LF-07: the receipt passes silk-ref fail-closed, and lists exactly the Silks the samples reuse",
+          "status": "pass"
+        },
+        {
+          "name": "LF-07: each reused Silk rule is asserted by a sample test that exists, names the Silk next to it and checks the rule's oracle",
+          "status": "pass"
+        },
+        {
+          "name": "LF-07: a tampered or unknown Silk reference in the receipt is refused",
+          "status": "pass"
+        }
+      ],
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:54:49.941Z"
     }
   }
 }

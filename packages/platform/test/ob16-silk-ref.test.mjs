@@ -88,3 +88,19 @@ test('OB16 biên nhận qua tiến trình riêng: Silk đúng ⇒ thoát 0; có 
     assert.match(none.stdout, /RECEIPT_NO_SILK/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+// [2026-12-29 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-277: dòng lệnh KHÔNG có --at (mặc định HEAD như tài liệu ghi); trước đây argv[0] bị lọc mất ⇒ in cách dùng, thoát 2
+test('L-277: CLI không --at ⇒ chạy ở HEAD (ref / check), không in cách dùng', () => {
+  const bare = (...args) => spawnSync(process.execPath, [TOOL, ...args], { cwd: ROOT, encoding: 'utf8' });
+  const r = bare('ref', 'trust.authorization');
+  assert.equal(r.status, 0, r.stderr);
+  const ref = r.stdout.trim();
+  assert.match(ref, /^hoanganh8389\/open-silk:trust\.authorization@\d+\.\d+\.\d+#sha256:[0-9a-f]{64}$/);
+  assert.equal(ref, spawnSync(process.execPath, [TOOL, 'ref', 'trust.authorization', '--at', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), 'không --at = --at HEAD');
+  const c = bare('check', ref);
+  assert.equal(c.status, 0, c.stderr);
+  const j = bare('ref', 'trust.authorization', '--json');
+  assert.equal(j.status, 0, j.stderr);
+  assert.equal(JSON.parse(j.stdout).at, 'HEAD');
+  assert.equal(bare('khong-co-lenh').status, 2, 'lệnh lạ vẫn in cách dùng');
+});

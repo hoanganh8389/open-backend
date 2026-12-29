@@ -90,6 +90,9 @@ export async function opsActions() {
   ]);
   E.registerSubscribers([E.defineSubscriber({ id: 'obc.audit-copy', module: 'obc', on: ['obc.note.created'], handle: async () => {} })]);
   // [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 — fixed: every jobs action mounts over HTTP, core.jobs.cancel included
-  ops = [...JOBS_ACTIONS, ...EVENTS_ACTIONS];
+  // [2026-12-29 03:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4: the app also mounts evidence (core.evidence.get) and the sample write; createServer mounts only the inspector reads
+  const { EVIDENCE_ACTIONS } = await import(`${P}/core/evidence-actions.js`);
+  const { inspectSampleAction } = await import(`${P}/inspect/actions.js`);
+  ops = [...JOBS_ACTIONS, ...EVENTS_ACTIONS, ...EVIDENCE_ACTIONS, inspectSampleAction];
   return ops;
 }

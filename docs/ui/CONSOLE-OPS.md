@@ -64,9 +64,9 @@ Chủ duyệt các đề xuất dưới đây đúng như viết.
 - [x] p2 (danh sách + Run now có xác nhận) — #/jobs, `feat/ob08-r3-jobs-events`; huỷ một lượt (`core.jobs.cancel`) chưa đưa lên màn, chờ #1169;
 - [x] p3 (bảng nơi nhận + Replay có xác nhận + chip Live) — #/events; chip Live (bước 3) <!-- [2026-12-29 12:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 --> đọc luồng chuông của chính người dùng bằng fetch + Bearer + `Last-Event-ID`, nối lại khi `end reconnect` hoặc rớt mạng (1 s → 30 s), `reset` ⇒ tải lại số liệu, app không gắn luồng ⇒ chip "Live off" nói cách gắn; chưa có luồng sự kiện miền (G6);
 - ảnh bản dựng thật (bước 2) <!-- [2026-12-29 11:26 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->: `docs/ui/console-shots/ops-p2-jobs.png`, `ops-p2-run-sheet.png`, `ops-p3-events.png`, `ops-p3-replay-sheet.png`, `ops-p8-phone-jobs.png` (sinh bằng `packages/server/test/fixtures/console-shots.mjs`);
-- p4 (yêu cầu gần đây + một lượt + tra bằng chứng);
-- p5 (danh sách operation + form từ schema + gửi lệnh đọc);
-- p6 (xác nhận lệnh ghi);
+- [x] p4 (yêu cầu gần đây + một lượt + tra bằng chứng) — #/logs (bước 4) <!-- [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->: bảng yêu cầu từ `core.inspect.traces` (50 gần nhất, kết quả ổn / bị từ chối / lỗi), một trace trong URL (`trace`) với mã trả về, action, span, sự kiện + nơi nhận, bằng chứng (bấm ⇒ tab Bằng chứng), tải gói truy vết, mở trong thanh Bàn soi; dòng chế độ Bàn soi; nút "Sample 5 % for 15 min" / "Stop sampling" (Q8) chỉ dùng được khi app gắn `core.inspect.sample` và Bàn soi ở `sampled`, không thì khoá kèm lý do và cách bật, gửi qua hộp xác nhận; tab Bằng chứng tra một mã (`core.evidence.get`, app gắn `EVIDENCE_ACTIONS`) với kết quả kiểm băm; ảnh `ops-p4-logs.png`, `ops-p4-trace.png`, `ops-p4-evidence.png`. Chưa có danh sách bằng chứng / log chạy (G7);
+- [x] p5 (danh sách operation + form từ schema + gửi lệnh đọc) — #/playground (bước 4) <!-- [2026-12-29 03:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->: chỉ operation trong OpenAPI của chính người gọi, tìm theo id / đường dẫn, chọn operation nằm trong URL (`op`), gửi bằng phiên đăng nhập (vé không hiện), kết quả: mã · ms · request id · JSON (cắt ở 20 000 ký tự); "Copy as curl" dùng `$TOKEN`;
+- [x] p6 (xác nhận lệnh ghi) — hộp xác nhận: yêu cầu, action + quyền, đơn vị, người gửi, Idempotency-Key mới cho mỗi lần gửi (gửi hỏng thì lần sau lấy khoá mới và phải tick lại), cảnh báo không phải môi trường thử; ảnh `ops-p5-playground.png`, `ops-p6-write-confirm.png`, `ops-p8-phone-playground.png`;
 - p7 cho từng màn;
 - p8.
 
