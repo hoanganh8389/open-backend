@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:35 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 -->
+- **Fixed: an app that mounts `JOBS_ACTIONS` over HTTP starts again (#1169).** Since `core.jobs.cancel` (#1161) the server refused to start with ".omit() cannot be used on object schemas containing refinements": the input had a `.refine` (exactly one of `slot` / `eventId`) and mounting omits the path parameter `id` from the body schema. The rule now runs at the start of the handler with the same message and the same answer over HTTP (400 `VALIDATION_ERROR`). A new test mounts every jobs action on a real server and cancels a waiting run by `eventId`. Not in `release/0.9.18`, which does not contain #1161.
+
 <!-- [2026-12-29 11:19 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN01 -->
 - **Lean gate LEAN-01 (fresh install and run from a pinned artifact without a core checkout) now has checks and passes.** It maps to AT-01 (an app outside the monorepo installs the packed release offline with no workspace link, imports only the server and module-sdk facades, migrates, installs its module and serves in production), AT-33 upgrade (fresh install from a published GitHub Release, each tarball checked against the published SHA256SUMS, run in production, then upgraded), AT-33 release check (SHA256SUMS, release manifest and SBOM verified, tampering caught) and a new `lean01-pinned-artifact` test for the missing piece: the app template pins the core to the tarballs of one Release, every other dependency to one exact version, with no `file:`, `link:` or `workspace:` spec and a workspace file that covers only the app. The scoreboard score is unchanged (gates carry no weight).
 
