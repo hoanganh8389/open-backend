@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38 / 100 · stage M1 · checks 89/89 PASS**
+**Verified score 38 / 100 · stage M1 · checks 90/90 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
