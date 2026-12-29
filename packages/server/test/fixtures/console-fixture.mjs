@@ -89,8 +89,7 @@ export async function opsActions() {
     J.defineJob({ id: 'obc.export', module: 'obc', label: 'Export notes', handle: async () => {} }),
   ]);
   E.registerSubscribers([E.defineSubscriber({ id: 'obc.audit-copy', module: 'obc', on: ['obc.note.created'], handle: async () => {} })]);
-  // [2026-12-29 11:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — #1169: core.jobs.cancel (refine on its input) cannot be mounted over HTTP yet; the Jobs screen does not use it.
-  //   Drop this filter when #1169 is closed.
-  ops = [...JOBS_ACTIONS.filter((a) => a.id !== 'core.jobs.cancel'), ...EVENTS_ACTIONS];
+  // [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 — fixed: every jobs action mounts over HTTP, core.jobs.cancel included
+  ops = [...JOBS_ACTIONS, ...EVENTS_ACTIONS];
   return ops;
 }

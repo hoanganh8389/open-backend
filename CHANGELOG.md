@@ -2,11 +2,23 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:38 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 -->
+- **`@bizcity/web-shell/dock-kit` tab workspace and dock seams, slices 06b-2…06b-4 (PHASE-008 SUC-06b; open-ketoan S047-50).** All additive (K1).
+  - T4 `TabWorkspaceProps.metaKey`: when it changes, `metaOf` runs again for tabs that have no `meta` yet (never overwrites). New pure `fillTabMeta`.
+  - T5 `TabWorkspaceProps.onBlocked(pathnames)`: called once when a tab turns blocked through `status`; again if it is unblocked and blocked again. New pure `newlyBlocked`.
+  - T7 server drafts: `AsyncDraftKeeper`, `AnyDraftKeeper`, `coreDraftKeeper(transport, { docType, title })` over `core.draft.mine / get / save / discard` (key ⇒ `docRef` of one draft of the keeper's own `docType`; writes per key serialised and coalesced; version conflict ⇒ reload and write once more; read failure ⇒ undefined; no `core.draft` ⇒ no-op), `CoreDraftTransport`, `DraftsProvider`, and `useKeptDraftAsync` (returns `ready`; never writes before the first read).
+  - T8 `useDockWindow` takes an optional third argument `kept: DockKept` (`{ kind, draft() }`); `setDockKept(store, id, kept)` (kept drafts live beside the store, not on `DockWin`); `dockDraftKey`; `keepDockDrafts(store, keeper, { tabs?, all? })` keeps the drafts of unsaved windows when a tab closes or before sign-out.
+  - Fix: opening a new tab in `TabWorkspace` mounted its body twice; it now mounts once.
+  - Tests: `packages/web-shell/test/suc-06b-2-khung.test.mjs` (9); browser check `packages/web-shell/test/chup/thu-khung-the.mjs` (Edge headless, 16).
+
 <!-- [2026-12-29 11:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J -->
 - **Parallel restore: `bizcity instance restore <file.dump> --jobs N` (`restoreInstance({ jobs })`).** Runs `pg_restore --jobs=N` (1–16) on the same custom-format export, with the same checks after the restore. A bad value is refused before the target database is touched. `ob15-measure.mjs --size 1024 --jobs 4` records a second 1 GB run in `docs/ops/ob15-rto-size-1024mb-j4.json`, next to the serial one, which it never overwrites. The 1 GB parallel run is not measured yet: it waits for a quiet window on the shared database.
 
 <!-- [2026-12-29 11:28 AM Johnny Chu - Chu Hoàng Anh] AT-30 kiem-repo-khach-nguon -->
 - **`kiem-repo-khach` reads a source tree the way a release package ships it.** With `--loi <source dir>`, only the files listed in the outermost `package.json` `files` (plus package.json, README, LICENSE) count as core. Before, test fixtures counted too: `packages/server/test/fixtures/at31/ext/migrations/0200_shop_ext.sql` became the "last core migration" and the sample repo `templates/extension-app` failed with a false migration-order error. A pasted core file and a migration that sorts before the real core migrations are still caught.
+
+<!-- [2026-12-29 11:35 AM Johnny Chu - Chu Hoàng Anh] OB-L4 #1169 -->
+- **Fixed: an app that mounts `JOBS_ACTIONS` over HTTP starts again (#1169).** Since `core.jobs.cancel` (#1161) the server refused to start with ".omit() cannot be used on object schemas containing refinements": the input had a `.refine` (exactly one of `slot` / `eventId`) and mounting omits the path parameter `id` from the body schema. The rule now runs at the start of the handler with the same message and the same answer over HTTP (400 `VALIDATION_ERROR`). A new test mounts every jobs action on a real server and cancels a waiting run by `eventId`. Not in `release/0.9.18`, which does not contain #1161.
 
 <!-- [2026-12-29 11:19 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN01 -->
 - **Lean gate LEAN-01 (fresh install and run from a pinned artifact without a core checkout) now has checks and passes.** It maps to AT-01 (an app outside the monorepo installs the packed release offline with no workspace link, imports only the server and module-sdk facades, migrates, installs its module and serves in production), AT-33 upgrade (fresh install from a published GitHub Release, each tarball checked against the published SHA256SUMS, run in production, then upgraded), AT-33 release check (SHA256SUMS, release manifest and SBOM verified, tampering caught) and a new `lean01-pinned-artifact` test for the missing piece: the app template pins the core to the tarballs of one Release, every other dependency to one exact version, with no `file:`, `link:` or `workspace:` spec and a workspace file that covers only the app. The scoreboard score is unchanged (gates carry no weight).

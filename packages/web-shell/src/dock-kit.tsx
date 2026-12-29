@@ -10,6 +10,9 @@
 // [2026-12-29 10:41 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-1 — chỗ cắm T1 / T2 / T3 / T6 (chủ duyệt §6 ngày 29/12): `resolve` cho thẻ khôi phục và địa chỉ đang mở
 //   (đổi đường dẫn cũ ⇒ chuyển hướng replace, không có màn ⇒ về trang đầu, không mở thẻ), `storeOwner` (nhớ thẻ theo người; `null` ⇒ không đọc, không ghi), mở lại bằng liên kết
 //   (`Address.nav`, thẻ nhớ `nav`), `onRedirect`. Chỉ thêm, không đổi kiểu cũ; không truyền thì như cũ (K1)
+// [2026-12-29 11:31 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 — T4 `metaKey` (gắn dữ liệu cho thẻ mở lúc app chưa sẵn), T5 `onBlocked` (báo một lần khi thẻ bị chặn),
+//   T7 `AsyncDraftKeeper` + `coreDraftKeeper` (nháp trên máy chủ qua core.draft.*, khoá ⇒ docRef) + `DraftsProvider` / `useKeptDraftAsync`,
+//   T8 `DockKept` (cửa sổ khai bản nháp) + `keepDockDrafts` (giữ khi đóng thẻ / đăng xuất). Chỉ thêm (K1)
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { useT } from './i18n.js';
 import { styleEl } from './style-el.js';
@@ -173,6 +176,29 @@ const stored = (tabs: Tab[]) => tabs.map(({ pathname, search, meta }) => (meta !
 const sessionStore = (): TabStore | null => { try { return typeof sessionStorage === 'undefined' ? null : sessionStorage; } catch { return null; } };
 
 /**
+ * T4: gắn `meta` cho thẻ chưa có (`metaOf` trả khác `undefined`); thẻ đã có giữ nguyên. Không đổi gì ⇒ trả đúng mảng cũ. Thuần — test được.
+ * @bizcity-role UIX
+ */
+export function fillTabMeta(tabs: Tab[], metaOf: ((at: Address) => unknown) | undefined): Tab[] {
+  if (!metaOf) return tabs;
+  let changed = false;
+  const next = tabs.map((t) => {
+    if (t.meta !== undefined) return t;
+    const meta = metaOf({ pathname: t.pathname, search: t.search });
+    if (meta === undefined) return t;
+    changed = true;
+    return { ...t, meta };
+  });
+  return changed ? next : tabs;
+}
+/**
+ * T5: thẻ vừa bị chặn so với lần trước (`prev`: các thẻ đã báo). Trả danh sách cần báo và tập mới để nhớ (thẻ hết chặn rời tập). Thuần — test được.
+ * @bizcity-role UIX
+ */
+export function newlyBlocked(prev: ReadonlySet<string>, blockedNow: readonly string[]): { report: string[]; seen: Set<string> } {
+  return { report: blockedNow.filter((p) => !prev.has(p)), seen: new Set(blockedNow) };
+}
+/**
  * Kho thẻ từ xa (vd tuỳ chọn của người dùng trên máy chủ): `load` đọc danh sách đã nhớ (JSON bất kỳ, đi qua `parseTabs`), `save` ghi danh sách mới.
  * @bizcity-role CTR DAT
  */
@@ -207,6 +233,10 @@ export interface TabWorkspaceProps {
   /** Vẽ riêng thân thẻ bị chặn (mặc định: nhãn, lý do, bước tiếp, nút của app, nút Đóng thẻ). */ renderBlocked?: (tab: Tab, status: TabStatus) => ReactNode;
   /** Hiện mã màn trên thẻ. */ showCode?: boolean; /** Nút "Đóng các thẻ khác" cuối dải thẻ (khi ≥ 2 thẻ). */ showCloseOthers?: boolean;
   /** Báo danh sách thẻ đang hiện mỗi khi đổi. */ onTabsChange?: (tabs: Tab[]) => void;
+  /** T4: đổi giá trị ⇒ `metaOf` chạy lại cho mọi thẻ chưa có `meta` (vd thẻ mở lúc danh sách ghế chưa tải). Thẻ đã có `meta` không bị ghi đè. */
+  metaKey?: string;
+  /** T5: báo các thẻ vừa chuyển sang bị chặn (`status(tab).blocked`), một lần mỗi lần chuyển; thẻ hết chặn rồi bị chặn lại thì báo lại. */
+  onBlocked?: (pathnames: string[]) => void;
 }
 
 /** Phím ← → Home End trên một thẻ: đưa con trỏ sang thẻ bên cạnh / đầu / cuối (không chuyển màn — Enter mới chuyển). */
@@ -223,7 +253,7 @@ const tabDefaults = (p: TabWorkspaceProps): TabOpts => {
   const key = p.storeOwner === undefined ? base : p.storeOwner === null ? null : `${base}:${p.storeOwner}`;
   return { ...p, home: p.home ?? '/', max: p.max ?? 20, key, dropOnRestore: p.dropOnRestore ?? [], remoteDelay: p.remoteDelay ?? 1500 };
 };
-interface TabCore { tabs: Tab[]; setTabs: Dispatch<SetStateAction<Tab[]>>; tabsRef: MutableRefObject<Tab[]>; fromTab: MutableRefObject<boolean>; redirected: MutableRefObject<boolean>; opts: { max: number; evict?: false } }
+interface TabCore { tabs: Tab[]; setTabs: Dispatch<SetStateAction<Tab[]>>; tabsRef: MutableRefObject<Tab[]>; fromTab: MutableRefObject<boolean>; redirected: MutableRefObject<boolean>; shownRef: MutableRefObject<Tab[]>; opts: { max: number; evict?: false } }
 
 /** Đủ thẻ mà mở màn mới: hỏi app; có đường dẫn ⇒ đóng thẻ đó rồi mở; `null` ⇒ quay về thẻ đang xem trước đó. Trả hàm huỷ (địa chỉ đổi tiếp thì bỏ câu trả lời cũ). */
 function askFull(q: TabOpts, c: TabCore, back: Address | null): () => void {
@@ -236,6 +266,12 @@ function askFull(q: TabOpts, c: TabCore, back: Address | null): () => void {
     q.onNavigate(back ? back.pathname + back.search : q.home, { fromTab: true });
   }, () => undefined); // nuot-loi: hộp hỏi của app lỗi ⇒ không đóng thẻ nào, danh sách giữ nguyên
   return () => { live = false; };
+}
+/** Thẻ vừa thêm vào danh sách mà đã vẽ tạm ở `shown` ⇒ giữ khoá dựng đã vẽ (không gỡ rồi dựng lại thân thẻ). */
+function keepShownKey(before: Tab[], next: Tab[], shown: Tab[], pathname: string): Tab[] {
+  if (before.some((t) => t.pathname === pathname)) return next;
+  const drawn = shown.find((t) => t.pathname === pathname);
+  return drawn ? next.map((t) => (t.pathname === pathname && t.key !== drawn.key ? { ...t, key: drawn.key } : t)) : next;
 }
 /** Địa chỉ đổi ⇒ mở / chuyển thẻ; đủ thẻ và app có `confirmFull` ⇒ hỏi trước. */
 function useOpenOnNavigate(q: TabOpts, c: TabCore) {
@@ -253,7 +289,8 @@ function useOpenOnNavigate(q: TabOpts, c: TabCore) {
     const here: Address = isFirst ? { ...q.current, nav: undefined } : aliased ? { ...q.current, replace: false, nav: q.current.nav ?? `alias:${nextKey()}` } : q.current;
     if (q.confirmFull && isTabsFull(c.tabsRef.current, here, q.max)) return askFull(q, c, lastOpen.current);
     const meta = q.metaOf?.(here);
-    c.setTabs((list) => openTab(list, here, { fromTab: ft, ...c.opts, meta }));
+    // thẻ mới đã được vẽ ngay (`shown`) với một khoá dựng: dùng lại khoá đó, không dựng thân thẻ lần hai
+    c.setTabs((list) => keepShownKey(list, openTab(list, here, { fromTab: ft, ...c.opts, meta }), c.shownRef.current, here.pathname));
     return undefined;
   }, [q.current.pathname, q.current.search, q.current.nav]); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -295,13 +332,21 @@ function useTabList(q: TabOpts, st: TabStore | null): TabCore & { shown: Tab[] }
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const fromTab = useRef(false);
   const redirected = useRef(false);
-  const c: TabCore = { tabs, setTabs, tabsRef, fromTab, redirected, opts: { max: q.max, evict } };
+  const shownRef = useRef<Tab[]>([]);
+  const c: TabCore = { tabs, setTabs, tabsRef, fromTab, redirected, shownRef, opts: { max: q.max, evict } };
   // địa chỉ đang mở luôn có thẻ (cả lần đầu, kể cả khi vẽ ở máy chủ); đủ thẻ mà đang hỏi thì chưa thêm; địa chỉ sắp chuyển hướng (resolve) thì không mở thẻ
   const open = routeTab(q.current, q.resolve, q.home).to === 'open';
   const shown = useMemo(() => (open ? openTab(tabs, q.current, { fromTab: true, max: q.max, evict }) : tabs), [tabs, q.current.pathname, q.current.search, q.max, evict, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  shownRef.current = shown;
   useOpenOnNavigate(q, c);
   useStoredTabs(q, c, st);
   useRemoteTabs(q, c);
+  const metaKeyNow = useRef(q.metaKey);
+  useEffect(() => {
+    if (metaKeyNow.current === q.metaKey) return;
+    metaKeyNow.current = q.metaKey;
+    c.setTabs((list) => fillTabMeta(list, q.metaOf));
+  }, [q.metaKey]); // eslint-disable-line react-hooks/exhaustive-deps
   return { ...c, shown };
 }
 
@@ -400,6 +445,13 @@ export function TabWorkspace(props: TabWorkspaceProps) {
     if (r.goTo) { c.fromTab.current = true; q.onNavigate(r.goTo, { fromTab: true }); }
   };
   const statusOf = new Map(c.shown.map((x) => [x.pathname, q.status?.(x)] as const));
+  const blockedNow = c.shown.filter((x) => statusOf.get(x.pathname)?.blocked).map((x) => x.pathname);
+  const blockedSeen = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const r = newlyBlocked(blockedSeen.current, blockedNow);
+    blockedSeen.current = r.seen;
+    if (r.report.length) q.onBlocked?.(r.report);
+  }, [blockedNow.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
   const ctx: TabBarCtx = { q, drag, setDrag, dropAt, setDropAt, setTabs: c.setTabs, go, close, setMenuAt, statusOf };
   return (
     <div className="bz-ws">
@@ -458,6 +510,153 @@ export function useKeptDraft<T>(key: string | undefined, value: T, o: { delay?: 
   return { restored, clear: () => { done.current = true; if (key && keeper) keeper.remove(key); } };
 }
 
+// ================= T7: giữ nháp bất đồng bộ (máy chủ) =================
+
+/**
+ * T7: nơi giữ nháp bất đồng bộ (vd máy chủ qua `core.draft.*`). Cùng khoá / giá trị như `DraftKeeper`, mọi phép trả Promise.
+ * @bizcity-role CTR DAT
+ */
+export interface AsyncDraftKeeper { read(key: string): Promise<unknown>; write(key: string, value: unknown): Promise<void>; remove(key: string): Promise<void> }
+/**
+ * Nơi giữ nháp đồng bộ hay bất đồng bộ (`useKeptDraftAsync`, `keepDockDrafts`, `DraftsProvider` nhận cả hai).
+ * @bizcity-role CTR DAT
+ */
+export type AnyDraftKeeper = DraftKeeper | AsyncDraftKeeper;
+/**
+ * Đầu phiếu làm dở do `core.draft.mine` / `save` trả (phần `coreDraftKeeper` cần).
+ * @bizcity-role CTR DAT
+ */
+export interface CoreDraftHead { id: string; docType: string; docRef: string | null; version: number }
+/**
+ * Cửa gọi `core.draft.*` của app (HTTP `/api/v1/me/drafts`, hay bản giả trong test). `mine` trả `null` khi máy chủ chưa có `core.draft.*`.
+ * @bizcity-role CTR DAT
+ */
+export interface CoreDraftTransport {
+  mine(): Promise<{ drafts: CoreDraftHead[] } | null>;
+  get(id: string): Promise<{ draft: CoreDraftHead & { payload: Record<string, unknown> } }>;
+  save(body: { id?: string; expectedVersion?: number; docType: string; docRef?: string; title: string; payload: Record<string, unknown> }): Promise<CoreDraftHead>;
+  discard(id: string): Promise<unknown>;
+}
+/**
+ * Tuỳ chọn của `coreDraftKeeper`: loại phiếu dở riêng cho nháp hộp thoại (`<app>.<loại>`, vd `ketoan.dialog`) và tên hiện ở danh sách phiếu dở.
+ * @bizcity-role CTR DAT
+ */
+export interface CoreDraftKeeperOptions { docType: string; title?: (key: string) => string }
+/**
+ * T7: giữ nháp trên máy chủ qua `core.draft.*`. Khoá ⇒ một phiếu dở của chính người dùng có `docType` = `o.docType`, `docRef` = khoá
+ * (khoá 1…64 ký tự; dài hơn ⇒ không giữ), nội dung ở `payload.value`. Bảng khoá ⇒ (mã, phiên bản) đọc một lần từ `mine`;
+ * ghi cùng khoá đi tuần tự và gom (chỉ ghi giá trị mới nhất), lệch phiên bản ⇒ đọc lại bảng rồi ghi lại một lần. Đọc lỗi ⇒ undefined; ghi lỗi ⇒ bỏ qua (hộp thoại vẫn chạy).
+ * Máy chủ chưa có `core.draft.*` (`mine` trả null) ⇒ không làm gì.
+ * @bizcity-role UIX DAT
+ */
+export function coreDraftKeeper(transport: CoreDraftTransport, o: CoreDraftKeeperOptions): AsyncDraftKeeper {
+  type Ref = { id: string; version: number };
+  let index: Promise<Map<string, Ref> | null> | null = null;
+  const load = (): Promise<Map<string, Ref> | null> => (index ??= transport.mine().then(
+    (r) => (r ? new Map(r.drafts.filter((d) => d.docType === o.docType && d.docRef).map((d) => [d.docRef as string, { id: d.id, version: d.version }])) : null),
+    () => { index = null; return null; }, // nuot-loi: không đọc được danh sách ⇒ lần sau đọc lại; lần này không giữ
+  ));
+  const okKey = (k: string) => k.length > 0 && k.length <= 64;
+  type Job = { value: unknown } | { remove: true };
+  const pending = new Map<string, Job>();
+  const running = new Map<string, Promise<void>>();
+  const saveOnce = async (key: string, value: unknown, map: Map<string, Ref>) => {
+    const cur = map.get(key);
+    const body = { docType: o.docType, docRef: key, title: (o.title?.(key) ?? key).slice(0, 200) || key, payload: { key, value: value ?? null } };
+    const r = await transport.save(cur ? { ...body, id: cur.id, expectedVersion: cur.version } : body);
+    map.set(key, { id: r.id, version: r.version });
+  };
+  const apply = async (key: string, job: Job) => {
+    const map = await load();
+    if (!map) return;
+    if ('remove' in job) { const cur = map.get(key); if (cur) { map.delete(key); await transport.discard(cur.id); } return; }
+    try { await saveOnce(key, job.value, map); } catch {
+      index = null; // lệch phiên bản / phiếu đã bị huỷ ở máy khác ⇒ đọc lại bảng, ghi lại một lần
+      const fresh = await load();
+      if (fresh) await saveOnce(key, job.value, fresh);
+    }
+  };
+  const enqueue = (key: string, job: Job): Promise<void> => {
+    pending.set(key, job);
+    const live = running.get(key);
+    if (live) return live;
+    const p = (async () => {
+      while (pending.has(key)) {
+        const next = pending.get(key) as Job;
+        pending.delete(key);
+        try { await apply(key, next); } catch { /* nuot-loi: máy chủ lỗi ⇒ bản nháp chỉ còn ở hộp thoại đang mở; lần ghi sau thử lại */ }
+      }
+      running.delete(key);
+    })();
+    running.set(key, p);
+    return p;
+  };
+  return {
+    async read(key) {
+      if (!okKey(key)) return undefined;
+      const p = pending.get(key);
+      if (p && 'value' in p) return p.value;
+      try {
+        const cur = (await load())?.get(key);
+        if (!cur) return undefined;
+        const r = await transport.get(cur.id);
+        cur.version = r.draft.version;
+        return (r.draft.payload as { value?: unknown }).value ?? undefined;
+      } catch { return undefined; } // nuot-loi: đọc lỗi ⇒ coi như không có bản giữ
+    },
+    write(key, value) { return okKey(key) ? enqueue(key, { value }) : Promise.resolve(); },
+    remove(key) { return okKey(key) ? enqueue(key, { remove: true }) : Promise.resolve(); },
+  };
+}
+
+const DraftsCtx = createContext<AnyDraftKeeper | null>(null);
+/**
+ * Props của `DraftsProvider`.
+ * @bizcity-role CTR UIX
+ */
+export interface DraftsProviderProps { keeper: AnyDraftKeeper; children?: ReactNode }
+/**
+ * T7: đặt nơi giữ nháp (đồng bộ hay bất đồng bộ) cho `useKeptDraftAsync` bên trong. App chọn hộp thoại nào giữ ở máy chủ bằng cách đặt Provider ở đâu.
+ * @bizcity-role UIX
+ */
+export function DraftsProvider({ keeper, children }: DraftsProviderProps) { return <DraftsCtx.Provider value={keeper}>{children}</DraftsCtx.Provider>; }
+/**
+ * Tuỳ chọn của `useKeptDraftAsync`: gom ghi `delay` ms (mặc định 400), nơi giữ riêng `keeper`.
+ * @bizcity-role CTR UIX
+ */
+export interface KeptDraftAsyncOptions { delay?: number; keeper?: AnyDraftKeeper }
+/**
+ * T7: như `useKeptDraft` nhưng nơi giữ có thể bất đồng bộ. `ready` = đã đọc xong lần đầu (`restored` có từ đó); chưa đọc xong thì
+ * KHÔNG ghi (không để giá trị rỗng lúc mở đè bản đã giữ). Gom ghi theo `delay`, rời trang (`pagehide`) ⇒ ghi ngay. Keeper: `o.keeper`, rồi `DraftsProvider`, rồi `DockProvider.drafts`.
+ * @bizcity-role UIX DAT
+ */
+export function useKeptDraftAsync<T>(key: string | undefined, value: T, o: KeptDraftAsyncOptions = {}): { restored: T | undefined; ready: boolean; clear(): void } {
+  const fromCtx = useContext(DraftsCtx);
+  const dock = useContext(DockCtx);
+  const keeper = o.keeper ?? fromCtx ?? dock?.drafts;
+  const [st, setSt] = useState<{ restored?: T; ready: boolean }>(() => ({ ready: !key || !keeper }));
+  useEffect(() => {
+    if (!key || !keeper) { setSt({ ready: true }); return undefined; }
+    let live = true;
+    setSt({ ready: false });
+    void Promise.resolve().then(() => keeper.read(key)).then(
+      (v) => { if (live) setSt({ restored: v as T | undefined, ready: true }); },
+      () => { if (live) setSt({ ready: true }); }, // nuot-loi: đọc lỗi ⇒ mở trống, vẫn giữ tiếp
+    );
+    return () => { live = false; };
+  }, [key, keeper]);
+  const done = useRef(false);
+  const latest = useRef(value); latest.current = value;
+  useEffect(() => {
+    if (!key || !keeper || done.current || !st.ready) return undefined;
+    const write = () => { if (!done.current) void Promise.resolve().then(() => keeper.write(key, latest.current)).catch(() => undefined); }; // nuot-loi: ghi lỗi ⇒ hộp thoại vẫn chạy
+    const x = setTimeout(write, o.delay ?? 400);
+    window.addEventListener('pagehide', write);
+    return () => { clearTimeout(x); window.removeEventListener('pagehide', write); };
+  }, [key, keeper, value, st.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { restored: st.restored, ready: st.ready, clear: () => { done.current = true; if (key && keeper) void Promise.resolve().then(() => keeper.remove(key)).catch(() => undefined); } }; // nuot-loi: như trên
+}
+
 // ================= thanh cửa sổ =================
 
 /**
@@ -465,6 +664,46 @@ export function useKeptDraft<T>(key: string | undefined, value: T, o: { delay?: 
  * @bizcity-role CTR UIX
  */
 export interface DockWin { id: string; key?: string; label: string; tab: string; minimized: boolean; dirty: boolean; order: number; minimize(): void; restore(): void; close(): void }
+/**
+ * T8: cửa sổ khai bản nháp của mình: loại (`kind`, vd `po`) và hàm lấy nội dung hiện tại. Khoá giữ: `dockDraftKey(kind, key của cửa sổ)`.
+ * @bizcity-role CTR UIX
+ */
+export interface DockKept { kind: string; draft: () => unknown }
+/**
+ * Khoá nháp của một cửa sổ dock: `<kind>:<key>` (hộp thoại mở lại dùng cùng khoá với `useKeptDraftAsync` để lấy lại nội dung).
+ * @bizcity-role UIX
+ */
+export const dockDraftKey = (kind: string, key: string): string => `${kind}:${key}`;
+const keptBook = new WeakMap<DockStore, Map<string, DockKept>>();
+/**
+ * T8: ghi (hoặc xoá, `kept` = undefined) bản nháp khai của cửa sổ `id` trong kho `store`. `useDockWindow(…, kept)` tự gọi; app chỉ gọi khi tự quản cửa sổ.
+ * @bizcity-role UIX
+ */
+export function setDockKept(store: DockStore, id: string, kept: DockKept | undefined): void {
+  let m = keptBook.get(store);
+  if (!m) { m = new Map(); keptBook.set(store, m); }
+  if (kept) m.set(id, kept); else m.delete(id);
+}
+/**
+ * Tuỳ chọn của `keepDockDrafts`: chỉ cửa sổ thuộc các thẻ `tabs` (đường dẫn; không truyền ⇒ mọi thẻ, vd lúc đăng xuất); `all` ⇒ giữ cả cửa sổ chưa sửa.
+ * @bizcity-role CTR UIX
+ */
+export interface KeepDockDraftsOptions { tabs?: readonly string[]; all?: boolean }
+/**
+ * T8: giữ bản nháp của các cửa sổ dock đã khai `kept` và có `key` (cửa sổ chưa sửa bỏ qua, trừ khi `all`). Gọi ở `TabWorkspace.onClosed`
+ * (`{ tabs: pathnames }`) và trước khi đăng xuất. Đọc nội dung ngay (đồng bộ) rồi mới ghi, nên gọi trước khi cửa sổ bị gỡ. Trả các khoá đã ghi.
+ * @bizcity-role UIX DAT
+ */
+export async function keepDockDrafts(store: DockStore, keeper: AnyDraftKeeper, o: KeepDockDraftsOptions = {}): Promise<string[]> {
+  const book = keptBook.get(store);
+  const jobs = store.snapshot()
+    .map((w) => ({ w, kept: book?.get(w.id) }))
+    .filter(({ w, kept }) => kept && w.key && (o.all || w.dirty) && (!o.tabs || o.tabs.some((t) => sameTab(t, w.tab))))
+    .map(({ w, kept }) => ({ key: dockDraftKey(kept!.kind, w.key!), value: kept!.draft() }));
+  const done: string[] = [];
+  for (const j of jobs) { try { await keeper.write(j.key, j.value); done.push(j.key); } catch { /* nuot-loi: không ghi được một bản ⇒ ghi các bản còn lại */ } }
+  return done;
+}
 /**
  * Kho cửa sổ (không gắn React): đăng ký / cập nhật / gỡ, đọc ảnh chụp, theo dõi. Mỗi app một kho (`dockStore` mặc định).
  * @bizcity-role UIX
@@ -545,10 +784,11 @@ export function headText(el: Node | null): string {
 /**
  * Gắn vào một hộp thoại cấp ngoài (trong DockProvider, không nằm trong DockScope khác). Trả `minimized` (ẩn bằng CSS, KHÔNG gỡ — dữ liệu đang nhập còn),
  * `minimize`, `headRef` (tiêu đề ⇒ tên ô), `top`. Ngoài DockProvider ⇒ top = false, không làm gì.
- * Dùng với Modal của lõi: `<Modal {...dockModalProps(d)} />`.
+ * Dùng với Modal của lõi: `<Modal {...dockModalProps(d)} />`. `kept` (T8): khai bản nháp để `keepDockDrafts` giữ khi đóng thẻ / đăng xuất (loại lấy lúc mở).
  * @bizcity-role UIX
  */
-export function useDockWindow(onClose: () => void, o: { dirty?: boolean; key?: string; label?: string } = {}) {
+export function useDockWindow(onClose: () => void, o: { dirty?: boolean; key?: string; label?: string } = {}, kept?: DockKept) {
+  const keptRef = useRef(kept); keptRef.current = kept;
   const ctx = useContext(DockCtx);
   const nested = useContext(Nested);
   const top = !!ctx && !nested;
@@ -566,8 +806,10 @@ export function useDockWindow(onClose: () => void, o: { dirty?: boolean; key?: s
   };
   useEffect(() => {
     if (!top) return;
+    const k = keptRef.current;
     ctx!.store.add({ id, key: o.key, label: o.label ?? '', tab: tabRef.current, minimized: false, dirty: !!o.dirty, minimize: () => setMin(true), restore, close: () => closeRef.current() });
-    return () => ctx!.store.remove(id);
+    if (k) setDockKept(ctx!.store, id, { kind: k.kind, draft: () => keptRef.current?.draft() });
+    return () => { setDockKept(ctx!.store, id, undefined); ctx!.store.remove(id); };
   }, [top, id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!top) return;
