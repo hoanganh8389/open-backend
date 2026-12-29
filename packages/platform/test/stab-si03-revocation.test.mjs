@@ -11,6 +11,7 @@ import pg from 'pg';
 import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
 
 const SEED = Number(process.env.STAB_SEED ?? 20261216);
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:13 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_stab_si03');
 const { extraAuthz, forgetAllRoles } = await import('../dist/core/security/role-assignments.js');
 const { checkSession } = await import('../dist/core/security/session-state.js');
@@ -45,7 +46,8 @@ const revoke = (u, role) => c.query("UPDATE user_role_assignments SET revoked_at
 
 /** Một yêu cầu theo đường thật. `staleVersion` (đột biến) = dùng phiên bản đọc ở yêu cầu trước. */
 async function request(u, n, staleVersion) {
-  const s = await checkSession(u, 0, db);
+  // [2026-12-29 05:13 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — như core/auth.ts:446: checkSession chạy trong đơn vị của vé (inTenant)
+  const s = await site(`${u}-${n}-s`, () => checkSession(u, 0, db));
   assert.ok(s.valid, 'phiên thử phải hợp lệ');
   const v = staleVersion ?? s.authzVersion;
   const ex = await site(`${u}-${n}`, () => extraAuthz(u, db, v));

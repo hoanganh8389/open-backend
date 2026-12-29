@@ -21,19 +21,21 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { z } from 'zod';
 import type { Db } from '../db/client.js';
-import { defineSubscriber, emitEvent, localClock, registerSubscribers, type EventActorKind, type EventEnvelope, type SubscriberContext, type SubscriberDef } from './events.js';
+import { CLOCK_TZ, defineSubscriber, emitEvent, localClock, registerClockSource, registerSubscribers, type EventActorKind, type EventEnvelope, type SubscriberContext, type SubscriberDef } from './events.js';
 import { withKnownTenant } from './security/tenant-bind.js';
+import { checkTimeZone, cronDue, parseCron, type CronEvery } from './jobs-cron.js';
 
 /**
  * Schedule cadence: `hourly`, `daily`, daily at an hour, weekly on a weekday or monthly on a day, optionally at an hour.
  * @bizcity-role CTR RNT
  */
-export type ScheduleEvery = 'hourly' | 'daily' | { dailyAt: number } | { weekly: number; at?: number } | { monthly: number; at?: number };
+export type ScheduleEvery = 'hourly' | 'daily' | { dailyAt: number } | { weekly: number; at?: number } | { monthly: number; at?: number } | CronEvery; // [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: thêm cron
 /**
  * Run descriptor passed to a schedule handler: trigger kind (`clock` or `manual`), local date and hour, timestamp and who triggered it.
  * @bizcity-role CTR RNT
  */
-export interface ScheduleRun { kind: 'clock' | 'manual'; date: string; hour: number; at: string; by: string }
+// [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: lượt cron mang `minute` + `slot` (giờ địa phương); lượt bù lượt lỡ có kind 'catch-up' (chỉ lịch cron, missed: 'latest')
+export interface ScheduleRun { kind: 'clock' | 'manual' | 'catch-up'; date: string; hour: number; at: string; by: string; minute?: number; slot?: string }
 /**
  * Definition of a recurring schedule for `defineSchedule`: `<module>.<name>` id, module, cadence `every`, label, retry policy and `handle(ctx, run)`.
  * @bizcity-role CTR RNT
@@ -109,14 +111,21 @@ const intIn = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && (v 
 
 /** Lịch có nghe đồng hồ giờ (có giờ chạy cụ thể) không, và giờ đó. */
 function hourOf(every: ScheduleEvery): number | null {
-  if (every === 'hourly' || every === 'daily') return null;
+  if (every === 'hourly' || every === 'daily' || isCron(every)) return null;
   if ('dailyAt' in every) return every.dailyAt;
   return every.at ?? null;
 }
+const isCron = (every: ScheduleEvery): every is CronEvery => typeof every === 'object' && every !== null && 'cron' in every;
 function checkEvery(id: string, every: ScheduleEvery): void {
   const bad = (m: string) => new Error(`Lịch ${id}: ${m}`);
   if (every === 'hourly' || every === 'daily') return;
-  if (typeof every !== 'object' || every === null) throw bad('every phải là hourly | daily | { dailyAt } | { weekly, at? } | { monthly, at? }');
+  if (typeof every !== 'object' || every === null) throw bad('every phải là hourly | daily | { dailyAt } | { weekly, at? } | { monthly, at? } | { cron, tz?, missed? }');
+  // [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: cron 5 trường; tz IANA; missed chỉ 'latest' | 'skip' ('all' không bao giờ được)
+  if (isCron(every)) {
+    try { parseCron(every.cron); if (every.tz !== undefined) checkTimeZone(every.tz); } catch (e) { throw bad((e as Error).message); }
+    if (every.missed !== undefined && every.missed !== 'latest' && every.missed !== 'skip') throw bad(`missed phải là 'latest' hoặc 'skip' (không có 'all': tránh bão lượt), có "${String(every.missed)}"`);
+    return;
+  }
   if ('dailyAt' in every) { if (!intIn(every.dailyAt, 0, 23)) throw bad('dailyAt phải là giờ 0–23'); return; }
   if ('weekly' in every) { if (!intIn(every.weekly, 1, 7)) throw bad('weekly phải là thứ 1–7 (thứ Hai = 1)'); }
   else if ('monthly' in every) { if (!intIn(every.monthly, 1, 28)) throw bad('monthly phải là ngày 1–28 (ngày 29–31 không có ở mọi tháng)'); }
@@ -131,6 +140,7 @@ const isoDow = (date: string) => { const d = new Date(`${date}T00:00:00Z`).getUT
  * @bizcity-role POL RNT
  */
 export function scheduleDue(every: ScheduleEvery, clock: { type: string; date: string; hour: number }): boolean {
+  if (isCron(every)) return false; // lịch cron không nghe đồng hồ giờ / ngày — đến hạn theo cronDue
   const h = hourOf(every);
   if (every === 'hourly') return clock.type === HOURLY;
   if (every === 'daily') return clock.type === DAILY;
@@ -148,6 +158,7 @@ export function scheduleDue(every: ScheduleEvery, clock: { type: string; date: s
 export function defineSchedule(def: ScheduleDef): SubscriberDef {
   checkId('Lịch', def.id, def.module);
   checkEvery(def.id, def.every);
+  if (isCron(def.every)) return defineCronSchedule(def, def.every);
   const clockType = def.every === 'hourly' || hourOf(def.every) !== null ? HOURLY : DAILY;
   const manual = `${def.id}.run-requested`;
   const sub = defineSubscriber({
@@ -165,6 +176,33 @@ export function defineSchedule(def: ScheduleDef): SubscriberDef {
     },
   });
   defs.set(def.id, { info: { id: def.id, module: def.module, kind: 'schedule', label: def.label ?? def.id, every: def.every, on: sub.on }, sub });
+  return sub;
+}
+
+// [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: lịch cron = subscriber nghe `<id>.fire` (+ `<id>.run-requested`); lượt đến hạn phát từ tickClock qua registerClockSource
+//   (không hẹn giờ mới, không bảng mới). Mỗi (đơn vị, lượt) một sự kiện, dedupeKey `<id>.fire:<slot>` ⇒ tối đa một lần qua nhiều tiến trình / khởi động lại.
+//   Gắn đơn vị: tickClock phát cho từng đơn vị đang hoạt động; dispatcher giao trong đơn vị đó (deliverInTenant). Tạm dừng = tắt module ở đơn vị (skipped).
+function defineCronSchedule(def: ScheduleDef, every: CronEvery): SubscriberDef {
+  const spec = parseCron(every.cron);
+  const fire = `${def.id}.fire`;
+  const manual = `${def.id}.run-requested`;
+  const sub = defineSubscriber({
+    id: def.id, module: def.module, on: [fire, manual], ...(def.retry ? { retry: def.retry } : {}), ...(def.timeoutMs !== undefined ? { timeoutMs: def.timeoutMs } : {}),
+    async handle(ctx, e) {
+      const d = e.data as { at?: string; slot?: string; kind?: string; by?: string };
+      if (e.type === manual) {
+        const { date, hour } = localClock(new Date(e.occurredAt));
+        return def.handle(ctx, { kind: 'manual', date, hour, at: e.occurredAt, by: d.by ?? e.actor.id });
+      }
+      const slot = String(d.slot ?? '');
+      return def.handle(ctx, { kind: d.kind === 'catch-up' ? 'catch-up' : 'clock', date: slot.slice(0, 10), hour: Number(slot.slice(11, 13)), minute: Number(slot.slice(14, 16)), slot, at: d.at ?? e.occurredAt, by: 'clock' });
+    },
+  });
+  registerClockSource({
+    type: fire,
+    due: (now) => cronDue(every, now, spec).map((s) => ({ key: s.slot, data: { slot: s.slot, at: s.at.toISOString(), kind: s.kind, tz: every.tz ?? CLOCK_TZ } })),
+  });
+  defs.set(def.id, { info: { id: def.id, module: def.module, kind: 'schedule', label: def.label ?? def.id, every, on: sub.on }, sub });
   return sub;
 }
 
@@ -236,6 +274,34 @@ export const listJobDefs = (): JobInfo[] => [...defs.values()].map((d) => d.info
  * @bizcity-role RNT TRS
  */
 export const jobDefOf = (id: string): JobInfo | undefined => defs.get(id)?.info;
+
+/**
+ * Result of `cancelPendingRun`: cancelled, not found in this tenant, or no longer pending (with its status and attempts).
+ * @bizcity-role CTR RNT
+ */
+export type CancelRunResult = { ok: true; eventId: string } | { ok: false; code: 'JOB_RUN_NOT_FOUND' } | { ok: false; code: 'JOB_RUN_NOT_PENDING'; status: string; attempts: number };
+/**
+ * Cancel ONE run of a job or schedule in a tenant that has not started (pending, 0 attempts, never claimed): by cron `slot` or by `eventId`.
+ * Tenant-bound (RLS): another tenant's run is "not found". Never a silent false: the result says why nothing was cancelled.
+ * @bizcity-role RNT GRD
+ */
+// [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: huỷ một lượt chờ (lượt cron theo slot), gắn đơn vị tường minh như L-264; đã nhận (started_attempts > 0) thì không huỷ
+export async function cancelPendingRun(trx: Db, a: { tenantId: string; id: string; slot?: string; eventId?: string; reason: string }): Promise<CancelRunResult> {
+  return withKnownTenant(trx, String(a.tenantId), async () => {
+    const ev = a.slot !== undefined
+      ? (await sql<{ id: string }>`SELECT id::text AS id FROM event_outbox WHERE tenant_id = ${a.tenantId} AND dedupe_key = ${`${a.id}.fire:${a.slot}`}`.execute(trx)).rows[0]?.id
+      : a.eventId;
+    if (!ev) return { ok: false, code: 'JOB_RUN_NOT_FOUND' } as const;
+    const u = await sql<{ id: string }>`UPDATE event_deliveries SET status = 'skipped', done_at = clock_timestamp(), last_error = ${('huỷ: ' + a.reason).slice(0, 500)}
+       WHERE tenant_id = ${a.tenantId} AND consumer = ${a.id} AND event_id = ${ev}::uuid AND status = 'pending' AND attempts = 0 AND started_attempts = 0 AND consumed_at IS NULL
+       RETURNING event_id::text AS id`.execute(trx);
+    if (u.rows[0]) return { ok: true, eventId: ev } as const;
+    const d = (await sql<{ status: string; attempts: number; started: number }>`SELECT status, attempts, started_attempts AS started FROM event_deliveries
+       WHERE tenant_id = ${a.tenantId} AND consumer = ${a.id} AND event_id = ${ev}::uuid`.execute(trx)).rows[0];
+    if (!d) return { ok: false, code: 'JOB_RUN_NOT_FOUND' } as const;
+    return { ok: false, code: 'JOB_RUN_NOT_PENDING', status: d.status, attempts: Math.max(Number(d.attempts), Number(d.started)) } as const;
+  });
+}
 
 /**
  * "Chạy ngay" một lịch cho một đơn vị: phát `<id>.run-requested` trong giao dịch của người gọi.

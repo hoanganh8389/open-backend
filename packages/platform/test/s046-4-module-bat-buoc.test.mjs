@@ -3,8 +3,9 @@
 //   vẫn gỡ; core.module.list trả `required` cho màn Phân hệ khoá công tắc. open-ketoan (PHASE-046) bỏ bản `core.module.*` riêng khi có cờ này.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_module_bat_buoc');
 const L = await import('../dist/core/module-lifecycle.js');
 const { runAction } = await import('../dist/core/actions.js');
@@ -29,7 +30,8 @@ test('S046-4 module bắt buộc: không tắt ở đơn vị, không gỡ khỏ
   await assert.rejects(runAction(L.moduleDisableAction, { key: 'mbb-so', reason: 'thử tắt' }, { auth: qt, requestId: 'mbb-1', idempotencyKey: 'mbb-key-0001' }), /module bắt buộc/);
   await tx((x) => L.setModuleEnabled(x, { tenantId: t, key: 'mbb-so', enabled: true, by: 'user:1' }, mods));
   await tx((x) => L.setModuleEnabled(x, { tenantId: t, key: 'mbb-phu', enabled: false, by: 'user:1' }, mods));
-  const off = (await db.selectFrom('tenant_modules').select(['module_key', 'enabled']).where('tenant_id', '=', t).execute()).filter((r) => !r.enabled).map((r) => r.module_key);
+  // [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test đọc tenant_modules của đơn vị t trong ngữ cảnh đơn vị đó (bảng có RLS)
+  const off = (await trongDonVi(db, t, (x) => x.selectFrom('tenant_modules').select(['module_key', 'enabled']).where('tenant_id', '=', t).execute())).filter((r) => !r.enabled).map((r) => r.module_key);
   assert.deepEqual(off, ['mbb-phu']);
 
   // màn Phân hệ

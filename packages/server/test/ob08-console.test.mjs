@@ -8,6 +8,9 @@ import { createHash } from 'node:crypto';
 import { csdlMoi, skip } from '../../platform/test/_csdl.mjs';
 
 const M = await import('../src/console/model.mjs');
+// [2026-12-29 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — the count cell is fed the same shared formatter the console app passes (web-shell num + intlLocale)
+const { num, intlLocale } = await import('../../web-shell/dist/format.js');
+const fmt = (l) => (n) => num(n, { locale: intlLocale(l) });
 
 test('model: route ⇄ hash, the URL is the only source of where the user is', () => {
   const cases = [
@@ -64,11 +67,11 @@ test('model: locked buttons say why and how; rows of o2 / o4 / o5 / o6', () => {
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell (exact · estimate · capped · none) and o5 role columns (granted · denied by rule · not held · no permission)
 test('model: o2 row count from list meta; o5 one column per active role', () => {
-  assert.deepEqual(M.countCell('en', { total: 12, totalExact: true }), { text: '12', title: '12', kind: 'exact' });
-  assert.equal(M.countCell('en', { total: 1500, totalExact: false }).text, '~1,500');
-  assert.equal(M.countCell('en', { total: 100000, totalExact: false, totalCapped: true }).text, '≥ 100,000', 'capped wins over estimate: "at least"');
-  assert.equal(M.countCell('vi', { total: 1500, totalExact: false }).title, 'khoảng 1.500 (ước lượng của CSDL)');
-  assert.deepEqual([M.countCell('en', null).text, M.countCell('en', { nextCursor: null }).kind], ['—', 'none']);
+  assert.deepEqual(M.countCell('en', { total: 12, totalExact: true }, fmt('en')), { text: '12', title: '12', kind: 'exact' });
+  assert.equal(M.countCell('en', { total: 1500, totalExact: false }, fmt('en')).text, '~1,500');
+  assert.equal(M.countCell('en', { total: 100000, totalExact: false, totalCapped: true }, fmt('en')).text, '≥ 100,000', 'capped wins over estimate: "at least"');
+  assert.equal(M.countCell('vi', { total: 1500, totalExact: false }, fmt('vi')).title, 'khoảng 1.500 (ước lượng của CSDL)');
+  assert.deepEqual([M.countCell('en', null, fmt('en')).text, M.countCell('en', { nextCursor: null }, fmt('en')).kind], ['—', 'none']);
   const entity = { actions: { list: 'x.list', create: 'x.create', remove: 'x.remove' }, permissions: { read: 'x:read', write: 'x:write' } };
   const roles = [
     { key: 'owner', label: 'Owner', admin: true, isActive: true, permissions: [{ key: 'x:read' }, { key: 'x:write' }], denied: [] },
@@ -181,7 +184,7 @@ test('what the console reads: an owner sees collections, screens, modules, route
   const owner = await login(s.app, who.owner);
   const get = async (h, u) => s.app.inject({ method: 'GET', url: u, headers: h });
   const ents = (await get(owner, '/api/v1/meta/entities')).json().data.entities.map((e) => e.key).sort();
-  assert.deepEqual(ents, ['obc.note', 'obc.tag']);
+  assert.deepEqual(ents, ['obc.note', 'obc.tag', 'obc.ticket']); // [2026-12-29 11:11 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — obc.ticket (per-operation access) added to the sample module
   const screens = (await get(owner, '/api/v1/meta/screens')).json().data.screens.map((x) => x.entity ?? x.key);
   assert.deepEqual(screens, ['obc.note'], 'obc.tag has no screen ⇒ Records is locked with a reason');
   const mods = (await get(owner, '/api/v1/modules')).json();
@@ -323,7 +326,7 @@ test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective 
   assert.equal(page.data.length, 1, 'limit=1: the count read moves one row at most');
   assert.ok(typeof page.meta.total === 'number' && page.meta.total >= 2, JSON.stringify(page.meta));
   assert.equal(typeof page.meta.totalExact, 'boolean', 'totalExact tells exact from estimate');
-  assert.equal(M.countCell('en', page.meta).kind, page.meta.totalExact ? 'exact' : 'estimate');
+  assert.equal(M.countCell('en', page.meta, fmt('en')).kind, page.meta.totalExact ? 'exact' : 'estimate');
   const eff = await get(owner, '/api/v1/roles/effective');
   assert.equal(eff.statusCode, 200, eff.body);
   const roles = eff.json().data.roles;
@@ -337,7 +340,104 @@ test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective 
   assert.equal((await get(reader, '/api/v1/roles/effective')).statusCode, 403, 'users:write: a non-admin is refused by the server');
   const ops = Object.values((await get(owner, '/api/v1/openapi.json')).json().paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id).filter(Boolean);
   assert.ok(ops.includes('core.roles.effective'));
-  for (const id of ['core.roles.create', 'core.roles.update', 'core.roles.archive', 'core.roles.restore', 'core.roles.assign', 'core.roles.revoke']) assert.ok(!ops.includes(id), `${id}: no role write from the console path`);
+  // [2026-12-29 11:06 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — narrowed: the approved rules editor writes through core.roles.update only (users:write, step-up for high risk); every other role write stays off
+  for (const id of ['core.roles.create', 'core.roles.archive', 'core.roles.restore', 'core.roles.assign', 'core.roles.revoke']) assert.ok(!ops.includes(id), `${id}: no role write from the console path`);
+  assert.ok(ops.includes('core.roles.update') && ops.includes('core.roles.get'), 'the rules editor: one role read and one role write');
   const create = await s.app.inject({ method: 'POST', url: '/api/v1/roles', headers: { ...owner, 'idempotency-key': 'ob08-role-1' }, payload: { code: 'x', label: 'X' } });
   assert.equal(create.statusCode, 404, 'POST /api/v1/roles is not mounted');
+});
+
+// [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs + p3 Events (docs/ui/CONSOLE-OPS.md, approved 2026-12-29, Q6 order): pure model first
+test('model p2 / p3: routes, availability, job rows with locked Run now, consumer rows, writes only after confirmation', () => {
+  assert.deepEqual(M.parseRoute('#/jobs'), { page: 'jobs', q: '' });
+  assert.deepEqual(M.parseRoute('#/events'), { page: 'events', q: '' });
+  assert.equal(M.routeHash({ page: 'events', q: '' }), '#/events');
+  const routes = { 'core.jobs.list': { method: 'GET', path: '/api/v1/jobs' }, 'core.jobs.run': { method: 'POST', path: '/api/v1/jobs/:id/run' } };
+  assert.equal(M.opsAvailability(routes, ['documents:read'], 'core.jobs.list', 'documents:read'), 'ok');
+  assert.equal(M.opsAvailability({}, ['documents:read'], 'core.jobs.list', 'documents:read'), 'absent', 'held permission, route missing ⇒ the server does not mount it');
+  assert.equal(M.opsAvailability({}, [], 'core.jobs.list', 'documents:read'), 'denied', 'no permission ⇒ denied (the OpenAPI document leaves it out)');
+  assert.deepEqual([M.everyText('en', 'daily'), M.everyText('en', { dailyAt: 7 }), M.everyText('vi', { dailyAt: 7 }), M.everyText('en', { cron: '*/5 * * * *', tz: 'UTC' }), M.everyText('en', null)],
+    ['daily', 'daily at 07:00', 'hằng ngày lúc 07:00', 'cron */5 * * * * (UTC)', '—']);
+  const items = [
+    { id: 'obc.digest', module: 'obc', kind: 'schedule', label: 'Daily digest', every: 'daily', pending: 1, retry: 0, dead: 2, lastDoneAt: null, lastError: 'boom' },
+    { id: 'obc.export', module: 'obc', kind: 'job', label: 'Export', every: null, pending: 0, retry: 0, dead: 0, lastDoneAt: null, lastError: null },
+  ];
+  const ok = M.jobRows('en', items, ['settings:write'], routes);
+  assert.deepEqual(ok.map((r) => [r.id, r.every, r.run]), [['obc.digest', 'daily', { ok: true }], ['obc.export', '—', null]], 'a job is run by enqueue, not from the console');
+  assert.deepEqual(M.jobRows('en', items, [], routes)[0].run.lock, { why: 'Needs settings:write.', how: 'Ask an owner for this permission.' });
+  assert.match(M.jobRows('en', items, ['settings:write'], { 'core.jobs.list': routes['core.jobs.list'] })[0].run.lock.how, /JOBS_ACTIONS/);
+  const status = { subscribers: [{ id: 'obc.audit-copy', module: 'obc', on: ['obc.note.created'] }, { id: 'obc.digest', module: 'obc', on: ['core.clock.daily'] }],
+    consumers: [{ consumer: 'obc.digest', pending: 1, done: 3, dead: 0, oldestPendingAt: '2026-12-29T00:00:00.000Z' }, { consumer: 'gone.x', pending: 0, done: 1, dead: 1, oldestPendingAt: null }] };
+  const cr = M.consumerRows(status);
+  assert.deepEqual(cr.map((r) => [r.consumer, r.on, r.pending, r.done, r.dead, r.registered]),
+    [['gone.x', [], 0, 1, 1, false], ['obc.audit-copy', ['obc.note.created'], 0, 0, 0, true], ['obc.digest', ['core.clock.daily'], 1, 3, 0, true]]);
+  // writes: nothing is sent until the box is ticked; the key is the one of this sheet (a retry inside the sheet reuses it)
+  assert.equal(M.runRequest({ id: 'obc.digest', key: 'k1', confirmed: false }), null);
+  assert.deepEqual(M.runRequest({ id: 'obc.digest', key: 'k1', confirmed: true }), { action: 'core.jobs.run', input: { id: 'obc.digest' }, idempotencyKey: 'k1' });
+  assert.equal(M.runRequest({ id: 'obc.digest', confirmed: true }), null, 'no key, no write');
+  const base = { consumer: 'obc.audit-copy', from: '2026-12-28T10:00', to: '', type: '', subject: '', key: 'k2', confirmed: true };
+  assert.deepEqual(M.replayRequest('en', base).request, { action: 'core.events.replay', input: { consumer: 'obc.audit-copy', from: new Date('2026-12-28T10:00').toISOString() }, idempotencyKey: 'k2' });
+  assert.equal(M.replayRequest('en', { ...base, confirmed: false }).request, null);
+  assert.match(M.replayRequest('en', { ...base, from: '' }).error, /From/);
+  assert.match(M.replayRequest('en', { ...base, to: '2026-12-27T10:00' }).error, /after/);
+  assert.deepEqual(M.replayRequest('en', { ...base, to: '2026-12-29T10:00', type: 'obc.note.created', subject: 'n:1' }).request.input,
+    { consumer: 'obc.audit-copy', from: new Date('2026-12-28T10:00').toISOString(), to: new Date('2026-12-29T10:00').toISOString(), type: 'obc.note.created', subject: 'n:1' });
+});
+
+test('p2 / p3 on a real server: the console adds no route; the app mounts the ops actions; the owner reads and writes through them; a reader is refused by the server', { skip }, async () => {
+  await seed();
+  const plain = await F.consoleServer();
+  handles.push(plain);
+  const owner0 = await login(plain.app, who.owner);
+  const ops0 = Object.values((await plain.app.inject({ method: 'GET', url: '/api/v1/openapi.json', headers: owner0 })).json().paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id).filter(Boolean);
+  for (const id of ['core.jobs.list', 'core.jobs.run', 'core.jobs.cancel', 'core.events.status', 'core.events.replay']) assert.ok(!ops0.includes(id), `console on alone does not mount ${id}`);
+  for (const [m, u] of [['GET', '/api/v1/jobs'], ['POST', '/api/v1/jobs/obc.digest/run'], ['GET', '/api/v1/system/events'], ['POST', '/api/v1/system/events/replay']]) {
+    assert.equal((await plain.app.inject({ method: m, url: u, headers: { ...owner0, 'idempotency-key': `ob08r3-none-${u}` }, payload: m === 'POST' ? {} : undefined })).statusCode, 404, `${m} ${u}: no route`);
+  }
+  const me0 = (await plain.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: owner0 })).json().data;
+  const r0 = Object.fromEntries(ops0.map((id) => [id, {}]));
+  assert.equal(M.opsAvailability(r0, me0.permissions, 'core.jobs.list', 'documents:read'), 'absent', 'the screen says how to mount it');
+
+  const s = await F.consoleServer({ actions: await F.opsActions() });
+  handles.push(s);
+  const owner = await login(s.app, who.owner);
+  const get = async (h2, u) => s.app.inject({ method: 'GET', url: u, headers: h2 });
+  const post = async (h2, u, payload, key) => s.app.inject({ method: 'POST', url: u, headers: { ...h2, ...(key ? { 'idempotency-key': key } : {}) }, payload });
+  const me = (await get(owner, '/api/v1/auth/me')).json().data;
+  const doc = (await get(owner, '/api/v1/openapi.json')).json();
+  const routes = Object.fromEntries(Object.entries(doc.paths).flatMap(([p, ms]) => Object.entries(ms).map(([m, o]) => [o['x-bizcity-action']?.id, { method: m.toUpperCase(), path: p }])).filter(([id]) => id));
+  assert.equal(M.opsAvailability(routes, me.permissions, 'core.jobs.list', 'documents:read'), 'ok');
+  assert.equal(M.opsAvailability(routes, me.permissions, 'core.events.status', 'reports:read'), 'ok');
+  const list = await get(owner, '/api/v1/jobs');
+  assert.equal(list.statusCode, 200, list.body);
+  const rows = M.jobRows('en', list.json().data.items, me.permissions, routes);
+  const digest = rows.find((r) => r.id === 'obc.digest');
+  assert.deepEqual([digest.kind, digest.run], ['schedule', { ok: true }]);
+  assert.equal(rows.find((r) => r.id === 'obc.export').run, null);
+  assert.ok((await post(owner, '/api/v1/jobs/obc.digest/run', { id: 'obc.digest' })).statusCode >= 400, 'a write without Idempotency-Key is refused by the server');
+  const req = M.runRequest({ id: 'obc.digest', key: `ob08r3-run-${Date.now()}`, confirmed: true });
+  const ran = await post(owner, '/api/v1/jobs/obc.digest/run', req.input, req.idempotencyKey);
+  assert.equal(ran.statusCode, 200, ran.body);
+  const again = await post(owner, '/api/v1/jobs/obc.digest/run', req.input, req.idempotencyKey);
+  assert.equal(again.json().data.eventId, ran.json().data.eventId, 'the same key replays the same answer (a retry in the sheet runs once)');
+  assert.ok((await get(owner, '/api/v1/jobs')).json().data.items.find((i) => i.id === 'obc.digest').pending >= 1, 'the run waits for the event runtime');
+  const ev = await get(owner, '/api/v1/system/events');
+  assert.equal(ev.statusCode, 200, ev.body);
+  const cr = M.consumerRows(ev.json().data);
+  assert.ok(cr.some((r) => r.consumer === 'obc.audit-copy' && r.registered) && cr.some((r) => r.consumer === 'obc.digest' && r.pending >= 1), JSON.stringify(cr));
+  const rr = M.replayRequest('en', { consumer: 'obc.audit-copy', from: new Date(Date.now() - 3600_000).toISOString(), to: '', type: '', subject: '', key: `ob08r3-replay-${Date.now()}`, confirmed: true });
+  const rep = await post(owner, '/api/v1/system/events/replay', rr.request.input, rr.request.idempotencyKey);
+  assert.equal(rep.statusCode, 200, rep.body);
+  assert.equal(typeof rep.json().data.replayed, 'number');
+  assert.equal((await post(owner, '/api/v1/system/events/replay', { ...rr.request.input, consumer: 'obc.nobody' }, `ob08r3-replay-x-${Date.now()}`)).statusCode, 404, 'an unknown consumer is refused');
+
+  const reader = await login(s.app, who.reader);
+  const rme = (await get(reader, '/api/v1/auth/me')).json().data;
+  for (const [m, u, perm] of [['GET', '/api/v1/jobs'], ['POST', '/api/v1/jobs/obc.digest/run'], ['GET', '/api/v1/system/events'], ['POST', '/api/v1/system/events/replay']]) {
+    const r = m === 'GET' ? await get(reader, u) : await post(reader, u, m === 'POST' && u.includes('replay') ? rr.request.input : { id: 'obc.digest' }, `ob08r3-reader-${u}`);
+    assert.equal(r.statusCode, 403, `reader ${m} ${u}`);
+  }
+  const rOps = Object.values((await get(reader, '/api/v1/openapi.json')).json().paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id).filter(Boolean);
+  assert.ok(!rOps.some((id) => /^core\.(jobs|events)\./.test(id)), "the reader's OpenAPI leaves them out");
+  assert.equal(M.opsAvailability({}, rme.permissions, 'core.jobs.list', 'documents:read'), 'denied');
 });

@@ -3,8 +3,9 @@
 //   dòng thu hồi giữ lại (revoked_at).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_api_key');
 const K = await import('../dist/core/api-key-actions.js');
 const { runAction } = await import('../dist/core/actions.js');
@@ -27,7 +28,8 @@ test('S046-4 khoá API: tạo / danh sách / thu hồi; phạm vi theo sổ; kh�
   const c = (await call(K.apiKeyCreateAction, { name: 'Máy bán 1' }, qt)).data;
   assert.match(c.id, /^\d+$/);
   assert.ok(c.key.startsWith(c.keyPrefix) && c.key.length > c.keyPrefix.length);
-  const row = await db.selectFrom('api_keys').select(['key_hash', 'scopes']).where('id', '=', c.id).executeTakeFirstOrThrow();
+  // [2026-12-29 05:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test đọc thẳng bảng của đơn vị t: gắn đơn vị như mọi yêu cầu (api_keys có RLS)
+  const row = await trongDonVi(db, t, (trx) => trx.selectFrom('api_keys').select(['key_hash', 'scopes']).where('id', '=', c.id).executeTakeFirstOrThrow());
   assert.equal(row.key_hash, hashApiKey(c.key));
   assert.deepEqual(row.scopes, ['documents:write', 'reports:read']);
 

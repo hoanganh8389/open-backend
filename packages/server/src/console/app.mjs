@@ -9,10 +9,14 @@ import { createHttpCall } from '@bizcity/web-shell/action-client';
 // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in moved to the neutral sign-in page; the console only ever runs for a user the server let in
 import { InspectorBar } from '@bizcity/web-shell/inspector-bar';
 import { ScreenRenderer } from '@bizcity/web-shell/components';
+// [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — numbers go through the shared web-shell formatter (R-STD-I18N-10), not toLocaleString
+import { num, intlLocale, dateTime } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
-import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns } from './model.mjs';
+import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
+  opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest,
+  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -61,7 +65,7 @@ function RowCount({ listId }) {
   const { locale } = useCtx();
   const [load] = useLoad(() => (listId ? call(listId, { count: 'estimate', limit: 1 }).then((out) => out?.meta ?? null, () => null) : Promise.resolve(null)), [listId]);
   if (load.status === 'loading') return h('span', { className: 'oc-hint' }, '…');
-  const c = countCell(locale, load.data);
+  const c = countCell(locale, load.data, (n) => num(n, { locale: intlLocale(locale) }));
   return h('span', { className: c.kind === 'exact' ? 'mono' : 'mono oc-hint', title: c.title }, c.text);
 }
 
@@ -109,7 +113,7 @@ function Collection({ route }) {
   return h(Block, { load, reload, isEmpty: () => false, perm: null }, (d) => h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, d.entity.label, ' ', h('small', { className: 'mono oc-hint' }, d.entity.key)), tab('records'), tab('schema'), tab('rules')),
     route.tab === 'schema' ? h(Schema, { entity: d.entity, routes: d.routes })
-      : route.tab === 'rules' ? h(Rules, { entity: d.entity })
+      : route.tab === 'rules' ? (d.entity.access ? h(RulesEditor, { entity: d.entity }) : h(React.Fragment, null, h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.noAccess')), h('span', { className: 'oc-hint' }, t('rr.noAccessHint', { r: d.entity.permissions?.read ?? '—', w: d.entity.permissions?.write ?? '—' }))), h(Rules, { entity: d.entity }))) // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — per-operation access ⇒ r1…r5
         : d.screen ? h(ScreenRenderer, { meta: d.screen, call, route: { view: route.view ?? 'list', id: route.id, search: route.q ?? '' },
           onRoute: (r) => go({ page: 'collection', entity: route.entity, tab: 'records', view: r.view, id: r.id, q: r.search }) })
           : h(State, { kind: 'empty', title: t('rec.noScreen'), desc: t('rec.noScreenHow') })));
@@ -162,6 +166,112 @@ function Rules({ entity }) {
     load.status === 'loading' ? null : h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t(rc ? 'rul.rolesFrom' : 'rul.roles'))));
 }
 
+
+// [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — r1…r5 of docs/ui/CONSOLE-RULES.md: read view first (operations × roles from core.roles.matrix and the
+//   collection's access), "Edit rules…" only with users:write; one role per save (Q3); marks → reason → confirm (before → after, people) → core.roles.update only;
+//   VERSION_STALE ⇒ reload; AUTH_STEP_UP_REQUIRED ⇒ password, core.auth.step-up, same save again (L-270); conditions read only (Q5, (B) after 0.9.18).
+function RulesEditor({ entity }) {
+  const { t, perms, locale, signOut } = useCtx();
+  const rows = accessRows(entity);
+  const [load, reload] = useLoad(async () => {
+    const routes = await client.routes();
+    if (!routes['core.roles.matrix']) return { matrix: null };
+    return call('core.roles.matrix').then((matrix) => ({ matrix }), (e) => { if (e?.status === 401) throw e; return { matrix: null }; });
+  }, [entity.key]);
+  const [pick, setPick] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [marks, setMarks] = useState({});
+  const [detail, setDetail] = useState(null);
+  const [sheet, setSheet] = useState(null); // 'choose' | 'confirm'
+  const [reason, setReason] = useState('');
+  const [password, setPassword] = useState('');
+  const [needPw, setNeedPw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [result, setResult] = useState(null);
+  const matrix = load.status === 'done' ? load.data.matrix : null;
+  const cols = matrix ? ruleCols(matrix) : [];
+  const custom = cols.filter((c) => !c.system);
+  const sel = cols.find((c) => c.key === pick) ?? custom[0] ?? cols[0] ?? null;
+  const editLock = !matrix ? lockReason(locale, perms, 'users:write') : !custom.length ? { why: t('rr.noCustom'), how: t('rr.noCustomHint') } : null;
+  useEffect(() => {
+    if (!editing || !sel || sel.system) { setDetail(null); return undefined; }
+    let live = true;
+    call('core.roles.get', { key: sel.key }).then((d) => { if (live) setDetail(d); }, (e) => { if (live) setErr(toUiError(e)?.message ?? String(e)); });
+    return () => { live = false; };
+  }, [editing, sel?.key, sel?.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const n = Object.keys(marks).length;
+  const plan = sheet && detail ? planChange(locale, entity, detail, marks, reason) : null;
+  const choose = (key) => { setPick(key); setMarks({}); setResult(null); };
+  const stop = () => { setEditing(false); setMarks({}); setSheet(null); setReason(''); setPassword(''); setNeedPw(false); setErr(null); };
+  const save = async () => {
+    if (!plan?.input) { setErr(plan?.error ?? t('rr.nothing')); return; }
+    setBusy(true); setErr(null);
+    const out = await saveRules(call, plan, needPw ? { password } : {});
+    setBusy(false);
+    if (out.status === 'saved') { setResult({ kind: 'saved', role: sel.label, v: out.role?.version }); stop(); reload(); return; }
+    if (out.status === 'needPassword') { setNeedPw(true); setPassword(''); setErr(out.wrongPassword ? t('rr.wrongPw') : t('rr.passwordHint')); return; }
+    if (out.status === 'session') { signOut(); return; }
+    setSheet(null);
+    setResult({ kind: out.status, code: [out.error?.code, out.error?.details?.reason].filter(Boolean).join(' · ') });
+  };
+  const label = (op) => (op === 'delete' ? t('rr.op.delete') : op);
+  const mark = (c) => (c.cell === 'yes' ? h('span', { className: 'oc-yes' }, '✓') : c.cell === 'denied' ? h('span', { className: 'oc-no', title: t('rul.denied', { by: c.deniedBy }) }, '✗', small(c.deniedBy))
+    : c.cell === 'na' ? h('span', { className: 'oc-hint' }, '—') : h('span', { className: 'oc-hint' }, '—'));
+  const cellOf = (r, c) => {
+    const cell = matrix ? ruleCell(matrix, r.needs, c.key) : { cell: r.needs ? (can(perms, r.needs) ? 'yes' : 'no') : 'na' };
+    const m = r.needs ? marks[r.needs] : undefined;
+    const mine = editing && sel && c.key === sel.key;
+    const lock = mine ? cellLock(locale, { col: c, needs: r.needs, cell, rules: detail?.rules, perms }) : null;
+    const shown = m === 'add' ? h('span', { className: 'oc-yes' }, '✓', small('add')) : m === 'remove' ? h('span', { className: 'oc-no' }, '—', small('remove')) : mark(cell);
+    const cls = `oc-cc oc-rc${sel && c.key === sel.key ? ' sel' : ''}${m ? ' oc-chg' : ''}`;
+    if (!mine) return h('td', { key: c.key, className: cls, 'data-l': c.label }, c.system && editing ? '🔒' : shown);
+    if (lock || !detail) return h('td', { key: c.key, className: cls, 'data-l': c.label, title: lock?.why }, shown, lock ? small('🔒') : null);
+    return h('td', { key: c.key, className: cls, 'data-l': c.label }, h('button', { type: 'button', className: 'oc-cellbtn', 'aria-pressed': !!m, title: lock?.why,
+      onClick: () => { setMarks(toggleMark(marks, r.needs, cell)); setResult(null); } }, shown));
+  };
+  return h(Block, { load, reload, isEmpty: () => false, perm: 'users:write' }, () => h('div', { className: 'oc-grid2 oc-rules-wrap' },
+    h('div', { className: 'oc-card' },
+      h('div', { className: 'oc-sec' }, h('h3', null, t('rul.who')), h(Badge, null, editing ? t('rr.editing') : t('rr.src')),
+        editing ? (n ? h(Badge, { tone: 'warning' }, t('rr.unsaved', { n })) : null)
+          : editLock ? h(Locked, { label: t('rr.edit'), why: editLock.why, how: editLock.how }) : h(Btn, { size: 'sm', tone: 'primary', onClick: () => { setEditing(true); setResult(null); } }, t('rr.edit'))),
+      cols.length ? h('div', { className: 'oc-sec oc-picks', role: 'group', 'aria-label': t('rr.pick') }, small(t('rr.pick')),
+        cols.map((c) => h(Chip, { key: c.key, on: sel?.key === c.key, onClick: () => choose(c.key) }, c.label, c.system ? ' 🔒' : ''))) : null,
+      h('div', { className: 'oc-scroll' }, h('table', { className: 'oc-tb oc-cards oc-rules' },
+        h('thead', null, h('tr', null, h('th', null, t('rul.h.action')), h('th', null, t('rul.h.needs')),
+          ...(matrix ? cols.map((c) => h('th', { key: c.key, className: `oc-cc oc-rc${sel?.key === c.key ? ' sel' : ''}` }, c.label, small(c.system ? 'system' : c.key))) : [h('th', { key: 'you', className: 'oc-cc' }, t('rul.h.you'))]))),
+        h('tbody', null, rows.map((r) => h('tr', { key: r.op }, h('td', { 'data-l': t('rul.h.action') }, h('b', null, label(r.op))),
+          h('td', { 'data-l': t('rul.h.needs') }, r.needs ? mono(r.needs) : h('span', { className: 'oc-hint' }, t('rr.na'))),
+          ...(matrix ? cols.map((c) => cellOf(r, c)) : [cellOf(r, { key: 'you', label: t('rul.h.you'), system: true })])))))),
+      h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, editing ? t('rr.lockNote') : t('rr.legend'))),
+      editing ? h('div', { className: 'oc-sec oc-foot oc-acts' }, h(Btn, { onClick: stop }, t('cancel')),
+        h(Btn, { tone: 'primary', disabled: !n || !detail, onClick: () => { setSheet('choose'); setErr(null); } }, t('rr.review', { n }))) : null),
+    h('div', { className: 'oc-page' },
+      result ? h('div', { className: 'oc-card oc-st', role: 'status' }, result.kind === 'saved' ? h('b', { className: 'oc-yes' }, t('rr.saved', { r: result.role, v: result.v ?? '?' }))
+        : result.kind === 'stale' ? h(React.Fragment, null, h('b', { className: 'oc-no' }, t('rr.stale')), h('span', { className: 'oc-hint' }, t('rr.staleHint')), mono(result.code), h(Btn, { size: 'sm', onClick: () => { setResult(null); reload(); } }, t('rr.reload')))
+          : h(React.Fragment, null, h('b', { className: 'oc-no' }, t(result.kind === 'forbidden' ? 'rr.forbidden' : 'st.retry')), h('span', { className: 'oc-hint' }, t('rr.forbiddenHint')), mono(result.code))) : null,
+      !matrix ? h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.readOnly')), h('span', { className: 'oc-hint' }, t('rul.roles'))) : null,
+      h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.place')), sel && !sel.system ? h('span', { className: 'oc-hint' }, `${sel.label}: ${sel.holders}`) : null, h('span', { className: 'oc-hint' }, t('rr.placeHint'))),
+      h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.cond')), h(Badge, null, t('rr.condBadge')), h('span', { className: 'oc-hint' }, t('rr.condHint'))),
+      h('div', { className: 'oc-card oc-st' }, h('b', null, t('rr.iso')), h(Badge, { tone: 'success' }, t('rr.isoOn')), h('span', { className: 'oc-hint' }, t('rul.isolation')))),
+    h(Sheet, { open: !!sheet, busy, error: err, onClose: () => setSheet(null),
+      title: sel ? t(sheet === 'confirm' ? 'rr.confirm' : 'rr.sheet', { r: sel.label }) : '',
+      footer: sheet === 'confirm'
+        ? h(React.Fragment, null, h(Btn, { onClick: () => { setSheet('choose'); setErr(null); }, disabled: busy }, t('rr.back')), h(Btn, { tone: 'primary', busy, onClick: save }, t('rr.save', { n })))
+        : h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+          h(Btn, { tone: 'primary', onClick: () => { if (plan?.input) { setSheet('confirm'); setErr(null); } else setErr(plan?.error ?? t('rr.nothing')); } }, t('rr.review', { n }))) },
+      h('p', { className: 'oc-hint' }, sheet === 'confirm' ? h(React.Fragment, null, t('rr.stepChoose'), ' · ', h('b', null, t('rr.stepConfirm'))) : h(React.Fragment, null, h('b', null, t('rr.stepChoose')), ' · ', t('rr.stepConfirm'))),
+      sheet === 'confirm' && plan?.changes ? h('div', { className: 'oc-diff' }, h('b', null, t('rr.before')), h('span'), h('b', null, t('rr.after')),
+        plan.changes.flatMap((c) => [h('span', { key: `${c.permission}-b` }, `${c.ops.join(' · ') || c.permission}: ${c.change === 'add' ? '—' : '✓'}`), h('span', { key: `${c.permission}-a` }, '→'),
+          h('span', { key: `${c.permission}-c`, className: c.change === 'add' ? 'oc-yes' : 'oc-no' }, `${c.ops.join(' · ') || c.permission}: ${c.change === 'add' ? '✓' : '—'}`)])) : null,
+      sheet === 'choose' ? h('ul', { className: 'oc-changes' }, Object.entries(marks).map(([p, m]) => h('li', { key: p, className: m === 'add' ? 'oc-yes' : 'oc-no' }, m === 'add' ? '＋ ' : '－ ', t(m === 'add' ? 'rr.grant' : 'rr.revoke', { p })))) : null,
+      sheet === 'confirm' && sel ? h('p', { className: 'oc-warn' }, t('rr.people', { n: sel.holders })) : null,
+      sheet === 'confirm' && marks[entity.access?.delete] ? h('p', { className: 'oc-hint' }, t('rr.archive')) : null,
+      h('label', { className: 'oc-field' }, t('rr.reason'), h('textarea', { value: reason, rows: 3, maxLength: 500, readOnly: sheet === 'confirm', onChange: (e) => setReason(e.target.value) })),
+      needPw && sheet === 'confirm' ? h('label', { className: 'oc-field' }, t('rr.password'), h('input', { type: 'password', autoComplete: 'current-password', value: password, onChange: (e) => setPassword(e.target.value) })) : null,
+      sel ? h('p', { className: 'oc-hint' }, t('rr.via', { r: sel.key, v: detail?.version ?? sel.version ?? '?' })) : null)));
+}
+
 // ---- o6 Modules ---------------------------------------------------------------------------------------------------------------
 function Modules() {
   const { t, perms, locale } = useCtx();
@@ -196,6 +306,117 @@ function Modules() {
       h('label', { className: 'oc-field' }, t('mod.reason'), h('textarea', { value: reason, onChange: (e) => setReason(e.target.value), rows: 3, maxLength: 500 }))));
 }
 
+// [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs and p3 Events (docs/ui/CONSOLE-OPS.md, approved 2026-12-29, Q6 first). Read core.jobs.list / core.events.status;
+//   "Run now" / "Replay" call core.jobs.run / core.events.replay only after the confirmation box, with one Idempotency-Key per opened sheet (a retry in the sheet runs once).
+//   The console mounts none of these: an app that does not mount JOBS_ACTIONS / EVENTS_ACTIONS gets a screen that says how; the server decides every call.
+const when = (iso, locale) => (iso ? dateTime(iso, { locale: intlLocale(locale) }) : '—');
+const newKey = () => globalThis.crypto.randomUUID();
+
+/** Loads routes once, then the read action when the caller may use it; `gate` = 'ok' | 'denied' | 'absent'. */
+function useOps(readId, perm) {
+  const { perms } = useCtx();
+  return useLoad(async () => {
+    const routes = await client.routes();
+    const gate = opsAvailability(routes, perms, readId, perm);
+    return { routes, gate, data: gate === 'ok' ? await call(readId) : null };
+  }, [readId, perms]);
+}
+
+function OpsGate({ load, readId, perm, reload, isEmpty, empty, children }) {
+  const { t, locale } = useCtx();
+  if (load.status === 'done' && load.data.gate === 'denied') return h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: perm }) });
+  if (load.status === 'done' && load.data.gate === 'absent') { const l = notMountedLock(locale, readId); return h(State, { kind: 'empty', title: t('na.title'), desc: `${l.why} ${l.how}` }); }
+  return h(Block, { load, reload, perm, isEmpty: (d) => isEmpty(d.data), empty }, (d) => children(d));
+}
+
+function Confirm({ checked, onChange }) {
+  const { t } = useCtx();
+  return h('label', { className: 'oc-check' }, h('input', { type: 'checkbox', checked, onChange: (e) => onChange(e.target.checked) }), ' ', t('ops.confirm'));
+}
+
+function Jobs() {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useOps('core.jobs.list', 'documents:read');
+  const [sheet, setSheet] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const open = (r) => { setSheet({ id: r.id, label: r.label, key: newKey(), confirmed: false }); setErr(null); };
+  const save = async () => {
+    const req = runRequest(sheet);
+    if (!req) return;
+    setBusy(true); setErr(null);
+    try { await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setSheet(null); reload(); }
+    catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('job.title'))), h('p', { className: 'oc-hint' }, t('job.hint')),
+    h(OpsGate, { load, reload, readId: 'core.jobs.list', perm: 'documents:read', isEmpty: (d) => d.items.length === 0, empty: { title: t('job.empty'), desc: t('job.emptyHint') } }, (d) => h('div', { className: 'oc-card' },
+      h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['job', 'kind', 'every', 'pending', 'retry', 'dead', 'last', 'error'].map((k) => h('th', { key: k }, t(`job.h.${k}`))), h('th', null))),
+        h('tbody', null, jobRows(locale, d.data.items, perms, d.routes).map((r) => h('tr', { key: r.id },
+          h('td', { 'data-l': t('job.h.job') }, h('b', null, r.label), small(mono(r.id))),
+          h('td', { 'data-l': t('job.h.kind') }, h(Badge, null, t(r.kind === 'schedule' ? 'job.schedule' : 'job.job'))),
+          h('td', { 'data-l': t('job.h.every') }, r.every),
+          h('td', { 'data-l': t('job.h.pending') }, mono(num(r.pending, { locale: intlLocale(locale) }))),
+          h('td', { 'data-l': t('job.h.retry') }, r.retry ? h(Badge, { tone: 'warning' }, num(r.retry, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('job.h.dead') }, r.dead ? h(Badge, { tone: 'danger' }, num(r.dead, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('job.h.last') }, when(r.lastDoneAt, locale)),
+          h('td', { 'data-l': t('job.h.error') }, r.lastError ? small(r.lastError) : '—'),
+          h('td', { className: 'oc-acts' }, !r.run ? h('span', { className: 'oc-hint', title: t('job.byEnqueue') }, '—')
+            : r.run.lock ? h(Locked, { label: t('job.run'), why: r.run.lock.why, how: r.run.lock.how })
+              : h(Btn, { size: 'sm', tone: 'primary', onClick: () => open(r) }, t('job.run'))))))))),
+    h(Sheet, { open: !!sheet, title: sheet ? t('job.runSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'primary', busy, disabled: !runRequest(sheet), onClick: save }, t('job.run').replace('…', ''))) },
+      sheet ? h('p', null, t('job.runBody', { j: sheet.id })) : null,
+      sheet ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
+}
+
+function Events() {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useOps('core.events.status', 'reports:read');
+  const [sheet, setSheet] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const [done, setDone] = useState(null);
+  const open = (c) => { setSheet({ consumer: c, from: '', to: '', type: '', subject: '', key: newKey(), confirmed: false }); setErr(null); setDone(null); };
+  const set = (k) => (e) => setSheet({ ...sheet, [k]: e.target.value });
+  const check = sheet ? replayRequest(locale, sheet) : { error: null, request: null };
+  const save = async () => {
+    if (check.error) { setErr(check.error); return; }
+    if (!check.request) return;
+    setBusy(true); setErr(null);
+    try { const out = await client.call(check.request.action, check.request.input, { idempotencyKey: check.request.idempotencyKey }); setSheet(null); setDone(t('evt.replayed', { n: num(out?.replayed ?? 0, { locale: intlLocale(locale) }) })); reload(); }
+    catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
+  };
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('evt.title'))), h('p', { className: 'oc-hint' }, t('evt.hint')),
+    done ? h('p', { className: 'oc-hint', role: 'status' }, done) : null,
+    h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
+      const replayLock = !d.routes['core.events.replay'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.events.replay') : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') })
+        : can(perms, 'settings:write') ? null : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') };
+      return h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
+        h('thead', null, h('tr', null, ['consumer', 'on', 'pending', 'done', 'dead', 'oldest'].map((k) => h('th', { key: k }, t(`evt.h.${k}`))), h('th', null))),
+        h('tbody', null, consumerRows(d.data).map((r) => h('tr', { key: r.consumer },
+          h('td', { 'data-l': t('evt.h.consumer') }, mono(r.consumer), r.registered ? null : small(t('evt.gone'))),
+          h('td', { 'data-l': t('evt.h.on') }, r.on.length ? r.on.map((x) => h(Badge, { key: x }, x)) : '—'),
+          h('td', { 'data-l': t('evt.h.pending') }, mono(num(r.pending, { locale: intlLocale(locale) }))),
+          h('td', { 'data-l': t('evt.h.done') }, mono(num(r.done, { locale: intlLocale(locale) }))),
+          h('td', { 'data-l': t('evt.h.dead') }, r.dead ? h(Badge, { tone: 'danger' }, num(r.dead, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('evt.h.oldest') }, when(r.oldestPendingAt, locale)),
+          h('td', { className: 'oc-acts' }, !r.registered ? '—' : replayLock ? h(Locked, { label: t('evt.replay'), why: replayLock.why, how: replayLock.how })
+            : h(Btn, { size: 'sm', onClick: () => open(r.consumer) }, t('evt.replay'))))))));
+    }),
+    h(Sheet, { open: !!sheet, title: sheet ? t('evt.replaySheet', { c: sheet.consumer }) : '', onClose: () => setSheet(null), busy, error: err ?? check.error,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'danger', busy, disabled: !check.request, onClick: save }, t('evt.replay').replace('…', ''))) },
+      sheet ? h(React.Fragment, null, h('p', null, t('evt.replayBody', { c: sheet.consumer })),
+        h('label', { className: 'oc-field' }, t('evt.from'), h('input', { type: 'datetime-local', value: sheet.from, onChange: set('from') })),
+        h('label', { className: 'oc-field' }, t('evt.to'), h('input', { type: 'datetime-local', value: sheet.to, onChange: set('to') })),
+        h('label', { className: 'oc-field' }, t('evt.type'), h('input', { value: sheet.type, onChange: set('type'), maxLength: 200 })),
+        h('label', { className: 'oc-field' }, t('evt.subject'), h('input', { value: sheet.subject, onChange: set('subject'), maxLength: 200 })),
+        h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null));
+}
+
 // ---- API page and screens this instance does not mount ------------------------------------------------------------------------
 function Api() {
   const { t } = useCtx();
@@ -211,13 +432,15 @@ function NotMounted({ actions }) {
 
 // ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
 const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+  // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
+  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events']]],
   ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api)
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events)
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

@@ -12,7 +12,7 @@ const url = await csdlMoi('oc_t_refresh_stats');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
   try {
-    await c0.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8'));
+    await c0.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8')));
     await c0.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO oc_app; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO oc_app');
     await c0.query('ALTER TABLE golden_nhom_khach SET (autovacuum_enabled = false)');
   } finally { await c0.end(); }

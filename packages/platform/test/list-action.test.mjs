@@ -8,11 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_list');
 const { defineListAction, listDefJson, validateListDef, maskValue, EXPORT_MAX_ROWS } = await import('../dist/core/list.js');
 const { documentExportAction, documentListAction } = await import('../dist/core/document-search.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PLATFORM = join(here, '../../../../bizcity-platform');
@@ -97,7 +99,8 @@ test('che cột theo quyền xem cột (R-STD-LIST-11): thiếu quyền ⇒ che 
   const { listEngine, defineListAction: dla } = await import('../dist/core/list.js');
   const { documentList } = await import('../dist/core/document-search.js');
   const def = { ...documentList.def, columns: documentList.def.columns.map((x) => (x.field === 'partner_ref' ? { ...x, permission: 'documents:edit-all' } : x)) };
-  const run = (viewer) => db.transaction().execute((tx) => listEngine.run(tx, t1, def, { limit: 2, sort: [{ field: 'doc_no', dir: 'asc' }] }, {}, viewer));
+  // [2026-12-29 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gọi lõi trực tiếp: gắn đơn vị như handler danh sách trong runAction (core/list.ts:526 ← core/actions.ts:585)
+  const run = (viewer) => db.transaction().execute((tx) => withKnownTenant(tx, String(t1), () => listEngine.run(tx, t1, def, { limit: 2, sort: [{ field: 'doc_no', dir: 'asc' }] }, {}, viewer)));
   const masked = await run({ can: () => false });
   assert.equal(masked.data[0].partner_ref, '09…678'); assert.deepEqual(masked.meta.masked, ['partner_ref']);
   const clear = await run({ can: () => true });

@@ -16,7 +16,8 @@ process.env.INSPECTOR = 'dev';
 const url = await csdlMoi('oc_t_console_shots');
 const F = await import('./console-fixture.mjs');
 const who = await F.seedConsoleApp(url);
-const server = await F.consoleServer();
+// [2026-12-29 11:25 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — the shots app mounts the core's ops actions (p2 Jobs / p3 Events), as an app would
+const server = await F.consoleServer({ actions: await F.opsActions() });
 await server.start({ port: 0, host: '127.0.0.1' });
 const origin = `http://127.0.0.1:${server.app.server.address().port}`;
 const base = `${origin}/signin/`; // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in is the neutral page; the server sends only an admin on to /console/
@@ -71,7 +72,33 @@ try {
   await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o3 list'); await shot('o3-records-list');
   await goto('#/c/obc.note/schema'); await until(text('Actions and routes'), 'o4'); await shot('o4-schema');
   await goto('#/c/obc.note/rules'); await until(text('Who may do what') + ` && ${text('One column per role')}`, 'o5'); await shot('o5-rules');
+  // [2026-12-29 11:11 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — r1…r5 of the rules editor on obc.ticket (per-operation access): read view, mark, reason, confirm, saved, phone
+  const click = (sel, txt) => js(`(() => { const b = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.innerText.includes(${JSON.stringify(txt)})); b?.click(); return !!b; })()`);
+  await goto('#/c/obc.ticket/rules'); await until(text('Edit rules') + ` && ${text('Support agent')}`, 'r1'); await shot('r1-rules-read');
+  await click('button', 'Edit rules'); await until(`!!document.querySelector('.oc-cellbtn')`, 'r2 editable cells');
+  await js(`([...document.querySelectorAll('.oc-cellbtn')][2]?.click(), true)`); await until(text('1 changes not saved'), 'r2 mark'); await shot('r2-1-rules-marked');
+  await click('button', 'Review 1 changes'); await until(`!!document.querySelector('[role=dialog] textarea')`, 'r2 sheet');
+  await js(`(() => { const el = document.querySelector('[role=dialog] textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(el, 'Agents open tickets for walk-in customers'); el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await shot('r2-2-rules-sheet');
+  await click('[role=dialog] button', 'Review 1 changes'); await until(text('people hold this role'), 'r3 confirm'); await shot('r3-1-rules-confirm');
+  await click('[role=dialog] button', 'Save 1 changes'); await until(text('Saved:'), 'r3 saved'); await shot('r3-2-rules-saved');
+  await goto('#/c/obc.note/rules'); await until(text('No rules to edit here'), 'r4 legacy'); await shot('r4-rules-legacy');
+  await size(390, 820, true); await goto('#/c/obc.ticket/rules'); await until(text('Support agent'), 'r5'); await shot('r5-rules-phone'); await size(1400, 900);
   await goto('#/modules'); await until(text('Console sample'), 'o6'); await shot('o6-modules');
+  // [2026-12-29 11:25 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs + Run now sheet (button stays off until the box is ticked), p3 Events + Replay sheet, p8 phone
+  await goto('#/jobs'); await until(text('Daily digest') + ` && ${text('Export notes')}`, 'p2'); await shot('ops-p2-jobs');
+  await click('button', 'Run now'); await until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'p2 sheet');
+  if (!(await js(`[...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Run now').disabled`))) throw new Error('p2: Run now must stay off until confirmed');
+  await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p2-run-sheet');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Run now').click(), true)`);
+  await until(`!document.querySelector('[role=dialog]')`, 'p2 ran');
+  await goto('#/events'); await until(text('obc.audit-copy') + ` && ${text('Listens to')}`, 'p3'); await shot('ops-p3-events');
+  await js(`([...document.querySelectorAll('tr')].find((r) => r.innerText.includes('obc.audit-copy'))?.querySelector('button')?.click(), true)`);
+  await until(`!!document.querySelector('[role=dialog] input[type=datetime-local]')`, 'p3 sheet'); await fill('[role=dialog] input[type=datetime-local]', '2026-12-28T09:00');
+  await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p3-replay-sheet');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Replay').click(), true)`);
+  await until(text('deliveries reset'), 'p3 replayed');
+  await size(390, 820, true); await goto('#/jobs'); await until(text('Daily digest'), 'p8 jobs'); await shot('ops-p8-phone-jobs'); await size(1400, 900);
   await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');
   await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');
   await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o8 records'); await shot('o8-2-phone-records');

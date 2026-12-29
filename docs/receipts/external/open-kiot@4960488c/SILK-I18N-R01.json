@@ -1,0 +1,24 @@
+{
+  "work_item": "SILK-I18N-R01",
+  "summary": "open-kiot dùng lại Silk chuẩn của lõi về hai ngôn ngữ (luật R01) cho bộ chữ màn bán: test gọi bộ kiểm messageErrors của lõi trên đúng bộ chữ saleT dùng lúc chạy. Lõi ghim open-backend v0.9.17 (thẻ v0.9.17 → fbfc5921). Bộ chữ thật đã đạt R01 trước thay đổi; thay đổi thêm lớp chặn, không sửa chữ nào.",
+  "capability_learning": {
+    "applicability": "applicable",
+    "reason": null,
+    "searched": [
+      "open-backend v0.9.17 docs/silk/index.json: platform.i18n-locale-invariants@0.1.0 (R01–R07)",
+      "open-backend v0.9.17 packages/platform/src/core/i18n.ts#messageErrors (bộ kiểm R01, thuần, không đăng ký gì)",
+      "open-kiot apps/web/src/i18n/sale.ts: bộ chữ màn bán dựng bằng makeT của web-shell, không qua defineMessages ⇒ R01 chưa được kiểm",
+      "open-kiot apps/web/test/i18n-keys.test.ts: chỉ kiểm khoá trùng giữa các tệp, không kiểm khoá lạ / tham số"
+    ],
+    "core_first_route": "none",
+    "core_change": "no",
+    "reused_assets": [
+      "hoanganh8389/open-silk:platform.i18n-locale-invariants@0.1.0#sha256:8479a4af5fc05e64b273086cfb0b9e921ae018d582c2f85c65ede0dbda64ed7f",
+      "@bizcity/platform/core/i18n#messageErrors"
+    ],
+    "observation_refs": [],
+    "case_refs": [],
+    "admission_ref": null,
+    "cleanup": []
+  }
+}

@@ -81,5 +81,7 @@ if (isMain) {
     writeFileSync(NO, `${JSON.stringify({ $comment: 'kiem-css — sổ nợ CSS của web-shell. CHỈ ĐƯỢC GIẢM. Sinh bằng --ghi.', debts: found.map((f) => f.fp) }, null, 2)}\n`);
   }
   console.log(`kiem-css: ${Object.keys(css).length} hằng CSS · ${Object.keys(pages).length} trang app mẫu · ${found.length} phát hiện · sổ nợ ${debt.length} · mới ${fresh.length} — ${fresh.length ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
+  // [2026-12-29 03:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì thoát khác 0 cả khi thiếu --check (trừ --ghi đã ghi sổ nợ)
+  if (fresh.length && !flag('--ghi')) process.exitCode = 1;
   if (flag('--check') && fresh.length) process.exit(1);
 }

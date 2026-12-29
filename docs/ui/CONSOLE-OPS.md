@@ -1,0 +1,80 @@
+# Console Open Backend — vận hành: Tệp, Việc nền, Sự kiện, Nhật ký, API playground (OB08-R3)
+
+<!-- [2026-12-29 12:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — mockup trước, chưa có mã màn; chờ chủ duyệt -->
+
+<!-- [2026-12-29 11:08 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — chủ duyệt 2026-12-29 ("đồng ý các đề xuất", OB-L0 chuyển): mockup p1…p8 và Q6–Q9 như viết -->
+> **Trạng thái: đã duyệt** (chủ, 2026-12-29, "đồng ý các đề xuất", qua OB-L0). Duyệt cả mockup p1…p8 và các đề xuất Q6–Q9 ở §4 đúng như viết. Mã màn làm theo thứ tự Q6.
+
+- Mockup: [`docs/ui/mockup-src/console-ops.html`](mockup-src/console-ops.html), khung p1…p8, 1400 × 900, mở `#p1` … `#p8`.
+- Ảnh chụp: `docs/ui/mockup-shots/ops-p1.png` … `ops-p8.png`.
+- Cùng khuôn với console o1…o8 (#1092, `docs/ui/CONSOLE.md`): menu thêm nhóm **Operate**.
+- Mọi tên, mã, số liệu trên mockup là minh hoạ.
+
+## 1. Ràng buộc
+
+- **Ai mở được.** Console chỉ cho vai cao nhất, người khác không thấy (Q3, chủ 2026-12-28, mã ở #1100). Các màn dưới đây kế thừa luật đó. Trong console, mỗi nút ghi vẫn khoá theo quyền của action (vd `settings:write`), và máy chủ kiểm lại mọi lần gọi.
+- **Chỉ API công khai đang có trên `main`.** Không thêm action mới ở bước này. API còn thiếu ghi ở §3 (G4…G7).
+- **Playground:**
+  - không giữ, không hiện khoá quản trị hay khoá dịch vụ, cũng không có ô để nhập khoá;
+  - gọi bằng phiên của người đăng nhập (vé trong bộ nhớ, không hiện, không chép);
+  - "Copy as curl" dùng `$TOKEN`, không bao giờ chèn vé thật;
+  - lệnh ghi (`x-bizcity-action.effect = write`) luôn mở hộp xác nhận, phải đánh dấu "I understand this changes data", và mỗi lần gửi dùng một Idempotency-Key mới.
+- **Dùng lại web-shell / ui-kit** của console #1100: State, Btn, Locked, Sheet, Badge, Chip, Search. Mỗi màn có bốn trạng thái (p7), vừa điện thoại (p8).
+
+## 2. API của từng khung
+
+| Khung | Đọc | Ghi (có xác nhận) | Quyền |
+|---|---|---|---|
+| p1 Tệp | danh sách tệp lấy từ màn của chính bản ghi (không có API lõi, G4) | `POST /api/v1/files/upload` (multipart `target`, `id`, `file`; lỗi `FILE_TOO_LARGE` · `FILE_TYPE_NOT_ALLOWED` · `FILE_QUOTA_EXCEEDED`) · `POST /api/v1/files/link` (`core.files.link`: `attachmentId`, `ttlSec`, `inline`) · `POST /api/v1/files/link/revoke` | quyền của đích tải lên; `documents:read` cho link |
+| p2 Việc nền | `GET /api/v1/jobs` (`core.jobs.list`: loại, nhịp, chờ / đang thử lại / dead, lần xong cuối, lỗi cuối ≤ 200 ký tự) | `POST /api/v1/jobs/:id/run` (`core.jobs.run`, chỉ cho **lịch**; ghi bằng chứng) | `documents:read` · `settings:write` |
+| p3 Sự kiện | `GET /api/v1/system/events` (`core.events.status`: subscriber + chờ / xong / dead theo nơi nhận) · `GET /api/v1/notifications/stream` (SSE #1080, chuông của chính người dùng) | `POST /api/v1/system/events/replay` (`core.events.replay`: `consumer`, `from`, `to?`, `type?`, `subject?`; ghi bằng chứng) | `reports:read` · `settings:write` |
+| p4 Nhật ký | `core.inspect.traces` / `trace` / `links` / `pack` (Bàn soi, `devtools:read`) · `GET /api/v1/evidence/:id` (`core.evidence.get`, kiểm băm) | — | `devtools:read` · `documents:read` |
+| p5 · p6 Playground | `GET /api/v1/openapi.json` (lọc theo người gọi, `x-bizcity-action` = id · permission · effect · idempotency) | bất kỳ operation ghi nào trong tài liệu của người gọi, qua hộp xác nhận p6 | quyền của chính operation |
+
+Ghi chú:
+
+- **Luồng SSE.** `EventSource` không gửi được header Bearer, nên console đọc luồng bằng `fetch` + stream. Nối lại bằng `Last-Event-ID`; gặp `event: reset` thì tải lại danh sách.
+- **Bàn soi ở bản thật.** Chế độ `sampled` không giữ câu SQL, chỉ giữ dấu vân, bảng và thời gian. Lõi chỉ thu khi có cờ lấy mẫu (`core.inspect.sample`, quyền `devtools:write`), và server không tự gắn action đó.
+
+## 3. Chỗ thiếu API (đề xuất, chưa làm)
+
+- **G4 — không có API lõi liệt kê tệp hay đích tải lên.** Thiếu danh sách đính kèm của một bản ghi (hoặc của đơn vị, kèm dung lượng đã dùng / hạn mức) và danh sách đích tải lên app đã khai (key, quyền, giới hạn, kiểu nhận). Tới lúc đó, p1 chỉ mở được từ màn của bản ghi có sẵn danh sách tệp.
+- **G5 — dead letter chỉ có số đếm.** `core.events.status` và `core.jobs.list` trả số dead, không trả từng dòng (sự kiện nào, lỗi gì, lúc nào). Thiếu một action đọc dòng dead theo nơi nhận (có trang), và có thể thêm phát lại theo id dòng thay vì theo khung thời gian.
+- **G6 — không có luồng sự kiện miền trực tiếp.** Luồng SSE hiện có là chuông thông báo của người dùng, không phải đuôi `domain_events`. p3 chỉ hiện "Live" cho chuông.
+- **G7 — không duyệt được nhật ký.** Bằng chứng chỉ mở được theo id. Nhật ký vận hành JSONL (run-log) và log máy chủ không có API đọc. p4 dùng Bàn soi cho các yêu cầu gần đây.
+
+Các G này thuộc lane chủ của events / jobs / files (OB-L3) và lõi. OB-L4 không sửa các tệp đó; chỉ đề xuất.
+
+## 4. Câu hỏi (đã duyệt 2026-12-29)
+
+Chủ duyệt các đề xuất dưới đây đúng như viết.
+
+- **Q6 — Thứ tự làm.** Đề xuất: p2 Việc nền và p3 Sự kiện trước, vì API đủ. Sau đó p5 / p6 Playground, rồi p4 Nhật ký. p1 Tệp làm sau cùng (chờ G4).
+- **Q7 — Playground có chạy action ghi tiền / R3 không.** Đề xuất: có, như mọi lệnh ghi: hộp xác nhận + máy chủ quyết. Playground không thêm luật riêng.
+- **Q8 — Bàn soi ở bản thật.** Đề xuất: p4 có nút "Sample 5 % for 15 min" khi app gắn `core.inspect.sample`. Không gắn thì nút khoá, kèm câu cách bật.
+- **Q9 — Ngôn ngữ.** Đề xuất: tiếng Anh mặc định, tiếng Việt qua i18n, như Q1.
+
+## 5. Checklist (sau khi duyệt)
+
+<!-- [2026-12-29 11:21 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — bước 2: p2 + p3 theo Q6. Console không gắn JOBS_ACTIONS / EVENTS_ACTIONS: app gắn; không gắn thì màn nói cách gắn. Mỗi sheet một Idempotency-Key, chỉ gửi khi đã tick "I understand this changes data". -->
+
+**A — màn theo mockup:**
+
+- p1 (danh sách tệp khi có G4; sheet tải lên, link ký, thu hồi);
+- [x] p2 (danh sách + Run now có xác nhận) — #/jobs, `feat/ob08-r3-jobs-events`; huỷ một lượt (`core.jobs.cancel`) chưa đưa lên màn, chờ #1169;
+- [~] p3 (bảng nơi nhận + Replay có xác nhận + chip Live) — #/events: bảng nơi nhận + Replay xong; chip Live (luồng SSE) làm ở lượt sau;
+- ảnh bản dựng thật (bước 2) <!-- [2026-12-29 11:26 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->: `docs/ui/console-shots/ops-p2-jobs.png`, `ops-p2-run-sheet.png`, `ops-p3-events.png`, `ops-p3-replay-sheet.png`, `ops-p8-phone-jobs.png` (sinh bằng `packages/server/test/fixtures/console-shots.mjs`);
+- p4 (yêu cầu gần đây + một lượt + tra bằng chứng);
+- p5 (danh sách operation + form từ schema + gửi lệnh đọc);
+- p6 (xác nhận lệnh ghi);
+- p7 cho từng màn;
+- p8.
+
+**B — mã:**
+
+- đọc operation / route từ OpenAPI của người gọi (đã có ở #1100);
+- không ô khoá; test: không tệp console nào chứa `x-api-key` hay `kt_…`;
+- lệnh ghi luôn qua hộp xác nhận (test mô hình);
+- luồng SSE bằng fetch có Bearer và `Last-Event-ID`;
+- test Fastify + Postgres thật cho từng màn: chủ thấy, người không có quyền bị máy chủ từ chối;
+- ảnh trình duyệt cạnh khung mockup.

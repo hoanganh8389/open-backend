@@ -49,7 +49,7 @@ const { csdlMoi, themDonVi, nguoi } = await import('../_csdl.mjs');
 const url = await csdlMoi(`oc_t_moc_${mode.replace(/-/g, '_')}`);
 if (!url) { console.error('cần TEST_DATABASE_URL'); process.exit(2); }
 const c0 = new pg.Client({ connectionString: url }); await c0.connect();
-try { await c0.query(readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c0.end(); }
+try { await c0.query((readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('../golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c0.end(); }
 
 const { env } = await import('../../dist/config/env.js');
 const tracing = await import('../../dist/core/tracing.js');

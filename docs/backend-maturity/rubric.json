@@ -42,13 +42,14 @@
           "id": "OB01-R2",
           "stage": "M2",
           "what": "one-command init of a fresh instance (no core checkout)",
-          "status": "missing",
-          "ref": "templates/tarball-app/README.md (manual steps)"
+          "status": "present",
+          "ref": "packages/cli/src/init.mjs — `bizcity init` from the release tarball, no core checkout (#1087, 3ceadd40); init → CRUD on the packed release proven by packages/cli/test/ob01-r2-init.test.mjs"
         }
       ],
       "checks": [
         "packages/server/test/at16-isolation.test.mjs",
-        "packages/platform/test/site-id-ulid.test.mjs"
+        "packages/platform/test/site-id-ulid.test.mjs",
+        "packages/cli/test/ob01-r2-init.test.mjs"
       ]
     },
     {
@@ -130,22 +131,30 @@
           "id": "OB03-R2",
           "stage": "M2",
           "what": "per-collection list/view/create/update/delete rules, deny by default, enforced server side",
-          "status": "missing",
-          "ref": "RLS policies key on tenant_id only"
+          "status": "present",
+          "ref": "packages/platform/src/entity/entity.ts + core/authz/engine.ts (creatorLimit, listLimits) + core/workspace/bind.ts (collectionWhere) — slice a: per-operation access, deny by default, enforced at runAction (#1109, #1117); slice b: view / update / archive / note / import checked on the stored row through the authz engine (#1140); slice c: list / export / search filtered by place and creator before count and paging (#1144); view window: list == get with view_window_days (#1149). Open, outside this criterion: edit_window_days on a view-permission rule is not filtered in lists; stored rule conditions have no database source; step (B) is deferred by the owner (2026-12-29) until after 0.9.18, to be done with open-ketoan, so the CHECK on tenant_role_rules.conditions (only {}) stays and the rules editor shows conditions read-only"
         },
         {
           "id": "OB03-R3",
           "stage": "M2",
           "what": "policy editor in the console",
-          "status": "missing",
-          "ref": "packages/web-shell/src/roles-screen.tsx (roles only)"
+          "status": "present",
+          "ref": "packages/server/src/console/app.mjs (RulesEditor) + model.mjs (accessRows, cellLock, planChange, saveRules) — per-operation access of a collection × roles from core.roles.matrix; edit one tenant role at a time through core.roles.update only (reason, confirm, VERSION_STALE, step-up for high-risk changes, #1163); system roles, base-role grants and deny rules locked with a reason; conditions read only (step (B) deferred until after 0.9.18). Roles are still created and assigned on the web-shell Roles / Users screens."
         }
       ],
       "checks": [
         "packages/platform/test/stab-si01-tenant-isolation.test.mjs",
         "packages/platform/test/stab-si02-authorization.test.mjs",
         "packages/platform/test/lint004-tenant-deny.test.mjs",
-        "packages/platform/test/action-negative.test.mjs"
+        "packages/platform/test/action-negative.test.mjs",
+        "packages/platform/test/ob03-r2a-access.test.mjs",
+        "packages/platform/test/ob03-r2a-api.test.mjs",
+        "packages/platform/test/ob03-r2b-rows.test.mjs",
+        "packages/platform/test/ob03-r2c-list.test.mjs",
+        "packages/platform/test/ob03-r2-view-window.test.mjs",
+        "packages/platform/test/ob-b1-system-scope.test.mjs",
+        "packages/platform/test/ob-b1-explicit-tenant.test.mjs",
+        "packages/server/test/ob03-r3-rules-editor.test.mjs"
       ]
     },
     {
@@ -174,7 +183,7 @@
           "stage": "M2",
           "what": "typed CRUD API generated for a declared collection (no hand-written action per table)",
           "status": "present",
-          "ref": "defineEntity class record generates CRUD routes (packages/platform/src/core/entity.ts); sample examples/lean-notes (#1053)"
+          "ref": "defineEntity class record generates CRUD routes (packages/platform/src/entity/entity.ts); sample examples/lean-notes (#1053)"
         }
       ],
       "checks": [
@@ -209,15 +218,17 @@
           "id": "OB05-R2",
           "stage": "M2",
           "what": "collection declaration generates a reviewed migration draft (diff model vs database)",
-          "status": "missing",
-          "ref": "plan lists pending files only"
+          "status": "present",
+          "ref": "packages/platform/src/entity/migration-draft.ts + `bizcity migrate draft` — model vs running database (read-only), writes a .sql.draft the runner refuses until reviewed, refuses destructive changes (#1083, cfa93d89)"
         }
       ],
       "checks": [
         "packages/platform/test/migrate.test.mjs",
         "packages/platform/test/schema-snapshot.test.mjs",
         "packages/platform/test/stab-sm01-migration-integrity.test.mjs",
-        "packages/cli/test/migration-meta.test.mjs"
+        "packages/cli/test/migration-meta.test.mjs",
+        "packages/platform/test/ob05-r2-migration-draft.test.mjs",
+        "packages/cli/test/ob05-r2-migrate-draft.test.mjs"
       ]
     },
     {
@@ -271,13 +282,15 @@
           "id": "OB07-R1",
           "stage": "M2",
           "what": "standalone typed JS/TS client usable outside the monorepo, with session refresh",
-          "status": "partial",
-          "ref": "@bizcity/web-shell/api-client (#1060): login, call, list, typed errors; session refresh and use outside the monorepo not yet shown"
+          "status": "present",
+          "ref": "@bizcity/web-shell/api-client — login, call, list, typed errors (#1060), session refresh (#1064, eafc6094), packed and installed outside the repo (#1079, 94d39764), scoped role without admin secret (#1124, 58d238c1)"
         }
       ],
       "checks": [
         "packages/web-shell/test/action-client.test.mjs",
-        "packages/platform/test/ob07-client-sdk.test.mjs"
+        "packages/platform/test/ob07-client-sdk.test.mjs",
+        "packages/platform/test/ob07-r1-packed-client.test.mjs",
+        "packages/platform/test/lean03-scoped-external-client.test.mjs"
       ]
     },
     {
@@ -305,8 +318,8 @@
           "id": "OB08-R2",
           "stage": "M2",
           "what": "collections / schema / rules screens and a console served by the backend itself",
-          "status": "missing",
-          "ref": "createServer serves no UI"
+          "status": "present",
+          "ref": "packages/server/src/console.ts — console served by createServer({ console: true }) (#1100, 6e629eb7): collections (o2, row count #1120, 776e2717), schema (o4), rules read-only per role (o5); off by default, strict CSP, non-admins get 404, server refuses reads without permission. Editing rules is OB03-R3"
         },
         {
           "id": "OB08-R3",
@@ -320,7 +333,8 @@
         "packages/web-shell/test/dang-nhap.test.mjs",
         "packages/web-shell/test/nguoi-dung.test.mjs",
         "packages/web-shell/test/vai-quyen.test.mjs",
-        "packages/web-shell/test/cai-dat.test.mjs"
+        "packages/web-shell/test/cai-dat.test.mjs",
+        "packages/server/test/ob08-console.test.mjs"
       ]
     },
     {
@@ -348,14 +362,17 @@
           "id": "OB09-R2",
           "stage": "M2",
           "what": "init → start → first authenticated CRUD from a release artifact, measured",
-          "status": "missing",
-          "ref": "outside path is about 10–12 manual steps"
+          "status": "present",
+          "ref": "templates/tarball-app/README.md quick start = what `bizcity init` prints; measured from the packed release, cold + warm npm cache, N = 3 each (#1097, d6ae56e2; docs/receipts/OB09-R2-quickstart.json, checked by packages/cli/test/ob09-r2-receipt.test.mjs)"
         }
       ],
       "checks": [
         "packages/cli/test/template.test.mjs",
         "packages/cli/test/doctor.test.mjs",
-        "packages/cli/test/module-new.test.mjs"
+        "packages/cli/test/module-new.test.mjs",
+        "packages/cli/test/ob09-r2-quickstart-readme.test.mjs",
+        "packages/cli/test/ob09-r2-receipt.test.mjs",
+        "packages/cli/test/ob01-r2-init.test.mjs"
       ]
     },
     {
@@ -382,15 +399,16 @@
           "id": "OB10-R2",
           "stage": "M3",
           "what": "SSE subscription for clients, scope checked at subscribe and delivery, reconnect cursor",
-          "status": "partial",
-          "ref": "packages/platform/src/core/events-stream.ts (#1055): SSE of in-app notifications with scope checks and resume; domain-event stream not yet"
+          "status": "present",
+          "ref": "packages/platform/src/core/events-stream.ts — notification SSE: permission re-checked at subscribe and on every delivery, revoked / expired session ends the stream, gap-free Last-Event-ID resume, explicit reset for an unknown or too-old cursor (#1055; #1080, f86ca495). Domain-event stream, EXPERIMENTAL (packages/platform/src/core/domain-event-stream.ts): code-declared defineStreamEvent with a field allowlist, undeclared types never stream, session only, permission re-checked on every delivery through the same serveSse, gap-free seq cursor (OB-L0 2026-12-29); no per-record filtering"
         }
       ],
       "checks": [
         "packages/platform/test/event-engine-spec.test.mjs",
         "packages/platform/test/app-webhook.test.mjs",
         "packages/server/test/at25-outbox.test.mjs",
-        "packages/platform/test/ob10-sse.test.mjs"
+        "packages/platform/test/ob10-sse.test.mjs",
+        "packages/platform/test/ob10-domain-stream.test.mjs"
       ]
     },
     {
@@ -449,15 +467,16 @@
           "id": "OB12-R2",
           "stage": "M4",
           "what": "job timeout, crash counter for poison events, cron expressions",
-          "status": "partial",
-          "ref": "job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision)"
+          "status": "present",
+          "ref": "job timeout (#1069); claim/lease before handler for poison events (L-259, #1062); cron expressions (packages/platform/src/core/jobs-cron.ts, owner decision Q009-29 2026-12-29): 5-field cron with tz, DST skip/once, missed latest (≤ 1 period, ≤ 24 h) or skip, at-most-once per (tenant, slot) across processes via outbox dedupe, core.jobs.cancel for one pending fire, pause = module off"
         }
       ],
       "checks": [
         "packages/platform/test/jobs.test.mjs",
         "packages/platform/test/jobs-run-at.test.mjs",
         "packages/platform/test/ob12-job-timeout.test.mjs",
-        "packages/platform/test/ob-l3-dispatcher-notify.test.mjs"
+        "packages/platform/test/ob-l3-dispatcher-notify.test.mjs",
+        "packages/platform/test/ob12-cron.test.mjs"
       ]
     },
     {
@@ -517,12 +536,13 @@
           "id": "OB14-R2",
           "stage": "M4",
           "what": "write confirmation bound to a human",
-          "status": "missing",
-          "ref": "same agent can confirm its own token"
+          "status": "present",
+          "ref": "packages/platform/src/core/mcp.ts — an MCP write runs only after a human confirms from a user session; an API-key agent and the same session cannot confirm their own token; tokens are single-use and expire (#1085, c18539a4)"
         }
       ],
       "checks": [
-        "packages/platform/test/s046-luot-b-mcp.test.mjs"
+        "packages/platform/test/s046-luot-b-mcp.test.mjs",
+        "packages/platform/test/ob14-mcp-human-confirm.test.mjs"
       ]
     },
     {
@@ -550,15 +570,17 @@
           "id": "OB15-R2",
           "stage": "M4",
           "what": "compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back",
-          "status": "missing",
-          "ref": "no Dockerfile; CI down since 2026-12-07 (ADR-0016)"
+          "status": "partial",
+          "ref": "general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), targets approved by the owner 2026-12-29 (RTO ≤ 5 min at the measured small size, met; one export every 24 h; docs/ops/OB15-SLO-RTO-RPO.md); size-scaled drill at ~1 GB dump does not meet 5 min on this machine (docs/ops/ob15-rto-size-1024mb.json); CI still missing (ADR-0016), so partial"
         }
       ],
       "checks": [
         "packages/platform/test/at20-drill-restore.test.mjs",
         "packages/cli/test/backup-cli.test.mjs",
         "packages/cli/test/upgrade.test.mjs",
-        "packages/server/test/at33-tarball-app-upgrade.test.mjs"
+        "packages/server/test/at33-tarball-app-upgrade.test.mjs",
+        "packages/platform/test/ob15-rate-limit.test.mjs",
+        "packages/server/test/ob15-r2-slo.test.mjs"
       ]
     },
     {
@@ -585,13 +607,15 @@
           "id": "OB16-R2",
           "stage": "M3",
           "what": "independent agent reuses a canonical Silk with receipts",
-          "status": "missing",
-          "ref": "docs/receipts has reused_assets: []"
+          "status": "partial",
+          "ref": "fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner"
         }
       ],
       "checks": [
         "packages/cli/test/uiu10-silk-maturity.test.mjs",
-        "packages/cli/test/silk-intake.test.mjs"
+        "packages/cli/test/silk-intake.test.mjs",
+        "packages/platform/test/ob16-silk-ref.test.mjs",
+        "packages/platform/test/ob16-external-receipt.test.mjs"
       ]
     }
   ],
@@ -600,7 +624,13 @@
       "id": "LEAN-01",
       "stage": "M2",
       "lane": "OB-L2",
-      "what": "fresh install and run from a pinned artifact without a core checkout"
+      "what": "fresh install and run from a pinned artifact without a core checkout",
+      "checks": [
+        "packages/server/test/at01-tarball-app.test.mjs",
+        "packages/server/test/at33-tarball-app-upgrade.test.mjs",
+        "packages/platform/test/at33-release-check.test.mjs",
+        "packages/server/test/lean01-pinned-artifact.test.mjs"
+      ]
     },
     {
       "id": "LEAN-02",
@@ -612,7 +642,10 @@
       "id": "LEAN-03",
       "stage": "M2",
       "lane": "OB-L2",
-      "what": "authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client"
+      "what": "authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client",
+      "checks": [
+        "packages/platform/test/lean03-scoped-external-client.test.mjs"
+      ]
     },
     {
       "id": "LEAN-04",
@@ -624,7 +657,10 @@
       "id": "LEAN-05",
       "stage": "M2",
       "lane": "OB-L4",
-      "what": "restart, backup and restore keep state and access rules"
+      "what": "restart, backup and restore keep state and access rules",
+      "checks": [
+        "packages/server/test/lean05-restart-restore.test.mjs"
+      ]
     },
     {
       "id": "LEAN-06",
@@ -647,8 +683,19 @@
     {
       "id": "LEAN-09",
       "stage": "M2",
-      "lane": "OB-L4",
-      "what": "runtime denial across collection, record, storage, events, API and MCP, not only in the UI"
+      "lane": "OB-L3",
+      "what": "runtime denial across collection, record, storage, events, API and MCP, not only in the UI",
+      "checks": [
+        "packages/platform/test/lean09-runtime-denial.test.mjs",
+        "packages/platform/test/ob03-r2a-access.test.mjs",
+        "packages/platform/test/ob03-r2b-rows.test.mjs",
+        "packages/platform/test/ob03-r2c-list.test.mjs",
+        "packages/platform/test/file-links.test.mjs",
+        "packages/platform/test/ob11-upload.test.mjs",
+        "packages/platform/test/ob10-sse.test.mjs",
+        "packages/platform/test/ob10-domain-stream.test.mjs",
+        "packages/platform/test/ob14-mcp-human-confirm.test.mjs"
+      ]
     },
     {
       "id": "LEAN-10",
@@ -660,8 +707,8 @@
   "blockers": [
     {
       "id": "OB-B1",
-      "what": "RLS helper bizcity_tenant_visible returns true when bizcity.tenant_id is empty, so a query outside request context sees every tenant. Must be decided before a generic data API exists. Owner decision 2026-12-28: fail-closed, with an explicit exception for system rows only; fix and two-tenant test are lane T work, claimed in CLAIMS.",
-      "ref": "packages/platform/db/migrations/0001_platform_nen_tang.sql:3197"
+      "what": "Resolved: RLS fails closed when bizcity.tenant_id is empty (migration 0039, #1091, 7521d451); system rows only through explicit withSystemScope with registered reasons (0038, #1084, 1822258e; app reasons #1107, 214cc131). Core tests run under oc_app (#1114, #1118, #1122).",
+      "ref": "packages/platform/db/migrations/0039_platform_dong_khi_thieu_don_vi.sql"
     },
     {
       "id": "OB-B2",
@@ -889,8 +936,8 @@
         "dependsOn": [
           "LF-03"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "in-progress",
+        "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 open"
       },
       {
         "id": "LF-05",

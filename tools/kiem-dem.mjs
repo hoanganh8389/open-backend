@@ -73,4 +73,6 @@ if (flag('--ghi') && !other) {
 for (const f of found) print(f, known.has(f.fp) ? '· nợ cũ' : '✗ MỚI');
 for (const d of paid) console.log(`  ↓ đã sửa: ${d.file}:${d.line} ${d.name} (chạy --ghi để bỏ khỏi sổ nợ)`);
 console.log(`kiem-dem: ${found.length} đệm Map tự viết · sổ nợ ${ledger.debts.length} · mới ${fresh.length} — ${fresh.length ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
+// [2026-12-29 03:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì thoát khác 0 cả khi thiếu --check (trừ --ghi đã ghi sổ nợ)
+if (fresh.length) process.exitCode = 1;
 if (flag('--check') && fresh.length) process.exit(1);

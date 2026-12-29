@@ -14,7 +14,7 @@ import { nganSach, boQua, donViTai, chayTai, viPhamDoTre, phanVi, rng } from './
 const SEED = Number(process.env.STAB_SEED ?? 20261218);
 const B = nganSach('PS-01');
 const url = await csdlMoi('oc_t_stab_ps01');
-if (url) { const pg = (await import('pg')).default; const c = new pg.Client({ connectionString: url }); await c.connect(); try { await c.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c.end(); } }
+if (url) { const pg = (await import('pg')).default; const c = new pg.Client({ connectionString: url }); await c.connect(); try { await c.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c.end(); } }
 // [2026-12-19 03:26 PM Johnny Chu - Chu Hoàng Anh] PERF-PS01-R (ADR-0020 D4) — dòng sẵn nạp qua đường nhập của lõi (napQuaNhap); đóng pool của tiến trình này cuối tệp.
 after(async () => { if (url) await (await import('../dist/db/client.js')).db.destroy(); });
 const base = { warmup: 100, heapPoints: 1, getEvery: 1, listEvery: 1, mutant: null };

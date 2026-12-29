@@ -60,6 +60,9 @@ test('permissions cũ giữ nguyên nghĩa: list = view = read; create = update 
   assert.deepEqual([cu.actions.list, cu.actions.get, cu.actions.create, cu.actions.update, cu.actions.archive].map((a) => a.permission), ['obr2:read', 'obr2:read', 'obr2:write', 'obr2:write', 'obr2:write']);
 });
 
+// [2026-12-29 03:23 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — collection khai access kiểm theo dòng qua bộ tính ⇒ quyền phải có trong danh mục (đăng ký như app thật)
+const { registerModulePermissions } = await import('../dist/core/auth.js');
+registerModulePermissions('obr2', ['obr2:list', 'obr2:view', 'obr2:create', 'obr2:update', 'obr2:delete'].map((key) => ({ key, label: key, roles: [] })));
 let t, k = 0;
 before(async () => { if (url) t = await themDonVi(url, 'obr2-a'); });
 const goi = (def, input, auth) => runAction(def, input, { auth, requestId: `r-obr2-${++k}`, idempotencyKey: `obr2-khoa-${String(k).padStart(4, '0')}` });

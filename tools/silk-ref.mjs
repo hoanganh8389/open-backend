@@ -11,6 +11,8 @@
 //   node tools/silk-ref.mjs ref <id> [--at <ref>]                 in tham chiếu đầy đủ của một Silk (để chép vào biên nhận)
 //   node tools/silk-ref.mjs check <tham chiếu>… [--at <ref>]      kiểm từng tham chiếu; thoát 1 nếu một cái sai
 //   node tools/silk-ref.mjs receipt <tệp biên nhận> [--at <ref>]  kiểm mọi tham chiếu Silk trong reused_assets; thoát 1 nếu sai, hoặc không có cái nào
+//   node tools/silk-ref.mjs pinned <thư mục ghim>             biên nhận NGOÀI đã ghim (docs/receipts/external/<repo>@<commit>/): sha256 tệp = SOURCE.json, rồi
+//                                                              kiểm tham chiếu Silk ở SOURCE.coreRef (thiếu thẻ ⇒ HEAD); lệch một byte ⇒ thoát 1 (OB16-R2, 2026-12-29)
 //   --json: in kết quả JSON. Chỉ đọc (git show / cat-file); commit ghim chưa có trong bản sao ⇒ từ chối kèm lệnh git fetch.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -75,6 +77,26 @@ export function checkReceipt(receipt, index, readFile, at = 'HEAD') {
   return { ok, code: ok ? null : results.length ? 'RECEIPT_SILK_REFUSED' : 'RECEIPT_NO_SILK', results, other };
 }
 
+/**
+ * Check a pinned copy of an external receipt: `SOURCE.json` names the source repo, commit, file and sha256. The copy's bytes must hash to that
+ * sha256 (`PIN_HASH_MISMATCH` otherwise), and its Silk references must pass `checkReceipt` at `coreRef`.
+ */
+// [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB16-R2: kiểm biên nhận ngoài đã ghim, đóng khi lỗi
+export function checkPinned(dir, index, readFile, at) {
+  let src;
+  try { src = JSON.parse(readFileSync(path.join(dir, 'SOURCE.json'), 'utf8')); } catch { return { ok: false, code: 'PIN_SOURCE_MISSING' }; }
+  for (const k of ['repo', 'commit', 'file', 'sha256', 'coreRef']) if (typeof src[k] !== 'string' || !src[k]) return { ok: false, code: 'PIN_SOURCE_INVALID', field: k };
+  if (!/^[0-9a-f]{40}$/.test(src.commit) || !/^[0-9a-f]{64}$/.test(src.sha256)) return { ok: false, code: 'PIN_SOURCE_INVALID', field: 'commit/sha256' };
+  let bytes;
+  try { bytes = readFileSync(path.join(dir, src.file)); } catch { return { ok: false, code: 'PIN_FILE_MISSING', source: src }; }
+  const actual = sha256(bytes);
+  if (actual !== src.sha256) return { ok: false, code: 'PIN_HASH_MISMATCH', expected: src.sha256, actual, source: src };
+  let receipt;
+  try { receipt = JSON.parse(bytes.toString('utf8')); } catch { return { ok: false, code: 'PIN_FILE_INVALID', source: src }; }
+  const r = checkReceipt(receipt, index, readFile, at);
+  return { ...r, source: src, sha256: actual };
+}
+
 /** Git-backed reader for a checkout at `root`: index at `at`, files at the pinned commit. Read-only. */
 export function gitSource(root = ROOT, at = 'HEAD') {
   const git = (args) => execFileSync('git', ['-C', root, ...args], { maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -120,7 +142,12 @@ function main(argv) {
     out({ at, ...r }, [...r.results.map((x) => (x.ok ? `ĐẠT  ${x.ref}` : `TỪ CHỐI ${x.code}  ${x.ref} — ${x.message}`)), ...r.other.map((o) => `khác (không kiểm) ${o}`), `silk-ref: ${r.ok ? 'ĐẠT' : `TỪ CHỐI (${r.code})`} · ${r.results.filter((x) => x.ok).length}/${r.results.length} tham chiếu Silk · catalog ở ${at}`].join('\n'));
     return r.ok ? 0 : 1;
   }
-  console.error('dùng: node tools/silk-ref.mjs ref <id> | check <tham chiếu>… | receipt <tệp> [--at <ref>] [--json]');
+  if (cmd === 'pinned' && args[0]) {
+    const r = checkPinned(args[0], index, src.readFile, at);
+    out({ at, ...r }, `silk-ref pinned ${args[0]}: ${r.ok ? 'ĐẠT' : `TỪ CHỐI (${r.code}${r.expected ? ` · ghim ${r.expected.slice(0, 12)} ≠ tệp ${r.actual.slice(0, 12)}` : ''})`} · catalog ở ${at}`);
+    return r.ok ? 0 : 1;
+  }
+  console.error('dùng: node tools/silk-ref.mjs ref <id> | check <tham chiếu>… | receipt <tệp> | pinned <thư mục> [--at <ref>] [--json]');
   return 2;
 }
 

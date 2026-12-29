@@ -36,6 +36,43 @@ export const MSG = {
     'st.retry': 'Retry', 'st.signIn': 'Sign in again',
     'na.title': 'Not on this instance', 'na.hint': 'This screen needs the {a} actions, which this server does not mount.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Every action you may call, read from /api/v1/openapi.json with your session.',
+    // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events words (CONSOLE-OPS.md, approved 2026-12-29)
+    'nav.operate': 'Operate', 'nav.jobs': 'Jobs', 'nav.events': 'Events',
+    'job.title': 'Jobs', 'job.hint': 'Background jobs and schedules this app defines, and how their runs are doing in this tenant. Source: GET /api/v1/jobs (core.jobs.list).',
+    'job.h.job': 'Job', 'job.h.kind': 'Kind', 'job.h.every': 'Runs', 'job.h.pending': 'Waiting', 'job.h.retry': 'Retrying', 'job.h.dead': 'Dead', 'job.h.last': 'Last done', 'job.h.error': 'Last error',
+    'job.schedule': 'schedule', 'job.job': 'on request', 'job.empty': 'No job or schedule', 'job.emptyHint': 'Define one with defineSchedule or defineJob and register it with registerJobs.',
+    'job.run': 'Run now…', 'job.runSheet': 'Run {j} now for this tenant', 'job.runBody': 'Queues one run of this schedule now (event {j}.run-requested). It runs when the event runtime picks it up, and the run is written to evidence.',
+    'job.byEnqueue': 'Queued by the app (enqueue), not from here.',
+    'every.hourly': 'hourly', 'every.daily': 'daily', 'every.dailyAt': 'daily at {h}', 'every.weekly': 'weekly, day {d}', 'every.monthly': 'monthly, day {d}', 'every.cron': 'cron {c}',
+    'evt.title': 'Events', 'evt.hint': 'Who listens to which domain events, and the deliveries waiting, done and dead per receiver in this tenant. Source: GET /api/v1/system/events (core.events.status).',
+    'evt.h.consumer': 'Receiver', 'evt.h.on': 'Listens to', 'evt.h.pending': 'Waiting', 'evt.h.done': 'Done', 'evt.h.dead': 'Dead', 'evt.h.oldest': 'Oldest waiting',
+    'evt.gone': 'not registered in this process', 'evt.empty': 'No receiver and no delivery', 'evt.emptyHint': 'Register a subscriber with defineSubscriber + registerSubscribers.',
+    'evt.replay': 'Replay…', 'evt.replaySheet': 'Replay events for {c}', 'evt.replayBody': 'Clears the processed marks of {c} for events in the window and delivers them again. The receiver must accept a second delivery. Written to evidence.',
+    'evt.from': 'From', 'evt.to': 'To (optional)', 'evt.type': 'Event type (optional)', 'evt.subject': 'Subject (optional)', 'evt.replayed': '{n} deliveries reset.',
+    'evt.needFrom': 'From is required.', 'evt.badTime': 'Not a date and time.', 'evt.toAfter': 'To must be after From.',
+    'ops.confirm': 'I understand this changes data', 'ops.mountHow': 'Mount {set} in createServer({ actions }).', 'ops.notMounted': 'Not mounted on this server.',
+    // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
+    'rr.src': 'declared with access (OB03-R2)', 'rr.iso': 'Tenant isolation', 'rr.isoOn': 'always on', 'rr.edit': 'Edit rules…', 'rr.editing': 'Editing',
+    'rr.legend': '✓ granted · — not granted (deny by default) · ✗ removed by a deny rule. Source: GET /api/v1/roles/matrix.',
+    'rr.op.delete': 'delete = archive', 'rr.na': 'not generated',
+    'rr.place': 'Where each role holds', 'rr.placeHint': 'A person given a role at one branch lists and opens only rows of that branch; given it for the whole tenant, all rows. Assignments are edited on Users, not here.',
+    'rr.cond': 'Conditions on a rule', 'rr.condBadge': 'read only', 'rr.condHint': '"Only rows I created" and "documents of the last N days" are understood by the server, in lists and on each row. Stored conditions wait for a later release; they are not edited here.',
+    'rr.noAccess': 'No rules to edit here', 'rr.noAccessHint': 'This collection is declared with read / write permissions, not per operation. Its rule is {r} / {w}; edit them on Roles.',
+    'rr.noCustom': 'No custom roles yet', 'rr.noCustomHint': 'Only system roles exist; they are defined in code and locked. Create a role on Roles, then give it permissions here.',
+    'rr.readOnly': 'Read only for you', 'rr.pick': 'Role to change', 'rr.unsaved': '{n} changes not saved',
+    'rr.lockNote': 'System roles are defined in code and locked here. A click only marks a cell; nothing is saved until you confirm.',
+    'rr.sheet': 'Change {r}', 'rr.stepChoose': '① Choose', 'rr.stepConfirm': '② Confirm', 'rr.grant': 'Grant {p}', 'rr.revoke': 'Remove grant {p}',
+    'rr.reason': 'Why * (3–500 characters, kept in the role history)', 'rr.reasonShort': 'Write why, 3 to 500 characters.', 'rr.nothing': 'Mark at least one cell.',
+    'rr.via': 'Saved through core.roles.update (PATCH /api/v1/roles/{r}, version {v}). Needs users:write. No other write path.',
+    'rr.review': 'Review {n} changes →', 'rr.confirm': 'Confirm changes to {r}', 'rr.before': 'Before', 'rr.after': 'After',
+    'rr.people': '{n} people hold this role. After saving, the change applies from each person\'s next request.', 'rr.archive': 'Archive is not a hard delete; archived rows can be restored.',
+    'rr.back': '← Back', 'rr.save': 'Save {n} changes',
+    'rr.password': 'Your password', 'rr.passwordHint': 'This change opens a high-risk permission. Re-enter your password (valid 10 minutes), then save again.', 'rr.wrongPw': 'Wrong password. Try again.',
+    'rr.saved': 'Saved: {r} is now version {v}.', 'rr.stale': 'Someone else changed this role', 'rr.staleHint': 'Nothing was saved. Reload the role, check their change, and mark yours again.', 'rr.reload': 'Reload role',
+    'rr.forbidden': 'Not allowed', 'rr.forbiddenHint': 'The server refused: your role lacks this permission, or a rule exceeds what you may grant.',
+    'rr.lock.na': 'This operation is not generated for the collection.', 'rr.lock.system': 'System role, defined in code: not editable here.',
+    'rr.lock.deny': 'Removed by deny rule {by}: deny rules are edited on Roles.', 'rr.lock.base': 'Comes from the base role: change it on Roles.',
+    'rr.lock.implied': 'Granted through another permission, not a rule of its own.', 'rr.lock.restriction': 'Restriction role: only deny rules.',
     yes: 'yes', no: 'no', cancel: 'Cancel',
   },
   vi: {
@@ -69,6 +106,42 @@ export const MSG = {
     'st.retry': 'Thử lại', 'st.signIn': 'Đăng nhập lại',
     'na.title': 'Bản cài này không có', 'na.hint': 'Màn này cần các action {a}, máy chủ này không gắn.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Mọi action bạn được gọi, đọc từ /api/v1/openapi.json bằng phiên của bạn.',
+    'nav.operate': 'Vận hành', 'nav.jobs': 'Việc nền', 'nav.events': 'Sự kiện',
+    'job.title': 'Việc nền', 'job.hint': 'Việc nền và lịch app khai, cùng tình trạng các lượt chạy ở đơn vị này. Nguồn: GET /api/v1/jobs (core.jobs.list).',
+    'job.h.job': 'Việc', 'job.h.kind': 'Loại', 'job.h.every': 'Nhịp', 'job.h.pending': 'Chờ', 'job.h.retry': 'Đang thử lại', 'job.h.dead': 'Hết lượt', 'job.h.last': 'Xong lần cuối', 'job.h.error': 'Lỗi cuối',
+    'job.schedule': 'lịch', 'job.job': 'theo yêu cầu', 'job.empty': 'Chưa có việc hay lịch nào', 'job.emptyHint': 'Khai bằng defineSchedule hoặc defineJob rồi đăng ký bằng registerJobs.',
+    'job.run': 'Chạy ngay…', 'job.runSheet': 'Chạy {j} ngay cho đơn vị này', 'job.runBody': 'Xếp một lượt chạy lịch này ngay (sự kiện {j}.run-requested). Lượt chạy khi runtime sự kiện nhận, và được ghi bằng chứng.',
+    'job.byEnqueue': 'App xếp việc (enqueue), không chạy từ đây.',
+    'every.hourly': 'hằng giờ', 'every.daily': 'hằng ngày', 'every.dailyAt': 'hằng ngày lúc {h}', 'every.weekly': 'hằng tuần, thứ {d}', 'every.monthly': 'hằng tháng, ngày {d}', 'every.cron': 'cron {c}',
+    'evt.title': 'Sự kiện', 'evt.hint': 'Ai nghe sự kiện miền nào, và số lượt giao chờ / xong / hết lượt theo nơi nhận ở đơn vị này. Nguồn: GET /api/v1/system/events (core.events.status).',
+    'evt.h.consumer': 'Nơi nhận', 'evt.h.on': 'Nghe', 'evt.h.pending': 'Chờ', 'evt.h.done': 'Xong', 'evt.h.dead': 'Hết lượt', 'evt.h.oldest': 'Chờ lâu nhất',
+    'evt.gone': 'không đăng ký trong tiến trình này', 'evt.empty': 'Chưa có nơi nhận và lượt giao nào', 'evt.emptyHint': 'Đăng ký subscriber bằng defineSubscriber + registerSubscribers.',
+    'evt.replay': 'Phát lại…', 'evt.replaySheet': 'Phát lại sự kiện cho {c}', 'evt.replayBody': 'Xoá dấu đã xử lý của {c} cho sự kiện trong khoảng và giao lại. Nơi nhận phải chịu được giao lại. Ghi bằng chứng.',
+    'evt.from': 'Từ', 'evt.to': 'Đến (tuỳ chọn)', 'evt.type': 'Loại sự kiện (tuỳ chọn)', 'evt.subject': 'Chủ thể (tuỳ chọn)', 'evt.replayed': 'Đã đặt lại {n} lượt giao.',
+    'evt.needFrom': 'Cần thời điểm Từ.', 'evt.badTime': 'Không phải ngày giờ.', 'evt.toAfter': 'Đến phải sau Từ.',
+    'ops.confirm': 'Tôi hiểu thao tác này đổi dữ liệu', 'ops.mountHow': 'Gắn {set} vào createServer({ actions }).', 'ops.notMounted': 'Máy chủ này không gắn.',
+    // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
+    'rr.src': 'khai theo thao tác (OB03-R2)', 'rr.iso': 'Cách ly đơn vị', 'rr.isoOn': 'luôn bật', 'rr.edit': 'Sửa luật…', 'rr.editing': 'Đang sửa',
+    'rr.legend': '✓ được cấp · — không cấp (đóng mặc định) · ✗ bị luật Cấm gỡ. Nguồn: GET /api/v1/roles/matrix.',
+    'rr.op.delete': 'delete = lưu trữ', 'rr.na': 'không sinh',
+    'rr.place': 'Vai giữ ở đâu', 'rr.placeHint': 'Người được gán vai ở một chi nhánh chỉ thấy và mở dòng của chi nhánh đó; gán cho cả đơn vị thì thấy hết. Lần gán sửa ở màn Người dùng, không ở đây.',
+    'rr.cond': 'Điều kiện của luật', 'rr.condBadge': 'chỉ đọc', 'rr.condHint': '"Chỉ dòng tôi lập" và "chứng từ N ngày gần đây" máy chủ hiểu, ở danh sách và từng dòng. Lưu điều kiện chờ bản sau; không sửa ở đây.',
+    'rr.noAccess': 'Không có luật để sửa ở đây', 'rr.noAccessHint': 'Bộ sưu tập này khai quyền đọc / ghi, không theo thao tác. Luật của nó là {r} / {w}; sửa ở màn Vai.',
+    'rr.noCustom': 'Chưa có vai riêng', 'rr.noCustomHint': 'Chỉ có vai hệ thống; chúng định nghĩa trong mã và bị khoá. Tạo vai ở màn Vai rồi cấp quyền ở đây.',
+    'rr.readOnly': 'Bạn chỉ xem', 'rr.pick': 'Vai cần sửa', 'rr.unsaved': '{n} thay đổi chưa lưu',
+    'rr.lockNote': 'Vai hệ thống định nghĩa trong mã, khoá ở đây. Bấm ô chỉ đánh dấu; chưa lưu gì cho tới khi xác nhận.',
+    'rr.sheet': 'Sửa {r}', 'rr.stepChoose': '① Chọn', 'rr.stepConfirm': '② Xác nhận', 'rr.grant': 'Cấp {p}', 'rr.revoke': 'Gỡ cấp {p}',
+    'rr.reason': 'Lý do * (3–500 ký tự, ghi vào lịch sử vai)', 'rr.reasonShort': 'Viết lý do, 3 đến 500 ký tự.', 'rr.nothing': 'Đánh dấu ít nhất một ô.',
+    'rr.via': 'Lưu qua core.roles.update (PATCH /api/v1/roles/{r}, phiên bản {v}). Cần users:write. Không có đường ghi khác.',
+    'rr.review': 'Xem lại {n} thay đổi →', 'rr.confirm': 'Xác nhận thay đổi của {r}', 'rr.before': 'Trước', 'rr.after': 'Sau',
+    'rr.people': '{n} người giữ vai này. Lưu xong, thay đổi có hiệu lực từ yêu cầu kế tiếp của mỗi người.', 'rr.archive': 'Lưu trữ không phải xoá cứng; dòng đã lưu trữ khôi phục được.',
+    'rr.back': '← Quay lại', 'rr.save': 'Lưu {n} thay đổi',
+    'rr.password': 'Mật khẩu của bạn', 'rr.passwordHint': 'Thay đổi này mở quyền rủi ro cao. Nhập lại mật khẩu (hiệu lực 10 phút) rồi lưu lại.', 'rr.wrongPw': 'Sai mật khẩu. Thử lại.',
+    'rr.saved': 'Đã lưu: {r} giờ là phiên bản {v}.', 'rr.stale': 'Người khác vừa sửa vai này', 'rr.staleHint': 'Chưa lưu gì. Tải lại vai, xem thay đổi của họ rồi đánh dấu lại.', 'rr.reload': 'Tải lại vai',
+    'rr.forbidden': 'Không được phép', 'rr.forbiddenHint': 'Máy chủ từ chối: vai của bạn thiếu quyền này, hoặc luật vượt quá phần bạn được cấp.',
+    'rr.lock.na': 'Bộ sưu tập không sinh thao tác này.', 'rr.lock.system': 'Vai hệ thống, định nghĩa trong mã: không sửa ở đây.',
+    'rr.lock.deny': 'Bị luật Cấm {by} gỡ: luật Cấm sửa ở màn Vai.', 'rr.lock.base': 'Đến từ vai gốc: sửa ở màn Vai.',
+    'rr.lock.implied': 'Có nhờ quyền khác kéo theo, không phải luật riêng.', 'rr.lock.restriction': 'Vai hạn chế: chỉ nhận luật Cấm.',
     yes: 'có', no: 'không', cancel: 'Huỷ',
   },
 };
@@ -79,7 +152,8 @@ export function tr(locale, key, params = {}) {
   return s.replace(/\{(\w+)\}/g, (_, n) => (params[n] === undefined ? `{${n}}` : String(params[n])));
 }
 
-const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api']);
+// [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
+const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events']);
 const TABS = new Set(['records', 'schema', 'rules']);
 const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
 
@@ -180,10 +254,11 @@ export function ruleRows(entity, perms) {
 }
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell from a list page's meta (OB-L2 G2): exact · "about" (planner estimate) · "at least" (capped)
-/** Text of the o2 row-count cell from `meta` of a list page read with `count=estimate`; `null` meta (no list route, or read failed) ⇒ '—'. */
-export function countCell(locale, meta) {
+// [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — the number is written by the caller's shared formatter (web-shell `num`), never toLocaleString here (R-STD-I18N-10)
+/** Text of the o2 row-count cell from `meta` of a list page read with `count=estimate`; `null` meta (no list route, or read failed) ⇒ '—'. `fmt` writes the number in the UI language. */
+export function countCell(locale, meta, fmt) {
   if (!meta || typeof meta.total !== 'number') return { text: '—', title: tr(locale, 'col.rows.none'), kind: 'none' };
-  const n = meta.total.toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US');
+  const n = fmt(meta.total);
   if (meta.totalCapped) return { text: `≥ ${n}`, title: tr(locale, 'col.rows.capped', { n }), kind: 'capped' };
   if (meta.totalExact === false) return { text: `~${n}`, title: tr(locale, 'col.rows.est', { n }), kind: 'estimate' };
   return { text: n, title: n, kind: 'exact' };
@@ -219,4 +294,186 @@ export function moduleRows(locale, modules, perms) {
 /** Route table from an OpenAPI document of the core (`x-bizcity-action` on each operation). */
 export function apiRows(routes) {
   return Object.entries(routes ?? {}).map(([id, r]) => ({ id, method: r.method, path: r.path })).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events (docs/ui/CONSOLE-OPS.md, approved 2026-12-29). Reads and writes only through the core's own actions
+//   (core.jobs.list / run, core.events.status / replay) that the APP mounts; the console never mounts them and adds no write path.
+const OPS_SET = { 'core.jobs': 'JOBS_ACTIONS', 'core.events': 'EVENTS_ACTIONS' };
+const setOf = (id) => OPS_SET[id.split('.').slice(0, 2).join('.')] ?? id;
+
+/** Can the caller use `id`? `ok` · `denied` (no `perm`: the OpenAPI document leaves it out) · `absent` (permission held, the server does not mount it). */
+export function opsAvailability(routes, perms, id, perm) {
+  if (routes?.[id]) return 'ok';
+  return can(perms, perm) ? 'absent' : 'denied';
+}
+
+/** How a lock reads when an action is not mounted: the set the app mounts. */
+export function notMountedLock(locale, id) {
+  return { why: tr(locale, 'ops.notMounted'), how: tr(locale, 'ops.mountHow', { set: setOf(id) }) };
+}
+
+const hh = (n) => `${String(n).padStart(2, '0')}:00`;
+/** Words for a schedule's `every` (core.jobs.list). */
+export function everyText(locale, every) {
+  if (every === null || every === undefined) return '—';
+  if (every === 'hourly' || every === 'daily') return tr(locale, `every.${every}`);
+  if (typeof every.dailyAt === 'number') return tr(locale, 'every.dailyAt', { h: hh(every.dailyAt) });
+  if (typeof every.weekly === 'number') return tr(locale, 'every.weekly', { d: every.weekly }) + (typeof every.at === 'number' ? ` ${hh(every.at)}` : '');
+  if (typeof every.monthly === 'number') return tr(locale, 'every.monthly', { d: every.monthly }) + (typeof every.at === 'number' ? ` ${hh(every.at)}` : '');
+  if (every.cron) return tr(locale, 'every.cron', { c: every.cron }) + (every.tz ? ` (${every.tz})` : '');
+  return '—';
+}
+
+/** Rows of p2 from core.jobs.list. `run`: null for a job (the app enqueues it), `{ ok: true }` or `{ lock }` for a schedule. */
+export function jobRows(locale, items, perms, routes) {
+  return (items ?? []).map((j) => {
+    let run = null;
+    if (j.kind === 'schedule') {
+      const lock = !routes?.['core.jobs.run'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.jobs.run') : lockReason(locale, perms, 'settings:write')) : lockReason(locale, perms, 'settings:write');
+      run = lock ? { lock } : { ok: true };
+    }
+    return { id: j.id, module: j.module, kind: j.kind, label: j.label, every: everyText(locale, j.every), pending: j.pending, retry: j.retry, dead: j.dead,
+      lastDoneAt: j.lastDoneAt, lastError: j.lastError, run };
+  });
+}
+
+/** Rows of p3 from core.events.status: every registered subscriber and every receiver with deliveries (a receiver no longer registered is marked). */
+export function consumerRows(status) {
+  const subs = new Map((status?.subscribers ?? []).map((x) => [x.id, x]));
+  const counts = new Map((status?.consumers ?? []).map((c) => [c.consumer, c]));
+  return [...new Set([...subs.keys(), ...counts.keys()])].sort().map((id) => {
+    const c = counts.get(id);
+    return { consumer: id, module: subs.get(id)?.module ?? id.split('.')[0], on: subs.get(id)?.on ?? [], pending: c?.pending ?? 0, done: c?.done ?? 0, dead: c?.dead ?? 0,
+      oldestPendingAt: c?.oldestPendingAt ?? null, registered: subs.has(id) };
+  });
+}
+
+/** The "Run now" write, or null until the confirmation box is ticked. `key` = the Idempotency-Key of this sheet (a retry inside the sheet reuses it). */
+export function runRequest(sheet) {
+  if (!sheet?.confirmed || !sheet.key || !sheet.id) return null;
+  return { action: 'core.jobs.run', input: { id: sheet.id }, idempotencyKey: sheet.key };
+}
+
+const isoOf = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+/** The "Replay" write from the sheet's fields: `{ error }` for a field to fix, `{ request: null }` until confirmed, else `{ request }`. */
+export function replayRequest(locale, sheet) {
+  if (!String(sheet?.from ?? '').trim()) return { error: tr(locale, 'evt.needFrom'), request: null };
+  const from = isoOf(sheet.from);
+  if (!from) return { error: `${tr(locale, 'evt.from')}: ${tr(locale, 'evt.badTime')}`, request: null };
+  const to = String(sheet.to ?? '').trim() ? isoOf(sheet.to) : undefined;
+  if (to === null) return { error: `${tr(locale, 'evt.to')}: ${tr(locale, 'evt.badTime')}`, request: null };
+  if (to && to <= from) return { error: tr(locale, 'evt.toAfter'), request: null };
+  if (!sheet.confirmed || !sheet.key) return { error: null, request: null };
+  const input = { consumer: sheet.consumer, from, ...(to ? { to } : {}), ...(String(sheet.type ?? '').trim() ? { type: sheet.type.trim() } : {}), ...(String(sheet.subject ?? '').trim() ? { subject: sheet.subject.trim() } : {}) };
+  return { error: null, request: { action: 'core.events.replay', input, idempotencyKey: sheet.key } };
+}
+
+// ---- OB03-R3 rules editor (docs/ui/CONSOLE-RULES.md, frames r1…r5) ------------------------------------------------------------------------
+// [2026-12-29 11:04 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — pure model of the rules editor: operations × roles from core.meta.entities `access` (G4) and
+//   core.roles.matrix; which cell may be marked and why not; one role per save (Q3); the core.roles.update input; outcomes; step-up then retry (R-USER-29, L-270).
+
+/** The five operations of a collection, in the order of the mockup. */
+export const OPERATIONS = ['list', 'view', 'create', 'update', 'delete'];
+
+/** Rows of r1: one per operation with the permission it needs (`null` = the operation is not generated). `null` when the collection has no per-operation `access`. */
+export function accessRows(entity) {
+  const a = entity?.access;
+  if (!a) return null;
+  return OPERATIONS.map((op) => ({ op, needs: a[op] ?? null }));
+}
+
+/** Role columns of r1 from `core.roles.matrix`: active roles; system roles are locked (defined in code). */
+export function ruleCols(matrix) {
+  return (matrix?.roles ?? []).filter((r) => r.isActive !== false).map((r) => ({
+    key: r.key, label: r.label, system: r.type === 'system', admin: !!r.admin, kind: r.kind ?? null, version: r.version ?? null, holders: r.holders ?? 0,
+  }));
+}
+
+/** One cell: `yes` granted · `no` not granted (deny by default) · `denied` removed by a deny rule · `na` operation not generated. */
+export function ruleCell(matrix, needs, roleKey) {
+  if (!needs) return { cell: 'na' };
+  const c = (matrix?.permissions ?? []).find((p) => p.key === needs)?.cells?.[roleKey];
+  if (!c) return { cell: 'no', from: null };
+  if (c.deniedBy) return { cell: 'denied', deniedBy: c.deniedBy, from: c.from };
+  return c.granted ? { cell: 'yes', from: c.from } : { cell: 'no', from: null };
+}
+
+/**
+ * Why a cell of `col` for permission `needs` may not be marked, or `null` when it may.
+ * `rules` = active rules of the role (core.roles.get), `perms` = the editor's own permissions (an allow rule needs the editor to hold it, server side too).
+ */
+export function cellLock(locale, { col, needs, cell, rules, perms }) {
+  if (!needs || cell.cell === 'na') return { why: tr(locale, 'rr.lock.na') };
+  if (col.system) return { why: tr(locale, 'rr.lock.system') };
+  if (cell.cell === 'denied') return { why: tr(locale, 'rr.lock.deny', { by: cell.deniedBy }) };
+  if (cell.cell === 'yes') {
+    if (cell.from === 'base') return { why: tr(locale, 'rr.lock.base') };
+    if (!(rules ?? []).some((r) => r.effect === 'allow' && r.permission === needs)) return { why: tr(locale, 'rr.lock.implied') };
+    return null;
+  }
+  if (col.kind === 'restriction') return { why: tr(locale, 'rr.lock.restriction') };
+  if (!can(perms, needs)) return { why: tr(locale, 'lock.perm', { p: needs }) };
+  return null;
+}
+
+/** Toggle a mark: `marks` is `{ [permission]: 'add' | 'remove' }`; a cell already granted is marked `remove`, one not granted `add`; a second click clears it. */
+export function toggleMark(marks, needs, cell) {
+  const next = { ...marks };
+  if (next[needs]) delete next[needs];
+  else next[needs] = cell.cell === 'yes' ? 'remove' : 'add';
+  return next;
+}
+
+/**
+ * The core.roles.update input for one role (Q3) and the changes to show in the confirm step (r3).
+ * `role` = core.roles.get of the role (version + active rules). Reason 3–500 characters (also the reason of each removed rule).
+ * Returns `{ error }` when there is nothing to save or the reason is too short.
+ */
+export function planChange(locale, entity, role, marks, reason) {
+  const perms = Object.keys(marks ?? {});
+  if (!perms.length) return { error: tr(locale, 'rr.nothing') };
+  const why = String(reason ?? '').trim();
+  if (why.length < 3 || why.length > 500) return { error: tr(locale, 'rr.reasonShort') };
+  const rows = accessRows(entity) ?? [];
+  const opsOf = (p) => rows.filter((r) => r.needs === p).map((r) => r.op);
+  const addRules = []; const removeRules = []; const changes = [];
+  for (const p of perms.sort()) {
+    if (marks[p] === 'add') addRules.push({ permission: p, effect: 'allow' });
+    else {
+      const rule = (role?.rules ?? []).find((r) => r.effect === 'allow' && r.permission === p);
+      if (!rule) return { error: tr(locale, 'rr.lock.implied') };
+      removeRules.push({ ruleId: String(rule.id), reason: why });
+    }
+    changes.push({ permission: p, change: marks[p], ops: opsOf(p) });
+  }
+  return {
+    input: { key: role.key, version: role.version, ...(addRules.length ? { addRules } : {}), ...(removeRules.length ? { removeRules } : {}), reason: why },
+    changes,
+  };
+}
+
+/** What a failed save means for the screen: `stale` (someone else changed the role) · `stepUp` (re-enter password) · `forbidden` · `session` · `error`. */
+export function saveOutcome(e) {
+  const reason = e?.details?.reason;
+  if (e?.status === 401 || e?.code === 'UNAUTHORIZED') return 'session';
+  if (e?.code === 'CONFLICT' && reason === 'VERSION_STALE') return 'stale';
+  if (e?.code === 'FORBIDDEN' && reason === 'AUTH_STEP_UP_REQUIRED') return 'stepUp';
+  if (e?.status === 403 || e?.code === 'FORBIDDEN') return 'forbidden';
+  return 'error';
+}
+
+/**
+ * Save one plan through `call(id, input)` — core.roles.update only. When the server asks for a fresh password (AUTH_STEP_UP_REQUIRED, L-270):
+ * without `password` ⇒ `{ status: 'needPassword' }` (the sheet shows the password field); with it ⇒ core.auth.step-up, then the same update once more.
+ * Returns `{ status: 'saved', role }` or `{ status: <saveOutcome>, error }`.
+ */
+export async function saveRules(call, plan, { password } = {}) {
+  const once = () => call('core.roles.update', plan.input);
+  try { return { status: 'saved', role: await once() }; } catch (e) {
+    const k = saveOutcome(e);
+    if (k !== 'stepUp') return { status: k, error: e };
+    if (!password) return { status: 'needPassword', error: e };
+    try { await call('core.auth.step-up', { password }); } catch (e2) { const k2 = saveOutcome(e2); return { status: k2 === 'stepUp' ? 'needPassword' : k2, error: e2, wrongPassword: k2 === 'stepUp' }; }
+    try { return { status: 'saved', role: await once() }; } catch (e3) { return { status: saveOutcome(e3), error: e3 }; }
+  }
 }

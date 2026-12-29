@@ -29,6 +29,9 @@ export { UarError, type UarCode } from './errors.js';
 export type { ConsoleOptions } from './console.js';
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — the role actions the console mounts: reads only (list, matrix, effective)
 const CONSOLE_ROLE_READS = new Set(['core.roles.list', 'core.roles.matrix', 'core.roles.effective']);
+// [2026-12-29 11:06 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — the rules editor (owner approved 2026-12-29): one role read (rules + version) and ONE write, core.roles.update (users:write;
+//   high-risk changes need step-up, L-270). Create / archive / restore / assign / revoke stay off this path.
+const CONSOLE_ROLE_EDIT = new Set(['core.roles.get', 'core.roles.update']);
 export { computeLock, verifyLock, lockDigest, canonicalJson, type AppLock, type LockInput } from './lock.js';
 // [2026-12-10 11:51 PM Johnny Chu - Chu Hoàng Anh] UAR-06a (AT-32)
 export { INSTANCE_EXPORT_FORMAT, instanceArtifact, localInstancePgTools, type InstanceArtifact, type InstanceExportManifest, type InstancePgTools, type ExportInstanceOptions, type RestoreInstanceOptions, type RestoreInstanceReport } from './instance-transfer.js';
@@ -117,7 +120,7 @@ export interface CreateServerOptions {
    */
   trustedProxies?: readonly string[];
   // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console (docs/ui/CONSOLE.md, mockup o1…o8): static files + public API only; off by default like openapi / auth
-  /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Also mounts the core's three READ role actions (`core.roles.list`, `matrix`, `effective`; `users:write`) for the per-role column, never a role write action. Default `false`. Needs `auth: true` and `openapi: true`. */
+  /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Also mounts the core's role reads (`core.roles.list`, `matrix`, `effective`, `get`; `users:write`) and one role write for the rules editor, `core.roles.update` (`users:write`; a change that opens a high-risk permission needs `core.auth.step-up`); no other role write (create, archive, restore, assign, revoke). Default `false`. Needs `auth: true` and `openapi: true`. */
   console?: boolean | ConsoleOptions;
   // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
   /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
@@ -318,7 +321,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
-      ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read' && !own.has(a.id)) : []),
+      ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
     mountActions(app, actions as never);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
@@ -362,6 +365,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
     } catch (e) { checks.database = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
+    //   with the fix, instead of every request answering a misleading error
+    if (checks.database === 'pass') {
+      const g = await import('@bizcity/platform/db/runtime-grants');
+      const s = await g.runtimeGrantState();
+      checks.grants = !s ? 'warn: could not read the runtime role\'s grants'
+        : s.tables > 0 && s.readable === 0 ? `fail: RUNTIME_ROLE_NO_GRANTS ${g.RUNTIME_ROLE_NO_GRANTS_REMEDY}` : 'pass';
+    }
     if (checks.database === 'pass') {
       try {
         const pending = await pendingMigrations(undefined, { sources });

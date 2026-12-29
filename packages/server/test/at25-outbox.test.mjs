@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { csdlMoi, themDonVi, skip } from '../../platform/test/_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 09:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật); tiến trình con nhận cùng env
 const url = await csdlMoi('oc_t_at25');
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
 const WORKER = fileURLToPath(new URL('./fixtures/at25-worker.mjs', import.meta.url));
@@ -64,6 +65,7 @@ function worker(mode) {
 
 test('chuẩn bị: bảng hiệu ứng + đơn vị', { skip, timeout: 30_000 }, async () => {
   await q('CREATE TABLE at25_effects (event_id uuid NOT NULL, pid int NOT NULL, at timestamptz NOT NULL DEFAULT now())');
+  await q('GRANT SELECT, INSERT ON at25_effects TO oc_app'); // [2026-12-29 09:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng hiệu ứng của handler: cấp cho vai ứng dụng như ensureRuntimeRole sau migrate
   tenantId = await themDonVi(url, 'at25');
 });
 

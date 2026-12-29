@@ -8,7 +8,10 @@ import { refTarget } from '../dist/notify-bell.js';
 import { MyTasks } from '../dist/components.js';
 import { SCREEN_CSS } from '../dist/screen-css.js';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 09:52 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_viec_cua_toi');
+// [2026-12-29 09:52 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test tra người dùng của app mẫu trong đơn vị của app (users có RLS)
+const { withKnownTenant } = await import('../../platform/dist/core/security/tenant-bind.js');
 const { buildViDuApp } = await import('../../../examples/app.mjs');
 const { createHttpCall } = await import('../dist/action-client.js');
 const built = url ? await buildViDuApp() : null;
@@ -44,7 +47,7 @@ test('MyTasks: tiêu đề, quá hạn có lớp riêng, nút Xong là Btn; CSS 
 test('app mẫu qua HTTP: giao việc cho mình ⇒ Việc của tôi (quá hạn lên đầu) ⇒ Xong ⇒ hết', { skip }, async () => {
   assert.ok(['core.task.create', 'core.task.complete', 'core.task.mine', 'core.task.of'].every((k) => built.routes[k]), 'app mẫu gắn core.task.*');
   const call = createHttpCall(built.routes, { fetch: fetchVia(built.app), headers: () => ({ 'x-api-key': built.key }) });
-  const me = (await built.db.selectFrom('users').select('id').where('email', '=', 'chu-thu@vi-du.invalid').executeTakeFirstOrThrow()).id;
+  const me = (await withKnownTenant(built.db, String(built.tenantId), () => built.db.selectFrom('users').select('id').where('email', '=', 'chu-thu@vi-du.invalid').executeTakeFirstOrThrow())).id;
   const ts = await call('vidu.tai-san.create', { code: 'ts-0901', name: 'Máy in', loai: 'may-tinh', ngay_mua: '2026-05-01', nguyen_gia: '5000000' });
   const ref = `vidu.tai-san:${ts.id}`;
   await call('core.task.create', { ref, title: 'Không hạn', assignee: String(me) });
