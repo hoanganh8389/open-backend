@@ -2458,9 +2458,9 @@
       "at": "2026-12-29T04:27:56.995Z"
     },
     "packages/platform/test/lean04-destructive-migration.test.mjs": {
-      "sha": "3f9bf9c61b5432f41f10189eeca789ba1554e4c35fe396805105339b01eeb21f",
+      "sha": "4511c14068295de16147327042ab51b60522f74c028f831407641b853a2a5c8f",
       "exit": 0,
-      "ms": 15770,
+      "ms": 7861,
       "tests": [
         {
           "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
@@ -2468,6 +2468,10 @@
         },
         {
           "name": "không nhầm: bỏ chính sách / chỉ mục / trigger / ràng buộc / mặc định / NOT NULL, REVOKE TRUNCATE, trigger BEFORE TRUNCATE, chuỗi, chú thích, bảng TEMP cùng tệp",
+          "status": "pass"
+        },
+        {
+          "name": "SQL động: chuỗi literal sau EXECUTE có lệnh xoá dữ liệu ⇒ bị tính (dòng của EXECUTE); EXECUTE FUNCTION / chuỗi bỏ policy, ràng buộc ⇒ không",
           "status": "pass"
         },
         {
@@ -2491,8 +2495,21 @@
           "status": "pass"
         }
       ],
-      "commit": "a8c36d613dde5542ff825ac5c714a7637bfb6665",
-      "at": "2026-12-29T04:57:33.929Z"
+      "commit": "654c8c7856802495e9c1c1feabca8cf8a5bcbc35",
+      "at": "2026-12-29T05:18:30.410Z"
+    },
+    "packages/cli/test/lean04-migrate-plan.test.mjs": {
+      "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",
+      "exit": 0,
+      "ms": 46050,
+      "tests": [
+        {
+          "name": "migrate plan / apply --dry-run: lệnh xoá dữ liệu chưa duyệt ⇒ liệt kê refused; dry-run dừng như apply thật; có dấu ⇒ reviewed và áp được",
+          "status": "pass"
+        }
+      ],
+      "commit": "654c8c7856802495e9c1c1feabca8cf8a5bcbc35",
+      "at": "2026-12-29T05:19:16.557Z"
     }
   }
 }

@@ -657,6 +657,7 @@
         "packages/platform/test/lean04-destructive-migration.test.mjs",
         "packages/platform/test/ob05-r2-migration-draft.test.mjs",
         "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
+        "packages/cli/test/lean04-migrate-plan.test.mjs",
         "packages/platform/test/migrate.test.mjs",
         "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
       ]

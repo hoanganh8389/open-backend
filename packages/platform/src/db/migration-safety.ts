@@ -10,7 +10,8 @@
  * `-- bizcity:destructive-reviewed <reason>` (reason ≥ 10 characters; it is logged). There is no flag and no environment override.
  *
  * Not counted as destructive: dropping a policy, trigger, index, function, view, constraint, default, NOT NULL, identity or expression;
- * `DROP TABLE` of a table the same file created with `CREATE TEMP TABLE`. Dynamic SQL (`EXECUTE 'DROP …'`) is not parsed.
+ * `DROP TABLE` of a table the same file created with `CREATE TEMP TABLE`. Dynamic SQL is not parsed: only the string literals in the
+ * expression after `EXECUTE` are checked with the same rules (a statement built from a variable is not seen).
  *
  * Exempt without a marker: only the files whose checksum is in {@link REVIEWED_LEGACY_DESTRUCTIVE} (owner decision 2026-12-29). Apps cannot add to the list.
  * @bizcity-role DAT GRD
@@ -53,8 +54,9 @@ export const REVIEWED_LEGACY_DESTRUCTIVE: readonly { readonly checksum: string; 
 ].map(([checksum, file]) => Object.freeze({ checksum: checksum!, app: 'open-ketoan', file: file! })));
 const LEGACY = new Map(REVIEWED_LEGACY_DESTRUCTIVE.map((e) => [e.checksum, e]));
 
-/** Comments and single-quoted strings replaced by spaces (newlines kept), so offsets and line numbers stay the same. Dollar-quoted bodies are kept: a DO block runs now. */
-function mask(sql: string): string {
+/** Comments and single-quoted strings replaced by spaces (newlines kept), so offsets and line numbers stay the same. Dollar-quoted bodies are kept: a DO block runs now.
+ *  `strings` = every single-quoted literal (offset + unescaped text), for the EXECUTE heuristic. */
+function mask(sql: string, strings: { at: number; text: string }[] = []): string {
   let out = '';
   for (let i = 0; i < sql.length;) {
     const c = sql[i]!, n = sql[i + 1];
@@ -63,7 +65,7 @@ function mask(sql: string): string {
     if (c === "'") {
       let j = i + 1;
       while (j < sql.length) { if (sql[j] === "'") { if (sql[j + 1] === "'") { j += 2; continue; } break; } j += 1; }
-      const end = Math.min(j + 1, sql.length); out += sql.slice(i, end).replace(/[^\n]/g, ' '); i = end; continue;
+      const end = Math.min(j + 1, sql.length); strings.push({ at: i, text: sql.slice(i + 1, j).replace(/''/g, "'") }); out += sql.slice(i, end).replace(/[^\n]/g, ' '); i = end; continue;
     }
     out += c; i += 1;
   }
@@ -77,7 +79,8 @@ const ident = (s: string) => s.replace(/"/g, '').replace(/^public\./i, '').toLow
  * @bizcity-role DAT GRD
  */
 export function findDestructiveStatements(sql: string): DestructiveStatement[] {
-  const t = mask(sql);
+  const strings: { at: number; text: string }[] = [];
+  const t = mask(sql, strings);
   const lineAt = (i: number) => t.slice(0, i).split('\n').length;
   const textAt = (i: number) => (sql.split('\n')[lineAt(i) - 1] ?? '').trim().slice(0, 160);
   const temp = new Set<string>();
@@ -89,7 +92,7 @@ export function findDestructiveStatements(sql: string): DestructiveStatement[] {
     const at = m.index! + m[1]!.length + m[2]!.length;
     const st = m[3]!;
     if (/^ALTER/i.test(st)) {
-      for (const d of st.matchAll(/\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\b|EXPRESSION\b|IDENTITY\b)(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?"?[a-z_][\w]*"?/gi)) {
+      for (const d of st.matchAll(/\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\b|EXPRESSION\b|IDENTITY\b)(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?(?:"?[a-z_][\w]*"?|%[Iis])/gi)) {
         out.push({ line: lineAt(at + d.index!), kind: 'DROP COLUMN', text: textAt(at + d.index!) });
       }
       continue;
@@ -101,6 +104,15 @@ export function findDestructiveStatements(sql: string): DestructiveStatement[] {
       if (names.length && names.every((n) => temp.has(n))) continue;
     }
     out.push({ line: lineAt(at), kind, text: textAt(at) });
+  }
+  // [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — SQL động: không phân tích biểu thức, chỉ xét các CHUỖI LITERAL nằm trong biểu thức sau EXECUTE
+  //   (không phải EXECUTE FUNCTION / PROCEDURE của trigger) bằng cùng luật: 'DROP TABLE ' || t, format('ALTER TABLE %I DROP COLUMN %I', …), 'TRUNCATE ' || t ⇒ bị tính.
+  //   Câu xây từ biến ở chỗ khác thì không thấy (giới hạn ghi trong tài liệu cổng).
+  for (const m of t.matchAll(/\bEXECUTE\b(?!\s+(?:FUNCTION|PROCEDURE)\b)/gi)) {
+    const end = t.indexOf(';', m.index!);
+    const lits = strings.filter((x) => x.at > m.index! && (end < 0 || x.at < end)).map((x) => x.text).join(' ');
+    if (!lits.trim()) continue;
+    for (const d of findDestructiveStatements(lits)) out.push({ line: lineAt(m.index!), kind: d.kind, text: textAt(m.index!) });
   }
   return out.sort((a, b) => a.line - b.line);
 }
@@ -137,4 +149,29 @@ export function assertMigrationsReviewed(files: readonly { file: string; source:
     `Migration xoá dữ liệu chưa được duyệt: ${detail} — không áp tệp nào. Người duyệt thêm vào tệp một dòng \`-- ${DESTRUCTIVE_MARKER} <lý do, ít nhất ${MIN_REASON} ký tự>\` `
     + '(đã sao lưu / dữ liệu đã chuyển đi đâu), hoặc đổi migration để không xoá dữ liệu. Không có cờ hay biến môi trường bỏ qua.'),
   { code: 'MIGRATION_DESTRUCTIVE_UNREVIEWED', files: refused });
+}
+
+// [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — cùng phép xét cho `bizcity migrate plan` / `apply --dry-run`: người vận hành thấy lệnh xoá dữ liệu và lần từ chối TRƯỚC khi áp
+/** One pending migration file that drops data, with the verdict `migrate apply` will reach. */
+export interface DestructiveFile {
+  file: string;
+  source: string;
+  /** `refused` = apply stops with MIGRATION_DESTRUCTIVE_UNREVIEWED; `reviewed` = marker with a reason; `legacy` = exact checksum on the owner's list. */
+  verdict: 'refused' | 'reviewed' | 'legacy';
+  reason?: string;
+  statements: DestructiveStatement[];
+}
+
+/**
+ * Destructive files among the given pending migrations, with the same scan and verdict as the guard in `runMigrations`. Clean files are left out.
+ * @bizcity-role DAT GRD
+ */
+export function reviewPendingMigrations(files: readonly { file: string; source: string; sql: string }[]): DestructiveFile[] {
+  const out: DestructiveFile[] = [];
+  for (const f of files) {
+    const r = reviewMigrationSql(f.sql);
+    if (r.status === 'clean') continue;
+    out.push({ file: f.file, source: f.source, verdict: r.status === 'unreviewed' ? 'refused' : r.status, ...(r.reason ? { reason: r.reason } : {}), statements: r.statements });
+  }
+  return out;
 }

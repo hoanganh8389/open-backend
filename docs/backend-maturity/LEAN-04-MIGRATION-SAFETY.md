@@ -10,6 +10,7 @@ Gate (M2): *collection change produces a reviewed migration; deploy never runs u
 | A collection change produces a migration for a person to review | `bizcity migrate draft` writes `NNNN_draft_*.sql.draft` and refuses destructive changes. The runner only takes `NNNN_*.sql`, so a draft never runs until a person renames it. | `packages/platform/test/ob05-r2-migration-draft.test.mjs`, `packages/cli/test/ob05-r2-migrate-draft.test.mjs` |
 | A migration that already ran is never changed silently | The checksum is recorded per file. If an applied file changes, the runner stops with `MIGRATION_CHECKSUM_MISMATCH`. The only way through is the app hook `acceptChecksumChange`, which must return a reason. | `packages/platform/test/migrate.test.mjs`, `packages/platform/test/stab-sm01-migration-integrity.test.mjs` |
 | Deploy never drops data silently | `runMigrations` and `runModuleMigrations` review every file they are about to apply, before the first one runs. Any of the statements below without a review marker stops the run with `MIGRATION_DESTRUCTIVE_UNREVIEWED`, which lists file, line and statement, and no file is applied. | `packages/platform/test/lean04-destructive-migration.test.mjs` |
+| The operator sees the refusal before applying | `bizcity migrate plan` / `migrate apply --dry-run` list each pending statement that drops data with the verdict apply will reach; the dry-run fails like apply. | `packages/cli/test/lean04-migrate-plan.test.mjs` |
 
 ## The rule (`packages/platform/src/db/migration-safety.ts`)
 
@@ -25,7 +26,10 @@ Gate (M2): *collection change produces a reviewed migration; deploy never runs u
   - text inside strings or comments;
   - `DROP TABLE` of tables the same file created with `CREATE TEMP TABLE`.
   
-  Dynamic SQL (`EXECUTE 'DROP …'`) is not parsed.
+  Dynamic SQL is not parsed. <!-- [2026-12-29 12:12 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — quyết định về SQL động + plan / dry-run -->
+  A narrow heuristic covers the obvious case: the string literals in the expression after `EXECUTE` (not `EXECUTE FUNCTION` / `PROCEDURE` of a trigger) are joined and checked with the same rules. So `EXECUTE format('DROP TABLE %I', t)`, `EXECUTE 'TRUNCATE ' || t` and `format('ALTER TABLE %I DROP COLUMN %I', …)` count, reported on the line of the `EXECUTE`; `format('DROP POLICY …')` or `DROP CONSTRAINT` does not.
+  Why it is worth it: it costs one pass over literals already found, and on the 552 up files of the core, open-ketoan, open-kiot and open-cake it adds no hit (no file changes verdict).
+  What it cannot see: a statement whose words come from a variable or a table at run time (`EXECUTE v_sql`). Review is the only defence there.
 - **Review marker:** a comment line in the migration file itself.
 
   ```sql
@@ -67,7 +71,10 @@ The owner chose an exact checksum list over a per-app baseline. The list is in t
 
 A copy of the 12 files is pinned at `packages/platform/test/fixtures/lean04-open-ketoan-b871c79/` (`SOURCE.json` names the commit and declares `"verbatim": true`, so `kiem-dau` does not ask for new stamps in the original authors' lines), so the checksum test runs without an open-ketoan checkout.
 
+## Seeing the refusal before applying
+
+`bizcity migrate plan` and `bizcity migrate apply --dry-run` list, after the pending files, every pending statement that drops data. Each line gives the verdict apply will reach (`refused` / `reviewed` / `legacy`), then file:line, kind and statement; reviewed and legacy files also show the reason. The scan is the same as the guard's (`pendingMigrationReview` in `@bizcity/server`, `reviewPendingMigrations` in the core); `--json` adds `destructive` and `wouldRefuse` to `data`. `plan` always exits 0. When apply would stop, `apply --dry-run` fails like apply: `MIGRATION_DESTRUCTIVE_UNREVIEWED`, exit 1, with the list. Proof: `packages/cli/test/lean04-migrate-plan.test.mjs`.
+
 ## Not covered yet
 
-- `bizcity migrate plan` / `migrate apply --dry-run` list pending files but do not yet show their destructive statements. A real `apply` refuses before any change.
 - Running the full open-ketoan up set through the real runner on an empty database needs open-ketoan's own hooks, so it runs in open-ketoan, not here. The core test runs every up file of open-ketoan, open-kiot and open-cake through the guard when `LEAN04_APP_DIRS` points at checkouts; otherwise that case is a SKIP. That test is `packages/platform/test/lean04-app-sets.test.mjs`; it is not in the gate's check list, so the gate does not depend on another repository.

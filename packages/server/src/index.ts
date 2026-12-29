@@ -623,6 +623,23 @@ export async function pendingMigrationFiles(opts: { migrations?: readonly { name
 }
 
 /**
+ * Pending migrations plus every pending file that drops data, with the verdict `migrate apply` will reach (`refused` / `reviewed` / `legacy`), file, line and statement
+ * (`bizcity migrate plan`, `migrate apply --dry-run`). Same scan as the guard in the migration runner; reads the migration ledger only.
+ * [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — người vận hành thấy lần từ chối MIGRATION_DESTRUCTIVE_UNREVIEWED trước khi áp; pendingMigrationFiles giữ nguyên.
+ * @bizcity-role DAT
+ */
+export async function pendingMigrationReview(opts: { migrations?: readonly { name: string; dir: string }[] } = {}): Promise<{ pending: string[]; destructive: import('@bizcity/platform/db/migration-safety').DestructiveFile[] }> {
+  await preflightCore();
+  const [{ pendingMigrations, planMigrations }, { PLATFORM_MIGRATIONS_DIR }, { reviewPendingMigrations }, { readFile }] = await Promise.all([
+    import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths'), import('@bizcity/platform/db/migration-safety'), import('node:fs/promises')]);
+  const sources = [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])];
+  const pending = await pendingMigrations(undefined, { sources });
+  const want = new Set(pending);
+  const files = await Promise.all(planMigrations({ sources }).filter((m) => want.has(m.file)).map(async (m) => ({ file: m.file, source: m.source, sql: await readFile(m.full, 'utf8') })));
+  return { pending, destructive: reviewPendingMigrations(files) };
+}
+
+/**
  * Install modules in dependency order: hash each module folder, record it in `module_registry` and run its lifecycle hooks. Run it from a deploy job or the CLI with the migration role; `createServer` never calls it.
  * [2026-12-07 11:40 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-01 — thao tác CÀI / GỠ module riêng, cạnh `migrate`: app ngoài monorepo (chỉ khai @bizcity/server + module-sdk)
  * không phải import `@bizcity/platform/core/module-lifecycle`. Chạy bằng vai migration từ job triển khai / CLI; `createServer` không bao giờ gọi.
