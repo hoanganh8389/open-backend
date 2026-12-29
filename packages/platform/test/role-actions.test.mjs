@@ -346,3 +346,32 @@ test('dùng lại vai đã ngừng: lý do bắt buộc, quyền về ngay, gọ
   assert.ok(!h.some((x) => x.reason === 'Mở lại lần hai'), 'gọi lại không thành dòng');
   for (const it of h) assert.ok(R.roleHistoryItemSchema().safeParse(it).success, JSON.stringify(it));
 });
+
+// [2026-12-29 10:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a — sửa vai mà mở quyền rủi ro cao (thêm Cho quyền cao, hoặc gỡ Cấm đang chặn quyền cao) phải xác thực lại như gán vai.
+//   Trước: gán vai có quyền cao đòi nhập lại mật khẩu, nhưng thêm quyền cao vào một vai ĐÃ có người giữ thì không ⇒ đi vòng qua bước xác thực lại.
+test('sửa vai mở quyền rủi ro cao ⇒ AUTH_STEP_UP_REQUIRED, không ghi gì; quyền thường không hỏi; xác thực lại (core.auth.step-up) ⇒ lưu trong 10 phút', { skip }, async () => {
+  const stepUp = { status: 403, code: 'FORBIDDEN', reason: 'AUTH_STEP_UP_REQUIRED' };
+  const c = await call('POST', '/api/v1/roles', { token: tok.an, body: { code: 'r-kiem-kho', label: 'Kiểm kho', kind: 'job', rules: [{ permission: 'kho:*', effect: 'deny', note: 'Chưa cho kho' }], reason: 'Mở vai kiểm kho' } });
+  assert.equal(c.statusCode, 201, c.body);
+  const denyId = c.json().data.rules[0].id;
+  const low = await call('PATCH', '/api/v1/roles/r-kiem-kho', { token: tok.an, body: { version: 1, addRules: [{ permission: 'reports:read', effect: 'allow' }], reason: 'Cho đọc báo cáo' } });
+  assert.equal(low.statusCode, 200, 'quyền thường không hỏi lại mật khẩu: ' + low.body);
+  const addHigh = () => call('PATCH', '/api/v1/roles/r-kiem-kho', { token: tok.an, body: { version: 2, addRules: [{ permission: 'kho:xuat-huy', effect: 'allow' }], reason: 'Cho xuất huỷ' } });
+  assert.deepEqual(errOf(await addHigh()), stepUp);
+  assert.deepEqual(errOf(await addHigh()), stepUp, 'gọi lại vẫn hỏi');
+  const stepUpOk = async () => { const r = await call('POST', '/api/v1/auth/step-up', { token: tok.an, body: { password: PW } }); assert.equal(r.statusCode, 200, r.body); };
+  const v = (await call('GET', '/api/v1/roles/r-kiem-kho', { token: tok.an })).json().data;
+  assert.deepEqual([v.version, v.rules.map((x) => x.permission).sort()], [2, ['kho:*', 'reports:read']], 'bị từ chối ⇒ không ghi gì');
+  await stepUpOk();
+  const ok = await addHigh();
+  assert.equal(ok.statusCode, 200, ok.body);
+  assert.equal(ok.json().data.version, 3);
+  const ssn = JSON.parse(Buffer.from(tok.an.split('.')[1], 'base64url').toString('utf8')).ssn;
+  await q("UPDATE user_sessions SET step_up_at = now() - interval '11 minutes' WHERE id = $1", [ssn]);
+  // gỡ Cấm kho:* mở lại kho:xuat-huy (quyền cao) ⇒ cũng phải xác thực lại
+  assert.deepEqual(errOf(await call('PATCH', '/api/v1/roles/r-kiem-kho', { token: tok.an, body: { version: 3, removeRules: [{ ruleId: denyId, reason: 'Mở kho' }] } })), stepUp);
+  await stepUpOk();
+  const rm = await call('PATCH', '/api/v1/roles/r-kiem-kho', { token: tok.an, body: { version: 3, removeRules: [{ ruleId: denyId, reason: 'Mở kho' }] } });
+  assert.equal(rm.statusCode, 200, rm.body);
+  assert.match(rm.json().data.rules.map((x) => x.permission).sort().join(','), /^kho:xuat-huy,reports:read$/);
+});

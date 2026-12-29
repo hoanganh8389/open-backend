@@ -78,6 +78,7 @@ OB03-R3 trên bảng Lean ("policy editor in the console") còn thiếu. Khung o
 - **Q4 — Quyền mở chế độ sửa:**
   - Đề xuất: **`users:write`**, đúng quyền của `core.roles.update`; không thêm quyền mới.
   - Nếu vai được cấp có quyền rủi ro cao, máy chủ đòi xác nhận lại mật khẩu (luồng step-up sẵn có), sheet hỏi mật khẩu ở bước r3.
+  - <!-- [2026-12-29 10:48 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a -->Sửa: luồng này trước đây chỉ có ở `core.roles.assign`; `core.roles.update` không đòi. OB03-R3a thêm vào `core.roles.update` (thêm Cho quyền cao, hoặc gỡ Cấm đang chặn quyền cao ⇒ `AUTH_STEP_UP_REQUIRED`; màn gọi `core.auth.step-up` với mật khẩu rồi lưu lại, đầu vào của `core.roles.update` không đổi).
 - **Q5 — Điều kiện (người lập, cửa sổ xem) trên màn:**
   - Đề xuất: **chỉ hiện, không sửa** cho tới khi có quyết định (B) (G5).
 - **Q6 — Bổ sung `access` vào `core.meta.entities` (G4):**

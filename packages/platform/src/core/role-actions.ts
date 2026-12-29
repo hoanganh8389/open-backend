@@ -158,13 +158,14 @@ export function registerRoleScopeCheck(fn: RoleScopeCheck | null): void { scopeC
 
 /* ── xác thực lại (R-USER-29) ── */
 
-async function stepUp(tx: Db, me: AuthContext & { userId: string }, confirmPassword: string | undefined): Promise<void> {
+// [2026-12-29 10:49 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a — missing: câu báo khi thiếu xác thực lại (core.roles.update nói cách làm)
+async function stepUp(tx: Db, me: AuthContext & { userId: string }, confirmPassword: string | undefined, missing?: string): Promise<void> {
   const now = P.unixSec();
   if (me.sessionId) {
     const s = await tx.selectFrom('user_sessions').select('step_up_at').where('id', '=', me.sessionId).where('user_id', '=', me.userId).executeTakeFirst();
     if (P.stepUpValid(s?.step_up_at ? P.unixSec(new Date(s.step_up_at)) : null, now)) return;
   }
-  if (!confirmPassword) throw stepUpRequired();
+  if (!confirmPassword) throw stepUpRequired(missing);
   const u = await tx.selectFrom('users').select(['password_hash', 'password_set_at']).where('id', '=', me.userId).executeTakeFirst();
   if (!u || u.password_set_at === null || !(await verifyPassword(confirmPassword, u.password_hash))) throw stepUpRequired('Mật khẩu xác nhận không đúng — nhập lại mật khẩu của bạn');
   // Lần xác nhận gắn vào phiên (ssn), không vào người (R-USER-29). Vé cũ không ssn: xác nhận chỉ cho lời gọi này.
@@ -550,6 +551,7 @@ export const rolesUpdateAction = defineAction({
     if (input.version !== undefined && input.version !== Number(role.version)) throw Errors.conflict(`Vai đã đổi (phiên bản ${role.version}, bạn gửi ${input.version}) — tải lại rồi sửa`, { reason: 'VERSION_STALE', version: Number(role.version) });
     if (input.label === undefined && !input.addRules?.length && !input.removeRules?.length) throw Errors.validation('Không có gì để sửa (label, addRules hoặc removeRules)');
     const removed: string[] = [];
+    const opensHigh: string[] = []; // [2026-12-29 10:44 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a — quyền cao mà lần sửa này mở ra (kể cả quyền kéo theo)
     for (const rm of input.removeRules ?? []) {
       const rule = (await sql<{ id: string; permission: string; effect: string; removed_at: Date | null }>`SELECT id::text, permission, effect, removed_at FROM tenant_role_rules
         WHERE tenant_id = ${tenantId} AND tenant_role_id = ${role.id} AND id = ${rm.ruleId} FOR UPDATE`.execute(tx)).rows[0];
@@ -558,10 +560,14 @@ export const rolesUpdateAction = defineAction({
       // Gỡ Cho = thu bớt; gỡ Cấm = mở lại quyền ⇒ người gỡ phải tự có các quyền mẫu Cấm đang chặn (không dùng gỡ Cấm để cấp cái mình không có).
       if (rule.effect === 'deny') assertHolds(me, knownPermissions().filter((p) => matchPattern(rule.permission, p)), `Gỡ luật Cấm ${rule.permission}`);
       if (rule.effect === 'deny') await assertApprovalCap(tx, tenantId, me.userId, knownPermissions().filter((p) => matchPattern(rule.permission, p)), null, `Gỡ luật Cấm ${rule.permission}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
+      if (rule.effect === 'deny') opensHigh.push(...knownPermissions().filter((p) => matchPattern(rule.permission, p) && isHighPermission(p)));
       await sql`UPDATE tenant_role_rules SET removed_by = ${me.actor}, removed_at = now(), remove_reason = ${rm.reason} WHERE tenant_id = ${tenantId} AND id = ${rm.ruleId}`.execute(tx);
       removed.push(rm.ruleId);
     }
     for (const r of input.addRules ?? []) checkRule(me, role.kind, r);
+    for (const r of input.addRules ?? []) if (r.effect === 'allow') opensHigh.push(...[...withImplied(new Set([r.permission as Permission]))].filter(isHighPermission));
+    // [2026-12-29 10:44 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a — trước đây chỉ gán vai đòi xác thực lại; thêm quyền cao vào vai đã có người giữ đi vòng qua bước đó
+    if (opensHigh.length) await stepUp(tx, me, undefined, 'Lần sửa này mở quyền rủi ro cao — nhập lại mật khẩu (POST /api/v1/auth/step-up, còn hiệu lực 10 phút) rồi lưu lại'); // đầu vào giữ nguyên (api-surface): xác thực lại qua core.auth.step-up
     const added = await insertRules(tx, tenantId, role.id, me.actor, input.addRules ?? []);
     await sql`UPDATE tenant_roles SET label = ${input.label ?? role.label}, version = version + 1, updated_by = ${me.actor}, updated_at = now()
       WHERE tenant_id = ${tenantId} AND id = ${role.id}`.execute(tx);
