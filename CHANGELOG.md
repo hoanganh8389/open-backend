@@ -2,8 +2,22 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:36 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 -->
+- **Lean gate LEAN-10 (required service count, resource footprint and workload measured and published) now has a record and checks.** A new measurement (`packages/cli/scripts/measure-footprint.mjs`) publishes `docs/receipts/LEAN-10-footprint.{json,md}`. It covers three things. Services: from the app template compose, 2 long-running (app, PostgreSQL) and 1 one-shot (setup). Footprint: 5 fresh installs of the quick start from the packed release; after the first authenticated CRUD the app process uses median 141.7 MB (max 142.6 MB), installed node_modules 49.9 MB, database 11.8 MB. Workload: the owner-approved PS-01 load (1 000 rounds × 4 on 10 000 seed rows), 5 runs, 0 errors, p95 median 46.3 ms (max 171.5 ms), p99 median 71.2 ms (max 222.8 ms); load-process memory 130.8 MB before and 225.9 MB after; database 17.8 MB. The record states its preconditions and machine profile (windows-dev: published, not counted against any target; no footprint target is set). It also samples other sessions on the shared PostgreSQL every 10 s; none were active in 34 samples. A new `lean10-footprint` test refuses a record that is incomplete, edited, from a dirty tree, or no longer matches the template. The gate moves from lane OB-L4 to OB-L2.
+
+<!-- [2026-12-29 02:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 -->
+- **LF-09, "MCP read" slice: an agent reading a collection over `/mcp` sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-mcp-collection-read.test.mjs`, run on a real Fastify server with real API keys and real PostgreSQL under `oc_app`:
+  - `tools/list` shows the collection's read tools;
+  - `<key>.list` returns the same rows and total as REST for a tenant-wide manager, a store-7 clerk, a creator-only user and a user of another tenant (place and creator rules apply before counting, search and paging);
+  - `<key>.get` gives the same result or error code as REST for every person × row; another tenant's row returns NOT_FOUND.
+  - No code change was needed: parity already held. A mutation check confirms the test can fail: with the list row filter removed, 2 of 4 tests fail.
+  - Not covered by this slice: collection draft, migration plan, external SDK.
+
 <!-- [2026-12-29 02:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2-FIX -->
 - **Reuse receipts of the three app templates rewritten.** The receipts added by LEAN-07 pin each template's tree hash; the `engines` field added to the templates' `package.json` in the same hour changed those hashes, so `bien-nhan-tai-dung --check` failed on main. `--write` records the new hashes; findings are unchanged (18 apps, debt 6, nothing new).
+
+<!-- [2026-12-29 03:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 -->
+- LF-10 (M3): one journey test runs files, the SSE streams, a job and an in-app notification together on the lean-notes collection under `oc_app`, with reader and other-tenant denials at every step; `docs/backend-maturity/LF-10-M3-INTEGRATION.md` lists what `createServer` does not mount yet.
 
 <!-- [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] S047-48-LOI -->
 - **`@bizcity/web-shell` date and number inputs let the app's own input class win (owner decision 2026-12-29; open-ketoan S047-48).**
