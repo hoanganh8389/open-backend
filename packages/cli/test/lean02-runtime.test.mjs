@@ -63,3 +63,9 @@ test('the gate definition is written in the maturity README', () => {
   const md = read('docs', 'backend-maturity', 'README.md');
   assert.match(md, /\*\*LEAN-02 — agreed runtime\*\* = Node\.js >= 22\.12 \+ PostgreSQL >= 15, no other long-running service\. Who: owner · when: 2026-12-29 · source: decision/);
 });
+
+// [2026-12-29 12:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02b — app templates declare the same runtime as the core: `bizcity init` copies tarball-app; the others are copied by hand.
+const APP_TEMPLATES = ['tarball-app', 'extension-app', 'workspace-app'];
+test('every app template package.json declares engines.node = MIN_NODE', () => {
+  for (const t of APP_TEMPLATES) assert.equal(JSON.parse(read('templates', t, 'package.json')).engines?.node, MIN_NODE, t + ' engines.node');
+});

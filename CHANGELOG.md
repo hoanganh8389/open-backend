@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:49 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02b -->
+- **App templates declare the agreed Node.js runtime too.** `templates/tarball-app` (the template `bizcity init` copies), `templates/extension-app` and `templates/workspace-app` now carry `"engines": { "node": ">=22.12" }`, the same value as the core packages and `bizcity doctor`, so a new app states its runtime from the first commit. The `lean02-runtime` test now checks all three. The bundled template reaches users with the next release (lane R); nothing changes in 0.9.18.
+
 <!-- [2026-12-29 12:08 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 -->
 - **Lean gate LEAN-06 (time to first backend and to first authenticated CRUD measured, preconditions stated) now has checks.** The quick start receipt (`docs/receipts/OB09-R2-quickstart`, schema `ob09-r2-quickstart@2`) now states its preconditions (PostgreSQL already running with a new empty database per run, Node.js and npm already installed, the core from release tarballs packed before the runs, network access to npm, sequential runs with machine load not controlled, no target set) and two milestones per npm-cache mode: time to first backend (init through `start` printing READY) and time to first authenticated CRUD (that plus sign-in, password change and the first note created and listed). Fresh measurement from a clean tree, 3 runs per mode: cold cache first backend median 97.7 s (max 110.9 s), first CRUD median 98.8 s (max 111.8 s); warm cache first backend median 61.9 s (max 62 s), first CRUD median 62.9 s (max 62.9 s). Measured only: there is no target. A new `lean06-time-to-first` test rejects a receipt with an old schema, a README block that changed, a dirty tree, missing preconditions or machine facts, a passing run without step times, or a summary that does not match its runs. The gate moves from lane OB-L4 to OB-L2.
 
