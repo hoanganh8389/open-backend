@@ -2,7 +2,8 @@
 
 <!-- [2026-12-29 12:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — mockup trước, chưa có mã màn; chờ chủ duyệt -->
 
-> **Trạng thái: mockup chờ duyệt.** Chủ chưa duyệt thì chưa viết mã màn.
+<!-- [2026-12-29 11:08 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — chủ duyệt 2026-12-29 ("đồng ý các đề xuất", OB-L0 chuyển): mockup p1…p8 và Q6–Q9 như viết -->
+> **Trạng thái: đã duyệt** (chủ, 2026-12-29, "đồng ý các đề xuất", qua OB-L0). Duyệt cả mockup p1…p8 và các đề xuất Q6–Q9 ở §4 đúng như viết. Mã màn làm theo thứ tự Q6.
 
 - Mockup: [`docs/ui/mockup-src/console-ops.html`](mockup-src/console-ops.html), khung p1…p8, 1400 × 900, mở `#p1` … `#p8`.
 - Ảnh chụp: `docs/ui/mockup-shots/ops-p1.png` … `ops-p8.png`.
@@ -44,9 +45,9 @@ Ghi chú:
 
 Các G này thuộc lane chủ của events / jobs / files (OB-L3) và lõi. OB-L4 không sửa các tệp đó; chỉ đề xuất.
 
-## 4. Câu hỏi mở
+## 4. Câu hỏi (đã duyệt 2026-12-29)
 
-Mỗi câu có một đề xuất.
+Chủ duyệt các đề xuất dưới đây đúng như viết.
 
 - **Q6 — Thứ tự làm.** Đề xuất: p2 Việc nền và p3 Sự kiện trước, vì API đủ. Sau đó p5 / p6 Playground, rồi p4 Nhật ký. p1 Tệp làm sau cùng (chờ G4).
 - **Q7 — Playground có chạy action ghi tiền / R3 không.** Đề xuất: có, như mọi lệnh ghi: hộp xác nhận + máy chủ quyết. Playground không thêm luật riêng.
