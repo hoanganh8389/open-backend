@@ -62,6 +62,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Vé còn dùng được không, và phiên bản phân quyền hiện tại của đơn vị — một truy vấn, không đệm. `ssn` (vé 1.2.0): phiên phải còn, chưa thu hồi.
+ * Phiên đã được thay bằng phiên mới (`rotated`) vẫn tính là còn khi họ phiên còn dòng sống: làm mới ở một cửa sổ không cắt cửa sổ khác; vé truy cập tự hết hạn sau ≤ 30 phút (ADR-0027).
  * @bizcity-role GRD DAT
  */
 export async function checkSession(userId: string, sv: number, conn: Db = db, ssn?: string): Promise<SessionCheck> {
@@ -69,10 +70,13 @@ export async function checkSession(userId: string, sv: number, conn: Db = db, ss
     if (!UUID.test(ssn)) return { valid: false, authzVersion: 0 };
     const r = await conn.selectFrom('users').innerJoin('tenants', 'tenants.id', 'users.tenant_id')
       .leftJoin('user_sessions as s', (j) => j.onRef('s.user_id', '=', 'users.id').on('s.id', '=', ssn))
-      .select(['users.session_version', 'users.is_active', 'users.must_change_password', sql<string>`tenants.authz_version`.as('authz_version'), 's.id as ssn', 's.revoked_at'])
+      .select(['users.session_version', 'users.is_active', 'users.must_change_password', sql<string>`tenants.authz_version`.as('authz_version'), 's.id as ssn',
+        // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — vế EXISTS chỉ chạy với dòng đã xoay
+        sql<boolean>`(s.revoked_at IS NULL OR (s.revoked_reason = 'rotated' AND EXISTS (SELECT 1 FROM user_sessions f
+          WHERE f.family_id = s.family_id AND f.revoked_at IS NULL AND f.expires_at > now())))`.as('live')])
       .where('users.id', '=', userId).executeTakeFirst();
     if (!r) return { valid: false, authzVersion: 0 };
-    return { valid: r.is_active && Number(r.session_version) === sv && !!r.ssn && r.revoked_at === null, authzVersion: Number(r.authz_version), mustChangePassword: r.must_change_password };
+    return { valid: r.is_active && Number(r.session_version) === sv && !!r.ssn && r.live === true, authzVersion: Number(r.authz_version), mustChangePassword: r.must_change_password };
   }
   const row = await conn.selectFrom('users').innerJoin('tenants', 'tenants.id', 'users.tenant_id')
     .select(['users.session_version', 'users.is_active', sql<string>`tenants.authz_version`.as('authz_version')])
