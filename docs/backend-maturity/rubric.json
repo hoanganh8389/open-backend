@@ -650,8 +650,16 @@
     {
       "id": "LEAN-04",
       "stage": "M2",
-      "lane": "OB-L1",
-      "what": "collection change produces a reviewed migration; deploy never runs unsafe DDL silently"
+      "lane": "OB-L3",
+      "what": "collection change produces a reviewed migration; deploy never runs unsafe DDL silently",
+      "ref": "docs/backend-maturity/LEAN-04-MIGRATION-SAFETY.md — destructive-DDL guard; 12 open-ketoan files exempt by exact checksum (owner decision 2026-12-29, option b)",
+      "checks": [
+        "packages/platform/test/lean04-destructive-migration.test.mjs",
+        "packages/platform/test/ob05-r2-migration-draft.test.mjs",
+        "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
+        "packages/platform/test/migrate.test.mjs",
+        "packages/platform/test/stab-sm01-migration-integrity.test.mjs"
+      ]
     },
     {
       "id": "LEAN-05",
