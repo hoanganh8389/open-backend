@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:19 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN01 -->
+- **Lean gate LEAN-01 (fresh install and run from a pinned artifact without a core checkout) now has checks and passes.** It maps to AT-01 (an app outside the monorepo installs the packed release offline with no workspace link, imports only the server and module-sdk facades, migrates, installs its module and serves in production), AT-33 upgrade (fresh install from a published GitHub Release, each tarball checked against the published SHA256SUMS, run in production, then upgraded), AT-33 release check (SHA256SUMS, release manifest and SBOM verified, tampering caught) and a new `lean01-pinned-artifact` test for the missing piece: the app template pins the core to the tarballs of one Release, every other dependency to one exact version, with no `file:`, `link:` or `workspace:` spec and a workspace file that covers only the app. The scoreboard score is unchanged (gates carry no weight).
+
 <!-- [2026-12-29 11:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **sync-pull passes under the app role (13/0).** Its changelog-prune case now calls `pruneChangelog` and `prunedThrough` in a transaction bound to the tenant, as the daily `core.sync-changelog-prune` schedule does; unbound, row-level security hid every row, so the prune deleted nothing and the final "nothing left to prune" check passed for the wrong reason. Test setup only. The other red cases seen earlier were L-219 under a shared-server load and pass once the load is gone.
 

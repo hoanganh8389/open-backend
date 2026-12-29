@@ -43,7 +43,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Gate | Stage | Lane | What | Status |
 |---|---|---|---|---|
-| LEAN-01 | M2 | OB-L2 | fresh install and run from a pinned artifact without a core checkout | NOT_RUN |
+| LEAN-01 | M2 | OB-L2 | fresh install and run from a pinned artifact without a core checkout | PASS |
 | LEAN-02 | M2 | OB-L1 | default instance needs only the agreed runtime and PostgreSQL | NOT_RUN |
 | LEAN-03 | M2 | OB-L2 | authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client | PASS |
 | LEAN-04 | M2 | OB-L1 | collection change produces a reviewed migration; deploy never runs unsafe DDL silently | NOT_RUN |

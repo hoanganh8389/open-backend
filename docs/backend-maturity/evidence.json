@@ -2331,6 +2331,61 @@
       ],
       "commit": "e9f1f644c07862cf2509da2efd5d4684ba668082",
       "at": "2026-12-29T03:45:37.031Z"
+    },
+    "packages/server/test/at01-tarball-app.test.mjs": {
+      "sha": "6bcfe25d842940699412fbc1b9b07fb5d05de255c365bd53864cfb52f2d08479",
+      "exit": 0,
+      "ms": 151872,
+      "tests": [
+        {
+          "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
+          "status": "pass"
+        }
+      ],
+      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
+      "at": "2026-12-29T04:17:14.765Z"
+    },
+    "packages/platform/test/at33-release-check.test.mjs": {
+      "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
+      "exit": 0,
+      "ms": 105232,
+      "tests": [
+        {
+          "name": "AT-33 ① bộ phát hành tự kiểm ĐẠT; manifest đúng commit, đủ gói, sổ migration lõi, vân API",
+          "status": "pass"
+        },
+        {
+          "name": "AT-33 ② SBOM CycloneDX: gói @bizcity + phụ thuộc chạy thật đúng phiên bản đang cài; đồ thị phụ thuộc",
+          "status": "pass"
+        },
+        {
+          "name": "AT-33 ③ dựng lại được: đóng gói lần hai ⇒ cùng sha256 với gói không trỏ gói khác, cùng SBOM",
+          "status": "pass"
+        },
+        {
+          "name": "AT-33 ④ tệp bị đổi / thiếu / SBOM thiếu phụ thuộc / manifest sửa ⇒ KHÔNG ĐẠT, nêu đúng chỗ; CLI thoát 1, dùng sai thoát 2",
+          "status": "pass"
+        }
+      ],
+      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
+      "at": "2026-12-29T04:19:00.075Z"
+    },
+    "packages/server/test/lean01-pinned-artifact.test.mjs": {
+      "sha": "830cc1d025f5318da61d58491af9589738c04a376f6406fafca9c3294ba6f4c9",
+      "exit": 0,
+      "ms": 433,
+      "tests": [
+        {
+          "name": "LEAN-01 mẫu app khai lõi từ MỘT bản Release đã ghim, thư viện đúng một phiên bản, không trỏ workspace",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-01 kiểm ghim bắt được: dải phiên bản, file:, workspace:, URL nhánh, trộn bản",
+          "status": "pass"
+        }
+      ],
+      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
+      "at": "2026-12-29T04:19:00.584Z"
     }
   }
 }
