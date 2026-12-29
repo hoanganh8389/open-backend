@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freshDb, machine, portFree } from './measure-quickstart.mjs';
+import { watchOtherLoad } from './measure-footprint.mjs';
 
 const run = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -130,6 +131,7 @@ function markdown(rep) {
   L.push('```bash', ...rep.commands, '```', '');
   L.push(`Run in a temporary folder outside the repository, a new empty PostgreSQL database each run (\`DATABASE_URL\` set before init, as the README states). Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`). Seconds, wall clock.`, '');
   L.push(`Substitutions: ${rep.substitution}`, '');
+  L.push('Observed before the runs:', '', ...(rep.observedBefore ?? []).map((x) => `- ${x}`), '', `Other databases active on the PostgreSQL server during the runs (pg_stat_activity every 10 s): ${rep.otherLoad.busySamples} of ${rep.otherLoad.samples} samples${rep.otherLoad.databases.length ? ` (${rep.otherLoad.databases.join(', ')})` : ''}.`, '');
   L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}.`, '');
   for (const [mode, m] of Object.entries(rep.modes)) {
     L.push(`## ${mode} npm cache — ${m.summary.passed}/${m.summary.runs} runs passed`, '', m.note, '');
@@ -142,10 +144,10 @@ function markdown(rep) {
 }
 
 async function main() {
-  const o = { runs: 5, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'LF-05-run3'), adminUrl: process.env.TEST_DATABASE_URL, rel: null };
+  const o = { runs: 5, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'LF-05-run3'), adminUrl: process.env.TEST_DATABASE_URL, rel: null, observed: [] };
   for (let i = 2; i < process.argv.length; i++) {
     const a = process.argv[i], v = process.argv[++i];
-    if (a === '--runs') o.runs = Number(v); else if (a === '--modes') o.modes = v.split(','); else if (a === '--admin-url') o.adminUrl = v; else if (a === '--rel') o.rel = path.resolve(v); else if (a === '--out') o.out = path.resolve(v); else throw new Error(`unknown flag ${a}`);
+    if (a === '--runs') o.runs = Number(v); else if (a === '--modes') o.modes = v.split(','); else if (a === '--admin-url') o.adminUrl = v; else if (a === '--rel') o.rel = path.resolve(v); else if (a === '--out') o.out = path.resolve(v); else if (a === '--observed') o.observed.push(v); else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or TEST_DATABASE_URL)');
   const commands = RUN_COMMANDS(VER);
@@ -154,6 +156,9 @@ async function main() {
   if (!rel) { rel = path.join(home, 'rel'); await run(process.execPath, ['tools/dong-goi.mjs', VER, rel, '--goc', `file:${rel.split(path.sep).join('/')}/`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 }); }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
   const rep = { schema: SCHEMA, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, substitution: 'the CLI release URL is replaced by the tarball just packed, with `--core-from <packed folder>` added to `bizcity init`; `npm start` runs as the command of the app\'s `start` script (what npm runs) so the server can be stopped cleanly; READY is followed by `GET /api/v1/system/health/ready`.', machine: await machine(o.adminUrl), modes: {} };
+  // what the operator saw before the runs (process list, other lanes paused) and a pg_stat_activity sample every 10 s during them
+  rep.observedBefore = o.observed;
+  const stopWatch = watchOtherLoad(o.adminUrl, /^lf05_/);
   const warm = path.join(home, 'cache-warm');
   for (const mode of o.modes) {
     const runs = [];
@@ -167,6 +172,7 @@ async function main() {
     }
     rep.modes[mode] = { note: mode === 'cold' ? 'A new empty npm cache folder each run: every registry package is downloaded.' : 'One npm cache folder shared by the runs, filled by one uncounted priming run first.', runs, summary: summary(runs) };
   }
+  rep.otherLoad = stopWatch();
   writeFileSync(`${o.out}.json`, `${JSON.stringify(rep, null, 2)}\n`);
   writeFileSync(`${o.out}.md`, markdown(rep));
   rmSync(home, { recursive: true, force: true });
