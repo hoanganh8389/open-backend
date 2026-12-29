@@ -987,8 +987,8 @@
           "LF-01",
           "LF-02"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "in-progress",
+        "ref": "template setup/start + lf05-run test merged; README run block waits on the 0.9.18 release (OB-L0 option B)"
       },
       {
         "id": "LF-06",
