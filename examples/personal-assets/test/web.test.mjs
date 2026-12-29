@@ -4,10 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { core } from '../core.mjs'; // TPL-5: the core is located by core.mjs
+import { core, fromCore } from '../core.mjs'; // TPL-5: the core is located by core.mjs
 
 process.env.DATABASE_URL ??= 'postgres://no-database@web.invalid/none';
-const { Fastify } = await import('../deps.mjs');
+// [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — deps.mjs no longer exports Fastify (the app runs on createServer); this test is a harness for mountWeb alone
+const Fastify = (await fromCore('fastify')).default;
 const { mountWeb, WS } = await import('../serve.mjs');
 const dist = new URL(core('web-shell/dist/'));
 

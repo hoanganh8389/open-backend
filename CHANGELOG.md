@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LEAN-07a/b -->
+- **LEAN-07: the two hand-built samples now run on `createServer`, and a route inside `extend` counts as using the core (owner decisions (a) and (b), 2026-12-29).**
+  - `templates/minimal-app` and `examples/personal-assets` build their server with `createServer` of `@bizcity/server`: no Fastify of their own, no health route of their own. Their checks (app table present, session role cannot bypass RLS) are `readinessChecks` (`checks['app:schema']`, `checks['app:rls']`); the module list is `healthInfo` (`data.modules`). Route list, page, web-shell and the no-database mockup `/preview/call` sit in `extend`. `run.mjs` starts the core's server; the mockup forces an unreachable database URL so it never touches a real database.
+  - **Changed shape:** `GET /api/v1/system/health/ready` of the two samples now answers the core envelope (`{ ok, data: { status, state, checks, modules } }`, 503 `NOT_READY` with `error.details.checks`). Four test assertions and the personal-assets doctor's port check follow it. `deps.mjs` no longer exports `Fastify`.
+  - `tools/kiem-repo-khach.mjs` ④ Action: a route is a finding only on a server or router built by hand in the same file (`Fastify()`, `express()`, `new Koa()`, `new Hono()`, `Router()`…). New fixture: the same `/api/v1/items` route inside `extend` is clean; the planted hand-built Fastify server is still red (red before the change).
+  - Debt list `docs/receipts/tai-dung/no.json`: 6 rows → 0. open-kiot receipt regenerated at the same pinned commit `4960488c`: 1 finding → 0 (open-kiot itself untouched). Decisions recorded in `docs/uar/10-KIEN-TRUC.md` §5.1.
+
 <!-- [2026-12-29 08:49 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 close -->
 - LF-10 (M3: files, SSE, jobs, notifications) is closed: merged in #1187 and #1190, and no in-scope gap is left in `docs/backend-maturity/LF-10-M3-INTEGRATION.md`.
 

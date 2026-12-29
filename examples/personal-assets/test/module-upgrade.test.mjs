@@ -33,7 +33,7 @@ test('module upgrade 1.0.1 → 1.1.0 keeps data; additive migration applied once
     for (const [i, p] of [['BV-1', '1200000'], ['PTI-2', '800000']].entries())
       await b.app.inject({ method: 'POST', url: '/api/v1/m/insurance/policies', headers: { 'x-api-key': b.key, 'idempotency-key': 'first-run-' + String(i).padStart(4, '0') },
         payload: { provider: 'X', policy_no: p[0], asset_name: 'Xe', starts_on: '2026-01-01', ends_on: '2026-12-31', premium: p[1] } });
-    console.log(JSON.stringify(b.modules.installReport)); await b.app.close(); await b.db.destroy();`);
+    console.log(JSON.stringify(b.modules.installReport)); await b.server.close();`); // LEAN-07a: the core's server closes HTTP + pool
   const r1 = spawnSync(process.execPath, [first], { env: process.env, encoding: 'utf8', timeout: 120000 });
   assert.equal(r1.status, 0, r1.stderr);
   assert.deepEqual(JSON.parse(r1.stdout.trim().split('\n').at(-1)).installed, ['insurance']);
@@ -64,5 +64,5 @@ test('module upgrade 1.0.1 → 1.1.0 keeps data; additive migration applied once
     assert.deepEqual((await q("SELECT jsonb_path_query_array(history, '$[*].action') AS a FROM module_registry WHERE key = 'insurance'"))[0].a, ['install', 'upgrade']);
     const l = await b.app.inject({ method: 'GET', url: '/api/v1/m/insurance/policies?sums=1', headers: { 'x-api-key': b.key } });
     assert.equal(l.json().data.meta.sums.premium, 2000000, 'old data readable through the upgraded module');
-  } finally { await b.app.close(); await b.db.destroy(); }
+  } finally { await b.server.close(); } // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the core's server closes HTTP + pool
 });
