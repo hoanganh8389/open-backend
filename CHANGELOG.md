@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2-L82 -->
+- **L-82 red/green control re-run, so FL-02 and FL7-09 pass again (L-294).** c536fb94 changed `action-negative.test.mjs` (it now also loads `golden/test-grant.sql`), so the control in `docs/trust/fl-doi-chung.json` pinned an old file hash and read as stale. Re-run for real on e09959a3: with the caller check at `actions.ts:711` disabled and dist rebuilt, 7 tests, 6 pass, 1 fail (the idempotency-key-by-caller case); fix restored, 7/7. The new hash, commit and time are recorded.
+
 <!-- [2026-12-30 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel -->
 - **Console Jobs can cancel one waiting run (OB08-R3 p2).** A row with a waiting run gets **Cancel a run…**. After **Run now**, the screen shows the queued event id with **Cancel this run…**.
   - The sheet takes exactly one of: the event id, or the cron slot as `YYYY-MM-DDTHH:MM`.
