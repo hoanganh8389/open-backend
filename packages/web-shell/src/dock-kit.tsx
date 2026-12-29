@@ -7,6 +7,9 @@
 //   không window.confirm). Không react-router: app đưa địa chỉ đang mở (`current`), `onNavigate`, và cách vẽ một thẻ (`render`).
 //   CHƯA chuyển: giữ bản nháp hộp thoại qua tải lại trang (open-ketoan `GiuHopThoai`) — app giữ phần đó, xem tài liệu chuẩn hoá §3b.
 // [2026-12-22 02:00 PM Võ Hoàng] PHASE-008 SUC-06 — SUC-06a (= open-ketoan S047-50): chỗ cắm cho khung thẻ của app — openTab `evict` / `meta`, isTabsFull, parseTabs, mergeTabs; TabWorkspace `confirmFull` (hỏi trước khi quá giới hạn), nạp lại khi `storeKey` đổi, `remote` (kho thẻ từ xa), `metaOf`, `status` / `renderBlocked` (chip có chữ + lý do, thẻ bị chặn không dựng màn), `showCode`, `showCloseOthers`, `onTabsChange`, phím ← → Home End; G9 DraftKeeper / localDraftKeeper / DockProvider `drafts` / useKeptDraft. Chỉ thêm, mặc định như cũ (K1) (đóng góp)
+// [2026-12-29 10:41 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-1 — chỗ cắm T1 / T2 / T3 / T6 (chủ duyệt §6 ngày 29/12): `resolve` cho thẻ khôi phục và địa chỉ đang mở
+//   (đổi đường dẫn cũ ⇒ chuyển hướng replace, không có màn ⇒ về trang đầu, không mở thẻ), `storeOwner` (nhớ thẻ theo người; `null` ⇒ không đọc, không ghi), mở lại bằng liên kết
+//   (`Address.nav`, thẻ nhớ `nav`), `onRedirect`. Chỉ thêm, không đổi kiểu cũ; không truyền thì như cũ (K1)
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type ReactNode, type SetStateAction } from 'react';
 import { useT } from './i18n.js';
 import { styleEl } from './style-el.js';
@@ -20,28 +23,41 @@ const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).jo
  * Workspace tab: `pathname`, `search` and a render `key` that changes when the tab must be rebuilt.
  * @bizcity-role CTR UIX
  */
-export interface Tab { pathname: string; search: string; key: number; /** Dữ liệu riêng của app gắn lúc mở (vd mở từ ghế nào), nhớ cùng thẻ. */ meta?: unknown }
+export interface Tab { pathname: string; search: string; key: number; /** Dữ liệu riêng của app gắn lúc mở (vd mở từ ghế nào), nhớ cùng thẻ. */ meta?: unknown; /** Mã lần điều hướng gần nhất đã mở / dựng thẻ này (`Address.nav`). Không nhớ qua tải lại. */ nav?: string }
 /**
  * Location of a tab: `pathname` and `search`.
  * @bizcity-role CTR UIX
  */
-export interface Address { pathname: string; search: string }
+export interface Address {
+  pathname: string; search: string;
+  /** Mã của lần điều hướng (vd `location.key` của router). Đổi mà địa chỉ y hệt ⇒ một lần bấm liên kết mới (T6). Không truyền ⇒ như cũ. */ nav?: string;
+  /** Lần điều hướng này thay địa chỉ (`replace`), không phải bấm liên kết. */ replace?: boolean;
+}
 let seq = 0;
 const nextKey = () => ++seq;
 
-/** Mở địa chỉ thành thẻ: có rồi ⇒ chuyển (đổi tham số thì vẽ lại thẻ, trừ khi bấm từ thanh thẻ `fromTab` hoặc thay địa chỉ `replace` — giữ nguyên);
- *  chưa có ⇒ thêm cuối (kèm `meta` nếu có); quá `max` ⇒ đóng thẻ cũ nhất (không phải thẻ vừa mở) — `evict: false` thì giữ nguyên danh sách để app hỏi. Thuần — test được.
+/** Mở địa chỉ thành thẻ. Thẻ đã có:
+ *  - bấm từ thanh thẻ (`fromTab`) ⇒ giữ nguyên thân thẻ, kể cả khi địa chỉ còn tham số cũ;
+ *  - tham số khác ⇒ dựng lại thẻ (khoá mới), trừ khi thay địa chỉ (`replace`: chỉ nhớ tham số mới, giữ thân);
+ *  - tham số y hệt ⇒ giữ nguyên, trừ khi là một lần bấm liên kết mới (`at.nav` khác `nav` thẻ đã nhớ, không `replace`, địa chỉ có tham số) ⇒ dựng lại để màn chạy lại lệnh trong liên kết (T6).
+ *  Chưa có ⇒ thêm cuối (kèm `meta` nếu có); quá `max` ⇒ đóng thẻ cũ nhất (không phải thẻ vừa mở) — `evict: false` thì giữ nguyên danh sách để app hỏi. Thuần — test được.
  * @bizcity-role UIX
  */
 export function openTab(tabs: Tab[], at: Address, o: { fromTab?: boolean; replace?: boolean; max?: number; evict?: boolean; meta?: unknown } = {}): Tab[] {
   const found = tabs.find((t) => t.pathname === at.pathname);
+  const nav = at.nav !== undefined ? { nav: at.nav } : {};
   if (found) {
-    if (o.fromTab || found.search === at.search) return tabs;
-    return tabs.map((t) => (t === found ? { ...t, search: at.search, ...(o.replace ? {} : { key: nextKey() }) } : t));
+    if (o.fromTab) return tabs;
+    const replace = o.replace || at.replace;
+    if (found.search === at.search) {
+      const relink = at.nav !== undefined && found.nav !== at.nav && !replace && at.search !== '';
+      return relink ? tabs.map((t) => (t === found ? { ...t, ...nav, key: nextKey() } : t)) : tabs;
+    }
+    return tabs.map((t) => (t === found ? { ...t, search: at.search, ...nav, ...(replace ? {} : { key: nextKey() }) } : t));
   }
   const max = o.max ?? 20;
   if (o.evict === false && tabs.length >= max) return tabs;
-  let next = [...tabs, { pathname: at.pathname, search: at.search, key: nextKey(), ...(o.meta !== undefined ? { meta: o.meta } : {}) }];
+  let next = [...tabs, { pathname: at.pathname, search: at.search, key: nextKey(), ...(o.meta !== undefined ? { meta: o.meta } : {}), ...nav }];
   while (next.length > max) { const i = next.findIndex((x) => x.pathname !== at.pathname); next = next.filter((_, k) => k !== i); }
   return next;
 }
@@ -113,22 +129,44 @@ export function dropParams(search: string, keys: readonly string[]): string {
  */
 export interface TabStore { getItem(k: string): string | null; setItem(k: string, v: string): void }
 /**
- * Danh sách thẻ đã nhớ (JSON đã đọc, từ máy hay từ xa) ⇒ thẻ: bỏ mục hỏng, bỏ trùng đường dẫn, bỏ tham số lệnh, giữ `meta`.
+ * Quy địa chỉ của app (T1 / T2): đổi đường dẫn cũ sang mới, bỏ tham số, gắn `meta`; `null` ⇒ không có màn này (thẻ bị bỏ, địa chỉ về trang đầu).
+ * @bizcity-role CTR UIX
+ */
+export type TabResolve = (at: Address & { meta?: unknown }) => (Address & { meta?: unknown }) | null;
+/**
+ * Danh sách thẻ đã nhớ (JSON đã đọc, từ máy hay từ xa) ⇒ thẻ: bỏ mục hỏng, bỏ tham số lệnh, qua `resolve` của app (nếu có; `null` ⇒ bỏ thẻ),
+ * rồi mới bỏ trùng đường dẫn (hai đường cũ cùng về một màn ⇒ giữ thẻ đầu), giữ `meta`.
  * @bizcity-role UIX DAT
  */
-export function parseTabs(raw: unknown, drop: readonly string[] = []): Tab[] {
+export function parseTabs(raw: unknown, drop: readonly string[] = [], resolve?: TabResolve): Tab[] {
   if (!Array.isArray(raw)) return [];
-  return (raw as { pathname?: unknown; search?: unknown; meta?: unknown }[])
-    .filter((t): t is { pathname: string; search?: unknown; meta?: unknown } => !!t && typeof t.pathname === 'string')
-    .map((t) => ({ pathname: t.pathname, search: dropParams(typeof t.search === 'string' ? t.search : '', drop), key: nextKey(), ...(t.meta !== undefined ? { meta: t.meta } : {}) }))
-    .filter((t, i, a) => a.findIndex((x) => x.pathname === t.pathname) === i);
+  const out: Tab[] = [];
+  for (const t of raw as { pathname?: unknown; search?: unknown; meta?: unknown }[]) {
+    if (!t || typeof t.pathname !== 'string') continue;
+    const at = { pathname: t.pathname, search: dropParams(typeof t.search === 'string' ? t.search : '', drop), ...(t.meta !== undefined ? { meta: t.meta } : {}) };
+    const r = resolve ? resolve(at) : at;
+    if (!r || typeof r.pathname !== 'string' || out.some((x) => x.pathname === r.pathname)) continue;
+    out.push({ pathname: r.pathname, search: typeof r.search === 'string' ? r.search : '', key: nextKey(), ...(r.meta !== undefined ? { meta: r.meta } : {}) });
+  }
+  return out;
 }
 /**
- * Đọc thẻ đã nhớ (bỏ trùng đường dẫn, bỏ tham số lệnh, giữ `meta`); hỏng / không có ⇒ [].
+ * Đọc thẻ đã nhớ (bỏ tham số lệnh, qua `resolve`, bỏ trùng đường dẫn, giữ `meta`); hỏng / không có ⇒ [].
  * @bizcity-role UIX DAT
  */
-export function loadTabs(store: TabStore | null, key: string, drop: readonly string[] = []): Tab[] {
-  try { return parseTabs(JSON.parse(store?.getItem(key) ?? '[]'), drop); } catch { return []; } // nuot-loi: dữ liệu nhớ hỏng ⇒ bắt đầu không thẻ
+export function loadTabs(store: TabStore | null, key: string, drop: readonly string[] = [], resolve?: TabResolve): Tab[] {
+  try { return parseTabs(JSON.parse(store?.getItem(key) ?? '[]'), drop, resolve); } catch { return []; } // nuot-loi: dữ liệu nhớ hỏng ⇒ bắt đầu không thẻ
+}
+/**
+ * Địa chỉ đang mở qua `resolve` (T2): `open` ⇒ mở thẻ như thường; `redirect` ⇒ app phải thay địa chỉ (replace) sang `href`, chưa mở thẻ;
+ * `home` ⇒ không có màn: về trang đầu, không mở thẻ. Không có `resolve` ⇒ luôn `open`. Thuần — test được.
+ * @bizcity-role UIX
+ */
+export function routeTab(at: Address, resolve: TabResolve | undefined, home = '/'): { to: 'open' } | { to: 'redirect'; href: string } | { to: 'home'; href: string } {
+  if (!resolve) return { to: 'open' };
+  const r = resolve({ pathname: at.pathname, search: at.search });
+  if (!r) return at.pathname === home ? { to: 'open' } : { to: 'home', href: home }; // trang đầu không bao giờ bị đẩy về chính nó
+  return r.pathname === at.pathname ? { to: 'open' } : { to: 'redirect', href: r.pathname + (r.search ?? '') };
 }
 /** Thẻ ở dạng nhớ (máy / từ xa): đường dẫn, tham số, `meta` (không có thì bỏ). */
 const stored = (tabs: Tab[]) => tabs.map(({ pathname, search, meta }) => (meta !== undefined ? { pathname, search, meta } : { pathname, search }));
@@ -151,6 +189,12 @@ export interface TabStatus { label: string; reason?: string; /** Bước tiếp 
 export interface TabWorkspaceProps {
   current: Address; onNavigate: (href: string, o?: { fromTab?: boolean }) => void; render: (tab: Tab, active: boolean) => ReactNode;
   titles: ReadonlyMap<string, { label: string; code?: string }>; home?: string; max?: number; store?: TabStore | null; storeKey?: string;
+  /** Chủ của danh sách thẻ (T3; vd `<đơn vị>:<người>`): khoá nhớ thành `<storeKey>:<storeOwner>`. `null` ⇒ chưa có chủ (chưa đăng nhập): không đọc, không ghi, kể cả kho từ xa. Đổi chủ ⇒ bỏ danh sách đang có, nạp của chủ mới. Không truyền ⇒ như cũ. */
+  storeOwner?: string | null;
+  /** Quy địa chỉ của app (T1 / T2): dùng cho thẻ khôi phục (máy và từ xa) và địa chỉ đang mở — đường dẫn khác ⇒ chuyển hướng sang địa chỉ mới; `null` ⇒ về `home`, không mở thẻ. */
+  resolve?: TabResolve;
+  /** Thay địa chỉ (replace) khi `resolve` chuyển hướng. Không truyền ⇒ `onNavigate(href, { fromTab: true })`. */
+  onRedirect?: (href: string) => void;
   /** Tham số lệnh bỏ khi khôi phục (open-ketoan: mo, moi…). */ dropOnRestore?: readonly string[];
   /** Báo các thẻ vừa đóng (vd hộp thoại trong thẻ giữ bản nháp). */ onClosed?: (pathnames: string[]) => void;
   /** Khối nằm cuối thanh thẻ (nút của app). */ strip?: ReactNode;
@@ -173,9 +217,13 @@ function moveFocus(e: ReactKeyboardEvent<HTMLElement>) {
   if (to) { e.preventDefault(); to.focus(); }
 }
 
-type TabOpts = TabWorkspaceProps & { home: string; max: number; storeKey: string; dropOnRestore: readonly string[]; remoteDelay: number };
-const tabDefaults = (p: TabWorkspaceProps): TabOpts => ({ ...p, home: p.home ?? '/', max: p.max ?? 20, storeKey: p.storeKey ?? 'bizcity.tabs', dropOnRestore: p.dropOnRestore ?? [], remoteDelay: p.remoteDelay ?? 1500 });
-interface TabCore { tabs: Tab[]; setTabs: Dispatch<SetStateAction<Tab[]>>; tabsRef: MutableRefObject<Tab[]>; fromTab: MutableRefObject<boolean>; opts: { max: number; evict?: false } }
+type TabOpts = TabWorkspaceProps & { home: string; max: number; /** khoá nhớ thật; `null` ⇒ không đọc, không ghi */ key: string | null; dropOnRestore: readonly string[]; remoteDelay: number };
+const tabDefaults = (p: TabWorkspaceProps): TabOpts => {
+  const base = p.storeKey ?? 'bizcity.tabs';
+  const key = p.storeOwner === undefined ? base : p.storeOwner === null ? null : `${base}:${p.storeOwner}`;
+  return { ...p, home: p.home ?? '/', max: p.max ?? 20, key, dropOnRestore: p.dropOnRestore ?? [], remoteDelay: p.remoteDelay ?? 1500 };
+};
+interface TabCore { tabs: Tab[]; setTabs: Dispatch<SetStateAction<Tab[]>>; tabsRef: MutableRefObject<Tab[]>; fromTab: MutableRefObject<boolean>; redirected: MutableRefObject<boolean>; opts: { max: number; evict?: false } }
 
 /** Đủ thẻ mà mở màn mới: hỏi app; có đường dẫn ⇒ đóng thẻ đó rồi mở; `null` ⇒ quay về thẻ đang xem trước đó. Trả hàm huỷ (địa chỉ đổi tiếp thì bỏ câu trả lời cũ). */
 function askFull(q: TabOpts, c: TabCore, back: Address | null): () => void {
@@ -194,33 +242,41 @@ function useOpenOnNavigate(q: TabOpts, c: TabCore) {
   const lastOpen = useRef<Address | null>(null);
   const own = c.tabs.find((x) => x.pathname === q.current.pathname);
   if (own) lastOpen.current = { pathname: own.pathname, search: own.search };
+  const first = useRef(true);
   useEffect(() => {
     const ft = c.fromTab.current; c.fromTab.current = false;
-    if (q.confirmFull && isTabsFull(c.tabsRef.current, q.current, q.max)) return askFull(q, c, lastOpen.current);
-    const meta = q.metaOf?.(q.current);
-    c.setTabs((list) => openTab(list, q.current, { fromTab: ft, ...c.opts, meta }));
+    const isFirst = first.current; first.current = false;
+    const route = routeTab(q.current, q.resolve, q.home);
+    if (route.to !== 'open') { c.redirected.current = route.to === 'redirect'; (q.onRedirect ?? ((href: string) => q.onNavigate(href, { fromTab: true })))(route.href); return undefined; }
+    // T6: vừa đổi từ đường dẫn cũ ⇒ coi như bấm liên kết (dựng lại thẻ để chạy lại lệnh), dù tới bằng replace; lần dựng đầu không tính là bấm liên kết
+    const aliased = c.redirected.current; c.redirected.current = false;
+    const here: Address = isFirst ? { ...q.current, nav: undefined } : aliased ? { ...q.current, replace: false, nav: q.current.nav ?? `alias:${nextKey()}` } : q.current;
+    if (q.confirmFull && isTabsFull(c.tabsRef.current, here, q.max)) return askFull(q, c, lastOpen.current);
+    const meta = q.metaOf?.(here);
+    c.setTabs((list) => openTab(list, here, { fromTab: ft, ...c.opts, meta }));
     return undefined;
-  }, [q.current.pathname, q.current.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q.current.pathname, q.current.search, q.current.nav]); // eslint-disable-line react-hooks/exhaustive-deps
 }
-/** Nhớ thẻ ở máy; khoá nhớ đổi (vd đổi người / bộ sổ) ⇒ nạp lại thẻ của khoá mới, giữ thẻ đang xem. */
+/** Nhớ thẻ ở máy; khoá nhớ đổi (vd đổi người / bộ sổ) ⇒ bỏ danh sách đang có, nạp lại thẻ của khoá mới, giữ thẻ đang xem; khoá `null` ⇒ không đọc, không ghi. */
 function useStoredTabs(q: TabOpts, c: TabCore, st: TabStore | null) {
-  const keyNow = useRef(q.storeKey);
+  const keyNow = useRef(q.key);
   useEffect(() => {
-    if (keyNow.current === q.storeKey) return;
-    keyNow.current = q.storeKey;
-    c.setTabs(openTab(loadTabs(st, q.storeKey, q.dropOnRestore), q.current, { fromTab: true, ...c.opts, meta: q.metaOf?.(q.current) }));
-  }, [q.storeKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { try { st?.setItem(q.storeKey, JSON.stringify(stored(c.tabs))); } catch { /* nuot-loi: chế độ riêng tư: thẻ vẫn chạy, chỉ không nhớ */ } }, [c.tabs]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (keyNow.current === q.key) return;
+    keyNow.current = q.key;
+    const loaded = q.key === null ? [] : loadTabs(st, q.key, q.dropOnRestore, q.resolve);
+    c.setTabs(routeTab(q.current, q.resolve, q.home).to === 'open' ? openTab(loaded, q.current, { fromTab: true, ...c.opts, meta: q.metaOf?.(q.current) }) : loaded);
+  }, [q.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (q.key === null) return; try { st?.setItem(q.key, JSON.stringify(stored(c.tabs))); } catch { /* nuot-loi: chế độ riêng tư: thẻ vẫn chạy, chỉ không nhớ */ } }, [c.tabs]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 /** Kho từ xa: máy chưa nhớ thẻ ⇒ đọc từ xa trước, không để thẻ của trang đang xem đè mất danh sách từ xa; sau đó ghi gom. */
 function useRemoteTabs(q: TabOpts, c: TabCore) {
   const [restored, setRestored] = useState(() => !q.remote || c.tabs.length > 0);
   useEffect(() => {
-    if (restored || !q.remote) return undefined;
+    if (restored || !q.remote || q.key === null) return undefined; // chưa có chủ ⇒ không đọc kho từ xa (đọc một lần lúc dựng)
     let live = true;
     void q.remote.load().then((v) => {
       if (!live) return;
-      const got = parseTabs(v, q.dropOnRestore);
+      const got = parseTabs(v, q.dropOnRestore, q.resolve);
       if (got.length) c.setTabs((cur) => mergeTabs(got, cur, q.max));
       setRestored(true);
     }, () => undefined); // nuot-loi: không đọc được kho từ xa ⇒ phiên này không ghi đè kho từ xa
@@ -228,19 +284,21 @@ function useRemoteTabs(q: TabOpts, c: TabCore) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const r = q.remote;
-    if (!restored || !r) return undefined;
+    if (!restored || !r || q.key === null) return undefined;
     const x = setTimeout(() => r.save(stored(c.tabsRef.current)), q.remoteDelay);
     return () => clearTimeout(x);
   }, [c.tabs, restored]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 function useTabList(q: TabOpts, st: TabStore | null): TabCore & { shown: Tab[] } {
   const evict = q.confirmFull ? (false as const) : undefined;
-  const [tabs, setTabs] = useState<Tab[]>(() => loadTabs(st, q.storeKey, q.dropOnRestore));
+  const [tabs, setTabs] = useState<Tab[]>(() => (q.key === null ? [] : loadTabs(st, q.key, q.dropOnRestore, q.resolve)));
   const tabsRef = useRef(tabs); tabsRef.current = tabs;
   const fromTab = useRef(false);
-  const c: TabCore = { tabs, setTabs, tabsRef, fromTab, opts: { max: q.max, evict } };
-  // địa chỉ đang mở luôn có thẻ (cả lần đầu, kể cả khi vẽ ở máy chủ); đủ thẻ mà đang hỏi thì chưa thêm
-  const shown = useMemo(() => openTab(tabs, q.current, { fromTab: true, max: q.max, evict }), [tabs, q.current.pathname, q.current.search, q.max, evict]); // eslint-disable-line react-hooks/exhaustive-deps
+  const redirected = useRef(false);
+  const c: TabCore = { tabs, setTabs, tabsRef, fromTab, redirected, opts: { max: q.max, evict } };
+  // địa chỉ đang mở luôn có thẻ (cả lần đầu, kể cả khi vẽ ở máy chủ); đủ thẻ mà đang hỏi thì chưa thêm; địa chỉ sắp chuyển hướng (resolve) thì không mở thẻ
+  const open = routeTab(q.current, q.resolve, q.home).to === 'open';
+  const shown = useMemo(() => (open ? openTab(tabs, q.current, { fromTab: true, max: q.max, evict }) : tabs), [tabs, q.current.pathname, q.current.search, q.max, evict, open]); // eslint-disable-line react-hooks/exhaustive-deps
   useOpenOnNavigate(q, c);
   useStoredTabs(q, c, st);
   useRemoteTabs(q, c);
@@ -322,7 +380,7 @@ function useMenuDismiss(menuAt: MenuAt, setMenuAt: (m: MenuAt) => void) {
  * Vùng làm việc nhiều thẻ: mỗi màn (đường dẫn) một thẻ; mọi thẻ đã mở cùng được dựng, thẻ không xem thì ẩn (không dựng lại khi quay lại) — ô lọc,
  * số liệu đang xem giữ nguyên. App đưa địa chỉ đang mở, `onNavigate` và `render(tab)` (app tự dựng router theo địa chỉ của thẻ nếu cần).
  * Thao tác: bấm thẻ để chuyển; × hoặc chuột giữa để đóng; chuột phải: đóng thẻ khác / đóng tất cả; kéo thả để xếp lại; ← → Home End đưa con trỏ giữa các thẻ.
- * Nhớ trong phiên (`store` / `storeKey`; khoá đổi ⇒ nạp lại), từ xa (`remote`). Chỗ cắm: hỏi khi đủ thẻ (`confirmFull`), dữ liệu thẻ (`metaOf`), trạng thái thẻ (`status`).
+ * Nhớ trong phiên (`store` / `storeKey`; khoá đổi ⇒ nạp lại), từ xa (`remote`). Chỗ cắm: hỏi khi đủ thẻ (`confirmFull`), dữ liệu thẻ (`metaOf`), trạng thái thẻ (`status`), quy địa chỉ (`resolve` / `onRedirect`), chủ danh sách (`storeOwner`), lần bấm liên kết (`current.nav`).
  * @bizcity-role UIX
  */
 export function TabWorkspace(props: TabWorkspaceProps) {

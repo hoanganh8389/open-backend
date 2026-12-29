@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:51 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-1 -->
+- **`@bizcity/web-shell/dock-kit` tab workspace seams, slice 06b-1 (PHASE-008 SUC-06b, owner approved §6 on 2026-12-29; open-ketoan S047-50).** All additive; nothing changes when the new props are not passed (K1).
+  - `TabWorkspaceProps.resolve` (new type `TabResolve`) maps an address the way the app does: an old path to its new one, or `null` when the screen does not exist. It runs on restored tabs (local and remote; duplicates are dropped after mapping) and on the address being opened. An old path redirects and an unknown path goes to `home`; neither opens a tab. The redirect goes through the new `onRedirect(href)` (the app replaces the address), or `onNavigate(href, { fromTab: true })` when it is not passed. New pure `routeTab(at, resolve, home)`. `parseTabs` and `loadTabs` take `resolve` as a new last argument.
+  - `TabWorkspaceProps.storeOwner`: tab memory belongs to one owner. The key becomes `<storeKey>:<storeOwner>`; `null` (signed out) reads and writes nothing, local or remote. A new owner drops the list in memory and loads that owner's tabs.
+  - Relink: `Address` gains optional `nav` (the router's navigation key) and `replace`; `Tab` remembers the `nav` that last opened it. A link to the same screen with the same non-empty parameters remounts the tab so the link's command runs again; a tab switch or an address replace keeps it. Arriving through an alias counts as a link. `nav` is never stored.
+  - Test: `packages/web-shell/test/suc-06b-1-khung.test.mjs` (10).
+
 <!-- [2026-12-29 10:08 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **Core tests now run as the app role by default.** `csdlMoi` sets `DB_SET_ROLE=oc_app` before the core configuration loads, so every test that builds its database through it runs under row-level security, as a real install does. A test that genuinely needs the database owner must say so with `process.env.BIZCITY_TEST_VAI = 'chu'` before `csdlMoi`; on the first `csdlMoi` of a process a gate throws when the loaded configuration runs with no role and no such declaration, or when the declared and loaded roles disagree. New test `csdl-vai-mac-dinh` (red before: 0/3, after: 3/0) checks that the core connection is `oc_app` and cannot bypass RLS. The oc_app sweep ran every test file under this role; no test needed the owner opt-in.
 
