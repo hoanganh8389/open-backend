@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:46 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
+- **Twenty-two more test files pass under the app role and set `DB_SET_ROLE=oc_app` themselves (oc_app sweep, batch 2): core b15-moc, ban-sao, cache-sau-commit, i18n, masterdata-port, module-lifecycle, module-ops-retry, ob-l3-dispatcher-notify, s046-4-api-key, s046-4-module-bat-buoc, s046-luot-b-ung-dung, stab-si03-revocation, stab-sync-recovery-contract, sync-buckets, sync-receiver, vfer-014, vfer-019; server at25-inbox, at25-outbox; web-shell dang-nhap, dang-nhap-lien-ket, viec-cua-toi.** Test setup only, no runtime change. Core calls and test reads run bound to their tenant where production binds it (runAction, the auth hook, the HTTP request context); tables a test creates are granted to the app role the way `ensureRuntimeRole` does after migrations; module tables in `mod_*` are reached through `asModuleRole` inside a tenant transaction, and schema structure checks use the owner connection — the app role gets no grant on module schemas. sync-pull gets the same grant for its test table (6/7 → 8/5); its last five are L-219 — another long transaction on the shared Postgres server holds the change log open — and the owner role shows the same 8/5 under that load.
+
 <!-- [2026-12-29 05:02 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP -->
 - **Nine more core test files pass under the app role and set `DB_SET_ROLE=oc_app` themselves (oc_app sweep, batch 1): ban-chieu-thu-ba, bat-tay-chuyen-chu, bat-tay-hai-tien-trinh, file-links, master-data, money-invariants, stab-di03, stab-ps02, trace-lookup.** Test setup only. Direct core calls now run in a transaction bound to their tenant through the new `_csdl.mjs` helper `trongDonVi(db, tenantId, fn)`, the way `runAction` binds the caller's tenant; the handover fixture process binds the tenant on its operator routes.
 

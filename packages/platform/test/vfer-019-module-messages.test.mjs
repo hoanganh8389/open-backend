@@ -2,8 +2,9 @@
 // [2026-12-19 01:09 AM Võ Hoàng] PHASE-008 VFER-019 — defineModule khai `messages` (vùng tên = khoá module), kiểm trước khi đăng ký; menu web có labelKey thuộc module (đóng góp)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_vfer019');
 const S = await import('../../module-sdk/dist/index.js');
 const W = await import('../../module-sdk/dist/web.js');
@@ -54,6 +55,7 @@ test('core.i18n.catalog trả chữ của module theo ngôn ngữ đơn vị', {
   const xem = nguoi(t, 1, 'documents:read');
   const goi = async (ns, id) => (await runAction(I.i18nCatalogAction, { ns }, { auth: xem, requestId: id })).data;
   assert.equal((await goi('vfer19-a', 'r-19-1')).messages['vfer19-a']['menu.kho'], 'Kho của tôi');
-  await ST.setSetting(db, { tenantId: t, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'en' });
+  // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — ghi cài đặt trong đơn vị như core.settings.set (core/settings-actions.ts:177 ← core/actions.ts:585)
+  await trongDonVi(db, t, (trx) => ST.setSetting(trx, { tenantId: t, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'en' }));
   assert.equal((await goi('vfer19-a', 'r-19-2')).messages['vfer19-a']['menu.kho'], 'My warehouse');
 });

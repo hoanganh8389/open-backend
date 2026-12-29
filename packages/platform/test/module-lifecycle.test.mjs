@@ -7,12 +7,16 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'kysely';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import pg from 'pg';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:13 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_module_life');
 const L = await import('../dist/core/module-lifecycle.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+// [2026-12-29 05:13 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — kiểm cấu trúc schema mod_<khoá> (to_regclass) bằng kết nối chủ: vai ứng dụng không có USAGE trên schema module, và không được cấp
+const regclass = async (name) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query('SELECT to_regclass($1)::text AS t', [name])).rows[0].t; } finally { await c.end(); } };
 
 const goi = [];
 const dir = (files) => { const d = mkdtempSync(path.join(tmpdir(), 'mod-')); for (const [n, s] of Object.entries(files)) writeFileSync(path.join(d, n), s); return d; };
@@ -37,7 +41,7 @@ test('cài theo thứ tự phụ thuộc: migration mod_<khoá>, module_registry
   assert.deepEqual(r.installed, ['catalog-uom', 'catalog-item']);
   assert.ok(r.errors.some((e) => /mo-coi cần module "khong-co"/.test(e)));
   assert.deepEqual(goi.splice(0), ['uom:install', 'item:install']);
-  assert.equal((await sql`SELECT to_regclass('mod_catalog_uom.uom_thu')::text AS t`.execute(db)).rows[0].t, 'mod_catalog_uom.uom_thu', 'bảng ở schema riêng của module');
+  assert.equal(await regclass('mod_catalog_uom.uom_thu'), 'mod_catalog_uom.uom_thu', 'bảng ở schema riêng của module');
   assert.equal((await sql`SELECT to_regclass('public.uom_thu') AS t`.execute(db)).rows[0].t, null, 'không vào public');
   assert.deepEqual((await sql`SELECT name, module, source FROM schema_migrations WHERE module = 'catalog-uom'`.execute(db)).rows, [{ name: 'catalog-uom/0001_uom.sql', module: 'catalog-uom', source: 'mod_catalog-uom' }]);
   const again = await L.installModules([item, uom()], { by: 'test', hashOf: L.hashOfIdentity, connectionString: url });
@@ -60,7 +64,7 @@ test('bảng module thiếu RLS ⇒ quay lui, không cài, không gọi onInstal
   const r = await L.installModules([hoRls], { by: 'test', hashOf: L.hashOfIdentity, connectionString: url });
   assert.match(r.errors[0], /catalog-ho: .*chưa ENABLE ROW LEVEL SECURITY/);
   assert.deepEqual(r.installed, []); assert.deepEqual(goi.splice(0), []);
-  assert.equal((await sql`SELECT to_regclass('mod_catalog_ho.ho') AS t`.execute(db)).rows[0].t, null, 'quay lui cả tệp');
+  assert.equal(await regclass('mod_catalog_ho.ho'), null, 'quay lui cả tệp');
   assert.equal((await sql`SELECT count(*)::int AS n FROM module_registry WHERE key = 'catalog-ho'`.execute(db)).rows[0].n, 0);
   const cungTen = { manifest: { key: 'catalog-cung', version: '1.0.0' }, migrations: dir({ '0001_uom.sql': RLS('cung') }), lifecycle: hook('cung') };
   assert.deepEqual((await L.installModules([cungTen], { by: 'test', hashOf: L.hashOfIdentity, connectionString: url })).installed, ['catalog-cung']);
@@ -77,7 +81,7 @@ test('bật / tắt theo đơn vị: tắt module đang được cần ⇒ chặ
   await tx((x) => L.setModuleEnabled(x, { tenantId: t, key: 'catalog-uom', enabled: true, by: 'user:1' }, mods));
   await tx((x) => L.setModuleEnabled(x, { tenantId: t, key: 'catalog-item', enabled: true, by: 'user:1' }, mods));
   assert.deepEqual(goi.splice(0), [`item:disable:${t}`, `uom:disable:${t}`, `uom:enable:${t}`, `item:enable:${t}`]);
-  const rows = (await sql`SELECT module_key, enabled FROM tenant_modules WHERE tenant_id = ${t} ORDER BY module_key`.execute(db)).rows;
+  const rows = (await trongDonVi(db, t, (x) => sql`SELECT module_key, enabled FROM tenant_modules WHERE tenant_id = ${t} ORDER BY module_key`.execute(x))).rows;
   assert.deepEqual(rows, [{ module_key: 'catalog-item', enabled: true }, { module_key: 'catalog-uom', enabled: true }]);
 });
 
