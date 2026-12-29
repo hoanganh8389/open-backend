@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 09:21 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 SDK -->
+- **LF-09, "SDK read" slice: an external app reading a collection with the JS/TS client sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-sdk-collection-read.test.mjs` (3): real server listening on a port, real HTTP from `createClient` (`@bizcity/web-shell/api-client`, routes read from `/api/v1/openapi.json`), real API keys, Postgres under `oc_app`, the same four callers as the MCP slice.
+  - `list<T>` returns the same rows and total as REST; `call<T>('<key>.get')` gives the same result for every person × row, and a denial is an `ApiError` with the same code (NOT_FOUND for another tenant, FORBIDDEN for another branch or creator).
+  - Search, cursor paging and `listAll` go through the same filters.
+  - Only the existing generic client is used; no new client API (coordinator, 2026-12-29). No code change was needed. A mutation check confirms the test can fail: with the list row filter removed, 2 of 3 tests fail.
+  - Not covered by this slice: collection draft, migration plan.
+
 <!-- [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 -->
 - **`createServer` no longer triggers Fastify's FSTDEP023 deprecation warning.** It turned off Fastify's own request log lines (the core writes one 'xong yêu cầu' line per request) with the top-level `disableRequestLogging` option, which Fastify 5.12 deprecates and Fastify 6 removes. It now passes `logController: new LogController({ disableRequestLogging: true })`. Behaviour is unchanged: with observability on, no 'incoming request' / 'request completed' lines and the core line is written; with `observability: false`, Fastify's own lines stay. Test: `packages/server/test/fstdep023-request-logging.test.mjs` (2; red before the change: the warning fired on start).
 
