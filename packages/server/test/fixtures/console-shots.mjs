@@ -101,6 +101,14 @@ try {
   await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Replay').click(), true)`);
   await until(text('deliveries reset'), 'p3 replayed');
   await size(390, 820, true); await goto('#/jobs'); await until(text('Daily digest'), 'p8 jobs'); await shot('ops-p8-phone-jobs'); await size(1400, 900);
+  // [2026-12-29 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 a read sent with the session + its curl line; p6 the write confirmation (ticked, not sent)
+  await goto('#/playground?q=jobs&op=core.jobs.list'); await until(text('operations in your OpenAPI document') + ` && ${text('core.jobs.list')}`, 'p5');
+  await click('button', 'Send'); await until(text('Response') + ` && ${text('ms · request')}`, 'p5 response'); await click('button', 'Copy as curl'); await until(text('$TOKEN"'), 'p5 curl line'); await shot('ops-p5-playground');
+  await goto('#/playground?q=obc.note&op=obc.note.create'); await until(text('Body from the request schema'), 'p6 form');
+  await click('button', 'Send…'); await until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'p6 sheet');
+  await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p6-write-confirm');
+  await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Cancel').click(), true)`);
+  await size(390, 820, true); await goto('#/playground?q=jobs&op=core.jobs.list'); await until(text('core.jobs.list'), 'p8 playground'); await shot('ops-p8-phone-playground'); await size(1400, 900);
   await goto('#/c/obc.tag/records'); await until(text('No screen for this collection'), 'o7 no screen'); await shot('o7-1-no-screen');
   await size(390, 820, true); await goto('#/collections'); await until(text('obc.note'), 'o8'); await shot('o8-1-phone-collections');
   await goto('#/c/obc.note/records'); await until(text('Weekly stock check'), 'o8 records'); await shot('o8-2-phone-records');

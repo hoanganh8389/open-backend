@@ -16,6 +16,7 @@ import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
   opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
@@ -451,6 +452,112 @@ function Events() {
         h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null));
 }
 
+// ---- p5 · p6 API Playground --------------------------------------------------------------------------------------------------------------
+// [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6: operations from the caller's own OpenAPI document; a call runs with the session token (memory only, never rendered or copied);
+//   "Copy as curl" writes $TOKEN; a write opens the p6 confirmation and each send carries a new Idempotency-Key. No key field, no new write path: the server decides.
+const authHeader = () => (client.token() ? { authorization: `Bearer ${client.token()}` } : {});
+async function loadOpenApi() {
+  const r = await fetch('/api/v1/openapi.json', { headers: { accept: 'application/json', ...authHeader() }, credentials: 'same-origin' });
+  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status, code: r.status === 401 ? 'UNAUTHORIZED' : r.status === 403 ? 'FORBIDDEN' : 'HTTP_ERROR' });
+  return r.json();
+}
+
+function Playground({ route, me }) {
+  const { t } = useCtx();
+  const [load, reload] = useLoad(loadOpenApi, []);
+  const q = route.q ?? '';
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('pg.title')), h('div', { className: 'oc-find' }, h(Search, { value: q, onChange: (v) => go({ page: 'playground', q: v, op: route.op }), placeholder: t('pg.find'), label: t('pg.find') }))),
+    h('p', { className: 'oc-hint' }, t('pg.hint')),
+    h(Block, { load, reload, isEmpty: (d) => playgroundOps(d).total === 0, empty: { title: t('pg.none') } }, (doc) => {
+      const all = playgroundOps(doc); const shown = playgroundOps(doc, q);
+      const op = all.ops.find((o) => o.id === route.op) ?? null;
+      return h('div', { className: 'oc-pg' },
+        h('div', { className: 'oc-card oc-pg-list' }, h('p', { className: 'oc-hint oc-pg-count' }, t('pg.count', { n: shown.ops.length, m: all.total })),
+          shown.ops.length === 0 ? h(State, { kind: 'empty', title: t('pg.empty'), desc: t('pg.emptyHint') })
+            : shown.ops.map((o) => h('a', { key: `${o.id} ${o.method}`, href: routeHash({ page: 'playground', q, op: o.id }), className: o.id === route.op ? 'on' : undefined },
+              h('span', { className: `mono oc-m oc-m-${o.method.toLowerCase()}` }, o.method), ' ', mono(o.path), ' ',
+              h(Badge, { tone: o.effect === 'write' ? 'warning' : undefined }, t(o.effect === 'write' ? 'pg.write' : 'pg.read')), small(mono(o.id))))),
+        op ? h(OpForm, { key: op.id, op, me }) : h('div', { className: 'oc-card oc-pg-op' }, h(State, { kind: 'empty', title: t('pg.pick') })));
+    }));
+}
+
+function OpForm({ op, me }) {
+  const { t, locale } = useCtx();
+  const [values, setValues] = useState({});
+  const [bodyText, setBodyText] = useState(() => bodyTemplate(op.body));
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [curl, setCurl] = useState(null);
+  const [sheet, setSheet] = useState(null);
+  const [sheetErr, setSheetErr] = useState(null);
+  const write = op.effect === 'write';
+  const built = () => buildRequest(locale, op, values, bodyText);
+  async function send(req) {
+    const t0 = performance.now();
+    const r = await fetch(req.url, { method: req.method, headers: sendHeaders(client.token(), req), body: req.body !== undefined ? JSON.stringify(req.body) : undefined, credentials: 'same-origin' });
+    const text = await r.text();
+    setResult({ status: r.status, ms: Math.round(performance.now() - t0), id: r.headers.get('x-request-id') ?? '—', text });
+  }
+  const go1 = async () => {
+    const b = built(); setErr(b.error); setCurl(null);
+    if (!b.request) return;
+    if (write) { setSheet({ request: b.request, key: newKey(), confirmed: false }); setSheetErr(null); return; }
+    setBusy(true);
+    try { await send(b.request); } catch (e) { setErr(String(e?.message ?? e)); } finally { setBusy(false); }
+  };
+  const sendWrite = async () => {
+    const w = writeSend(sheet);
+    if (!w) return;
+    setBusy(true); setSheetErr(null);
+    try { await send(w); setSheet(null); }
+    // a send that did not reach an answer still used its key: the next try gets a new one and must be ticked again
+    catch (e) { setSheetErr(String(e?.message ?? e)); setSheet({ ...sheet, key: newKey(), confirmed: false }); } finally { setBusy(false); }
+  };
+  const copy = () => {
+    const b = built(); setErr(b.error);
+    if (!b.request) return;
+    const line = curlOf(location.origin, b.request, op.effect);
+    setCurl(line);
+    navigator.clipboard?.writeText(line).catch(() => {});
+  };
+  const fields = bodyFields(op.body);
+  const okStatus = result && result.status >= 200 && result.status < 300;
+  return h('div', { className: 'oc-card oc-pg-op' },
+    h('div', { className: 'oc-pg-head' }, h('span', { className: `mono oc-m oc-m-${op.method.toLowerCase()}` }, op.method), ' ', mono(op.path), ' ',
+      h(Badge, { tone: write ? 'warning' : undefined }, t(write ? 'pg.write' : 'pg.read'))),
+    h('p', null, h('b', null, op.summary || op.id), ' · ', mono(op.id)),
+    h('p', { className: 'oc-hint' }, op.permission === 'public' ? t('pg.public') : h(React.Fragment, null, t('pg.perm', { p: '' }), mono(op.permission), ' · ', t('pg.permYou'))),
+    op.params.length ? h('div', { className: 'oc-pg-sec' }, h('h3', null, t('pg.params')), op.params.map((p) => h('label', { key: `${p.in}:${p.name}`, className: 'oc-field' },
+      h('span', null, mono(p.name), ' ', small(`${p.in}${p.required ? ' *' : ''}${p.description ? ` · ${p.description}` : ''}`)),
+      h('input', { value: values[p.name] ?? '', placeholder: Array.isArray(p.schema?.enum) ? p.schema.enum.join(' | ') : '', onChange: (e) => setValues({ ...values, [p.name]: e.target.value }) })))) : null,
+    op.body ? h('div', { className: 'oc-pg-sec' }, h('label', { className: 'oc-field' }, t('pg.body'),
+      h('textarea', { className: 'mono', rows: Math.min(14, Math.max(4, bodyText.split('\n').length + 1)), value: bodyText, spellCheck: false, onChange: (e) => setBodyText(e.target.value) })),
+      fields.optional.length ? small(t('pg.optional', { f: fields.optional.join(', ') })) : null) : null,
+    h('p', { className: 'oc-hint' }, t('pg.auth')),
+    err ? h('p', { className: 'oc-err', role: 'alert' }, err) : null,
+    h('div', { className: 'oc-acts' }, h(Btn, { tone: write ? 'danger' : 'primary', busy: busy && !sheet, onClick: go1 }, t(write ? 'pg.sendWrite' : 'pg.send')),
+      h(Btn, { onClick: copy }, t('pg.curl')), small(t('pg.curlHint'))),
+    curl ? h('pre', { className: 'oc-pre', 'aria-label': 'curl' }, curl) : null,
+    result ? h('div', { className: 'oc-pg-sec' }, h('h3', null, t('pg.response'), ' ', h(Badge, { tone: okStatus ? 'success' : 'danger' }, String(result.status))),
+      h('p', { className: 'oc-hint' }, t('pg.status', { s: result.status, ms: result.ms, id: result.id })),
+      h('pre', { className: 'oc-pre' }, prettyBody(locale, result.text))) : null,
+    h(Sheet, { open: !!sheet, title: t('pg.confirmTitle', { a: op.id }), onClose: () => setSheet(null), busy, error: sheetErr,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'danger', busy, disabled: !writeSend(sheet), onClick: sendWrite }, t('pg.sendNow'))) },
+      sheet ? h(React.Fragment, null,
+        h('table', { className: 'oc-tb oc-kv' }, h('tbody', null,
+          h('tr', null, h('th', null, t('pg.c.request')), h('td', null, mono(`${sheet.request.method} ${sheet.request.url}`))),
+          h('tr', null, h('th', null, t('pg.c.action')), h('td', null, mono(op.id), ' · ', mono(op.permission))),
+          h('tr', null, h('th', null, t('pg.c.tenant')), h('td', null, me?.tenant?.code ?? me?.tenantCode ?? '—')),
+          h('tr', null, h('th', null, t('pg.c.as')), h('td', null, me?.user?.email ?? '—')),
+          h('tr', null, h('th', null, t('pg.c.key')), h('td', null, mono(sheet.key), ' ', small(t('pg.c.keyNew')))))),
+        sheet.request.body !== undefined ? h('pre', { className: 'oc-pre' }, JSON.stringify(sheet.request.body, null, 2)) : null,
+        h('p', { className: 'oc-warn' }, t('pg.c.warn')),
+        h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null));
+}
+
 // ---- API page and screens this instance does not mount ------------------------------------------------------------------------
 function Api() {
   const { t } = useCtx();
@@ -467,14 +574,14 @@ function NotMounted({ actions }) {
 // ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
 const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
   // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
-  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events']]],
+  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
   ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events)
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events) : route.page === 'playground' ? h(Playground, { route, me })
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

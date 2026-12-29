@@ -51,6 +51,17 @@ export const MSG = {
     'evt.from': 'From', 'evt.to': 'To (optional)', 'evt.type': 'Event type (optional)', 'evt.subject': 'Subject (optional)', 'evt.replayed': '{n} deliveries reset.',
     'evt.needFrom': 'From is required.', 'evt.badTime': 'Not a date and time.', 'evt.toAfter': 'To must be after From.',
     // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip
+    // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
+    'nav.playground': 'API Playground', 'pg.title': 'API Playground', 'pg.find': 'Find an operation',
+    'pg.hint': 'Calls run with your signed-in session; your token is never shown and there is no key field. Only operations in your own OpenAPI document are listed (GET /api/v1/openapi.json).',
+    'pg.count': '{n} of {m} operations in your OpenAPI document', 'pg.empty': 'No operation matches', 'pg.emptyHint': 'Clear the search.', 'pg.none': 'Your OpenAPI document lists no operation.',
+    'pg.pick': 'Pick an operation from the list.', 'pg.read': 'read', 'pg.write': 'write', 'pg.perm': 'Permission {p}', 'pg.permYou': 'you have it', 'pg.public': 'public',
+    'pg.params': 'Parameters', 'pg.body': 'Body from the request schema', 'pg.optional': 'Optional fields: {f}', 'pg.auth': 'Authorization: Bearer · your session (not shown)',
+    'pg.send': 'Send', 'pg.sendWrite': 'Send…', 'pg.curl': 'Copy as curl', 'pg.curlHint': 'curl uses $TOKEN, never your token.', 'pg.copied': 'Copied.',
+    'pg.response': 'Response', 'pg.status': '{s} · {ms} ms · request {id}', 'pg.truncated': '… (cut at {n} characters)',
+    'pg.need': '{f} is required.', 'pg.badJson': 'The body is not valid JSON: {m}', 'pg.bodyObj': 'The body must be a JSON object.',
+    'pg.confirmTitle': 'Send a write: {a}', 'pg.c.request': 'Request', 'pg.c.action': 'Action', 'pg.c.tenant': 'Tenant', 'pg.c.as': 'As', 'pg.c.key': 'Idempotency-Key', 'pg.c.keyNew': 'new for this send',
+    'pg.c.warn': 'Not a sandbox: this changes real data on this instance. The server checks your permission again.', 'pg.sendNow': 'Send write',
     'live.on': 'Live', 'live.new': 'Live · {n} new', 'live.connecting': 'Connecting…', 'live.reconnecting': 'Reconnecting…', 'live.off': 'Live off',
     'live.hint': 'Your own notifications, as they arrive (GET /api/v1/notifications/stream). Domain events have no live stream yet (G6).',
     'live.absent': 'This server does not mount the notification stream. Mount it with mountNotificationStreamRoutes(app) in createServer({ extend }).',
@@ -125,6 +136,17 @@ export const MSG = {
     'evt.replay': 'Phát lại…', 'evt.replaySheet': 'Phát lại sự kiện cho {c}', 'evt.replayBody': 'Xoá dấu đã xử lý của {c} cho sự kiện trong khoảng và giao lại. Nơi nhận phải chịu được giao lại. Ghi bằng chứng.',
     'evt.from': 'Từ', 'evt.to': 'Đến (tuỳ chọn)', 'evt.type': 'Loại sự kiện (tuỳ chọn)', 'evt.subject': 'Chủ thể (tuỳ chọn)', 'evt.replayed': 'Đã đặt lại {n} lượt giao.',
     'evt.needFrom': 'Cần thời điểm Từ.', 'evt.badTime': 'Không phải ngày giờ.', 'evt.toAfter': 'Đến phải sau Từ.',
+    // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
+    'nav.playground': 'Thử API', 'pg.title': 'Thử API (Playground)', 'pg.find': 'Tìm một operation',
+    'pg.hint': 'Lệnh chạy bằng phiên bạn đang đăng nhập; vé không bao giờ hiện và không có ô nhập khoá. Chỉ liệt kê operation trong tài liệu OpenAPI của chính bạn (GET /api/v1/openapi.json).',
+    'pg.count': '{n} / {m} operation trong tài liệu OpenAPI của bạn', 'pg.empty': 'Không operation nào khớp', 'pg.emptyHint': 'Xoá ô tìm.', 'pg.none': 'Tài liệu OpenAPI của bạn không có operation nào.',
+    'pg.pick': 'Chọn một operation trong danh sách.', 'pg.read': 'đọc', 'pg.write': 'ghi', 'pg.perm': 'Quyền {p}', 'pg.permYou': 'bạn có', 'pg.public': 'công khai',
+    'pg.params': 'Tham số', 'pg.body': 'Thân lệnh theo schema', 'pg.optional': 'Trường tuỳ chọn: {f}', 'pg.auth': 'Authorization: Bearer · phiên của bạn (không hiện)',
+    'pg.send': 'Gửi', 'pg.sendWrite': 'Gửi…', 'pg.curl': 'Chép lệnh curl', 'pg.curlHint': 'curl dùng $TOKEN, không bao giờ chèn vé của bạn.', 'pg.copied': 'Đã chép.',
+    'pg.response': 'Kết quả', 'pg.status': '{s} · {ms} ms · yêu cầu {id}', 'pg.truncated': '… (cắt ở {n} ký tự)',
+    'pg.need': 'Cần {f}.', 'pg.badJson': 'Thân lệnh không phải JSON hợp lệ: {m}', 'pg.bodyObj': 'Thân lệnh phải là một đối tượng JSON.',
+    'pg.confirmTitle': 'Gửi lệnh ghi: {a}', 'pg.c.request': 'Yêu cầu', 'pg.c.action': 'Action', 'pg.c.tenant': 'Đơn vị', 'pg.c.as': 'Với tư cách', 'pg.c.key': 'Idempotency-Key', 'pg.c.keyNew': 'mới cho lần gửi này',
+    'pg.c.warn': 'Không phải môi trường thử: lệnh này đổi dữ liệu thật của bản cài. Máy chủ kiểm lại quyền của bạn.', 'pg.sendNow': 'Gửi lệnh ghi',
     'live.on': 'Trực tiếp', 'live.new': 'Trực tiếp · {n} mới', 'live.connecting': 'Đang nối…', 'live.reconnecting': 'Đang nối lại…', 'live.off': 'Tắt trực tiếp',
     'live.hint': 'Thông báo của chính bạn khi vừa tới (GET /api/v1/notifications/stream). Sự kiện miền chưa có luồng trực tiếp (G6).',
     'live.absent': 'Máy chủ này không gắn luồng thông báo. Gắn bằng mountNotificationStreamRoutes(app) trong createServer({ extend }).',
@@ -164,7 +186,7 @@ export function tr(locale, key, params = {}) {
 }
 
 // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
-const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events']);
+const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground']);
 const TABS = new Set(['records', 'schema', 'rules']);
 const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
 
@@ -188,6 +210,8 @@ export function parseRoute(hash) {
     }
     return r;
   }
+  // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: the picked operation lives in the URL (`op`)
+  if (parts[0] === 'playground') { const op = new URLSearchParams(query).get('op') ?? ''; return { page: 'playground', q, ...(op ? { op } : {}) }; }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
 }
@@ -195,6 +219,7 @@ export function parseRoute(hash) {
 /** Route ⇒ hash (inverse of parseRoute). */
 export function routeHash(r) {
   const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
+  if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
   if (r.page !== 'collection') return `#/${r.page}${qs}`;
   const base = `#/c/${encodeURIComponent(r.entity)}/${r.tab ?? 'records'}`;
   if ((r.tab ?? 'records') !== 'records') return base;
@@ -551,4 +576,112 @@ export const retryDelay = (n) => Math.min(30_000, 1000 * 2 ** n);
 /** Headers of the stream request: Bearer of the signed-in person, and Last-Event-ID to resume (no key of any other kind). */
 export function streamHeaders(token, cursor) {
   return { authorization: `Bearer ${token}`, accept: 'text/event-stream', ...(cursor ? { 'last-event-id': String(cursor) } : {}) };
+}
+
+// ---- p5 · p6 API Playground (docs/ui/CONSOLE-OPS.md) --------------------------------------------------------------------------------------------
+// [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: operations come only from the caller's own OpenAPI document (it lists what the
+//   caller may call); the request runs with the signed-in session, whose token never reaches a model value, a curl line or the screen; a write is sent only from a
+//   ticked confirmation and each send carries a new Idempotency-Key.
+const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+
+/** Operations of an OpenAPI document (`x-bizcity-action` on each), sorted by action id, filtered by `q` (id, method, path or summary). `total` counts all of them. */
+export function playgroundOps(doc, q = '') {
+  const all = [];
+  for (const [path, item] of Object.entries(doc?.paths ?? {})) {
+    for (const m of HTTP_METHODS) {
+      const op = item?.[m]; const a = op?.['x-bizcity-action'];
+      if (!a?.id) continue;
+      const ps = op.parameters ?? [];
+      all.push({
+        id: a.id, method: m.toUpperCase(), path, summary: op.summary ?? '', permission: a.permission ?? 'public', effect: a.effect === 'write' ? 'write' : 'read', idempotency: a.idempotency ?? 'none',
+        params: ps.filter((p) => p.in === 'path' || p.in === 'query').map((p) => ({ name: p.name, in: p.in, required: p.in === 'path' || !!p.required, description: p.description ?? '', schema: p.schema ?? {} })),
+        body: op.requestBody?.content?.['application/json']?.schema ?? null, bodyRequired: !!op.requestBody?.required,
+      });
+    }
+  }
+  all.sort((x, y) => x.id.localeCompare(y.id) || x.method.localeCompare(y.method));
+  const needle = String(q ?? '').trim().toLowerCase();
+  const ops = needle ? all.filter((o) => `${o.id} ${o.method} ${o.path} ${o.summary}`.toLowerCase().includes(needle)) : all;
+  return { total: all.length, ops };
+}
+
+const firstType = (t) => (Array.isArray(t) ? t.find((x) => x !== 'null') : t);
+function sampleOf(s) {
+  if (!s || typeof s !== 'object') return null;
+  if (s.default !== undefined) return s.default;
+  if (s.const !== undefined) return s.const;
+  if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];
+  const alt = s.anyOf ?? s.oneOf;
+  if (Array.isArray(alt) && alt.length) return sampleOf(alt.find((x) => firstType(x?.type) !== 'null') ?? alt[0]);
+  switch (firstType(s.type)) {
+    case 'string': return '';
+    case 'integer': case 'number': return 0;
+    case 'boolean': return false;
+    case 'array': return [];
+    case 'object': return s.properties ? templateObject(s) : {};
+    default: return null;
+  }
+}
+function templateObject(s) {
+  const out = {};
+  for (const k of s.required ?? []) if (s.properties?.[k]) out[k] = sampleOf(s.properties[k]);
+  return out;
+}
+
+/** Fields of a body schema: `required` (in the template) and `optional` (named under it). */
+export function bodyFields(schema) {
+  const props = Object.keys(schema?.properties ?? {});
+  const req = new Set(schema?.required ?? []);
+  return { required: props.filter((k) => req.has(k)), optional: props.filter((k) => !req.has(k)) };
+}
+
+/** Text of the body box for an operation: its required fields with a sample value each; '' when the operation takes no body. */
+export function bodyTemplate(schema) {
+  if (!schema) return '';
+  return JSON.stringify(firstType(schema.type) === 'object' || schema.properties ? templateObject(schema) : sampleOf(schema) ?? {}, null, 2);
+}
+
+/** `{ error }` for a field to fix, else `{ request: { method, url, body? } }` with a relative url. Path values are URL-encoded; empty query values are left out. */
+export function buildRequest(locale, op, values = {}, bodyText = '') {
+  const val = (n) => String(values?.[n] ?? '').trim();
+  for (const p of op.params) if (p.required && !val(p.name)) return { error: tr(locale, 'pg.need', { f: p.name }), request: null };
+  const path = op.path.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(val(n)));
+  const qs = new URLSearchParams();
+  for (const p of op.params) if (p.in === 'query' && val(p.name)) qs.set(p.name, val(p.name));
+  const url = qs.toString() ? `${path}?${qs}` : path;
+  if (!op.body) return { error: null, request: { method: op.method, url } };
+  const text = String(bodyText ?? '').trim();
+  if (!text) return op.bodyRequired ? { error: tr(locale, 'pg.bodyObj'), request: null } : { error: null, request: { method: op.method, url } };
+  let body;
+  try { body = JSON.parse(text); } catch (e) { return { error: tr(locale, 'pg.badJson', { m: e.message }), request: null }; }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: tr(locale, 'pg.bodyObj'), request: null };
+  return { error: null, request: { method: op.method, url, body } };
+}
+
+const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
+/** A curl line for `req` against `origin`. The token is always the shell variable $TOKEN; a write gets a new Idempotency-Key from uuidgen on every run. */
+export function curlOf(origin, req, effect) {
+  const parts = ['curl', '-X', req.method, sq(`${String(origin ?? '').replace(/\/$/, '')}${req.url}`), '-H', '"Authorization: Bearer $TOKEN"', '-H', sq('accept: application/json')];
+  if (effect === 'write') parts.push('-H', '"Idempotency-Key: $(uuidgen)"');
+  if (req.body !== undefined) parts.push('-H', sq('content-type: application/json'), '--data', sq(JSON.stringify(req.body)));
+  return parts.join(' ');
+}
+
+/** The write to send from the p6 sheet, or null until it is ticked. `sheet.key` is new for every send. */
+export function writeSend(sheet) {
+  if (!sheet?.confirmed || !sheet.key || !sheet.request) return null;
+  return { ...sheet.request, idempotencyKey: sheet.key };
+}
+
+/** Headers of one Playground send: Bearer from the session (never shown), JSON, and the Idempotency-Key of a write. */
+export function sendHeaders(token, req) {
+  return { ...(token ? { authorization: `Bearer ${token}` } : {}), accept: 'application/json', ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}),
+    ...(req.idempotencyKey ? { 'idempotency-key': req.idempotencyKey } : {}) };
+}
+
+/** Response text for the screen: pretty JSON when it parses, cut at `max` characters. */
+export function prettyBody(locale, text, max = 20_000) {
+  let out = String(text ?? '');
+  try { out = JSON.stringify(JSON.parse(out), null, 2); } catch { /* not JSON: shown as is */ }
+  return out.length > max ? `${out.slice(0, max)}\n${tr(locale, 'pg.truncated', { n: max })}` : out;
 }

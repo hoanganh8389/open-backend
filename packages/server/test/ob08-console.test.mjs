@@ -507,3 +507,99 @@ test('p3 Live on a real server: the app mounts the stream (extend); the owner ge
   assert.equal(p.statusCode, 404, 'the console does not mount the stream');
   assert.equal(M.liveStep(M.liveStart(), { http: p.statusCode }).reason, 'absent');
 });
+
+// [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: operations only from the caller's own OpenAPI document, requests built from the schema,
+//   the token never in a model value or a curl line, a write only from a ticked sheet with a new Idempotency-Key per send; the server decides (owner sends, reader refused).
+const DOC = {
+  paths: {
+    '/api/v1/obc/notes': {
+      get: { summary: 'List notes', parameters: [{ name: 'q', in: 'query', required: false, schema: { type: 'string' } }], 'x-bizcity-action': { id: 'obc.note.list', permission: 'documents:read', effect: 'read', idempotency: 'none' } },
+      post: { summary: 'Create a note', parameters: [{ name: 'Idempotency-Key', in: 'header', required: false, schema: { type: 'string' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['title', 'n'], properties: { title: { type: 'string' }, n: { type: 'integer' }, kind: { enum: ['a', 'b'] }, body: { type: 'string', default: '' } } } } } },
+        'x-bizcity-action': { id: 'obc.note.create', permission: 'documents:write', effect: 'write', idempotency: 'optional' } },
+    },
+    '/api/v1/obc/notes/{id}': { get: { summary: 'One note', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }], 'x-bizcity-action': { id: 'obc.note.view', permission: 'documents:read', effect: 'read', idempotency: 'none' } } },
+    '/api/v1/health': { get: { summary: 'Health' } },
+  },
+};
+
+test('model p5 · p6: route, operations of the document, body template, request, curl with $TOKEN, write only after confirmation with a new key', () => {
+  assert.deepEqual(M.parseRoute('#/playground?q=note&op=obc.note.view'), { page: 'playground', q: 'note', op: 'obc.note.view' });
+  assert.deepEqual(M.parseRoute('#/playground'), { page: 'playground', q: '' });
+  assert.equal(M.routeHash(M.parseRoute('#/playground?q=note&op=obc.note.view')), '#/playground?q=note&op=obc.note.view', 'F5 lands on the same operation');
+  assert.deepEqual(M.parseRoute('#/jobs'), { page: 'jobs', q: '' }, 'other pages unchanged');
+  const all = M.playgroundOps(DOC);
+  assert.deepEqual([all.total, all.ops.map((o) => `${o.method} ${o.id} ${o.effect}`)], [3, ['POST obc.note.create write', 'GET obc.note.list read', 'GET obc.note.view read']], 'an operation without x-bizcity-action is not listed');
+  assert.deepEqual(M.playgroundOps(DOC, 'NOTES/{').ops.map((o) => o.id), ['obc.note.view']);
+  assert.equal(M.playgroundOps(DOC, 'zzz').ops.length, 0);
+  assert.equal(M.playgroundOps(null).total, 0);
+  const create = all.ops[0]; const view = all.ops[2]; const list = all.ops[1];
+  assert.deepEqual(create.params, [], 'the Idempotency-Key header is not a field: the console makes it');
+  assert.deepEqual(JSON.parse(M.bodyTemplate(create.body)), { title: '', n: 0 }, 'required fields with a sample value');
+  assert.deepEqual(M.bodyFields(create.body), { required: ['title', 'n'], optional: ['kind', 'body'] });
+  assert.equal(M.bodyTemplate(null), '');
+  assert.match(M.buildRequest('en', view, {}).error, /id is required/);
+  assert.deepEqual(M.buildRequest('en', view, { id: 'a/b c' }).request, { method: 'GET', url: '/api/v1/obc/notes/a%2Fb%20c' }, 'path values are encoded');
+  assert.deepEqual(M.buildRequest('en', list, { q: '' }).request, { method: 'GET', url: '/api/v1/obc/notes' });
+  assert.deepEqual(M.buildRequest('en', list, { q: 'x&y' }).request, { method: 'GET', url: '/api/v1/obc/notes?q=x%26y' });
+  assert.match(M.buildRequest('en', create, {}, '{bad').error, /not valid JSON/);
+  assert.match(M.buildRequest('vi', create, {}, '[1]').error, /đối tượng JSON/);
+  assert.match(M.buildRequest('en', create, {}, '').error, /JSON object/, 'a required body cannot be empty');
+  const built = M.buildRequest('en', create, {}, '{"title":"x","n":1}').request;
+  assert.deepEqual(built, { method: 'POST', url: '/api/v1/obc/notes', body: { title: 'x', n: 1 } });
+  const curl = M.curlOf('https://api.example.test/', built, 'write');
+  assert.match(curl, /^curl -X POST 'https:\/\/api\.example\.test\/api\/v1\/obc\/notes' -H "Authorization: Bearer \$TOKEN"/);
+  assert.match(curl, /"Idempotency-Key: \$\(uuidgen\)"/, 'a new key on every run of the curl line');
+  assert.match(M.curlOf('', { method: 'POST', url: '/x', body: { t: "it's" } }, 'write'), /--data '\{"t":"it'\\''s"\}'/, 'shell quoting of a quote');
+  assert.doesNotMatch(M.curlOf('', M.buildRequest('en', view, { id: '1' }).request, 'read'), /Idempotency-Key|--data/, 'a read has no key and no body');
+  assert.equal(M.writeSend(null), null);
+  assert.equal(M.writeSend({ request: built, key: 'k-1', confirmed: false }), null, 'not ticked ⇒ nothing is sent');
+  assert.equal(M.writeSend({ request: built, key: '', confirmed: true }), null, 'no key ⇒ nothing is sent');
+  assert.deepEqual(M.writeSend({ request: built, key: 'k-1', confirmed: true }), { ...built, idempotencyKey: 'k-1' });
+  assert.deepEqual(M.sendHeaders('tok', { ...built, idempotencyKey: 'k-1' }), { authorization: 'Bearer tok', accept: 'application/json', 'content-type': 'application/json', 'idempotency-key': 'k-1' });
+  assert.deepEqual(M.sendHeaders(undefined, { method: 'GET', url: '/x' }), { accept: 'application/json' });
+  assert.equal(M.prettyBody('en', '{"ok":true}'), '{\n  "ok": true\n}');
+  assert.match(M.prettyBody('en', 'x'.repeat(50), 10), /^x{10}\n… \(cut at 10 characters\)$/);
+  for (const k of Object.keys(M.MSG.en).filter((k) => k.startsWith('pg.') || k === 'nav.playground')) assert.ok(M.MSG.vi[k], `vi has ${k}`);
+});
+
+test('p5 · p6 on a real server: the owner\'s document builds requests that the server answers; a write needs a key; a reader\'s document leaves writes out and the server refuses them', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer({ actions: await F.opsActions() });
+  handles.push(s);
+  const owner = await login(s.app, who.owner);
+  const token = owner.authorization.slice(7);
+  const send = (req, tok = token) => s.app.inject({ method: req.method, url: req.url, headers: M.sendHeaders(tok, req), ...(req.body !== undefined ? { payload: JSON.stringify(req.body) } : {}) });
+  const doc = (await s.app.inject({ method: 'GET', url: '/api/v1/openapi.json', headers: owner })).json();
+  const ops = M.playgroundOps(doc).ops;
+  const create = ops.find((o) => o.method === 'POST' && o.path === '/api/v1/obc/notes');
+  const view = ops.find((o) => o.method === 'GET' && o.path === '/api/v1/obc/notes/{id}');
+  const jobs = ops.find((o) => o.id === 'core.jobs.list');
+  assert.ok(create && view && jobs, ops.map((o) => o.id).join(' '));
+  assert.equal(create.effect, 'write');
+  assert.ok(JSON.parse(M.bodyTemplate(create.body)).title !== undefined, 'the body box starts from the request schema');
+  const r1 = await send(M.buildRequest('en', jobs, {}).request);
+  assert.equal(r1.statusCode, 200, r1.body);
+  assert.ok(r1.headers['x-request-id'], 'the response panel shows a request id');
+  const built = M.buildRequest('en', create, {}, JSON.stringify({ title: `pg ${Date.now()}` })).request;
+  assert.equal(M.writeSend({ request: built, key: 'k', confirmed: false }), null);
+  const w1 = M.writeSend({ request: built, key: `ob08r3-pg-${Date.now()}-a`, confirmed: true });
+  const made = await send(w1);
+  assert.ok(made.statusCode === 200 || made.statusCode === 201, made.body);
+  const id = made.json().data.id;
+  const w2 = M.writeSend({ request: built, key: `ob08r3-pg-${Date.now()}-b`, confirmed: true });
+  const made2 = await send(w2);
+  assert.notEqual(made2.json().data.id, id, 'a new key per send ⇒ a second send is a second write');
+  const got = await send(M.buildRequest('en', view, { id: String(id) }).request);
+  assert.equal(got.statusCode, 200, got.body);
+  assert.equal(String(got.json().data.id), String(id));
+  const curl = M.curlOf('http://127.0.0.1:3000', built, 'write');
+  assert.ok(!curl.includes(token) && curl.includes('$TOKEN'), 'the curl line never carries the session token');
+  assert.equal((await send(built, null)).statusCode, 401, 'without the session the server refuses');
+
+  const reader = await login(s.app, who.reader);
+  const rOps = M.playgroundOps((await s.app.inject({ method: 'GET', url: '/api/v1/openapi.json', headers: reader })).json()).ops;
+  assert.ok(!rOps.some((o) => o.id === create.id || o.id === 'core.jobs.list'), "the reader's playground does not list what it may not call");
+  const rw = await send({ ...w1, idempotencyKey: `ob08r3-pg-r-${Date.now()}` }, reader.authorization.slice(7));
+  assert.equal(rw.statusCode, 403, 'a request copied from the owner is refused by the server');
+});

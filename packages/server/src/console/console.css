@@ -65,3 +65,22 @@ body { background: var(--background); color: var(--foreground); font-family: var
 }
 /* [2026-12-29 11:12 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — role column headers: code under the name */
 .oc-tb th small { display: block; font-weight: 400; }
+
+/* [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground */
+.oc-pg { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 14px; align-items: start; }
+.oc-pg-list { display: flex; flex-direction: column; max-height: 70vh; overflow: auto; }
+.oc-pg-list a { display: block; padding: 8px 12px; border-top: 1px solid var(--border); color: inherit; text-decoration: none; font-size: 13px; }
+.oc-pg-list a small { display: block; color: var(--muted-foreground, #6b7280); }
+.oc-pg-list a.on { background: var(--muted, #f3f4f6); box-shadow: inset 3px 0 0 var(--primary, #2563eb); }
+.oc-pg-count { padding: 8px 12px; margin: 0; }
+.oc-pg-op { padding: 14px 16px; display: grid; gap: 10px; }
+.oc-pg-head { font-size: 14px; }
+.oc-pg-sec { display: grid; gap: 8px; }
+.oc-pg-sec h3 { margin: 4px 0 0; font-size: 14px; }
+.oc-m { font-weight: 700; }
+.oc-m-get { color: #047857; } .oc-m-post { color: #b45309; } .oc-m-put, .oc-m-patch { color: #1d4ed8; } .oc-m-delete { color: #b91c1c; }
+.oc-pre { margin: 0; padding: 10px 12px; background: var(--muted, #f3f4f6); border-radius: 8px; overflow: auto; max-height: 40vh; white-space: pre-wrap; word-break: break-all; font-family: var(--font-mono, ui-monospace, Consolas, monospace); font-size: 12px; }
+.oc-err { color: #b91c1c; margin: 0; font-size: 13px; }
+.oc-warn { background: #fef3c7; border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 8px 0 0; }
+.oc-kv th { text-align: left; width: 34%; font-weight: 600; }
+@media (max-width: 720px) { .oc-pg { grid-template-columns: 1fr; } .oc-pg-list { max-height: 40vh; } }
