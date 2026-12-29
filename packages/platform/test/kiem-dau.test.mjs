@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,4 +57,22 @@ test('chưa commit (kể cả tệp chưa git add) so đồng hồ; không có r
   assert.equal(r.chay('--khong-chua-commit').status, 0);
   const s = spawnSync(process.execPath, [TOOL, '--goc', r.d, '--base', 'khong-co', '--khong-chua-commit'], { encoding: 'utf8' });
   assert.equal(s.status, 0); assert.match(s.stdout, /— SKIP$/m); assert.doesNotMatch(s.stdout, /ĐẠT/);
+});
+
+// [2026-12-29 11:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — bản ghim nguyên văn (SOURCE.json "verbatim": true) không bị xét; thư mục khác / SOURCE.json thiếu cờ vẫn bị xét
+test('bản ghim nguyên văn: tệp cạnh SOURCE.json "verbatim": true ⇒ miễn; thiếu cờ / thư mục con ⇒ vẫn xét', () => {
+  const r = repo();
+  r.g('checkout', '-q', '-b', 'thu');
+  const cu = '-- [2026-11-15 Tác Giả Gốc] Dấu cũ của kho khác, thiếu giờ\nSELECT 1;\n';
+  mkdirSync(path.join(r.d, 'ghim', 'phu'), { recursive: true });
+  writeFileSync(path.join(r.d, 'ghim', 'SOURCE.json'), JSON.stringify({ repo: 'x', commit: 'y', verbatim: true }));
+  r.commit('ghim/0001_a.sql', cu);
+  assert.equal(r.chay().status, 0, 'tệp ghim nguyên văn được miễn');
+  mkdirSync(path.join(r.d, 'ghim', 'phu'), { recursive: true });
+  r.commit('ghim/phu/0002_b.sql', cu);
+  assert.equal(r.chay().status, 1, 'thư mục con không được miễn');
+  r.g('reset', '-q', '--hard', 'HEAD~1');
+  writeFileSync(path.join(r.d, 'ghim', 'SOURCE.json'), JSON.stringify({ repo: 'x', commit: 'y' }));
+  r.g('add', '-A'); r.g('commit', '-q', '-m', 'bo co');
+  assert.equal(r.chay().status, 1, 'SOURCE.json không khai verbatim ⇒ xét');
 });

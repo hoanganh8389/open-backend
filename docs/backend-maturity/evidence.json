@@ -2448,6 +2448,43 @@
       ],
       "commit": "d0f826079833bb64234bf0ef80113dee6eafce96",
       "at": "2026-12-29T04:27:56.995Z"
+    },
+    "packages/platform/test/lean04-destructive-migration.test.mjs": {
+      "sha": "f790cb2a091c9dabc649cd36a3ee9adcbec24cf1f6ea1d8f9afd04f3bf9f6f9d",
+      "exit": 0,
+      "ms": 9578,
+      "tests": [
+        {
+          "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
+          "status": "pass"
+        },
+        {
+          "name": "không nhầm: bỏ chính sách / chỉ mục / trigger / ràng buộc / mặc định / NOT NULL, REVOKE TRUNCATE, trigger BEFORE TRUNCATE, chuỗi, chú thích, bảng TEMP cùng tệp",
+          "status": "pass"
+        },
+        {
+          "name": "dấu duyệt: có lý do ≥ 10 ký tự ⇒ reviewed (kèm lý do); thiếu / quá ngắn ⇒ unreviewed; tệp sạch ⇒ clean",
+          "status": "pass"
+        },
+        {
+          "name": "danh sách 12 tệp open-ketoan (chủ 2026-12-29, phương án b): đúng dấu vân ⇒ legacy; sửa một ký tự ⇒ hết miễn; danh sách đóng băng",
+          "status": "pass"
+        },
+        {
+          "name": "bộ migration của lõi không có tệp nào bị chặn",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL thật: DROP TABLE / DROP COLUMN / TRUNCATE chưa duyệt ⇒ MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp tệp nào; có dấu ⇒ áp, lý do vào nhật ký",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL thật: migration module cũng qua cổng (MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp)",
+          "status": "pass"
+        }
+      ],
+      "commit": "f690b1a7dd33ba8c26f082abe9bae6a947f0849d",
+      "at": "2026-12-29T04:48:57.772Z"
     }
   }
 }
