@@ -2051,9 +2051,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "a225df92661763dce1c2db99e8e17f1775135bda8502f7ed8249f1820462fa37",
+      "sha": "280c862d895869518a1a01bbe962064789e46e9e7751d7e197a0870c56df3974",
       "exit": 0,
-      "ms": 27843,
+      "ms": 29504,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2138,10 +2138,18 @@
         {
           "name": "model p1: route with target + record, the record form, sizes, upload refusals, link request, revoke only after confirmation",
           "status": "pass"
+        },
+        {
+          "name": "model p2 cancel: lock with the reason, one of event id / cron slot, nothing sent until ticked, the refusals in words",
+          "status": "pass"
+        },
+        {
+          "name": "p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused",
+          "status": "pass"
         }
       ],
-      "commit": "6fc943dd7dd035232aa8dfeb4a5498e875f0b10e",
-      "at": "2026-12-29T17:59:02.440Z"
+      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
+      "at": "2026-12-29T18:52:42.076Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2911,9 +2919,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "269847ee8d3bd1bbd98c2f70bd3c346eff61638f0545d4c5ca741b94c71140ad",
+      "sha": "5ba0f4026d9e3ee5ffde0d0bcca2ebf380447fac14c07a4a7b2ba9b6a383a680",
       "exit": 0,
-      "ms": 17349,
+      "ms": 18250,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -2996,6 +3004,10 @@
           "status": "pass"
         },
         {
+          "name": "p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting",
+          "status": "pass"
+        },
+        {
           "name": "p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)",
           "status": "pass"
         },
@@ -3024,8 +3036,8 @@
           "status": "pass"
         }
       ],
-      "commit": "f9475b22b8aa3d00f603158550e234101dbd6c2a",
-      "at": "2026-12-29T18:38:02.073Z"
+      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
+      "at": "2026-12-29T18:53:00.390Z"
     }
   }
 }

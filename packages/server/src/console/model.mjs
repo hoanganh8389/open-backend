@@ -60,6 +60,14 @@ export const MSG = {
     'job.schedule': 'schedule', 'job.job': 'on request', 'job.empty': 'No job or schedule', 'job.emptyHint': 'Define one with defineSchedule or defineJob and register it with registerJobs.',
     'job.run': 'Run now…', 'job.runSheet': 'Run {j} now for this tenant', 'job.runBody': 'Queues one run of this schedule now (event {j}.run-requested). It runs when the event runtime picks it up, and the run is written to evidence.',
     'job.byEnqueue': 'Queued by the app (enqueue), not from here.',
+    // [2026-12-30 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2: cancel one waiting run (core.jobs.cancel) behind the same confirmation
+    'job.cancel': 'Cancel a run…', 'job.cancelSheet': 'Cancel one waiting run of {j}', 'job.cancelDo': 'Cancel run', 'job.cancelThis': 'Cancel this run…',
+    'job.cancelBody': 'Cancels one run that has not started yet (waiting, no attempt). A run that started, finished or is retrying cannot be cancelled. The cancel is written to evidence.',
+    'job.byEvent': 'Event id', 'job.bySlot': 'Cron slot (local time of the schedule)', 'job.whichHint': 'Fill in one: the event id shown after Run now, or the cron slot as YYYY-MM-DDTHH:MM.',
+    'job.badEvent': 'Event id must be a UUID.', 'job.badSlot': 'Cron slot must look like 2026-12-30T07:00.', 'job.oneOf': 'Fill in the event id or the cron slot, not both.',
+    'job.ran': 'Run of {j} queued (event {e}).', 'job.cancelled': 'Cancelled run {e} of {j}.',
+    'job.err.notFound': 'No such run of this job in this tenant. A cron slot exists only once it is due: check the slot (local time of the schedule) or the event id.',
+    'job.err.notPending': 'This run is no longer waiting ({s}, {n} attempts). Only a run that has not started can be cancelled.',
     'every.hourly': 'hourly', 'every.daily': 'daily', 'every.dailyAt': 'daily at {h}', 'every.weekly': 'weekly, day {d}', 'every.monthly': 'monthly, day {d}', 'every.cron': 'cron {c}',
     'evt.title': 'Events', 'evt.hint': 'Who listens to which domain events, and the deliveries waiting, done and dead per receiver in this tenant. Source: GET /api/v1/system/events (core.events.status).',
     'evt.h.consumer': 'Receiver', 'evt.h.on': 'Listens to', 'evt.h.pending': 'Waiting', 'evt.h.done': 'Done', 'evt.h.dead': 'Dead', 'evt.h.oldest': 'Oldest waiting',
@@ -181,6 +189,14 @@ export const MSG = {
     'job.schedule': 'lịch', 'job.job': 'theo yêu cầu', 'job.empty': 'Chưa có việc hay lịch nào', 'job.emptyHint': 'Khai bằng defineSchedule hoặc defineJob rồi đăng ký bằng registerJobs.',
     'job.run': 'Chạy ngay…', 'job.runSheet': 'Chạy {j} ngay cho đơn vị này', 'job.runBody': 'Xếp một lượt chạy lịch này ngay (sự kiện {j}.run-requested). Lượt chạy khi runtime sự kiện nhận, và được ghi bằng chứng.',
     'job.byEnqueue': 'App xếp việc (enqueue), không chạy từ đây.',
+    // [2026-12-30 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2: huỷ một lượt chờ
+    'job.cancel': 'Huỷ một lượt…', 'job.cancelSheet': 'Huỷ một lượt chờ của {j}', 'job.cancelDo': 'Huỷ lượt', 'job.cancelThis': 'Huỷ lượt này…',
+    'job.cancelBody': 'Huỷ một lượt chưa chạy (đang chờ, chưa thử lần nào). Lượt đã bắt đầu, đã xong hoặc đang thử lại thì không huỷ được. Việc huỷ được ghi bằng chứng.',
+    'job.byEvent': 'Mã sự kiện', 'job.bySlot': 'Lượt cron (giờ địa phương của lịch)', 'job.whichHint': 'Điền một trong hai: mã sự kiện hiện sau Chạy ngay, hoặc lượt cron dạng YYYY-MM-DDTHH:MM.',
+    'job.badEvent': 'Mã sự kiện phải là UUID.', 'job.badSlot': 'Lượt cron phải có dạng 2026-12-30T07:00.', 'job.oneOf': 'Điền mã sự kiện hoặc lượt cron, không điền cả hai.',
+    'job.ran': 'Đã xếp một lượt {j} (sự kiện {e}).', 'job.cancelled': 'Đã huỷ lượt {e} của {j}.',
+    'job.err.notFound': 'Không có lượt này của việc trong đơn vị. Lượt cron chỉ có khi đã đến hạn: kiểm tra lượt (giờ địa phương của lịch) hoặc mã sự kiện.',
+    'job.err.notPending': 'Lượt này không còn chờ ({s}, {n} lần thử). Chỉ huỷ được lượt chưa chạy.',
     'every.hourly': 'hằng giờ', 'every.daily': 'hằng ngày', 'every.dailyAt': 'hằng ngày lúc {h}', 'every.weekly': 'hằng tuần, thứ {d}', 'every.monthly': 'hằng tháng, ngày {d}', 'every.cron': 'cron {c}',
     'evt.title': 'Sự kiện', 'evt.hint': 'Ai nghe sự kiện miền nào, và số lượt giao chờ / xong / hết lượt theo nơi nhận ở đơn vị này. Nguồn: GET /api/v1/system/events (core.events.status).',
     'evt.h.consumer': 'Nơi nhận', 'evt.h.on': 'Nghe', 'evt.h.pending': 'Chờ', 'evt.h.done': 'Xong', 'evt.h.dead': 'Hết lượt', 'evt.h.oldest': 'Chờ lâu nhất',
@@ -456,9 +472,37 @@ export function jobRows(locale, items, perms, routes) {
       const lock = !routes?.['core.jobs.run'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.jobs.run') : lockReason(locale, perms, 'settings:write')) : lockReason(locale, perms, 'settings:write');
       run = lock ? { lock } : { ok: true };
     }
+    // [2026-12-30 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — a waiting run can be cancelled (core.jobs.cancel, settings:write); locked with the reason otherwise
+    const cancel = j.pending > 0 ? (cancelLock(locale, perms, routes) ? { lock: cancelLock(locale, perms, routes) } : { ok: true }) : null;
     return { id: j.id, module: j.module, kind: j.kind, label: j.label, every: everyText(locale, j.every), pending: j.pending, retry: j.retry, dead: j.dead,
-      lastDoneAt: j.lastDoneAt, lastError: j.lastError, run };
+      lastDoneAt: j.lastDoneAt, lastError: j.lastError, run, cancel };
   });
+}
+
+// [2026-12-30 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2 cancel: lock, request and the server's refusals in words
+/** null when "Cancel a run" is usable, else { why, how }: the app must mount core.jobs.cancel and the person needs settings:write. */
+export function cancelLock(locale, perms, routes) {
+  if (!can(perms, 'settings:write')) return lockReason(locale, perms, 'settings:write');
+  return routes?.['core.jobs.cancel'] ? null : notMountedLock(locale, 'core.jobs.cancel');
+}
+const SLOT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The core.jobs.cancel write of a sheet { id, eventId, slot, key, confirmed }: an error in words, or the request once exactly one run is named and the box is ticked. */
+export function cancelRequest(locale, sheet) {
+  const ev = String(sheet?.eventId ?? '').trim(); const slot = String(sheet?.slot ?? '').trim();
+  if (ev && slot) return { error: tr(locale, 'job.oneOf'), request: null };
+  if (ev && !UUID_RE.test(ev)) return { error: tr(locale, 'job.badEvent'), request: null };
+  if (slot && !SLOT_RE.test(slot)) return { error: tr(locale, 'job.badSlot'), request: null };
+  if (!ev && !slot) return { error: null, request: null };
+  if (!sheet.confirmed || !sheet.key || !sheet.id) return { error: null, request: null };
+  return { error: null, request: { action: 'core.jobs.cancel', input: { id: sheet.id, ...(ev ? { eventId: ev } : { slot }) }, idempotencyKey: sheet.key } };
+}
+/** A refused cancel in words: the run is not found, or no longer waiting (status, attempts); anything else keeps the server's message. */
+export function cancelError(locale, err) {
+  const d = err?.details ?? {};
+  if (err?.code === 'NOT_FOUND') return tr(locale, 'job.err.notFound');
+  if (err?.code === 'CONFLICT' && d.reason === 'JOB_RUN_NOT_PENDING') return tr(locale, 'job.err.notPending', { s: d.status ?? '—', n: d.attempts ?? 0 });
+  return err?.message ?? String(err);
 }
 
 /** Rows of p3 from core.events.status: every registered subscriber and every receiver with deliveries (a receiver no longer registered is marked). */
