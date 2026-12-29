@@ -8,6 +8,7 @@
   - `node ops.mjs user add <tenant> <email> --role <role>`: a user with a limited role; `owner`, `admin` and any role holding `users:write` or `roles:write` are refused (`ROLE_TOO_STRONG`);
   - `roles.mjs` registers `viewer` (`documents:read`).
   Both stop with `UAR_SCHEMA_PENDING` while a migration is not applied. The temporary password goes only to a sign-in file (mode 600 where the OS supports it, git- and docker-ignored), never to the screen, and must be changed at the first sign-in. Every add writes one audit row (`core.tenant.add`, `core.user.add`) without the password. A site per tenant through the site provisioner stays a separate option.
+
 <!-- [2026-12-30 12:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 kiem-cach-dung -->
 - **Usage lines are run as written** (`node tools/kiem-cach-dung.mjs`, OB-L3 proposal). L-277 and L-278 were one bug: tests always passed the optional flag, so the default path never ran. The check takes every `node tools/<file> …` line from each tool header and the CLI examples in CHANGELOG, drops the optional `[…]` groups and runs them:
   - exit 0, or a refusal declared in `tools/kiem-cach-dung.json`, passes; exit 2 on a documented form is red; a line that changes the git tree is red and is undone;
