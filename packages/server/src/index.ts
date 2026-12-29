@@ -115,6 +115,13 @@ export interface CreateServerOptions {
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
   auth?: boolean;
+  // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
+  /**
+   * Addresses of the reverse proxies in front of the app: exact IPs, or IPv4 CIDR ranges of at least /8. Requests arriving from them take the client address (`req.ip`)
+   * from `X-Forwarded-For`; everyone else's header is ignored. One list for the whole server, `rateLimit` included.
+   * Defaults to `rateLimit.trustedProxies`, then `BIZCITY_TRUSTED_PROXIES` (comma separated); empty ⇒ off. An invalid entry stops the start.
+   */
+  trustedProxies?: readonly string[];
   // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console (docs/ui/CONSOLE.md, mockup o1…o8): static files + public API only; off by default like openapi / auth
   /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Also mounts the core's role reads (`core.roles.list`, `matrix`, `effective`, `get`; `users:write`) and one role write for the rules editor, `core.roles.update` (`users:write`; a change that opens a high-risk permission needs `core.auth.step-up`); no other role write (create, archive, restore, assign, revoke). Default `false`. Needs `auth: true` and `openapi: true`. */
   console?: boolean | ConsoleOptions;
@@ -250,6 +257,15 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     registerRequestContext, registerErrorHandler, authPlugin, mountActions, aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction,
     planModules, registerModules, MODULE_ACTIONS, moduleHealth, readRegistry, decideLoad, hashModuleDir, moduleDirEscapes } = core;
 
+  // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — khai sai (tên miền, "*", dải quá rộng) ⇒ không khởi động, không đoán
+  const proxies = (() => {
+    const env = process.env.BIZCITY_TRUSTED_PROXIES?.trim();
+    const rate = typeof opts.rateLimit === 'object' ? opts.rateLimit.trustedProxies : undefined; // một danh sách cho cả req.ip lẫn giới hạn tốc độ (OB15-R2)
+    try { return core.parseTrustedProxies(opts.trustedProxies ?? rate ?? (env ? env.split(',') : [])); } catch (e) {
+      throw new UarError('UAR_CONFIG_MISSING', 'trusted proxies are invalid', [(e as Error).message], 'List the IP address or IPv4 CIDR range of each reverse proxy in trustedProxies / BIZCITY_TRUSTED_PROXIES, or leave it empty.');
+    }
+  })();
+
   // Bước 3 — kế hoạch module (thiếu / sai bản / vòng / trùng) ⇒ dừng, không đoán.
   const mods = [...(opts.modules ?? [])];
   const plan = planModules(mods as never);
@@ -321,11 +337,12 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   try {
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);
+    core.registerTrustedProxies(app, proxies); // trước mọi chỗ đọc req.ip
     registerRequestContext(app);
     registerErrorHandler(app);
     if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
     // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 — gắn TRƯỚC authPlugin: kiểm IP của khách chạy trước xác thực, kiểm người gọi / đơn vị chạy sau
-    if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, opts.rateLimit === true ? {} : opts.rateLimit);
+    if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
     await app.register(authPlugin);
     // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
@@ -733,7 +750,7 @@ export async function planUninstallModules(modules: readonly ServerModule[], key
 }
 
 async function loadCore() {
-  const [{ default: Fastify }, zp, kysely, client, migrate, paths, rc, http, auth, actions, about, screen, entity, plan, life, reg, version, ri, met, tr, err, lg, ev, rep, insp] = await Promise.all([
+  const [{ default: Fastify }, zp, kysely, client, migrate, paths, rc, http, auth, actions, about, screen, entity, plan, life, reg, version, ri, met, tr, err, lg, ev, rep, insp, tp] = await Promise.all([
     import('fastify'), import('fastify-type-provider-zod'), import('kysely'),
     import('@bizcity/platform/db/client'), import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths'),
     import('@bizcity/platform/core/request-context'), import('@bizcity/platform/core/http'), import('@bizcity/platform/core/auth'),
@@ -745,6 +762,7 @@ async function loadCore() {
     import('@bizcity/platform/core/logger'), import('@bizcity/platform/core/events'),
     import('@bizcity/platform/inspect/repair-actions'),
     import('@bizcity/platform/inspect/actions'),
+    import('@bizcity/platform/core/security/trusted-proxy'),
   ]);
   return {
     Fastify, validatorCompiler: zp.validatorCompiler, serializerCompiler: zp.serializerCompiler, sql: kysely.sql,
@@ -756,6 +774,7 @@ async function loadCore() {
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,
     initTracing: tr.initTracing, tracingSdkMissing: tr.tracingSdkMissing, shutdownTracing: tr.shutdownTracing, startServerSpan: tr.startServerSpan, runInScope: tr.runInScope,
     endServerSpan: tr.endServerSpan, currentTraceId: tr.currentTraceId, Errors: err.Errors, loggerOptions: lg.loggerOptions,
+    parseTrustedProxies: tp.parseTrustedProxies, registerTrustedProxies: tp.registerTrustedProxies,
     startEventRuntime: ev.startEventRuntime, registerEventLoop: ev.registerEventLoop,
   };
 }

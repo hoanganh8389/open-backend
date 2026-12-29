@@ -47,13 +47,16 @@ const DIGESTED = 'lf10.note.digested';
 const PW = { owner: 'Chu-don-vi-A-2026', reader: 'Nguoi-doc-A-2026', ownerB: 'Chu-don-vi-B-2026' };
 
 // Việc nền: đánh dấu ghi chú đã xử lý (ghi trong giao dịch giao việc) rồi phát sự kiện cho quy tắc thông báo. Đếm số lần chạy để chứng minh không chạy lặp.
+// [2026-12-29 09:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-07 — Silk trust.idempotency R01 (TS-03): lần chạy ĐẦU ghi xong rồi hỏng ⇒ dispatcher thử lại; hiệu ứng (ghim + sự kiện + thông báo) vẫn một
+//   Silk trust.effect-uniqueness R01 (DI-02): gửi lặp cùng Idempotency-Key, sửa ghi chú, giao lại ⇒ một bản ghi, một việc có hiệu ứng, một thông báo
 const ran = [];
 const digest = J.defineJob({
-  id: 'lf10.note-digest', module: 'lf10',
+  id: 'lf10.note-digest', module: 'lf10', retry: { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0 },
   async handle(ctx, input) {
     ran.push(`${ctx.tenantId}:${input.id}`);
     await ctx.tx.updateTable('lean_note').set({ pinned: true }).where('tenant_id', '=', ctx.tenantId).where('id', '=', input.id).execute();
     await ctx.emit(DIGESTED, { id: input.id }, { subject: `lean.note:${input.id}` });
+    if (ran.length === 1) throw new Error('lf10: hỏng sau khi ghi (lần đầu)');
   },
 });
 // Subscriber: chỉ ghi chú MỚI xếp việc; khoá = id ghi chú ⇒ giao lại / gửi lặp không xếp việc thứ hai.
@@ -190,7 +193,10 @@ test('LF-10 M3: tạo ghi chú ⇒ luồng sự kiện miền ⇒ việc nền (
     assert.equal(upd.status, 200, JSON.stringify(upd.body));
     await until('sự kiện update tới chủ', () => s.domOwner.events.some((e) => e.event === 'event' && String(e.data.data?.id) === id && e.data.data?.op === 'update'));
     await until('outbox đã giao hết', async () => (await count("SELECT count(*) n FROM event_deliveries WHERE tenant_id = $1 AND status = 'pending'", [tA])) === 0);
-    assert.deepEqual(ran, [`${tA}:${id}`], 'việc nền chạy đúng một lần cho một ghi chú');
+    assert.deepEqual(ran, [`${tA}:${id}`, `${tA}:${id}`], 'lần đầu hỏng sau khi ghi ⇒ thử lại đúng một lần, không xếp việc thứ hai');
+    const del = (await admin.query("SELECT status, attempts FROM event_deliveries WHERE tenant_id = $1 AND consumer = 'lf10.note-digest'", [tA])).rows;
+    assert.deepEqual(del.map((d) => [d.status, Number(d.attempts)]), [['done', 2]], 'một việc giao, hai lượt, xong');
+    assert.equal(await count('SELECT count(*) n FROM event_outbox WHERE tenant_id = $1 AND type = $2', [tA, DIGESTED]), 1, 'lần hỏng rollback cả sự kiện con: một sự kiện digested');
     assert.equal(await count("SELECT count(*) n FROM notifications WHERE tenant_id = $1 AND title = 'Note ready'", [tA]), 1, 'một thông báo, không lặp');
 
     // Đơn vị khác: không sự kiện, không thông báo; người đọc không có thông báo nào.

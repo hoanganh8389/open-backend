@@ -104,3 +104,25 @@ test('L-277: CLI không --at ⇒ chạy ở HEAD (ref / check), không in cách 
   assert.equal(JSON.parse(j.stdout).at, 'HEAD');
   assert.equal(bare('khong-co-lenh').status, 2, 'lệnh lạ vẫn in cách dùng');
 });
+
+// [2026-12-29 11:07 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-278: `pinned <thư mục>` không --at kiểm ở SOURCE.coreRef (bản lõi app ghim), --at vẫn thắng.
+//   Trước đây mặc định HEAD ⇒ cả hai biên nhận ghim (open-kiot, lean08) bị TỪ CHỐI RECEIPT_SILK_REFUSED vì Silk i18n ở HEAD là 0.2.0, ở v0.9.17 là 0.1.0.
+test('L-278: pinned không --at dùng SOURCE.coreRef; --at ghi đè', () => {
+  const pins = ['open-kiot@4960488c', 'lean08-stock-labels@88451e23'].map((d) => path.join(ROOT, 'docs/receipts/external', d));
+  for (const d of pins) {
+    const core = S.pinnedCoreRef(d);
+    assert.equal(core, TAG, `${d}: SOURCE.coreRef`);
+    const bare = spawnSync(process.execPath, [TOOL, 'pinned', d, '--json'], { cwd: ROOT, encoding: 'utf8' });
+    if (hasTag) {
+      assert.equal(bare.status, 0, bare.stdout + bare.stderr);
+      assert.equal(JSON.parse(bare.stdout).at, TAG, 'không --at ⇒ kiểm ở coreRef');
+      const head = spawnSync(process.execPath, [TOOL, 'pinned', d, '--at', 'HEAD', '--json'], { cwd: ROOT, encoding: 'utf8' });
+      assert.equal(JSON.parse(head.stdout).at, 'HEAD', '--at thắng coreRef');
+    } else {
+      // bản sao nông không có thẻ: công cụ phải ĐÒI đúng coreRef (không lặng lẽ dùng HEAD) — vẫn là kiểm thật, không bỏ qua
+      assert.equal(bare.status, 2);
+      assert.match(bare.stderr, new RegExp(`ở ${TAG.replace(/\./g, '\\.')}`));
+    }
+  }
+  assert.equal(S.pinnedCoreRef(path.join(ROOT, 'khong-co-thu-muc')), null);
+});
