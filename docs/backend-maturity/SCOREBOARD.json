@@ -3,11 +3,11 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 38,
+  "score": 36.8,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 89,
+  "checksPass": 88,
   "checksTotal": 89,
   "pillars": [
     {
@@ -666,9 +666,9 @@
       "weight": 6,
       "lane": "OB-L4",
       "owner": "OB-L4",
-      "level": 2,
-      "points": 2.4,
-      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "level": 1,
+      "points": 1.2,
+      "why": "1 check(s) not PASS",
       "estimatePct": 45,
       "checks": [
         {
@@ -703,9 +703,9 @@
         },
         {
           "file": "packages/server/test/ob15-r2-slo.test.mjs",
-          "status": "PASS",
-          "reason": "6 ca: 6 qua · 0 trượt · 0 bỏ qua",
-          "tests": 6
+          "status": "FAIL",
+          "reason": "7 ca: 6 qua · 1 trượt · 0 bỏ qua",
+          "tests": 7
         }
       ]
     },
