@@ -623,7 +623,8 @@
         "packages/cli/test/uiu10-silk-maturity.test.mjs",
         "packages/cli/test/silk-intake.test.mjs",
         "packages/platform/test/ob16-silk-ref.test.mjs",
-        "packages/platform/test/ob16-external-receipt.test.mjs"
+        "packages/platform/test/ob16-external-receipt.test.mjs",
+        "packages/platform/test/lf07-silk-reuse.test.mjs"
       ]
     }
   ],
@@ -1011,8 +1012,8 @@
           "LF-03",
           "LF-06"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "merged",
+        "ref": "docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent"
       },
       {
         "id": "LF-08",

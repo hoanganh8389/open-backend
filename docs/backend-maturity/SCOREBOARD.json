@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 88,
-  "checksTotal": 88,
+  "checksPass": 89,
+  "checksTotal": 89,
   "pillars": [
     {
       "id": "OB01",
@@ -743,6 +743,12 @@
           "status": "PASS",
           "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
           "tests": 3
+        },
+        {
+          "file": "packages/platform/test/lf07-silk-reuse.test.mjs",
+          "status": "PASS",
+          "reason": "3 ca: 3 qua · 0 trượt · 0 bỏ qua",
+          "tests": 3
         }
       ]
     }
@@ -932,8 +938,8 @@
     },
     {
       "id": "LF-07",
-      "status": "planned",
-      "ref": null
+      "status": "merged",
+      "ref": "docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent"
     },
     {
       "id": "LF-08",

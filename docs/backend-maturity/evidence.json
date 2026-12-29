@@ -2457,9 +2457,9 @@
       "at": "2026-12-29T04:16:16.056Z"
     },
     "packages/platform/test/lean09-runtime-denial.test.mjs": {
-      "sha": "e2428dded10d78c42db36026dab450388da500c1927e57bdd5afe07abfa4f11c",
+      "sha": "30b7b2f10549c92ac2a3bc6a90419a3f8c049a29228038b6c06326c66983f869",
       "exit": 0,
-      "ms": 12519,
+      "ms": 29977,
       "tests": [
         {
           "name": "ma trận LEAN-09: đủ sáu lớp; mọi ô trỏ test cũ còn tồn tại đúng tên",
@@ -2490,8 +2490,8 @@
           "status": "pass"
         }
       ],
-      "commit": "d0f826079833bb64234bf0ef80113dee6eafce96",
-      "at": "2026-12-29T04:27:56.995Z"
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:55:20.120Z"
     },
     "packages/platform/test/lean04-destructive-migration.test.mjs": {
       "sha": "4511c14068295de16147327042ab51b60522f74c028f831407641b853a2a5c8f",
@@ -2618,9 +2618,9 @@
       "at": "2026-12-29T07:55:24.398Z"
     },
     "packages/platform/test/lf10-m3-journey.test.mjs": {
-      "sha": "13ef4b20670eb2d7dda3036bb82f413f5aadac70facc28045911bbd3b7ebe442",
+      "sha": "a255cb3ac7a85cebdaff21ab634524f1f749829ba58f02af02cc540c76e83167",
       "exit": 0,
-      "ms": 15615,
+      "ms": 40914,
       "tests": [
         {
           "name": "LF-10 M3: tạo ghi chú ⇒ luồng sự kiện miền ⇒ việc nền (một lần) ⇒ thông báo trong ứng dụng qua SSE; người đọc và đơn vị khác không nhận gì ngoài phần của mình",
@@ -2631,8 +2631,8 @@
           "status": "pass"
         }
       ],
-      "commit": "efa53ac35cfdaf3a0c5c2c6824a8a280952b1f4a",
-      "at": "2026-12-29T08:11:25.883Z"
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:54:33.772Z"
     },
     "packages/platform/test/lf09-mcp-collection-read.test.mjs": {
       "sha": "23049513d08b31aca9475f0dc96a4e171b23e7640101115ba6ac2fbbd5d383e4",
@@ -2767,6 +2767,27 @@
       ],
       "commit": "3a92fb7397182c5028a2e899aa97ba5f2d48137b",
       "at": "2026-12-29T14:34:16.526Z"
+    },
+    "packages/platform/test/lf07-silk-reuse.test.mjs": {
+      "sha": "5b7d4c7565858b4f0f26f7570ce37f725c195e7d3ba145817f385e3db723c289",
+      "exit": 0,
+      "ms": 15861,
+      "tests": [
+        {
+          "name": "LF-07: the receipt passes silk-ref fail-closed, and lists exactly the Silks the samples reuse",
+          "status": "pass"
+        },
+        {
+          "name": "LF-07: each reused Silk rule is asserted by a sample test that exists, names the Silk next to it and checks the rule's oracle",
+          "status": "pass"
+        },
+        {
+          "name": "LF-07: a tampered or unknown Silk reference in the receipt is refused",
+          "status": "pass"
+        }
+      ],
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:54:49.941Z"
     }
   }
 }
