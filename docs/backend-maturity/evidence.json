@@ -2528,9 +2528,9 @@
       "at": "2026-12-29T05:11:18.972Z"
     },
     "packages/cli/test/lean02-runtime.test.mjs": {
-      "sha": "62e82ecb750fece2bece37b7ea4c2196ab2a984acf47f21a577808fa3599573b",
+      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
       "exit": 0,
-      "ms": 533,
+      "ms": 506,
       "tests": [
         {
           "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
@@ -2553,8 +2553,8 @@
           "status": "pass"
         }
       ],
-      "commit": "5a09c0120c69354d02ea4abda3ad7f3fbba1f5a0",
-      "at": "2026-12-29T07:51:44.288Z"
+      "commit": "ae99f54540c59e368fdd0cf1cc3cedb3f9b7e01b",
+      "at": "2026-12-29T08:36:55.402Z"
     },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
       "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
@@ -2613,6 +2613,27 @@
       ],
       "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
       "at": "2026-12-29T07:55:24.398Z"
+    },
+    "packages/cli/test/lean10-footprint.test.mjs": {
+      "sha": "249e3bbb7c49dc66b5b79e7bb8bb3473c551f12e9cc716ef3b75210229668c06",
+      "exit": 0,
+      "ms": 666,
+      "tests": [
+        {
+          "name": "the committed LEAN-10 record passes its check; its commit exists; the markdown carries the numbers",
+          "status": "pass"
+        },
+        {
+          "name": "stat is nearest-rank (a measured value), stats counts passed / failed",
+          "status": "pass"
+        },
+        {
+          "name": "the check refuses a record that is old, incomplete, edited or no longer matches the template",
+          "status": "pass"
+        }
+      ],
+      "commit": "ae99f54540c59e368fdd0cf1cc3cedb3f9b7e01b",
+      "at": "2026-12-29T08:36:56.138Z"
     }
   }
 }
