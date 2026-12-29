@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 36 / 100 · stage M1 · checks 78/78 PASS**
+**Verified score 36 / 100 · stage M1 · checks 79/79 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -36,7 +36,6 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 |---|---|---|---|
 | OB03-R3 | M2 | policy editor in the console | packages/web-shell/src/roles-screen.tsx (roles only) |
 | OB08-R3 | M3 | files, jobs / events, logs, API playground screens | core/jobs-actions.ts has no screen |
-| OB12-R2 | M4 | job timeout, crash counter for poison events, cron expressions | job timeout (#1069) and claim/lease before handler for poison events (L-259, #1062); cron expressions deferred (M4, needs a schedule-model decision) |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), but their targets wait for the owner (Q-OB15-RTO, Q-OB15-RPO in docs/ops/OB15-SLO-RTO-RPO.md); CI still missing (ADR-0016) |
 | OB16-R2 | M3 | independent agent reuses a canonical Silk with receipts | fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner |
 
@@ -169,6 +168,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB12 | `packages/platform/test/jobs-run-at.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/ob12-job-timeout.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB12 | `packages/platform/test/ob-l3-dispatcher-notify.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB12 | `packages/platform/test/ob12-cron.test.mjs` | PASS | 8 ca: 8 qua · 0 trượt · 0 bỏ qua |
 | OB13 | `packages/platform/test/notify-rules.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB13 | `packages/platform/test/ob13-notify-outside-tx.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB13 | `packages/platform/test/ob13-r2-bundled-senders.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
