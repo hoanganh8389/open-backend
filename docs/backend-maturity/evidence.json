@@ -2535,35 +2535,6 @@
       "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
       "at": "2026-12-29T05:11:18.972Z"
     },
-    "packages/cli/test/lean02-runtime.test.mjs": {
-      "sha": "62e82ecb750fece2bece37b7ea4c2196ab2a984acf47f21a577808fa3599573b",
-      "exit": 0,
-      "ms": 533,
-      "tests": [
-        {
-          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
-          "status": "pass"
-        },
-        {
-          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
-          "status": "pass"
-        },
-        {
-          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
-          "status": "pass"
-        },
-        {
-          "name": "the gate definition is written in the maturity README",
-          "status": "pass"
-        },
-        {
-          "name": "every app template package.json declares engines.node = MIN_NODE",
-          "status": "pass"
-        }
-      ],
-      "commit": "5a09c0120c69354d02ea4abda3ad7f3fbba1f5a0",
-      "at": "2026-12-29T07:51:44.288Z"
-    },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
       "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
       "exit": 0,
@@ -2664,10 +2635,60 @@
       "commit": "1521e2592ce9b88d4adaf460d1913678b681e306",
       "at": "2026-12-29T08:19:35.613Z"
     },
+    "packages/cli/test/lean10-footprint.test.mjs": {
+      "sha": "249e3bbb7c49dc66b5b79e7bb8bb3473c551f12e9cc716ef3b75210229668c06",
+      "exit": 0,
+      "ms": 4757,
+      "tests": [
+        {
+          "name": "the committed LEAN-10 record passes its check; its commit exists; the markdown carries the numbers",
+          "status": "pass"
+        },
+        {
+          "name": "stat is nearest-rank (a measured value), stats counts passed / failed",
+          "status": "pass"
+        },
+        {
+          "name": "the check refuses a record that is old, incomplete, edited or no longer matches the template",
+          "status": "pass"
+        }
+      ],
+      "commit": "3269abd915080e37af25803230b65499592d0fd1",
+      "at": "2026-12-29T08:53:08.706Z"
+    },
+    "packages/cli/test/lean02-runtime.test.mjs": {
+      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
+      "exit": 0,
+      "ms": 632,
+      "tests": [
+        {
+          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
+          "status": "pass"
+        },
+        {
+          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
+          "status": "pass"
+        },
+        {
+          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
+          "status": "pass"
+        },
+        {
+          "name": "the gate definition is written in the maturity README",
+          "status": "pass"
+        },
+        {
+          "name": "every app template package.json declares engines.node = MIN_NODE",
+          "status": "pass"
+        }
+      ],
+      "commit": "336ace45020b9e6f9064922d5ee46e765719d674",
+      "at": "2026-12-29T13:35:02.543Z"
+    },
     "packages/server/test/lf10-server-flags.test.mjs": {
       "sha": "8de2c565aa90573563aa7ec35840df8c14e818ae9e84179ac5d00892f11f265f",
       "exit": 0,
-      "ms": 13957,
+      "ms": 12439,
       "tests": [
         {
           "name": "LF-10 flags off (default): same routes and same OpenAPI as no flag; none of the new paths exists",
@@ -2678,8 +2699,8 @@
           "status": "pass"
         }
       ],
-      "commit": "66e538b53df62b685acecb518d7499ddc6039b46",
-      "at": "2026-12-29T13:37:49.771Z"
+      "commit": "0c7a5672de249ca2b66a441f710c6aeb6946fbb3",
+      "at": "2026-12-29T13:42:15.891Z"
     }
   }
 }

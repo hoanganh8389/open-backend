@@ -827,9 +827,12 @@
     },
     {
       "id": "LEAN-10",
-      "status": "NOT_RUN",
-      "why": "no check listed",
-      "checks": []
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "checks": [
+        "packages/cli/test/lean10-footprint.test.mjs",
+        "packages/cli/test/lean02-runtime.test.mjs"
+      ]
     }
   ],
   "m2a": {
