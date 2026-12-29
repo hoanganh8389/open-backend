@@ -28,7 +28,7 @@ Một bản cài Lean (`templates/tarball-app`) hôm nay chỉ có API: đăng n
 | o2 | Collections: mỗi `defineEntity` người gọi đọc được | `GET /api/v1/meta/entities` (`core.meta.entities`, lọc theo quyền read, bỏ module đã tắt) |
 | o3 | Bản ghi: danh sách phân trang con trỏ, sheet tạo mới dựng từ trường, lỗi trường kèm mã, `Idempotency-Key` mỗi sheet | route sinh từ `defineEntity`: list / get / create / update (`PATCH`) / archive |
 | o4 | Schema (chỉ đọc): trường, phần mở rộng của app, action và route | `entityMeta` qua `GET /api/v1/meta/entities` + `/api/v1/openapi.json` |
-| o5 | Rules (chỉ đọc tới OB03-R2): quyền mỗi action × vai, cách ly đơn vị | quyền trong `entityMeta.permissions`; vai từ `GET /api/v1/roles` (cần `users:write`; thiếu quyền ⇒ chỉ hiện mã quyền) |
+| o5 | Rules (chỉ đọc tới OB03-R2; collection khai `access` ⇒ màn sửa luật r1…r5, [CONSOLE-RULES.md](CONSOLE-RULES.md) <!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 -->): quyền mỗi action × vai, cách ly đơn vị | quyền trong `entityMeta.permissions`; vai từ `GET /api/v1/roles` (cần `users:write`; thiếu quyền ⇒ chỉ hiện mã quyền) |
 | o6 | Module: tĩnh / đóng gói, băm lock, degraded, không nạp (kèm cách sửa); bật / tắt theo đơn vị | `GET /api/v1/modules` (`core.module.list`), `POST /api/v1/modules/:key/disable|enable` (có lý do, `settings:write`) |
 | o7 | Bốn trạng thái: đang tải · rỗng · lỗi có cách sửa + mã · không có quyền; nút khoá có lý do; phiên bị thu hồi | — |
 | o8 | Điện thoại 390 px: collections thành thẻ, bản ghi thành thẻ + trang sau, tạo trong sheet đáy, nút 44 px | — |

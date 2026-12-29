@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 36 / 100 · stage M1 · checks 79/79 PASS**
+**Verified score 38 / 100 · stage M1 · checks 80/80 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -15,7 +15,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 |---|---:|---|---:|---|---|---:|---|
 | OB01 Project / instance | 8 | C2 | 3.2 | OB-L4 | OB-L4 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB02 Auth / session / credentials | 9 | C2 | 3.6 | OB-L2 | OB-L2 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB03 Authorization / RLS / policy | 10 | C1 | 2 | OB-L1 | OB-L1 | 55 % | Lean requirement missing: OB03-R3 |
+| OB03 Authorization / RLS / policy | 10 | C2 | 4 | OB-L1 | OB-L1 | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB04 Data API over app-owned tables | 8 | C2 | 3.2 | OB-L1 | OB-L1 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB05 Schema / migrations | 7 | C2 | 2.8 | OB-L1 | OB-L1 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB06 REST / OpenAPI | 8 | C2 | 3.2 | OB-L2 | OB-L2 | 60 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
@@ -34,7 +34,6 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Requirement | Stage | What | Where |
 |---|---|---|---|
-| OB03-R3 | M2 | policy editor in the console | packages/web-shell/src/roles-screen.tsx (roles only) |
 | OB08-R3 | M3 | files, jobs / events, logs, API playground screens | core/jobs-actions.ts has no screen |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), targets approved by the owner 2026-12-29 (RTO ≤ 5 min at the measured small size, met; one export every 24 h; docs/ops/OB15-SLO-RTO-RPO.md); size-scaled drill at ~1 GB dump does not meet 5 min on this machine (docs/ops/ob15-rto-size-1024mb.json); CI still missing (ADR-0016), so partial |
 | OB16-R2 | M3 | independent agent reuses a canonical Silk with receipts | fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner |
@@ -126,6 +125,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB03 | `packages/platform/test/ob03-r2-view-window.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/ob-b1-system-scope.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB03 | `packages/platform/test/ob-b1-explicit-tenant.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
+| OB03 | `packages/server/test/ob03-r3-rules-editor.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/list-action.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/search.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/stab-ps02-query-budget.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |

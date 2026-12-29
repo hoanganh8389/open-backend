@@ -36,6 +36,28 @@ export const MSG = {
     'st.retry': 'Retry', 'st.signIn': 'Sign in again',
     'na.title': 'Not on this instance', 'na.hint': 'This screen needs the {a} actions, which this server does not mount.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Every action you may call, read from /api/v1/openapi.json with your session.',
+    // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
+    'rr.src': 'declared with access (OB03-R2)', 'rr.iso': 'Tenant isolation', 'rr.isoOn': 'always on', 'rr.edit': 'Edit rules…', 'rr.editing': 'Editing',
+    'rr.legend': '✓ granted · — not granted (deny by default) · ✗ removed by a deny rule. Source: GET /api/v1/roles/matrix.',
+    'rr.op.delete': 'delete = archive', 'rr.na': 'not generated',
+    'rr.place': 'Where each role holds', 'rr.placeHint': 'A person given a role at one branch lists and opens only rows of that branch; given it for the whole tenant, all rows. Assignments are edited on Users, not here.',
+    'rr.cond': 'Conditions on a rule', 'rr.condBadge': 'read only', 'rr.condHint': '"Only rows I created" and "documents of the last N days" are understood by the server, in lists and on each row. Stored conditions wait for a later release; they are not edited here.',
+    'rr.noAccess': 'No rules to edit here', 'rr.noAccessHint': 'This collection is declared with read / write permissions, not per operation. Its rule is {r} / {w}; edit them on Roles.',
+    'rr.noCustom': 'No custom roles yet', 'rr.noCustomHint': 'Only system roles exist; they are defined in code and locked. Create a role on Roles, then give it permissions here.',
+    'rr.readOnly': 'Read only for you', 'rr.pick': 'Role to change', 'rr.unsaved': '{n} changes not saved',
+    'rr.lockNote': 'System roles are defined in code and locked here. A click only marks a cell; nothing is saved until you confirm.',
+    'rr.sheet': 'Change {r}', 'rr.stepChoose': '① Choose', 'rr.stepConfirm': '② Confirm', 'rr.grant': 'Grant {p}', 'rr.revoke': 'Remove grant {p}',
+    'rr.reason': 'Why * (3–500 characters, kept in the role history)', 'rr.reasonShort': 'Write why, 3 to 500 characters.', 'rr.nothing': 'Mark at least one cell.',
+    'rr.via': 'Saved through core.roles.update (PATCH /api/v1/roles/{r}, version {v}). Needs users:write. No other write path.',
+    'rr.review': 'Review {n} changes →', 'rr.confirm': 'Confirm changes to {r}', 'rr.before': 'Before', 'rr.after': 'After',
+    'rr.people': '{n} people hold this role. After saving, the change applies from each person\'s next request.', 'rr.archive': 'Archive is not a hard delete; archived rows can be restored.',
+    'rr.back': '← Back', 'rr.save': 'Save {n} changes',
+    'rr.password': 'Your password', 'rr.passwordHint': 'This change opens a high-risk permission. Re-enter your password (valid 10 minutes), then save again.', 'rr.wrongPw': 'Wrong password. Try again.',
+    'rr.saved': 'Saved: {r} is now version {v}.', 'rr.stale': 'Someone else changed this role', 'rr.staleHint': 'Nothing was saved. Reload the role, check their change, and mark yours again.', 'rr.reload': 'Reload role',
+    'rr.forbidden': 'Not allowed', 'rr.forbiddenHint': 'The server refused: your role lacks this permission, or a rule exceeds what you may grant.',
+    'rr.lock.na': 'This operation is not generated for the collection.', 'rr.lock.system': 'System role, defined in code: not editable here.',
+    'rr.lock.deny': 'Removed by deny rule {by}: deny rules are edited on Roles.', 'rr.lock.base': 'Comes from the base role: change it on Roles.',
+    'rr.lock.implied': 'Granted through another permission, not a rule of its own.', 'rr.lock.restriction': 'Restriction role: only deny rules.',
     yes: 'yes', no: 'no', cancel: 'Cancel',
   },
   vi: {
@@ -69,6 +91,28 @@ export const MSG = {
     'st.retry': 'Thử lại', 'st.signIn': 'Đăng nhập lại',
     'na.title': 'Bản cài này không có', 'na.hint': 'Màn này cần các action {a}, máy chủ này không gắn.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Mọi action bạn được gọi, đọc từ /api/v1/openapi.json bằng phiên của bạn.',
+    // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — words of the rules editor (r1…r5)
+    'rr.src': 'khai theo thao tác (OB03-R2)', 'rr.iso': 'Cách ly đơn vị', 'rr.isoOn': 'luôn bật', 'rr.edit': 'Sửa luật…', 'rr.editing': 'Đang sửa',
+    'rr.legend': '✓ được cấp · — không cấp (đóng mặc định) · ✗ bị luật Cấm gỡ. Nguồn: GET /api/v1/roles/matrix.',
+    'rr.op.delete': 'delete = lưu trữ', 'rr.na': 'không sinh',
+    'rr.place': 'Vai giữ ở đâu', 'rr.placeHint': 'Người được gán vai ở một chi nhánh chỉ thấy và mở dòng của chi nhánh đó; gán cho cả đơn vị thì thấy hết. Lần gán sửa ở màn Người dùng, không ở đây.',
+    'rr.cond': 'Điều kiện của luật', 'rr.condBadge': 'chỉ đọc', 'rr.condHint': '"Chỉ dòng tôi lập" và "chứng từ N ngày gần đây" máy chủ hiểu, ở danh sách và từng dòng. Lưu điều kiện chờ bản sau; không sửa ở đây.',
+    'rr.noAccess': 'Không có luật để sửa ở đây', 'rr.noAccessHint': 'Bộ sưu tập này khai quyền đọc / ghi, không theo thao tác. Luật của nó là {r} / {w}; sửa ở màn Vai.',
+    'rr.noCustom': 'Chưa có vai riêng', 'rr.noCustomHint': 'Chỉ có vai hệ thống; chúng định nghĩa trong mã và bị khoá. Tạo vai ở màn Vai rồi cấp quyền ở đây.',
+    'rr.readOnly': 'Bạn chỉ xem', 'rr.pick': 'Vai cần sửa', 'rr.unsaved': '{n} thay đổi chưa lưu',
+    'rr.lockNote': 'Vai hệ thống định nghĩa trong mã, khoá ở đây. Bấm ô chỉ đánh dấu; chưa lưu gì cho tới khi xác nhận.',
+    'rr.sheet': 'Sửa {r}', 'rr.stepChoose': '① Chọn', 'rr.stepConfirm': '② Xác nhận', 'rr.grant': 'Cấp {p}', 'rr.revoke': 'Gỡ cấp {p}',
+    'rr.reason': 'Lý do * (3–500 ký tự, ghi vào lịch sử vai)', 'rr.reasonShort': 'Viết lý do, 3 đến 500 ký tự.', 'rr.nothing': 'Đánh dấu ít nhất một ô.',
+    'rr.via': 'Lưu qua core.roles.update (PATCH /api/v1/roles/{r}, phiên bản {v}). Cần users:write. Không có đường ghi khác.',
+    'rr.review': 'Xem lại {n} thay đổi →', 'rr.confirm': 'Xác nhận thay đổi của {r}', 'rr.before': 'Trước', 'rr.after': 'Sau',
+    'rr.people': '{n} người giữ vai này. Lưu xong, thay đổi có hiệu lực từ yêu cầu kế tiếp của mỗi người.', 'rr.archive': 'Lưu trữ không phải xoá cứng; dòng đã lưu trữ khôi phục được.',
+    'rr.back': '← Quay lại', 'rr.save': 'Lưu {n} thay đổi',
+    'rr.password': 'Mật khẩu của bạn', 'rr.passwordHint': 'Thay đổi này mở quyền rủi ro cao. Nhập lại mật khẩu (hiệu lực 10 phút) rồi lưu lại.', 'rr.wrongPw': 'Sai mật khẩu. Thử lại.',
+    'rr.saved': 'Đã lưu: {r} giờ là phiên bản {v}.', 'rr.stale': 'Người khác vừa sửa vai này', 'rr.staleHint': 'Chưa lưu gì. Tải lại vai, xem thay đổi của họ rồi đánh dấu lại.', 'rr.reload': 'Tải lại vai',
+    'rr.forbidden': 'Không được phép', 'rr.forbiddenHint': 'Máy chủ từ chối: vai của bạn thiếu quyền này, hoặc luật vượt quá phần bạn được cấp.',
+    'rr.lock.na': 'Bộ sưu tập không sinh thao tác này.', 'rr.lock.system': 'Vai hệ thống, định nghĩa trong mã: không sửa ở đây.',
+    'rr.lock.deny': 'Bị luật Cấm {by} gỡ: luật Cấm sửa ở màn Vai.', 'rr.lock.base': 'Đến từ vai gốc: sửa ở màn Vai.',
+    'rr.lock.implied': 'Có nhờ quyền khác kéo theo, không phải luật riêng.', 'rr.lock.restriction': 'Vai hạn chế: chỉ nhận luật Cấm.',
     yes: 'có', no: 'không', cancel: 'Huỷ',
   },
 };
@@ -220,4 +264,114 @@ export function moduleRows(locale, modules, perms) {
 /** Route table from an OpenAPI document of the core (`x-bizcity-action` on each operation). */
 export function apiRows(routes) {
   return Object.entries(routes ?? {}).map(([id, r]) => ({ id, method: r.method, path: r.path })).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// ---- OB03-R3 rules editor (docs/ui/CONSOLE-RULES.md, frames r1…r5) ------------------------------------------------------------------------
+// [2026-12-29 11:04 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — pure model of the rules editor: operations × roles from core.meta.entities `access` (G4) and
+//   core.roles.matrix; which cell may be marked and why not; one role per save (Q3); the core.roles.update input; outcomes; step-up then retry (R-USER-29, L-270).
+
+/** The five operations of a collection, in the order of the mockup. */
+export const OPERATIONS = ['list', 'view', 'create', 'update', 'delete'];
+
+/** Rows of r1: one per operation with the permission it needs (`null` = the operation is not generated). `null` when the collection has no per-operation `access`. */
+export function accessRows(entity) {
+  const a = entity?.access;
+  if (!a) return null;
+  return OPERATIONS.map((op) => ({ op, needs: a[op] ?? null }));
+}
+
+/** Role columns of r1 from `core.roles.matrix`: active roles; system roles are locked (defined in code). */
+export function ruleCols(matrix) {
+  return (matrix?.roles ?? []).filter((r) => r.isActive !== false).map((r) => ({
+    key: r.key, label: r.label, system: r.type === 'system', admin: !!r.admin, kind: r.kind ?? null, version: r.version ?? null, holders: r.holders ?? 0,
+  }));
+}
+
+/** One cell: `yes` granted · `no` not granted (deny by default) · `denied` removed by a deny rule · `na` operation not generated. */
+export function ruleCell(matrix, needs, roleKey) {
+  if (!needs) return { cell: 'na' };
+  const c = (matrix?.permissions ?? []).find((p) => p.key === needs)?.cells?.[roleKey];
+  if (!c) return { cell: 'no', from: null };
+  if (c.deniedBy) return { cell: 'denied', deniedBy: c.deniedBy, from: c.from };
+  return c.granted ? { cell: 'yes', from: c.from } : { cell: 'no', from: null };
+}
+
+/**
+ * Why a cell of `col` for permission `needs` may not be marked, or `null` when it may.
+ * `rules` = active rules of the role (core.roles.get), `perms` = the editor's own permissions (an allow rule needs the editor to hold it, server side too).
+ */
+export function cellLock(locale, { col, needs, cell, rules, perms }) {
+  if (!needs || cell.cell === 'na') return { why: tr(locale, 'rr.lock.na') };
+  if (col.system) return { why: tr(locale, 'rr.lock.system') };
+  if (cell.cell === 'denied') return { why: tr(locale, 'rr.lock.deny', { by: cell.deniedBy }) };
+  if (cell.cell === 'yes') {
+    if (cell.from === 'base') return { why: tr(locale, 'rr.lock.base') };
+    if (!(rules ?? []).some((r) => r.effect === 'allow' && r.permission === needs)) return { why: tr(locale, 'rr.lock.implied') };
+    return null;
+  }
+  if (col.kind === 'restriction') return { why: tr(locale, 'rr.lock.restriction') };
+  if (!can(perms, needs)) return { why: tr(locale, 'lock.perm', { p: needs }) };
+  return null;
+}
+
+/** Toggle a mark: `marks` is `{ [permission]: 'add' | 'remove' }`; a cell already granted is marked `remove`, one not granted `add`; a second click clears it. */
+export function toggleMark(marks, needs, cell) {
+  const next = { ...marks };
+  if (next[needs]) delete next[needs];
+  else next[needs] = cell.cell === 'yes' ? 'remove' : 'add';
+  return next;
+}
+
+/**
+ * The core.roles.update input for one role (Q3) and the changes to show in the confirm step (r3).
+ * `role` = core.roles.get of the role (version + active rules). Reason 3–500 characters (also the reason of each removed rule).
+ * Returns `{ error }` when there is nothing to save or the reason is too short.
+ */
+export function planChange(locale, entity, role, marks, reason) {
+  const perms = Object.keys(marks ?? {});
+  if (!perms.length) return { error: tr(locale, 'rr.nothing') };
+  const why = String(reason ?? '').trim();
+  if (why.length < 3 || why.length > 500) return { error: tr(locale, 'rr.reasonShort') };
+  const rows = accessRows(entity) ?? [];
+  const opsOf = (p) => rows.filter((r) => r.needs === p).map((r) => r.op);
+  const addRules = []; const removeRules = []; const changes = [];
+  for (const p of perms.sort()) {
+    if (marks[p] === 'add') addRules.push({ permission: p, effect: 'allow' });
+    else {
+      const rule = (role?.rules ?? []).find((r) => r.effect === 'allow' && r.permission === p);
+      if (!rule) return { error: tr(locale, 'rr.lock.implied') };
+      removeRules.push({ ruleId: String(rule.id), reason: why });
+    }
+    changes.push({ permission: p, change: marks[p], ops: opsOf(p) });
+  }
+  return {
+    input: { key: role.key, version: role.version, ...(addRules.length ? { addRules } : {}), ...(removeRules.length ? { removeRules } : {}), reason: why },
+    changes,
+  };
+}
+
+/** What a failed save means for the screen: `stale` (someone else changed the role) · `stepUp` (re-enter password) · `forbidden` · `session` · `error`. */
+export function saveOutcome(e) {
+  const reason = e?.details?.reason;
+  if (e?.status === 401 || e?.code === 'UNAUTHORIZED') return 'session';
+  if (e?.code === 'CONFLICT' && reason === 'VERSION_STALE') return 'stale';
+  if (e?.code === 'FORBIDDEN' && reason === 'AUTH_STEP_UP_REQUIRED') return 'stepUp';
+  if (e?.status === 403 || e?.code === 'FORBIDDEN') return 'forbidden';
+  return 'error';
+}
+
+/**
+ * Save one plan through `call(id, input)` — core.roles.update only. When the server asks for a fresh password (AUTH_STEP_UP_REQUIRED, L-270):
+ * without `password` ⇒ `{ status: 'needPassword' }` (the sheet shows the password field); with it ⇒ core.auth.step-up, then the same update once more.
+ * Returns `{ status: 'saved', role }` or `{ status: <saveOutcome>, error }`.
+ */
+export async function saveRules(call, plan, { password } = {}) {
+  const once = () => call('core.roles.update', plan.input);
+  try { return { status: 'saved', role: await once() }; } catch (e) {
+    const k = saveOutcome(e);
+    if (k !== 'stepUp') return { status: k, error: e };
+    if (!password) return { status: 'needPassword', error: e };
+    try { await call('core.auth.step-up', { password }); } catch (e2) { const k2 = saveOutcome(e2); return { status: k2 === 'stepUp' ? 'needPassword' : k2, error: e2, wrongPassword: k2 === 'stepUp' }; }
+    try { return { status: 'saved', role: await once() }; } catch (e3) { return { status: saveOutcome(e3), error: e3 }; }
+  }
 }

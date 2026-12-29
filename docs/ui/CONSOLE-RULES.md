@@ -87,15 +87,17 @@ OB03-R3 trên bảng Lean ("policy editor in the console") còn thiếu. Khung o
 
 ## 6. Checklist (đã duyệt, đang làm)
 
-**A — màn theo mockup:**
-- r1 đọc, mở từ o2 / o3, thay o5;
-- r2 đánh dấu + sheet + lý do;
-- r3 xác nhận + ba kết quả;
-- r4 cho từng trạng thái;
-- r5.
+**A — màn theo mockup:** <!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 --> (ảnh mã thật: `mockup-shots/r*-rules-that-*.png`, chụp bằng `packages/server/test/fixtures/console-shots.mjs` trên trình duyệt headless)
+- [x] r1 đọc, mở từ tab Rules của collection khai `access`, thay o5 (collection khai `permissions` cũ: giữ o5 + thẻ "No rules to edit here");
+- [x] r2 đánh dấu (một vai mỗi lần, chọn bằng chip) + sheet + lý do;
+- [x] r3 xác nhận (trước → sau, số người giữ vai) + ba kết quả: đã lưu · `VERSION_STALE` (nút tải lại) · `FORBIDDEN`; `AUTH_STEP_UP_REQUIRED` ⇒ ô mật khẩu, `core.auth.step-up`, lưu lại một lần;
+- [x] r4: đang tải · lỗi · chỉ xem (thiếu `users:write` ⇒ nút khoá kèm lý do) · không có vai riêng · không phải quản trị ⇒ 404 của lõi (cổng console sẵn có);
+- [x] r5: điện thoại hiện một vai một lúc (chip), ô bấm 44 px, sheet dưới đáy.
 
 **B — mã:**
 - [x] G4 (OB-L1): `access` tuỳ chọn trong `core.meta.entities` + test (`ob03-g4-meta-access`); <!-- [2026-12-29 10:37 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 -->
-- màn trong console (OB-L4), chỉ gọi `core.roles.matrix` / `core.roles.list` / `core.roles.update`;
-- test: thiếu `users:write` ⇒ nút khoá và `PATCH` trả `FORBIDDEN`; `version` cũ ⇒ `VERSION_STALE`, không ghi; không có `devtools:read` ⇒ 404;
-- self-check trình duyệt cho màn.
+- [x] #1163 (OB03-R3a, L-270): `core.roles.update` đòi xác thực lại khi mở quyền rủi ro cao; <!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 -->
+- [x] màn trong console (làm ở lane OB-L1 theo điều phối, mã console của OB-L4): chỉ gọi `core.roles.matrix` / `core.roles.get` / `core.roles.update` (+ `core.auth.step-up`); máy chủ gắn thêm đúng hai action vai này khi bật console, các action ghi vai khác vẫn không gắn;
+- [x] test `packages/server/test/ob03-r3-rules-editor.test.mjs` (dưới `oc_app`): mô hình (ô khoá có lý do, một vai mỗi lần, đầu vào update, kết quả) + đường thật: quyền cao ⇒ cần mật khẩu, sai mật khẩu, step-up rồi lưu, `version` cũ ⇒ `VERSION_STALE`, người đọc ⇒ `FORBIDDEN`; 404 cho người không phải quản trị nằm ở `ob08-console.test.mjs`;
+- [x] bằng chứng trình duyệt: `console-shots.mjs` lái trình duyệt thật qua r1 → r2 → r3 → đã lưu → r4 → r5 (không lỗi console).
+- Còn mở: màn Vai của web-shell (`roles-edit-model.ts`) cần cùng cách xử lý `AUTH_STEP_UP_REQUIRED` ở bản vá sau (lane I).
