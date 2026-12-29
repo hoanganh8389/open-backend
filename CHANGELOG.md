@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 02:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 -->
+- **LF-09, "MCP read" slice: an agent reading a collection over `/mcp` sees exactly what REST shows the same caller.** New test `packages/platform/test/lf09-mcp-collection-read.test.mjs`, run on a real Fastify server with real API keys and real PostgreSQL under `oc_app`:
+  - `tools/list` shows the collection's read tools;
+  - `<key>.list` returns the same rows and total as REST for a tenant-wide manager, a store-7 clerk, a creator-only user and a user of another tenant (place and creator rules apply before counting, search and paging);
+  - `<key>.get` gives the same result or error code as REST for every person × row; another tenant's row returns NOT_FOUND.
+  - No code change was needed: parity already held. A mutation check confirms the test can fail: with the list row filter removed, 2 of 4 tests fail.
+  - Not covered by this slice: collection draft, migration plan, external SDK.
+
 <!-- [2026-12-29 03:24 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B -->
 - `createServer` gains three opt-in flags, all off by default: `files` (signed links, download, revoke, uploads for declared targets), `streams` (notification and domain-event SSE) and `notifications` (in-app notification reads and settings). With the flags off, routes and OpenAPI are unchanged.
 

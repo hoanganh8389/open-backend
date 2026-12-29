@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 85,
-  "checksTotal": 85,
+  "checksPass": 86,
+  "checksTotal": 86,
   "pillars": [
     {
       "id": "OB01",
@@ -206,6 +206,12 @@
         },
         {
           "file": "packages/platform/test/lf03-lean-collection-journey.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
+        },
+        {
+          "file": "packages/platform/test/lf09-mcp-collection-read.test.mjs",
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
@@ -921,8 +927,8 @@
     },
     {
       "id": "LF-09",
-      "status": "planned",
-      "ref": null
+      "status": "in-progress",
+      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started"
     },
     {
       "id": "LF-10",
