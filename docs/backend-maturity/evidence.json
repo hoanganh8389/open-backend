@@ -227,9 +227,9 @@
       ]
     },
     "packages/platform/test/stab-si03-revocation.test.mjs": {
-      "sha": "de9412a9febc582d4b372b9aaa6c16866f064c625e42707222fed912e0d9c6a3",
+      "sha": "3704030579b4a3f39cbf5aabfadad4f5b8133ff8b7402ecfeee2630a84b1351a",
       "exit": 0,
-      "ms": 26010,
+      "ms": 8753,
       "tests": [
         {
           "name": "STAB SI-03 positive: gán owner rồi thu hồi ⇒ yêu cầu kế tiếp không còn owner",
@@ -247,7 +247,9 @@
           "name": "STAB SI-03 known-limit: đường không phiên bản giữ vai cũ trong hạn 15 giây (hạn chưa duyệt)",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:53:01.597Z"
     },
     "packages/platform/test/api-key-resolver.test.mjs": {
       "sha": "e3b232878be72cd112a32bc973bb935b753688481b70fb91466e3892a3adba43",
@@ -417,9 +419,9 @@
       "at": "2026-12-28T20:33:52.673Z"
     },
     "packages/platform/test/stab-ps02-query-budget.test.mjs": {
-      "sha": "1bcfb8dc43ad49145036255a768ab5ba2f31c2fec37163628096d6a7f878d12f",
+      "sha": "fde32598f62c77cc2f982393282928a8dc99724225393050db6f43b030b3226b",
       "exit": 0,
-      "ms": 33170,
+      "ms": 8829,
       "tests": [
         {
           "name": "STAB PS-02 positive: đọc hoạt động với 1 và 25 ghi chú ⇒ cùng số câu, không nhóm n1",
@@ -433,7 +435,9 @@
           "name": "STAB PS-02 negative: đột biến đọc hoạt động kiểu N+1 ⇒ số câu tăng theo N, thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "0e4cabe95b8cd085354f00c0c8975fe86b7a93c4",
+      "at": "2026-12-28T22:02:17.449Z"
     },
     "packages/platform/test/lf03-lean-collection-journey.test.mjs": {
       "sha": "9b04d10109b237ccddc8732be97cbad73abfcf33b37504afe6f55194fca0b6e1",
@@ -780,9 +784,9 @@
       "at": "2026-12-28T11:49:02.833Z"
     },
     "packages/web-shell/test/dang-nhap.test.mjs": {
-      "sha": "9af629f30cfdf3c34f00fbf4ad8bd4e8c51c6760e76da075056927110cab1fb8",
+      "sha": "35c401c751d47d1b4119f87307144316581500af9ae77bb0b3ccf295a462cb3e",
       "exit": 0,
-      "ms": 40182,
+      "ms": 12844,
       "tests": [
         {
           "name": "thuần: mã đơn vị theo tên miền thắng ô nhập; rỗng thì không gửi; email bỏ khoảng trắng, mật khẩu giữ nguyên",
@@ -812,7 +816,9 @@
           "name": "qua HTTP: mật khẩu tạm ⇒ ChangePasswordScreen (u9 ④); lõi chặn việc khác tới khi đổi; đổi xong vào được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:53:14.536Z"
     },
     "packages/web-shell/test/nguoi-dung.test.mjs": {
       "sha": "60ec9e25157bd25280c9ce4ef4807549b61cdb2c2ff845fc290df0e1e7d751e4",
@@ -1059,9 +1065,9 @@
       "at": "2026-12-28T19:55:12.429Z"
     },
     "packages/server/test/at25-outbox.test.mjs": {
-      "sha": "18504620cf17c6fabfd839f0c328b3cf1f2af5c51c2d23f7523140bd841fe6d3",
+      "sha": "a63927252c350568cbd70277ce11ee9d0609d35e174098694796be4b714a4deb",
       "exit": 0,
-      "ms": 29752,
+      "ms": 24289,
       "tests": [
         {
           "name": "chuẩn bị: bảng hiệu ứng + đơn vị",
@@ -1083,7 +1089,9 @@
           "name": "AT-25 ca 3b: close() êm khi handler đang chạy ⇒ CHỜ handler xong rồi mới đóng; hiệu ứng commit đúng một lần",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:53:38.919Z"
     },
     "packages/platform/test/ob10-sse.test.mjs": {
       "sha": "39ab81a65ff210dc6a02e6c0bfd7e38745772d7ac1ed08a3fe068ba842a9252f",
@@ -1127,9 +1135,9 @@
       "at": "2026-12-28T19:55:24.442Z"
     },
     "packages/platform/test/file-links.test.mjs": {
-      "sha": "29e5d55eca6a1bf9aea44c50ac5509c4d233677b5fea5bb288b7a7439d49cd79",
+      "sha": "eaa6982dac7c1fbd59e08f14928e1d68f040744868705fd1f73692a3fb6ae77a",
       "exit": 0,
-      "ms": 10739,
+      "ms": 5970,
       "tests": [
         {
           "name": "vé (thuần): đúng ⇒ đọc được; sửa một ký tự / sai khuôn ⇒ FILE_LINK_INVALID; quá hạn ⇒ FILE_LINK_EXPIRED; không giải nội dung trước khi chữ ký đúng",
@@ -1151,7 +1159,9 @@
           "name": "quyền: không có documents:read ⇒ FORBIDDEN; trợ lý không xin được; hạn ngoài khung ⇒ lỗi",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "0e4cabe95b8cd085354f00c0c8975fe86b7a93c4",
+      "at": "2026-12-28T22:02:23.473Z"
     },
     "packages/platform/test/import-nen.test.mjs": {
       "sha": "b0e3de6b1c1a13932a1e43684dea1f6984f0e504dd713d50ea12dea0b2f81775",
@@ -1568,9 +1578,9 @@
       "at": "2026-12-28T19:55:34.070Z"
     },
     "packages/platform/test/ob-l3-dispatcher-notify.test.mjs": {
-      "sha": "fc4f0e249d0c7721c13d683681b8c607a353b9173158c7f6423b8e8b199aa031",
+      "sha": "dccb31cb54f1861de9ddba6564c6391369924e401fa015c14c53113fbb6cfc17",
       "exit": 0,
-      "ms": 23362,
+      "ms": 34836,
       "tests": [
         {
           "name": "(a) handler luôn ném: mỗi lần đếm một lượt, hết maxAttempts (mặc định 8) ⇒ dead, không gọi nữa, thấy qua core.events.status",
@@ -1589,8 +1599,8 @@
           "status": "pass"
         }
       ],
-      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
-      "at": "2026-12-28T12:29:27.381Z"
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:54:13.823Z"
     },
     "packages/platform/test/ob13-r2-bundled-senders.test.mjs": {
       "sha": "9a58b699ac942806f9d2fe1cdb9293963c4ce563e487dd2b69c8406a7d82459d",

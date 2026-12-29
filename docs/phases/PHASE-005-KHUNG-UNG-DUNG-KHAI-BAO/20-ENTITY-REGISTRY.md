@@ -111,6 +111,7 @@ defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, 
   - Xuất nền khi người gọi có lọc theo dòng ⇒ `FORBIDDEN`, dùng xuất ngay (≤ 10 000 dòng): việc nền chạy không có người gọi.
   - Cửa sổ xem `view_window_days` <!-- [2026-12-29 04:12 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW -->: khai `access.docDate` (trường kiểu `date` đã khai) là ngày chứng từ của dòng. `get` đọc nó từ dòng đã lưu; danh sách lọc `cột >= ngày địa phương (hôm nay − N)` với N do `listLimits` ở `core/authz` tìm bằng cách hỏi `explain` (chia đôi theo ngày, không chép luật), riêng cho dòng của mình và dòng người khác. Hai cửa sổ: rộng hơn thắng. Không khai `docDate`: luật có cửa sổ từ chối mọi dòng, ở `get` lẫn danh sách. Test `ob03-r2-view-window` kiểm danh sách == `get` cho từng người × từng dòng, có biên 30 / 31 ngày.
   - Chưa lọc: `edit_window_days` trên luật của quyền xem (danh sách coi giờ lập là bây giờ khi collection khai `createdAt`; luật cửa sổ sửa thường đặt trên quyền sửa, không trên quyền xem).
+- **Metadata (OB03-R3 G4)** <!-- [2026-12-29 10:37 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 -->: `core.meta.entities` nêu thêm `access` (năm quyền, `null` = thao tác không có, cùng `place` và `docDate` nếu khai) cho collection khai `access`; thực thể khai `permissions` cũ không có trường này. `createdAt` là tên cột nên không nêu. `entityMeta` không đổi.
 - `permissions: { read, write }` cũ giữ nguyên nghĩa: list = view = read; create = update = delete = write. Không khai cùng `access`.
 - **Ghép với RLS và các điểm còn lại của thiết kế #1108** <!-- [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — chuyển phần còn lại của #1108 vào đây trước khi đóng -->:
   - RLS (0038 / 0039) là ranh giới đơn vị, luôn bật, đóng khi thiếu đơn vị. Luật collection chỉ **thu hẹp** trong đơn vị, không bao giờ mở rộng RLS: hai lớp đều phải cho phép. Mọi bước chạy trong giao dịch của action (đơn vị đã gắn từ ngữ cảnh yêu cầu), không dùng `withSystemScope`.
@@ -118,6 +119,7 @@ defineCollection({ key: 'crm.lead', class: 'record', lifecycle: 'archive', …, 
   - Cột người lập cố định là `created_by` (lõi ghi lúc thêm); thiết kế có ý `owner` khai được, chưa làm vì chưa có collection cần cột khác.
   - Khoá API: chỉ quyền toàn đơn vị, không ghế, không lọc người lập (khoá không phải người), như mọi nơi trong lõi.
   - Điều kiện người lập lưu ở `tenant_role_rules.conditions`: CHECK của 0001 chỉ cho `{}`, nên hôm nay `creator: self` chưa có nguồn trong CSDL; nới CHECK là việc chờ chủ quyết, và chỉ nới cùng PR thực thi điều kiện (#1134 đã đọc và kiểm khuôn điều kiện).
+  - <!-- [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R2 — quyết định (B) -->Chủ quyết 2026-12-29: bước (B) **hoãn tới sau 0.9.18**, làm cùng open-ketoan. Tới lúc đó giữ CHECK, `core.roles.update` không nhận `conditions`, màn sửa luật (OB03-R3) hiện điều kiện chỉ đọc.
   - Mã: lát a #1109 + #1117, lát b #1140, lát c #1144. Bảng trưởng thành OB03-R2 (lát d): điều phối.
 
 ## 4. Sáu lớp thực thể

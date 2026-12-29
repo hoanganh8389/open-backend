@@ -9,6 +9,7 @@ import pg from 'pg';
 import { base as csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
 process.env.BIZCITY_INSTANCE = 'oc-thu-pull';
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_sync_pull');
 const P = await import('../dist/core/peer-delivery.js');
 const S = await import('../dist/core/sync-inbound.js');
@@ -52,6 +53,8 @@ before(async () => {
   c = new pg.Client({ connectionString: url }); await c.connect();
   await c.query(`CREATE TABLE thu_hang (id bigserial PRIMARY KEY, tenant_id bigint NOT NULL, code text NOT NULL, name text NOT NULL, gia numeric, archived_at timestamptz,
                  updated_at timestamptz NOT NULL DEFAULT clock_timestamp())`);
+  // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng của app: migration chạy bằng chủ, vai ứng dụng được cấp như ensureRuntimeRole (db/runtime-role.ts) làm sau migrate
+  await c.query('GRANT SELECT, INSERT, UPDATE, DELETE ON thu_hang TO oc_app; GRANT USAGE ON SEQUENCE thu_hang_id_seq TO oc_app');
   await c.query(L.changelogTriggerDdl({ table: 'thu_hang', axis: 'thu_hang' }));
   await c.query(L.changelogTriggerDdl({ table: 'thu_hang', axis: 'thu_hang' })); // chạy lại vô hại
   await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, 'thu_hang', 'oc-thu-pull', 1, 'local')", [chu]);

@@ -9,9 +9,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
 const SEED = Number(process.env.STAB_SEED ?? 20261216);
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_stab_ps02');
 const { env } = await import('../dist/config/env.js');
 env.OTEL_SDK_DISABLED = ''; // csdlMoi tắt SDK; Bàn soi cần span thật, không bộ xuất nào (span chỉ ở bộ nhớ)
@@ -71,12 +72,12 @@ async function measure(def, input) {
 }
 /** Chứng từ có đúng k ghi chú (k + 1 hoạt động kể cả 'create'). */
 async function docWithNotes(k) {
-  const d = await db.transaction().execute((tx) => documentSpine.create(tx, t, 'stab.ps02', { total: 0, title: `PS02 notes ${k}` }, 'u-1'));
-  await db.transaction().execute(async (tx) => { for (let i = 0; i < k; i++) await documentSpine.note(tx, t, d.docRef, `ghi chú ${i}`, 'u-1'); });
+  const d = await trongDonVi(db, t, (tx) => documentSpine.create(tx, t, 'stab.ps02', { total: 0, title: `PS02 notes ${k}` }, 'u-1'));
+  await trongDonVi(db, t, async (tx) => { for (let i = 0; i < k; i++) await documentSpine.note(tx, t, d.docRef, `ghi chú ${i}`, 'u-1'); });
   return d.docRef;
 }
 const OPS = { create: async (n) => measure(TAO, { n }), activities: async (n, def = HOAT_DONG) => measure(def, { docRef: await docWithNotes(n) }),
-  read: async (n) => { await db.transaction().execute(async (tx) => { for (let i = 0; i < n; i++) await documentSpine.create(tx, t, 'stab.ps02', { total: 0, title: `PS02 fill ${i}` }, 'u-1'); }); return measure(DOC, { docRef: await docWithNotes(0) }); } };
+  read: async (n) => { await trongDonVi(db, t, async (tx) => { for (let i = 0; i < n; i++) await documentSpine.create(tx, t, 'stab.ps02', { total: 0, title: `PS02 fill ${i}` }, 'u-1'); }); return measure(DOC, { docRef: await docWithNotes(0) }); } };
 
 /** Thuộc tính: với mỗi thao tác, số câu bằng nhau ở mọi lực lượng sinh ra (độ dốc 0) và không nhóm n1. */
 async function property({ seed, rounds, activitiesDef = HOAT_DONG }) {

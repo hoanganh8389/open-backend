@@ -4,8 +4,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_i18n');
 const I = await import('../dist/core/i18n.js');
 const ST = await import('../dist/core/settings.js');
@@ -64,7 +65,8 @@ test('core.i18n.catalog: mặc định vi; đơn vị đặt en ⇒ en; người
   const xem = (id = 1, t = t1) => nguoi(t, id, 'documents:read');
   const r0 = (await goi(I.i18nCatalogAction, { ns: 'thu' }, xem())).data;
   assert.deepEqual([r0.locale, r0.source, Object.keys(r0.messages)], ['vi', 'default', ['thu']]);
-  await ST.setSetting(db, { tenantId: t1, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'en' });
+  // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — ghi cài đặt trong đơn vị như core.settings.set (core/settings-actions.ts:177 ← core/actions.ts:585)
+  await trongDonVi(db, t1, (trx) => ST.setSetting(trx, { tenantId: t1, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'en' }));
   const r1 = (await goi(I.i18nCatalogAction, { ns: ['thu', 'core'] }, xem())).data;
   assert.deepEqual([r1.locale, r1.source, r1.messages.thu['don.tao'], r1.messages.thu['don.huy'], r1.messages.core['action.save']], ['en', 'tenant', 'Order {so} created for {khach}', 'Đã huỷ đơn', 'Save']);
   await goi(M.meMetaSetAction, { key: I.LOCALE_KEY, value: 'vi' }, xem(1));

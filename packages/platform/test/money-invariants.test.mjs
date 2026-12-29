@@ -3,8 +3,9 @@
 // câu báo nêu số chứng từ + số tiền; nhiều dòng sai ⇒ báo từng dòng; trục chứng từ chặn ghi khi truyền dòng mà lệch, số chứng từ không bị tiêu.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_money_inv');
 const M = await import('../dist/core/money-invariants.js');
 const { parseWorkflow } = await import('../dist/core/workflow.js');
@@ -79,19 +80,20 @@ defineDocumentType({ type: 'thu.hd', label: 'Hoá đơn thử', series: 'HT', wo
 let t1;
 before(async () => { if (url) t1 = await themDonVi(url, 'inv-1'); });
 after(async () => { await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — tx(t, fn): giao dịch gắn đơn vị t như runAction (core/actions.ts:585); tx(fn) như cũ
+const tx = (t, fn) => (typeof t === 'function' ? db.transaction().execute(t) : trongDonVi(db, t, fn));
 const actor = nguoi('1', 1, 'documents:write').actor;
 
 test('trục chứng từ: tạo / sửa có dòng lệch ⇒ chặn, lỗi nêu số chứng từ vừa cấp + link; số không bị tiêu', { skip }, async () => {
-  const ok = await tx((trx) => documentSpine.create(trx, t1, 'thu.hd', { total: 300000, lines: [{ key: 'L1', amount: 100000 }, { key: 'L2', amount: 200000 }] }, actor));
+  const ok = await tx(t1, (trx) => documentSpine.create(trx, t1, 'thu.hd', { total: 300000, lines: [{ key: 'L1', amount: 100000 }, { key: 'L2', amount: 200000 }] }, actor));
   assert.equal(ok.total, 300000);
-  const e = await tx((trx) => documentSpine.create(trx, t1, 'thu.hd', { total: 300000, lines: [{ key: 'L1', index: 1, amount: 100000 }, { key: 'L2', index: 2, amount: 199000 }] }, actor)).catch((x) => x);
+  const e = await tx(t1, (trx) => documentSpine.create(trx, t1, 'thu.hd', { total: 300000, lines: [{ key: 'L1', index: 1, amount: 100000 }, { key: 'L2', index: 2, amount: 199000 }] }, actor)).catch((x) => x);
   assert.equal(e.details?.rule, 'R-MONEY-11.lines-total');
   assert.match(e.message, /^Hoá đơn thử HT-\d{4}-\d+: tổng các dòng 299\.000, tổng chứng từ 300\.000 — lệch -1\.000$/);
   assert.equal(e.details.link, `/app/thu/hd/${e.details.docNo}`);
-  const next = await tx((trx) => documentSpine.create(trx, t1, 'thu.hd', { total: 5 }, actor));
+  const next = await tx(t1, (trx) => documentSpine.create(trx, t1, 'thu.hd', { total: 5 }, actor));
   assert.equal(next.docNo, e.details.docNo, 'giao dịch bị huỷ ⇒ số chứng từ dùng lại được, không thủng dãy');
-  const e2 = await tx((trx) => documentSpine.update(trx, t1, ok.docRef, { total: 400000, lines: [{ key: 'L1', amount: 100000 }, { key: 'L2', amount: 200000 }] }, actor)).catch((x) => x);
+  const e2 = await tx(t1, (trx) => documentSpine.update(trx, t1, ok.docRef, { total: 400000, lines: [{ key: 'L1', amount: 100000 }, { key: 'L2', amount: 200000 }] }, actor)).catch((x) => x);
   assert.deepEqual([e2.details?.rule, e2.details?.docNo, e2.details?.expected, e2.details?.actual], ['R-MONEY-11.lines-total', ok.docNo, '400000', '300000']);
-  assert.equal((await tx((trx) => documentSpine.get(trx, t1, ok.docRef))).total, 300000, 'sửa bị chặn ⇒ tổng giữ nguyên');
+  assert.equal((await tx(t1, (trx) => documentSpine.get(trx, t1, ok.docRef))).total, 300000, 'sửa bị chặn ⇒ tổng giữ nguyên');
 });

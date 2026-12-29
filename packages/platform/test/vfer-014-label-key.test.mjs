@@ -2,8 +2,9 @@
 // [2026-12-19 12:20 AM Võ Hoàng] PHASE-008 VFER-014 — labelKey cạnh label: kiểm khuôn lúc khai, vi giữ label, en dịch theo danh mục, thiếu bản dịch ⇒ label; core.meta.* theo ngôn ngữ người gọi (đóng góp)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_vfer014');
 const I = await import('../dist/core/i18n.js');
 const ST = await import('../dist/core/settings.js');
@@ -69,7 +70,8 @@ test('core.meta.screens + core.meta.menu: đơn vị mặc định ⇒ chữ Vi�
   const vi = (await goi(screensMetaAction, { key: 'vfer14.kho' }, 'r-14-1')).screens[0];
   assert.deepEqual([vi.label, vi.list.columns[0].label, vi.menu.label], ['Kho', 'Mã', 'Kho']);
   assert.deepEqual((await goi(menuMetaAction, {}, 'r-14-2')).groups.find((g) => g.group === 'kho').items[0].label, 'Kho');
-  await ST.setSetting(db, { tenantId: t, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'en' });
+  // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — ghi cài đặt trong đơn vị như core.settings.set (core/settings-actions.ts:177 ← core/actions.ts:585)
+  await trongDonVi(db, t, (trx) => ST.setSetting(trx, { tenantId: t, actor: 'user:9', can: () => true }, I.LOCALE_KEY, { value: 'en' }));
   const en = (await goi(screensMetaAction, { key: 'vfer14.kho' }, 'r-14-3')).screens[0];
   assert.deepEqual([en.label, en.list.columns[0].label, en.list.columns[1].label, en.menu.label], ['Warehouses', 'Warehouse code', 'Tên', 'Warehouse list']);
   assert.deepEqual((await goi(menuMetaAction, {}, 'r-14-4')).groups.find((g) => g.group === 'kho').items[0].label, 'Warehouse list');
