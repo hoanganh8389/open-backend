@@ -2039,9 +2039,9 @@
       "at": "2026-12-28T19:55:50.383Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "743b89b8fe1b9db311421f1e61bab99a9342f60267453f69389cae2fdc12a0ec",
+      "sha": "638c479a04c40311f27e5ec55bb001b0357254270cfb4015bca27fd97cd663ae",
       "exit": 0,
-      "ms": 32105,
+      "ms": 33338,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2098,10 +2098,18 @@
         {
           "name": "p2 / p3 on a real server: the console adds no route; the app mounts the ops actions; the owner reads and writes through them; a reader is refused by the server",
           "status": "pass"
+        },
+        {
+          "name": "model p3 Live: SSE parser across chunks, the chip state from every frame, back-off",
+          "status": "pass"
+        },
+        {
+          "name": "p3 Live on a real server: the app mounts the stream (extend); the owner gets ready + a notification + end; a reset on an unknown cursor; a guest is refused",
+          "status": "pass"
         }
       ],
-      "commit": "27992cddaecbfbfcf33f8a847976c655c9a26bf7",
-      "at": "2026-12-29T04:27:12.249Z"
+      "commit": "8efec7067f52d2ecb339110b98a0f70d702537be",
+      "at": "2026-12-29T07:49:38.025Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2528,9 +2536,9 @@
       "at": "2026-12-29T05:11:18.972Z"
     },
     "packages/cli/test/lean02-runtime.test.mjs": {
-      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
+      "sha": "62e82ecb750fece2bece37b7ea4c2196ab2a984acf47f21a577808fa3599573b",
       "exit": 0,
-      "ms": 506,
+      "ms": 533,
       "tests": [
         {
           "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
@@ -2553,8 +2561,8 @@
           "status": "pass"
         }
       ],
-      "commit": "ae99f54540c59e368fdd0cf1cc3cedb3f9b7e01b",
-      "at": "2026-12-29T08:36:55.402Z"
+      "commit": "5a09c0120c69354d02ea4abda3ad7f3fbba1f5a0",
+      "at": "2026-12-29T07:51:44.288Z"
     },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
       "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
@@ -2614,26 +2622,47 @@
       "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
       "at": "2026-12-29T07:55:24.398Z"
     },
-    "packages/cli/test/lean10-footprint.test.mjs": {
-      "sha": "249e3bbb7c49dc66b5b79e7bb8bb3473c551f12e9cc716ef3b75210229668c06",
+    "packages/platform/test/lf10-m3-journey.test.mjs": {
+      "sha": "13ef4b20670eb2d7dda3036bb82f413f5aadac70facc28045911bbd3b7ebe442",
       "exit": 0,
-      "ms": 666,
+      "ms": 15615,
       "tests": [
         {
-          "name": "the committed LEAN-10 record passes its check; its commit exists; the markdown carries the numbers",
+          "name": "LF-10 M3: tạo ghi chú ⇒ luồng sự kiện miền ⇒ việc nền (một lần) ⇒ thông báo trong ứng dụng qua SSE; người đọc và đơn vị khác không nhận gì ngoài phần của mình",
           "status": "pass"
         },
         {
-          "name": "stat is nearest-rank (a measured value), stats counts passed / failed",
-          "status": "pass"
-        },
-        {
-          "name": "the check refuses a record that is old, incomplete, edited or no longer matches the template",
+          "name": "LF-10 M3: tệp của ghi chú — chủ tải lên ⇒ tải về được ⇒ thu hồi ⇒ 410; người đọc 403, đơn vị khác 404, khách 401, không ghi tệp",
           "status": "pass"
         }
       ],
-      "commit": "ae99f54540c59e368fdd0cf1cc3cedb3f9b7e01b",
-      "at": "2026-12-29T08:36:56.138Z"
+      "commit": "efa53ac35cfdaf3a0c5c2c6824a8a280952b1f4a",
+      "at": "2026-12-29T08:11:25.883Z"
+    },
+    "packages/platform/test/lf09-mcp-collection-read.test.mjs": {
+      "sha": "23049513d08b31aca9475f0dc96a4e171b23e7640101115ba6ac2fbbd5d383e4",
+      "exit": 0,
+      "ms": 15486,
+      "tests": [
+        {
+          "name": "tools/list: ai có quyền đọc thấy lfm.phieu.list và lfm.phieu.get",
+          "status": "pass"
+        },
+        {
+          "name": "MCP list = REST list cho từng người: cùng dòng, cùng tổng (lọc nơi + người lập trước khi đếm)",
+          "status": "pass"
+        },
+        {
+          "name": "MCP get = REST get cho từng người × từng dòng; dòng đơn vị khác ⇒ NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "MCP list: tìm và phân trang đi qua cùng lọc (không lộ dòng ngoài phạm vi qua tham số)",
+          "status": "pass"
+        }
+      ],
+      "commit": "1521e2592ce9b88d4adaf460d1913678b681e306",
+      "at": "2026-12-29T08:19:35.613Z"
     }
   }
 }

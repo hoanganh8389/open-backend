@@ -7,6 +7,7 @@ How far the core is from a lean, self-hosted backend that a developer can use di
 |---|---|
 | [rubric.json](rubric.json) | 16 pillars OB01–OB16 (draft weights, sum 100), Lean requirements per pillar, gates LEAN-01…10, M2A release gates FR01–10, work packages LF-00…12, blockers, deferred list |
 | [LEAN-04-MIGRATION-SAFETY.md](LEAN-04-MIGRATION-SAFETY.md) | gate LEAN-04: draft → review → run, checksum gate, destructive-DDL guard and the 12 open-ketoan files exempt by exact checksum (owner decision 2026-12-29) <!-- [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 --> |
+| [LF-10-M3-INTEGRATION.md](LF-10-M3-INTEGRATION.md) | work package LF-10: files, SSE, jobs and notifications in one Lean journey under oc_app; what createServer does not mount yet <!-- [2026-12-29 03:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 --> |
 | [evidence.json](evidence.json) | real test runs: commit, Node version, per test file its hash, exit code and TAP results |
 | [SCOREBOARD.md](SCOREBOARD.md) · [SCOREBOARD.json](SCOREBOARD.json) | generated board |
 

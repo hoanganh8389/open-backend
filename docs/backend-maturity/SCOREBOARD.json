@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 80,
-  "checksTotal": 80,
+  "checksPass": 84,
+  "checksTotal": 84,
   "pillars": [
     {
       "id": "OB01",
@@ -209,6 +209,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/platform/test/lf09-mcp-collection-read.test.mjs",
+          "status": "PASS",
+          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
+          "tests": 4
         }
       ]
     },
@@ -379,8 +385,8 @@
         {
           "file": "packages/server/test/ob08-console.test.mjs",
           "status": "PASS",
-          "reason": "14 ca: 14 qua · 0 trượt · 0 bỏ qua",
-          "tests": 14
+          "reason": "16 ca: 16 qua · 0 trượt · 0 bỏ qua",
+          "tests": 16
         }
       ]
     },
@@ -473,6 +479,12 @@
           "status": "PASS",
           "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
           "tests": 4
+        },
+        {
+          "file": "packages/platform/test/lf10-m3-journey.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -504,6 +516,12 @@
           "status": "PASS",
           "reason": "7 ca: 7 qua · 0 trượt · 0 bỏ qua",
           "tests": 7
+        },
+        {
+          "file": "packages/platform/test/lf10-m3-journey.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -547,6 +565,12 @@
           "status": "PASS",
           "reason": "8 ca: 8 qua · 0 trượt · 0 bỏ qua",
           "tests": 8
+        },
+        {
+          "file": "packages/platform/test/lf10-m3-journey.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -894,13 +918,13 @@
     },
     {
       "id": "LF-09",
-      "status": "planned",
-      "ref": null
+      "status": "in-progress",
+      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); collection draft, migration plan and external SDK not started"
     },
     {
       "id": "LF-10",
-      "status": "planned",
-      "ref": null
+      "status": "in-progress",
+      "ref": "slice A: packages/platform/test/lf10-m3-journey.test.mjs + docs/backend-maturity/LF-10-M3-INTEGRATION.md; slice B (createServer opt-in files / streams / notifications) after OB-L4 #1169"
     },
     {
       "id": "LF-11",
