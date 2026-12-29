@@ -108,6 +108,9 @@
   - Fix: opening a new tab in `TabWorkspace` mounted its body twice; it now mounts once.
   - Tests: `packages/web-shell/test/suc-06b-2-khung.test.mjs` (9); browser check `packages/web-shell/test/chup/thu-khung-the.mjs` (Edge headless, 16).
 
+<!-- [2026-12-29 10:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J -->
+- **1 GB parallel restore measured: slower than serial on this machine.** `docs/ops/ob15-rto-size-1024mb-j4.json` (3 runs, `--jobs=4`, own Postgres container): restore median 942,853 ms, RTO median 954,053 ms, max 1,205,635 ms. The serial record (restore median 688,159 ms, RTO 692,204 ms) is unchanged. Both miss the approved 5 min. The record now names its preconditions (`--dedicated-pg`, `--precondition "…"`): its own container, and other lanes' tests sharing the machine's CPU and disk.
+
 <!-- [2026-12-29 11:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J -->
 - **Parallel restore: `bizcity instance restore <file.dump> --jobs N` (`restoreInstance({ jobs })`).** Runs `pg_restore --jobs=N` (1–16) on the same custom-format export, with the same checks after the restore. A bad value is refused before the target database is touched. `ob15-measure.mjs --size 1024 --jobs 4` records a second 1 GB run in `docs/ops/ob15-rto-size-1024mb-j4.json`, next to the serial one, which it never overwrites. The 1 GB parallel run is not measured yet: it waits for a quiet window on the shared database.
 
