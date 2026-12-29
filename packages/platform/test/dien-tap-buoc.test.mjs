@@ -9,12 +9,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { base, csdlMoi, themDonVi, skip, tenCsdl, HAU_TO } from './_csdl.mjs';
+import { base, csdlMoi, themDonVi, skip, tenCsdlRieng, HAU_TO } from './_csdl.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PG_PKG = path.join(here, '../package.json').split(path.sep).join('/');
 // [2026-11-29 04:34 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-TEST — tên CSDL thử có hậu tố theo worktree: nhiều lane dùng chung một máy Postgres thử; tên cố định ⇒ DROP DATABASE … WITH (FORCE) của lane này cắt kết nối test của lane kia (tệp hỏng lúc nạp, chập chờn)
-const NGUON = tenCsdl('oc_t_dt_nguon');
+// [2026-12-30 12:12 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: CSDL do csdlMoi / csdlTrong tạo nay riêng tiến trình ⇒ tên thật lấy bằng tenCsdlRieng
+const NGUON = tenCsdlRieng('oc_t_dt_nguon');
 const url = await csdlMoi('oc_t_dt_nguon');
 const { dienTap } = await import(new URL('../../../tools/dien-tap/dien-tap.mjs', import.meta.url).href);
 const { doApi, soApi } = await import(new URL('../../../tools/dien-tap/do-api.mjs', import.meta.url).href);

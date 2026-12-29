@@ -2,8 +2,9 @@
 //   ngoài repo, chạy production bằng vai runtime; chỉ HTTP. Collection hello.note: CRUD có kiểu + Idempotency-Key; đơn vị B không thấy / sửa / lưu trữ được
 //   ghi chú của A (NOT_FOUND, CSDL nguyên vẹn); dữ liệu che: không vé ⇒ 401, trường body không có trong danh sách, không lộ password_hash, người dùng của A
 //   không hiện với B; sai kiểu ⇒ VALIDATION_ERROR, không ghi. AT-01 đã chứng minh CRUD + idempotency trên cùng đường; tệp này thêm phần A / B và dữ liệu che.
-//   Mẫu stock chỉ có vai owner và chỉ bootstrap được ĐƠN VỊ ĐẦU TIÊN: đơn vị B được thêm bằng một dòng SQL của vai migration (người vận hành),
-//   rồi `ops.mjs bootstrap` tạo chủ của B như đường thật. Trạng thái FR04 vẫn NOT_RUN tới khi có loại bằng chứng hành trình (OB-L0).
+//   Trạng thái FR04 vẫn NOT_RUN tới khi có loại bằng chứng hành trình (OB-L0).
+// [2026-12-30 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 — sau #1225: đơn vị B + chủ của B qua `node ops.mjs tenant add` (bỏ dòng SQL), người dùng
+//   hạn chế `viewer` (documents:read) của A qua `node ops.mjs user add`: đọc được ghi chú của A (200), tạo / sửa / lưu trữ ⇒ FORBIDDEN, không ghi gì.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -54,15 +55,18 @@ test('FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệ
     const r = op(args, extra); assert.equal(r.status, 0, `${args[0]}: ${r.stdout}${r.stderr}`);
   }
   const signA = kvOf(readFileSync(path.join(app, '.owner-signin.txt'), 'utf8'));
-  // đơn vị B: mẫu không có đường tạo đơn vị thứ hai (bootstrap chỉ tạo đơn vị đầu tiên) ⇒ người vận hành thêm một dòng tenants; chủ của B qua bootstrap
+  // đơn vị B + chủ của B, và người xem (viewer) của A: đường vận hành của mẫu (#1225), vai migration, mật khẩu chỉ vào tệp 0600
   const admin = new pg.Client({ connectionString: url }); await admin.connect();
   try {
-    await admin.query("INSERT INTO tenants (id, code, name) SELECT max(id) + 1, 'fr04-b', 'FR04 B' FROM tenants");
-    const fileB = path.join(app, '.owner-b.txt');
-    const b = op(['bootstrap'], { TENANT_CODE: 'fr04-b', OWNER_SIGNIN_FILE: fileB });
+    const b = op(['tenant', 'add', 'fr04-b', '--name', 'FR04 B']);
     assert.equal(b.status, 0, b.stdout + b.stderr);
-    const signB = kvOf(readFileSync(fileB, 'utf8'));
+    const signB = kvOf(readFileSync(path.join(app, '.owner-signin-fr04-b.txt'), 'utf8'));
     assert.equal(signB.tenant, 'fr04-b');
+    const viewerEmail = 'viewer.fr04@example.test';
+    const v = op(['user', 'add', signA.tenant, viewerEmail, '--role', 'viewer']);
+    assert.equal(v.status, 0, v.stdout + v.stderr);
+    const signV = kvOf(readFileSync(path.join(app, `.user-signin-${signA.tenant}-${viewerEmail}.txt`), 'utf8'));
+    assert.deepEqual([signV.tenant, signV.email, signV.role], [signA.tenant, viewerEmail, 'viewer']);
 
     // ── chạy production bằng vai runtime
     const port = await freePort();
@@ -87,6 +91,7 @@ test('FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệ
       };
       const tA = await signIn(signA, 'Fr04-owner-A-2026!');
       const tB = await signIn(signB, 'Fr04-owner-B-2026!');
+      const tV = await signIn(signV, 'Fr04-viewer-A-2026!');
 
       // CRUD có kiểu của A, Idempotency-Key gửi lại ⇒ cùng dòng
       const c1 = await call('POST', '/hello/notes', { token: tA, key: 'fr04-create-a-0001', body: { title: 'Ghi chú A', body: 'nội dung riêng của A' } });
@@ -119,6 +124,19 @@ test('FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệ
         assert.equal(r.status, 404, `${m} ${p} của B: ${r.text}`);
         assert.equal(r.body.error.code, 'NOT_FOUND', r.text);
         assert.doesNotMatch(r.text, /Ghi chú A|nội dung riêng/, 'lỗi không lộ dữ liệu của A');
+      }
+
+      // người xem của A (viewer = documents:read): đọc được, không tạo / sửa / lưu trữ được — FORBIDDEN, không lộ gì thêm, không ghi
+      const vList = await call('GET', '/hello/notes', { token: tV });
+      assert.equal(vList.status, 200, vList.text);
+      assert.deepEqual(vList.body.data.data.map((x) => String(x.id)), [idA]);
+      const vGet = await call('GET', `/hello/notes/${idA}`, { token: tV });
+      assert.equal(vGet.status, 200, vGet.text);
+      assert.equal(vGet.body.data.title, 'Ghi chú A (sửa)');
+      for (const [m, p, key, body] of [['POST', '/hello/notes', 'fr04-create-v-0001', { title: 'viewer tạo' }], ['PATCH', `/hello/notes/${idA}`, 'fr04-update-v-0001', { title: 'viewer sửa' }], ['POST', `/hello/notes/${idA}/archive`, 'fr04-archive-v-0001', {}]]) {
+        const r = await call(m, p, { token: tV, key, body });
+        assert.equal(r.status, 403, `${m} ${p} của viewer: ${r.text}`);
+        assert.equal(r.body.error.code, 'FORBIDDEN', r.text);
       }
 
       // dữ liệu che: không vé ⇒ 401; hồ sơ của mỗi chủ chỉ là của chính họ; không lộ băm mật khẩu ở đâu cả

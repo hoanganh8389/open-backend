@@ -10,6 +10,9 @@
   - the list runs the core's own record check (#1195) and the target's `authorize`, so another tenant's record answers 404 even when `authorize` says yes; other people's personal exports are never listed.
   The console gets **p1 Files** (`#/files?target=&id=`): the list, upload through the existing route, a signed link, and revoke behind a confirmation. Buttons a person may not use are locked with the reason. Shots in `docs/ui/console-shots/ops-p1-*.png`.
 
+<!-- [2026-12-30 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 limited user -->
+- **FR04 artifact test covers a limited user.** `packages/server/test/fr04-artifact-collection.test.mjs` now uses the operator commands from #1225 instead of SQL: tenant B and its owner come from `node ops.mjs tenant add`, and a `viewer` of tenant A (`documents:read`) from `node ops.mjs user add`. The viewer lists and reads A's note (200); create, update and archive return 403 `FORBIDDEN` and write nothing. Mutation: giving `viewer` `documents:write` in the installed app turns the test red (create returns 200). The tenant-B checks are unchanged. FR04 stays NOT_RUN until a journey evidence kind exists.
+
 <!-- [2026-12-29 11:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT -->
 - **One database, many tenants, from the command line.** The core gains `addTenant` and `addUser` (exported by `@bizcity/server` with `registerRoles`), run with the migration role at deploy time; neither is an action, an HTTP route or an MCP tool, and a test checks that. The tarball sample app adds:
   - `node ops.mjs tenant add <code> [--name] [--owner-email]`: a second tenant and its owner; the same code again is refused (`TENANT_EXISTS`);
@@ -36,6 +39,9 @@
   - the best run was 324 s (`wal_level=minimal` + `--single-transaction`, which needs a server restart), still over the approved 5 min;
   - `--single-transaction` saved about 10–15 s on constraints; the other session settings moved index builds by a few seconds; larger swings came from the shared machine.
   Restore-side settings alone cannot bring 1 GB under 5 min here. The tool is `packages/server/test/ob15-restore-phases.mjs`, checked by `ob15-restore-phases.test.mjs`.
+
+<!-- [2026-12-30 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-292 -->
+- Core test databases are now per process: `csdlMoi` / `csdlTrong` create `<name>_<worktree hex>_p<pid>_<4 hex>` (readable in `pg_stat_activity`), drop it when the process exits, and on the first creation drop databases of dead processes of the same worktree that nobody is connected to. Before, two copies of one test file running at once (two gates on one machine, or a manual run during a gate) shared one database and one of them failed (`duplicate key … pg_database_datname_index`, 3/3 runs of `lf10-m3-journey`). Test logic, role names and other worktree-level names are unchanged; `tools/don-csdl-thu.mjs` understands the new names (L-292).
 
 <!-- [2026-12-29 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FR04 artifact -->
 - **FR04 evidence on the artifact path: the sample app installed from the packed tarball keeps tenant B out of tenant A's notes.** New check `packages/server/test/fr04-artifact-collection.test.mjs` (1). It packs the core, copies `templates/tarball-app` outside the repo, installs it offline, migrates with `APP_RUNTIME_ROLE`, installs modules, bootstraps the owner, then runs it in production as the runtime role. Over HTTP only:
