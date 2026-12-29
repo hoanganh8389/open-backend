@@ -17,7 +17,9 @@ const url = await csdlMoi('oc_t_console_shots');
 const F = await import('./console-fixture.mjs');
 const who = await F.seedConsoleApp(url);
 // [2026-12-29 11:25 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — the shots app mounts the core's ops actions (p2 Jobs / p3 Events), as an app would
-const server = await F.consoleServer({ actions: await F.opsActions() });
+// [2026-12-29 12:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — and the notification stream (p3 Live chip), as an app mounts it
+const { mountNotificationStreamRoutes } = await import('../../../platform/dist/core/events-stream.js');
+const server = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app) });
 await server.start({ port: 0, host: '127.0.0.1' });
 const origin = `http://127.0.0.1:${server.app.server.address().port}`;
 const base = `${origin}/signin/`; // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — sign-in is the neutral page; the server sends only an admin on to /console/
@@ -92,7 +94,7 @@ try {
   await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p2-run-sheet');
   await js(`([...document.querySelectorAll('[role=dialog] button')].find((b) => b.innerText.trim() === 'Run now').click(), true)`);
   await until(`!document.querySelector('[role=dialog]')`, 'p2 ran');
-  await goto('#/events'); await until(text('obc.audit-copy') + ` && ${text('Listens to')}`, 'p3'); await shot('ops-p3-events');
+  await goto('#/events'); await until(text('obc.audit-copy') + ` && ${text('Listens to')} && [...document.querySelectorAll('.bz-badge')].some((b) => b.innerText.trim() === 'Live')`, 'p3 + Live'); await shot('ops-p3-events');
   await js(`([...document.querySelectorAll('tr')].find((r) => r.innerText.includes('obc.audit-copy'))?.querySelector('button')?.click(), true)`);
   await until(`!!document.querySelector('[role=dialog] input[type=datetime-local]')`, 'p3 sheet'); await fill('[role=dialog] input[type=datetime-local]', '2026-12-28T09:00');
   await js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await shot('ops-p3-replay-sheet');

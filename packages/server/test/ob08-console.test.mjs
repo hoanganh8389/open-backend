@@ -441,3 +441,68 @@ test('p2 / p3 on a real server: the console adds no route; the app mounts the op
   assert.ok(!rOps.some((id) => /^core\.(jobs|events)\./.test(id)), "the reader's OpenAPI leaves them out");
   assert.equal(M.opsAvailability({}, rme.permissions, 'core.jobs.list', 'documents:read'), 'denied');
 });
+
+// [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the notification stream read with fetch + Bearer + Last-Event-ID (EventSource cannot send Bearer)
+test('model p3 Live: SSE parser across chunks, the chip state from every frame, back-off', () => {
+  const a = M.parseSse('retry: 2000\n\nevent: ready\ndata: {"cursor":"5"}\n\n: ping\n\nid: 6\nevent: notifi');
+  assert.deepEqual(a.events, [{ event: 'ready', id: null, data: { cursor: '5' } }]);
+  const b = M.parseSse(a.rest + 'cation\ndata: {"title":"Hi",\ndata: "id":"6"}\n\nevent: end\ndata: {"reason":"reconnect"}\n\n');
+  assert.deepEqual(b.events.map((e) => [e.event, e.id, e.data]), [['notification', '6', { title: 'Hi', id: '6' }], ['end', null, { reason: 'reconnect' }]]);
+  assert.equal(b.rest, '');
+  let s = M.liveStart();
+  assert.equal(s.status, 'connecting');
+  s = M.liveStep(s, { http: 200 }); s = M.liveStep(s, { event: 'ready', data: { cursor: '5' } });
+  assert.deepEqual([s.status, s.cursor], ['live', '5']);
+  s = M.liveStep(s, { event: 'notification', id: '6', data: { title: 'Hi' } });
+  assert.deepEqual([s.count, s.last, s.cursor], [1, 'Hi', '6'], 'the cursor moves with every id (Last-Event-ID on reconnect)');
+  assert.equal(M.liveChip('en', s).text, 'Live · 1 new');
+  const r = M.liveStep(s, { event: 'reset', data: { reason: 'unknown_cursor', cursor: '9' } });
+  assert.deepEqual([r.cursor, r.reload], ['9', true], 'reset ⇒ reload the list, go on from the new cursor');
+  s = M.liveStep(s, { event: 'end', data: { reason: 'reconnect' } });
+  assert.equal(s.status, 'reconnecting');
+  assert.equal(M.liveStep(s, { event: 'end', data: { reason: 'revoked' } }).reason, 'session');
+  assert.deepEqual([M.liveStep(M.liveStart(), { http: 404 }).status, M.liveStep(M.liveStart(), { http: 404 }).reason], ['off', 'absent']);
+  assert.match(M.liveChip('en', M.liveStep(M.liveStart(), { http: 404 })).title, /mountNotificationStreamRoutes/);
+  assert.equal(M.liveStep(M.liveStart(), { http: 401 }).reason, 'session');
+  assert.equal(M.liveStep(M.liveStart(), { error: 'network' }).status, 'reconnecting');
+  assert.equal(M.liveChip('vi', M.liveStart()).text, 'Đang nối…');
+  assert.deepEqual([0, 1, 5, 9].map(M.retryDelay), [1000, 2000, 30000, 30000]);
+  assert.equal(M.streamHeaders('tok', null).authorization, 'Bearer tok');
+  assert.deepEqual(M.streamHeaders('tok', '6'), { authorization: 'Bearer tok', accept: 'text/event-stream', 'last-event-id': '6' });
+});
+
+test('p3 Live on a real server: the app mounts the stream (extend); the owner gets ready + a notification + end; a reset on an unknown cursor; a guest is refused', { skip }, async () => {
+  await seed();
+  const { mountNotificationStreamRoutes } = await import('../../platform/dist/core/events-stream.js');
+  const s = await F.consoleServer({ actions: await F.opsActions(), extend: (app) => mountNotificationStreamRoutes(app, { maxMs: 700, pollMs: 100 }) });
+  handles.push(s);
+  const owner = await login(s.app, who.owner);
+  const me = (await s.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: owner })).json().data;
+  const pg = (await import('node:module')).createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
+  // the stream gives what arrives AFTER it opens: open it, then a notification for the owner comes in
+  const open = s.app.inject({ method: 'GET', url: '/api/v1/notifications/stream', headers: M.streamHeaders(owner.authorization.slice(7), null) });
+  await new Promise((ok) => setTimeout(ok, 200));
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  try {
+    const t = (await c.query("SELECT id FROM tenants WHERE code = 'main'")).rows[0].id;
+    await c.query('INSERT INTO notifications (tenant_id, source, recipient_user_id, title) VALUES ($1, $2, $3, $4)', [t, 'obc', me.user.id, 'Digest ready']);
+  } finally { await c.end(); }
+  const r = await open;
+  let st = M.liveStep(M.liveStart(), { http: r.statusCode });
+  for (const e of M.parseSse(r.body).events) st = M.liveStep(st, e);
+  assert.equal(r.statusCode, 200, r.body.slice(0, 300));
+  assert.match(r.headers['content-type'], /text\/event-stream/);
+  assert.deepEqual([st.status, st.count, st.last], ['reconnecting', 1, 'Digest ready'], 'ready ⇒ the notification ⇒ end reconnect (maxMs)');
+  const reset = await s.app.inject({ method: 'GET', url: '/api/v1/notifications/stream', headers: M.streamHeaders(owner.authorization.slice(7), '999999999') });
+  let rs = M.liveStart();
+  for (const e of M.parseSse(reset.body).events) rs = M.liveStep(rs, e);
+  assert.equal(rs.reload, true, 'an unknown Last-Event-ID ⇒ reset ⇒ the chip reloads');
+  const guest = await s.app.inject({ method: 'GET', url: '/api/v1/notifications/stream' });
+  assert.equal(guest.statusCode, 401);
+  assert.equal(M.liveStep(M.liveStart(), { http: guest.statusCode }).reason, 'session');
+  const plain = await F.consoleServer();
+  handles.push(plain);
+  const p = await plain.app.inject({ method: 'GET', url: '/api/v1/notifications/stream', headers: await login(plain.app, who.owner) });
+  assert.equal(p.statusCode, 404, 'the console does not mount the stream');
+  assert.equal(M.liveStep(M.liveStart(), { http: p.statusCode }).reason, 'absent');
+});

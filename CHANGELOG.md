@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 12:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **Console Events: a Live chip (OB08-R3 step 3).** `#/events` shows the signed-in person's own notifications as they arrive. It reads `GET /api/v1/notifications/stream` with fetch and a Bearer token (EventSource cannot send one), resumes with `Last-Event-ID`, reconnects after `end reconnect` or a dropped connection (1 s up to 30 s), and reloads the counts after a `reset`. When the app does not mount the stream, the chip reads "Live off" and says how to mount it (`mountNotificationStreamRoutes(app)` in `createServer({ extend })`). The console mounts no stream itself. Domain events still have no live stream (G6).
+
 <!-- [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] DUTY-VIEW-ANY -->
 - **A duty can name more rights that let a seat see and check it: `DutyDef.alsoSeeWith` (open-ketoan L2-02, owner decision 2026-12-29).** Any one is enough, judged on the seat like `permission`, at any purpose (operate, approve, report). Seeing is not signing: these rights are judged before a maker exists (`system:none`, amount 0), the way a sign right is judged before a check, so a separation rule on a sign right does not hide the duty from the person who signs it. Used by `core.duty.get`, `core.duty.check` and the day count (`/api/v1/workspace/day`, a place counts when any right sees it). Signing still needs `signPermission`; a seat still sees only its own places. Without `alsoSeeWith` nothing changes. Typical use: `alsoSeeWith: [signPermission]` so a store lead who holds only the close-day right sees the close-day duty. Test: `packages/platform/test/duty-view-any.test.mjs` (6).
 <!-- [2026-12-29 11:38 AM Johnny Chu - Chu Hoàng Anh] SUC-06b-2/3/4 -->
