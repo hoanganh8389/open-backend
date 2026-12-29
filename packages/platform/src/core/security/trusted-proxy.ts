@@ -1,6 +1,6 @@
 // @bizcity-layer P permissions
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
-// [2026-12-29 03:16 AM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-267) — địa chỉ khách sau máy chủ web, dùng CHUNG thuật toán với giới hạn tốc độ (core/rate-limit › clientIp, OB15-R2);
+// [2026-12-29 03:16 AM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-273) — địa chỉ khách sau máy chủ web, dùng CHUNG thuật toán với giới hạn tốc độ (core/rate-limit › clientIp, OB15-R2);
 //   tệp này chỉ kiểm danh sách khai (từ chối kiểu "tin tất cả") và đặt `req.ip`. Không bật trustProxy của Fastify vì nó tin luôn X-Forwarded-Host.
 import { isIP } from 'node:net';
 import type { FastifyInstance } from 'fastify';

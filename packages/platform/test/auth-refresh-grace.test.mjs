@@ -1,4 +1,4 @@
-// [2026-12-28 10:21 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-266) — làm mới vé khi có nhiều cửa sổ: hai tab cùng lúc, mất trả lời rồi gửi lại, vé truy cập của cửa sổ khác,
+// [2026-12-28 10:21 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027, L-272) — làm mới vé khi có nhiều cửa sổ: hai tab cùng lúc, mất trả lời rồi gửi lại, vé truy cập của cửa sổ khác,
 //   dùng lại sau khoảng cho phép ⇒ thu hồi cả họ; đăng xuất / đổi mật khẩu / khoá tài khoản cắt ngay cả vé còn trong khoảng cho phép. Postgres thật + Fastify thật, vai oc_app.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
