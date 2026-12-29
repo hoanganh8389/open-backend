@@ -43,9 +43,26 @@ test('UAR + Action: máy chủ Fastify cài thêm và route tự đăng ký bị
     put(d, 'server.mjs', FASTIFY);
     const e = check(d).errors.join('\n');
     assert.match(e, /server\.mjs:1: \[LEAN-07 UAR\] framework web riêng — dùng createServer của @bizcity\/server/);
-    assert.match(e, /server\.mjs:3: \[LEAN-07 Action\] route HTTP tự đăng ký — dùng defineAction \+ mountActions/);
+    assert.match(e, /server\.mjs:3: \[LEAN-07 Action\] route HTTP trên máy chủ tự dựng — dùng defineAction \+ mountActions/);
     put(d, 'node-server.mjs', "import { createServer } from 'node:http';\ncreateServer((q, s) => s.end('x')).listen(3000);\n");
     assert.match(check(d).errors.join('\n'), /node-server\.mjs:1: \[LEAN-07 UAR\] máy chủ HTTP riêng/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+// [2026-12-29 03:20 PM Johnny Chu - Chu Hoàng Anh] LEAN-07b — quyết định (b) của chủ dự án 2026-12-29: cùng route /api/v1/items trong extend của createServer là dùng lõi
+test('Action: cùng route trong extend của createServer KHÔNG bị bắt; trên Fastify / express tự dựng thì bị bắt', () => {
+  const d = app();
+  try {
+    put(d, 'server.mjs', `import { createServer } from '@bizcity/server';
+const mountExtra = (app) => { app.get('/web/page', async () => 'ok'); };
+const server = await createServer({
+  extend: (app) => { app.get('/api/v1/items', async () => ({ items: [] })); mountExtra(app); },
+});
+await server.start({ port: 3000 });
+`);
+    assert.deepEqual(check(d).errors, [], 'route trong extend = dùng lõi');
+    put(d, 'router.mjs', "const r = express.Router();\nr.post('/api/v1/items', (q, s) => s.end());\n");
+    assert.match(check(d).errors.join('\n'), /router\.mjs:2: \[LEAN-07 Action\]/);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
 

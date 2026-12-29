@@ -138,9 +138,15 @@ export const isTestFile = (name, text) => TEST_PATH_RE.test(name) || TEST_NAME_R
 export const REUSE_PATTERNS = [
   { area: 'UAR', re: /\bfrom\s+['"](fastify|express|koa|hono|@hono\/node-server|restify|@nestjs\/core|@nestjs\/platform-[\w-]+)['"]|\brequire\(\s*['"](fastify|express|koa|hono|restify)['"]\s*\)|\bfromCore\(\s*['"](fastify|express|koa|hono)['"]\s*\)/, what: 'framework web riêng', use: 'createServer của @bizcity/server (hoặc runner)' },
   { area: 'UAR', re: /\bimport\s*\{[^}]*\bcreateServer\b[^}]*\}\s*from\s+['"](node:)?(http|https|http2)['"]|\b(http|https|http2)\.createServer\(/, what: 'máy chủ HTTP riêng (createServer của node)', use: 'createServer của @bizcity/server (hoặc runner)' },
-  { area: 'Action', re: /\b(app|server|fastify|router|srv|instance)\.(get|post|put|patch|delete|all|head|options)\(\s*['"`]\/|\b(app|server|fastify|router|srv|instance)\.route\(\s*\{/, what: 'route HTTP tự đăng ký', use: 'defineAction + mountActions' },
+  // [2026-12-29 03:20 PM Johnny Chu - Chu Hoàng Anh] LEAN-07b — quyết định (b) của chủ dự án 2026-12-29: route đăng ký trong `extend` của createServer là DÙNG lõi; chỉ route
+  //   trên một instance TỰ DỰNG trong cùng tệp (Fastify() / express() / new Koa() / new Hono() / Router()) mới là dựng lại. `recv` = tên biến nhận route (nhóm 1 hoặc 3).
+  { area: 'Action', handBuilt: true, re: /\b([A-Za-z_$][\w$]*)\.(get|post|put|patch|delete|all|head|options)\(\s*['"`]\/|\b([A-Za-z_$][\w$]*)\.route\(\s*\{/, what: 'route HTTP trên máy chủ tự dựng', use: 'defineAction + mountActions, route ngoài action trong extend của createServer' },
   { area: 'Trust', re: /\bCREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\w."]*(audit|evidence|verification|activity_log|bien_nhan)/i, what: 'bảng audit / evidence riêng', use: 'ctx.evidence / logActivity của lõi' },
 ];
+// [2026-12-29 03:20 PM Johnny Chu - Chu Hoàng Anh] LEAN-07b — tên biến giữ một máy chủ / router TỰ DỰNG trong tệp (không phải `app` của createServer truyền vào extend)
+const HAND_BUILT_RE = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?(?:new\s+)?(?:Fastify|fastify|express|Koa|koa|Hono|Router|restify\.createServer|express\.Router)\s*\(/g;
+/** Tên biến giữ máy chủ HTTP / router tự dựng trong tệp. */
+export const handBuiltServers = (text) => new Set([...text.matchAll(HAND_BUILT_RE)].map((m) => m[1]));
 const VIEW_ELEMENT_RE = /<(table|form)\b|\b(?:h|createElement)\(\s*['"](table|form)['"]/;
 const VIEW_META_RE = /\.fields\b[^;\n]{0,40}\.map\(|\bcolumns\b[^;\n]{0,40}\.map\(|entities\.meta\b|\/meta\/entities\b/;
 const RECEIPT_FMT_RE = /['"]([a-z0-9_]+_(?:verification_run|evidence|audit|receipt))@(\d+)['"]/g;
@@ -185,11 +191,16 @@ export function reuseCheck(files, core) {
     const text = f.body.toString('utf8');
     if (isTestFile(f.name, text)) continue;
     const lines = text.split(/\r?\n/);
+    const handBuilt = handBuiltServers(text); // LEAN-07b
     const inAction = /\bdefineAction\(/.test(text) || /\bctx\.(data|tenant|actor)\b/.test(text);
     const hit = (area, i, what, use) => findings.push({ area, file: f.name, line: i + 1, what, use, text: lines[i].trim().slice(0, 160) });
     if (!isSql) for (const [area, re] of Object.entries(REUSE_MARKERS)) if (re.test(text)) reused[area] += 1;
     lines.forEach((l, i) => {
-      for (const p of REUSE_PATTERNS) if ((p.area === 'Trust') === isSql && p.re.test(l)) hit(p.area, i, p.what, p.use);
+      for (const p of REUSE_PATTERNS) {
+        if ((p.area === 'Trust') !== isSql) continue;
+        const m = l.match(p.re);
+        if (m && (!p.handBuilt || handBuilt.has(m[1] ?? m[3]))) hit(p.area, i, p.what, p.use);
+      }
       if (isSql) return;
       // Entity: câu GHI SQL (INSERT / UPDATE / DELETE) trên bảng của defineEntity / defineCollection trong một tệp KHÔNG thuộc đường action
       //   (tệp không có defineAction( và không có ngữ cảnh action ctx) — tức là tự làm CRUD của thực thể (route riêng, script, nạp dữ liệu ngoài action).

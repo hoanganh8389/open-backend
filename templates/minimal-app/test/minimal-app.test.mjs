@@ -28,14 +28,17 @@ before(async () => {
   if (!url) return;
   const { buildApp } = await import('../app.mjs');
   built = await buildApp({ web: true });
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the app runs on the core's createServer: start it (state READY) so the core's readiness route answers
+  await built.server.start({ port: 0 });
   H = (key) => (method, u, body, extra = {}) => built.app.inject({ method, url: u, headers: { 'x-api-key': key, ...(method !== 'GET' ? { 'idempotency-key': `k-${Math.random()}` } : {}), ...extra }, ...(body ? { payload: body } : {}) });
 });
-after(async () => { if (built) { await built.app.close(); await built.db.destroy(); } });
+after(async () => { if (built) await built.server.close(); });
 
 test('ready: database, schema and RLS checks pass; page and web-shell are served', { skip }, async () => {
   const r = await built.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' });
   assert.equal(r.statusCode, 200, r.body);
-  assert.deepEqual(r.json().checks, { database: 'pass', schema: 'pass', rls: 'pass' });
+  const checks = r.json().data.checks; // the core's readiness: its own checks + this app's (app:<name>)
+  assert.deepEqual([checks.database, checks.schema, checks.rls, checks['app:schema'], checks['app:rls']], ['pass', 'pass', 'pass', 'pass', 'pass']);
   const page = await built.app.inject({ method: 'GET', url: '/' });
   assert.equal(page.statusCode, 200); assert.match(page.body, /<div id="app">/); assert.equal(page.body.includes('__APP_KEY__'), false, 'dev key put into the page');
   assert.equal((await built.app.inject({ method: 'GET', url: '/web-shell/components.js' })).statusCode, 200);

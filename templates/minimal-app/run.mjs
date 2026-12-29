@@ -45,17 +45,18 @@ async function dev() {
     await admin.end();
     console.log(`${exists ? '·' : '✓'} database ${dbName} ${exists ? 'already exists' : 'created'} (${ms()} ms)`);
   }
-  const { buildApp, readiness } = await import('./app.mjs');
+  const { buildApp } = await import('./app.mjs');
   const built = await buildApp({ web: true }).catch((e) => die(5, `start failed — ${e.code ?? ''} ${e.message}`, e.code === '3D000' ? 'database missing: run again with --create-db' : 'check DATABASE_URL and that the core is built (pnpm run build in the open-silk folder)'));
   const port = Number(opt.port ?? 8150);
-  await built.app.listen({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, 'free the port or pass --port <n>'));
-  const ready = await readiness();
-  if (!ready.ok) { console.error('✗ not ready:', ready.checks); await built.app.close(); process.exitCode = 6; return; }
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the core's server starts (listen + instance state) and answers readiness
+  await built.server.start({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, 'free the port or pass --port <n>'));
+  const ready = await built.server.readiness();
+  if (!ready.ok) { console.error('✗ not ready:', ready.checks); await built.server.close(); process.exitCode = 6; return; }
   console.log(`✓ migrations + workspace "demo" · ready: ${Object.entries(ready.checks).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
   for (const k of built.modules.loaded) console.log(`✓ module ${k}: loaded`);
   for (const s of built.modules.skipped) console.log(`⚠ module ${s.key}: SKIPPED — ${s.reason}`);
   console.log(`\nRUNNING APP (dev) in ${ms()} ms: http://127.0.0.1:${port}/   ·   Ctrl+C to stop`);
-  const stop = async () => { await built.app.close(); await built.db.destroy(); };
+  const stop = async () => { await built.server.close(); };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
 }
 

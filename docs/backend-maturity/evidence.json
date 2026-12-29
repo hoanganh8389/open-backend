@@ -2552,9 +2552,9 @@
       "at": "2026-12-29T05:11:18.972Z"
     },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
-      "sha": "bcfa20bf45c69a3d92eb6bc455e5de958c96f5426145325ffee52dcc6f7f923f",
+      "sha": "801610de8f5623b6aa33c456ed20eaf5e3207a68647891c77ac54291165a98e6",
       "exit": 0,
-      "ms": 19544,
+      "ms": 20769,
       "tests": [
         {
           "name": "repo mẫu sạch: không lỗi, biên nhận ghi chỗ dùng lại",
@@ -2562,6 +2562,10 @@
         },
         {
           "name": "UAR + Action: máy chủ Fastify cài thêm và route tự đăng ký bị bắt, chỉ đúng tệp:dòng",
+          "status": "pass"
+        },
+        {
+          "name": "Action: cùng route trong extend của createServer KHÔNG bị bắt; trên Fastify / express tự dựng thì bị bắt",
           "status": "pass"
         },
         {
@@ -2593,8 +2597,8 @@
           "status": "pass"
         }
       ],
-      "commit": "30e4c1546418d2d37c0180ec709d7933f5b6c268",
-      "at": "2026-12-29T07:46:32.754Z"
+      "commit": "3f2b6589f4a92671950723d48adf6e5c17db11b8",
+      "at": "2026-12-29T13:46:05.483Z"
     },
     "packages/cli/test/lean04-migrate-plan.test.mjs": {
       "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",

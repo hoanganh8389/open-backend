@@ -19,15 +19,7 @@
     "View": 209,
     "Trust": 39
   },
-  "findings": [
-    {
-      "area": "Action",
-      "file": "apps/api/src/server.ts",
-      "line": 69,
-      "what": "route HTTP tự đăng ký",
-      "use": "defineAction + mountActions"
-    }
-  ],
+  "findings": [],
   "extensionErrors": [],
   "note": "App kết nối ghim tại commit; phát hiện chỉ liệt kê, không sửa trong app đó (chủ 2026-12-29)."
 }

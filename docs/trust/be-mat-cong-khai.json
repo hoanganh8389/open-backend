@@ -517,6 +517,16 @@
       ],
       "mat": [],
       "goi": "contracts"
+    },
+    {
+      "date": "2026-12-29",
+      "reason": "thêm tên mới (app mới import)",
+      "them": 1,
+      "doi": 0,
+      "doiVD": [],
+      "mat": [],
+      "goi": "server",
+      "nguon": {}
     }
   ],
   "entries": [
@@ -4984,6 +4994,14 @@
       ],
       "sig": "(trx: Transaction<Database>, examined: RawBuilder<unknown>, bad: RawBuilder<unknown>): Promise<{ examined: number; count: number; sample: string[]; }>",
       "fp": "0732c610054f"
+    },
+    {
+      "key": "server/index#createServer",
+      "usedBy": [
+        "examples"
+      ],
+      "sig": "(opts?: CreateServerOptions): Promise<ServerHandle>",
+      "fp": "3d9b63942d07"
     },
     {
       "key": "web-shell/action-client#ActionRoutes",
