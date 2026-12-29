@@ -2,6 +2,26 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 12:31 AM Johnny Chu - Chu Hoàng Anh] OB-L1 template digests -->
+- **Template digests refreshed; the gate now checks them.** #1193 (LEAN-07, moving the samples to `createServer`) changed files of `templates/minimal-app` and `examples/personal-assets` without running `templates digest <dir> --write`, so both failed TPL-4. Found by `kiem-cach-dung` (#1221).
+  - The content changes were reviewed (the createServer move only) and both digests rewritten; the two reuse receipts under `docs/receipts/tai-dung/` were regenerated with `bien-nhan-tai-dung --write` (manifest hash only).
+  - Why it slipped: `packages/platform/test/khuon-mau.test.mjs` does catch this, but only in the full test suite, and `kiem-truoc-merge` had no template check. `opensilk-template list` (about 2 s) is now a blocking line of `kiem-truoc-merge`; `kiem-truoc-merge.test.mjs` shows an edited template without a new digest makes it exit 1 (red on main before this fix).
+
+<!-- [2026-12-30 12:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 kiem-cach-dung -->
+- **Usage lines are run as written** (`node tools/kiem-cach-dung.mjs`, OB-L3 proposal). L-277 and L-278 were one bug: tests always passed the optional flag, so the default path never ran. The check takes every `node tools/<file> …` line from each tool header and the CLI examples in CHANGELOG, drops the optional `[…]` groups and runs them:
+  - exit 0, or a refusal declared in `tools/kiem-cach-dung.json`, passes; exit 2 on a documented form is red; a line that changes the git tree is red and is undone;
+  - lines that need a database, network, other repos, a bizcity-platform checkout, or that write, are listed as SKIP with a reason, never counted as passing; lines `kiem-truoc-merge` already runs are listed as GATE.
+  - Red before: run on `silk-ref.mjs` from before the L-277 fix, all four documented forms exit 2 and the check is red (`packages/platform/test/kiem-cach-dung.test.mjs`).
+  - Report only, not in `kiem-truoc-merge`: a full run takes about 45–55 s here, over the 30 s gate budget.
+  - First run on main: 4 lines red, all in other lanes' tools — `opensilk-template list` (TPL-4 digest mismatch on `personal-assets` and `minimal-app` after #1193), `stability-maturity --check` and `trust-scoreboard --check` (boards differ from the rebuild; neither check is in the gate), and `trust-scoreboard --gate` from CHANGELOG (`app:personal-assets` coverage 30.5 % vs baseline 100 %).
+
+<!-- [2026-12-30 12:19 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-P -->
+- **Where the 1 GB restore time goes, measured** (`docs/ops/ob15-rto-size-1024mb-phases.json`, third record; the other two are unchanged). One serial `pg_restore --verbose` per variant on its own container, same custom-format export:
+  - copying table data is 89–93 % of every run; index and constraint builds together take 20–43 s;
+  - the best run was 324 s (`wal_level=minimal` + `--single-transaction`, which needs a server restart), still over the approved 5 min;
+  - `--single-transaction` saved about 10–15 s on constraints; the other session settings moved index builds by a few seconds; larger swings came from the shared machine.
+  Restore-side settings alone cannot bring 1 GB under 5 min here. The tool is `packages/server/test/ob15-restore-phases.mjs`, checked by `ob15-restore-phases.test.mjs`.
+
 <!-- [2026-12-30 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-292 -->
 - Core test databases are now per process: `csdlMoi` / `csdlTrong` create `<name>_<worktree hex>_p<pid>_<4 hex>` (readable in `pg_stat_activity`), drop it when the process exits, and on the first creation drop databases of dead processes of the same worktree that nobody is connected to. Before, two copies of one test file running at once (two gates on one machine, or a manual run during a gate) shared one database and one of them failed (`duplicate key … pg_database_datname_index`, 3/3 runs of `lf10-m3-journey`). Test logic, role names and other worktree-level names are unchanged; `tools/don-csdl-thu.mjs` understands the new names (L-292).
 
