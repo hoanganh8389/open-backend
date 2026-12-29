@@ -17,7 +17,8 @@
 //   kiem-lean-code cần bộ phân tích ở tools/lean-code (ngoài workspace, ADR-0002): cài một lần bằng `(cd tools/lean-code && npm ci)` (eslint, jscpd,
 //   depcruise). Chưa cài ⇒ SKIP, không bao giờ ĐẠT.
 //   Dòng cuối luôn in: `FAIL chặn <n> · SKIP <n> · PASS <n>` (+ số máy kiểm mức báo hỏng).
-//   Không có trong cổng (cần tham số / CSDL / chậm, chỉ báo cáo): kiem-ke-thua, kiem-ban-phat-hanh, kiem-repo-khach (cần app / bản phát hành),
+//   Không có trong cổng (cần tham số / CSDL / chậm, chỉ báo cáo): kiem-ke-thua, kiem-ban-phat-hanh, kiem-repo-khach chạy tay (cần app / bản phát hành;
+//   trong cổng nó chạy qua bien-nhan-tai-dung --check cho templates/* + examples/*, LEAN-07),
 //   kiem-lean, kiem-luoc-do (cần CSDL), kiem-uif-ung-dung --app (cần app), kiem-thu-vien (chỉ báo cáo, ~17 s).
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -47,6 +48,8 @@ export const DANH_SACH = [
   { ten: 'scoreboard-dx --check', tep: T('scoreboard-dx.mjs'), doi: ['--check'] },
   { ten: 'backend-maturity --check', tep: T('backend-maturity.mjs'), doi: ['--check'] },
   { ten: 'kiem-uif-ung-dung --self-test', tep: T('kiem-uif-ung-dung.mjs'), doi: ['--self-test'] },
+  // [2026-12-29 11:56 AM Johnny Chu - Chu Hoàng Anh] LEAN-07 — biên nhận dùng lại lõi của mọi app trong repo (kiem-repo-khach ① ② ③ ④ trên nguồn packages/); chặn
+  { ten: 'bien-nhan-tai-dung --check', tep: T('bien-nhan-tai-dung.mjs'), doi: ['--check'] },
   { ten: 'kiem-chu-thanh-phan --strict', tep: T('kiem-chu-thanh-phan.mjs'), doi: ['--strict'], muc: 'bao', ghiChu: 'chủ chưa cho chặn (ADR-0025 Q-0025-2)' },
   // [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n CHẶN (OB-L0, sau #1146 trả 2 phát hiện); thiếu bộ kiểm ⇒ SKIP, không bao giờ ĐẠT
   { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, ghiChu: 'cần bộ kiểm của bizcity-platform: BIZCITY_PLATFORM_DIR=<bản sao bizcity-platform main>' },
