@@ -7,6 +7,9 @@
 //   DAU-2.tuong-lai giờ trong dấu muộn hơn giờ commit đã thêm dòng đó (phần chưa commit: muộn hơn đồng hồ) ⇒ lỗi
 //   Giờ dấu là giờ dự án (mặc định +07:00; đổi bằng --tz +HH:MM), so cùng phút: dấu 10:05 với commit 10:05:40 là đạt.
 //   Miễn có lý do trên cùng dòng: `kiem-dau: bỏ qua — <lý do>` (vd ví dụ khuôn trong tài liệu).
+// [2026-12-29 12:12 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — ghi luật bản ghim vào phần hướng dẫn của công cụ
+//   Miễn bản ghim NGUYÊN VĂN của kho khác: đặt SOURCE.json cạnh các tệp, có `"verbatim": true` (+ repo, commit, path, why) ⇒ mọi tệp CÙNG thư mục không bị xét
+//   (dấu của tác giả gốc giữ nguyên để dấu vân / băm khớp). Không đệ quy xuống thư mục con; SOURCE.json tự nó vẫn bị xét. Ví dụ: packages/platform/test/fixtures/lean04-open-ketoan-b871c79/.
 //   node tools/kiem-dau.mjs                     base = origin/main; không có ref ⇒ SKIP (không phải ĐẠT)
 //   node tools/kiem-dau.mjs --base <ref>        khoảng khác;  --khong-chua-commit  bỏ phần chưa commit;  --goc <thư mục>  repo khác (test)
 import { execFileSync } from 'node:child_process';

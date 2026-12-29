@@ -7,6 +7,7 @@
 //   thanh dưới (minimized / headRef / headExtra), báo lỗi tại ô khi bấm Ghi đang khoá (footBanner / onBlockedSave). Lõi không kéo lucide / router (ADR-0005).
 // [2026-12-21 10:16 PM Võ Hoàng] PHASE-008 SUC-04 (VFER-027 #883, VFER-028 #884) — Modal: `dirty` / `trackDirty` (Esc, bấm nền đi qua closeDecision; ✕ / Thoát hỏi khi `askOnClose`),
 //   `bodyProps` / `bodyRef` / `footProps`, `buttonClass`, `className` / `maskClassName`, `titleWrap`, `isTopDialog` (thuộc tính `data-bz-dialog`). Chỉ thêm tham số tuỳ chọn (K1) (đóng góp)
+// [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] S047-48-LOI — luật nhìn `.bz-num-input` độ ưu tiên 0 bằng `:where()` để lớp ô của app (vd `.input`) thắng dù CSS lõi nạp sau; ghép nút ▲▼ giữ nguyên (chủ chốt 29/12, open-ketoan S047-48)
 import {
   Children, Fragment, isValidElement, useCallback, useEffect, useRef, useState,
   type HTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type Ref, type SyntheticEvent,
@@ -442,7 +443,7 @@ export const FORM_KIT_CSS = `
 .bz-mark{display:inline-flex;margin-left:var(--space-1);vertical-align:middle;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;font-size:10px;font-weight:700;line-height:1;cursor:help;flex:none}
 .bz-mark-help{border:1px solid var(--border-strong);color:var(--muted-foreground)}
 .bz-mark-warn{background:var(--destructive);color:var(--primary-foreground)}
-.bz-num-input{height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+:where(.bz-num-input){height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
 .bz-num-step{display:inline-flex;align-items:stretch;min-width:0}
 .bz-num-step .bz-num-input{flex:1;border-top-right-radius:0;border-bottom-right-radius:0}
 .bz-num-step-btns{display:flex;flex-direction:column}
