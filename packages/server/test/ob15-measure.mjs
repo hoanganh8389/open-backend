@@ -242,6 +242,8 @@ export function validateSizeEvidence(ev, mb, jobs = 1) {
   // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — the record says how many restore connections it used, and every run shows pg_restore ran with them
   if ((ev.restoreJobs ?? 1) !== jobs) bad.push(`restoreJobs ${ev.restoreJobs ?? 1} ≠ ${jobs}`);
   if (jobs > 1) (ev.runs ?? []).forEach((r, i) => { if (!(r.restoreArgs ?? []).includes(`--jobs=${jobs}`)) bad.push(`runs[${i}]: restore did not run with --jobs=${jobs}`); });
+  // [2026-12-29 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — a record that names its preconditions names the container and port it used
+  if (ev.preconditions !== undefined && !(ev.preconditions?.pgContainer && Number.isInteger(ev.preconditions?.pgPort) && typeof ev.preconditions?.dedicatedPg === 'boolean' && Array.isArray(ev.preconditions?.notes))) bad.push('preconditions must name pgContainer, pgPort, dedicatedPg and notes[]');
   if (ev.targetDumpMB !== mb) bad.push(`targetDumpMB ${ev.targetDumpMB} ≠ ${mb}`);
   for (const k of ['profile', 'os', 'cpu', 'cores', 'memGiB', 'node', 'postgres']) if (ev.machine?.[k] == null || ev.machine[k] === '') bad.push(`machine.${k} missing`);
   if (!/^[0-9a-f]{40}$/.test(ev.commit ?? '')) bad.push('commit missing');
@@ -264,7 +266,13 @@ export function validateSizeEvidence(ev, mb, jobs = 1) {
 /** How a size record compares with the approved RTO (computed from its stats). */
 export const rtoVsApproved = (st) => ({ limitMs: APPROVED.rto.limitMs, approvedFor: APPROVED.rto.appliesTo, medianMet: (st.rtoMs?.median ?? Infinity) <= APPROVED.rto.limitMs, maxMet: (st.rtoMs?.max ?? Infinity) <= APPROVED.rto.limitMs });
 
-export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, log = () => {} }) {
+// [2026-12-29 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — what the run shared: the Postgres container + host port it used, whether that container was its own, and free-text notes (other lanes' load …)
+export function preconditionsOf(base, { dedicated = false, notes = [] } = {}) {
+  const u = new URL(base);
+  return { pgContainer: process.env.TEST_PG_CONTAINER || 'oc-test-pg', pgHost: u.hostname, pgPort: Number(u.port || 5432), dedicatedPg: !!dedicated, notes: [...notes] };
+}
+
+export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, preconditions, log = () => {} }) {
   const base = process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('TEST_DATABASE_URL is not set');
   setStepTimeout(4 * 3_600_000);
@@ -289,6 +297,7 @@ export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, log = () => {
   return {
     schema: 'ob15-ops-rto-size@1', targetDumpMB: mb, ...(jobs > 1 ? { restoreJobs: jobs } : {}), measuredAt: new Date().toISOString(), commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', 'packages']) !== '',
     machine: await machineProfile(base),
+    ...(preconditions ? { preconditions } : {}),
     data: { ...data, how: 'bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant "main" of the sample app' },
     runs: list, stats: Object.fromEntries(SIZE_STATS.map((k) => [k, stats(list.map((r) => r[k]))])),
     get rtoVsApproved() { return rtoVsApproved(this.stats); },
@@ -308,7 +317,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const ji = process.argv.indexOf('--jobs');
     const jobs = ji > 0 ? Number(process.argv[ji + 1]) : 1;
     if (!(Number.isInteger(jobs) && jobs >= 1 && jobs <= 16)) { console.error('--jobs takes 1…16 restore connections'); process.exit(2); }
-    const ev = await measureSize({ mb, runs, jobs, log: (s) => console.error(s) });
+    // [2026-12-29 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — --dedicated-pg: the container is this run's own; --precondition "…" (repeatable): what else shared the machine
+    const notes = process.argv.flatMap((a, i) => (a === '--precondition' && process.argv[i + 1] ? [process.argv[i + 1]] : []));
+    const preconditions = preconditionsOf(process.env.TEST_DATABASE_URL ?? 'postgres://x@127.0.0.1:5432/x', { dedicated: process.argv.includes('--dedicated-pg'), notes });
+    const ev = await measureSize({ mb, runs, jobs, preconditions, log: (s) => console.error(s) });
     const bad = validateSizeEvidence(ev, mb, jobs);
     console.log(JSON.stringify({ data: ev.data, stats: ev.stats }, null, 1));
     if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }
