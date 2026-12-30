@@ -356,7 +356,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const okMods = (plan.order as ServerModule[]).filter((m) => moduleState[m.manifest.key]?.startsWith('loaded'));
   registerModules(okMods as never);
   // [2026-12-07 12:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-09 L-179 — module có mã nhưng không nạp ⇒ lõi coi như tắt ở mọi đơn vị: màn / menu / thực thể / tìm / snapshot không nêu nó.
-  core.markModulesUnloaded((plan.order as ServerModule[]).map((m) => m.manifest.key).filter((k) => !okMods.some((m) => m.manifest.key === k)));
+  const unloadedKeys = (plan.order as ServerModule[]).map((m) => m.manifest.key).filter((k) => !okMods.some((m) => m.manifest.key === k));  // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — kept for the server's module record below
+  core.markModulesUnloaded(unloadedKeys);
   // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — what did not load, for core.module.list: planned modules refused or not installed (an uninstalled one is intent, not listed), then lock entries
   //   (`<root>/module-artifacts.lock.json`) the app did not hand over, with the app's reason when it gave one
   {
@@ -396,6 +397,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
   const quietRequests = opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
   const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
+  // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — this server's own module record: its registry index and lock digest leave out modules only another server in the process loaded
+  core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, registry ? [...registry.keys()] : []); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
+  app.addHook('onClose', async () => { core.releaseServerModules(app); });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
   if (tracingOff) { if (loggerOpt) app.log.warn({ tracing: 'off' }, tracingOff); else process.emitWarning(tracingOff, 'BizcityTracing'); }
@@ -588,7 +592,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   // [2026-12-05 11:30 PM Johnny Chu - Chu Hoàng Anh] UAR-02c — sau extend: chụp registry; lock có `registry` mà lệch ⇒ production dừng, dev cảnh báo.
   // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the lock digest and the findings cover the actions mounted on THIS server, not every createServer in the process
   const servedActions = core.mountedActions(app);
-  const registryDigest = core.registrySnapshot(servedActions ? { actions: servedActions } : {}).digest;
+  const registryDigest = core.registrySnapshot({ ...(servedActions ? { actions: servedActions } : {}), server: app }).digest;
   if (opts.lock?.registry && opts.lock.registry !== registryDigest) {
     const d = `registry ${opts.lock.registry.slice(0, 19)}… locked, ${registryDigest.slice(0, 19)}… running (actions / entities / permissions changed)`;
     if (profile === 'production') {
@@ -600,7 +604,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   // [2026-12-06 08:15 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — bước 7 (docs/uar/20 §6): trùng khoá registry. Phần lớn registry đã NÉM lúc đăng ký (khác đối tượng
   //   cùng khoá); cổng và phép kiểm thì thay. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
   //   Phát hiện khác của facade (UAR_REGISTRY_FOREIGN / UNMOUNTED) chỉ cảnh báo.
-  registryFindings = core.checkRegistry(servedActions ? { actions: servedActions } : {});
+  registryFindings = core.checkRegistry({ ...(servedActions ? { actions: servedActions } : {}), server: app });
   // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
   const unguarded = registryFindings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
   if (unguarded.length) {
@@ -927,7 +931,7 @@ async function loadCore() {
     db: client.db, closeDb: client.closeDb, pendingMigrations: migrate.pendingMigrations, registerMigrationSources: migrate.registerMigrationSources, PLATFORM_MIGRATIONS_DIR: paths.PLATFORM_MIGRATIONS_DIR,
     registerRequestContext: rc.registerRequestContext, registerErrorHandler: http.registerErrorHandler, ok: http.ok, authPlugin: auth.authPlugin,
     mountActions: actions.mountActions, mountedActions: actions.mountedActions, aboutMetaAction: about.aboutMetaAction, screensMetaAction: screen.screensMetaAction, menuMetaAction: screen.menuMetaAction,
-    entitiesMetaAction: entity.entitiesMetaAction, registrySnapshot: ri.registrySnapshot, checkRegistry: ri.checkRegistry, registryMetaAction: ri.registryMetaAction, planModules: plan.planModules, registerModules: life.registerModules, MODULE_ACTIONS: life.MODULE_ACTIONS, REPAIR_ACTIONS: rep.REPAIR_ACTIONS, INSPECTOR_ACTIONS: insp.INSPECTOR_ACTIONS,
+    entitiesMetaAction: entity.entitiesMetaAction, registrySnapshot: ri.registrySnapshot, checkRegistry: ri.checkRegistry, recordServerModules: ri.recordServerModules, releaseServerModules: ri.releaseServerModules, registryMetaAction: ri.registryMetaAction, planModules: plan.planModules, registerModules: life.registerModules, MODULE_ACTIONS: life.MODULE_ACTIONS, REPAIR_ACTIONS: rep.REPAIR_ACTIONS, INSPECTOR_ACTIONS: insp.INSPECTOR_ACTIONS,
     moduleHealth: life.moduleHealth, setModuleLoadReport: life.setModuleLoadReport, readRegistry: reg.readRegistry, markModulesUnloaded: reg.markModulesUnloaded, decideLoad: reg.decideLoad, hashModuleDir: reg.hashModuleDir, moduleDirEscapes: reg.moduleDirEscapes, BUILD_VERSION: version.BUILD_VERSION,
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,
     initTracing: tr.initTracing, tracingSdkMissing: tr.tracingSdkMissing, shutdownTracing: tr.shutdownTracing, startServerSpan: tr.startServerSpan, runInScope: tr.runInScope,

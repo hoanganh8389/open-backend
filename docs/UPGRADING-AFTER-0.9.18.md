@@ -261,6 +261,25 @@ such a client will reject the row; fix the data or declare the field optional. R
   - The wider question, whether the runtime role should be able to open system scope at all, is waiting on the owner (draft #1314).
   - Test: `packages/platform/test/pool-state-reset.test.mjs`.
 
+  <!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
+- **The lock covers only the modules this server runs (L-318).**
+  - `createServer` now records which modules it loaded. Its lock digest (`server.status().registry`), `core.meta.registry` and the registry
+    findings leave out the entries (module, entity, screen, permission, role, hook, job, port…) of a module this server did not load:
+    one that another server in the same process loaded, or one that is installed in the database but was not passed to this server.
+  - Two servers in one process: each lock now describes its own modules, and it is the same whichever server starts first.
+  - **One case changes `bizcity.lock.json` once:** a single server whose app imports the code of an installed module (it is in
+    `module_registry`) but does not pass that module to `createServer`. Before, the lock listed that module's entities and screens although
+    the module was not running. Now they are left out, so the `registry` value of the lock changes once and stays the same after that.
+    In production the server refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt.
+  - **What to do in that case:** rebuild the lock once from reviewed sources (`computeLock({ registry: server.status().registry })`, as for
+    any lock change) and commit it. The removed entries described code that was not running, so nothing that ran is lost.
+  - **Every other single-server app:** the digest is byte-identical, so the existing lock does not drift. The test checks this against the
+    process-wide digest (the algorithm before this change).
+  - New exports: `recordServerModules(app, loaded, unloaded, installed)` and `releaseServerModules(app)` (createServer calls both),
+    `servingServer()`, `runWithActions(defs, fn, app?)`, and an optional `server` on `registrySnapshot` / `describeRegistry` / `checkRegistry`.
+  - Still process-wide: the per-tenant module switches and `markModulesUnloaded`, which the screens, menus and entity metadata read.
+  - Test: `packages/server/test/registry-two-servers.test.mjs` (real `createServer` in child processes, Postgres as `oc_app`).
+
 ## New and off by default
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy

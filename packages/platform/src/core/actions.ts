@@ -529,21 +529,29 @@ export function mountedActions(app: FastifyInstance): AnyActionDef[] | undefined
   return s ? [...s] : undefined;
 }
 // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the actions of the server that is running the current action (HTTP route or MCP tool): callAction and the registry index read them
-const serving = new AsyncLocalStorage<ReadonlySet<AnyActionDef>>();
+// [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — the scope also carries the serving server (its HTTP server object), so the registry index can tell which modules that server loaded
+const serving = new AsyncLocalStorage<{ actions: ReadonlySet<AnyActionDef>; server?: object }>();
 /**
  * Actions of the server running the current request (set by the routes of `mountActions` and by MCP); `undefined` outside a request (boot, CLI, jobs).
  * @bizcity-role RNT
  */
 export function servingActions(): AnyActionDef[] | undefined {
   const s = serving.getStore();
-  return s ? [...s] : undefined;
+  return s ? [...s.actions] : undefined;
+}
+/**
+ * The server running the current request (its Fastify `app.server`), when the scope was set with one; `undefined` outside a request.
+ * @bizcity-role RNT
+ */
+export function servingServer(): object | undefined {
+  return serving.getStore()?.server;
 }
 /**
  * Run `fn` with `defs` as the serving server's actions (see `servingActions`).
  * @bizcity-role RNT
  */
-export function runWithActions<T>(defs: Iterable<AnyActionDef>, fn: () => T): T {
-  return serving.run(defs instanceof Set ? defs : new Set(defs), fn);
+export function runWithActions<T>(defs: Iterable<AnyActionDef>, fn: () => T, app?: FastifyInstance): T {
+  return serving.run({ actions: defs instanceof Set ? defs : new Set(defs), ...(app ? { server: app.server } : {}) }, fn); // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server
 }
 /**
  * Actions of this app for documentation: `mountedActions(app)`, or every registered action when nothing was mounted on it (behaviour before 2026-12-31).
@@ -912,7 +920,7 @@ async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(
 export async function callAction<T = unknown>(id: string, input: unknown, auth: AuthContext): Promise<T> {
   const found = findAction(id); // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action
   // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — inside a request only the serving server's actions answer; an action another createServer mounted is NOT_FOUND here
-  const pool = serving.getStore();
+  const pool = serving.getStore()?.actions;
   const def = found && (!pool || pool.has(found)) ? found : undefined;
   if (!def) throw Errors.notFound(`action ${id} (module cung cấp chưa bật)`);
   if (def.effect !== 'read') throw Errors.validation(`callAction chỉ gọi action đọc; ${id} là action ghi`);
@@ -1002,7 +1010,7 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
         const seat = req.headers[WORKSPACE_SEAT_HEADER]; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
         const machine = req.headers[WORKSPACE_MACHINE_HEADER]; // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29
         const sitting = req.headers[WORKSPACE_SITTING_SEAT_HEADER]; // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29
-        const res = await serving.run(pool, () => runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
+        const res = await serving.run({ actions: pool, server: app.server }, () => runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
         return reply.status(res.status).send(ok(res.data, res.meta));
       }),
     });
