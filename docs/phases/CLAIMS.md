@@ -18,6 +18,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L3 | LF-12 round 2: task changed after the first baseline (owner 2026-12-30, option b), arm A 5 runs, no failures ⇒ no Silk draft, no arm B <!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 --> | `docs/receipts/external/lf12-record-payment-once/round-2/`, `packages/cli/test/lf12-paired-runs.test.mjs`, `docs/backend-maturity/rubric.json` | `feat/lf12-round2` · #1264 | xong trong #1264 | 2026-12-30 |
 | T | AUTHZ-A7: quyền `users:grant-any`, quản trị hệ thống phân được quyền mình không có (ADR-0029; chủ chốt 2026-12-30) <!-- [2026-12-30 09:22 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 --> | `packages/platform/src/core/{auth,role-actions,first-owner,auth-token-actions}.ts`, `core/authz/catalog.ts`, test, `docs/adr/ADR-0029-*`, `CHANGELOG.md` | `feat/authz-grant-any` | mở PR, chờ chủ duyệt merge | 2026-12-30 |
 | T | Quick start của template tarball-app trỏ bản 0.9.18; ghi đúng phần chỉ có sau 0.9.18 <!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB09-R2 --> | `templates/tarball-app/README.md`, `CHANGELOG.md` | `docs/readme-quickstart-0918` | xong trong #1262 | 2026-12-30 |
 | T | L-304: `ModuleDef` gán lại được cho `ServerModule` / `LifecycleModule` (kiểu `degradation`) <!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 --> | `packages/platform/src/core/module-{plan,lifecycle}.ts`, test, `CHANGELOG.md` | `fix/module-def-degradation-type` | xong trong #1261 | 2026-12-30 |

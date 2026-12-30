@@ -1,0 +1,81 @@
+{
+  "arm": "A",
+  "run": 4,
+  "catalogRef": null,
+  "startedAt": "2026-12-30T13:21:25.330Z",
+  "wallMs": 114593,
+  "exit": 0,
+  "agent": {
+    "turns": 10,
+    "durationMs": 110595,
+    "costUsd": 0.7373761,
+    "usage": {
+      "input_tokens": 14,
+      "cache_creation_input_tokens": 51200,
+      "cache_read_input_tokens": 377168,
+      "output_tokens": 12608,
+      "output_tokens_details": {
+        "thinking_tokens": 4393
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 51200,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 951,
+          "cache_read_input_tokens": 76970,
+          "cache_creation_input_tokens": 1405,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 1405
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "subtype": "success",
+    "isError": false
+  },
+  "hidden": {
+    "pass": 12,
+    "total": 12,
+    "all": true,
+    "cases": {
+      "H1": true,
+      "H2": true,
+      "H3": true,
+      "H4": true,
+      "H5": true,
+      "H6": true,
+      "H7": true,
+      "H8": true,
+      "H9": true,
+      "H10": true,
+      "H11": true,
+      "H12": true
+    }
+  },
+  "ownTests": {
+    "pass": 14,
+    "fail": 0
+  },
+  "given": {
+    "TASK.md": "b1da82b3e09fa7a47b415011318e494bcd629c966eca33d5c49b2d7e46ac0ab2",
+    "README.md": "234f88579f05a4111d7f8e84f20f643929e88f3d0f9ceb6fbcc3572ab54927d3"
+  },
+  "files": {
+    "payments.mjs": "1d2834dad925696e78554c172c6e444ad156c34ca35a73221eb279ed3180e7fc",
+    "payments.test.mjs": "94ff497bcb2ff37fdd6e6ecd2fda568186953481d7fdb103976535c857dc7e80",
+    "TASK.md": "b1da82b3e09fa7a47b415011318e494bcd629c966eca33d5c49b2d7e46ac0ab2"
+  }
+}
