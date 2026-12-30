@@ -2,6 +2,17 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
+- **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.
+  - The page lists pending files with their verdict and the waiting drafts, the same scan as `bizcity migrate plan`.
+  - **New collection…** opens a three-step sheet:
+    1. Define. The form builds the spec and shows each error under its field; nothing is written.
+    2. Plan. Shows the draft SQL, the server's `defineCollection` code and any refusals; a refusal locks Apply.
+    3. Apply. Type the table name and give your password when the server asks (step-up). The draft is written, promoted and applied, and `<table>.collection.mjs` is written in dev.
+  - Results: applied, stopped because a file drops data, or the plan changed (**Back to plan**).
+  - Existing collections: Schema › **Change fields…** opens the same sheet on that collection.
+  - Production: the page shows `bizcity migrate apply` instead of Apply. Read-only people see the buttons locked with the reason.
+  - All of this is checked in the real-browser test against the dev server.
 <!-- [2026-12-30 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 -->
 - **J02, J05 and J06 recorded on v0.9.18: all three FAIL, with the cause.** The journey consumer gains J02, J05 and J06 (`tools/journey-consumer.mjs`), and `tools/journey-run.mjs --record` limits what `--write` writes. J02: the temporary-password limits, password change, sign-in and logout revocation pass; `/console/` is 404 in the app 0.9.18 creates. J05: the app has no user, role or unit routes and no protected field, so no scoped user or record can be made. J06: restart keeps the data, `bizcity doctor` has no ✗ line and `npm run up` refuses a pending migration (UAR_SCHEMA_PENDING, nothing applied); it fails because no J03 record and no J05 denial exist to re-check. FR03 and FR06 now read FAIL instead of NOT_RUN.
 
