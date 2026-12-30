@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG (owner 2026-12-30) -->
+- **`createServer({ auth: true })` registers the session cleanup schedule.** `core.auth-cleanup` (daily expired sessions, one-time tokens and stale throttle rows) is now registered by the server itself, so an auth app no longer needs `registerJobs(AUTH_JOBS)` for cleanup to run or for "Run now" to queue. Calling `registerJobs(AUTH_JOBS)` as well is harmless (one receiver); an app subscriber with the same id is kept.
+
 <!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L2 runner-pg churn -->
 - **`runner-pg` now proves its isolation while other databases come and go.** The three runner cases (1 / 2 / 4 workers, two concurrent runs, batch timeout) run with a loop that keeps creating and dropping foreign databases named like other test files' (`oc_t_console_<hash>_p<pid>_…`, `oc_t_console_browser_…_r000000b1`), and check "no orphan of this run, decoys kept" (L-293, #1230) while those databases still exist. The whole-server before / after check that the full suite on 65ffdd85 ran (before #1230) goes red 3/3 under the same loop; the current check is green 4/4.
 
