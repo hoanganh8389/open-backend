@@ -1,4 +1,4 @@
-// [2026-12-31 04:47 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-326 list-cursor-micros — red test: keyset cursor over a timestamptz sort key keeps microseconds
+// [2026-12-31 04:47 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros — red test: keyset cursor over a timestamptz sort key keeps microseconds
 //   Sorting a list by a timestamptz column: the cursor stored the last row's key as a JS Date (milliseconds), but PostgreSQL keeps microseconds.
 //   Next page compared the column with the truncated value ⇒ rows sharing the last row's timestamp (same now() in one transaction) were skipped
 //   (desc) or shown twice (asc). Every row must appear exactly once across pages, in both directions.

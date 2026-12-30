@@ -383,17 +383,17 @@ export const listEngine = {
     // [2026-11-29 10:13 PM Johnny Chu - Chu Hoàng Anh] R-MONEY-12 — tên cột đầu ra KHÁC tên cột bảng (`__c_<field>`): ORDER BY (total) của PostgreSQL khớp tên đầu ra trước,
     // nên đầu ra cùng tên mà đổi kiểu (numeric::text, date::text) sẽ làm ORDER BY sắp theo chữ trong khi WHERE của con trỏ so theo số ⇒ sót dòng. Trước đây đúng nhờ đầu ra float8.
     const alias = (field: string) => (field === '__id' ? '__id' : `__c_${field}`);
-    // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-326 — giá trị khoá của con trỏ đọc riêng, đúng như CSDL lưu: to_json(...)#>>'{}' giữ đủ micro giây của timestamptz (Date của JS chỉ còn mili giây ⇒
+    // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 — giá trị khoá của con trỏ đọc riêng, đúng như CSDL lưu: to_json(...)#>>'{}' giữ đủ micro giây của timestamptz (Date của JS chỉ còn mili giây ⇒
     //   trang sau bỏ sót dòng cùng mốc giờ khi giảm dần, lặp vô hạn khi tăng dần) và luôn ISO 8601, không phụ thuộc DateStyle / TimeZone của phiên.
-    const keyCols = keys.map((k, i) => sql.raw(`to_json((${k.expr}))#>>'{}' AS "__k${i}"`));
-    const select = sql.join([sql.raw(`(${idSql})::text AS "__id"`), ...def.columns.map((c) => sql.raw(`${sel(c)} AS "${alias(c.field)}"`)), ...keyCols]);
+    const keyCols = keys.map((k, i) => sql.raw(`to_json((${k.expr}))#>>'{}' AS "__k${i}"`)); // kiem-bao-mat: bỏ qua — chỉ biểu thức cột đã khai (validateListDef) và idSql đã kiểm IDENT ở đầu run(); giá trị người dùng không vào đây
+    const select = sql.join([sql.raw(`(${idSql})::text AS "__id"`), ...def.columns.map((c) => sql.raw(`${sel(c)} AS "${alias(c.field)}"`)), ...keyCols]); // kiem-bao-mat: bỏ qua — chỉ biểu thức cột đã khai (validateListDef) và idSql đã kiểm IDENT ở đầu run(); giá trị người dùng không vào đây
     const rows = (await sql<Record<string, unknown>>`SELECT ${select} FROM ${sql.raw(def.from)} WHERE ${where} ORDER BY ${order} LIMIT ${limit + 1}`.execute(tx)).rows;
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     // Giá trị khoá lấy lại ĐÚNG như CSDL so sánh: cột đã ép kiểu để hiển thị (numeric::text / text) vẫn so sánh được với tham số.
     // [2026-11-29 10:08 PM Johnny Chu - Chu Hoàng Anh] R-MONEY-12 — khoá số trong con trỏ là chuỗi numeric chính xác (dòng thô, chưa đổi sang number).
     const nextCursor = rows.length > limit && last
-      ? enc({ s: sig, v: keys.map((_k, i) => (last[`__k${i}`] as string | null | undefined) ?? null) }) // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-326 — khoá đầy đủ độ chính xác (cột __k<i>)
+      ? enc({ s: sig, v: keys.map((_k, i) => (last[`__k${i}`] as string | null | undefined) ?? null) }) // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 — khoá đầy đủ độ chính xác (cột __k<i>)
       : null;
     // [2026-12-05 02:03 PM Johnny Chu - Chu Hoàng Anh] LIST-EXPORT-NEN — trang > 200 dòng (chỉ xuất nền, maxLimit) không ghi vào meta.query (khuôn truy vấn công khai: limit 1–200)
     const meta: ListPageResult['meta'] = { nextCursor, query: parseListQuery(formatListQuery({ ...query, cursor: undefined, ...(limit > 200 ? { limit: undefined } : {}) })) };

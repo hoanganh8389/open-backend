@@ -4,61 +4,55 @@
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 256,
+      "line": 263,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constcol=sql.raw(`(${c.sql})`);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 360,
+      "line": 372,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constk=keys[i]!;constcol=sql.raw(`(${k.expr})`);constv=vals[i];"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 369,
+      "line": 381,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constorder=sql.join(keys.map((k)=>sql`${sql.raw(`(${k.expr})`)}${sql.raw(k.dir==='asc'?'ASCNULLSLAST':'DESCNULLSLAST')}`));"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 398,
+      "line": 413,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constr=(awaitsql<Record<string,string|null>>`SELECT${sql.join(sumCols.map((c)=>sql.raw(`(sum(${c.sql}))::numeric::textAS\"${c.field}\"`)))}FROM${sql.raw(def.from)}WHERE${base}`.execute(tx)).rows[0]!;"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 375,
+      "line": 390,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constrows=(awaitsql<Record<string,unknown>>`SELECT${select}FROM${sql.raw(def.from)}WHERE${where}ORDERBY${order}LIMIT${limit+1}`.execute(tx)).rows;"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 374,
-      "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|constselect=sql.join([sql.raw(`(${idSql})::textAS\"__id\"`),...def.columns.map((c)=>sql.raw(`${sel(c)}AS\"${alias(c.field)}\"`))]);"
-    },
-    {
-      "rule": "SEC-1.sql-raw",
-      "file": "packages/platform/src/core/list.ts",
-      "line": 320,
+      "line": 330,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|consttenantCol=sql.raw(def.tenantSql??'tenant_id');"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 336,
+      "line": 348,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|for(constdofdef.defaultWhere??[])if(!filters.some((f)=>f.field===d.unlessField))wheres.push(sql<boolean>`${sql.raw(d.sql)}`);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 324,
+      "line": 336,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|if(allowed)wheres.push(allowed.length?sql<boolean>`${sql.raw(col)}IN(${sql.join([...allowed])})`:sql<boolean>`false`);"
     },
     {
       "rule": "SEC-1.sql-raw",
       "file": "packages/platform/src/core/list.ts",
-      "line": 341,
+      "line": 353,
       "fp": "SEC-1.sql-raw|packages/platform/src/core/list.ts|wheres.push(sql<boolean>`(${sql.join(searchCols.map((c)=>sql<boolean>`(${sql.raw(c.sql)})ILIKE${like}`),sql`OR`)})`);"
     },
     {
@@ -244,31 +238,31 @@
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 1117,
+      "line": 1193,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${base}.set`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 619,
+      "line": 685,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.archive`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 582,
+      "line": 644,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.create`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 565,
+      "line": 627,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.note`"
     },
     {
       "rule": "SEC-6.action-ai",
       "file": "packages/platform/src/entity/entity.ts",
-      "line": 596,
+      "line": 659,
       "fp": "SEC-6.action-ai|packages/platform/src/entity/entity.ts|defineAction`${input.key}.update`"
     },
     {
