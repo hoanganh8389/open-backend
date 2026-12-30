@@ -101,7 +101,8 @@ const caller = (app, headers) => {
 
 test('real path: high-risk grant asks for the password, step-up, then saved; stale version refused; a reader refused; only get + update mounted', { skip }, async () => {
   const who = await F.seedConsoleApp(url);
-  const s = await F.consoleServer();
+  // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — auth now mounts users + roles by default; userAdmin: false keeps this test on what the console path alone mounts
+  const s = await F.consoleServer({ userAdmin: false });
   handles.push(s);
   const login = async (p) => { const r = await s.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: p }); assert.equal(r.statusCode, 200, r.body); return { authorization: `Bearer ${r.json().data.accessToken}` }; };
   const owner = await login(who.owner);
