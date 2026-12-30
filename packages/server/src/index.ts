@@ -375,6 +375,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
       // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
       ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — console on ⇒ the core's READ event inspection set (core.events.dead, core.events.recent; reports:read, no MCP / assistant),
+      //   mounted on purpose (OB-L3 #1242 / #1243); EVENTS_ACTIONS (status / replay) stays the app's choice; an app action with the same id wins
+      ...(opts.console ? (await import('@bizcity/platform/core/events-actions')).EVENTS_READ_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
       ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)

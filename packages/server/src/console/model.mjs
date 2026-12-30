@@ -75,6 +75,14 @@ export const MSG = {
     'evt.replay': 'Replay…', 'evt.replaySheet': 'Replay events for {c}', 'evt.replayBody': 'Clears the processed marks of {c} for events in the window and delivers them again. The receiver must accept a second delivery. Written to evidence.',
     'evt.from': 'From', 'evt.to': 'To (optional)', 'evt.type': 'Event type (optional)', 'evt.subject': 'Subject (optional)', 'evt.replayed': '{n} deliveries reset.',
     'evt.needFrom': 'From is required.', 'evt.badTime': 'Not a date and time.', 'evt.toAfter': 'To must be after From.',
+    // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
+    'evt.tab.receivers': 'Receivers', 'evt.tab.dead': 'Dead',
+    'dead.hint': 'Deliveries that ran out of attempts, newest event first, 50 per page. No event payload. Source: GET /api/v1/system/events/dead (core.events.dead).',
+    'dead.h.at': 'Died', 'dead.h.consumer': 'Receiver', 'dead.h.type': 'Event', 'dead.h.subject': 'Subject', 'dead.h.attempts': 'Attempts', 'dead.h.error': 'Last error',
+    'dead.unknownAt': 'before this was recorded', 'dead.filter': 'Receiver: {c}', 'dead.all': 'All receivers', 'dead.more': 'Load 50 more', 'dead.end': 'End of the list.',
+    'dead.empty': 'No dead delivery', 'dead.emptyHint': 'Every delivery in this tenant was handled or is still being tried.', 'dead.emptyOne': 'No dead delivery for {c}',
+    'dead.details': 'Details', 'dead.sheet': 'Dead delivery', 'dead.event': 'Event id', 'dead.noPayload': 'The event payload is not shown here.',
+    'dead.replay': 'Replay this receiver…', 'dead.open': 'Show the {n} dead deliveries of {c}', 'close': 'Close',
     // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip
     // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
     'nav.playground': 'API Playground', 'pg.title': 'API Playground', 'pg.find': 'Find an operation',
@@ -204,6 +212,14 @@ export const MSG = {
     'evt.replay': 'Phát lại…', 'evt.replaySheet': 'Phát lại sự kiện cho {c}', 'evt.replayBody': 'Xoá dấu đã xử lý của {c} cho sự kiện trong khoảng và giao lại. Nơi nhận phải chịu được giao lại. Ghi bằng chứng.',
     'evt.from': 'Từ', 'evt.to': 'Đến (tuỳ chọn)', 'evt.type': 'Loại sự kiện (tuỳ chọn)', 'evt.subject': 'Chủ thể (tuỳ chọn)', 'evt.replayed': 'Đã đặt lại {n} lượt giao.',
     'evt.needFrom': 'Cần thời điểm Từ.', 'evt.badTime': 'Không phải ngày giờ.', 'evt.toAfter': 'Đến phải sau Từ.',
+    // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
+    'evt.tab.receivers': 'Nơi nhận', 'evt.tab.dead': 'Hết lượt',
+    'dead.hint': 'Lượt giao đã hết lượt thử, sự kiện mới trước, 50 dòng một trang. Không có dữ liệu của sự kiện. Nguồn: GET /api/v1/system/events/dead (core.events.dead).',
+    'dead.h.at': 'Lúc hết lượt', 'dead.h.consumer': 'Nơi nhận', 'dead.h.type': 'Sự kiện', 'dead.h.subject': 'Chủ thể', 'dead.h.attempts': 'Số lần thử', 'dead.h.error': 'Lỗi cuối',
+    'dead.unknownAt': 'trước khi lõi ghi lại', 'dead.filter': 'Nơi nhận: {c}', 'dead.all': 'Mọi nơi nhận', 'dead.more': 'Tải thêm 50', 'dead.end': 'Hết danh sách.',
+    'dead.empty': 'Không có lượt giao hết lượt', 'dead.emptyHint': 'Mọi lượt giao ở đơn vị này đã xử lý xong hoặc đang được thử.', 'dead.emptyOne': 'Không có lượt giao hết lượt của {c}',
+    'dead.details': 'Chi tiết', 'dead.sheet': 'Lượt giao hết lượt', 'dead.event': 'Mã sự kiện', 'dead.noPayload': 'Không hiện dữ liệu của sự kiện ở đây.',
+    'dead.replay': 'Phát lại nơi nhận này…', 'dead.open': 'Xem {n} lượt hết lượt của {c}', 'close': 'Đóng',
     // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
     'nav.playground': 'Thử API', 'pg.title': 'Thử API (Playground)', 'pg.find': 'Tìm một operation',
     'pg.hint': 'Lệnh chạy bằng phiên bạn đang đăng nhập; vé không bao giờ hiện và không có ô nhập khoá. Chỉ liệt kê operation trong tài liệu OpenAPI của chính bạn (GET /api/v1/openapi.json).',
@@ -283,6 +299,8 @@ const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
  * Hash ⇒ route. `#/collections?q=x` · `#/c/<entity>/<records|schema|rules>[/new|/<id>[/edit]]` · `#/modules` · … Anything else ⇒ collections.
  * The URL is the only source of where the user is: F5 or a copied link lands on the same screen.
  */
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: a receiver id (subscriber or job id) as the core accepts it (3–200 chars)
+const CONSUMER = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,199}$/;
 export function parseRoute(hash) {
   const raw = String(hash ?? '').replace(/^#\/?/, '');
   const [pathPart, query = ''] = raw.split('?');
@@ -312,6 +330,11 @@ export function parseRoute(hash) {
     const u = new URLSearchParams(query); const target = u.get('target') ?? ''; const id = u.get('id') ?? '';
     return { page: 'files', ...(FILE_TARGET.test(target) ? { target } : {}), ...(FILE_TARGET.test(target) && FILE_RECORD.test(id) ? { id } : {}) };
   }
+  // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: #/events?tab=dead&consumer=<receiver>; any other tab is the receivers list (#/events)
+  if (parts[0] === 'events') {
+    const u = new URLSearchParams(query); if (u.get('tab') !== 'dead') return { page: 'events', q };
+    const c = u.get('consumer') ?? ''; return { page: 'events', q, tab: 'dead', ...(CONSUMER.test(c) ? { consumer: c } : {}) };
+  }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
 }
@@ -321,6 +344,8 @@ export function routeHash(r) {
   const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
   if (r.page === 'logs') { const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace); if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`; }
   if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
+  // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
+  if (r.page === 'events' && r.tab === 'dead') { const u = new URLSearchParams({ tab: 'dead' }); if (r.consumer) u.set('consumer', r.consumer); return `#/events?${u}`; }
   if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
   if (r.page !== 'collection') return `#/${r.page}${qs}`;
   const base = `#/c/${encodeURIComponent(r.entity)}/${r.tab ?? 'records'}`;
@@ -438,7 +463,8 @@ export function apiRows(routes) {
 //   (core.jobs.list / run, core.events.status / replay) that the APP mounts; the console never mounts them and adds no write path.
 const OPS_SET = { 'core.jobs': 'JOBS_ACTIONS', 'core.events': 'EVENTS_ACTIONS' };
 // [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the inspector reads come with createServer; the sample write and evidence are mounted by the app
-const OPS_ONE = { 'core.inspect.sample': 'inspectSampleAction', 'core.evidence.get': 'EVIDENCE_ACTIONS' };
+const OPS_ONE = { 'core.inspect.sample': 'inspectSampleAction', 'core.evidence.get': 'EVIDENCE_ACTIONS',
+  'core.events.dead': 'EVENTS_READ_ACTIONS', 'core.events.recent': 'EVENTS_READ_ACTIONS' }; // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: createServer({ console }) mounts these; an older core lacks them
 const setOf = (id) => OPS_ONE[id] ?? OPS_SET[id.split('.').slice(0, 2).join('.')] ?? id;
 
 /** Can the caller use `id`? `ok` · `denied` (no `perm`: the OpenAPI document leaves it out) · `absent` (permission held, the server does not mount it). */
@@ -504,6 +530,16 @@ export function cancelError(locale, err) {
   if (err?.code === 'CONFLICT' && d.reason === 'JOB_RUN_NOT_PENDING') return tr(locale, 'job.err.notPending', { s: d.status ?? '—', n: d.attempts ?? 0 });
   return err?.message ?? String(err);
 }
+
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: rows of core.events.dead. The error is cut to 200 characters in the table (the sheet shows the whole 500); deadAt null ⇒ "before this was recorded".
+export function deadRows(locale, items) {
+  return (items ?? []).map((x) => ({ key: `${x.eventId} ${x.consumer}`, eventId: x.eventId, consumer: x.consumer, type: x.type, subject: x.subject, attempts: x.attempts,
+    deadAt: x.deadAt, at: x.deadAt ? null : tr(locale, 'dead.unknownAt'), error: x.lastError ?? null,
+    errorShort: x.lastError ? (x.lastError.length > 200 ? `${x.lastError.slice(0, 199)}…` : x.lastError) : null }));
+}
+
+/** Link of a "dead N" badge: the Dead tab filtered to that receiver (a job is a receiver too). */
+export const deadHref = (consumer) => routeHash({ page: 'events', tab: 'dead', consumer });
 
 /** Rows of p3 from core.events.status: every registered subscriber and every receiver with deliveries (a receiver no longer registered is marked). */
 export function consumerRows(status) {

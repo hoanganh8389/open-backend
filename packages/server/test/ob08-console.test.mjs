@@ -442,6 +442,56 @@ test('p2 / p3 on a real server: the console adds no route; the app mounts the op
   assert.equal(M.opsAvailability({}, rme.permissions, 'core.jobs.list', 'documents:read'), 'denied');
 });
 
+// [2026-12-30 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: the route in the URL, rows (error cut to 200 in the table), the badge link, the mount hint
+test('model p3b: the Dead tab and its receiver filter live in the URL; rows cut the error; the dead badge links to the filtered tab', () => {
+  assert.deepEqual(M.parseRoute('#/events?tab=dead&consumer=obc.export'), { page: 'events', q: '', tab: 'dead', consumer: 'obc.export' });
+  for (const hsh of ['#/events', '#/events?tab=dead', '#/events?tab=dead&consumer=obc.audit-copy']) assert.equal(M.routeHash(M.parseRoute(hsh)), hsh, `F5 lands on ${hsh}`);
+  assert.deepEqual(M.parseRoute('#/events?tab=dead&consumer=a%20b'), { page: 'events', q: '', tab: 'dead' }, 'a receiver id the core would refuse is dropped');
+  assert.deepEqual(M.parseRoute('#/events?tab=other'), { page: 'events', q: '' });
+  assert.equal(M.deadHref('obc.export'), '#/events?tab=dead&consumer=obc.export');
+  const long = 'x'.repeat(500);
+  const rows = M.deadRows('en', [{ eventId: 'e1', consumer: 'obc.export', type: 'core.jobs.run', subject: 's', attempts: 5, lastError: long, deadAt: '2026-12-30T01:00:00.000Z' },
+    { eventId: 'e2', consumer: 'obc.export', type: 'core.jobs.run', subject: 's', attempts: 5, lastError: null, deadAt: null }]);
+  assert.equal(rows[0].errorShort.length, 200); assert.ok(rows[0].errorShort.endsWith('…')); assert.equal(rows[0].error, long, 'the sheet keeps the whole error');
+  assert.deepEqual([rows[1].errorShort, rows[1].at], [null, 'before this was recorded']);
+  assert.equal(M.deadRows('vi', [{ ...rows[1], lastError: null, deadAt: null }])[0].at, 'trước khi lõi ghi lại');
+  assert.match(M.notMountedLock('en', 'core.events.dead').how, /EVENTS_READ_ACTIONS/);
+});
+
+test('p3b on a real server: the console mounts core.events.dead; the owner reads dead rows by receiver and page by page; a reader and another tenant see none', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer({ actions: await F.opsActions() });
+  handles.push(s);
+  await F.seedDead(url, { consumer: 'obc.g5-many', n: 51, error: 'e'.repeat(600) });
+  const old = await F.seedDead(url, { consumer: 'obc.g5-old', n: 1, deadAt: null });
+  await F.seedDead(url, { tenantCode: 'fresh', consumer: 'obc.g5-other', n: 1 });
+  const owner = await login(s.app, who.owner);
+  const get = async (h2, u) => s.app.inject({ method: 'GET', url: u, headers: h2 });
+  const doc = (await get(owner, '/api/v1/openapi.json')).json();
+  const ids = Object.values(doc.paths).flatMap((p) => Object.values(p)).map((o) => o['x-bizcity-action']?.id).filter(Boolean);
+  assert.ok(ids.includes('core.events.dead') && ids.includes('core.events.recent'), 'console on ⇒ EVENTS_READ_ACTIONS mounted');
+  const p1 = await get(owner, '/api/v1/system/events/dead?consumer=obc.g5-many');
+  assert.equal(p1.statusCode, 200, p1.body);
+  const d1 = p1.json().data;
+  assert.equal(d1.items.length, 50); assert.ok(d1.nextCursor, 'a second page');
+  assert.ok(d1.items.every((i) => i.consumer === 'obc.g5-many' && i.lastError.length === 500 && i.deadAt), 'filtered, error ≤ 500, deadAt set');
+  assert.ok(!JSON.stringify(d1).includes('payload-not-shown'), 'never the event payload');
+  assert.equal(M.deadRows('en', d1.items)[0].errorShort.length, 200);
+  const p2 = (await get(owner, `/api/v1/system/events/dead?consumer=obc.g5-many&cursor=${encodeURIComponent(d1.nextCursor)}`)).json().data;
+  assert.equal(p2.items.length, 1); assert.equal(p2.nextCursor, null);
+  assert.equal(new Set([...d1.items, ...p2.items].map((i) => i.eventId)).size, 51, 'the two pages do not overlap');
+  const o = (await get(owner, '/api/v1/system/events/dead?consumer=obc.g5-old')).json().data.items;
+  assert.deepEqual([o.length, o[0].eventId, o[0].deadAt], [1, old[0], null], 'a row that died before the core recorded it');
+  assert.equal(M.deadRows('en', o)[0].at, 'before this was recorded');
+  assert.equal((await get(owner, '/api/v1/system/events/dead?consumer=obc.g5-other')).json().data.items.length, 0, "another tenant's dead rows stay invisible");
+  assert.equal((await get(owner, '/api/v1/system/events/dead?cursor=bad')).statusCode, 400, 'a broken cursor is refused, not read as page one');
+  const reader = await login(s.app, who.reader);
+  assert.equal((await get(reader, '/api/v1/system/events/dead')).statusCode, 403, 'reports:read is checked by the server');
+  const plain = await F.consoleServer({ console: false });
+  handles.push(plain);
+  assert.equal((await plain.app.inject({ method: 'GET', url: '/api/v1/system/events/dead', headers: await login(plain.app, who.owner) })).statusCode, 404, 'console off ⇒ not mounted');
+});
+
 // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the notification stream read with fetch + Bearer + Last-Event-ID (EventSource cannot send Bearer)
 test('model p3 Live: SSE parser across chunks, the chip state from every frame, back-off', () => {
   const a = M.parseSse('retry: 2000\n\nevent: ready\ndata: {"cursor":"5"}\n\n: ping\n\nid: 6\nevent: notifi');
