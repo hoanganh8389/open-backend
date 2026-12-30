@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **OB08-R3 (console operations screens) is now present on the board.** G5 Dead (#1255), G6 Recent (#1265) and G7 Evidence list (#1273) are all in, on top of p1–p6. Each has the four states and the phone layout in the real-browser test. `CONSOLE-OPS.md` p8b is ticked.
 <!-- [2026-12-31 12:20 AM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG -->
 - **Test: a signed-in non-admin never gets the console (at01, J02 negative).** On the packed template app, a viewer (documents:read) signs in and changes the temporary password. Then:
   - `POST /api/v1/signin/next` answers `next: null` and only clears the console pass;
