@@ -13,6 +13,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CONSOLE_TYPES, consoleAssets } from './console-assets.js';
+import { routeGuard } from '@bizcity/platform/core/route-guards';
 
 /**
  * Options of the console: the URL path it is served under (default `/console/`), the neutral sign-in page (default `/signin/`)
@@ -128,7 +129,7 @@ export function mountConsole(app: FastifyInstance, opts: ConsoleOptions = {}, jw
 
   // ---- where to go after sign-in: the console (with a fresh pass) for the highest role, nothing for everyone else ----
   // A plain route, not an action: it is not in the OpenAPI document, so the document does not name the console. Same 200 shape for every signed-in user.
-  app.post('/api/v1/signin/next', async (req, reply) => {
+  app.post('/api/v1/signin/next', routeGuard(async (req: FastifyRequest, reply: FastifyReply) => {
     const a = req.auth;
     reply.header('cache-control', 'no-store');
     if (!a || a.kind !== 'user' || !a.permissions.has(permission as never)) {
@@ -136,7 +137,7 @@ export function mountConsole(app: FastifyInstance, opts: ConsoleOptions = {}, jw
     }
     return reply.header('set-cookie', `${CONSOLE_PASS_COOKIE}=${pass.sign(a.actor, String(a.tenantId))}; Max-Age=${CONSOLE_PASS_TTL_SEC}; ${cookieTail}`)
       .send({ ok: true, data: { next: base } });
-  });
+  }));
   app.post('/api/v1/signin/end', { config: { public: true } }, async (_req, reply) =>
     reply.header('cache-control', 'no-store').header('set-cookie', `${CONSOLE_PASS_COOKIE}=; Max-Age=0; ${cookieTail}`).send({ ok: true, data: { ended: true } }));
 }

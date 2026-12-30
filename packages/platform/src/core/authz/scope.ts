@@ -25,6 +25,7 @@ import { loadAuthzSnapshot } from './store.js';
 import { masterdataFor } from '../masterdata-port.js';
 import { assignmentInWindow } from '../security/assignment-window.js';
 import { apiKeyLegacy } from './legacy.js';
+import { routeGuard } from '../route-guards.js';
 import { withKnownTenant } from '../security/tenant-bind.js';
 import { AUTHZ_REASONS } from './types.js';
 import { getSetting, registerCoreSetting } from '../settings.js';
@@ -199,7 +200,7 @@ export async function requireDocument(auth: AuthContext, permission: Permission,
  * @bizcity-role GRD
  */
 export function requireScope(permission: Permission, resolve: ScopeResolver, opts: { purpose?: AuthzPurpose } = {}) {
-  return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     const holds = auth.permissions.has(permission);
@@ -216,7 +217,7 @@ export function requireScope(permission: Permission, resolve: ScopeResolver, opt
       const d = await authorizeScoped(auth, permission, r, opts.purpose ?? 'operate');
       if (!d.allowed) throw Errors.forbidden(`Không có quyền ${permission} tại chi nhánh / kho này (${d.reasonCode})`);
     }
-  };
+  });
 }
 
 // [2026-12-21 11:15 PM Johnny Chu - Chu Hoàng Anh] L-227 (owner decision 2026-12-21) — a deny at one place removes that place only; "cannot tell" is an error, never an empty list

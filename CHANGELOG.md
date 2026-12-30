@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 -->
+- **A hand-mounted route that forgets its permission is now reported, with the file, the line and the fix.** Actions check their own permission; a route mounted by hand does not, so any signed-in caller of any role could use it and nothing said so.
+  - `checkRegistry()` (and `core.meta.registry`) returns `UAR_ROUTE_UNGUARDED <method> <path> at <file>:<line>: …` for each `/api/v1/*` or `/mcp` route that is not public and carries none of the core's guards (`requirePermission`, `requireScope`, `requireUser`, `requireAuthenticated`, `requireInstallation`), and `UAR_SCREEN_UNGUARDED` for a screen without a read permission.
+  - `createServer({ unguardedRoutes: 'warn' | 'refuse' })`: `warn` (default) logs each one at start and changes nothing else, not even the readiness state; `refuse` does not start (`UAR_ROUTE_UNGUARDED`).
+  - A route that checks the caller in its own way: wrap the preHandler or handler in `routeGuard()` (`core/route-guards`). An app that guards routes with one global hook will see warnings until it does.
+  - All routes of the core declare a guard. Test: `packages/server/test/authz-route-guards.test.mjs` (4).
+
 <!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 -->
 - **A permission a module adds is no longer handed out by the upgrade itself** ([ADR-0028](docs/adr/ADR-0028-quyen-moi-chua-cap.md), core migration 0040). Before, the roles the module names as defaults had it in every tenant at the next start.
   - **Behaviour change:** in tenants that already exist, a new permission stays with administrator roles until one of them releases it. Permissions of modules installed before this version, and tenants created later, keep the defaults.
