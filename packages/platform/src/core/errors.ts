@@ -166,6 +166,8 @@ export function errorCodeOf(err: unknown): ErrorCode {
   if (pg === '23514' || pg === '42501') return ERROR_CODES.POSTING_FAILED;
   if (pg === 'P0001') return /không cân/i.test(String((err as Error).message)) ? ERROR_CODES.UNBALANCED : ERROR_CODES.CONFLICT;
   if (pg === '23505') return ERROR_CODES.CONFLICT;
+  // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — same code as core/http.ts for disk full (L-315)
+  if (pg === '53100') return ERROR_CODES.NOT_READY;
   if (pg === '23503') return /update or delete/i.test(String((err as Error).message)) ? ERROR_CODES.CONFLICT : ERROR_CODES.VALIDATION;
   return ERROR_CODES.INTERNAL;
 }

@@ -598,7 +598,8 @@
         "packages/server/test/lf11-app-kill.test.mjs",
         "packages/server/test/lf11-host-profile.test.mjs",
         "packages/server/test/lf11-pg-restart.test.mjs",
-        "packages/server/test/lf11-pg-crash.test.mjs"
+        "packages/server/test/lf11-pg-crash.test.mjs",
+        "packages/server/test/lf11-disk-full.test.mjs"
       ]
     },
     {
@@ -1323,7 +1324,7 @@
           "LF-10"
         ],
         "status": "in-progress",
-        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker); slice 4: lf11-pg-crash.test.mjs (PostgreSQL SIGKILL, crash recovery from WAL, committed rows kept, open transaction absent, amcheck) and all five LF-11 test files in the OB15 board checks (no Docker ⇒ SKIP ⇒ OB15 NOT_RUN, never PASS)"
+        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker); slice 4: lf11-pg-crash.test.mjs (PostgreSQL SIGKILL, crash recovery from WAL, committed rows kept, open transaction absent, amcheck) and all five LF-11 test files in the OB15 board checks (no Docker ⇒ SKIP ⇒ OB15 NOT_RUN, never PASS); slice 5: lf11-disk-full.test.mjs (PGDATA on a 160 MB tmpfs filled to SQLSTATE 53100: writes 503 NOT_READY DB_DISK_FULL, reads + readiness 200, writes resume once freed, nothing lost; fix L-315) also an OB15 check"
       },
       {
         "id": "LF-12",
