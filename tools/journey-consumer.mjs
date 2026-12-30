@@ -263,7 +263,8 @@ async function j04(J) {
     const api = await http('GET', `${base()}/api/v1/openapi.json`, { token });
     const paths = Object.keys(api.json?.paths ?? {});
     ran.push('POST /api/v1/api-keys');
-    const c = await http('POST', `${base()}/api/v1/api-keys`, { token, headers: { 'idempotency-key': 'j04-key-0001' }, body: { name: 'j04 notes', scopes: ['documents:read', 'documents:write'] } });
+    // [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — the scope the template registers for its sample collection (roles.mjs) and the README guide uses
+    const c = await http('POST', `${base()}/api/v1/api-keys`, { token, headers: { 'idempotency-key': 'j04-key-0001' }, body: { name: 'j04 notes', scopes: ['hello:write'] } });
     if (c.status === 201 && c.json?.key) { state.apiKey = c.json.key; saveState(); }
     return { checks: { routeInOpenApi: paths.includes('/api/v1/api-keys'), issued201: c.status === 201 && Boolean(c.json?.key), keyReturnedOnce: c.status === 201 && Boolean(c.json?.key) }, detail: `openapi.json has ${paths.length} paths, /api/v1/api-keys ${paths.includes('/api/v1/api-keys') ? 'present' : 'absent'}, other key/app paths: ${paths.filter((p) => /key|apps?\b|credential|token/i.test(p)).join(', ') || 'none'}; POST /api/v1/api-keys → HTTP ${c.status} ${c.json?.code ?? c.json?.error?.code ?? ''}`.trim() };
   });
@@ -281,7 +282,7 @@ async function j04(J) {
   });
   await J.step('guide-matches', [], async () => {
     const want = ['POST /api/v1/api-keys', 'POST /api/v1/hello/notes', 'GET /api/v1/hello/notes', 'GET /api/v1/api-keys'];
-    const documented = { 'POST /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'POST /api/v1/hello/notes': /hello\/notes|hello\.note\.create/.test(guide), 'GET /api/v1/hello/notes': /hello\/notes|hello\.note\.list/.test(guide), 'GET /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'x-api-key header': /x-api-key/i.test(guide) };
+    const documented = { 'POST /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'POST /api/v1/hello/notes': /hello\/notes|hello\.note\.create/.test(guide), 'GET /api/v1/hello/notes': /hello\/notes|hello\.note\.list/.test(guide), 'GET /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'x-api-key header': /x-api-key/i.test(guide), 'scope hello:write': /hello:write/.test(guide) }; // [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — the guide names the scope the run used
     const missing = Object.entries(documented).filter(([, v]) => !v).map(([k]) => k);
     return { checks: { guidePresent: guide.length > 0, everyCommandInGuide: missing.length === 0, sameAsRun: want.every((w) => ran.includes(w)) }, detail: `public guide = the app README shipped in the ${TAG} CLI; not in it: ${missing.join(', ') || 'none'}; ran: ${ran.join(', ')}` };
   });
