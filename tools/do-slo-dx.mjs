@@ -65,7 +65,7 @@ export function summarizeRuns(runs) {
  * có đủ thì pass / miss theo mục tiêu D30.
  */
 export function actualsFor(summary, { profile, cache, node, ref, catalog = null, measuredAt = new Date().toISOString().slice(0, 10),
-  evidenceRef = 'https://github.com/hoanganh8389/open-silk/blob/main/tools/do-slo-dx.mjs' } = {}) {
+  evidenceRef = 'https://github.com/hoanganh8389/open-backend/blob/main/tools/do-slo-dx.mjs' } = {}) {
   const byId = new Map((catalog?.metrics ?? []).map((m) => [m.id, m]));
   const judge = (id, value, n) => {
     const m = byId.get(id);

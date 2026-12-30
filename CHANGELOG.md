@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH -->
+- **One release name: open-backend.** `bizcity upgrade plan / apply` now moves release pins from the `open-silk` address to `open-backend` when the target is 0.9.18 or later, also when the pin already has the target version. Before, it kept the old address; the packages point at each other under `open-backend`, so pnpm installed the core twice (found in open-kiot). Template pins, package `repository` fields and template links use the new address. Targets before 0.9.18 keep their address. Upgrade: nothing to do; an app on 0.9.18 with `open-silk` pins can run `upgrade plan --to 0.9.18` again.
+
 <!-- [2026-12-30 06:54 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 J01 README -->
 - **Template README: DEGRADED with `role: warn` is expected on the Lean preview path, and the README now says why.**
   - `migrate` creates the runtime role, so the login role needs `CREATEROLE`. The readiness check counts that login as privileged, because `RESET ROLE` can go back up from the runtime role.

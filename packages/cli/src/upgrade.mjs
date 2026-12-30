@@ -340,8 +340,13 @@ function releaseFindings(release, core, changes) {
 
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Spec mới của một ghim khi lên `to`: null = không đổi; không có luật = không tự viết lại được. */
+// [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH — owner 2026-12-30: one release name, open-backend. From 0.9.18 the packages point at each other under that
+//   address; a pin left on open-silk makes pnpm install the core twice (seen in open-kiot). Older releases point at open-silk inside, so their pins stay.
+const RENAMED_FROM = [0, 9, 18];
+const isRenamed = (v) => { const n = String(v).split('-')[0].split('.').map(Number); for (let i = 0; i < 3; i++) if (n[i] !== RENAMED_FROM[i]) return n[i] > RENAMED_FROM[i]; return true; };
+const releaseAddress = (spec, to) => (isRenamed(to) ? spec.replace('github.com/hoanganh8389/open-silk/releases/', 'github.com/hoanganh8389/open-backend/releases/') : spec);
 const REWRITE = {
-  release: (p, to) => p.spec.split(`v${p.version}/`).join(`v${to}/`).replace(new RegExp(`-${escRe(p.version)}\\.tgz$`), `-${to}.tgz`),
+  release: (p, to) => releaseAddress(p.spec, to).split(`v${p.version}/`).join(`v${to}/`).replace(new RegExp(`-${escRe(p.version)}\\.tgz$`), `-${to}.tgz`),
   exact: (p, to) => to,
   inherit: () => null, workspace: () => null, catalog: () => null,
 };
@@ -355,7 +360,7 @@ const manifestFile = (ws) => (ws === '.' ? 'package.json' : `${ws}/package.json`
 /** Ghim qua danh mục pnpm sửa ở pnpm-workspace.yaml (một lần cho mọi workspace dùng nó); ghim thường sửa ở package.json của workspace. `fromSpec` = chữ đang có trong tệp. */
 const editTarget = (p) => (p.via === 'catalog' ? { file: 'pnpm-workspace.yaml', field: 'catalog', fromSpec: p.catalogSpec } : { file: manifestFile(p.workspace), field: p.field, fromSpec: p.spec });
 function pinChanges(core, to, release) {
-  const rows = core.filter((p) => REWRITE[p.kind]?.(p, to) && p.version !== to).map((p) => {
+  const rows = core.filter((p) => REWRITE[p.kind]?.(p, to) && (p.version !== to || (p.kind === 'release' && releaseAddress(p.spec, to) !== p.spec))).map((p) => {
     const art = release?.packages.get(p.name); const t = editTarget(p);
     return { ...t, workspace: p.workspace, name: p.name, from: p.version, to, spec: REWRITE[p.kind]({ ...p, spec: t.fromSpec }, to), ...(art ? { sha256: art.sha256, integrity: art.integrity } : {}) };
   });
