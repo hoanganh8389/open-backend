@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH -->
+- **One release name: open-backend.** `bizcity upgrade plan / apply` now moves release pins from the `open-silk` address to `open-backend` when the target is 0.9.18 or later, also when the pin already has the target version. Before, it kept the old address; the packages point at each other under `open-backend`, so pnpm installed the core twice (found in open-kiot). Template pins, package `repository` fields and template links use the new address. Targets before 0.9.18 keep their address. Upgrade: nothing to do; an app on 0.9.18 with `open-silk` pins can run `upgrade plan --to 0.9.18` again.
+
 <!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
 - **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).
 

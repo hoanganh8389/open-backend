@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/item-lifecycle-app",
-    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "commit": "027d9342a499b74c5dd72c5445215ab93938235c",
     "tree": {
       "files": 9,
-      "sha256": "be57bb056b60f40d8683784e7c19b71d2b8a40549ab773feca9c4aedb4dfe1d7"
+      "sha256": "1f6632ac5f36b1984bc4e56a9ca4310ddc1d4f9b06a682db5c728d55c1943909"
     }
   },
   "reused": {
