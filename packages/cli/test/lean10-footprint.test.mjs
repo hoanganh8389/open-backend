@@ -53,7 +53,7 @@ test('the check refuses a record that is old, incomplete, edited or no longer ma
   assert.deepEqual(serviceCount(ctx().composeText).longRunning, ['app', 'db']);
 });
 
-// [2026-12-30 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — the 0.9.17 record stays as history; the current record is
+// [2026-12-30 07:42 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — the 0.9.17 record stays as history; the current record is
 //   measured on the published GitHub Release that the template README pins (not on tarballs packed from source).
 test('LEAN-10: the 0.9.17 record stays as history, the current one measures the published release the README pins', () => {
   assert.equal(JSON.parse(read('docs/receipts/LEAN-10-footprint-0.9.17.json')).version, '0.9.17');
