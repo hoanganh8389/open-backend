@@ -99,3 +99,53 @@ test('Lean gates: check paths validated, rendered with status, score unchanged',
   assert.deepEqual(b.gates.map(({ id, status }) => ({ id, status })), [{ id: 'LEAN-X', status: 'PASS' }]);
   assert.match(B.render(r, b), /\| LEAN-X \| M2 \| OB-L2 \| w \| PASS \|/);
 });
+
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — a G gate takes its status only from its source; 'none' never PASS; FR scorable = every mapped gate has a source
+test('G gate status: lean ⇒ that LEAN status, checks ⇒ evidence rule, none ⇒ NOT_RUN even when everything else passes', () => {
+  const pass = ev([{ name: 'a', status: 'pass' }]);
+  assert.equal(B.gGateStatus({ id: 'G01', source: { kind: 'lean', ref: 'LEAN-01' } }, { 'LEAN-01': 'PASS' }, pass, same).status, 'PASS');
+  assert.equal(B.gGateStatus({ id: 'G01', source: { kind: 'lean', ref: 'LEAN-01' } }, {}, pass, same).status, 'NOT_RUN');
+  assert.equal(B.gGateStatus({ id: 'G02', source: { kind: 'checks', checks: ['t.test.mjs'] } }, {}, pass, same).status, 'PASS');
+  assert.equal(B.gGateStatus({ id: 'G02', source: { kind: 'checks', checks: ['t.test.mjs'] } }, {}, ev([{ name: 'a', status: 'skip' }]), same).status, 'NOT_RUN', 'skip is not PASS');
+  assert.equal(B.gGateStatus({ id: 'G02', source: { kind: 'checks', checks: ['t.test.mjs'] } }, {}, ev([{ name: 'a', status: 'fail' }], 'h1', 1), same).status, 'FAIL');
+  const none = B.gGateStatus({ id: 'G23', source: { kind: 'none' } }, { G23: 'PASS' }, pass, same);
+  assert.deepEqual([none.status, none.why], ['NOT_RUN', 'no source yet']);
+});
+
+test('G gates: validation, FR scorable, board feeds FR gates, G-GATES.md lists the draft label and undrafted ids', () => {
+  const base = { version: 'v', profile: 'P', pillars: [pillar({ owner: 'o' })], deferred: [], blockers: [], gates: [{ id: 'LEAN-01', stage: 'M2', lane: 'OB-L0', checks: ['t.test.mjs'] }],
+    releaseGates: { gates: [{ id: 'FR01', lane: 'OB-L1', what: 'w', mapsTo: ['G01', 'LEAN-01'], journey: [] }, { id: 'FR10', lane: 'OB-L0', what: 'w', mapsTo: ['G23'], journey: [] }] },
+    gGates: { label: 'OB-L1 draft awaiting owner review', note: 'n', gates: [{ id: 'G01', claim: 'c', source: { kind: 'checks', checks: ['t.test.mjs'] } }, { id: 'G23', claim: 'c', source: { kind: 'none' } }] } };
+  assert.deepEqual(B.validateRubric(base, () => true), []);
+  const v = (g) => B.validateRubric({ ...base, gGates: { ...base.gGates, gates: [g] } }, (f) => f !== 'gone.test.mjs').join();
+  assert.match(v({ id: 'G25', claim: 'c', source: { kind: 'none' } }), /outside G01–G24/);
+  assert.match(v({ id: 'G01', source: { kind: 'none' } }), /no claim/);
+  assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'guess' } }), /unknown source kind/);
+  assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'lean', ref: 'LEAN-99' } }), /LEAN-99 unknown/);
+  assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'checks', checks: ['gone.test.mjs'] } }), /path not found gone/);
+  assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'none', checks: ['t.test.mjs'] } }), /only a 'checks' source/);
+  assert.deepEqual(B.frScorable(base.releaseGates.gates[0], base), { scorable: true, missing: [] });
+  assert.deepEqual(B.frScorable(base.releaseGates.gates[1], base), { scorable: false, missing: ['G23'] });
+  assert.deepEqual(B.frScorable({ mapsTo: ['G05'] }, base), { scorable: false, missing: ['G05'] }, 'an undrafted G id has no source');
+  const b = B.board(base, ev([{ name: 'a', status: 'pass' }]), same);
+  assert.deepEqual(b.gGates.map(({ id, status }) => [id, status]), [['G01', 'PASS'], ['G23', 'NOT_RUN']]);
+  assert.equal(b.score, B.board({ ...base, gGates: undefined }, ev([{ name: 'a', status: 'pass' }]), same).score, 'G gates do not change the score');
+  const m = B.m2aReadiness(base, { lean: B.statusMap(b) });
+  assert.match(m.gates[0].why, /journey/, 'FR01 still waits for a journey record, not for G01');
+  assert.doesNotMatch(m.gates[0].why, /G01/);
+  assert.match(m.gates[1].why, /G23/);
+  const doc = B.renderGGates(base, b);
+  assert.match(doc, /OB-L1 draft awaiting owner review/);
+  assert.match(doc, /\| G23 \| c \| FR10 \| none \| no source yet \| NOT_RUN \|/);
+  assert.match(doc, /Not drafted \(no FR01–FR10 gate needs them\): G02, G03/);
+  assert.match(doc, /\| FR10 \| G23 \| no \| G23 \|/);
+});
+
+test('committed G gates: every G id an FR maps to is drafted, and no gate without a source can be PASS', () => {
+  const r = JSON.parse(readFileSync(path.join(ROOT, B.FILES.rubric), 'utf8'));
+  const drafted = new Set(r.gGates.gates.map((g) => g.id));
+  for (const fr of r.releaseGates.gates) for (const m of fr.mapsTo) if (/^G\d/.test(m)) assert.ok(drafted.has(m), `${fr.id} maps to undrafted ${m}`);
+  assert.equal(r.gGates.label, 'OB-L1 draft awaiting owner review');
+  const b = B.board(r, { commit: 'c', at: 'x', files: {} }, () => 'h');
+  for (const g of b.gGates) assert.notEqual(g.status, 'PASS', `${g.id} PASS with no evidence`);
+});

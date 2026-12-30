@@ -19,11 +19,14 @@ import { FILES as JFILES, frGateStatus, journeyStatus, loadRecords } from './jou
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const DIR = 'docs/backend-maturity';
-export const FILES = { rubric: `${DIR}/rubric.json`, evidence: `${DIR}/evidence.json`, md: `${DIR}/SCOREBOARD.md`, json: `${DIR}/SCOREBOARD.json` };
+export const FILES = { rubric: `${DIR}/rubric.json`, evidence: `${DIR}/evidence.json`, md: `${DIR}/SCOREBOARD.md`, json: `${DIR}/SCOREBOARD.json`, ggates: `${DIR}/G-GATES.md` };
 const LANES = ['OB-L0', 'OB-L1', 'OB-L2', 'OB-L3', 'OB-L4'];
 const STAGES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const UPTO_C2 = new Set(['M2', 'M3']);
 const WP_STATUS = ['planned', 'in-progress', 'merged', 'verified', 'blocked'];
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G01–G24 status sources: 'lean' = status of a LEAN gate, 'checks' = own check files (same evidence rule), 'none' = no source yet (never PASS)
+const G_SOURCES = ['lean', 'checks', 'none'];
+const G_ID = /^G(0[1-9]|1\d|2[0-4])$/;
 
 /** Rubric errors (empty = valid). `exists(file)` tells whether a repo path exists. */
 export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))) {
@@ -57,6 +60,20 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     if (!LANES.includes(g.lane)) bad.push(`${g.id}: unknown lane ${g.lane}`);
     for (const m of g.mapsTo ?? []) if (!leanIds.has(m) && !/^G(0[1-9]|1\d|2[0-4])$/.test(m)) bad.push(`${g.id}: maps to unknown gate ${m}`);
   }
+  // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates: known id, one source kind, LEAN ref known, check paths exist, a 'none' gate lists no check
+  const gIds = new Set();
+  for (const g of r.gGates?.gates ?? []) {
+    if (!G_ID.test(g.id ?? '')) bad.push(`${g.id}: G gate id outside G01–G24`);
+    if (gIds.has(g.id)) bad.push(`${g.id}: duplicate G gate`);
+    gIds.add(g.id);
+    if (!g.claim) bad.push(`${g.id}: no claim`);
+    const k = g.source?.kind;
+    if (!G_SOURCES.includes(k)) bad.push(`${g.id}: unknown source kind ${k}`);
+    if (k === 'lean' && !leanIds.has(g.source.ref)) bad.push(`${g.id}: source LEAN gate ${g.source.ref} unknown`);
+    if (k === 'checks' && !(g.source.checks ?? []).length) bad.push(`${g.id}: source 'checks' lists no check`);
+    if (k !== 'checks' && (g.source?.checks ?? []).length) bad.push(`${g.id}: only a 'checks' source lists checks`);
+    for (const c of g.source?.checks ?? []) if (!exists(c)) bad.push(`${g.id}: path not found ${c}`);
+  }
   const lfIds = new Set((r.workPackages?.items ?? []).map((w) => w.id));
   for (const w of r.workPackages?.items ?? []) {
     if (!WP_STATUS.includes(w.status)) bad.push(`${w.id}: unknown status ${w.status}`);
@@ -87,6 +104,23 @@ export function gateStatus(g, evidence, current) {
   return { status: 'NOT_RUN', checks, why: 'a check is skipped, stale or not run' };
 }
 
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — a G gate takes its status only from its declared source; 'none' and undefined G ids stay NOT_RUN ("no source yet").
+/** Status of one G gate: { status, why, source }. leanStatus: LEAN id ⇒ status. */
+export function gGateStatus(g, leanStatus, evidence, current) {
+  const k = g.source?.kind;
+  if (k === 'lean') { const st = leanStatus[g.source.ref] ?? 'NOT_RUN'; return { status: st, why: `from ${g.source.ref} (${st})`, source: k }; }
+  if (k === 'checks') { const s = gateStatus({ checks: g.source.checks }, evidence, current); return { status: s.status, why: s.why, source: k }; }
+  return { status: 'NOT_RUN', why: 'no source yet', source: 'none' };
+}
+
+/** An FR gate is scorable when every gate it maps to has a status source (a LEAN gate, or a G gate whose source is not 'none'). */
+export function frScorable(fr, r) {
+  const lean = new Set((r.gates ?? []).map((g) => g.id));
+  const g = new Map((r.gGates?.gates ?? []).map((x) => [x.id, x]));
+  const missing = (fr.mapsTo ?? []).filter((m) => !lean.has(m) && !(g.get(m) && g.get(m).source?.kind !== 'none'));
+  return { scorable: missing.length === 0, missing };
+}
+
 /** Level of one pillar: { level, checks: [{ file, status, reason }], why }. */
 export function pillarLevel(p, evidence, current) {
   const checks = (p.checks ?? []).map((file) => ({ file, ...checkResult({ evidence: { kind: 'test', file } }, evidence, current) }));
@@ -113,7 +147,38 @@ export function board(r, evidence, current) {
   const stage = m1Missing.length ? 'M0' : 'M1';
   // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gates carry their own status (not part of score / stage)
   const gates = (r.gates ?? []).map((g) => { const s = gateStatus(g, evidence, current); return { id: g.id, status: s.status, why: s.why, checks: s.checks.map((c) => c.file) }; });
-  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates };
+  // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates carry their own status too (not part of score / stage)
+  const leanSt = Object.fromEntries(gates.map((g) => [g.id, g.status]));
+  const gGates = (r.gGates?.gates ?? []).map((g) => { const s = gGateStatus(g, leanSt, evidence, current); return { id: g.id, status: s.status, why: s.why, source: s.source }; });
+  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates, gGates };
+}
+
+/** LEAN + G gate status map for the FR gates. */
+export function statusMap(b) { return Object.fromEntries([...(b.gates ?? []), ...(b.gGates ?? [])].map((g) => [g.id, g.status])); }
+
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G-GATES.md, generated from rubric.gGates + the board (one source; the claims live in rubric.json)
+/** G-GATES.md. */
+export function renderGGates(r, b) {
+  const G = r.gGates; if (!G) return null;
+  const st = new Map((b.gGates ?? []).map((g) => [g.id, g]));
+  const used = new Map();
+  for (const fr of r.releaseGates?.gates ?? []) for (const m of fr.mapsTo ?? []) if (G_ID.test(m)) used.set(m, [...(used.get(m) ?? []), fr.id]);
+  const L = ['<!-- GENERATED by tools/backend-maturity.mjs from docs/backend-maturity/rubric.json (gGates) — do not edit -->', '# G01–G24 release gates', ''];
+  L.push(`> **${G.label}.** ${G.note}`, '');
+  for (const d of G.decisions ?? []) L.push(`- Decision: ${d.by} / ${d.at} / source=${d.source} — ${d.text}`);
+  L.push('', 'A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board\'s evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `none` = no source yet, always NOT_RUN. No gate is ever typed PASS.', '');
+  L.push('| Gate | Claim | Used by | Source | Evidence / test | Status | Why |', '|---|---|---|---|---|---|---|');
+  for (const g of G.gates) {
+    const s = st.get(g.id) ?? { status: 'NOT_RUN', why: '' };
+    const ev = g.source.kind === 'lean' ? g.source.ref : g.source.kind === 'checks' ? g.source.checks.map((c) => `\`${c}\``).join('<br>') : `no source yet${g.source.note ? ` — ${g.source.note}` : ''}`;
+    L.push(`| ${g.id} | ${g.claim} | ${(used.get(g.id) ?? []).join(', ') || '—'} | ${g.source.kind} | ${ev} | ${s.status} | ${s.why} |`);
+  }
+  const undef = Array.from({ length: 24 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`).filter((id) => !G.gates.some((g) => g.id === id));
+  L.push('', `Not drafted (no FR01–FR10 gate needs them): ${undef.join(', ') || 'none'}.`, '');
+  L.push('## FR gates and their sources', '', '| FR | Maps to | Scorable | Missing a source |', '|---|---|---|---|');
+  for (const fr of r.releaseGates?.gates ?? []) { const sc = frScorable(fr, r); L.push(`| ${fr.id} | ${fr.mapsTo.join(', ')} | ${sc.scorable ? 'yes' : 'no'} | ${sc.missing.join(', ') || '—'} |`); }
+  L.push('', 'Scorable means every mapped gate has a status source; the FR gate still needs its journey records and every mapped gate PASS to pass.', '');
+  return L.join('\n');
 }
 
 /** Markdown board. */
@@ -155,15 +220,15 @@ export function render(r, b, journeys = {}) {
   L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
   L.push('');
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release view + LF work packages (status from rubric, never a checkmark typed into the board)
-  const m = m2aReadiness(r, { journeys, lean: Object.fromEntries(b.gates.map((g) => [g.id, g.status])) });
+  const m = m2aReadiness(r, { journeys, lean: statusMap(b) });
   if (m.required) {
     L.push('## M2A Launchable Preview gates');
     L.push('');
-    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only when every journey it lists has a valid \`journey-evidence@1\` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. G01–G24 have no status source in this repository yet. M2A is a sub-release gate, not a maturity stage.`);
+    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only when every journey it lists has a valid \`journey-evidence@1\` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. A G gate takes its status from the source listed in [G-GATES.md](G-GATES.md) (an OB-L1 draft awaiting the owner's review); a G gate with no source stays NOT_RUN. M2A is a sub-release gate, not a maturity stage.`);
     L.push('');
-    L.push('| Gate | Lane | What | Maps to | Journey | Status | Why |');
-    L.push('|---|---|---|---|---|---|---|');
-    for (const g of m.gates) L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${g.status} | ${g.why} |`);
+    L.push('| Gate | Lane | What | Maps to | Journey | Scorable | Status | Why |');
+    L.push('|---|---|---|---|---|---|---|---|');
+    for (const g of m.gates) { const sc = frScorable(g, r); L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${sc.scorable ? 'yes' : `no (${sc.missing.join(', ')})`} | ${g.status} | ${g.why} |`); }
     L.push('');
   }
   const wp = r.workPackages?.items ?? [];
@@ -209,7 +274,8 @@ if (isMain) {
     if (lack.length) { console.log(`✗ missing ${lack.join(', ')} — nothing measured. RESULT: FAIL (environment)`); process.exit(2); }
     const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
     // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gate check files are measured too
-    const all = [...new Set([...rubric.pillars.flatMap((p) => p.checks), ...(rubric.gates ?? []).flatMap((g) => g.checks ?? [])])];
+    // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gate check files are measured too
+    const all = [...new Set([...rubric.pillars.flatMap((p) => p.checks), ...(rubric.gates ?? []).flatMap((g) => g.checks ?? []), ...(rubric.gGates?.gates ?? []).flatMap((g) => g.source?.checks ?? [])])];
     if (stale && !evidence) { console.log('✗ no evidence to refresh — use --run. RESULT: FAIL'); process.exit(2); }
     if (!stale) evidence = { rubric: rubric.version, commit: git('rev-parse', 'HEAD'), node: process.version, db: true, at: new Date().toISOString(), files: {} };
     const todo = stale ? all.filter((f) => evidence.files[f]?.sha !== current(f)) : all;
@@ -230,18 +296,20 @@ if (isMain) {
   // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — journey records feed the M2A gates
   const jdefs = read(JFILES.defs);
   const journeys = journeyStatus(jdefs, loadRecords(ROOT).records);
-  const lean = Object.fromEntries(b.gates.map((g) => [g.id, g.status]));
+  const lean = statusMap(b);
+  const gdoc = renderGGates(rubric, b);
   const md = render(rubric, b, journeys);
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — JSON view carries M2A readiness and LF status too
   const m2a = m2aReadiness(rubric, { journeys, lean });
-  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status, why }) => ({ id, status, why })), journeys }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
+  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), gGates: b.gGates, m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status, why }) => ({ id, status, why, scorable: frScorable({ mapsTo: rubric.releaseGates.gates.find((x) => x.id === id).mapsTo }, rubric).scorable })), journeys }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     const same = (f, s) => existsSync(path.join(ROOT, f)) && readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n') === s;
-    if (!same(FILES.md, md) || !same(FILES.json, json)) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
+    if (!same(FILES.md, md) || !same(FILES.json, json) || (gdoc && !same(FILES.ggates, gdoc))) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
     console.log(`✓ board up to date: ${b.score} / 100, stage ${b.stage}. RESULT: PASS`);
   } else if (process.argv.includes('--write') || process.argv.includes('--run') || stale) {
     writeFileSync(path.join(ROOT, FILES.md), md);
     writeFileSync(path.join(ROOT, FILES.json), json);
+    if (gdoc) writeFileSync(path.join(ROOT, FILES.ggates), gdoc);
     console.log(`wrote ${FILES.md}: ${b.score} / 100, stage ${b.stage}, checks ${b.checksPass}/${b.checksTotal}`);
   } else process.stdout.write(md);
 }

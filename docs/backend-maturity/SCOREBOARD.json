@@ -891,60 +891,156 @@
       ]
     }
   ],
+  "gGates": [
+    {
+      "id": "G01",
+      "status": "NOT_RUN",
+      "why": "a check is skipped, stale or not run",
+      "source": "checks"
+    },
+    {
+      "id": "G02",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G03",
+      "status": "NOT_RUN",
+      "why": "a check is skipped, stale or not run",
+      "source": "checks"
+    },
+    {
+      "id": "G04",
+      "status": "NOT_RUN",
+      "why": "a check is skipped, stale or not run",
+      "source": "checks"
+    },
+    {
+      "id": "G05",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G06",
+      "status": "NOT_RUN",
+      "why": "a check is skipped, stale or not run",
+      "source": "checks"
+    },
+    {
+      "id": "G07",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G08",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G09",
+      "status": "NOT_RUN",
+      "why": "a check is skipped, stale or not run",
+      "source": "checks"
+    },
+    {
+      "id": "G15",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G19",
+      "status": "NOT_RUN",
+      "why": "no source yet",
+      "source": "none"
+    },
+    {
+      "id": "G22",
+      "status": "NOT_RUN",
+      "why": "no source yet",
+      "source": "none"
+    },
+    {
+      "id": "G23",
+      "status": "NOT_RUN",
+      "why": "no source yet",
+      "source": "none"
+    },
+    {
+      "id": "G24",
+      "status": "NOT_RUN",
+      "why": "no source yet",
+      "source": "none"
+    }
+  ],
   "m2a": {
-    "readiness": 10,
-    "pass": 1,
+    "readiness": 20,
+    "pass": 2,
     "required": 10,
     "gates": [
       {
         "id": "FR01",
         "status": "NOT_RUN",
-        "why": "G01: no status source in this repository"
+        "why": "G01: NOT_RUN",
+        "scorable": true
       },
       {
         "id": "FR02",
-        "status": "NOT_RUN",
-        "why": "G15: no status source in this repository"
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
+        "scorable": true
       },
       {
         "id": "FR03",
         "status": "NOT_RUN",
-        "why": "J02: no record; J05: no record; G03: no status source in this repository; G04: no status source in this repository"
+        "why": "J02: no record; J05: no record; G03: NOT_RUN; G04: NOT_RUN",
+        "scorable": true
       },
       {
         "id": "FR04",
         "status": "FAIL",
-        "why": "J04 FAIL"
+        "why": "J04 FAIL",
+        "scorable": true
       },
       {
         "id": "FR05",
         "status": "FAIL",
-        "why": "J04 FAIL"
+        "why": "J04 FAIL",
+        "scorable": true
       },
       {
         "id": "FR06",
         "status": "NOT_RUN",
-        "why": "J06: no record; G01: no status source in this repository; G05: no status source in this repository; G07: no status source in this repository"
+        "why": "J06: no record; G01: NOT_RUN",
+        "scorable": true
       },
       {
         "id": "FR07",
         "status": "FAIL",
-        "why": "J04 FAIL"
+        "why": "J04 FAIL",
+        "scorable": true
       },
       {
         "id": "FR08",
         "status": "NOT_RUN",
-        "why": "G19: no status source in this repository; G22: no status source in this repository; G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey"
+        "why": "G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
+        "scorable": false
       },
       {
         "id": "FR09",
         "status": "PASS",
-        "why": "every journey record valid and every mapped gate PASS"
+        "why": "every journey record valid and every mapped gate PASS",
+        "scorable": true
       },
       {
         "id": "FR10",
         "status": "NOT_RUN",
-        "why": "G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey"
+        "why": "G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
+        "scorable": false
       }
     ],
     "journeys": {

@@ -921,6 +921,167 @@
       }
     ]
   },
+  "gGates": {
+    "status": "draft",
+    "label": "OB-L1 draft awaiting owner review",
+    "draftedBy": "OB-L1",
+    "note": "OPEN-BACKEND-LEAN-FAST-RELEASE was not available, so the claims below are drafted only from what FR01–FR10 need (their `what` text) and the evidence already in this repository. Ids not used by FR01–FR10 are not drafted. Until the owner reviews it, a status proves only this draft.",
+    "decisions": [
+      {
+        "by": "owner",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "OB-L1 drafts G01–G24 because the OPEN-BACKEND-LEAN-FAST-RELEASE document is not available; each G gate states a claim, the evidence that decides it and its status source; no source yet = never PASS."
+      }
+    ],
+    "gates": [
+      {
+        "id": "G01",
+        "claim": "a release artifact verifies (signature, sha256, signed manifest) and installs and runs with no source checkout",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/cli/test/release-signature.test.mjs",
+            "packages/server/test/lean01-pinned-artifact.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G02",
+        "claim": "a declared collection gets typed CRUD over HTTP on real PostgreSQL, including from the installed artifact",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/lf03-lean-collection-journey.test.mjs",
+            "packages/server/test/fr04-artifact-collection.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G03",
+        "claim": "the first admin is created once and securely; a client works with a scoped credential and never holds an admin secret",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/first-owner.test.mjs",
+            "packages/platform/test/ob-b1-first-owner.test.mjs",
+            "packages/platform/test/lean03-scoped-external-client.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G04",
+        "claim": "real users and roles; a session expires, can be revoked, and a forged or foreign ticket is refused",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/session-tokens.test.mjs",
+            "packages/platform/test/session-state.test.mjs",
+            "packages/platform/test/users-admin-actions.test.mjs",
+            "packages/platform/test/authz-deny-every-session.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G05",
+        "claim": "scope A cannot read or write scope B at runtime (row-level, fail-closed without a tenant)",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/stab-si01-tenant-isolation.test.mjs",
+            "packages/platform/test/ob-b1-explicit-tenant.test.mjs",
+            "packages/platform/test/lint004-tenant-deny.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G06",
+        "claim": "protected (sensitive) fields are masked or refused to a caller without the right",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/entity-sensitive.test.mjs",
+            "packages/platform/test/entity-ext-sensitive.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G07",
+        "claim": "a write that must not repeat is idempotent: the same key replayed gives one result, a missing key is caught",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/stab-di02-idempotency.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G08",
+        "claim": "the console runs on the live API with the same permissions as the API",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/server/test/ob08-console.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G09",
+        "claim": "an external JS / HTTP consumer reads and writes through the SDK or plain HTTP with a scoped key, as the guides show",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/ob07-client-sdk.test.mjs",
+            "packages/platform/test/lf09-sdk-collection-read.test.mjs",
+            "packages/server/test/j04-api-keys.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G15",
+        "claim": "one documented bootstrap route: init, then the quickstart README steps, run as written",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/cli/test/ob01-r2-init.test.mjs",
+            "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G19",
+        "claim": "the release candidate adds no release-affecting debt or regression",
+        "source": {
+          "kind": "none",
+          "note": "needs a candidate-level receipt (full suite and pre-merge gate on the candidate commit); reuse itself is LEAN-07"
+        }
+      },
+      {
+        "id": "G22",
+        "claim": "Trust, UAR and T09 reviewed for the candidate; impacted connected apps checked",
+        "source": {
+          "kind": "none",
+          "note": "needs a review receipt"
+        }
+      },
+      {
+        "id": "G23",
+        "claim": "the release candidate is approved by the owner",
+        "source": {
+          "kind": "none",
+          "note": "needs the owner's recorded approval"
+        }
+      },
+      {
+        "id": "G24",
+        "claim": "evidence is fresh for the candidate, README steps are tested and preview limits are stated",
+        "source": {
+          "kind": "none",
+          "note": "README steps have tests (G15); freshness against a candidate commit and stated limits have no source"
+        }
+      }
+    ]
+  },
   "workPackages": {
     "note": "LF work packages (OPEN-BACKEND-LEAN-FAST-RELEASE §4). Routing lane is a proposal: the owner assigns the DRI; work is claimed in docs/phases/CLAIMS.md before code. Lane R is the only releaser.",
     "items": [

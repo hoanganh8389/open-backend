@@ -93,7 +93,8 @@ test('committed board: every FR gate status equals its journeys (from the commit
   assert.deepEqual(unreadable, []);
   const sb = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/SCOREBOARD.json'), 'utf8'));
   const journeys = J.journeyStatus(defs, records);
-  const lean = Object.fromEntries(sb.gates.map((g) => [g.id, g.status]));
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates (rubric.gGates) carry a status too, read like the LEAN gates
+  const lean = Object.fromEntries([...sb.gates, ...(sb.gGates ?? [])].map((g) => [g.id, g.status]));
   for (const g of rubric.releaseGates.gates) {
     const on = sb.m2a.gates.find((x) => x.id === g.id);
     assert.equal(on.status, J.frGateStatus(g, journeys, lean).status, g.id);
