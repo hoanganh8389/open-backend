@@ -11,7 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
-import { startOnPortZero } from '../../platform/test/_port-retry.mjs';
+import { startOnFreePort, startOnPortZero } from '../../platform/test/_port-retry.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -42,7 +42,9 @@ const sqlOn = async (url, text, args) => { const c = new pg.Client({ connectionS
 /** Start in production, wait for READY, call `use`, stop. */
 const started = async (dir, url, use) => {
   // [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 — app mẫu trên lõi hiện tại: PORT=0, cổng đọc từ dòng READY (#1292), không còn chọn cổng trước
-  const st = await startOnPortZero((p) => spawn(process.execPath, ['main.mjs'], { cwd: dir, env: { ...env(url), PORT: String(p) } }), { label: 'wsf-1 app' });
+  // [2026-12-31 02:08 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 — bản cũ (`old`, lõi 0.9.8) không in địa chỉ trong dòng READY ⇒ giữ startOnFreePort cho nó
+  const start = dir === old ? startOnFreePort : startOnPortZero;
+  const st = await start((p) => spawn(process.execPath, ['main.mjs'], { cwd: dir, env: { ...env(url), PORT: String(p) } }), { label: 'wsf-1 app' });
   const { port, child, done } = st; let out = st.out(); child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
   try { assert.match(out, /READY/, out.slice(-1500)); await use(`http://127.0.0.1:${port}/api/v1`); } finally { child.kill(); await done; }
 };
