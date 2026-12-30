@@ -269,6 +269,18 @@ export function rolePermissions(role: Role): Set<Permission> {
   return withImplied(out);
 }
 
+// [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
+/**
+ * What a system role grants in a tenant where the permissions in `held` are not released: the role's defaults without them. Administrator roles keep
+ * every permission (D-AUTH-03), so someone can release them. A permission implied by one the role already holds stays (D-AUTH-19).
+ * @bizcity-role GRD
+ */
+export function roleDefaults(role: Role, held: { has(p: string): boolean; readonly size: number }): Set<Permission> {
+  const all = rolePermissions(role);
+  if (!held.size || ADMIN_ROLES.has(role)) return all;
+  return withImplied(new Set([...all].filter((p) => !held.has(p))));
+}
+
 /**
  * Quyền hiệu lực của nhiều vai trò (vai trò chính + vai trò bổ sung): hợp các tập quyền — trong phạm vi đơn vị (D-AUTH-04).
  * @bizcity-role GRD
@@ -287,7 +299,9 @@ export function effectivePermissions(roles: readonly Role[]): Set<Permission> {
  * @bizcity-role GRD
  */
 export function effectivePermissionsWithTenantRoles(roles: readonly Role[], extra: Pick<ExtraAuthz, 'baseRoles' | 'allow' | 'deny'>): Set<Permission> {
-  const out = effectivePermissions([...roles, ...extra.baseRoles]);
+  // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới chưa mở không đi theo vai mặc định; luật Cho đích danh vẫn cấp
+  const held = new Set((extra as Partial<ExtraAuthz>).held ?? []);
+  const out = new Set<Permission>([...roles, ...extra.baseRoles].flatMap((r) => [...roleDefaults(r, held)]));
   for (const p of extra.allow) if (isKnownPermission(p)) out.add(p);
   // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): kéo theo SAU khi cộng Cho (Cho documents:write cũng kéo theo), TRƯỚC khi trừ Cấm (Cấm ban-hang:* chặn được người có documents:write)
   withImplied(out);

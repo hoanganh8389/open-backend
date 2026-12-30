@@ -13,11 +13,12 @@ import { decimalFromDb } from '@bizcity/contracts';
 import { sql } from 'kysely';
 import type { Role } from '../roles.js';
 import type { Db } from '../../db/client.js';
-import { ADMIN_ROLES, impliedBy } from '../auth.js';
+import { ADMIN_ROLES, impliedBy, roleDefaults } from '../auth.js';
 import { legacyAssignment, systemRole, systemRoles, SYSTEM_ROLE_PREFIX } from './legacy.js';
 import { AUTHZ_CONDITION_KEYS, type AuthzAssignment, type AuthzConditions, type AuthzPurpose, type AuthzRole, type AuthzRule, type AuthzScope } from './types.js';
 import { masterdataFor } from '../masterdata-port.js';
 import { withKnownTenant } from '../security/tenant-bind.js';
+import { heldPermissions } from '../security/held-permissions.js';
 
 /**
  * Id prefix (`'tenant:'`) for authz roles defined per tenant.
@@ -197,6 +198,13 @@ async function readSnapshots(conn: Db, tenantId: string, userIds: readonly strin
  */
 export async function loadRoles(conn: Db, tenantId: string, tenantRoleIds: readonly string[]): Promise<Map<string, AuthzRole>> {
   const roles = systemRoles();
+  // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — cùng phép lọc với auth.ts: vai mặc định không cấp quyền mới chưa mở
+  const held = await heldPermissions(conn, tenantId);
+  const released = (role: Role, r: AuthzRole, mine: (id: string) => boolean): AuthzRole => {
+    const keep = roleDefaults(role, held) as Set<string>;
+    return { ...r, rules: r.rules.filter((x) => !mine(x.id) || keep.has(x.pattern)) };
+  };
+  if (held.size) for (const [id, r] of roles) roles.set(id, released(r.code, r, () => true));
   if (!tenantRoleIds.length) return roles;
   const [tr, rules] = await Promise.all([
     sql<TenantRoleRow>`SELECT id::text, code, label, kind, base_role, is_active FROM tenant_roles
@@ -204,6 +212,9 @@ export async function loadRoles(conn: Db, tenantId: string, tenantRoleIds: reado
     sql<TenantRuleRow>`SELECT id::text, tenant_role_id::text, permission, effect, conditions FROM tenant_role_rules
                         WHERE tenant_id = ${tenantId} AND tenant_role_id = ANY(${[...tenantRoleIds]}::bigint[]) AND removed_at IS NULL`.execute(conn),
   ]);
-  for (const r of tr.rows) roles.set(`${TENANT_ROLE_PREFIX}${r.id}`, tenantRoleToAuthz(r, rules.rows));
+  for (const r of tr.rows) {
+    const id = `${TENANT_ROLE_PREFIX}${r.id}`, role = tenantRoleToAuthz(r, rules.rows);
+    roles.set(id, held.size && r.base_role ? released(r.base_role, role, (x) => x.startsWith(`${id}:base:`)) : role);
+  }
   return roles;
 }

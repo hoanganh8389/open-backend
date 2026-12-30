@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 -->
+- **A permission a module adds is no longer handed out by the upgrade itself** ([ADR-0028](docs/adr/ADR-0028-quyen-moi-chua-cap.md), core migration 0040). Before, the roles the module names as defaults had it in every tenant at the next start.
+  - **Behaviour change:** in tenants that already exist, a new permission stays with administrator roles until one of them releases it. Permissions of modules installed before this version, and tenants created later, keep the defaults.
+  - `GET /api/v1/roles/new-permissions` (`core.roles.new-permissions`) lists them with the roles that would get each one. `POST /api/v1/roles/new-permissions/release` (`core.roles.release-permission`) releases one, with a reason and a password check when it is high-risk. An explicit Allow in a tenant role also grants it.
+  - `installModules` reports them in `newPermissions`, also with `dryRun`.
+  - Rolling back 0040 stops while a permission is still held, because older code would grant it.
+  - Test: `packages/platform/test/authz-new-permission.test.mjs` (6).
+
 <!-- [2026-12-29 10:37 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A3 -->
 - **An approval limit on an assignment now holds for approval permissions that do not declare their operation.** The limit (`amountMax`) applied only when the permission said `operation: 'approve'`; almost none does, so the limit was stored, shown and silently ignored.
   - An undeclared operation is read as `approve` when the key names an approval: the action part contains the word `approve` or `duyet` (`payments:approve`, `payments:approve-final`, `cake:broadcast-duyet`), except when it starts with `view`, `read`, `list` or `xem`. A declared `operation` always wins. New export: `operationOf` (`core/authz/catalog`).
