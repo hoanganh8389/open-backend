@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 -->
+- **Console ops mockup: frames p2b, p3b, p3c, p4b and p8b, and the plan for G5, G6 and G7** (docs only, no code).
+  - The owner approved G5, G6 and G7 on 2026-12-30:
+    - `core.events.dead` with `reports:read`;
+    - `core.events.recent`, polled every 5 s with a pause button, with `reports:read`;
+    - `core.evidence.list` with `devtools:read`; server logs stay off the API.
+  - p2b gives the shipped cancel-a-run sheet (#1233) a mockup.
+  - The new frames show the screens built from those contracts, each with the four states and a phone layout. The plan is in `docs/ui/CONSOLE-OPS.md` §6.
+
 <!-- [2026-12-30 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG (owner 2026-12-30) -->
 - **`createServer({ auth: true })` registers the session cleanup schedule.** `core.auth-cleanup` (daily expired sessions, one-time tokens and stale throttle rows) is now registered by the server itself, so an auth app no longer needs `registerJobs(AUTH_JOBS)` for cleanup to run or for "Run now" to queue. Calling `registerJobs(AUTH_JOBS)` as well is harmless (one receiver); an app subscriber with the same id is kept.
 
