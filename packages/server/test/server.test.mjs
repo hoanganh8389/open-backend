@@ -189,6 +189,33 @@ test('migration chưa áp: không READY, readiness 503 UAR_SCHEMA_PENDING, ghi b
   assert.equal(w2.statusCode, 200, w2.body); assert.equal(w2.json().wrote, true);
 });
 
+// [2026-12-31 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — OB-L0 2026-12-31: while the hold is on, the auth session routes and the console's migration writes still reach their own checks
+//   (exact routes only): an admin can sign in and apply the pending files from the console (LF-09 m3). Every other write stays 503 UAR_SCHEMA_PENDING,
+//   including a route that only starts with an allowed path.
+test('migration chưa áp: đăng nhập, phiên và core.migrations.* vẫn tới bước kiểm của chúng; ghi khác vẫn 503 UAR_SCHEMA_PENDING', { skip }, async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'srv-hold-'));
+  writeFileSync(path.join(dir, '0001_srv_hold.sql'), 'CREATE TABLE srv_hold (id int);');
+  const s = await S.createServer({ profile: 'dev', auth: true, openapi: true, console: true, migrations: [{ name: 'srv-hold', dir }], extend: (app) => {
+    app.post('/app/w', { config: { public: true } }, async () => ({ wrote: true }));
+    app.post('/api/v1/auth/login-extra', { config: { public: true } }, async () => ({ wrote: true }));
+  } });
+  handles.push(s);
+  await s.start({ port: 0, host: '127.0.0.1' });
+  assert.equal(s.status().notReady, 'UAR_SCHEMA_PENDING');
+  const held = (r) => r.statusCode === 503 && r.json().error?.details?.reason === 'UAR_SCHEMA_PENDING';
+  const post = (url, payload = {}) => s.app.inject({ method: 'POST', url, payload });
+  const login = await post('/api/v1/auth/login', { tenantCode: 'none', email: 'nobody@example.local', password: 'Wrong-password-2026!' });
+  assert.ok(!held(login), 'login passes the hold: ' + login.body); assert.equal(login.statusCode, 401, login.body);
+  for (const u of ['/api/v1/auth/refresh', '/api/v1/auth/logout', '/api/v1/auth/change-password', '/api/v1/signin/next', '/api/v1/migrations/draft', '/api/v1/migrations/apply']) {
+    const r = await post(u);
+    assert.ok(!held(r), `${u} passes the hold and meets its own check: ${r.statusCode} ${r.body.slice(0, 200)}`);
+    assert.ok([400, 401, 403].includes(r.statusCode), `${u}: refused by its own check, not run: ${r.statusCode}`);
+  }
+  assert.equal((await post('/api/v1/signin/end')).statusCode, 200, 'signin/end clears the console pass');
+  assert.ok(held(await post('/app/w')), 'an app write is still refused');
+  assert.ok(held(await post('/api/v1/auth/login-extra')), 'only the exact route passes, not a longer one');
+});
+
 // (đặt TRƯỚC ca close(): close() đóng pool CSDL dùng chung của lõi, chẩn đoán sau đó không chạy được vì lý do không liên quan)
 
 test('start → READY / DEGRADED → close → STOPPED; readiness công khai chỉ trả mã; close lần hai vô hại', { skip }, async () => {
