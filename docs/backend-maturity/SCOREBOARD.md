@@ -65,7 +65,7 @@ M1 is open for: none.
 | FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | yes | PASS | every journey record valid and every mapped gate PASS |
 | FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | yes | FAIL | G15 FAIL |
 | FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | yes | FAIL | J02, J05 FAIL |
-| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | FAIL | J04, J05 FAIL |
+| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | FAIL | J03, J04, J05 FAIL |
 | FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | yes | FAIL | J02, J04 FAIL |
 | FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | yes | FAIL | J06 FAIL |
 | FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | yes | FAIL | J04 FAIL |
