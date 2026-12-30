@@ -151,7 +151,7 @@ export const CHECKS = [
     const run = ctx.ledger ?? ledgerOperation;
     const out = []; for (const op of LEDGER_OPS) out.push(await run(op));
     const off = out.filter((r) => r.search_status === 'unavailable');
-    if (off.length) return { status: 'warn', message: 'failure ledger unavailable (' + off.map((r) => r.operation).join(', ') + ') — degraded, this is NOT a pass', remedy: 'run from the open-silk checkout so that tools/kiem-loi-da-gap.mjs and docs/trust/fl-nang-luc.json are readable' };
+    if (off.length) return { status: 'warn', message: 'failure ledger unavailable (' + off.map((r) => r.operation).join(', ') + ') — degraded, this is NOT a pass', remedy: 'run from the open-backend checkout so that tools/kiem-loi-da-gap.mjs and docs/trust/fl-nang-luc.json are readable' };
     const blocked = out.filter((r) => r.gate?.blocked);
     if (blocked.length) return { status: 'fail', message: blocked.map((r) => r.operation + ': ' + r.unresolved_blockers.map((b) => b.failureId + ' ' + b.text).join('; ')).join(' · '),
       remedy: 'a lesson relevant to a risky operation has stale or missing evidence and this cannot be waived — re-run the evidence (node tools/trust-scoreboard.mjs --run) or name the full test path in docs/LOI-DA-GAP.md, then re-run doctor' };

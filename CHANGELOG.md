@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
+- **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
+
 <!-- [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 -->
 - **The brand spelling "OpenSilk" is gone from user-facing text too (L-325 follow-up).** `tools/kiem-ten-cu.mjs` now also blocks "OpenSilk" and "Open Silk" (case-sensitive; the lowercase `opensilk` command, package names and topic stay), allowing the API name `OpenSilkFooter` and "formerly OpenSilk". Fixed what it found: the template owner metadata ("Open Backend core (lane I/T)", digests and reuse receipts re-recorded), template READMEs, the minimal-app page title and header, the lint debt-book note of six templates, the web-shell README, and the trust mockup. The connection-settings hint in web-shell now goes through the i18n key `sync.peer.firstPacketHint` ("ứng dụng Open Backend"), which pays off one entry of the i18n debt book (654 → 653).
 
