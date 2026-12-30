@@ -9,12 +9,13 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdtempSync, cpSync, rmSync } from 'node:fs';
-import { createServer as netServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { csdlTrong, skip, tenCsdl } from '../../platform/test/_csdl.mjs';
+// [2026-12-30 10:42 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
+import { freePort, startOnFreePort } from '../../platform/test/_port-retry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(HERE, 'fixtures', 'app');
@@ -25,7 +26,6 @@ const RUNTIME_ROLE = tenCsdl('at35_app'); // vai của cả cụm Postgres dùng
 
 let url, env, child, base, apiKey, token;
 const q = async (sql, params = []) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(sql, params)).rows; } finally { await c.end(); } };
-const freePort = () => new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 
 /** Chạy CLI như người vận hành: tiến trình riêng, `--json`, đọc MỘT dòng JSON. */
 function cli(args, extraEnv = {}, { json = true, cwd = APP, baseEnv = env } = {}) {
@@ -102,11 +102,9 @@ test('AT-35 ① triển khai tại chỗ: migrate plan / apply, module install /
 
 test('AT-35 ② từ xa: lệnh CLI = action lõi của REST + MCP; cùng kết quả, cùng mã lỗi; không cần CSDL / bí mật / SSH', { skip, timeout: 300_000 }, async () => {
   // app chạy production (đã migrate + cài ở ①)
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['main.mjs'], { cwd: APP, env: { ...env, PORT: String(port), DB_SET_ROLE: RUNTIME_ROLE } });
-  let log = ''; child.stdout.on('data', (b) => { log += b; }); child.stderr.on('data', (b) => { log += b; });
-  for (let i = 0; i < 1500 && !/READY/.test(log) && child.exitCode === null; i += 1) await new Promise((ok) => setTimeout(ok, 20));
+  const s = await startOnFreePort((p) => spawn(process.execPath, ['main.mjs'], { cwd: APP, env: { ...env, PORT: String(p), DB_SET_ROLE: RUNTIME_ROLE } }), { label: 'at35 app', timeoutMs: 30_000 });
+  child = s.child; base = `http://127.0.0.1:${s.port}`;
+  const log = s.out();
   assert.match(log, /READY/, log.slice(-1500));
 
   // người vận hành: một đơn vị, khoá API chỉ đọc, vé phiên của chủ đơn vị
