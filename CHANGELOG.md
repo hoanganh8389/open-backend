@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:17 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE -->
+- **J08 follows the "Back up and restore" section of the app's README as written.** The consumer runs the marked blocks in order:
+  - `pg-client-debian`: install the PostgreSQL 16 client;
+  - `backup-guide`: backup, then check, then verify;
+  - a changed dump must fail `check` and `restore`;
+  - `restore-guide`: restore into a new database, then migrate. It then starts the app as the runtime login on that database.
+
+  It records the last line that ran, never a value from `.env`. The runner passes `BACKUP_ADMIN_URL`. A README without these blocks (0.9.18) keeps the earlier direct path.
+
 <!-- [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS + J01-README -->
 - **`/system/health/ready` names the reason code of a check that is not pass.** Both the 200 and the 503 now carry `reasons` (additive), for example `reasons: { role: ['UAR_ROLE_PRIVILEGED'] }`. It holds only the codes; the message text, which names roles and tables, stays off this public route. A `warn` no longer leaves the cause to a guess. The J01 consumer now starts the server the way the quick start of the version under test says, read from the README the app was created with. On main that means `unset DATABASE_URL` before step 5. The 0.9.18 README keeps its exported `DATABASE_URL`. J01 --local on main now reaches `READY READY` with `role: pass`.
 

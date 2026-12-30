@@ -139,7 +139,9 @@ async function main() {
       log(`run ${id} as its own process in ${box}`);
       const env = [...(isLocal ? ['-e', 'JOURNEY_LOCAL=1'] : []), '-e', `JOURNEY_REPO=${defs.target.repo}`, '-e', `JOURNEY_TAG=${tag}`, '-e', `JOURNEY_PORT=${port}`, '-e', `JOURNEY_APP_NAME=app_${run}`, '-e', `JOURNEY_SILK_REF=${silkRef}`,
         '-e', `DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}`,
-        '-e', `J08_RESTORE_DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}_restore`, '-e', `J08_FOREIGN_DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}_foreign`];
+        '-e', `J08_RESTORE_DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}_restore`, '-e', `J08_FOREIGN_DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}_foreign`,
+        // [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE — the README's BACKUP_ADMIN_URL: a login allowed to CREATE DATABASE (verify's scratch copy, the restore target)
+        '-e', `BACKUP_ADMIN_URL=postgres://postgres:${superPw}@pg:5432/postgres`];
       const r = dk(['exec', ...env, box, 'node', '/work/consumer.mjs', id]);
       log(`${id}: exit ${r.status} ${r.out.split('\n').pop()}${r.status ? ` ${r.err.slice(-400)}` : ''}`);
       const out = JSON.parse(must(dk(['exec', box, 'cat', `/work/out/${id}.json`]), `read ${id} output`));
