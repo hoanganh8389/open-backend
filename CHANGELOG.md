@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:55 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE -->
+- **Gom ba bản chép mà bộ quét lean-code (jscpd) báo.** `ddl` và `connectAdmin` (mở client quản trị có guard) còn một bản ở `db/site-provisioner`, dùng chung cho `site-backup` và `site-lifecycle`; lượt "chạy ngay" của lịch giờ / ngày và lịch cron dùng một hàm `runManual` trong `core/jobs`; ba màn Chủ dữ liệu dùng `authorityUiError` từ `authority-model`. Hành vi không đổi (`packages/platform/test/lean-clones.test.mjs`).
+
 <!-- [2026-12-31 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME -->
 - **The old repo name is gone from user-facing text (L-325).** `bizcity doctor` now says "no open-backend checkout (formerly open-silk; …)"; CLI help and errors say `--core <open-backend>` and `dev link-core ../open-backend`; the template apps, their READMEs, `.env.example` and CI sample name open-backend; the console trust layer reads "Technical · Open Backend". Stable identifiers are unchanged (`OPENSILK_*`, `opensilk:*`, `opensilk.lock.json`, Silk IDs `hoanganh8389/open-silk:…`, failure ids `open-silk:L-…`). A script that matched the old doctor text "no open-silk checkout" must match "no open-backend checkout". New gate check `tools/kiem-ten-cu.mjs` fails on a new user-facing "open-silk".
 
