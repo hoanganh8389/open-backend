@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users -->
+- **The console has a Users screen (LF-04 done).** `#/users` mounts the core's web-shell Users screen on `core.users.*`, which `createServer({ auth: true })` mounts (#1293):
+  - list, one user's page, create with a temporary password, invite, lock and unlock with a reason;
+  - the admin's password is asked when the core requires step-up (create, lock, reset password);
+  - only people with `users:write` see it in the menu, and the core refuses everyone else;
+  - no unit scope: roles are given for the whole tenant only.
+  - Fix (L-312): since #1277 the console menu had lost its Access group (Users, Roles, Rules), which had slipped into a line comment.
 <!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
 - **LF-11 slice 2: killing the app process loses nothing acknowledged, and the template's host profile is checked without Docker.**
   - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.

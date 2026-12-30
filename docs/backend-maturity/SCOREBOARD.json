@@ -3,11 +3,11 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 40,
+  "score": 38.8,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 95,
+  "checksPass": 93,
   "checksTotal": 95,
   "pillars": [
     {
@@ -377,9 +377,9 @@
       "weight": 6,
       "lane": "OB-L4",
       "owner": "OB-L4",
-      "level": 2,
-      "points": 2.4,
-      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "level": 1,
+      "points": 1.2,
+      "why": "2 check(s) not PASS",
       "estimatePct": 25,
       "checks": [
         {
@@ -408,9 +408,8 @@
         },
         {
           "file": "packages/server/test/ob08-console.test.mjs",
-          "status": "PASS",
-          "reason": "30 ca: 30 qua · 0 trượt · 0 bỏ qua",
-          "tests": 30
+          "status": "UNKNOWN",
+          "reason": "bằng chứng cũ: tệp test đã đổi sau lần đo"
         },
         {
           "file": "packages/server/test/ob08-files-list.test.mjs",
@@ -420,9 +419,8 @@
         },
         {
           "file": "packages/server/test/ob08-console-browser.test.mjs",
-          "status": "PASS",
-          "reason": "59 ca: 59 qua · 0 trượt · 0 bỏ qua",
-          "tests": 59
+          "status": "UNKNOWN",
+          "reason": "bằng chứng cũ: tệp test đã đổi sau lần đo"
         }
       ]
     },
@@ -936,8 +934,8 @@
     },
     {
       "id": "G08",
-      "status": "PASS",
-      "why": "every listed check PASS on current evidence",
+      "status": "NOT_RUN",
+      "why": "a check is skipped, stale or not run",
       "source": "checks"
     },
     {
@@ -1121,8 +1119,8 @@
     },
     {
       "id": "LF-04",
-      "status": "in-progress",
-      "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 merged (collections, API examples with Copy as curl); users not delivered: the console shows Users as not mounted although core.users.* exists (OB-L1 area, OB-L0 2026-12-31)"
+      "status": "merged",
+      "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 (collections, API examples with Copy as curl); users: the web-shell Users screen on core.users.* in the console (#1293 mounts the actions), admin only, step-up where the core asks, no unit scope — packages/server/test/ob08-console-browser.test.mjs \"LF-04 users\""
     },
     {
       "id": "LF-05",
