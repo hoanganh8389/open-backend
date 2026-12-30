@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Upgrade notes: users and roles.** `docs/UPGRADING-AFTER-0.9.18.md` §15 and checklist item 8: `createServer({ auth: true })` mounts user administration and roles (#1293), with what needs `users:read` / `users:write` and a fresh password, `userAdmin: false`, the console Users and Roles screens (#1298, #1300), and units not resolved yet (fail closed). The page lists the coming security entry for the per-process action registry (OB-L1) as not yet written.
+
 <!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE -->
 - **Back up and restore is documented and copy-tested in the tarball template (OB-L3 J08).** `instance backup` failed with `spawn pg_dump ENOENT` on `node:24` bookworm because the PostgreSQL client tools are not there. The template README has a new **Back up and restore** section:
   - prerequisite: install `postgresql-client-16` (the compose server's major) from the PostgreSQL apt repository, with notes for macOS and Windows;
