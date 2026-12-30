@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE -->
+- **kiem-lean-code measured for real (L-322).** The analyzers pinned in `tools/lean-code` were installed and run: full scan of main is **KHÔNG ĐẠT** (279 new, 96 worse findings since the 2026-12-10 ledger), hidden until now because the gate reported SKIP when the analyzers were not installed. `packages/cli/src/client-types.mjs` (OB07-R2) is split into small functions with the same output, so it adds no debt (`--changed` ĐẠT). The gate now installs the analyzers itself (`npm ci` from the pinned `tools/lean-code/package-lock.json`, no new dependency) when `tools/lean-code/node_modules` is missing, so kiem-lean-code runs instead of SKIP; a failed install is still SKIP with its reason, never a pass, and the check stays report-only (báo hỏng, not blocking). The rest of the debt is listed for the owner (LOI-DA-GAP L-322).
+
 <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
 - **Upgrade notes: L-318 placement.** The one case where L-318 changes `bizcity.lock.json` (and production refuses to start with `UAR_LOCK_DRIFT` until it is rebuilt) is now also in Breaking §9 and checklist item 10, not only under Security fixes; the entry names #1322; "Not in this draft yet" no longer lists L-318 as open.
 
