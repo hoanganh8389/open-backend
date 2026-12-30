@@ -97,7 +97,7 @@ UIU-AT-01…22 are defined in [README §11](README.md#11-uiu-08--cross-repo-pilo
 |---|---|---|
 | Release v0.9.18 | ☑ done | signed tag at `61c9c79c`, 13 assets; back-merge #1094, one release name #1249 |
 | open-kiot | ☑ merged | open-kiot #317; 2,042 cases, 0 failed after rerunning 3 |
-| open-ketoan (K1) | ☑ merged | open-ketoan #2989; pre-push regression: 0 new failing cases, 4 already failing on main; last full API run 192 failed, compared case by case with 0.9.17, one real regression found and fixed (L-309) |
+| open-ketoan (K1) | ☑ merged | open-ketoan #2989; pre-push regression: 0 new failing cases, 4 already failing on main; last full API run 192 failed, compared case by case with 0.9.17, one real regression found and fixed (L-310) |
 | Production deploy | ☐ not started | separate owner decision |
 | K2 convergence (APR100) | ☐ not started | waits for K1; now open |
 
