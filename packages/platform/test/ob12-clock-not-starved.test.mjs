@@ -1,4 +1,4 @@
-// [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-326 — the event clock must not be starved by a long delivery. startEventRuntime ran the
+// [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 — the event clock must not be starved by a long delivery. startEventRuntime ran the
 //   dispatcher (every 1 s) and the clock (every 60 s) behind ONE busy flag: while a subscriber was still running (a job may run up to timeoutMs = 15 min,
 //   or without a limit), every clock tick returned at once. The hourly clock event of an hour that passed in that time was never written (tickClock writes
 //   only the current hour), and cron slots went late. Here the dispatcher is held inside a subscriber and the clock ticks: the hourly event must be written.
@@ -17,7 +17,7 @@ let t1, c;
 before(async () => { if (!url) return; t1 = await themDonVi(url, 'clock-starve'); c = new pg.Client({ connectionString: url }); await c.connect(); });
 after(async () => { await c?.end(); await db.destroy(); });
 
-test('clock: a subscriber still running does not stop the hourly clock event (L-326)', { skip }, async () => {
+test('clock: a subscriber still running does not stop the hourly clock event (L-330)', { skip }, async () => {
   let entered; const inHandler = new Promise((ok) => { entered = ok; });
   let release; const gate = new Promise((ok) => { release = ok; });
   const slow = EV.defineSubscriber({ id: 'thu-dong-ho.cham', module: 'thu-dong-ho', on: ['thu-dong-ho.viec.cham'], async handle() { entered(); await gate; } });

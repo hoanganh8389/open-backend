@@ -666,7 +666,7 @@ export async function dispatchAllSites(onError: (siteId: string, err: unknown) =
 export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
   setEventLogger(log);
   let stopped = false;
-  // [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-326 — one busy flag PER loop (dispatcher, clock), like the extra loops below. One shared flag let a long delivery (a job may run up to
+  // [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 — one busy flag PER loop (dispatcher, clock), like the extra loops below. One shared flag let a long delivery (a job may run up to
   //   timeoutMs = 15 min, or unbounded) skip every clock tick: the hourly event of an hour that passed meanwhile was never written, cron slots went late.
   const runs: Promise<unknown>[] = [];
   const guard = (name: string, fn: () => Promise<unknown>) => {
