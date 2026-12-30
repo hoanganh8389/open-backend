@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 07:40 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05-0918 -->
+- **LF-05 timing record: 0.9.18 marked as not measurable instead of a red test.**
+  - The published `bizcity-cli-0.9.18.tgz` ships a template with migrate, install-modules and bootstrap but no `setup` script (#1215 came after the tag), so the three commands cannot run as written on 0.9.18.
+  - `docs/receipts/LF-05-run3.json` gets `notMeasurable` for exactly 0.9.18 ("0.9.18 not measurable: setup missing, waits for the next release"); the 0.9.17 runs stay and are still checked against the 0.9.17 commands.
+  - `packages/cli/test/lf05-run.test.mjs` accepts that only for the version named in the record, so the next version bump turns it red until the commands are measured.
+
 <!-- [2026-12-30 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 -->
 - **The pre-merge gate blocks git conflict markers (L-299).**
   - New blocking check `tools/kiem-dau-xung-dot.mjs`: every tracked text file, lines starting with `<<<<<<<`, `>>>>>>>` or `|||||||`, and `=======` only inside such a block (a Markdown setext heading is not a marker).
