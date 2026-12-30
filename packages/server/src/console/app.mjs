@@ -16,7 +16,7 @@ import { num, intlLocale, dateTime } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
-import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
+import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, notLoadedRows, apiRows, countCell, roleColumns,
   opsAvailability, notMountedLock, deadRows, deadHref, recentRows, FIELD_KINDS, blankField, blankForm, tableOfKey, formFromEntity, specOf, previewCode, migCall, migMessage, planRows, verdictTone, draftTable, pollState, RECENT_POLL_MS, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts, evidenceFilters, evidenceListInput, evidenceListRows, actorText,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
@@ -297,17 +297,29 @@ function Modules() {
   return h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, t('mod.title'))),
     h('p', { className: 'oc-hint' }, t('mod.hint')),
-    h(Block, { load, reload, perm: 'conformance:read', isEmpty: (d) => d.modules.length === 0 }, (d) => h('div', { className: 'oc-card' },
+    // [2026-12-31 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — a server whose only modules failed to load is not "empty": the not-loaded rows show
+    h(Block, { load, reload, perm: 'conformance:read', isEmpty: (d) => d.modules.length === 0 && !d.notLoaded?.length }, (d) => h('div', { className: 'oc-card' },
       h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['module', 'source', 'code', 'installed', 'state', 'tenant'].map((k) => h('th', { key: k }, t(`mod.h.${k}`))), h('th', null))),
         h('tbody', null, moduleRows(locale, d.modules, perms).map((m) => h('tr', { key: m.key },
           h('td', { 'data-l': t('mod.h.module') }, h('b', null, m.label), small(mono(m.key))),
-          h('td', { 'data-l': t('mod.h.source') }, h('span', { title: t('mod.pendingHint') }, h(Badge, null, t('mod.pending')))),
+          // [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — Source: static, or packed with its short digest and lock date; an older core says it does not know
+          h('td', { 'data-l': t('mod.h.source') }, m.source === 'artifact' ? h(React.Fragment, null, h(Badge, { tone: 'info' }, t('mod.packed')), small(mono(`${m.digest ?? '—'}${m.lockedAt ? ` · ${t('mod.lock', { d: when(m.lockedAt, locale) })}` : ''}`)))
+            : m.source === 'static' ? h(Badge, null, t('mod.static')) : h('span', { title: t('mod.noSourceHint') }, h(Badge, null, t('mod.noSource')))),
           h('td', { 'data-l': t('mod.h.code') }, m.version), h('td', { 'data-l': t('mod.h.installed') }, m.installed),
           h('td', { 'data-l': t('mod.h.state') }, m.registry, ' ', m.health ? h(Badge, { tone: m.health === 'ok' ? 'success' : 'danger' }, t(m.health === 'ok' ? 'mod.healthy' : 'mod.unhealthy')) : null,
-            m.healthDetail ? small(m.healthDetail) : null, small(h('span', { title: t('mod.pendingHint') }, `${t('mod.pending')} (G1)`))),
+            m.healthDetail ? small(m.healthDetail) : null,
+            m.degraded.length ? h(React.Fragment, null, ' ', h(Badge, { tone: 'warning' }, t('mod.degraded')), m.degraded.map((w) => h('small', { key: w }, w))) : null),
           h('td', { 'data-l': t('mod.h.tenant') }, h(Badge, { tone: m.enabled ? 'success' : 'warning' }, t(m.enabled ? 'mod.on' : 'mod.off')), m.required ? ' ' : null, m.required ? h(Badge, null, t('mod.required')) : null),
           h('td', { className: 'oc-acts' }, m.lock ? h(Locked, { label: t(m.enabled ? 'mod.disable' : 'mod.enable'), why: m.lock.why, how: m.lock.how })
-            : h(Btn, { size: 'sm', tone: m.enabled ? 'danger' : 'primary', onClick: () => open(m) }, t(m.enabled ? 'mod.disable' : 'mod.enable'))))))))),
+            : h(Btn, { size: 'sm', tone: m.enabled ? 'danger' : 'primary', onClick: () => open(m) }, t(m.enabled ? 'mod.disable' : 'mod.enable'))))),
+          // [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — modules the server did not load at start: the reason under "not loaded" and how to fix it; no tenant switch (nothing runs)
+          notLoadedRows(locale, d.notLoaded).map((x) => h('tr', { key: `nl:${x.key}`, className: 'oc-notloaded' },
+            h('td', { 'data-l': t('mod.h.module') }, h('b', null, x.key), small(mono(x.key))),
+            h('td', { 'data-l': t('mod.h.source') }, x.source === 'artifact' ? h(React.Fragment, null, h(Badge, { tone: 'info' }, t('mod.packed')), x.digest ? small(mono(x.digest)) : null) : h(Badge, null, t('mod.static'))),
+            h('td', { 'data-l': t('mod.h.code') }, '—'), h('td', { 'data-l': t('mod.h.installed') }, x.version ?? '—'),
+            h('td', { 'data-l': t('mod.h.state') }, h(Badge, { tone: 'danger' }, t('mod.notLoaded')), small(x.reason), small(x.fix)),
+            h('td', { 'data-l': t('mod.h.tenant') }, '—'), h('td', null))))),
+        d.notLoaded?.length ? h('p', { className: 'oc-hint' }, t('mod.notLoadedHint')) : null)),
     h(Sheet, { open: !!sheet, title: sheet ? t(sheet.enabled ? 'mod.sheetDisable' : 'mod.sheetEnable', { m: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
       footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')), h(Btn, { tone: sheet?.enabled ? 'danger' : 'primary', busy, onClick: save }, sheet ? t(sheet.enabled ? 'mod.disable' : 'mod.enable').replace('…', '') : '')) },
       h('label', { className: 'oc-field' }, t('mod.reason'), h('textarea', { value: reason, onChange: (e) => setReason(e.target.value), rows: 3, maxLength: 500 }))));

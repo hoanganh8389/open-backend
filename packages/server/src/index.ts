@@ -13,7 +13,8 @@
  *   await server.close();                        // DRAINING → đóng HTTP → đóng pool → STOPPED
  */
 import type { FastifyInstance } from 'fastify';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UarError, type UarCode } from './errors.js';
 import { computeLock, verifyLock, type AppLock } from './lock.js';
@@ -132,6 +133,9 @@ export interface CreateServerOptions {
   // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G9 — nơi màn "tạo collection" ghi khai báo ở hồ sơ dev (chủ duyệt Q2 2026-12-30)
   /** Dev profile only: folder where the console's collection draft (`core.migrations.draft` with `write: true`) writes `<table>.collection.mjs`; the app imports it from its entities list and restarts. Unset ⇒ the code is returned to copy. Ignored in production. */
   collectionsDir?: string;
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — packed modules the app did not load (loadModuleArtifacts `skipped`), with the reason: core.module.list lists them as not loaded
+  /** Modules of `module-artifacts.lock.json` the app skipped at start (`skipped` of `loadModuleArtifacts`), each with its reason. `core.module.list` lists them under `notLoaded`. */
+  skippedModules?: readonly { key: string; reason: string }[];
   // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
   /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
   rateLimit?: boolean | import('@bizcity/platform/core/rate-limit').RateLimitOptions;
@@ -346,6 +350,31 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   registerModules(okMods as never);
   // [2026-12-07 12:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-09 L-179 — module có mã nhưng không nạp ⇒ lõi coi như tắt ở mọi đơn vị: màn / menu / thực thể / tìm / snapshot không nêu nó.
   core.markModulesUnloaded((plan.order as ServerModule[]).map((m) => m.manifest.key).filter((k) => !okMods.some((m) => m.manifest.key === k)));
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — what did not load, for core.module.list: planned modules refused or not installed (an uninstalled one is intent, not listed), then lock entries
+  //   (`<root>/module-artifacts.lock.json`) the app did not hand over, with the app's reason when it gave one
+  {
+    const skippedWhy = new Map((opts.skippedModules ?? []).map((x) => [x.key, x.reason]));
+    const shaOf = (m: ServerModule): string | undefined => { const a = (m as { artifact?: { sha256?: unknown } }).artifact; return typeof a?.sha256 === 'string' ? a.sha256 : undefined; };
+    const notLoaded: { key: string; source: 'static' | 'artifact'; version?: string; sha256?: string; reason: string }[] = [];
+    for (const m of plan.order as ServerModule[]) {
+      const key = m.manifest.key; const state = moduleState[key] ?? '';
+      if (state.startsWith('loaded') || state === 'uninstalled') continue;
+      const sha = shaOf(m);
+      notLoaded.push({ key, source: sha ? 'artifact' : 'static', version: m.manifest.version, ...(sha ? { sha256: sha } : {}), reason: state });
+    }
+    const seen = new Set((plan.order as ServerModule[]).map((m) => m.manifest.key));
+    let lock: { modules?: { key?: unknown; version?: unknown; sha256?: unknown }[] } = {};
+    const lockFile = root ? path.join(root, 'module-artifacts.lock.json') : undefined;
+    if (lockFile && existsSync(lockFile)) { try { lock = JSON.parse(readFileSync(lockFile, 'utf8')); } catch { lock = {}; } }
+    for (const e of Array.isArray(lock.modules) ? lock.modules : []) {
+      if (typeof e?.key !== 'string' || seen.has(e.key)) continue;
+      seen.add(e.key);
+      notLoaded.push({ key: e.key, source: 'artifact', ...(typeof e.version === 'string' ? { version: e.version } : {}), ...(typeof e.sha256 === 'string' ? { sha256: e.sha256 } : {}),
+        reason: skippedWhy.get(e.key) ?? 'listed in module-artifacts.lock.json but not passed to createServer' });
+    }
+    for (const [key, reason] of skippedWhy) if (!seen.has(key)) { seen.add(key); notLoaded.push({ key, source: 'artifact', reason }); }
+    core.setModuleLoadReport({ notLoaded });
+  }
 
   // Bước 7–8 — lắp Fastify từ mảnh lõi.
   // [2026-12-06 01:10 AM Johnny Chu - Chu Hoàng Anh] UAR-01b — truy vết bật TRƯỚC khi tạo Fastify (undici gắn lúc initTracing); lỗi ở đây thì pool chưa mở thêm gì ngoài pool của lõi.
@@ -875,7 +904,7 @@ async function loadCore() {
     registerRequestContext: rc.registerRequestContext, registerErrorHandler: http.registerErrorHandler, ok: http.ok, authPlugin: auth.authPlugin,
     mountActions: actions.mountActions, aboutMetaAction: about.aboutMetaAction, screensMetaAction: screen.screensMetaAction, menuMetaAction: screen.menuMetaAction,
     entitiesMetaAction: entity.entitiesMetaAction, registrySnapshot: ri.registrySnapshot, checkRegistry: ri.checkRegistry, registryMetaAction: ri.registryMetaAction, planModules: plan.planModules, registerModules: life.registerModules, MODULE_ACTIONS: life.MODULE_ACTIONS, REPAIR_ACTIONS: rep.REPAIR_ACTIONS, INSPECTOR_ACTIONS: insp.INSPECTOR_ACTIONS,
-    moduleHealth: life.moduleHealth, readRegistry: reg.readRegistry, markModulesUnloaded: reg.markModulesUnloaded, decideLoad: reg.decideLoad, hashModuleDir: reg.hashModuleDir, moduleDirEscapes: reg.moduleDirEscapes, BUILD_VERSION: version.BUILD_VERSION,
+    moduleHealth: life.moduleHealth, setModuleLoadReport: life.setModuleLoadReport, readRegistry: reg.readRegistry, markModulesUnloaded: reg.markModulesUnloaded, decideLoad: reg.decideLoad, hashModuleDir: reg.hashModuleDir, moduleDirEscapes: reg.moduleDirEscapes, BUILD_VERSION: version.BUILD_VERSION,
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,
     initTracing: tr.initTracing, tracingSdkMissing: tr.tracingSdkMissing, shutdownTracing: tr.shutdownTracing, startServerSpan: tr.startServerSpan, runInScope: tr.runInScope,
     endServerSpan: tr.endServerSpan, currentTraceId: tr.currentTraceId, Errors: err.Errors, loggerOptions: lg.loggerOptions,

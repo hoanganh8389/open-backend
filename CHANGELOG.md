@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 -->
+- **`core.module.list` says where each module came from, and lists the ones that did not load (G1).** New optional fields (older clients ignore them):
+  - per module: `source` (`static` | `artifact`), `artifact` (`file`, `sha256`, `lockedAt`), `degraded[]` (`need`, `mode`, `why`);
+  - `notLoaded[]`: modules in the plan or in `module-artifacts.lock.json` that were not loaded, with the reason.
+  - `createServer` takes an optional `skippedModules` (the `skipped` list of `loadModuleArtifacts`); the tarball-app template passes it.
+  - The console's Modules screen shows Source (static / packed with short digest · lock date), a degraded badge, and "not loaded" rows with the reinstall command and no button.
 <!-- [2026-12-31 12:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW -->
 - **While a migration is pending, admins can still sign in and apply it from the console (L-309).** The UAR_SCHEMA_PENDING write hold (#1279) now lets these exact POST routes through:
   - sign-in and session: `/api/v1/auth/login`, `refresh`, `logout`, `change-password`, `/api/v1/signin/next`, `/api/v1/signin/end`;
