@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38.8 / 100 · stage M1 · checks 95/95 PASS**
+**Verified score 40 / 100 · stage M1 · checks 95/95 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -20,7 +20,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB05 Schema / migrations | 7 | C2 | 2.8 | OB-L1 | OB-L1 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB06 REST / OpenAPI | 8 | C2 | 3.2 | OB-L2 | OB-L2 | 60 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB07 Client SDK (JS/TS) | 6 | C2 | 2.4 | OB-L2 | OB-L2 | 15 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB08 Admin console | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 25 % | Lean requirement missing: OB08-R3 |
+| OB08 Admin console | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 25 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB09 CLI / install / quickstart | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 35 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB10 Realtime (SSE) | 5 | C2 | 2 | OB-L3 | OB-L3 | 10 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB11 Files | 5 | C2 | 2 | OB-L3 | OB-L3 | 35 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
@@ -34,7 +34,6 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Requirement | Stage | What | Where |
 |---|---|---|---|
-| OB08-R3 | M3 | files, jobs / events, logs, API playground screens | console ops screens built from the approved mockup docs/ui/mockup-src/console-ops.html (#1105). Frame ⇒ check: p1 Files #1229 (packages/server/test/ob08-files-list.test.mjs on real Fastify + Postgres: guest 401, reader 403, viewer read-only, other tenant 404, per-server targets; model test in ob08-console.test.mjs); p2 Jobs + p3 Events #1172, Live chip #1185 (ob08-console 'p2 / p3 on a real server', 'p3 Live on a real server'); p4 Logs + p5 Playground + p6 write confirmation #1191 (ob08-console 'p4 on a real server', 'p5 · p6 on a real server' + model tests). p7 + p8 in a real headless browser against the same server: packages/server/test/ob08-console-browser.test.mjs (each of p1…p5 shows loading, empty, error with code + Retry, and no permission (403); writes locked with the reason for a read-only person; at 390 px one column, no sideways scroll, tables as labelled cards, 44 px buttons, sheets from the bottom; 1400 px keeps table heads; mutations: the phone media block off ⇒ 5 p8 tests red, 403 read as error ⇒ 5 denied tests red). Job cancel on p2 (core.jobs.cancel, same confirm-tick sheet): ob08-console 'p2 cancel on a real server' + model test, ob08-console-browser 'p2 cancel'. p3b Dead tab (G5, core.events.dead mounted by the console): ob08-console 'p3b on a real server' (50 per page + cursor, receiver filter, error ≤ 500, deadAt null for old rows, never the payload, reader 403, other tenant none, console off 404) + model test; ob08-console-browser p3b four states + p8, the Jobs dead badge opens the filtered list, F5 keeps it, Details, Replay this receiver (badge as plain text ⇒ G5 browser test red). p3c Recent tab (G6, core.events.recent): ob08-console 'p3c on a real server' (type filter, 50 per page + cursor, delivery counts, never the payload, reader 403, other tenant none) + model test; ob08-console-browser p3c four states + p8, and 'G6 recent' (one read every 5 s counted on the wire, a new event appears without reload, Pause / hidden tab / an error stop it, Retry and Resume start it, type filter in the URL survives F5; Pause not stopping the poll ⇒ red).; p4b Logs › Evidence list (G7, core.evidence.list #1254, mounted by the app with EVIDENCE_ACTIONS) ⇒ ob08-console 'model p4b' (filters ⇄ URL, ISO instants, from before to, actor as written) + ob08-console-browser p4b four states + p8 and 'G7 evidence list' (filters in the URL replace history and survive F5, 50 per page + Load 50 more, from/to said in place, a row opens below with its changes, never in the list, Clear filters). Server logs and the run log stay off the API by the owner's decision (docs/ui/CONSOLE-OPS.md §3) |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), targets approved by the owner 2026-12-29 (RTO ≤ 5 min at the measured small size, met; one export every 24 h; docs/ops/OB15-SLO-RTO-RPO.md); size-scaled drill at ~1 GB dump does not meet 5 min on this machine (docs/ops/ob15-rto-size-1024mb.json); CI still missing (ADR-0016), so partial |
 
 ## Gates
@@ -65,7 +64,7 @@ M1 is open for: none.
 | FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | yes | PASS | every journey record valid and every mapped gate PASS |
 | FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | yes | FAIL | G15 FAIL |
 | FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | yes | FAIL | J02, J05 FAIL |
-| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | FAIL | J03, J04, J05 FAIL |
+| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | FAIL | J04, J05 FAIL |
 | FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | yes | FAIL | J02, J04 FAIL |
 | FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | yes | FAIL | J06 FAIL |
 | FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | yes | FAIL | J04 FAIL |

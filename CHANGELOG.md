@@ -6,6 +6,9 @@
 - **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
 
 
+
+<!-- [2026-12-31 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **OB08-R3 (console operations screens) is now present on the board.** G5 Dead (#1255), G6 Recent (#1265) and G7 Evidence list (#1273) are all in, on top of p1–p6. Each has the four states and the phone layout in the real-browser test. `CONSOLE-OPS.md` p8b is ticked.
 <!-- [2026-12-31 12:20 AM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG -->
 - **Test: a signed-in non-admin never gets the console (at01, J02 negative).** On the packed template app, a viewer (documents:read) signs in and changes the temporary password. Then:
   - `POST /api/v1/signin/next` answers `next: null` and only clears the console pass;
@@ -17,6 +20,9 @@
 
 <!-- [2026-12-31 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 RTO-LINUX -->
 - **RTO 1 GB on a dedicated, sized PostgreSQL container (receipt, not a release measurement).** `docs/receipts/RTO-linux-container.md` + two records: serial RTO median 392.2 s (max 467.9 s, 3/3) against 692.2 s in OB-L4's run on the shared `ob-baseline-pg`; the 300 s target is still not met. The restore-phase run shows which settings help (sync off, single transaction) but ran at 100% host CPU and its last step overlaps lane R, so it is marked not quiet. All runs: PostgreSQL in Docker on the dev laptop, not PostgreSQL on Windows. The j4 rerun waits for a quiet window.
+
+<!-- [2026-12-31 12:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-308 (L-307 đã dùng cho OB-L3) -->
+- **Test: the AT-28 upgrade drill no longer drops other runs' drill databases (L-308).** Its cleanup matched every `dt_at28%` database and dropped it `WITH (FORCE)`. That also took the drill databases of another worktree or process running AT-28 at the same time, and cut its connections mid-run. The drill label now carries the worktree and process suffix, and cleanup drops only the two names dien-tap made for the labels this process used.
 
 <!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
 - **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.

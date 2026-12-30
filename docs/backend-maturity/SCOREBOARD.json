@@ -3,7 +3,7 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 38.8,
+  "score": 40,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
@@ -377,9 +377,9 @@
       "weight": 6,
       "lane": "OB-L4",
       "owner": "OB-L4",
-      "level": 1,
-      "points": 1.2,
-      "why": "Lean requirement missing: OB08-R3",
+      "level": 2,
+      "points": 2.4,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 25,
       "checks": [
         {
@@ -1023,7 +1023,7 @@
       {
         "id": "FR04",
         "status": "FAIL",
-        "why": "J03, J04, J05 FAIL",
+        "why": "J04, J05 FAIL",
         "scorable": true
       },
       {
@@ -1073,8 +1073,8 @@
         "why": "step console: fail"
       },
       "J03": {
-        "status": "FAIL",
-        "why": "step create: fail"
+        "status": "NOT_RUN",
+        "why": "no record"
       },
       "J04": {
         "status": "FAIL",
