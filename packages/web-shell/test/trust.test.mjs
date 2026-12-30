@@ -98,7 +98,7 @@ test('render: nút Tin cậy và Trung tâm tin cậy có chữ cho mọi trạn
   const center = renderToStaticMarkup(h(TrustCenter, { trust, applicability: 'undetermined', now: NOW }));
   assert.ok(!center.includes('bz-trust-ok'), 'không xanh: chưa có biên nhận');
   assert.match(center, /Quan sát lúc \d\d:\d\d: đạt — chưa có biên nhận lưu lại/);
-  assert.ok(center.includes('Kỹ thuật · OpenSilk') && center.includes('Nghiệp vụ · Open-Kế toán'));
+  assert.ok(center.includes('Kỹ thuật · Open Backend') && center.includes('Nghiệp vụ · Open-Kế toán'));
   assert.ok(center.includes('Phạm vi kế toán: Chưa xác định') && center.includes('không được coi là'));
   assert.ok(!/%/.test(center.replace(/<[^>]+>/g, '')), 'không phần trăm');
   assert.match(center, /<th scope="col">Phép kiểm<\/th>/);

@@ -23,7 +23,8 @@ export function corePackages(coreDir) {
   const root = path.resolve(coreDir);
   const pk = path.join(root, 'packages');
   if (!existsSync(path.join(pk, 'server', 'package.json')) || readJson(path.join(pk, 'server', 'package.json')).name !== '@bizcity/server') {
-    throw fail('CLI_CORE_NOT_FOUND', `${root} is not an open-silk checkout (no packages/server named @bizcity/server)`, { remedy: 'bizcity dev link-core <path to your open-silk clone>', exit: 2 });
+    // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — user-facing text names open-backend (formerly open-silk); OPENSILK_* and other stable ids unchanged
+    throw fail('CLI_CORE_NOT_FOUND', `${root} is not an open-backend checkout (no packages/server named @bizcity/server)`, { remedy: 'bizcity dev link-core <path to your open-backend clone>', exit: 2 });
   }
   const map = new Map();
   for (const d of readdirSync(pk)) {
@@ -71,9 +72,9 @@ export function linkCore({ appDir, coreDir, env }) {
     if (!entry) { skipped.push(full); continue; }
     plan.push({ scope, name, full, entry });
   }
-  if (!plan.length) throw fail('CLI_LINK_CORE_NOTHING', 'none of the installed @bizcity packages exists in this open-silk checkout', { details: { skipped } });
+  if (!plan.length) throw fail('CLI_LINK_CORE_NOTHING', 'none of the installed @bizcity packages exists in this open-backend checkout', { details: { skipped } });
   const notBuilt = [...new Set(plan.filter((p) => unbuilt(p.entry)).map((p) => p.full))];
-  if (notBuilt.length) throw fail('CLI_LINK_CORE_NOT_BUILT', `open-silk packages not built: ${notBuilt.join(', ')}`, { remedy: `pnpm -C ${core.root} install && pnpm -C ${core.root} run build`, details: notBuilt });
+  if (notBuilt.length) throw fail('CLI_LINK_CORE_NOT_BUILT', `open-backend packages not built: ${notBuilt.join(', ')}`, { remedy: `pnpm -C ${core.root} install && pnpm -C ${core.root} run build`, details: notBuilt });
 
   const linked = []; const already = [];
   for (const { scope, name, full, entry } of plan) {

@@ -158,19 +158,19 @@ Build (on your machine):
                                            Refused: symlinks, node_modules, install scripts, a manifest that carries "artifact". Not signed, not published.
   module verify <folder|file.tgz>          check a packed module without running or unpacking it to disk: sums, integrity, code digest, and
                                            the same refusals (also path escape and non-file tar entries)
-  dev link-core <open-silk dir>            run this app on a local open-silk checkout: node_modules/@bizcity/* become links to its packages.
+  dev link-core <open-backend dir>            run this app on a local open-backend checkout (formerly open-silk): node_modules/@bizcity/* become links to its packages.
                                            package.json and the lockfile stay as they are; refused when CI is set or NODE_ENV=production.
   dev link-core --undo                     put the pinned core packages back (pnpm install does too)
 
 Templates (bizcity_template@1 — same rules as tools/opensilk-template.mjs; never runs template code):
-  template list                            templates in the open-silk checkout (templates/, examples/, OPENSILK_TEMPLATES) and whether they fit the core
+  template list                            templates in the open-backend checkout (templates/, examples/, OPENSILK_TEMPLATES) and whether they fit the core
   template check <folder>                  manifest, files, digest, core range (TPL-1…5)
   template digest <folder> [--write]       compute the digest; --write stores it in bizcity.template.json
   template create <name> --template <id|folder> [--to <folder>] [--param k=v]… [--by <name>] [--dry-run]
                                            copy the template's files into a NEW folder, fill {{params}}, write bizcity.template.lock.json
 
 Upgrade (PHASE-009, ADR-0019 — development work trees only; never installs, commits, migrates a database or deploys):
-  upgrade plan [--to <version>] [--release <folder>] [--platform <dir>] [--core <open-silk>] [--out <file>]
+  upgrade plan [--to <version>] [--release <folder>] [--platform <dir>] [--core <open-backend>] [--out <file>]
                                            plan the upgrade of this app without changing it: every workspace's @bizcity/* pins (release,
                                            "*", range…), mixed or floating versions, installed vs declared, the managed AGENTS block (compared
                                            with bizcity-platform's template when --platform is given), Silk index, Lint / test / hooks, and
@@ -178,7 +178,7 @@ Upgrade (PHASE-009, ADR-0019 — development work trees only; never installs, co
                                            SHA256SUMS, SBOM, every .tgz) and blocks on a broken release or a package it lacks. States: CONFIGURED · DRIFT · BLOCKED · UNKNOWN (never PASS without a run).
                                            Prints a plan digest; same inputs ⇒ same digest. --out must be outside the app folder.
                                            --core (or OPENSILK_CORE_DIR) matches the release source commit with its tag; apply needs it.
-  upgrade apply --plan <file> [--release <folder>] [--platform <dir>] [--core <open-silk>] [--receipt <file outside the app>]
+  upgrade apply --plan <file> [--release <folder>] [--platform <dir>] [--core <open-backend>] [--receipt <file outside the app>]
                                            apply a reviewed plan on a clean work tree: re-plans with the same inputs and refuses a stale or
                                            edited plan, then rewrites only the @bizcity/* pins. Journal in the git folder; a second apply
                                            changes nothing; an interrupted apply finishes on the next run. Then run the install yourself.
@@ -199,8 +199,8 @@ Pinned Platform tooling (PHASE-009, ADR-0019 D9 — Silk / Neuralese / Library a
                                            pull / checkout); otherwise UNAVAILABLE, nothing runs. States: OK · NOT_FOUND · INVALID ·
                                            BUDGET_TOO_SMALL · INDEX_STALE · DUPLICATES · REVIEW · UNSUPPORTED · UNAVAILABLE · FAILED.
 
-Release (PHASE-009 UIU-07, S005-UC-1 — producer side, in an open-silk checkout; never tags, pushes or publishes):
-  release check [--core <open-silk>] [--release <folder>] [--apps <dir>[@ref],…] [--out <report.json>]
+Release (PHASE-009 UIU-07, S005-UC-1 — producer side, in an open-backend checkout; never tags, pushes or publishes):
+  release check [--core <open-backend>] [--release <folder>] [--apps <dir>[@ref],…] [--out <report.json>]
                                            seven steps, one bizcity_conformance_report@1: release artifacts, dependency graph, contract
                                            conformance, migration on an empty database / interrupted / on a copy, data invariants with
                                            backup and verified restore, consumer app migrations on the candidate, readiness + provenance.
@@ -231,7 +231,7 @@ Checks and lookup:
   doctor                                   check this app before running it: node, core, DATABASE_URL, app modules, database, runtime role,
                                            migrations, installed modules, failure ledger (+ the app's own checks). Changes nothing.
   doctor --tim <words…> [--limit 20]       search the core (actions, exports, CHANGELOG) before writing your own — same result as tools/tim-loi.mjs
-    --core <dir>   or OPENSILK_CORE_DIR       open-silk checkout for --tim, template and the failure ledger (default: found by walking up)
+    --core <dir>   or OPENSILK_CORE_DIR       open-backend checkout for --tim, template and the failure ledger (default: found by walking up)
 
 UIF (universal item framework — static, no database):
   uif check [--strict] [--write [--allow-increase]]
@@ -496,7 +496,8 @@ async function doctor(pos, flags, env, cwd) {
   if (flags.tim) {
     if (!pos.length) throw usage('doctor --tim needs search words', 'bizcity doctor --tim <words…>');
     const coreDir = findCoreDir(flags, env, path.resolve(cwd, flags.app ?? '.'));
-    if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'no open-silk checkout to search', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
+    // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — user-facing text names open-backend (formerly open-silk); OPENSILK_* and other stable ids unchanged
+    if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'no open-backend checkout to search', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
     const limit = Number(flags.limit ?? 20);
     if (!Number.isInteger(limit) || limit < 1) throw usage(`--limit ${flags.limit}: use a positive whole number`);
     return tim(coreDir, pos, limit);
@@ -524,7 +525,7 @@ function devLinkCore(pos, flags, env, cwd) {
   const dir = appDir(flags, cwd);
   if (flags.undo) { if (pos.length) throw usage('dev link-core --undo takes no folder'); return { undo: true, ...unlinkCore({ appDir: dir }) }; }
   const coreDir = pos[0] ?? flags.core ?? env.OPENSILK_CORE_DIR;
-  if (!coreDir) throw usage('dev link-core needs the open-silk folder', 'bizcity dev link-core ../open-silk');
+  if (!coreDir) throw usage('dev link-core needs the open-backend folder', 'bizcity dev link-core ../open-backend');
   return linkCore({ appDir: dir, coreDir: path.resolve(cwd, coreDir), env });
 }
 
@@ -566,7 +567,7 @@ function upgradeInputs(flags, env, cwd) {
 }
 function planArg(cmd, pos, flags, cwd) {
   const plans = [].concat(flags.plan ?? []); // --plan lặp được (phase scoreboard); apply / rollback nhận đúng một
-  if (pos.length || plans.length !== 1) throw usage(`${cmd} needs one --plan <file> and takes no other arguments`, `bizcity upgrade plan --release <folder> --core <open-silk> --out ../plan.json && bizcity ${cmd} --plan ../plan.json`);
+  if (pos.length || plans.length !== 1) throw usage(`${cmd} needs one --plan <file> and takes no other arguments`, `bizcity upgrade plan --release <folder> --core <open-backend> --out ../plan.json && bizcity ${cmd} --plan ../plan.json`);
   return readPlanFile(path.resolve(cwd, plans[0]));
 }
 function upgradeApplyCmd(pos, flags, env, cwd) {
@@ -606,9 +607,9 @@ function toolListCmd(pos, flags, env, cwd) {
 // ── release check — [2026-12-16 12:04 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-07a ──
 const appSpec = (cwd) => (spec) => { const { dir, ref } = parseApp(spec); return `${path.resolve(cwd, dir)}${ref ? `@${ref}` : ''}`; };
 function releaseCheckCmd(pos, flags, env, cwd) {
-  if (pos.length) throw usage('release check takes no arguments', 'bizcity release check --core <open-silk> --release <folder> [--apps ../open-ketoan@origin/dev] [--out ../release-report.json]');
+  if (pos.length) throw usage('release check takes no arguments', 'bizcity release check --core <open-backend> --release <folder> [--apps ../open-ketoan@origin/dev] [--out ../release-report.json]');
   const coreDir = findCoreDir(flags, env, cwd);
-  if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'release check runs on an open-silk checkout', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
+  if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'release check runs on an open-backend checkout', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
   const apps = String(flags.apps ?? '').split(',').filter(Boolean).map(appSpec(cwd));
   const report = releaseCheck({ coreDir, releaseDir: flags.release ? path.resolve(cwd, flags.release) : undefined, apps, env, toolVersion: CLI_VERSION });
   if (flags.out) writeFileSync(path.resolve(cwd, flags.out), `${JSON.stringify(report, null, 2)}\n`);
@@ -622,7 +623,7 @@ const META_USAGE = 'bizcity migrate meta [--dir <folder>,…] [--strict] [--from
 function migrationDirs(flags, env, cwd) {
   if (typeof flags.dir === 'string') return flags.dir.split(',').filter(Boolean).map((d) => path.resolve(cwd, d));
   const coreDir = findCoreDir(flags, env, cwd);
-  if (!coreDir) throw usage('no migration folder: pass --dir, or run in an open-silk checkout', META_USAGE);
+  if (!coreDir) throw usage('no migration folder: pass --dir, or run in an open-backend checkout', META_USAGE);
   return CORE_MIGRATION_DIRS.map((d) => path.join(coreDir, d));
 }
 const releasedOf = (dir) => { const tags = stableTags(dir); return { tags, released: tags === null ? undefined : latestRelease(tags) }; };
@@ -651,12 +652,12 @@ function migrateMetaCmd(pos, flags, env, cwd) {
 // ── phase close-check — [2026-12-16 01:24 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b ──
 const readJsonOrNull = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 const parseOrNull = (text) => { try { return JSON.parse(text); } catch { return null; } };
-const CLOSE_USAGE = 'bizcity phase close-check PHASE-009 --cohort <frozen cohort.json> --evidence <ledger folder with runs/> --release-report <release check report.json> [--core <open-silk>] [--platform <dir>] [--out <file>]';
+const CLOSE_USAGE = 'bizcity phase close-check PHASE-009 --cohort <frozen cohort.json> --evidence <ledger folder with runs/> --release-report <release check report.json> [--core <open-backend>] [--platform <dir>] [--out <file>]';
 /** Đầu vào chung của close-check và scoreboard: chạy intake.gate ghim trên cohort, đọc báo cáo release check, dựng kết quả đóng phase. */
 function closureOf({ cmd, usageLine, pos }, flags, env, cwd) {
   if (pos.length !== 1 || typeof flags.cohort !== 'string' || typeof flags.evidence !== 'string') throw usage(`phase ${cmd} needs the phase, --cohort and --evidence`, usageLine);
   const coreDir = findCoreDir(flags, env, cwd);
-  if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', `phase ${cmd} runs on an open-silk checkout`, { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
+  if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', `phase ${cmd} runs on an open-backend checkout`, { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
   const cohortFile = path.resolve(cwd, flags.cohort);
   const run = runOperation({ appDir: coreDir, opId: 'intake.gate', positional: [cohortFile, path.resolve(cwd, flags.evidence)], env, platformDir: flags.platform ? path.resolve(cwd, flags.platform) : undefined });
   const prov = provenanceOf(coreDir);
@@ -677,7 +678,7 @@ function phaseCloseCmd(pos, flags, env, cwd) {
 }
 
 // [2026-12-16 02:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-09a — bảng chỉ số máy sinh; báo cáo, thoát 0 (cổng đóng phase vẫn là close-check)
-const SCOREBOARD_USAGE = 'bizcity phase scoreboard PHASE-009 --cohort <frozen cohort.json> --evidence <ledger folder with runs/> [--plan <upgrade plan.json>]… [--tool-receipt <silk.check receipt.json>]… [--app-ledger <app>/.bizcity/evidence]… [--apply-receipt <upgrade apply receipt.json>]… [--release-report <file>] [--core <open-silk>] [--platform <dir>] [--out <file>]';
+const SCOREBOARD_USAGE = 'bizcity phase scoreboard PHASE-009 --cohort <frozen cohort.json> --evidence <ledger folder with runs/> [--plan <upgrade plan.json>]… [--tool-receipt <silk.check receipt.json>]… [--app-ledger <app>/.bizcity/evidence]… [--apply-receipt <upgrade apply receipt.json>]… [--release-report <file>] [--core <open-backend>] [--platform <dir>] [--out <file>]';
 // [2026-12-20 09:13 AM Johnny Chu - Chu Hoàng Anh] PHASE-SCOREBOARD Q-ATM-2 — --cohort là bảng chỉ số PHASE-009 (biên nhận); không có --cohort ⇒ bảng điểm chung của mọi phase (scoreboard.json + checklist + kết quả test)
 async function phaseBoardCmd(pos, flags, cwd) {
   try { return await phaseBoard(pos, flags, cwd); } catch (e) {
@@ -758,7 +759,7 @@ const RENDER = {
 
 function render(cmd, data) {
   if (Object.hasOwn(RENDER, cmd)) return RENDER[cmd](data);
-  if (cmd === 'doctor' && data.tool) return [`tim-loi "${data.query}" — open-silk${data.core_head ? ` @ ${data.core_head}` : ''}: ${data.total} result(s)`, ...data.items.map((it) => `  ${it.kind.padEnd(9)} ${it.name}${it.title ? ` — ${it.title}` : ''}   ${it.file}:${it.line}${it.import ? `\n            ${it.import}` : ''}`)].join('\n');
+  if (cmd === 'doctor' && data.tool) return [`tim-loi "${data.query}" — open-backend${data.core_head ? ` @ ${data.core_head}` : ''}: ${data.total} result(s)`, ...data.items.map((it) => `  ${it.kind.padEnd(9)} ${it.name}${it.title ? ` — ${it.title}` : ''}   ${it.file}:${it.line}${it.import ? `\n            ${it.import}` : ''}`)].join('\n');
   if (cmd === 'doctor') return printDoctor(data);
   if (cmd === 'repair plan') return data.plan
     ? [`${data.state} ${data.plan.recipeId} (${data.plan.risk}) for ${data.recheck}: ${data.plan.before.count} finding(s) — ${data.plan.before.sample.join(', ')}`, `  will change: ${data.mutates.join(', ')}`, `  expires ${data.plan.expiresAt}`, `  ${data.applicable ? 'apply with: bizcity repair apply <plan file>' : 'cannot be applied here (risk or permission) — plan only'}`].join('\n')
@@ -874,7 +875,7 @@ export async function main(argv, io = { env: process.env, cwd: process.cwd(), st
       else if (cmd === 'module new') data = moduleNew({ appDir: appDir(flags, cwd), key: core.rest[0], label: flags.label, id: flags.id, owner: flags.owner, into: flags.into, coreVersion: corePkgOf(path.resolve(cwd, flags.app ?? '.'))?.version });
       else if (cmd.startsWith('template ')) {
         const coreDir = findCoreDir(flags, env, path.resolve(cwd, flags.app ?? '.'));
-        if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'no open-silk checkout with templates', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
+        if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'no open-backend checkout with templates', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });
         data = await template(cmd.slice('template '.length), core.rest, flags, { coreDir, cwd, by: flags.by ?? '' });
       }
       else if (REPAIR_ACTIONS[cmd]) data = await repairRemote(cmd, core.rest, flags, env, cwd);
