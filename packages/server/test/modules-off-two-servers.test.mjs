@@ -1,4 +1,4 @@
-// [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — the set of modules a server did not load (markModulesUnloaded) was one per
+// [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — the set of modules a server did not load (markModulesUnloaded) was one per
 //   process: a second createServer replaced the first server's set, so A's screens, menu and entity metadata showed a module A planned but could not load, and
 //   showed the other server's module. Now each server reads its own set (and, like L-318, a module only another server loaded is off for it).
 //   Real @bizcity/server in child processes, Postgres as oc_app.
@@ -38,7 +38,7 @@ test('two servers: B starting does not change what A shows; each shows only its 
   assert.deepEqual(a.menu, one.a.menu, 'A\'s menu next to B = A alone');
   assert.deepEqual(a.entities, one.a.entities, 'A\'s entity metadata next to B = A alone');
   assert.deepEqual(a.disabled, []);
-  // [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 — B next to A = B alone with the same imports. rta (installed, loaded by A) is off for B; rtc is
+  // [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 — B next to A = B alone with the same imports. rta (installed, loaded by A) is off for B; rtc is
   //   imported but neither planned by B nor installed, which a lone B shows too (L-179 gap for unplanned code, kept so a boot lock does not depend on start order)
   const lone = run('b-alone').b;
   assert.ok(!b.screens.includes('rta.items') && b.screens.includes('rtb.items'), JSON.stringify(b.screens));

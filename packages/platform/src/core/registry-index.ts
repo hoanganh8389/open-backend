@@ -75,7 +75,7 @@ const actionsIn = (opts: Pick<RegistryScope, 'actions'>): readonly AnyActionDef[
 //   Entries of modules no server recorded (registered outside createServer) stay, as before. One server per process ⇒ nothing is foreign ⇒ same digest.
 // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a) — plus the modules INSTALLED in this database (module_registry): one installed but not loaded by this server is not this server's,
 //   whatever the start order of other servers (a lock must not depend on it), and even with one server (its imported code is not running).
-// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — the per-server module record lives in module-registry (screens, menus and entity metadata read it too); re-exported here.
+// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — the per-server module record lives in module-registry (screens, menus and entity metadata read it too); re-exported here.
 export { recordServerModules, releaseServerModules } from './module-registry.js';
 /** Modules to leave out for one server: its own planned-but-unloaded ones, installed ones it did not load, and those only other servers loaded. Without a record: the process-wide unloaded set. */
 const moduleScope = (opts: Pick<RegistryScope, 'server'>): { skip: (owner: string) => boolean } => {

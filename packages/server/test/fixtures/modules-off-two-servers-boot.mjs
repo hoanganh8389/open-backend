@@ -1,4 +1,4 @@
-// [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — child process: three modules declare an entity and a screen with a menu
+// [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — child process: three modules declare an entity and a screen with a menu
 //   item at import. `rta` and `rtb` are installed; `rtc` is not. RT_MODE=two: server A plans rta + rtc (rtc is not installed, so A does not load it), then server
 //   B plans rtb only. RT_MODE=one: server A alone with the same plan (rtb not imported). For each server it prints what core.meta.screens, core.meta.menu and
 //   core.meta.entities show for rt* keys. Ends on its own.
@@ -35,7 +35,7 @@ const inst = await L.installModules([mods.rta, ...(two ? [mods.rtb] : [])], { by
 if (inst.errors.length) throw new Error(`install failed: ${inst.errors.join('; ')}`);
 L.resetModules();
 
-// [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 — RT_MODE=b-alone: server B alone with the same imports (baseline for B)
+// [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 — RT_MODE=b-alone: server B alone with the same imports (baseline for B)
 const servers = {};
 if (MODE !== 'b-alone') servers.a = await S.createServer({ profile: 'dev', modules: [mods.rta, mods.rtc] });
 if (two) servers.b = await S.createServer({ profile: 'dev', modules: [mods.rtb] });

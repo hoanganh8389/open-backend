@@ -209,9 +209,9 @@ export function markModulesUnloaded(keys: readonly string[]): void { unloaded.cl
  * Module có mã nhưng không nạp ở tiến trình này.
  * @bizcity-role RNT
  */
-export const unloadedModules = (): ReadonlySet<string> => offNow(); // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — the serving server's set inside a request
+export const unloadedModules = (): ReadonlySet<string> => offNow(); // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — the serving server's set inside a request
 
-// [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (moved here by L-322) — per-server module record: loaded, planned but not loaded,
+// [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (moved here by L-323) — per-server module record: loaded, planned but not loaded,
 //   installed in module_registry. Keyed by the app's HTTP server, released on close.
 const SERVER_MODULES = new WeakMap<object, { loaded: ReadonlySet<string>; unloaded: ReadonlySet<string>; installed: ReadonlySet<string> }>();
 const loadedBy = new Map<string, Set<object>>();
@@ -246,7 +246,7 @@ export function serverOffModules(srv: object | undefined): ReadonlySet<string> |
   for (const k of [...rec.installed, ...loadedBy.keys()]) if (!rec.loaded.has(k)) off.add(k);
   return off;
 }
-// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — markModulesUnloaded is one per process (a later server replaces it); inside a request, read the serving server's own set instead
+// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — markModulesUnloaded is one per process (a later server replaces it); inside a request, read the serving server's own set instead
 const offNow = (): ReadonlySet<string> => serverOffModules(servingScope.getStore()?.server) ?? unloaded;
 /**
  * Chỉ cho test.
@@ -258,7 +258,7 @@ export function resetGatedModules(): void { gated.clear(); unloaded.clear(); }
  * @bizcity-role RNT
  */
 export async function disabledGatedModules(tenantId: string | undefined, trx: Db = db): Promise<Set<string>> {
-  const un = offNow(); // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server
+  const un = offNow(); // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server
   if (!tenantId || !gated.size) return new Set(un); // UAR-AT-09 L-179: module không nạp ⇒ tắt ở mọi nơi
   const off = await disabledModules(tenantId, trx);
   return new Set([...un, ...[...off].filter((k) => gated.has(k))]);
@@ -277,7 +277,7 @@ export async function assertModuleEnabled(actionId: string, tenantId: string | u
  * @bizcity-role GRD RNT
  */
 export async function assertModuleKeyEnabled(key: string, tenantId: string | undefined, trx: Db = db): Promise<void> {
-  if (offNow().has(key)) throw Errors.moduleDisabled(key); // UAR-AT-09 L-179 · [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server
+  if (offNow().has(key)) throw Errors.moduleDisabled(key); // UAR-AT-09 L-179 · [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server
   if (!tenantId || !gated.has(key)) return;
   if ((await disabledModules(tenantId, trx)).has(key)) throw Errors.moduleDisabled(key);
 }

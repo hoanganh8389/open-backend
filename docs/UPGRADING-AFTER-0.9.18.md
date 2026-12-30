@@ -277,10 +277,10 @@ such a client will reject the row; fix the data or declare the field optional. R
     process-wide digest (the algorithm before this change).
   - New exports: `recordServerModules(app, loaded, unloaded, installed)` and `releaseServerModules(app)` (createServer calls both),
     `servingServer()`, `runWithActions(defs, fn, app?)`, and an optional `server` on `registrySnapshot` / `describeRegistry` / `checkRegistry`.
-  - The screens, menus and entity metadata follow the same per-server set since L-322, below. <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server: was "still process-wide" -->
+  - The screens, menus and entity metadata follow the same per-server set since L-323, below. <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server: was "still process-wide" -->
   - Test: `packages/server/test/registry-two-servers.test.mjs` (real `createServer` in child processes, Postgres as `oc_app`).
-  <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server -->
-- **Screens, menus and entity metadata follow the modules of the serving server (L-322).**
+  <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server -->
+- **Screens, menus and entity metadata follow the modules of the serving server (L-323).**
   - The set of modules a server planned but could not load (`markModulesUnloaded`, L-179) was one per process, so a second `createServer`
     replaced the first one's set. The first server's screens, menu and entity metadata then showed again a module it could not load, and
     also showed the other server's modules.
@@ -289,7 +289,7 @@ such a client will reject the row; fix the data or declare the field optional. R
     record (no `createServer`, CLI, boot code), they read the process-wide set as before.
   - The per-tenant on/off switches stay in the database: two servers on one database share them, as designed.
   - Unchanged: code that is imported but was never planned by any server nor installed still shows, as it does with a single server.
-    Hiding it would make a server's boot lock depend on which server starts first. <!-- [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 -->
+    Hiding it would make a server's boot lock depend on which server starts first. <!-- [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 -->
   - One server: no change, except the L-318 edge case (an installed module whose code is imported but not passed to `createServer`). Its
     screens and entities are now hidden too, like its lock entries.
   - New exports: `serverOffModules(server)` and `servingScope` (`core/serving-scope`). `recordServerModules` / `releaseServerModules` now

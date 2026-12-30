@@ -531,7 +531,7 @@ export function mountedActions(app: FastifyInstance): AnyActionDef[] | undefined
 }
 // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the actions of the server that is running the current action (HTTP route or MCP tool): callAction and the registry index read them
 // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — the scope also carries the serving server (its HTTP server object), so the registry index can tell which modules that server loaded
-const serving = servingScope as unknown as AsyncLocalStorage<{ actions: ReadonlySet<AnyActionDef>; server?: object }>; // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — one store, shared with module-registry
+const serving = servingScope as unknown as AsyncLocalStorage<{ actions: ReadonlySet<AnyActionDef>; server?: object }>; // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — one store, shared with module-registry
 /**
  * Actions of the server running the current request (set by the routes of `mountActions` and by MCP); `undefined` outside a request (boot, CLI, jobs).
  * @bizcity-role RNT
