@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH -->
+- **The RTO drill keeps a crashed step instead of losing the run (L-305).** OB-L2's 1 GB j4 run died in a `check` step with 0xC0000409 (Windows Node ending with a pg pool open) and wrote no record.
+  - The step process (`lean05-probe.mjs`) writes its answer synchronously, closes every pool it opened, and ends by itself; a forced exit names what stayed open.
+  - `ob15-measure`: a step that dies is one failed attempt in `failedRuns` (attempt, step, exit code, message); the drill continues to its good runs, at most runs + 2 attempts.
+  - With `--write`, an incomplete record goes to `….incomplete.json` next to the record. `ob15-step-crash.test.mjs` covers a leaked pool and a planted crash.
+
 <!-- [2026-12-30 07:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 -->
 - **Console Events has a Recent tab (OB08-R3 p3c, G6).** `#/events?tab=recent&type=<event type>` lists the tenant's newest domain events (`core.events.recent`). Each row shows the time, type, subject, source module, actor and delivery counts; a dead count links to the Dead tab. The payload is never shown.
   - Page one is read again every 5 s.
