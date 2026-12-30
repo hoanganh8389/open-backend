@@ -332,7 +332,8 @@ test('production: INSPECTOR=sampled (the template default) boots with the inspec
 //   mounted with the console, admin only (users:write); the role WRITE actions are not mounted by the console
 test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective for the owner only; no role write route', { skip }, async () => {
   await seed();
-  const s = await F.consoleServer();
+  // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — auth now mounts users + roles by default; userAdmin: false keeps this test on what the console path alone mounts
+  const s = await F.consoleServer({ userAdmin: false });
   handles.push(s);
   const owner = await login(s.app, who.owner);
   const get = async (h, u) => s.app.inject({ method: 'GET', url: u, headers: h });
