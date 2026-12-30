@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
+- **J08 (backup and restore) has a consumer and a record on v0.9.18.**
+  - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
+  - The runner makes the two empty databases.
+  - On v0.9.18 the backup step fails: `pg_dump` is not installed in the consumer container, and the release documents no such prerequisite and no backup flow for the app; restore and the refusal are blocked.
+
 <!-- [2026-12-31 01:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 -->
 - **`core.module.list` says where each module came from, and lists the ones that did not load (G1).** New optional fields (older clients ignore them):
   - per module: `source` (`static` | `artifact`), `artifact` (`file`, `sha256`, `lockedAt`), `degraded[]` (`need`, `mode`, `why`);
