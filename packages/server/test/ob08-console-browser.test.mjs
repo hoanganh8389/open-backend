@@ -327,6 +327,61 @@ test('LF-04 users: create with a temporary password — step-up asked, the passw
   await b.js(`(location.hash = '#/api', true)`);
 });
 
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the console's Roles screen is the core's web-shell screen on core.roles.* (mounted with auth, #1293): the list and matrix from
+//   the real server, the states of its read, and a change that opens a high-risk permission: the core asks for step-up (#1163), the console asks for the password
+//   (a wrong one is said and asked again), sends core.auth.step-up, then the same save again. The admin's step-up time is cleared first. Before the m tests.
+// L-312 guard: every group and item of the console menu, written out here (not read from NAV), is in the built menu for the owner.
+const MENU = [['Data', ['Collections', 'Modules', 'Migrations']], ['Access', ['Users', 'Roles', 'Rules']], ['Operate', ['Files', 'Jobs', 'Events', 'Logs', 'API Playground']],
+  ['Instance', ['Settings', 'API (OpenAPI)']]];
+test('L-312 guard: the built console menu has every group and every item, in order', { skip, timeout: TEST_MS }, async () => {
+  const got = await b.js(`(() => { const out = []; for (const el of document.querySelector('.oc-nav').children) { if (el.classList.contains('oc-grp')) out.push([el.innerText.trim(), []]); else if (el.tagName === 'A') out.at(-1)?.[1].push(el.innerText.trim()); } return out; })()`);
+  assert.deepEqual(got.map(([g, items]) => [g.toLowerCase(), items]), MENU.map(([g, items]) => [g.toLowerCase(), items]));
+});
+
+const rolesUrl = '*/api/v1/roles';
+test('Roles: the menu has Roles and the screen lists the roles from core.roles.list with the matrix of one role (no "not on this instance")', { skip, timeout: TEST_MS }, async () => {
+  await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page');
+  await b.js(`(location.hash = '#/roles?role=r-support', true)`);
+  await b.until(`${text('Support agent')} && !!document.querySelector('.oc-main .bz-roles-matrix tr[data-perm]')`, 'roles list + matrix');
+  assert.ok(!(await b.js(text('Not on this instance'))), 'the placeholder is gone');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && location.hash === '#/roles?role=r-support' && !!document.querySelector('.oc-main .bz-roles-detail[data-role="r-support"]')`, 'F5 keeps the role');
+});
+
+test('Roles: empty, error with code and request id, no permission — on the real list read', { skip, timeout: TEST_MS }, async () => {
+  const s = { url: rolesUrl, hash: '#/roles' };
+  let off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, roles: [] } }); });
+  try { await b.until(text('No roles yet.'), 'roles empty'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-roles-500' } }));
+  try { await b.until(`${text('INTERNAL_ERROR')} && ${text('req-roles-500')}`, 'roles error'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-roles-403' } }));
+  try { await b.until(`${main('.bz-state-denied')} || ${text('req-roles-403')}`, 'roles denied'); assert.ok(!(await b.js(text('Support agent'))), 'no role on a refusal'); } finally { await off(); }
+});
+
+test('Roles: a change that opens a high-risk permission — the core asks for step-up, the console asks for the password (wrong one said), then the same save goes through', { skip, timeout: TEST_MS }, async () => {
+  await noStepUp();
+  await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page');
+  await b.js(`(location.hash = '#/roles?role=r-support', true)`);
+  await b.until(`!!document.querySelector('.oc-main .bz-roles-detail[data-role="r-support"] tr[data-perm] [data-cell=allow] button')`, 'editable matrix');
+  const perm = await b.js(`(() => { const r = [...document.querySelectorAll('.oc-main .bz-roles-detail tr[data-perm]')].find((tr) => /\\bhigh\\b/i.test(tr.innerText) && tr.querySelector('[data-cell=allow] button:not([disabled])[aria-pressed=false]')); return r ? r.dataset.perm : null; })()`);
+  assert.ok(perm, 'a high-risk permission the owner holds and r-support does not');
+  await b.js(`(document.querySelector('.oc-main tr[data-perm="${perm}"] [data-cell=allow] button').click(), true)`);
+  await b.js(`(document.querySelector('.oc-main [data-act=review]').click(), true)`);
+  await b.until(`!!document.querySelector('#bz-roles-reason')`, 'save sheet');
+  await uval('#bz-roles-reason', 'ROLES browser test: open a high-risk permission');
+  await b.js(`(document.querySelector('[data-act=save]').click(), true)`);
+  await b.until(`!!document.querySelector('input[name=stepUpPassword]')`, 'the console asks for the password (the core asked for step-up)');
+  await uval('input[name=stepUpPassword]', 'not-the-password');
+  await b.js(`(${dialogBtn('Continue')}.click(), true)`);
+  await b.until(`${text('Wrong password')} && !!document.querySelector('input[name=stepUpPassword]')`, 'a wrong password is said, asked again');
+  await uval('input[name=stepUpPassword]', owner.password);
+  await b.js(`(${dialogBtn('Continue')}.click(), true)`);
+  await b.until(`!document.querySelector('input[name=stepUpPassword]') && !document.querySelector('#bz-roles-reason')`, 'saved, sheets closed');
+  const rows = await pgc("SELECT r.permission FROM tenant_role_rules r JOIN tenant_roles t ON t.id = r.tenant_role_id AND t.tenant_id = r.tenant_id WHERE t.code = 'r-support' AND r.effect = 'allow' AND r.removed_at IS NULL AND r.permission = $1", [perm]);
+  assert.equal(rows.length, 1, `r-support now allows ${perm} in the database`);
+  await pgc("UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE email = 'owner@main.local'");
+  await b.js(`(location.hash = '#/api', true)`);
+});
+
 // ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
 // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
 //   a row opens below with its changes (never in the list), Clear filters

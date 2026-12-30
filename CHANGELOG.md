@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles -->
+- **The console has a Roles screen.** `#/roles` mounts the web-shell Roles screen on `core.roles.*`:
+  - list of roles, the permission matrix of one role, rule changes with a reason;
+  - when a change opens a high-risk permission the core asks for step-up; the console asks for the admin's password in a sheet (a wrong password is said) and sends the same save again;
+  - only people with `users:write` see it; tenant-wide scope only.
+  - Guard for L-312: a unit test and a browser test check that the console menu has every group and item, in order.
 <!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users -->
 - **The console has a Users screen (LF-04 done).** `#/users` mounts the core's web-shell Users screen on `core.users.*`, which `createServer({ auth: true })` mounts (#1293):
   - list, one user's page, create with a temporary password, invite, lock and unlock with a reason;
