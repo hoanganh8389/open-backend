@@ -18,6 +18,7 @@ copy of production before you switch.
 4. Check administrators and approvers under the new authorization rules (§4–§6).
 5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
 6. Optional but recommended: give the runtime role its own login (§10).
+7. Before relying on `instance backup`, install the PostgreSQL client tools of the server's major version where it runs (§14).
 
 ## Breaking: what can stop working
 
@@ -142,6 +143,20 @@ added after 0.9.18 (#1244), so no 0.9.18 app called an older path. They exist on
 only in the `dev` profile.
 
 **What to do:** nothing.
+
+### 14. Back up and restore: install the PostgreSQL client tools first (OB-L2 BACKUP-GUIDE)
+
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE — backup prerequisite + compose known gap (OB-L3 J08) -->
+`bizcity instance backup | verify | restore` run `pg_dump` / `pg_restore` from PATH. The `node:24` Debian image and most app hosts do not
+have them, and the command then fails with `UAR_STATE pg_dump failed (exit -1)` (`spawn pg_dump ENOENT`). The tarball template README now
+has a **Back up and restore** section: the exact install commands for the client tools of the server's major version, then backup, check,
+verify and restore, copy-tested in a clean `node:24` bookworm container (`packages/server/test/backup-guide.test.mjs`).
+
+**Known gap (compose):** the compose image has neither the CLI nor the PostgreSQL client tools. Until a backup service ships, the README
+gives a raw `pg_dump` / `pg_restore` inside the `db` container. That dump has no manifest, no sha256 check and no schema or row-count
+reconciliation; for those, run `instance backup` from a machine with the CLI and the client tools.
+
+**What to do:** install the client tools where backups run, or use the compose stopgap knowing what it does not check.
 
 ## New and off by default
 

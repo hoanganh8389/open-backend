@@ -270,6 +270,83 @@ The real-stack test (`ob15-compose.test.mjs` in the server package of the Open B
 4. Create, read, update and archive a note.
 5. Run `down` and then `up`. The note and the new password are still there.
 
+## Back up and restore
+
+<!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE — local install: instance backup / check / verify / restore with the prerequisite; compose: raw pg_dump stopgap (owner decision pending on a backup service). The three marked blocks are run as written by the open-backend test backup-guide -->
+The CLI of the release backs up, checks and restores one app database. Run the commands from the app folder.
+
+### Prerequisite: PostgreSQL client tools of the server's major version
+
+`bizcity instance backup | verify | restore` call `pg_dump` and `pg_restore`, which are not part of Node.js. Without them a command stops
+with `UAR_STATE … pg_dump failed` and the hint *Install the PostgreSQL client tools (same major version as the server)*; the
+`node:24-bookworm` image, for example, has none. The tools must be the server's major version or newer (`bizcity doctor` prints the server
+version on its *PostgreSQL reachable* line). On Debian or Ubuntu, from the PostgreSQL project's own packages (here for a PostgreSQL 16 server):
+
+<!-- bizcity:pg-client-debian -->
+```bash
+sudo apt-get update && sudo apt-get install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+sudo apt-get install -y postgresql-client-16
+pg_dump --version
+```
+
+On macOS: `brew install postgresql@16` (then add its `bin` folder to `PATH`). On Windows: the EnterpriseDB installer with only
+"Command Line Tools" selected. The distribution's default `postgresql-client` may be an older major than the server and then fails.
+
+### Back up, check, verify
+
+`.env` holds `DATABASE_URL` and `APP_RUNTIME_ROLE` (see Run it). `BACKUP_ADMIN_URL` is a login allowed to `CREATE DATABASE`, used only for
+the scratch copy of `verify`; it can be the same as `DATABASE_URL` when that login may create databases.
+
+<!-- bizcity:backup-guide -->
+```bash
+set -a; . ./.env; set +a
+# a dump of one snapshot (the app may keep writing) + .manifest.json: release, schema fingerprints, row counts, sha256; keeps the newest 14
+npx bizcity instance backup
+# no database needed: the manifest is readable, the dump is complete and its sha256 matches
+npx bizcity instance check --latest
+# restore the newest backup into a NEW scratch database, compare schema and row counts, then drop it; the running database is not touched
+npx bizcity instance verify --latest --admin-url "$BACKUP_ADMIN_URL"
+```
+
+- A dump changed after it was written fails `check`, `verify` and `restore`: its sha256 no longer matches the manifest. The manifest is not
+  signed; keep backups where only you can write.
+- `--dir`, `--keep` and `--prefix` (or `package.json` `"bizcity": { "backup": { … } }`) change the folder, how many are kept and the name.
+  `"verify": "<command>"` there runs your own check on the scratch copy, with `DATABASE_URL` pointing at it.
+
+### Restore into a new database
+
+`restore` only writes into an **empty** database of the same release (otherwise `UAR_ARTIFACT_MISMATCH`; `--allow-other-artifact` overrides
+it). It checks the sha256, restores without owners and grants of the old host, then compares schema and row counts with the manifest.
+Afterwards `migrate` gives the runtime role its grants again; until then requests answer 503 `RUNTIME_ROLE_NO_GRANTS`.
+
+<!-- bizcity:restore-guide -->
+```bash
+set -a; . ./.env; set +a
+FILE=$(ls -t backups/*.dump | head -1)
+OWNER=$(node -p 'new URL(process.env.DATABASE_URL).username')
+psql "$BACKUP_ADMIN_URL" -c "CREATE DATABASE myapp_restored OWNER \"$OWNER\""
+RESTORED_URL=$(node -p 'const u = new URL(process.env.DATABASE_URL); u.pathname = "/myapp_restored"; u.href')
+DATABASE_URL="$RESTORED_URL" npx bizcity instance restore "$FILE"
+DATABASE_URL="$RESTORED_URL" node ops.mjs migrate
+```
+
+Point `DATABASE_URL` (and `.env.run`) at the restored database and start the app. `--jobs N` restores a large dump in parallel.
+
+### In containers (Docker Compose): a raw dump only, for now
+
+The image carries neither the CLI nor the PostgreSQL client tools, and compose does not publish the database port, so `instance backup`
+does not run against the compose stack. Until that is added, use `pg_dump` inside the `db` container:
+
+<!-- bizcity:compose-dump-guide -->
+```bash
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > myapp.dump
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" myapp_restored && pg_restore -U "$POSTGRES_USER" --no-owner --no-acl --exit-on-error -d myapp_restored' < myapp.dump
+```
+
+**Known gap:** this is a raw dump. It has no manifest, no sha256 check and no schema or row-count reconciliation, and nothing refuses a
+changed or partial file. For the full flow, run the CLI commands above from an app folder on a host that can reach the database.
+
 ## Runtime role and idempotency
 
 <!-- [2026-12-12 02:55 PM Johnny Chu - Chu Hoàng Anh] BAS-05 — pilot findings 9 and 10: the two role variables and the key length -->
