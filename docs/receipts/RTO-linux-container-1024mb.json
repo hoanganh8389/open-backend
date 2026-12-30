@@ -1,0 +1,136 @@
+{
+  "schema": "ob15-ops-rto-size@1",
+  "targetDumpMB": 1024,
+  "measuredAt": "2026-12-30T15:01:39.135Z",
+  "commit": "027d9342a499b74c5dd72c5445215ab93938235c",
+  "dirty": false,
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGiB": 64,
+    "node": "v24.15.0",
+    "postgres": "16.15",
+    "pgTools": "docker exec ob-l2-rto-linux (pg_dump / pg_restore)"
+  },
+  "preconditions": {
+    "pgContainer": "ob-l2-rto-linux",
+    "pgHost": "127.0.0.1",
+    "pgPort": 55641,
+    "dedicatedPg": false,
+    "notes": [
+      "Linux container on the dev machine (Docker Desktop WSL2 kernel 6.18, VM 16 CPUs / 31 GiB; container postgres:16-alpine 16.15, --cpus 8 --memory 16g --shm-size 1g), not a dedicated reference machine; Node on the Windows host (i9-11950H)",
+      "not quiet: host load from sessions outside the window; OB-L0 window 2026-12-30, our lanes and lane R paused. Before this run: 2026-12-30T14:32:26.800Z: host CPU load 39% (Win32_Processor),  node.exe processes on the host (other sessions' tools, editors, agents) measuring PostgreSQL ob-baseline-pg (postgres 16, container on the same host): 0 other client session(s) containers running (41): cake-api-1, cake-db-1, cake-web-1, chi-btnet-local-cron-1, chi-btnet-local-db-1, chi-btnet-local-wp-1, erp-backup-1, erp-db-1, fb017-local-cell-1, fb017-local-mockhub-1, fb017-wp-db-1, fb017-wp-wp-1, hub-ketoan-api-1, hub-ketoan-db-1, hub-ketoan-web-1, hub-local-hubdb-1, hub-local-wp-1, ketoan-db-1, ketoan-grafana-1, ketoan-node-exporter-1, ketoan-postgres-exporter-1, ketoan-web-1, kiot-db-1, kiot-local-db-1, kiot-r0-db-1, lane1-sd-pg, local-pgadmin, local-postgres, ob-baseline-pg, ob-l2-rto-linux, ob-l4-drill-pg, ob-r18-pg, ob-r18-pg2, ok-b7-api-1, ok-b7-db-1, ok-b7-web-1, okt-thu-api-1, okt-thu-db-1, okt-thu-web-1, okt-wp-wp-1, okt-wp-wpdb-1 top container CPU: ob-baseline-pg 6.78%, ob-r18-pg 5.05%, ob-r18-pg2 4.83%, hub-local-hubdb-1 3.51%, kiot-r0-db-1 3.07%, hub-ketoan-db-1 2.98%, cake-web-1 2.31%, kiot-db-1 1.81% stopped for the window by OB-L0: ketoan-cadvisor-1, ketoan-prometheus-1, ketoan-alertmanager-1, erp-odoo-1, ketoan-api-1; other lanes holding DB gates "
+    ]
+  },
+  "data": {
+    "tables": {
+      "business_documents": 2027948,
+      "document_versions": 2027948
+    },
+    "linesPerDocument": 8,
+    "perDocDumpBytes": 529,
+    "seedMs": 2103613,
+    "dbBytes": 5813746711,
+    "seed": {
+      "database": "ob15_src_1g",
+      "dbBytes": 5813566487,
+      "rows": {
+        "business_documents": 2027948,
+        "document_versions": 2027948,
+        "tenants": 2
+      },
+      "seedVersion": "ob15-size-seed@1:57e0cfe242fe",
+      "targetDumpMB": 1024,
+      "seededAt": "2026-12-30T12:24:05.868Z",
+      "checksum": "4fb69dc04abaee1b287fe18f4a67ae33"
+    },
+    "seedReused": true,
+    "how": "bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant \"main\" of the sample app"
+  },
+  "runs": [
+    {
+      "backupMs": 133170,
+      "restoreMs": 464798,
+      "migrateMs": 1148,
+      "firstReadyMs": 1930,
+      "rtoMs": 467876,
+      "ready": true,
+      "dumpBytes": 1074103175,
+      "restoredRows": 4055953,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    },
+    {
+      "backupMs": 113653,
+      "restoreMs": 389711,
+      "migrateMs": 925,
+      "firstReadyMs": 1578,
+      "rtoMs": 392214,
+      "ready": true,
+      "dumpBytes": 1074104554,
+      "restoredRows": 4055971,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    },
+    {
+      "backupMs": 176712,
+      "restoreMs": 386748,
+      "migrateMs": 646,
+      "firstReadyMs": 1033,
+      "rtoMs": 388427,
+      "ready": true,
+      "dumpBytes": 1074105927,
+      "restoredRows": 4055990,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    }
+  ],
+  "stats": {
+    "backupMs": {
+      "n": 3,
+      "median": 133170,
+      "max": 176712
+    },
+    "restoreMs": {
+      "n": 3,
+      "median": 389711,
+      "max": 464798
+    },
+    "migrateMs": {
+      "n": 3,
+      "median": 925,
+      "max": 1148
+    },
+    "firstReadyMs": {
+      "n": 3,
+      "median": 1578,
+      "max": 1930
+    },
+    "rtoMs": {
+      "n": 3,
+      "median": 392214,
+      "max": 467876
+    },
+    "dumpBytes": {
+      "n": 3,
+      "median": 1074104554,
+      "max": 1074105927
+    }
+  },
+  "rtoVsApproved": {
+    "limitMs": 300000,
+    "approvedFor": "restore start → first ready, for the database size of the small drill; larger sizes: size-scaled drill (docs/ops/ob15-rto-size-1024mb.json)",
+    "medianMet": false,
+    "maxMet": false
+  },
+  "note": "RTO = restore + migrate (grants) + first ready, separate processes; the dump file is copied into the PostgreSQL container and back (docker cp) as part of export / restore"
+}

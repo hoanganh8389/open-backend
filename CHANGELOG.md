@@ -5,6 +5,12 @@
 <!-- [2026-12-31 12:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 + J02 console -->
 - **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
 
+<!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
+- **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
+
+<!-- [2026-12-31 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 RTO-LINUX -->
+- **RTO 1 GB on a dedicated, sized PostgreSQL container (receipt, not a release measurement).** `docs/receipts/RTO-linux-container.md` + two records: serial RTO median 392.2 s (max 467.9 s, 3/3) against 692.2 s in OB-L4's run on the shared `ob-baseline-pg`; the 300 s target is still not met. The restore-phase run shows which settings help (sync off, single transaction) but ran at 100% host CPU and its last step overlaps lane R, so it is marked not quiet. All runs: PostgreSQL in Docker on the dev laptop, not PostgreSQL on Windows. The j4 rerun waits for a quiet window.
+
 <!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
 - **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.
   - The page lists pending files with their verdict and the waiting drafts, the same scan as `bizcity migrate plan`.
@@ -16,6 +22,9 @@
   - Existing collections: Schema › **Change fields…** opens the same sheet on that collection.
   - Production: the page shows `bizcity migrate apply` instead of Apply. Read-only people see the buttons locked with the reason.
   - All of this is checked in the real-browser test against the dev server.
+
+<!-- [2026-12-30 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 lát personal-assets -->
+- **The personal-assets mockup test retries a taken port (L-305, last slice).** `examples/personal-assets/test/ui.test.mjs` starts the mockup with `startOnFreePort` (ready on `MOCKUP ready`). The two `doctor` tests (cli, personal-assets) are unchanged: they use a free port only as a dead address that must refuse connections, and start no app.
 <!-- [2026-12-30 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 -->
 - **J02, J05 and J06 recorded on v0.9.18: all three FAIL, with the cause.** The journey consumer gains J02, J05 and J06 (`tools/journey-consumer.mjs`), and `tools/journey-run.mjs --record` limits what `--write` writes. J02: the temporary-password limits, password change, sign-in and logout revocation pass; `/console/` is 404 in the app 0.9.18 creates. J05: the app has no user, role or unit routes and no protected field, so no scoped user or record can be made. J06: restart keeps the data, `bizcity doctor` has no ✗ line and `npm run up` refuses a pending migration (UAR_SCHEMA_PENDING, nothing applied); it fails because no J03 record and no J05 denial exist to re-check. FR03 and FR06 now read FAIL instead of NOT_RUN.
 

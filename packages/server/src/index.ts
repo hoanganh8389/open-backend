@@ -202,6 +202,8 @@ export interface ServerStatus {
   registry: string | null;
   // [2026-12-07 06:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-21 — `neutral` (OPENSILK_ENV=staging hoặc OPENSILK_EGRESS=neutral): thư, thông báo ngoài, giao peer, fetch / http(s) bị chặn trừ OPENSILK_EGRESS_ALLOW
   egress?: EgressMode;
+  // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — set while a migration is not applied: readiness is 503 and every write is refused until the migrate operation runs
+  notReady?: 'UAR_SCHEMA_PENDING';
 }
 
 /**
@@ -217,6 +219,10 @@ export interface ServerHandle {
   readiness(): Promise<{ ok: boolean; checks: Record<string, string> }>;
   close(): Promise<void>;
 }
+
+// [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — methods that never write; the schema hold lets them through
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const SCHEMA_RECHECK_MS = 5000;
 
 const resolveProfile = (p?: 'production' | 'dev'): 'production' | 'dev' => p ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
 
@@ -358,6 +364,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     core.registerTrustedProxies(app, proxies); // trước mọi chỗ đọc req.ip
     registerRequestContext(app);
     registerErrorHandler(app);
+    // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING (OB-L0) — a server started with a migration not applied must not take writes: the code expects tables
+    //   the database does not have yet. Reads, health and OPTIONS still answer; the hold is re-checked at most every SCHEMA_RECHECK_MS, and the next
+    //   readiness after `migrate` lifts it. Start never migrates.
+    app.addHook('onRequest', async (req) => {
+      if (!schemaHold || SAFE_METHODS.has(req.method)) return;
+      if (Date.now() - schemaCheckedAt > SCHEMA_RECHECK_MS) await recheckSchema();
+      if (schemaHold) throw core.Errors.notReady(schemaHold, { reason: 'UAR_SCHEMA_PENDING' });
+    });
     if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
     // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 — gắn TRƯỚC authPlugin: kiểm IP của khách chạy trước xác thực, kiểm người gọi / đơn vị chạy sau
     if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
@@ -412,6 +426,16 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   // [2026-12-06 02:10 AM Johnny Chu - Chu Hoàng Anh] L-169 — chẩn đoán L1 của lõi (core.trust.summary…) phải kiểm ĐÚNG nguồn migration mà app này chạy, không phải thư mục mặc định của lõi
   registerMigrationSources(sources);
   let lastChecks: Record<string, string> = {};
+  // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — null, or the sentence a refused write answers with
+  let schemaHold: string | null = null;
+  let schemaCheckedAt = 0;
+  const holdFor = (pending: string[]): void => {
+    schemaCheckedAt = Date.now();
+    schemaHold = pending.length ? `UAR_SCHEMA_PENDING: ${pending.length} migration(s) not applied — writes are refused until the migrate operation runs` : null;
+  };
+  async function recheckSchema(): Promise<void> {
+    try { holdFor(await pendingMigrations(undefined, { sources })); } catch { schemaCheckedAt = Date.now(); /* keep the hold; readiness reports the error */ }
+  }
   let registryFindings: string[] = []; // UAR-AT-08 — điền ở bước 7 (sau extend)
   async function readiness(): Promise<{ ok: boolean; checks: Record<string, string> }> {
     const checks: Record<string, string> = {};
@@ -453,6 +477,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (checks.database === 'pass') {
       try {
         const pending = await pendingMigrations(undefined, { sources });
+        holdFor(pending); // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING
         checks.schema = pending.length ? `fail: UAR_SCHEMA_PENDING ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''}) — run the migrate operation` : 'pass';
       } catch (e) { checks.schema = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
     }
@@ -499,7 +524,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (!acceptsTraffic(state)) throw core.Errors.notReady(`instance is not accepting traffic (${state})`, { state });
     const r = await readiness();
     const checks = Object.fromEntries(Object.entries(r.checks).map(([k, v]) => [k, v.split(':')[0]]));
-    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks });
+    // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — the reason code travels with the 503, so a caller does not have to read the checks
+    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}) });
     return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...info() });
   });
 
@@ -553,8 +579,10 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       move('started');
       const r = await readiness();
       if (!r.ok || Object.values(r.checks).some((v) => v.startsWith('warn'))) move('degrade');
+      // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
+      if (schemaHold) { if (loggerOpt) app.log.warn({ notReady: 'UAR_SCHEMA_PENDING' }, schemaHold); else process.emitWarning(schemaHold, 'BizcitySchema'); }
     },
-    status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode }),
+    status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}) }),
     readiness,
     async close() {
       if (closed) return;
