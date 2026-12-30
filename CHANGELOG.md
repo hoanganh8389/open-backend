@@ -20,6 +20,36 @@
   - A row opens below with its changes and the hash check (`core.evidence.get`); the list never shows the changes. Open by id still works.
   - The actor shows as written (`user:4`, not `user:user:4`), also in the opened record.
   - Four states and the phone layout are checked in the real-browser test.
+<!-- [2026-12-30 11:14 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
+- **Container template: the app logs in as the runtime role (follow-up of the option-3 login split).** In `templates/tarball-app`, `compose.yaml` passes `APP_RUNTIME_PASSWORD` from `.env` to setup (migrate gives the runtime role `LOGIN`), and the app starts with `DATABASE_URL` = the runtime login, no `DB_SET_ROLE`, and never receives the owner password, so readiness reports `"role":"pass"`.
+  - An `.env` from before, without `APP_RUNTIME_PASSWORD` (or with it empty), still starts the old way: owner login + `DB_SET_ROLE`, role check `warn`. Adding the line and running `docker compose up -d` switches an existing app.
+  - `.env.example` gains the `APP_RUNTIME_PASSWORD` line commented out (`# APP_RUNTIME_PASSWORD=replace-with-…`), so an unchanged copy keeps the old login rather than a known password; the template README and `docs/guides/COMPOSE.md` describe both paths.
+  - **Placeholder guard (owner via OB-L0).** `@bizcity/platform/config/env` refuses to start with `NODE_ENV=production` (setup and app in the image) while `JWT_SECRET`, `APP_RUNTIME_PASSWORD`, `BIZCITY_SECRETS_KEY` or the password inside `DATABASE_URL` / `CONTROL_DATABASE_URL` (the template's `POSTGRES_PASSWORD`) still starts with `replace-with`; the message names the variables, never the values. Other environments get one warning line. New additive export `placeholderSecrets`. Before, none of the template placeholders were caught. Test: `packages/platform/test/rtlogin-placeholder.test.mjs` (6 of 8 red on main).
+  - Tests: `packages/cli/test/rtlogin-compose.test.mjs` (`docker compose config` for both cases + the start command run by sh), `packages/server/test/rtlogin-compose.test.mjs` (real compose run: older .env ⇒ role warn, then the switch ⇒ role pass, sessions under the runtime role only).
+
+<!-- [2026-12-30 11:19 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources -->
+- **FR08 and FR10 are now scorable (still NOT_RUN).** G22 reads a `candidate-review@1` receipt (`docs/receipts/candidate/<sha12>.review.json`, reviewer lane R or the owner, Trust / UAR / T09 and the connected apps checked, all on the candidate commit); G23 reads the owner's approval in `gGates.candidate.approved` for that commit; G24 adds "README steps tested" (G15's release-receipt rule on `gGates.candidate.tag`) and "preview limits stated" (a README section matching a declared list). No record exists yet, so all three stay NOT_RUN.
+
+<!-- [2026-12-30 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH -->
+- **The RTO drill keeps a crashed step instead of losing the run (L-306).** OB-L2's 1 GB j4 run died in a `check` step with 0xC0000409 (Windows Node ending with a pg pool open) and wrote no record.
+  - The step process (`lean05-probe.mjs`) writes its answer synchronously, closes every pool it opened, and ends by itself; a forced exit names what stayed open.
+  - `ob15-measure`: a step that dies is one failed attempt in `failedRuns` (attempt, step, exit code, message); the drill continues to its good runs, at most runs + 2 attempts.
+  - With `--write`, an incomplete record goes to `….incomplete.json` next to the record. `ob15-step-crash.test.mjs` covers a leaked pool and a planted crash.
+<!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 -->
+- **Candidate receipt: a status source for G19 and the freshness part of G24.** `tools/candidate-receipt.mjs --commit <sha>` runs build, `kiem:truoc-merge` and the full suite one file at a time on a named clean commit, with a per-file limit (the whole process tree is killed) and a per-test limit, so one hang is recorded as a timeout and the run goes on (L-302). It writes `candidate-suite@1` (results, every skip with its reason, durations, the commit) to `docs/receipts/candidate/<sha12>.json`. G19 is PASS only when build, gate and every file pass on the declared candidate (`gGates.candidate`, chosen by lane R or the owner only) and every skip has a reason; another commit is NOT_RUN (stale). G24 is now three parts and is the worst part, so a fresh receipt alone never makes it PASS. No candidate is declared yet, so both stay NOT_RUN.
+
+<!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN -->
+- **Separate migrate and runtime logins (owner / 2026-12-30 / source=decision, option 3).** A new app now reaches `READY` with `"role":"pass"` instead of `DEGRADED`.
+  - `bizcity init` generates a second password, `APP_RUNTIME_PASSWORD`, in `.env`. With `DATABASE_URL` set, it writes the runtime login into `.env.run` as `DATABASE_URL` (user `APP_RUNTIME_ROLE`, that password, same host and database) instead of `DB_SET_ROLE`. The password is never printed.
+  - `migrate()` (`ops.mjs migrate`, `bizcity migrate apply`) with `APP_RUNTIME_PASSWORD` gives the runtime role `LOGIN`, through the new export `ensureRuntimeLogin` of `@bizcity/platform/db/runtime-role` (`ensureRuntimeRole` keeps its signature). It still runs as the owner/CREATEROLE login.
+    - The password is sent as a SCRAM-SHA-256 verifier computed by the core, so no SQL text, parameter or server statement log carries it.
+    - Migrating with a new password rotates it.
+    - A bad password, or a password without a role, stops the run before it connects.
+  - The server logs in as the non-privileged role: RESET ROLE stays on that role, and `DB_SET_ROLE` becomes optional.
+  - Older apps without `APP_RUNTIME_PASSWORD` keep a NOLOGIN role and `DB_SET_ROLE`, and still start, with the warning.
+  - Tests: `packages/server/test/rtlogin-runtime-login.test.mjs` (real PostgreSQL, CREATEROLE owner), `packages/cli/test/rtlogin-init.test.mjs`, and `ob01-r2-init.test.mjs` (`READY READY`, role = pass).
+  - Template README: the DEGRADED stopgap now says it applies up to 0.9.18.
+
 
 <!-- [2026-12-30 07:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 -->
 - **Console Events has a Recent tab (OB08-R3 p3c, G6).** `#/events?tab=recent&type=<event type>` lists the tenant's newest domain events (`core.events.recent`). Each row shows the time, type, subject, source module, actor and delivery counts; a dead count links to the Dead tab. The payload is never shown.
@@ -28,12 +58,56 @@
   - Older pages come from "Load 50 more" and are not polled.
   - The type filter is in the URL, so F5 keeps it.
   - The real-browser test counts the reads on the wire.
+<!-- [2026-12-30 09:32 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 -->
+- **OB09-R2 and LEAN-10 re-measured on the published v0.9.18; the template README quick start pins v0.9.18.**
+  - `measure-quickstart.mjs` and `measure-footprint.mjs` get `--release vX.Y.Z`. They download the GitHub Release assets and check each against the release digest and SHA256SUMS. Every quick-start line then runs as written (nothing packed from source, no substitution). The record carries `artifact` and a top-level `release`, which G15 reads.
+  - `--conditions <file>` records what was running before and alongside the runs: `docker stats` of named containers every 30 s, plus a snapshot after. The record and its markdown say quiet or not quiet.
+  - Results (2026-12-30, OB-L0 measuring window, **not quiet**: host CPU 70–88% from sessions outside the window):
+    - OB09-R2: cold median 54.1 s, warm median 27.2 s, 6/6 passed. No step needs #1215.
+    - LEAN-10: 5/5 installs passed (app RSS ~127 MB, node_modules 47.9 MB, database 11.8 MB). PS-01 5/5 with 0 errors, p95 40.7–48.9 ms.
+  - The 0.9.17 measurements stay as history in `docs/receipts/OB09-R2-quickstart-0.9.17.*` and `LEAN-10-footprint-0.9.17.*`; tests check that they are still there.
+
+<!-- [2026-12-30 10:44 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 -->
+- **Tests that start a real app no longer lose their port under load (L-305, cli slice).** They picked a free port, released it and let the app bind it later, so another process could take it first (EADDRINUSE, file red). A shared helper `packages/platform/test/_port-retry.mjs` (`startOnFreePort`) retries on a new port when the app exits with EADDRINUSE before READY, at most 5 tries. Each retry prints a `[port-retry]` line. Used by `at23-repair`, `at35-cli` and `ob01-r2-init` (which rewrites `PORT` in the app's `.env` when it changes port). `PORT_RETRY_CHIEM=1` takes the first port to prove it. Server and personal-assets follow in their own PRs.
+
+<!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source -->
+- **G01 is judged on the published release.** Its source is now the J01 journey record pinned to `journeys.json › target.tag` (new `journey` source kind). The source-tree tests (release-signature, lean01-pinned-artifact) stay as supporting checks: they can make G01 FAIL, never PASS on their own. On v0.9.18 G01 is PASS (J01 record valid), so FR01 still passes and readiness stays 20. Test: `packages/platform/test/backend-maturity.test.mjs`.
+
+<!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 -->
+- **LF-12 round 2 record (owner decision 2026-12-30, option b).** The task was changed after the first baseline (two servers, a store with an atomic `setIfAbsent`, 12 private hidden checks including H11 and H12, frozen and hashed before the first run). Arm A, 5 context-free agent runs without Silk: 5/5 pass all 12 checks, so no Silk rule was drafted and arm B was not run; the failure loop is still not shown. Recorded in `docs/receipts/external/lf12-record-payment-once/round-2/` and checked by `lf12-paired-runs.test.mjs`.
+
+<!-- [2026-12-30 09:22 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 -->
+- **New core permission `users:grant-any` (ADR-0029).** With `users:write`, its holder can create, change, assign and revoke tenant roles that contain permissions they do not hold. Meant for a system administrator who sets up access but does no business work. High-risk; an upgrade gives it only to administrator roles.
+  - Its holder cannot hand it on, cannot touch administrators or other holders, and cannot open a permission for themselves.
+  - Without it nothing changes: `AUTHZ_ROLE_EXCEEDS_GRANTOR` as before.
+
+<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
+- **The quick start of `templates/tarball-app` installs the 0.9.18 CLI** (it still named 0.9.17). The README also said that `npm run setup`, more tenants from the command line and the console sign-in page come with a core newer than 0.9.17; the published 0.9.18 does not have them, so it now says newer than 0.9.18. Documentation only.
+
+<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 -->
+- **A module typed as `ModuleDef` is accepted again by `createServer` and `installModules` under `tsc --strict` (L-304).** L-297 let `degradation` in the module SDK take the `string` a JSON import gives, but the install plan's `PlanManifestFields` still listed only the three modes, so the two types no longer matched. The plan now takes the same type.
+  - A value outside `block | hide | readonly` does not count as a declared degradation: the missing capability, port or read view is an error, as if nothing were declared. `defineModule` already refuses such a manifest, so only a manifest passed without it is affected.
+  - New export: `degradationMode` (`core/module-plan`). Tests: `l255-server-module-kieu.test.mjs` (was red), `cer-a2-plan-checks.test.mjs` (+1).
+
+<!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES -->
+- **G01–G24 drafted, with a status source each (OB-L1 draft awaiting owner review).** The owner decided on 2026-12-30 (source=decision) that OB-L1 drafts them, because OPEN-BACKEND-LEAN-FAST-RELEASE is not available.
+  - `rubric.json › gGates` gives each G gate that FR01–FR10 need a one-line claim and one source: `lean` (a LEAN gate's status), `checks` (its own test files, same evidence rule) or `none` ("no source yet", always NOT_RUN). The ten G ids no FR uses are not drafted.
+  - `docs/backend-maturity/G-GATES.md` is generated from it and lists which FR gates are scorable. The board feeds G statuses into the FR gates. FR08 and FR10 are not scorable (G19, G22–G24 have no source). The score formula is unchanged.
+  <!-- [2026-12-30 08:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit -->
+  - Until the owner approves the drafts (`gGates.approved` = { by, at, source }), an FR PASS that rests on a G gate shows as "PASS on draft gates (awaiting owner review)" (`PASS_DRAFT`) and gives no readiness credit. FR02 is PASS_DRAFT now; readiness stays 10.
+  <!-- [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source -->
+  - The owner approved the set on 2026-12-30 (`gGates.approved`), with G15 amended to "the README quick start runs as written on the pinned release". G15 now uses a new `receipt` source: the OB09-R2 quick-start receipt and the LF-05 run record, measured on the published release (`journeys.json › target.tag`). A source-tree receipt is NOT_RUN, and a `notMeasurable` record for that release is FAIL. On v0.9.18 G15 is FAIL (the README path needs the setup script from #1215), so FR02 is FAIL and readiness stays 10.
+  - Tests: `packages/platform/test/backend-maturity.test.mjs` (source rules, validation, scorable, generated doc) and `lf06-journey-evidence.test.mjs` (the committed board reads G statuses).
+
 <!-- [2026-12-30 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG -->
 - **Browser tests can no longer hang a run (L-302).** The CDP test driver (`packages/server/test/fixtures/cdp.mjs`) had waits with no limit; one stuck reply held a full-suite run for 10+ hours with msedge left behind.
   - Every CDP call now has a deadline (20 s) and fails when the socket closes; `until` stops at its own deadline; the DevTools port and socket must open in time.
   - `close()` kills the browser's whole process tree (`taskkill /T` on Windows, the process group elsewhere); browsers are also killed when the test process exits.
   - `guardFile(ms)` ends a test file that runs past its limit. `ob08-console-browser`: 90 s per test, 120 s per hook, 8 min per file.
   - `cdp-hang.test.mjs` proves it on a real browser: a CDP answer that never comes fails the test in time, a test that waits forever is ended by the guard, and no msedge is left in either case.
+
+<!-- [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-303 -->
+- **`ba-ban-cai.test.mjs` no longer loses its ports under load (L-303).** The test picked a free port, released it, then handed it to the child process; another process could take it first (EADDRINUSE, whole file red). Each child now binds port 0 and reports it, behind a TCP front the parent holds for the whole run, so C keeps its address across a restart. `BA_CHIEM_CONG=1` grabs a free port before every start to prove it.
 
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
 - **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).

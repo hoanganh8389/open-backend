@@ -15,6 +15,7 @@
  *   trong một giao dịch, dấu (quyền mặc định) đặt cuối. Đã có dấu ⇒ không GRANT gì: bảng migration sau tạo có quyền nhờ quyền mặc định; quyền app đã thu giữ nguyên.
  *   App tự đặt quyền mặc định trong migration (vd open-ketoan 0032) ⇒ lõi không bao giờ cấp. Bảng vai không có quyền nào ⇒ log cảnh báo, không tự cấp.
  */
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { guardClient } from './site.js'; // [2026-12-10 07:37 PM Johnny Chu - Chu Hoàng Anh] L-204
 
@@ -38,6 +39,36 @@ export class RuntimeRoleError extends Error {
  */
 export function assertRuntimeRoleName(role: string): void {
   if (!RUNTIME_ROLE_RE.test(role)) throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `runtime role "${role}" must match ${RUNTIME_ROLE_RE}`);
+}
+
+// [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — the runtime role may get its own LOGIN (separate migrate and runtime logins): the server then logs in as a
+//   non-privileged role and RESET ROLE cannot climb back to the owner. The password never reaches PostgreSQL as text: the SCRAM-SHA-256 verifier is
+//   computed here and sent as the password, so a server statement log (log_statement = ddl / all) shows only the verifier. Letters and digits only
+//   (it goes into a postgres:// URL, and SASLprep is the identity on ASCII alphanumerics).
+/**
+ * Pattern a runtime login password must match: 24–128 ASCII letters or digits.
+ * @bizcity-role GRD
+ */
+export const RUNTIME_PASSWORD_RE = /^[A-Za-z0-9]{24,128}$/;
+
+/**
+ * Check a runtime login password without touching the database. Wrong ⇒ RuntimeRoleError RUNTIME_ROLE_INVALID; the message never contains the password.
+ * @bizcity-role GRD
+ */
+export function assertRuntimePassword(password: string): void {
+  if (!RUNTIME_PASSWORD_RE.test(password)) throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `runtime login password must match ${RUNTIME_PASSWORD_RE} (${password.length} characters given)`);
+}
+
+/**
+ * SCRAM-SHA-256 verifier of `password` (RFC 5802 / 7677, PostgreSQL format `SCRAM-SHA-256$<iter>:<salt>$<StoredKey>:<ServerKey>`).
+ * @bizcity-role GRD
+ */
+export function scramVerifier(password: string, salt: Buffer = randomBytes(16), iterations = 4096): string {
+  const salted = pbkdf2Sync(Buffer.from(password, 'utf8'), salt, iterations, 32, 'sha256');
+  const clientKey = createHmac('sha256', salted).update('Client Key').digest();
+  const storedKey = createHash('sha256').update(clientKey).digest();
+  const serverKey = createHmac('sha256', salted).update('Server Key').digest();
+  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey.toString('base64')}:${serverKey.toString('base64')}`;
 }
 
 type Q = Pick<pg.Client, 'query'>;
@@ -120,5 +151,29 @@ export async function ensureRuntimeRole(connectionString: string, role: string, 
     const bare = await uncoveredTables(c, role);
     if (bare.length) log(`CẢNH BÁO vai chạy ${role} không có quyền nào trên ${bare.length} bảng: ${bare.slice(0, 20).join(', ')}${bare.length > 20 ? ', …' : ''} — migration chạy bằng tài khoản khác, hoặc app cố ý thu hết (ADR-0013 A-D3)`);
     return { role, created, granted };
+  } finally { await c.end(); }
+}
+
+// [2026-12-30 10:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — be-mat: ensureRuntimeRole keeps its exact signature; the login is a separate, additive export
+/**
+ * Give the runtime role its own LOGIN with `password` (separate migrate and runtime logins, owner 2026-12-30 option 3). Call after ensureRuntimeRole, with the
+ * owner connection. The password reaches PostgreSQL only as a SCRAM-SHA-256 verifier computed here (no SQL text, parameter or statement log carries it);
+ * calling it again with another password rotates it. Name and password are checked before connecting; the message never contains the password.
+ * @bizcity-role GRD DAT RNT
+ */
+export async function ensureRuntimeLogin(connectionString: string, role: string, password: string, log: (msg: string) => void = () => {}): Promise<{ role: string; login: true }> {
+  assertRuntimeRoleName(role);
+  assertRuntimePassword(password);
+  const c = guardClient(new pg.Client({ connectionString }));
+  await c.connect();
+  try {
+    const cur = await c.query<{ rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean }>('SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = $1', [role]);
+    if (!cur.rowCount) throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `role "${role}" does not exist: run ensureRuntimeRole (migrate with APP_RUNTIME_ROLE) first`);
+    const r = cur.rows[0]!;
+    const bad = [r.rolsuper && 'superuser', r.rolbypassrls && 'bypassrls', r.rolcreaterole && 'createrole'].filter(Boolean);
+    if (bad.length) throw new RuntimeRoleError('RUNTIME_ROLE_PRIVILEGED', `role "${role}" is ${bad.join(', ')} — a runtime login must be a plain role`);
+    await ddl(c, 'ALTER ROLE %I LOGIN PASSWORD %L', role, scramVerifier(password));
+    log(`Vai chạy ${role}: đăng nhập riêng (LOGIN, mật khẩu SCRAM) — máy chủ đăng nhập bằng vai này`);
+    return { role, login: true };
   } finally { await c.end(); }
 }

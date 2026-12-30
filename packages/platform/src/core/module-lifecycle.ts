@@ -15,7 +15,7 @@ import { db, type Db } from '../db/client.js';
 import { runModuleMigrations } from '../db/module-db.js';
 import { defineAction } from './actions.js';
 import { Errors } from './errors.js';
-import { dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
+import { degradationMode, dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
 import { registerModuleLibraryDecls } from './libraries/context.js';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { withSystemScope } from './security/system-scope.js';
@@ -155,7 +155,7 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
     const key = m.manifest.key, ver = m.manifest.version;
     const views = missingViews.get(key);
     if (views?.length) {
-      const mode = m.manifest.degradation?.['data.read-views'];
+      const mode = degradationMode(m, 'data.read-views');
       if (!mode) { fail(key, `khung nhìn đọc khai mà CSDL đích không có: ${views.join(', ')} — host phải cấp (migration của host / adapter) (READ_VIEW_MISSING)`); continue; }
       const d = rep.degraded!.find((x) => x.key === key) ?? (rep.degraded!.push({ key, reasons: [] }), rep.degraded![rep.degraded!.length - 1]!);
       d.reasons.push({ need: 'data.read-views', mode, why: `khung nhìn đọc không có trên CSDL đích: ${views.join(', ')}` });

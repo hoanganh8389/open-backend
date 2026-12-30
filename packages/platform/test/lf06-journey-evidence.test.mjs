@@ -93,10 +93,13 @@ test('committed board: every FR gate status equals its journeys (from the commit
   assert.deepEqual(unreadable, []);
   const sb = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/SCOREBOARD.json'), 'utf8'));
   const journeys = J.journeyStatus(defs, records);
-  const lean = Object.fromEntries(sb.gates.map((g) => [g.id, g.status]));
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates (rubric.gGates) carry a status too, read like the LEAN gates
+  const lean = Object.fromEntries([...sb.gates, ...(sb.gGates ?? [])].map((g) => [g.id, g.status]));
   for (const g of rubric.releaseGates.gates) {
     const on = sb.m2a.gates.find((x) => x.id === g.id);
-    assert.equal(on.status, J.frGateStatus(g, journeys, lean).status, g.id);
+    // [2026-12-30 08:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit — a PASS resting on unapproved G gates is shown as PASS_DRAFT
+    const want = J.frGateStatus(g, journeys, lean).status;
+    assert.equal(on.status, want === 'PASS' && !rubric.gGates?.approved && g.mapsTo.some((m) => /^G\d/.test(m)) ? 'PASS_DRAFT' : want, g.id);
     assert.ok(on.why, `${g.id} says why`);
   }
   if (!records.length) assert.ok(sb.m2a.gates.every((g) => g.status === 'NOT_RUN'), 'no FR gate passes without a journey record');

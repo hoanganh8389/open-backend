@@ -40,17 +40,44 @@ export function pinCore(pkg, base, version) {
 
 const slugOf = (dir) => (path.basename(path.resolve(dir)).toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 40) || 'app');
 
+// [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — separate migrate and runtime logins: a second generated password (APP_RUNTIME_PASSWORD in .env, letters and digits only); `ops.mjs migrate`
+//   gives the runtime role LOGIN with it, and .env.run carries the runtime login as DATABASE_URL, so the server logs in as the non-privileged role.
+/** A runtime login password: 48 hex characters (letters and digits only, it goes into a postgres:// URL). */
+export const runtimePassword = (rand = randomBytes) => rand(24).toString('hex');
+
+/** The runtime login URL: DATABASE_URL with the user and password replaced (same host, port, database and options). null when it cannot be built. */
+export function runtimeUrl(databaseUrl, runtimeRole, password) {
+  if (!databaseUrl) return null;
+  let u;
+  try { u = new URL(databaseUrl); } catch { return null; }
+  if (!/^postgres(ql)?:$/.test(u.protocol)) return null;
+  u.username = runtimeRole;
+  u.password = password;
+  return u.toString();
+}
+
+/** The `.env.run` text: loaded only to START the server. With DATABASE_URL known: the runtime login; otherwise DB_SET_ROLE (the earlier way) until it is set. */
+export function runEnvText({ databaseUrl, runtimeRole, password }) {
+  const url = runtimeUrl(databaseUrl, runtimeRole, password);
+  const head = '# Written by `bizcity init` — loaded only to START the server, after .env (a value here wins over .env; an exported variable wins over both).';
+  if (url) return [head, `# The server logs in as ${runtimeRole} (no CREATEROLE, no DDL): row-level security applies and RESET ROLE cannot climb back to the owner.`, `# \`node --env-file=.env ops.mjs migrate\` gives ${runtimeRole} this password (APP_RUNTIME_PASSWORD in .env); change both together to rotate it.`, `DATABASE_URL=${url}`, ''].join('\n');
+  return [head, '# DATABASE_URL was not set at init: the server logs in as the .env role and switches to the runtime role (health role=warn).',
+    `# For a separate runtime login, once .env has DATABASE_URL: run migrate, then add DATABASE_URL here with user ${runtimeRole} and the password APP_RUNTIME_PASSWORD from .env, and remove DB_SET_ROLE.`,
+    `DB_SET_ROLE=${runtimeRole}`, ''].join('\n');
+}
+
 /** The `.env` text: fresh secrets every call; DATABASE_URL copied from the caller's environment when set (never printed). */
-export function envText({ databaseUrl, runtimeRole, port, rand = randomBytes }) {
+export function envText({ databaseUrl, runtimeRole, port, rand = randomBytes, password = runtimePassword(rand) }) {
   return [
     '# Written by `bizcity init` — secrets generated for this app only. Keep out of git; never share.',
-    '# Deploy-time steps (migrate, install, bootstrap) run as the login role of DATABASE_URL; the server runs as APP_RUNTIME_ROLE (.env.run).',
+    '# Deploy-time steps (migrate, install, bootstrap) run as the login role of DATABASE_URL; the server logs in as APP_RUNTIME_ROLE (.env.run).',
     databaseUrl ? `DATABASE_URL=${databaseUrl}` : '# DATABASE_URL=postgres://owner:password@127.0.0.1:5432/myapp   (set it: an empty database; the role must be able to create roles)',
     'NODE_ENV=production',
     `PORT=${port}`,
     `JWT_SECRET=${rand(48).toString('base64url')}`,
     `BIZCITY_SECRETS_KEY=${rand(32).toString('hex')}`,
     `APP_RUNTIME_ROLE=${runtimeRole}`,
+    `APP_RUNTIME_PASSWORD=${password}`, // [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — migrate gives the runtime role LOGIN with it (same value as in .env.run)
     '',
   ].join('\n');
 }
@@ -89,8 +116,10 @@ export function initApp({ dir, flags = {}, env = process.env, cwd = process.cwd(
   const add = ['.env', '.env.run', '.owner-signin.txt'].filter((l) => !lines.has(l));
   if (add.length) writeFileSync(gi, `${had}${had && !had.endsWith('\n') ? '\n' : ''}# bizcity init: secrets and local sign-in\n${add.join('\n')}\n`);
   const databaseUrl = env.DATABASE_URL?.trim() || null;
-  writePrivate(path.join(target, '.env'), envText({ databaseUrl, runtimeRole, port }));
-  writePrivate(path.join(target, '.env.run'), `# Written by \`bizcity init\` — loaded only to START the server: it runs as the runtime role (row-level security applies).\nDB_SET_ROLE=${runtimeRole}\n`);
+  const password = runtimePassword(); // [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3)
+  writePrivate(path.join(target, '.env'), envText({ databaseUrl, runtimeRole, port, password }));
+  writePrivate(path.join(target, '.env.run'), runEnvText({ databaseUrl, runtimeRole, password }));
+  const runtimeLogin = Boolean(runtimeUrl(databaseUrl, runtimeRole, password));
 
   const rel = path.relative(cwd, target) || '.';
   const next = [
@@ -102,7 +131,7 @@ export function initApp({ dir, flags = {}, env = process.env, cwd = process.cwd(
     'node --env-file=.env ops.mjs bootstrap',
     'node --env-file=.env --env-file=.env.run main.mjs',
   ];
-  return { dir: target, template: path.basename(tpl), core: base, runtimeRole, port, databaseUrl: Boolean(databaseUrl), files: ['.env', '.env.run'], next };
+  return { dir: target, template: path.basename(tpl), core: base, runtimeRole, runtimeLogin, port, databaseUrl: Boolean(databaseUrl), files: ['.env', '.env.run'], next };
 }
 
 /** Text output (secrets are never part of it). */
@@ -110,8 +139,8 @@ export function renderInit(data) {
   return [
     `created ${data.dir}`,
     `  core packages: ${data.core}`,
-    `  .env: JWT_SECRET and BIZCITY_SECRETS_KEY generated for this app (mode 600), DATABASE_URL ${data.databaseUrl ? 'taken from your environment' : 'NOT set — edit .env'}`,
-    `  .env.run: DB_SET_ROLE=${data.runtimeRole} (the server runs as this role)`,
+    `  .env: JWT_SECRET, BIZCITY_SECRETS_KEY and APP_RUNTIME_PASSWORD generated for this app (mode 600), DATABASE_URL ${data.databaseUrl ? 'taken from your environment' : 'NOT set — edit .env'}`,
+    data.runtimeLogin ? `  .env.run: the server logs in as ${data.runtimeRole} (its own password, generated, mode 600; migrate gives the role LOGIN)` : `  .env.run: DB_SET_ROLE=${data.runtimeRole} (set DATABASE_URL in .env for a separate runtime login, see .env.run)`,
     'next:',
     ...data.next.map((c) => `  ${c}`),
     '  # bootstrap creates the first tenant + owner; the sign-in is in .owner-signin.txt (mode 600). The server listens on port ' + data.port + '.',

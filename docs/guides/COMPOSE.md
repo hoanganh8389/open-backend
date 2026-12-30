@@ -11,7 +11,7 @@
 | Non-root | The runtime stage runs as `node` (uid 1000) and has no pnpm or build cache. |
 | Health | `HEALTHCHECK` calls `GET /api/v1/system/health/ready`, the core readiness route (database, schema, modules, role). |
 | Not exposed by default | The app port is published as `${APP_BIND:-127.0.0.1}:${APP_PORT:-4100}`. Put a reverse proxy with TLS in front to serve beyond the host. |
-| Migrations never at start | The one-shot `setup` service runs `migrate`, `install` and `bootstrap` with the migration role. `app` starts only when setup succeeded, and runs with `DB_SET_ROLE`. |
+| Migrations never at start | The one-shot `setup` service runs `migrate`, `install` and `bootstrap` with the migration role. `app` starts only when setup succeeded, and logs in as the runtime role with `APP_RUNTIME_PASSWORD` (an older `.env` without it: owner login + `DB_SET_ROLE`). <!-- [2026-12-30 11:13 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE --> |
 | Data survives restarts | Three named volumes: `pgdata`, `appdata` (`DATA_DIR`) and `setup` (the one-time sign-in). `docker compose down` keeps them; `down -v` deletes them. |
 
 ## How it is tested
@@ -30,7 +30,7 @@
 ## Not covered by this profile
 
 - **One host, one database.** There is no replication, failover or managed backup. Back up with `pg_dump` or `bizcity instance backup` on a schedule you choose.
-- **Login role.** The database login is the image's Postgres superuser, so the readiness `role` check reports a warning, not a failure. In production, give the app a login role of its own.
+- **Login role.** setup logs in as the image's Postgres superuser. The app logs in as the runtime role with its own password (`APP_RUNTIME_PASSWORD`, release after 0.9.18), so the readiness `role` check is `pass`; an `.env` without that line keeps the owner login + `DB_SET_ROLE` and the check warns. `rtlogin-compose.test.mjs` (server package) runs both and the switch.
 - **TLS and rate limits** belong to the reverse proxy in front of the app. The core's own rate limit is a separate item (OB15, lane OB-L3).
 
 ## Service objectives — TODO (owner approval needed)

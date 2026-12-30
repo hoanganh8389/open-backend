@@ -151,7 +151,7 @@ export const MSG = {
     'ev.find': 'Evidence id', 'ev.open': 'Open', 'ev.hint': 'Look up one record by id: GET /api/v1/evidence/:id (core.evidence.get, hash checked).',
     'evl.hint': 'Evidence records, newest first: GET /api/v1/evidence (core.evidence.list, devtools:read). The list leaves out the changes; open a row to see them with the hash check (core.evidence.get). Server logs and the run log stay off the API.',
     'evl.action': 'Action', 'evl.actor': 'Who', 'evl.ok': 'Result', 'evl.from': 'From', 'evl.to': 'To', 'evl.any': 'any', 'evl.okTrue': 'ok', 'evl.okFalse': 'refused',
-    'evl.apply': 'Apply', 'evl.clear': 'Clear filters', 'evl.fromTo': '"From" must be before "To".', 'evl.actorHint': 'e.g. user:4 or apikey:2',
+    'evl.apply': 'Apply', 'evl.clear': 'Clear filters', 'evl.fromTo': '"From" must be before "To".', 'evl.actorHint': 'kind:id, e.g. user:4',
     'evl.h.seq': '#', 'evl.h.at': 'When', 'evl.h.actor': 'Who', 'evl.h.action': 'Action', 'evl.h.object': 'Object', 'evl.h.result': 'Result',
     'evl.open': 'Open', 'evl.more': 'Load 50 more', 'evl.end': 'No more records.', 'evl.empty': 'No evidence yet', 'evl.emptyOne': 'No evidence matches these filters',
     'evl.emptyHint': 'Each write the server accepts or refuses is recorded here with who did it.', 'evl.listDenied': 'The list needs devtools:read; open by id still works.',
@@ -331,7 +331,7 @@ export const MSG = {
     'ev.find': 'Mã bằng chứng', 'ev.open': 'Mở', 'ev.hint': 'Tra một bản ghi theo mã: GET /api/v1/evidence/:id (core.evidence.get, có kiểm băm).',
     'evl.hint': 'Các bản ghi bằng chứng, mới trước: GET /api/v1/evidence (core.evidence.list, devtools:read). Danh sách không có phần thay đổi; mở một dòng để xem kèm kiểm băm (core.evidence.get). Log máy chủ và log chạy không đi qua API.',
     'evl.action': 'Action', 'evl.actor': 'Ai', 'evl.ok': 'Kết quả', 'evl.from': 'Từ', 'evl.to': 'Đến', 'evl.any': 'mọi', 'evl.okTrue': 'thành công', 'evl.okFalse': 'bị từ chối',
-    'evl.apply': 'Lọc', 'evl.clear': 'Bỏ lọc', 'evl.fromTo': '"Từ" phải trước "Đến".', 'evl.actorHint': 'ví dụ user:4 hoặc apikey:2',
+    'evl.apply': 'Lọc', 'evl.clear': 'Bỏ lọc', 'evl.fromTo': '"Từ" phải trước "Đến".', 'evl.actorHint': 'loại:id, ví dụ user:4',
     'evl.h.seq': '#', 'evl.h.at': 'Lúc', 'evl.h.actor': 'Ai', 'evl.h.action': 'Action', 'evl.h.object': 'Đối tượng', 'evl.h.result': 'Kết quả',
     'evl.open': 'Mở', 'evl.more': 'Tải thêm 50', 'evl.end': 'Hết bản ghi.', 'evl.empty': 'Chưa có bằng chứng', 'evl.emptyOne': 'Không có bằng chứng khớp bộ lọc',
     'evl.emptyHint': 'Mỗi lệnh ghi máy chủ nhận hay từ chối đều được ghi ở đây cùng người làm.', 'evl.listDenied': 'Danh sách cần devtools:read; mở theo mã vẫn dùng được.',
@@ -1057,7 +1057,8 @@ export function evidenceListInput(locale, route, cursor) {
   return { input };
 }
 // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — the actor of an evidence record as written: `actor.id` already carries its kind (`user:4`), so it is not prefixed twice
-/** Who did it: `user:4`, `apikey:2 via app:x`. */
+// [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — hint and comment name no key kind (the console code guard bans key words); the kind still comes from the record
+/** Who did it: `user:4`, `user:4 via app:x`. */
 export function actorText(a) {
   if (!a) return '—';
   const id = String(a.id ?? '');

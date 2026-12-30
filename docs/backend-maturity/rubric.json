@@ -370,7 +370,7 @@
           "stage": "M2",
           "what": "init → start → first authenticated CRUD from a release artifact, measured",
           "status": "present",
-          "ref": "templates/tarball-app/README.md quick start = what `bizcity init` prints; measured from the packed release, cold + warm npm cache, N = 3 each (#1097, d6ae56e2; docs/receipts/OB09-R2-quickstart.json, checked by packages/cli/test/ob09-r2-receipt.test.mjs)"
+          "ref": "templates/tarball-app/README.md quick start = what `bizcity init` prints; measured against the published GitHub Release v0.9.18 (assets checked against the release digest and SHA256SUMS), cold + warm npm cache, N = 3 each, 6/6 passed, recorded as not quiet (2026-12-30; docs/receipts/OB09-R2-quickstart.json, checked by packages/cli/test/ob09-r2-receipt.test.mjs; the 0.9.17 measurement of #1097 stays in docs/receipts/OB09-R2-quickstart-0.9.17.json)"
         }
       ],
       "checks": [
@@ -921,6 +921,247 @@
       }
     ]
   },
+  "gGates": {
+    "status": "approved",
+    "label": "OB-L1 draft, approved by the owner on 2026-12-30 (G15 amended)",
+    "draftedBy": "OB-L1",
+    "note": "OPEN-BACKEND-LEAN-FAST-RELEASE was not available, so the claims below were drafted only from what FR01–FR10 need (their `what` text) and the evidence already in this repository. Ids not used by FR01–FR10 are not drafted. The owner approved this set on 2026-12-30, with G15 amended to be decided on the published release.",
+    "decisions": [
+      {
+        "by": "owner",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "OB-L1 drafts G01–G24 because the OPEN-BACKEND-LEAN-FAST-RELEASE document is not available; each G gate states a claim, the evidence that decides it and its status source; no source yet = never PASS."
+      },
+      {
+        "by": "owner",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "The G01–G24 draft is approved as shown, with OB-L0's change to G15: the claim is \"the README quick start runs as written on the pinned release\", decided by receipts measured on the published release (OB09-R2 quick-start with --release, LF-05 run record; notMeasurable does not pass), not by source-tree tests."
+      },
+      {
+        "by": "OB-L0",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "G01 is judged on the published release like G15: its source is the J01 journey record pinned to journeys.json › target.tag; the source-tree tests stay as supporting checks that can make it FAIL but never PASS. A stricter source within the owner's approval."
+      },
+      {
+        "by": "OB-L0",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "G19 and the freshness part of G24 read tools/candidate-receipt.mjs receipts (docs/receipts/candidate/<sha12>.json) against gGates.candidate; only lane R or the owner declare the candidate; G24 is split into three parts and is the worst part (design OB-L3, agreed by OB-L0 and OB-L1)."
+      },
+      {
+        "by": "OB-L0",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "FR08/FR10 sources: G22 reads a candidate-review@1 receipt (reviewer lane R or owner; trust, UAR, T09 and the connected apps checked all pass on the candidate commit); G23 reads the owner approval recorded in gGates.candidate.approved for that commit (only by: owner counts); G24 README steps = the G15 release receipts on the candidate tag; G24 limits = a README \"Preview limits\" section matching a declared list. Each stays NOT_RUN until its real record exists; OB-L3 writes no record."
+      }
+    ],
+    "gates": [
+      {
+        "id": "G01",
+        "claim": "a release artifact verifies (signature, sha256, signed manifest) and installs and runs with no source checkout",
+        "source": {
+          "kind": "journey",
+          "journey": "J01",
+          "checks": [
+            "packages/cli/test/release-signature.test.mjs",
+            "packages/server/test/lean01-pinned-artifact.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G02",
+        "claim": "a declared collection gets typed CRUD over HTTP on real PostgreSQL, including from the installed artifact",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/lf03-lean-collection-journey.test.mjs",
+            "packages/server/test/fr04-artifact-collection.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G03",
+        "claim": "the first admin is created once and securely; a client works with a scoped credential and never holds an admin secret",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/first-owner.test.mjs",
+            "packages/platform/test/ob-b1-first-owner.test.mjs",
+            "packages/platform/test/lean03-scoped-external-client.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G04",
+        "claim": "real users and roles; a session expires, can be revoked, and a forged or foreign ticket is refused",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/session-tokens.test.mjs",
+            "packages/platform/test/session-state.test.mjs",
+            "packages/platform/test/users-admin-actions.test.mjs",
+            "packages/platform/test/authz-deny-every-session.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G05",
+        "claim": "scope A cannot read or write scope B at runtime (row-level, fail-closed without a tenant)",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/stab-si01-tenant-isolation.test.mjs",
+            "packages/platform/test/ob-b1-explicit-tenant.test.mjs",
+            "packages/platform/test/lint004-tenant-deny.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G06",
+        "claim": "protected (sensitive) fields are masked or refused to a caller without the right",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/entity-sensitive.test.mjs",
+            "packages/platform/test/entity-ext-sensitive.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G07",
+        "claim": "a write that must not repeat is idempotent: the same key replayed gives one result, a missing key is caught",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/stab-di02-idempotency.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G08",
+        "claim": "the console runs on the live API with the same permissions as the API",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/server/test/ob08-console.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G09",
+        "claim": "an external JS / HTTP consumer reads and writes through the SDK or plain HTTP with a scoped key, as the guides show",
+        "source": {
+          "kind": "checks",
+          "checks": [
+            "packages/platform/test/ob07-client-sdk.test.mjs",
+            "packages/platform/test/lf09-sdk-collection-read.test.mjs",
+            "packages/server/test/j04-api-keys.test.mjs"
+          ]
+        }
+      },
+      {
+        "id": "G15",
+        "claim": "the README quick start runs as written on the pinned release",
+        "source": {
+          "kind": "receipt",
+          "receipts": [
+            {
+              "file": "docs/receipts/OB09-R2-quickstart.json",
+              "type": "ob09-r2-quickstart"
+            },
+            {
+              "file": "docs/receipts/LF-05-run3.json",
+              "type": "lf05-run"
+            }
+          ]
+        }
+      },
+      {
+        "id": "G19",
+        "claim": "the release candidate adds no release-affecting debt or regression",
+        "source": {
+          "kind": "receipt",
+          "receipts": [
+            {
+              "type": "candidate-suite",
+              "dir": "docs/receipts/candidate"
+            }
+          ]
+        }
+      },
+      {
+        "id": "G22",
+        "claim": "Trust, UAR and T09 reviewed for the candidate; impacted connected apps checked",
+        "source": {
+          "kind": "receipt",
+          "receipts": [
+            {
+              "type": "candidate-review",
+              "dir": "docs/receipts/candidate"
+            }
+          ]
+        }
+      },
+      {
+        "id": "G23",
+        "claim": "the release candidate is approved by the owner",
+        "source": {
+          "kind": "approval"
+        }
+      },
+      {
+        "id": "G24",
+        "claim": "evidence is fresh for the candidate, README steps are tested and preview limits are stated",
+        "parts": [
+          {
+            "claim": "evidence is fresh for the candidate",
+            "source": {
+              "kind": "receipt",
+              "receipts": [
+                {
+                  "type": "candidate-fresh",
+                  "dir": "docs/receipts/candidate"
+                }
+              ]
+            }
+          },
+          {
+            "claim": "README steps are tested",
+            "source": {
+              "kind": "receipt",
+              "on": "candidate-tag",
+              "receipts": [
+                {
+                  "file": "docs/receipts/OB09-R2-quickstart.json",
+                  "type": "ob09-r2-quickstart"
+                },
+                {
+                  "file": "docs/receipts/LF-05-run3.json",
+                  "type": "lf05-run"
+                }
+              ]
+            }
+          },
+          {
+            "claim": "preview limits are stated",
+            "source": {
+              "kind": "readme-section",
+              "file": "README.md",
+              "heading": "Preview limits"
+            }
+          }
+        ]
+      }
+    ],
+    "approved": {
+      "by": "owner",
+      "at": "2026-12-30",
+      "source": "decision"
+    }
+  },
   "workPackages": {
     "note": "LF work packages (OPEN-BACKEND-LEAN-FAST-RELEASE §4). Routing lane is a proposal: the owner assigns the DRI; work is claimed in docs/phases/CLAIMS.md before code. Lane R is the only releaser.",
     "items": [
@@ -1089,7 +1330,7 @@
           "LF-11"
         ],
         "status": "in-progress",
-        "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. A redesigned task waits on the owner."
+        "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. Round 2 (owner 2026-12-30, option b; task changed after the first baseline: two servers, atomic setIfAbsent, 12 hidden checks incl. H11/H12) at round-2/: arm A 5/5 again, no Silk draft, arm B not run; another variant is the owner's call."
       }
     ]
   }

@@ -24,8 +24,9 @@ npx --package https://github.com/hoanganh8389/open-backend/releases/download/v<v
 `init`:
 
 - copies the app template (`templates/tarball-app` of the repository) as is; only `package.json` changes, to point the `@bizcity/*` packages at the same version as this CLI (the GitHub Release, or `--core-from <folder|url>` for local tarballs);
-- writes `.env` (mode 600 where the OS supports it) with a fresh `JWT_SECRET` and `BIZCITY_SECRETS_KEY` — never a default — plus `NODE_ENV=production`, `PORT` and `APP_RUNTIME_ROLE`. `DATABASE_URL` is copied from your environment if set, otherwise left for you to fill in;
-- writes `.env.run` with `DB_SET_ROLE`, loaded only to start the server, so deploy steps run as the login role and the server as the runtime role;
+- writes `.env` (mode 600 where the OS supports it) with a fresh `JWT_SECRET`, `BIZCITY_SECRETS_KEY` and `APP_RUNTIME_PASSWORD` — never a default — plus `NODE_ENV=production`, `PORT` and `APP_RUNTIME_ROLE`. `DATABASE_URL` is copied from your environment if set, otherwise left for you to fill in;
+<!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — owner 2026-12-30 option 3: separate migrate and runtime logins -->
+- writes `.env.run`, loaded only to start the server. With `DATABASE_URL` set it holds the **runtime login** (`DATABASE_URL` with user `APP_RUNTIME_ROLE` and password `APP_RUNTIME_PASSWORD`): `ops.mjs migrate` gives the runtime role `LOGIN`, so deploy steps run as the owner login and the server logs in as the non-privileged runtime role (`health/ready` role = pass). Without `DATABASE_URL` it holds `DB_SET_ROLE` (the earlier way: the server switches down from the owner login, role = warn) and says how to switch;
 - refuses a folder that is not empty (`CLI_INIT_NOT_EMPTY`, exit 1), never prints a secret, fetches nothing and sends nothing.
 
 It prints the next commands:

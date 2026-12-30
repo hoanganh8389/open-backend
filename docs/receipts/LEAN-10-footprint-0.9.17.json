@@ -1,0 +1,260 @@
+{
+  "schema": "lean10-footprint@1",
+  "preconditions": [
+    "A PostgreSQL server is already running and reachable with a role allowed to CREATE DATABASE; every install and every workload run gets a new empty database. PostgreSQL itself (one of the two services) is not measured here.",
+    "Node.js and npm are already installed (versions in machine). The core comes from release tarballs packed from the current source before the runs; each install is a new folder outside the repository that never reads a core checkout.",
+    "Installs share one npm cache filled by an uncounted priming install, so network speed does not change the footprint. Port 4100 on 127.0.0.1 is free; runs are sequential on one machine.",
+    "Install footprint: resident memory of the app process (Windows working set, elsewhere ps rss), read about 2 s after the quick start first authenticated CRUD; node_modules size of the app folder; database size (pg_database_size) at that moment.",
+    "Workload: the owner-approved PS-01 load (Q-STAB-2 A, 2026-12-18): seed_rows through the core import path, then rounds × concurrency on the golden module through runAction in one load process (no HTTP). Recorded: latency p50 / p95 / p99, error count, load-process RSS before and after the measured rounds, database size after.",
+    "Measured only: no footprint target is set. PS-01 latency limits count only on the linux-ref profile; on any other profile the numbers are published and not counted against any target. Other load on the machine is not controlled; other sessions on the shared PostgreSQL are sampled every 10 s during the runs and reported (concurrentDbActivity)."
+  ],
+  "generatedAt": "2026-12-29T08:28:29.608Z",
+  "version": "0.9.17",
+  "source": {
+    "commit": "5e7fac8a5fec70101b7588cc73e1d71e692322eb",
+    "dirty": false
+  },
+  "commands": [
+    "export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp",
+    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp",
+    "cd myapp",
+    "npm install",
+    "node --env-file=.env ops.mjs migrate",
+    "node --env-file=.env ops.mjs install",
+    "node --env-file=.env ops.mjs bootstrap",
+    "node --env-file=.env --env-file=.env.run main.mjs",
+    "curl http://127.0.0.1:4100/api/v1/system/health/ready",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<from .owner-signin.txt>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H \"authorization: Bearer <accessToken>\" -H \"content-type: application/json\" -d '{\"currentPassword\":\"<from .owner-signin.txt>\",\"newPassword\":\"<your own>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<your own>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\" -H \"idempotency-key: first-note-0001\" -H \"content-type: application/json\" -d '{\"title\":\"first note\"}'",
+    "curl http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\""
+  ],
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGb": 64,
+    "node": "v24.15.0",
+    "npm": "11.12.1",
+    "postgres": "16.15",
+    "superuserLogin": true
+  },
+  "countsAgainstTarget": false,
+  "services": {
+    "longRunning": [
+      "app",
+      "db"
+    ],
+    "oneShot": [
+      "setup"
+    ],
+    "count": 2
+  },
+  "installs": {
+    "runs": [
+      {
+        "ok": true,
+        "totalS": 36.5,
+        "footprint": {
+          "appRssMb": 141.5,
+          "nodeModulesMb": 49.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 40.1,
+        "footprint": {
+          "appRssMb": 142.6,
+          "nodeModulesMb": 49.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 38.2,
+        "footprint": {
+          "appRssMb": 142.1,
+          "nodeModulesMb": 49.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 41.3,
+        "footprint": {
+          "appRssMb": 141.7,
+          "nodeModulesMb": 49.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 40.4,
+        "footprint": {
+          "appRssMb": 141.2,
+          "nodeModulesMb": 49.9,
+          "dbMb": 11.8
+        }
+      }
+    ],
+    "summary": {
+      "runs": 5,
+      "passed": 5,
+      "failed": 0,
+      "appRssMb": {
+        "median": 141.7,
+        "max": 142.6
+      },
+      "nodeModulesMb": {
+        "median": 49.9,
+        "max": 49.9
+      },
+      "dbMb": {
+        "median": 11.8,
+        "max": 11.8
+      }
+    }
+  },
+  "concurrentDbActivity": {
+    "samples": 34,
+    "busySamples": 0,
+    "databases": []
+  },
+  "workload": {
+    "name": "PS-01",
+    "approved": "owner 2026-12-18, Q-STAB-2 A",
+    "load": {
+      "rounds": 1000,
+      "concurrency": 4,
+      "seedRows": 10000
+    },
+    "runs": [
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 28.2,
+          "p95Ms": 54.3,
+          "p99Ms": 75,
+          "rssBeforeMb": 131.4,
+          "rssAfterMb": 225.9,
+          "heapBeforeMb": 24.9,
+          "heapAfterMb": 25.6,
+          "dbMb": 17.8,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 26.1,
+          "p95Ms": 34.1,
+          "p99Ms": 47.4,
+          "rssBeforeMb": 131,
+          "rssAfterMb": 219.2,
+          "heapBeforeMb": 24.9,
+          "heapAfterMb": 25.6,
+          "dbMb": 17.8,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 25.4,
+          "p95Ms": 42.2,
+          "p99Ms": 71.2,
+          "rssBeforeMb": 130.8,
+          "rssAfterMb": 219.1,
+          "heapBeforeMb": 24.9,
+          "heapAfterMb": 25.6,
+          "dbMb": 17.8,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 49.3,
+          "p95Ms": 171.5,
+          "p99Ms": 222.8,
+          "rssBeforeMb": 130.6,
+          "rssAfterMb": 230.9,
+          "heapBeforeMb": 24.9,
+          "heapAfterMb": 25.7,
+          "dbMb": 17.8,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 27.7,
+          "p95Ms": 46.3,
+          "p99Ms": 61.4,
+          "rssBeforeMb": 130.1,
+          "rssAfterMb": 236.7,
+          "heapBeforeMb": 24.9,
+          "heapAfterMb": 25.7,
+          "dbMb": 17.8,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      }
+    ],
+    "summary": {
+      "runs": 5,
+      "passed": 5,
+      "failed": 0,
+      "p50Ms": {
+        "median": 27.7,
+        "max": 49.3
+      },
+      "p95Ms": {
+        "median": 46.3,
+        "max": 171.5
+      },
+      "p99Ms": {
+        "median": 71.2,
+        "max": 222.8
+      },
+      "errors": {
+        "median": 0,
+        "max": 0
+      },
+      "rssBeforeMb": {
+        "median": 130.8,
+        "max": 131.4
+      },
+      "rssAfterMb": {
+        "median": 225.9,
+        "max": 236.7
+      },
+      "dbMb": {
+        "median": 17.8,
+        "max": 17.8
+      }
+    }
+  }
+}

@@ -248,10 +248,42 @@ function assertSiteMode(data: Env): void {
 }
 
 /** Bản thật (NODE_ENV=production) không dùng khoá JWT mặc định. */
-function assertProductionSecret(data: Env): void {
+function assertProductionSecret(data: Env, source: NodeJS.ProcessEnv = {}): void {
   if (data.NODE_ENV === 'production' && data.JWT_SECRET.startsWith('dev-secret')) {
     throw new EnvError('Cấu hình môi trường không hợp lệ: JWT_SECRET đang dùng giá trị mặc định. Hãy đặt khoá riêng ở môi trường thật.');
   }
+  // [2026-12-30 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE — giá trị mẫu của .env.example (replace-with-…) chép nguyên: bản thật dừng, máy dev cảnh báo một lần (chỉ tên biến, không giá trị)
+  const names = placeholderSecrets({ ...source, DATABASE_URL: data.DATABASE_URL, JWT_SECRET: data.JWT_SECRET });
+  if (!names.length) return;
+  if (data.NODE_ENV === 'production') {
+    throw new EnvError(`Cấu hình môi trường không hợp lệ: ${names.join(', ')} vẫn là giá trị mẫu của .env.example (replace-with-…). Hãy đặt giá trị ngẫu nhiên riêng trước khi chạy bản thật.`, Object.fromEntries(names.map((n) => [n, ['giá trị mẫu']])));
+  }
+  if (!placeholderWarned) {
+    placeholderWarned = true;
+    process.stderr.write(`[bizcity] cảnh báo: ${names.join(', ')} vẫn là giá trị mẫu của .env.example (replace-with-…); bản thật (NODE_ENV=production) sẽ từ chối khởi động.\n`);
+  }
+}
+let placeholderWarned = false;
+
+// [2026-12-30 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE — owner 2026-12-30 (OB-L0): giá trị mẫu trong .env.example không bao giờ dùng được như bí mật thật.
+/** True when a secret value is still an .env.example placeholder: it starts with "replace-with" / "replacewith" / "replace_with" (any case). */
+const PLACEHOLDER_RE = /^replace[-_]?with/i;
+/**
+ * Names of the secret variables still holding an `.env.example` placeholder: JWT_SECRET, APP_RUNTIME_PASSWORD, BIZCITY_SECRETS_KEY, and the
+ * password inside DATABASE_URL / CONTROL_DATABASE_URL (where POSTGRES_PASSWORD of the template ends up). Never returns the values.
+ * @bizcity-role GRD
+ */
+export function placeholderSecrets(source: NodeJS.ProcessEnv): string[] {
+  const out: string[] = [];
+  for (const k of ['JWT_SECRET', 'APP_RUNTIME_PASSWORD', 'BIZCITY_SECRETS_KEY']) if (PLACEHOLDER_RE.test((source[k] ?? '').trim())) out.push(k);
+  for (const k of ['DATABASE_URL', 'CONTROL_DATABASE_URL']) {
+    const v = source[k];
+    if (!v) continue;
+    let pw = '';
+    try { pw = decodeURIComponent(new URL(v).password); } catch { continue; }
+    if (PLACEHOLDER_RE.test(pw)) out.push(`${k} (password)`);
+  }
+  return out;
 }
 
 /** Bản thật (NODE_ENV=production): cấm Bàn soi chế độ dev và nạp module chưa khoá. */
@@ -272,7 +304,7 @@ function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     // [2026-12-10 09:08 PM Johnny Chu - Chu Hoàng Anh] L-182 — không in ra stderr ở đây: EnvError mang đủ tên biến + fields; điểm vào (server ⇒ UAR_CONFIG_MISSING) in một lần
     throw new EnvError(`Cấu hình môi trường không hợp lệ: ${Object.keys(fields).join(', ')}`, fields);
   }
-  assertProductionSecret(parsed.data);
+  assertProductionSecret(parsed.data, source);
   // [2026-11-22 12:37 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B2a: SITE_MODE=multi cần CONTROL_DATABASE_URL
   // [2026-11-22 11:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B2c: DATABASE_URL trùng database mẫu thì kiểm sống / việc nền giữ kết nối vào mẫu → CREATE DATABASE … TEMPLATE hỏng
   assertSiteMode(parsed.data);

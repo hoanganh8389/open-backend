@@ -18,7 +18,7 @@ migrations/           the app's own SQL migrations, numbered from 0100 (the runn
 <!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the quick start a new developer follows; packages/cli/scripts/measure-quickstart.mjs runs exactly this block (timed) and checks it against what `bizcity init` prints -->
 ## Quick start: `bizcity init`, no core checkout
 
-From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.17` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
+From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.18` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
 
 <!-- bizcity:quickstart:start -->
 ```bash
@@ -26,7 +26,7 @@ From nothing to a signed-in owner and a first record, on one host with PostgreSQ
 export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
 
 # 2. Create the app with the CLI of the release: this folder, core pinned to the same release, .env with fresh secrets (mode 600)
-npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp
+npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
 cd myapp
 
 # 3. Install the core from the release tarballs
@@ -53,7 +53,7 @@ curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new acc
 <!-- bizcity:quickstart:end -->
 
 <!-- [2026-12-29 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 — the same steps 3–5 as package.json scripts -->
-Short form of steps 3–5 (release after 0.9.17): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
+Short form of steps 3–5 (release after 0.9.18): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
 
 The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
 
@@ -111,11 +111,12 @@ What you should see, and what it means:
 - Sign-in (step 7) uses the core's own routes (`main.mjs` sets `auth: true`; core 0.9.18 or newer): login, refresh, logout, me, change-password, password reset and invites. Self-signup stays off unless the tenant setting `bizcity.auth.self_signup` turns it on.
 - `doctor` ends with `0 fail`. Two warnings are expected on a fresh copy: the README has no `bizcity:core-version` block (add the line `doctor` prints), and the Failure Ledger needs an open-backend checkout (`--core <dir>`), which a standalone app does not have.
 <!-- [2026-12-30 06:54 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 J01 — stopgap (OB-L0 2026-12-30): DEGRADED + role=warn is expected on this path; the old "non-superuser owner role gives a clean READY" did not hold -->
-- `health/ready` returns `"status":"ready"`, but on this path the state is **`DEGRADED` with `"role":"warn"`, and that is expected.** Why: `migrate` creates the runtime role, so the login role of `DATABASE_URL` needs `CREATEROLE`. The check treats a login role with `CREATEROLE` (or superuser, or `BYPASSRLS`) as privileged, because a connection that `DB_SET_ROLE` switched down to the runtime role can switch back up with `RESET ROLE`. The app still serves requests, and row-level security applies to the runtime role. A clean `READY` needs the server to log in as a non-privileged role. A change that does this (separate logins for migrate and for start) has been proposed and is waiting for a decision; it is not in this release. Without `DB_SET_ROLE` the check is `fail` in production.
+<!-- [2026-12-30 08:22 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — owner 2026-12-30 option 3: separate migrate and runtime logins replace the stopgap from the release after 0.9.18 -->
+- `health/ready` returns `"status":"ready"`. **Up to 0.9.18 the state is `DEGRADED` with `"role":"warn"`, and that is expected.** Why: `migrate` creates the runtime role, so the login role of `DATABASE_URL` needs `CREATEROLE`; the check treats a login role with `CREATEROLE` (or superuser, or `BYPASSRLS`) as privileged, because a connection that `DB_SET_ROLE` switched down to the runtime role can switch back up with `RESET ROLE`. The app still serves requests, and row-level security applies to the runtime role. **From the release after 0.9.18, migrate and start use separate logins:** `bizcity init` generates a second password (`APP_RUNTIME_PASSWORD` in `.env`), `ops.mjs migrate` gives the runtime role `LOGIN` with it, and `.env.run` holds the runtime login as `DATABASE_URL`, so the server logs in as the non-privileged role and the state is `READY` with `"role":"pass"`. An app created before keeps `DB_SET_ROLE` and the warning, and still starts; to switch, add `APP_RUNTIME_PASSWORD` (24–128 letters or digits) to `.env`, run migrate, then put `DATABASE_URL` with that user and password in `.env.run` and remove `DB_SET_ROLE`. Without either, the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
 
 <!-- [2026-12-29 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — one database, many tenants; limited users from the command line (OB-L0 2026-12-29 Q1–Q3) -->
-### More tenants and limited users (core newer than 0.9.17)
+### More tenants and limited users (core newer than 0.9.18)
 
 One database holds many tenants: row-level security keeps each tenant's rows apart. Both commands run with the migration role at deploy time, stop with `UAR_SCHEMA_PENDING` while a migration is not applied, and write one audit row each. Neither is an action, an HTTP route or an MCP tool.
 
@@ -156,7 +157,7 @@ On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `
 ### Open the console
 
 <!-- [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: admin only, hidden for everyone else -->
-With the server up, open `http://127.0.0.1:4100/signin/` and sign in as the owner; the owner is taken to `/console/`. Core newer than 0.9.17. Only a role with `devtools:read` gets the console (in this template: the owner). For anyone else `/console/` answers the same 404 as a server without a console, and the sign-in page shows nothing more. You can see:
+With the server up, open `http://127.0.0.1:4100/signin/` and sign in as the owner; the owner is taken to `/console/`. Core newer than 0.9.18. Only a role with `devtools:read` gets the console (in this template: the owner). For anyone else `/console/` answers the same 404 as a server without a console, and the sign-in page shows nothing more. You can see:
 
 - **Collections**: every `defineEntity` you may read. **Records** opens the list, form and detail of a collection that has a `defineScreen`; `hello.note` has one.
 - **Schema** and **Rules** of each collection, read only. The schema is code plus a migration, so it is not edited in the browser.
@@ -214,9 +215,11 @@ pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into 
 
 <!-- [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 -->
 `Dockerfile` and `compose.yaml` run the app and PostgreSQL 16 on one host.
+<!-- [2026-12-30 11:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
 
 ```bash
 cp .env.example .env          # then replace every value; .env stays out of git
+# a value still starting with replace-with stops setup and app when NODE_ENV=production (the image sets it)
 docker compose up -d --build  # db → setup (migrate · install · bootstrap, once) → app
 docker compose run --rm setup cat /run/setup/owner-signin.txt   # first owner's one-time sign-in
 curl -s http://127.0.0.1:4100/api/v1/system/health/ready
@@ -224,10 +227,10 @@ curl -s http://127.0.0.1:4100/api/v1/system/health/ready
 
 - **Image.** Two stages. The runtime stage runs as the non-root `node` user and has no pnpm. Secrets are not baked in: `DATABASE_URL` and `JWT_SECRET` come from the environment at run time. `HEALTHCHECK` calls the core readiness route.
 - **setup** is a one-shot service that uses the database owner (migration) role. It applies migrations, records the modules, and creates the first tenant and owner once. It writes the sign-in file to the `setup` volume. Running it again changes nothing.
-- **app** runs with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, the role migrate created. It starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
+- **app** (release after 0.9.18; the core of 0.9.18 and earlier ignores `APP_RUNTIME_PASSWORD`, so leave it out there) logs in as `APP_RUNTIME_ROLE`, the role migrate created, with its own password `APP_RUNTIME_PASSWORD` from `.env` (24–128 random letters or digits; the line ships commented out in `.env.example`, so uncomment it and set a value); setup's migrate gives the role that login. The app never receives the owner password, and the readiness `role` check is `pass`. <!-- [2026-12-30 11:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE --> An `.env` from before, without `APP_RUNTIME_PASSWORD`, still starts the old way: the owner login with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, and the `role` check warns. To switch, add the line and run `docker compose up -d`; setup runs migrate again and the app restarts with the runtime login. The app starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
 - **Data** lives in named volumes: `pgdata` for the database, `appdata` for `DATA_DIR` (run logs and attachments), and `setup` for the sign-in file. `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `pgdata` with `pg_dump` (or `bizcity instance backup`), not by copying the volume while it runs.
 - **Upgrading.** Change the core version in `package.json`, then run `docker compose up -d --build`. setup runs again and applies the new migrations before the app starts.
-- **Limits of this profile.** The database login is the Postgres superuser that the image creates, so the readiness `role` check reports a warning, not a failure. For production, give the app a login role of its own. This profile is one host. It has no replication, and nothing here sets a service objective (see the TODO table in `docs/guides/COMPOSE.md` of Open Backend).
+- **Limits of this profile.** setup logs in as the Postgres superuser that the image creates; the app does not, once `APP_RUNTIME_PASSWORD` is set (without it the `role` check warns, as above). This profile is one host. It has no replication, and nothing here sets a service objective (see the TODO table in `docs/guides/COMPOSE.md` of Open Backend).
 
 The real-stack test (`ob15-compose.test.mjs` in the server package of the Open Backend repository) checks this profile end to end:
 

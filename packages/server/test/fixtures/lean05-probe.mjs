@@ -6,10 +6,18 @@
 //            whether a wrong password is refused, and what the runtime role sees with no tenant bound
 //   export   exportInstance (pg_dump in the test container)   restore   restoreInstance into the empty DATABASE_URL   migrate   migrate({ runtimeRole })
 import { createRequire } from 'node:module';
+import { writeSync } from 'node:fs';
 import tools from './docker-pg-tools.mjs';
 
 const arg = JSON.parse(process.argv[2]);
 const pg = createRequire(new URL('../../../platform/package.json', import.meta.url))('pg');
+// [2026-12-30 11:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — every pg Pool this step opens (the core's included: patched BEFORE the core is imported) is tracked and ended before the process ends:
+//   a pool left open keeps the process alive, and the forced exit that follows crashed Node on Windows with 0xC0000409 (OB-L2 RTO j4, 2026-12-30)
+const POOLS = new Set();
+const BasePool = pg.Pool;
+pg.Pool = class TrackedPool extends BasePool { constructor(...a) { super(...a); POOLS.add(this); } };
+// TEST ONLY: a planted crash (no answer, a non-zero exit) for ob15-step-crash.test.mjs
+if (process.env.OB15_PROBE_CRASH) process.exit(Number(process.env.OB15_PROBE_CRASH));
 const S = await import('../../dist/index.js');
 const url = process.env.DATABASE_URL;
 const q = async (sql, args = []) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(sql, args)).rows; } finally { await c.end(); } };
@@ -81,6 +89,8 @@ try {
     const s = await F.consoleServer({ console: false });
     try { const r = await s.readiness(); data = { ready: r.ok, grants: r.checks.grants ?? null }; } finally { await s.close(); }
   }
+  // [2026-12-30 11:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — TEST ONLY: a step that leaves a pool open (the end of the step must still close it)
+  else if (arg.op === 'leak-pool') { const p = new pg.Pool({ connectionString: url, max: 2 }); await p.query('SELECT 1'); data = { leaked: true }; }
   else throw new Error(`unknown op ${arg.op}`);
   out = { ok: true, data, ms: Math.round(performance.now() - t0) };
 } catch (e) {
@@ -88,7 +98,13 @@ try {
 }
 // [2026-12-29 03:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05 — the answer goes out FIRST, then the pool closes and the process ends by itself: process.exit while a
 //   pool handle is still closing crashed Node on Windows with 0xC0000409 (1 run in 5, after the JSON was lost). The unref'd timer only ends a process that would hang.
-process.stdout.write(JSON.stringify(out));
+// [2026-12-30 11:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — the answer is written SYNCHRONOUSLY (a pipe write is asynchronous on Windows: a crash right after lost the JSON and with it the whole run),
+//   then every tracked pool and the core's pool close, and the process ends by itself. If something still holds it, the forced exit says what, on stderr.
+writeSync(1, JSON.stringify(out));
 process.exitCode = out.ok ? 0 : 1;
+for (const p of POOLS) if (!p.ended && !p.ending) await p.end().catch(() => {});
 await S.closeDatabase().catch(() => {});
-setTimeout(() => process.exit(process.exitCode), 5000).unref();
+setTimeout(() => {
+  writeSync(2, `lean05-probe: forced exit after 5 s; still open: ${process.getActiveResourcesInfo().filter((r) => r !== 'Timeout').join(', ') || 'nothing'}\n`);
+  process.exit(process.exitCode);
+}, 5000).unref();

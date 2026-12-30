@@ -6,7 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
+import { createServer, connect } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import pg from 'pg';
@@ -39,27 +39,43 @@ await S.mountSyncInbound(appA);
 await appA.listen({ port: 0, host: '127.0.0.1' });
 const inbound = (port) => `http://127.0.0.1:${port}/api/v1/sync/inbound`;
 
-// ── B, C: tiến trình con, cổng giữ trước (mỗi bên cần địa chỉ của bên kia; C bật lại đúng cổng cũ như máy chủ khởi động lại) ──
-const congTrong = () => new Promise((ok, no) => { const s = createServer(); s.once('error', no); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
-const [portB, portC] = [await congTrong(), await congTrong()];
+// ── B, C: tiến trình con ──
+// [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] L-303 — bỏ "cổng giữ trước" (congTrong chọn cổng rồi trả lại ⇒ tiến trình khác giành mất trước khi con bind ⇒ "oc-c thoát 1 … EADDRINUSE" trên máy tải nặng).
+//   Mỗi bên có một CỬA TRƯỚC (bộ chuyển TCP) do tiến trình cha giữ suốt lượt, bind cổng 0; con cũng bind cổng 0 và in {port} thật;
+//   bat() trỏ cửa trước vào cổng thật, tat() ngắt. Địa chỉ của B, C (cửa trước) không đổi khi C khởi động lại — giữ nghĩa "bật lại đúng địa chỉ cũ".
+//   BA_CHIEM_CONG=1: chiếm một cổng trống ngay trước mỗi bat() (giả lập tiến trình khác giành cổng) — bằng chứng tất định.
+function cuaTruoc() {
+  const front = { target: null };
+  front.srv = createServer((sock) => {
+    if (!front.target) { sock.destroy(); return; }
+    const up = connect(front.target, '127.0.0.1');
+    sock.on('error', () => up.destroy()); up.on('error', () => sock.destroy());
+    sock.pipe(up); up.pipe(sock);
+  });
+  return new Promise((ok, no) => { front.srv.once('error', no); front.srv.listen(0, '127.0.0.1', () => { front.port = front.srv.address().port; ok(front); }); });
+}
+const FRONT = { 'oc-b': await cuaTruoc(), 'oc-c': await cuaTruoc() };
+const [portB, portC] = [FRONT['oc-b'].port, FRONT['oc-c'].port];
+const chiem = [];
 const NUT = fileURLToPath(new URL('./ba-ban-cai/nut.mjs', import.meta.url));
 const CFG = {
-  'oc-b': { url: urlB, cfg: { port: portB, key: KEY, role: 'ke-toan',
+  'oc-b': { url: urlB, cfg: { port: 0, key: KEY, role: 'ke-toan',
     sources: [{ instance: 'oc-a', on: ['thu.don.da-gui'] }, { instance: 'oc-c', on: [RECEIPT] }],
     peers: [{ instance: 'oc-a', url: inbound(appA.server.address().port), on: [RECEIPT] }, { instance: 'oc-c', url: inbound(portC), on: ['ke.phieu.da-ghi'] }] } },
-  'oc-c': { url: urlC, cfg: { port: portC, key: KEY, role: 'kho',
+  'oc-c': { url: urlC, cfg: { port: 0, key: KEY, role: 'kho',
     sources: [{ instance: 'oc-b', on: ['ke.phieu.da-ghi'] }],
     peers: [{ instance: 'oc-b', url: inbound(portB), on: [RECEIPT] }] } },
 };
 const nut = {};
 async function bat(inst) {
   const { url, cfg } = CFG[inst];
+  if (process.env.BA_CHIEM_CONG) await new Promise((ok) => { const x = createServer(); x.listen(0, '127.0.0.1', ok); chiem.push(x); });
   const child = spawn(process.execPath, [NUT], { env: { ...process.env, DATABASE_URL: url, BIZCITY_INSTANCE: inst, NUT_CFG: JSON.stringify(cfg) }, stdio: ['ignore', 'pipe', 'pipe'] });
   let err = '';
   child.stderr.on('data', (d) => { err += d; });
   await new Promise((ok, no) => {
     let buf = '';
-    child.stdout.on('data', (d) => { buf += d; if (/\{"port":\d+\}/.test(buf)) ok(); });
+    child.stdout.on('data', (d) => { buf += d; const m = /\{"port":(\d+)\}/.exec(buf); if (m) { FRONT[inst].target = Number(m[1]); ok(); } });
     child.once('exit', (code) => no(new Error(`${inst} thoát ${code}: ${err}`)));
   });
   nut[inst] = child;
@@ -67,7 +83,7 @@ async function bat(inst) {
 // [2026-12-02 07:48 PM Johnny Chu - Chu Hoàng Anh] L-101 không treo — tiến trình con đã thoát trước (hỏng giữa chừng) thì không chờ 'exit' nữa (sự kiện đã qua ⇒ chờ mãi, cả lượt node --test treo);
 //   không thoát trong 5 s ⇒ giết cứng. Máy tải nặng (ma trận lane R chạy song song) từng làm cả bộ test treo ở đây.
 async function tat(inst) {
-  const ch = nut[inst]; if (!ch) return; delete nut[inst];
+  const ch = nut[inst]; if (!ch) return; delete nut[inst]; FRONT[inst].target = null;
   if (ch.exitCode !== null || ch.signalCode !== null) return;
   const done = new Promise((ok) => ch.once('exit', ok));
   ch.kill();
@@ -92,6 +108,8 @@ after(async () => {
   await tat('oc-b'); await tat('oc-c');
   for (const c of [cA, cB, cC]) await coHan(c?.end(), 5_000);
   await coHan(appA.close(), 5_000); await coHan(db.destroy(), 5_000);
+  for (const f of Object.values(FRONT)) await coHan(new Promise((ok) => f.srv.close(ok)), 5_000);
+  for (const x of chiem) x.close();
   setTimeout(() => process.exit(process.exitCode ?? 0), 10_000).unref();
 });
 

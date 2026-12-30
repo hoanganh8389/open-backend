@@ -48,3 +48,16 @@ for (const mode of ['cold', 'warm']) {
     }
   });
 }
+
+// [2026-12-30 07:34 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — bản đo 0.9.17 giữ làm lịch sử (không ghi đè lặng lẽ);
+//   bản hiện hành đo trên tài sản GitHub Release đã phát hành (không đóng gói từ cây nguồn), đúng tag mà README mẫu ghim.
+test('biên nhận OB09-R2: bản 0.9.17 còn làm lịch sử, bản hiện hành đo trên release đã phát hành', () => {
+  const old = JSON.parse(readFileSync(path.join(REPO, 'docs/receipts/OB09-R2-quickstart-0.9.17.json'), 'utf8'));
+  assert.equal(old.version, '0.9.17');
+  assert.equal(R.artifact?.source, 'github-release', 'đo trên tài sản release, không phải gói từ cây nguồn');
+  const pin = /releases\/download\/(v\d+\.\d+\.\d+)\//.exec(readFileSync(path.join(REPO, 'templates/tarball-app/README.md'), 'utf8'))?.[1];
+  assert.equal(R.artifact.tag, pin, 'tag đã đo = tag README mẫu ghim');
+  assert.equal(R.release, pin, 'G15 (#1260): top-level release = target tag');
+  assert.equal(R.version, pin.slice(1));
+  for (const a of R.artifact.assets) assert.equal(a.sha256, a.releaseDigest, `${a.name}: sha256 = digest release`);
+});

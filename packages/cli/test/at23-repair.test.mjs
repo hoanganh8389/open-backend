@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer as netServer } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { csdlTrong, skip, tenCsdl } from '../../platform/test/_csdl.mjs';
+// [2026-12-30 10:42 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
+import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(HERE, 'fixtures', 'app');
@@ -23,7 +24,6 @@ const F2 = 'fixture.modules.rewrite-settings';
 
 let url, env, child, base, T1, T2, owner1, owner2, readKey, tmp;
 const q = async (sql, params = []) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(sql, params)).rows; } finally { await c.end(); } };
-const freePort = () => new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 function cli(args, extra = {}, { json = true, baseEnv = env } = {}) {
   const r = spawnSync(process.execPath, [BIN, ...args, ...(json ? ['--json'] : [])], { cwd: tmp, env: { ...baseEnv, ...extra }, encoding: 'utf8', timeout: 120_000 });
   let res = null; if (json) { try { res = JSON.parse(r.stdout.trim().split('\n').pop()); } catch { res = null; } }
@@ -53,10 +53,10 @@ const evidence = async (action) => (await q("SELECT action, after_data -> 'notes
 let port;
 /** Chạy app production bằng vai chạy (cổng `port`), có thêm một recipe F2 của app. [2026-12-26 03:17 PM Johnny Chu - Chu Hoàng Anh] FP-03-GAP: tách ra để ca ③ khởi động lại tiến trình (bộ nhớ trống). */
 async function startApp() {
-  child = spawn(process.execPath, ['main.mjs'], { cwd: APP, env: { ...env, PORT: String(port), DB_SET_ROLE: RUNTIME_ROLE, CLI_FIXTURE_F2_RECIPE: '1' } });
-  let log = ''; child.stdout.on('data', (b) => { log += b; }); child.stderr.on('data', (b) => { log += b; });
-  for (let i = 0; i < 1500 && !/READY/.test(log) && child.exitCode === null; i += 1) await new Promise((ok) => setTimeout(ok, 20));
-  assert.match(log, /READY/, log.slice(-1500));
+  // [2026-12-30 10:42 PM Johnny Chu - Chu Hoàng Anh] L-305 — giữ cổng cũ nếu còn trống (ca ③ khởi động lại); bị giành ⇒ cổng mới, base đổi theo
+  const s = await startOnFreePort((p) => spawn(process.execPath, ['main.mjs'], { cwd: APP, env: { ...env, PORT: String(p), DB_SET_ROLE: RUNTIME_ROLE, CLI_FIXTURE_F2_RECIPE: '1' } }), { port, label: 'at23 app', timeoutMs: 30_000 });
+  child = s.child; port = s.port; base = `http://127.0.0.1:${port}`;
+  assert.match(s.out(), /READY/, s.out().slice(-1500));
 }
 before(async () => {
   if (skip) return;
@@ -66,7 +66,6 @@ before(async () => {
   tmp = mkdtempSync(path.join(HERE, '.tmp-at23-'));
   // dựng app: migrate + cài bằng CLI (vai migration), rồi chạy production bằng vai chạy, có thêm một recipe F2 của app
   for (const args of [['migrate', 'apply', '--app', APP], ['module', 'install', '--app', APP]]) { const r = cli(args); assert.equal(r.status, 0, r.out + r.err); }
-  port = await freePort(); base = `http://127.0.0.1:${port}`;
   await startApp();
   [{ id: T1 }] = await q("INSERT INTO tenants (id, code, name) VALUES (2301, 'at23a', 'AT-23 A') RETURNING id");
   [{ id: T2 }] = await q("INSERT INTO tenants (id, code, name) VALUES (2302, 'at23b', 'AT-23 B') RETURNING id");
@@ -194,6 +193,7 @@ test('AT-23 ③ kế hoạch dùng một lần giữa các bản app: khởi đ�
   assert.equal(appliedBefore, 1, 'ca ① đã áp kế hoạch này đúng một lần');
   child.kill(); await new Promise((ok) => child.on('exit', ok));
   await startApp();
+  op.BIZCITY_SERVER = base; // [2026-12-30 10:52 PM Johnny Chu - Chu Hoàng Anh] L-305 — sau khởi động lại app có thể ở cổng mới (cổng cũ bị giành)
   await makeStale(T1, owner1); // cùng chỗ lệch (greet) như lúc lập kế hoạch
   const again = cli(['repair', 'apply', 'plan.json'], {}, { baseEnv: op });
   assert.equal(again.status, 1, again.out + again.err);
