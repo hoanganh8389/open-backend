@@ -5,6 +5,13 @@
 <!-- [2026-12-31 12:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 + J02 console -->
 - **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
 
+
+<!-- [2026-12-31 12:20 AM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG -->
+- **Test: a signed-in non-admin never gets the console (at01, J02 negative).** On the packed template app, a viewer (documents:read) signs in and changes the temporary password. Then:
+  - `POST /api/v1/signin/next` answers `next: null` and only clears the console pass;
+  - `/console/`, `/console/app.mjs` and `/console/web-shell/components.js` answer 404 with the viewer's token, and with a forged pass;
+  - the inspector (`/api/v1/system/inspect/traces`) is refused.
+  - Template and dependencies are unchanged: the console, with web-shell, ships inside `@bizcity/server` (prepack), and `main.mjs` already sets `console: true`. J02 on v0.9.18 fails because that release predates the console.
 <!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
 - **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
 

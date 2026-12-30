@@ -2439,17 +2439,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "4e4168f56d47fcba7fcdf853d98b943bda8be183f1761035c848db0523020dc3",
+      "sha": "fd3e8d809a5cb87d8cc555900bc025987c9c036b9cfed80cd28b5df878f91b53",
       "exit": 0,
-      "ms": 125955,
+      "ms": 261820,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "7ac2695390468bc004381090c4dfe08a9ed1b1bc",
-      "at": "2026-12-30T16:46:30.391Z"
+      "commit": "98fff2779cf2bef04827347cc49f9e989dc25666",
+      "at": "2026-12-30T17:27:25.634Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",

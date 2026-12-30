@@ -1023,7 +1023,7 @@
       {
         "id": "FR04",
         "status": "FAIL",
-        "why": "J03, J04, J05 FAIL",
+        "why": "J04, J05 FAIL",
         "scorable": true
       },
       {
@@ -1073,8 +1073,8 @@
         "why": "step console: fail"
       },
       "J03": {
-        "status": "FAIL",
-        "why": "step create: fail"
+        "status": "NOT_RUN",
+        "why": "no record"
       },
       "J04": {
         "status": "FAIL",
