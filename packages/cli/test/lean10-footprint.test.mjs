@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkRecord, INSTALL_KEYS, MIN_RUNS, PRECONDITIONS, SCHEMA, serviceCount, stat, stats } from '../scripts/measure-footprint.mjs';
+import { checkRecord, INSTALL_KEYS, MIN_RUNS, PRECONDITIONS, preconditionsFor, SCHEMA, serviceCount, stat, stats } from '../scripts/measure-footprint.mjs';
 import { quickstartCommands } from '../scripts/measure-quickstart.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -24,7 +24,7 @@ test('the committed LEAN-10 record passes its check; its commit exists; the mark
   const md = read('docs/receipts/LEAN-10-footprint.md');
   assert.match(md, new RegExp(`App process memory after the first authenticated CRUD \\| ${R.installs.summary.appRssMb.median} MB`));
   assert.match(md, new RegExp(`Latency p95 \\| ${R.workload.summary.p95Ms.median} ms`));
-  for (const p of PRECONDITIONS) assert.ok(md.includes(p), 'precondition in markdown');
+  for (const p of preconditionsFor(R)) assert.ok(md.includes(p), 'precondition in markdown');
   if (R.machine.profile !== 'linux-ref') assert.match(md, /not counted against any target/);
 });
 
