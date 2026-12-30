@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 -->
+- **Console collection draft: the server side (LF-09 G7–G10, owner approved Q1–Q6 on 2026-12-30).**
+  - Three core actions, mounted by `createServer` when the console is on, users only (no API key, MCP or AI): `core.migrations.plan` (GET `/api/v1/console/migrations/plan`), `core.migrations.draft` and `core.migrations.apply` (POST). They call the same functions as `bizcity migrate plan | draft | apply`.
+  - Without `devtools:read` the routes answer 404; draft and apply need `devtools:write` and step-up.
+  - Writing files and apply exist only in the `dev` profile (`MIGRATION_CONSOLE_DEV_ONLY` otherwise). In dev a draft writes `NNNN_draft_<table>.sql.draft` and, with the new `createServer({ collectionsDir })`, `<table>.collection.mjs`.
+  - Apply carries the plan fingerprint; a file added, removed or edited since the plan was shown gives `CONFLICT` `MIGRATION_PLAN_STALE`. A DROP without the `destructive-reviewed` marker still stops apply.
+  - New export `previewCollection` builds a collection like `defineCollection` without declaring it, so a draft leaves no phantom collection in the running server and an existing key can be drafted (Q4).
+  - The contract for the screen is in `docs/ui/CONSOLE-COLLECTION-DRAFT.md` §7.
+
 <!-- [2026-12-30 05:42 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 -->
 - **LF-06: the M2A release gates now read journey evidence.** New evidence kind `journey-evidence@1` (`tools/journey-evidence.mjs`) and journeys J01–J08 in `docs/backend-maturity/journeys.json` / `JOURNEYS.md`, an OB-L2 draft built from FR01–FR10 and the evidence already recorded, labelled as awaiting the owner's review. A record counts only for the published GitHub Release of the target tag (v0.9.18) with every asset's sha256 equal to the release digest, a clean named commit, a consumer outside every repository (separate process for M2A, container or another machine for M2B), the journey's current step list in order with every step passing and every negative step refused. An FR gate is PASS only when its journeys have valid records and its mapped gates pass (owner 2026-12-30); G01–G24 have no status source here, so gates that map to one stay NOT_RUN and say so. No record exists yet: readiness stays 0 / 100.
 
