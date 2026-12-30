@@ -145,7 +145,7 @@ test('committed G gates: every G id an FR maps to is drafted, and no gate withou
   const r = JSON.parse(readFileSync(path.join(ROOT, B.FILES.rubric), 'utf8'));
   const drafted = new Set(r.gGates.gates.map((g) => g.id));
   for (const fr of r.releaseGates.gates) for (const m of fr.mapsTo) if (/^G\d/.test(m)) assert.ok(drafted.has(m), `${fr.id} maps to undrafted ${m}`);
-  assert.equal(r.gGates.label, 'OB-L1 draft awaiting owner review');
+  assert.deepEqual(r.gGates.approved, { by: 'owner', at: '2026-12-30', source: 'decision' });
   const b = B.board(r, { commit: 'c', at: 'x', files: {} }, () => 'h');
   for (const g of b.gGates) assert.notEqual(g.status, 'PASS', `${g.id} PASS with no evidence`);
 });
@@ -164,4 +164,37 @@ test('readiness: a PASS that rests on unapproved draft G gates is PASS_DRAFT wit
   assert.match(B.render({ version: 'v', profile: 'P', pillars: [], deferred: [], blockers: [], ...r }, { ...B.board({ version: 'v', profile: 'P', pillars: [], deferred: [], blockers: [], gates: [] }, null, same), gates: [{ id: 'LEAN-01', status: 'PASS' }], gGates: [{ id: 'G01', status: 'PASS' }] }, io.journeys), /\| PASS on draft gates \(awaiting owner review\) \|/);
   assert.match(B.validateRubric({ ...r, pillars: [pillar()], gGates: { ...r.gGates, approved: { by: 'owner' } } }, () => true).join(), /gGates.approved needs/);
   assert.equal(B.m2aReadiness(r, { ...io, lean: { 'LEAN-01': 'PASS', G01: 'NOT_RUN' } }).gates[0].status, 'NOT_RUN', 'a draft gate that does not pass is not dressed up');
+});
+
+// [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source (owner 2026-12-30) — G15 is decided only on the pinned release:
+//   a receipt from source-tree checks or a `notMeasurable` record for the target never gives a PASS
+test('G15 receipt source: source-tree receipt NOT_RUN, notMeasurable FAIL, only a release run passes', () => {
+  const run = (ok) => ({ modes: { cold: { runs: [{ ok }] } } });
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', { version: '0.9.18', ...run(true) }, 'v0.9.18').status, 'NOT_RUN', 'source tree / packed tarball, all runs ok');
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', { release: 'v0.9.17', ...run(true) }, 'v0.9.18').status, 'NOT_RUN', 'another release');
+  assert.equal(B.receiptStatus('lf05-run', { version: '0.9.17', ...run(true), notMeasurable: { version: '0.9.18', reason: 'setup missing' } }, 'v0.9.18').status, 'FAIL');
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', { release: 'v0.9.18', ...run(false) }, 'v0.9.18').status, 'FAIL');
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', { release: 'v0.9.18', modes: {} }, 'v0.9.18').status, 'NOT_RUN', 'no run');
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', null, 'v0.9.18').status, 'NOT_RUN');
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', { release: 'v0.9.18', ...run(true) }, undefined).status, 'NOT_RUN', 'no target');
+  assert.equal(B.receiptStatus('ob09-r2-quickstart', { release: 'v0.9.18', ...run(true) }, 'v0.9.18').status, 'PASS');
+  const g = { id: 'G15', claim: 'c', source: { kind: 'receipt', receipts: [{ file: 'a.json', type: 'ob09-r2-quickstart' }, { file: 'b.json', type: 'lf05-run' }] } };
+  const files = (a, b) => ({ tag: 'v0.9.18', readReceipt: (f) => ({ 'a.json': a, 'b.json': b })[f] });
+  const pass = ev([{ name: 'a', status: 'pass' }]);
+  assert.equal(B.gGateStatus(g, {}, pass, same, files({ version: '0.9.18', ...run(true) }, { version: '0.9.18', ...run(true) })).status, 'NOT_RUN', 'source-tree receipts only');
+  assert.equal(B.gGateStatus(g, {}, pass, same, files({ release: 'v0.9.18', ...run(true) }, { notMeasurable: { version: '0.9.18' } })).status, 'FAIL', 'notMeasurable blocks');
+  assert.equal(B.gGateStatus(g, {}, pass, same, files({ release: 'v0.9.18', ...run(true) }, { release: 'v0.9.18', ...run(true) })).status, 'PASS');
+  assert.equal(B.gGateStatus(g, { G15: 'PASS' }, pass, same).status, 'NOT_RUN', 'no receipts read ⇒ not PASS');
+  const base = { pillars: [pillar()], gates: [], gGates: { label: 'l', note: 'n', gates: [g] } };
+  assert.deepEqual(B.validateRubric(base, () => true), []);
+  assert.match(B.validateRubric({ ...base, gGates: { ...base.gGates, gates: [{ ...g, source: { kind: 'receipt', receipts: [{ file: 'a.json', type: 'guess' }] } }] } }, () => true).join(), /unknown receipt type/);
+  assert.match(B.validateRubric({ ...base, gGates: { ...base.gGates, gates: [{ ...g, source: { kind: 'receipt', receipts: [] } }] } }, () => true).join(), /lists no receipt/);
+});
+
+test('committed G15 on v0.9.18: never PASS (the README path needs the setup script that came after the tag)', () => {
+  const r = JSON.parse(readFileSync(path.join(ROOT, B.FILES.rubric), 'utf8'));
+  const sb = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/SCOREBOARD.json'), 'utf8'));
+  assert.equal(r.gGates.gates.find((g) => g.id === 'G15').source.kind, 'receipt');
+  const tag = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/journeys.json'), 'utf8')).target.tag;
+  if (tag === 'v0.9.18') assert.notEqual(sb.gGates.find((g) => g.id === 'G15').status, 'PASS');
 });

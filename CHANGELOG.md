@@ -21,6 +21,8 @@
   - `docs/backend-maturity/G-GATES.md` is generated from it and lists which FR gates are scorable. The board feeds G statuses into the FR gates. FR08 and FR10 are not scorable (G19, G22–G24 have no source). The score formula is unchanged.
   <!-- [2026-12-30 08:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit -->
   - Until the owner approves the drafts (`gGates.approved` = { by, at, source }), an FR PASS that rests on a G gate shows as "PASS on draft gates (awaiting owner review)" (`PASS_DRAFT`) and gives no readiness credit. FR02 is PASS_DRAFT now; readiness stays 10.
+  <!-- [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source -->
+  - The owner approved the set on 2026-12-30 (`gGates.approved`), with G15 amended to "the README quick start runs as written on the pinned release". G15 now uses a new `receipt` source: the OB09-R2 quick-start receipt and the LF-05 run record, measured on the published release (`journeys.json › target.tag`). A source-tree receipt is NOT_RUN, and a `notMeasurable` record for that release is FAIL. On v0.9.18 G15 is FAIL (the README path needs the setup script from #1215), so FR02 is FAIL and readiness stays 10.
   - Tests: `packages/platform/test/backend-maturity.test.mjs` (source rules, validation, scorable, generated doc) and `lf06-journey-evidence.test.mjs` (the committed board reads G statuses).
 
 <!-- [2026-12-30 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG -->

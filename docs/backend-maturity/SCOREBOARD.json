@@ -948,9 +948,9 @@
     },
     {
       "id": "G15",
-      "status": "PASS",
-      "why": "every listed check PASS on current evidence",
-      "source": "checks"
+      "status": "FAIL",
+      "why": "OB09-R2-quickstart.json: measured on the source tree (0.9.17), not on the published v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
+      "source": "receipt"
     },
     {
       "id": "G19",
@@ -990,8 +990,8 @@
       },
       {
         "id": "FR02",
-        "status": "PASS_DRAFT",
-        "why": "PASS on draft gates (awaiting owner review): G15",
+        "status": "FAIL",
+        "why": "G15 FAIL",
         "scorable": true
       },
       {

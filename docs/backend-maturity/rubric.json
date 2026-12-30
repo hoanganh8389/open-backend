@@ -922,16 +922,22 @@
     ]
   },
   "gGates": {
-    "status": "draft",
-    "label": "OB-L1 draft awaiting owner review",
+    "status": "approved",
+    "label": "OB-L1 draft, approved by the owner on 2026-12-30 (G15 amended)",
     "draftedBy": "OB-L1",
-    "note": "OPEN-BACKEND-LEAN-FAST-RELEASE was not available, so the claims below are drafted only from what FR01–FR10 need (their `what` text) and the evidence already in this repository. Ids not used by FR01–FR10 are not drafted. Until the owner reviews it, a status proves only this draft.",
+    "note": "OPEN-BACKEND-LEAN-FAST-RELEASE was not available, so the claims below were drafted only from what FR01–FR10 need (their `what` text) and the evidence already in this repository. Ids not used by FR01–FR10 are not drafted. The owner approved this set on 2026-12-30, with G15 amended to be decided on the published release.",
     "decisions": [
       {
         "by": "owner",
         "at": "2026-12-30",
         "source": "decision",
         "text": "OB-L1 drafts G01–G24 because the OPEN-BACKEND-LEAN-FAST-RELEASE document is not available; each G gate states a claim, the evidence that decides it and its status source; no source yet = never PASS."
+      },
+      {
+        "by": "owner",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "The G01–G24 draft is approved as shown, with OB-L0's change to G15: the claim is \"the README quick start runs as written on the pinned release\", decided by receipts measured on the published release (OB09-R2 quick-start with --release, LF-05 run record; notMeasurable does not pass), not by source-tree tests."
       }
     ],
     "gates": [
@@ -1039,12 +1045,18 @@
       },
       {
         "id": "G15",
-        "claim": "one documented bootstrap route: init, then the quickstart README steps, run as written",
+        "claim": "the README quick start runs as written on the pinned release",
         "source": {
-          "kind": "checks",
-          "checks": [
-            "packages/cli/test/ob01-r2-init.test.mjs",
-            "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+          "kind": "receipt",
+          "receipts": [
+            {
+              "file": "docs/receipts/OB09-R2-quickstart.json",
+              "type": "ob09-r2-quickstart"
+            },
+            {
+              "file": "docs/receipts/LF-05-run3.json",
+              "type": "lf05-run"
+            }
           ]
         }
       },
@@ -1080,7 +1092,12 @@
           "note": "README steps have tests (G15); freshness against a candidate commit and stated limits have no source"
         }
       }
-    ]
+    ],
+    "approved": {
+      "by": "owner",
+      "at": "2026-12-30",
+      "source": "decision"
+    }
   },
   "workPackages": {
     "note": "LF work packages (OPEN-BACKEND-LEAN-FAST-RELEASE §4). Routing lane is a proposal: the owner assigns the DRI; work is claimed in docs/phases/CLAIMS.md before code. Lane R is the only releaser.",
