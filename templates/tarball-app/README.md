@@ -136,6 +136,9 @@ node --env-file=.env ops.mjs user add main clerk@main.example --role viewer
 
 `modules/hello` has one sample collection, `hello.note` (`/api/v1/hello/notes`): a `defineEntity` plus the table in `migrations/0101_hello_note.sql`. The core generates list · get · create · update · archive, each with a permission check (`documents:read` / `documents:write`), input validation, `Idempotency-Key` and tenant isolation. Replace it with your own collection.
 
+<!-- [2026-12-31 03:08 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 — hello.note.secret: a protected field -->
+`hello.note` also has one protected field, `secret` (`sensitive: true`, table column added by `migrations/0102_hello_note_secret.sql`). A caller with `documents:write` (the owner, or an API key with `hello:write`) reads and writes it. A caller who can only read sees it masked in list and get, and a write to it answers 403. Mark any field of your own that way: the core does the masking, your module adds no code.
+
 Any program can use it over HTTP. With the JS / TS client of the release (`@bizcity/web-shell/api-client`, no React needed), which reads the routes from `/api/v1/openapi.json`:
 
 ```js
