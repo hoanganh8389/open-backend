@@ -938,6 +938,12 @@
         "at": "2026-12-30",
         "source": "decision",
         "text": "The G01–G24 draft is approved as shown, with OB-L0's change to G15: the claim is \"the README quick start runs as written on the pinned release\", decided by receipts measured on the published release (OB09-R2 quick-start with --release, LF-05 run record; notMeasurable does not pass), not by source-tree tests."
+      },
+      {
+        "by": "OB-L0",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "G19 and the freshness part of G24 read tools/candidate-receipt.mjs receipts (docs/receipts/candidate/<sha12>.json) against gGates.candidate; only lane R or the owner declare the candidate; G24 is split into three parts and is the worst part (design OB-L3, agreed by OB-L0 and OB-L1)."
       }
     ],
     "gates": [
@@ -1064,8 +1070,13 @@
         "id": "G19",
         "claim": "the release candidate adds no release-affecting debt or regression",
         "source": {
-          "kind": "none",
-          "note": "needs a candidate-level receipt (full suite and pre-merge gate on the candidate commit); reuse itself is LEAN-07"
+          "kind": "receipt",
+          "receipts": [
+            {
+              "type": "candidate-suite",
+              "dir": "docs/receipts/candidate"
+            }
+          ]
         }
       },
       {
@@ -1087,10 +1098,34 @@
       {
         "id": "G24",
         "claim": "evidence is fresh for the candidate, README steps are tested and preview limits are stated",
-        "source": {
-          "kind": "none",
-          "note": "README steps have tests (G15); freshness against a candidate commit and stated limits have no source"
-        }
+        "parts": [
+          {
+            "claim": "evidence is fresh for the candidate",
+            "source": {
+              "kind": "receipt",
+              "receipts": [
+                {
+                  "type": "candidate-fresh",
+                  "dir": "docs/receipts/candidate"
+                }
+              ]
+            }
+          },
+          {
+            "claim": "README steps are tested",
+            "source": {
+              "kind": "none",
+              "note": "the README quick start is checked on the published release by G15; no source for the candidate yet"
+            }
+          },
+          {
+            "claim": "preview limits are stated",
+            "source": {
+              "kind": "none",
+              "note": "no source yet"
+            }
+          }
+        ]
       }
     ],
     "approved": {

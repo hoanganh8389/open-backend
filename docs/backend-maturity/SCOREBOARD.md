@@ -69,7 +69,7 @@ M1 is open for: none.
 | FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | yes | FAIL | J04 FAIL |
 | FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | yes | NOT_RUN | J06: no record |
 | FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | yes | FAIL | J04 FAIL |
-| FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | no (G19, G22, G23, G24) | NOT_RUN | G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
+| FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | no (G22, G23, G24) | NOT_RUN | G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
 | FR09 | OB-L4 | one verified Silk retrieval and use receipt inside the journey (not the M5 independence claim) | LEAN-08 | J07 | yes | PASS | every journey record valid and every mapped gate PASS |
 | FR10 | OB-L0 | candidate approved, README steps tested, preview limits stated, evidence fresh | G23, G24 | — | no (G23, G24) | NOT_RUN | G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
 

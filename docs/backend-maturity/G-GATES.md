@@ -7,8 +7,11 @@ Approved: owner / 2026-12-30 / source=decision.
 
 - Decision: owner / 2026-12-30 / source=decision — OB-L1 drafts G01–G24 because the OPEN-BACKEND-LEAN-FAST-RELEASE document is not available; each G gate states a claim, the evidence that decides it and its status source; no source yet = never PASS.
 - Decision: owner / 2026-12-30 / source=decision — The G01–G24 draft is approved as shown, with OB-L0's change to G15: the claim is "the README quick start runs as written on the pinned release", decided by receipts measured on the published release (OB09-R2 quick-start with --release, LF-05 run record; notMeasurable does not pass), not by source-tree tests.
+- Decision: OB-L0 / 2026-12-30 / source=decision — G19 and the freshness part of G24 read tools/candidate-receipt.mjs receipts (docs/receipts/candidate/<sha12>.json) against gGates.candidate; only lane R or the owner declare the candidate; G24 is split into three parts and is the worst part (design OB-L3, agreed by OB-L0 and OB-L1).
 
-A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board's evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. No gate is ever typed PASS.
+Release candidate: none declared (`gGates.candidate` = { commit, at, by: owner | lane R }). Until then G19 and the freshness part of G24 are NOT_RUN.
+
+A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board's evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. A candidate receipt (`tools/candidate-receipt.mjs`: full suite + pre-merge gate on the candidate commit) counts only for the declared candidate; another commit is NOT_RUN (stale). A gate with parts is the worst of its parts. No gate is ever typed PASS.
 
 | Gate | Claim | Used by | Source | Evidence / test | Status | Why |
 |---|---|---|---|---|---|---|
@@ -22,10 +25,10 @@ A G gate takes its status only from its source: `lean` = the status of that LEAN
 | G08 | the console runs on the live API with the same permissions as the API | FR05 | checks | `packages/server/test/ob08-console.test.mjs` | PASS | every listed check PASS on current evidence |
 | G09 | an external JS / HTTP consumer reads and writes through the SDK or plain HTTP with a scoped key, as the guides show | FR05 | checks | `packages/platform/test/ob07-client-sdk.test.mjs`<br>`packages/platform/test/lf09-sdk-collection-read.test.mjs`<br>`packages/server/test/j04-api-keys.test.mjs` | PASS | every listed check PASS on current evidence |
 | G15 | the README quick start runs as written on the pinned release | FR02 | receipt | `docs/receipts/OB09-R2-quickstart.json` (ob09-r2-quickstart, on the target release)<br>`docs/receipts/LF-05-run3.json` (lf05-run, on the target release) | FAIL | OB09-R2-quickstart.json: measured on the source tree (0.9.18), not on the published v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa |
-| G19 | the release candidate adds no release-affecting debt or regression | FR08 | none | no source yet — needs a candidate-level receipt (full suite and pre-merge gate on the candidate commit); reuse itself is LEAN-07 | NOT_RUN | no source yet |
+| G19 | the release candidate adds no release-affecting debt or regression | FR08 | receipt | `docs/receipts/candidate/<candidate sha12>.json` (candidate-suite, on the candidate commit) | NOT_RUN | <candidate>.json: no candidate commit declared |
 | G22 | Trust, UAR and T09 reviewed for the candidate; impacted connected apps checked | FR08 | none | no source yet — needs a review receipt | NOT_RUN | no source yet |
 | G23 | the release candidate is approved by the owner | FR08, FR10 | none | no source yet — needs the owner's recorded approval | NOT_RUN | no source yet |
-| G24 | evidence is fresh for the candidate, README steps are tested and preview limits are stated | FR08, FR10 | none | no source yet — README steps have tests (G15); freshness against a candidate commit and stated limits have no source | NOT_RUN | no source yet |
+| G24 | evidence is fresh for the candidate, README steps are tested and preview limits are stated | FR08, FR10 | parts | 1. evidence is fresh for the candidate — receipt: `docs/receipts/candidate/<candidate sha12>.json` (candidate-fresh, on the candidate commit)<br>2. README steps are tested — none: no source yet — the README quick start is checked on the published release by G15; no source for the candidate yet<br>3. preview limits are stated — none: no source yet — no source yet | NOT_RUN | evidence is fresh for the candidate: NOT_RUN (<candidate>.json: no candidate commit declared); README steps are tested: NOT_RUN (no source yet); preview limits are stated: NOT_RUN (no source yet) |
 
 Not drafted (no FR01–FR10 gate needs them): G10, G11, G12, G13, G14, G16, G17, G18, G20, G21.
 
@@ -40,7 +43,7 @@ Not drafted (no FR01–FR10 gate needs them): G10, G11, G12, G13, G14, G16, G17,
 | FR05 | G08, G09, LEAN-03 | yes | — |
 | FR06 | G01, G05, G07, LEAN-05 | yes | — |
 | FR07 | LEAN-06, LEAN-10 | yes | — |
-| FR08 | G19, G22, G23, G24, LEAN-07 | no | G19, G22, G23, G24 |
+| FR08 | G19, G22, G23, G24, LEAN-07 | no | G22, G23, G24 |
 | FR09 | LEAN-08 | yes | — |
 | FR10 | G23, G24 | no | G23, G24 |
 
