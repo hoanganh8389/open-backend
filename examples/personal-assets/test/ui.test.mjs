@@ -6,26 +6,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync } from 'node:fs';
-import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { core } from '../core.mjs';
+// [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] L-305 — mockup trên cổng trống: cổng bị giành (EADDRINUSE trước "MOCKUP ready") ⇒ cổng mới, thử lại (tối đa 5 lần), có dòng [port-retry]
+const { startOnFreePort } = await import(core('platform/test/_port-retry.mjs'));
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const browser = [process.env.EDGE, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p));
-const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 
 test('mockup in a real browser: layout, hover contrast, search box, form flows', { skip: !browser && 'no Edge / Chrome on this machine (set EDGE=…)', timeout: 120000 }, async () => {
-  const port = await freePort();
   const env = { ...process.env, PA_NO_ENV_FILE: '1' }; delete env.DATABASE_URL;
-  const srv = spawn(process.execPath, [path.join(here, '..', 'run.mjs'), 'preview', '--port', String(port)], { env });
+  const st = await startOnFreePort((p) => spawn(process.execPath, [path.join(here, '..', 'run.mjs'), 'preview', '--port', String(p)], { env }), { ready: /MOCKUP ready/, label: 'personal-assets mockup' });
+  const { port, child: srv } = st;
   try {
-    await new Promise((ok, no) => {
-      let buf = ''; const t = setTimeout(() => no(new Error(`mockup did not start:\n${buf}`)), 60000);
-      srv.stdout.on('data', (d) => { buf += d; if (/MOCKUP ready/.test(buf)) { clearTimeout(t); ok(); } });
-      srv.stderr.on('data', (d) => { buf += d; });
-      srv.on('exit', (c) => { clearTimeout(t); no(new Error(`mockup exited ${c}:\n${buf}`)); });
-    });
+    assert.match(st.out(), /MOCKUP ready/, `mockup did not start:\n${st.out()}`);
     const r = spawnSync(process.execPath, [path.join(here, 'browser-check.mjs'), `http://127.0.0.1:${port}/`, '--out', mkdtempSync(path.join(tmpdir(), 'pa-ui-'))], { encoding: 'utf8', timeout: 100000 });
     const res = JSON.parse(r.stdout);
     assert.equal(res.ok, true, `${res.error}\n${JSON.stringify(res.steps.filter((s) => !s.ok))}`);
