@@ -1,0 +1,23 @@
+{
+  "schema": "bizcity_external_receipt_pin@1",
+  "note": "[2026-12-30 07:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 — arm B run 2: receipt written by an AI agent with no context, NOT a different person. Byte copy; tools/silk-ref.mjs pinned checks sha256, then each Silk reference at coreRef.",
+  "repo": "local/lf12-record-payment-once-B2",
+  "commit": "4852f9751c114ce029e0ae7e96c725d1c48534d3",
+  "file": "receipt.json",
+  "sha256": "8c8a707857e9cf7ae88ded4b6089536f8f9d48cc58cbae4b5cd4693cc17dfe69",
+  "coreRef": "v0.9.18",
+  "pinnedAt": "2026-12-30",
+  "independentAgent": "context-free agent, not a different person",
+  "commitNote": "Local git commit made in a temporary copy of the agent's files after the run (not pushed anywhere); it records exactly the files below.",
+  "files": {
+    "payments.mjs": "072f83dc314138b1713f74888e480c7a19930f88fff0fee9fff5ee66856e9205",
+    "payments.test.mjs": "2ddf45eb4ec970b332231b47d843e6bc43cf20bfee3e596a3a967d9ee8fa0d00",
+    "receipt.json": "8c8a707857e9cf7ae88ded4b6089536f8f9d48cc58cbae4b5cd4693cc17dfe69",
+    "TASK.md": "d418664b0f261d3444098380bcd5492d8f2e5e99b42344b2c5b9ae7163be5b77"
+  },
+  "given": {
+    "TASK.md": "d418664b0f261d3444098380bcd5492d8f2e5e99b42344b2c5b9ae7163be5b77",
+    "README.md": "234f88579f05a4111d7f8e84f20f643929e88f3d0f9ceb6fbcc3572ab54927d3",
+    "silk-index.json": "75b8faf5ef8d7fc487f6102273f45d5f9c3a250a77b346ab3a6386ea8883060e"
+  }
+}
