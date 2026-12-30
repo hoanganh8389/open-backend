@@ -7,7 +7,8 @@
 //   How: a fresh Docker network with a fresh PostgreSQL 16 container (random owner role, non-superuser, CREATEROLE) and one consumer container
 //   (node:24.15.0-bookworm, nothing mounted). tools/journey-consumer.mjs is copied in and run once per journey (`docker exec`); J01 installs and
 //   starts the app, J04 and J07 use that running app. Everything is removed at the end.
-//   Usage: node tools/journey-run.mjs [--journeys J01,J04,J07] [--write] [--keep]
+//   Usage: node tools/journey-run.mjs [--journeys J01,J04,J07] [--write] [--record J02,J05,J06] [--keep]
+// [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — --record limits --write to the listed journeys (J01 still runs first to install and start the app)
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -118,7 +119,8 @@ async function main() {
     }
     if (argv.includes('--write')) {
       const dir = path.join(ROOT, FILES.records); mkdirSync(dir, { recursive: true });
-      for (const rec of records) { const f = path.join(dir, `${rec.journey}-${tag}.json`); writeFileSync(f, `${JSON.stringify(rec, null, 2)}\n`); log(`wrote ${path.relative(ROOT, f)}`); }
+      const ri = argv.indexOf('--record'); const only = ri >= 0 ? new Set(argv[ri + 1].split(',')) : null;
+      for (const rec of records.filter((x) => !only || only.has(x.journey))) { const f = path.join(dir, `${rec.journey}-${tag}.json`); writeFileSync(f, `${JSON.stringify(rec, null, 2)}\n`); log(`wrote ${path.relative(ROOT, f)}`); }
     }
     console.log(JSON.stringify(records.map((r) => ({ journey: r.journey, result: r.result, steps: r.steps.map((s) => `${s.id}=${s.status}`).join(' '), valid: checkRecord(r, defs).length === 0 })), null, 1));
   } finally {
