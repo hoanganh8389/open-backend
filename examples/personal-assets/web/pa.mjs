@@ -65,7 +65,7 @@ function App({ call }) {
     setLoc(parseHash());
   };
   return h('div', { className: 'vd-app' }, h(UiKitStyles), h(ScreenStyles), h(DashboardStyles), h(TrustStyles), h(Banner),
-    h('header', { className: 'vd-top' }, h('b', null, 'Tài sản cá nhân'), h('span', { className: 'vd-sub' }, 'một yêu cầu → một app · OpenSilk'),
+    h('header', { className: 'vd-top' }, h('b', null, 'Tài sản cá nhân'), h('span', { className: 'vd-sub' }, 'một yêu cầu → một app · Open Backend'),
       h('span', { className: 'vd-trust' }, h(AppTrustEntry, { status: trust.overall, onOpen: () => setTrustOpen(true) }))),
     h(TrustPanel, { open: trustOpen, onClose: () => setTrustOpen(false), trust, applicability: ACCOUNTING, onOpenReceipt: setReceiptId, onOpenSetup: () => setSetupOpen(true) }),
     h(SetupReceiptDrawer, { open: setupOpen, onClose: () => setSetupOpen(false), load: loadSetup, accounting: ACCOUNTING }),
