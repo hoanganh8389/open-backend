@@ -90,11 +90,12 @@ Menu console thêm một mục **Migrations** dưới Data (cạnh Collections, 
 ## 6. Checklist (sau khi duyệt)
 
 **A — màn theo mockup:**
-- [ ] m1 khai báo (mới + sửa có sẵn), lỗi trường kèm lý do;
-- [ ] m2 plan: ba nhận định, khoá apply khi có `refused`, danh sách từ chối của bản nháp, SQL chỉ đọc;
-- [ ] m3 xác nhận + step-up + ba kết quả;
-- [ ] m4 bảy trạng thái;
-- [ ] m5 điện thoại.
+<!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — màn console: `#/migrations` (menu Dữ liệu › Migrations), sheet ba bước; bằng chứng: ob08-console-browser.test.mjs + model ở ob08-console.test.mjs -->
+- [x] m1 khai báo (mới + sửa có sẵn qua Schema › "Đổi trường…" ⇒ `#/migrations?collection=<key>`), lỗi trường kèm lý do dưới từng ô; bước ① không ghi gì (draft `write: false`);
+- [x] m2 plan: bốn nhận định (pending / refused / reviewed / legacy), khoá Áp khi có `refused`, danh sách từ chối của bản nháp, SQL chỉ đọc + Sao chép / Tải về, mã khai báo của máy chủ;
+- [x] m3 gõ tên bảng (hoặc `apply`) + step-up (mật khẩu gửi kèm `confirmPassword`) + kết quả: đã áp · dừng vì tệp mất dữ liệu · plan đã đổi (Về plan);
+- [x] m4 trạng thái: đang tải · không có gì để đổi · lỗi có mã + Thử lại · chỉ xem (khoá kèm lý do devtools:write) · không phải quản trị ⇒ 404 của lõi · production (lệnh thay nút) · phiên hết (trạng thái phiên của console);
+- [x] m5 điện thoại: sheet từ đáy, trường thành thẻ có nhãn, ô nhập và nút ≥ 44 px.
 
 **B — mã:** <!-- [2026-12-30 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — máy chủ xong; hợp đồng ở §7 cho OB-L4 -->
 - [x] G7: ba route, 404 cho người không có `devtools:read`;

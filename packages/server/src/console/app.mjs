@@ -17,7 +17,7 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
-  opsAvailability, notMountedLock, deadRows, deadHref, recentRows, pollState, RECENT_POLL_MS, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  opsAvailability, notMountedLock, deadRows, deadHref, recentRows, FIELD_KINDS, blankField, blankForm, tableOfKey, formFromEntity, specOf, previewCode, migCall, migMessage, planRows, verdictTone, draftTable, pollState, RECENT_POLL_MS, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
@@ -127,6 +127,8 @@ function Collection({ route }) {
 function Schema({ entity, routes }) {
   const { t } = useCtx();
   const s = schemaRows(entity, routes);
+  // [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Q4: change an existing collection from its Schema tab (same three steps), only when the server mounts the migration actions
+  const change = routes?.['core.migrations.plan'] ? h('div', { className: 'oc-acts', style: { marginBottom: 8 } }, h(Btn, { size: 'sm', onClick: () => go({ page: 'migrations', collection: entity.key }) }, t('mig.change'))) : null;
   const yes = (b) => (b ? t('yes') : '—');
   const fieldTable = (fields) => h('table', { className: 'oc-tb oc-cards' },
     h('thead', null, h('tr', null, ['field', 'kind', 'req', 'limit', 'search', 'list', 'flags'].map((k) => h('th', { key: k }, t(`sch.h.${k}`))))),
@@ -134,7 +136,7 @@ function Schema({ entity, routes }) {
       h('td', { 'data-l': t('sch.h.field') }, h('b', null, f.label), small(mono(f.name))), h('td', { 'data-l': t('sch.h.kind') }, f.kind),
       h('td', { 'data-l': t('sch.h.req') }, yes(f.required)), h('td', { 'data-l': t('sch.h.limit') }, f.limit ?? '—'), h('td', { 'data-l': t('sch.h.search') }, yes(f.search)),
       h('td', { 'data-l': t('sch.h.list') }, yes(f.list)), h('td', { 'data-l': t('sch.h.flags') }, f.flags.join(' · ') || '—')))));
-  return h('div', { className: 'oc-grid2' },
+  return h(React.Fragment, null, change, h('div', { className: 'oc-grid2' },
     h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('sch.fields')), h(Badge, null, `class ${entity.class}`), h(Badge, null, `lifecycle ${entity.lifecycle ?? '—'}`)),
       fieldTable(s.fields),
       s.extensions.map((x) => h('div', { key: x.app }, h('div', { className: 'oc-sec' }, h('h3', null, t('sch.ext', { app: x.app }))), fieldTable(schemaRows({ fields: x.fields }, routes).fields))),
@@ -143,7 +145,7 @@ function Schema({ entity, routes }) {
       h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['verb', 'action', 'http'].map((k) => h('th', { key: k }, t(`sch.h.${k}`))))),
         h('tbody', null, s.actions.map((a) => h('tr', { key: a.id }, h('td', { 'data-l': t('sch.h.verb') }, a.verb), h('td', { 'data-l': t('sch.h.action') }, mono(a.id)),
           h('td', { 'data-l': t('sch.h.http') }, a.route ? mono(a.route) : h('span', { className: 'oc-hint' }, t('sch.notCallable'))))))),
-      h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('sch.routesFrom')))));
+      h('div', { className: 'oc-sec oc-foot' }, h('span', { className: 'oc-hint' }, t('sch.routesFrom'))))));
 }
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o5 one column per role (core.roles.effective, users:write, read only) next to "You";
@@ -937,7 +939,177 @@ function NotMounted({ actions }) {
 }
 
 // ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
-const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+// [2026-12-30 07:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — the collection draft (docs/ui/CONSOLE-COLLECTION-DRAFT.md §7, owner approved 2026-12-30). Reads core.migrations.plan;
+//   writes only through core.migrations.draft / apply (devtools:write + step-up: the password goes inline as confirmPassword). Production: no Apply, the command instead.
+//   Step ① writes nothing (draft with write: false); step ③ writes the draft file, then promotes and applies it with the plan fingerprint the draft returned.
+const copyText = (text) => navigator.clipboard?.writeText(text);
+const download = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+
+/** The error of a migration call, with its code and reason (m3, m4). */
+function MigError({ out }) {
+  const { locale } = useCtx();
+  if (!out || out.status === 'ok') return null;
+  const e = toUiError(out.error); const reason = out.error?.details?.reason;
+  const lines = Array.isArray(out.error?.details) ? out.error.details : [];
+  return h('div', { className: 'oc-err', role: 'alert' }, h('p', null, migMessage(locale, out) || e?.message), lines.length ? h('ul', null, lines.map((l, i) => h('li', { key: i }, String(l)))) : null,
+    h('small', null, mono([e?.code, reason, e?.requestId].filter(Boolean).join(' · '))));
+}
+
+function PasswordField({ value, onChange }) {
+  const { t } = useCtx();
+  return h('label', { className: 'oc-field' }, t('mig.password'), h('input', { type: 'password', name: 'confirmPassword', autoComplete: 'current-password', value, onChange: (e) => onChange(e.target.value) }));
+}
+
+/** The result of an apply (m3): applied files, then how the collection becomes live (restart with the written file, or the code to copy). */
+function Applied({ data, collection, code }) {
+  const { t } = useCtx();
+  return h('div', { className: 'oc-ok', role: 'status' }, h('p', null, data.applied.length ? t('mig.applied', { f: data.applied.join(', ') }) : t('mig.appliedNone')),
+    collection ? h('p', null, t('mig.restart', { f: collection })) : code ? h(React.Fragment, null, h('p', null, t('mig.copyCode')), h('pre', { className: 'mono oc-pre' }, code),
+      h(Btn, { size: 'sm', onClick: () => copyText(code) }, t('mig.copy'))) : null);
+}
+
+function DraftSheet({ editKey, plan, onClose }) {
+  const { t, perms, locale } = useCtx();
+  const [form, setForm] = useState(() => blankForm());
+  const [loaded, setLoaded] = useState(!editKey);
+  const [step, setStep] = useState(1);
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState(null);
+  const [needPw, setNeedPw] = useState(false); const [pw, setPw] = useState('');
+  const [draft, setDraft] = useState(null);
+  const [confirm, setConfirm] = useState('');
+  const [done, setDone] = useState(null);
+  useEffect(() => { if (!editKey) return; call('core.meta.entities').then((m) => { const e = m.entities.find((x) => x.key === editKey); if (e) setForm(formFromEntity(e)); setLoaded(true); }, () => setLoaded(true)); }, [editKey]);
+  const checked = specOf(locale, form);
+  const table = tableOfKey(form.key);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const setF = (i, k) => (e) => setForm({ ...form, fields: form.fields.map((f, j) => (j === i ? { ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value } : f)) });
+  const err = (k) => (errors[k] ? h('small', { className: 'oc-err' }, errors[k]) : null);
+  const writeLock = can(perms, 'devtools:write') ? null : { why: t('mig.writeLock'), how: t('lock.permHow') };
+  const handle = (r) => { setOut(r); if (r.status === 'needPassword') setNeedPw(true); return r.status === 'ok'; };
+  const build = async () => {
+    if (checked.errors && Object.keys(checked.errors).length) { setErrors(checked.errors); return; }
+    setErrors({}); setBusy(true);
+    try { const r = await migCall(call, 'core.migrations.draft', { collection: checked.spec, write: false }, needPw ? pw : ''); if (handle(r)) { setDraft(r.data); setStep(2); setOut(null); } }
+    finally { setBusy(false); }
+  };
+  const apply = async () => {
+    setBusy(true);
+    try {
+      const w = await migCall(call, 'core.migrations.draft', { collection: checked.spec, write: true }, needPw ? pw : '');
+      if (!handle(w)) return;
+      const a = await migCall(call, 'core.migrations.apply', { planHash: w.data.planHash, ...(w.data.files.draft ? { promote: w.data.files.draft, confirm: table } : { confirm: 'apply' }) }, needPw ? pw : '');
+      if (handle(a)) { setDone({ data: a.data, collection: w.data.files.collection, code: w.data.code }); setOut(null); }
+    } finally { setBusy(false); }
+  };
+  const refusals = draft?.refusals ?? [];
+  const steps = h('div', { className: 'oc-tabs', 'aria-label': 'steps' }, [1, 2, 3].map((n) => h(Chip, { key: n, on: step === n }, t(`mig.step${n}`))));
+  const kindSel = (f, i) => h('select', { value: f.kind, onChange: setF(i, 'kind'), 'aria-label': t('mig.f.kind') }, FIELD_KINDS.map((k) => h('option', { key: k, value: k }, k)));
+  const body = !loaded ? h(State, { kind: 'loading' }) : done ? h(Applied, done)
+    : step === 1 ? h(React.Fragment, null, steps, h('p', { className: 'oc-hint' }, t('mig.defineHint')),
+      h('label', { className: 'oc-field' }, t('mig.key'), h('input', { name: 'key', value: form.key, onChange: set('key'), readOnly: !!editKey, spellCheck: false, placeholder: 'support.feedback' }), err('key')),
+      h('label', { className: 'oc-field' }, t('mig.label'), h('input', { name: 'label', value: form.label, onChange: set('label') }), err('label')),
+      h('label', { className: 'oc-field' }, t('mig.table'), h('input', { value: table, readOnly: true })),
+      h('label', { className: 'oc-check' }, h('input', { type: 'checkbox', name: 'archive', checked: form.archive, onChange: set('archive') }), ' ', t('mig.archive')),
+      h('div', { className: 'oc-sec' }, h('h3', null, t('mig.fields'))), err('fields'),
+      h('table', { className: 'oc-tb oc-cards oc-fields' }, h('thead', null, h('tr', null, ['name', 'kind', 'label', 'required', 'search', 'default'].map((k) => h('th', { key: k }, t(`mig.f.${k}`))), h('th', null))),
+        h('tbody', null, form.fields.map((f, i) => h('tr', { key: i },
+          h('td', { 'data-l': t('mig.f.name') }, h('input', { name: `f${i}.name`, value: f.name, onChange: setF(i, 'name'), spellCheck: false, 'aria-label': t('mig.f.name') }), err(`fields.${i}.name`)),
+          h('td', { 'data-l': t('mig.f.kind') }, kindSel(f, i),
+            f.kind === 'enum' ? h('input', { name: `f${i}.values`, value: f.values, onChange: setF(i, 'values'), placeholder: t('mig.f.values'), 'aria-label': t('mig.f.values') }) : null,
+            f.kind === 'ref' ? h('input', { name: `f${i}.to`, value: f.to, onChange: setF(i, 'to'), placeholder: t('mig.f.to'), 'aria-label': t('mig.f.to') }) : null, err(`fields.${i}.values`), err(`fields.${i}.to`)),
+          h('td', { 'data-l': t('mig.f.label') }, h('input', { name: `f${i}.label`, value: f.label, onChange: setF(i, 'label'), 'aria-label': t('mig.f.label') })),
+          h('td', { 'data-l': t('mig.f.required') }, h('input', { type: 'checkbox', name: `f${i}.required`, checked: f.required, onChange: setF(i, 'required'), 'aria-label': t('mig.f.required') })),
+          h('td', { 'data-l': t('mig.f.search') }, h('input', { type: 'checkbox', name: `f${i}.search`, checked: f.search, onChange: setF(i, 'search'), 'aria-label': t('mig.f.search') })),
+          h('td', { 'data-l': t('mig.f.default') }, h('input', { name: `f${i}.def`, value: f.def, onChange: setF(i, 'def'), 'aria-label': t('mig.f.default') }), err(`fields.${i}.def`)),
+          h('td', { className: 'oc-acts' }, form.fields.length > 1 ? h(Btn, { size: 'sm', onClick: () => setForm({ ...form, fields: form.fields.filter((_, j) => j !== i) }), 'aria-label': t('mig.f.remove', { n: f.name || i + 1 }) }, '✕') : null))))),
+      h('div', { className: 'oc-acts' }, h(Btn, { size: 'sm', onClick: () => setForm({ ...form, fields: [...form.fields, blankField()] }) }, t('mig.addField')), h('span', { className: 'oc-hint' }, t('mig.system'))),
+      h('label', { className: 'oc-field' }, t('mig.read'), h('input', { name: 'read', value: form.read, onChange: set('read'), spellCheck: false }), err('read')),
+      h('label', { className: 'oc-field' }, t('mig.write'), h('input', { name: 'write', value: form.write, onChange: set('write'), spellCheck: false }), err('write')),
+      h('div', { className: 'oc-sec' }, h('h3', null, t('mig.code'))), h('pre', { className: 'mono oc-pre', 'data-code': 'preview' }, previewCode(checked.spec) || '—'), h('small', { className: 'oc-hint' }, t('mig.codeHint')),
+      needPw ? h(PasswordField, { value: pw, onChange: setPw }) : null, h(MigError, { out }))
+    : step === 2 ? h(React.Fragment, null, steps,
+      !draft.changed ? h(State, { kind: 'empty', title: t('mig.noChange') }) : h('p', { className: 'oc-hint' }, t('mig.statements', { n: draft.statements.length })),
+      refusals.length ? h('div', { className: 'oc-err', role: 'alert' }, h('b', null, t('mig.refusals')), h('ul', null, refusals.map((r, i) => h('li', { key: i }, mono(`${r.table}${r.column ? `.${r.column}` : ''} [${r.kind}]`), ' ', r.reason))),
+        h('p', null, t('mig.refusalsLock', { n: refusals.length }))) : null,
+      draft.notes.length ? h('div', null, h('b', null, t('mig.notes')), h('ul', null, draft.notes.map((n, i) => h('li', { key: i }, n)))) : null,
+      draft.sql ? h(React.Fragment, null, h('div', { className: 'oc-sec' }, h('h3', null, t('mig.sql'))), h('pre', { className: 'mono oc-pre', 'data-code': 'sql' }, draft.sql), h('small', { className: 'oc-hint' }, t('mig.sqlHint')),
+        h('div', { className: 'oc-acts' }, h(Btn, { size: 'sm', onClick: () => copyText(draft.sql) }, t('mig.copy')), h(Btn, { size: 'sm', onClick: () => download(`${draft.table}.sql.draft`, draft.sql) }, t('mig.download')))) : null,
+      h('div', { className: 'oc-sec' }, h('h3', null, t('mig.code'))), h('pre', { className: 'mono oc-pre', 'data-code': 'server' }, draft.code), h(Btn, { size: 'sm', onClick: () => copyText(draft.code) }, t('mig.copy')),
+      plan && !plan.applyAvailable && draft.changed ? h('p', { className: 'oc-hint' }, t('mig.prod'), ' ', mono(plan.command)) : null)
+    : h(React.Fragment, null, steps, h('p', null, t('mig.confirmHint')),
+      h('label', { className: 'oc-field' }, t('mig.typeTable', { t: table }), h('input', { name: 'confirm', value: confirm, onChange: (e) => setConfirm(e.target.value), spellCheck: false, autoComplete: 'off' })),
+      needPw ? h(PasswordField, { value: pw, onChange: setPw }) : null, h(MigError, { out }),
+      out?.status === 'stale' ? h(Btn, { onClick: onClose }, t('mig.backToPlan')) : null);
+  const canApply = !!(plan?.applyAvailable && draft?.changed && !refusals.length);
+  const footer = done ? h(Btn, { tone: 'primary', onClick: onClose }, t('close'))
+    : step === 1 ? h(React.Fragment, null, h(Btn, { onClick: onClose, disabled: busy }, t('cancel')),
+      writeLock ? h(Locked, { label: t('mig.build'), why: writeLock.why, how: writeLock.how }) : h(Btn, { tone: 'primary', busy, disabled: !loaded, onClick: build }, t('mig.build')))
+      : step === 2 ? h(React.Fragment, null, h(Btn, { onClick: () => setStep(1), disabled: busy }, t('mig.back')),
+        canApply ? h(Btn, { tone: 'primary', onClick: () => { setStep(3); setOut(null); } }, t('mig.next'))
+          : draft?.changed && plan?.applyAvailable ? h(Locked, { label: t('mig.next'), why: t('mig.refusalsLock', { n: refusals.length }), how: t('mig.todo.refused') }) : null)
+        : h(React.Fragment, null, h(Btn, { onClick: () => setStep(2), disabled: busy }, t('mig.back')),
+          h(Btn, { tone: 'danger', busy, disabled: confirm !== table || (needPw && !pw), onClick: apply }, t('mig.applyN', { n: table })));
+  return h(Sheet, { open: true, title: editKey ? t('mig.sheetEdit', { k: editKey }) : t('mig.sheet'), onClose, busy, footer }, body);
+}
+
+/** Apply what the plan shows (pending files, the waiting draft promoted first) — dev only, typed confirmation, step-up. */
+function ApplySheet({ plan, onClose }) {
+  const { t } = useCtx();
+  const d = plan.drafts[0] ?? null; const table = d ? draftTable(d.file) : null; const want = table ?? 'apply';
+  const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false); const [out, setOut] = useState(null);
+  const [needPw, setNeedPw] = useState(false); const [pw, setPw] = useState(''); const [done, setDone] = useState(null);
+  const run = async () => {
+    setBusy(true);
+    try { const r = await migCall(call, 'core.migrations.apply', { planHash: plan.planHash, ...(d ? { promote: d.file } : {}), confirm }, needPw ? pw : ''); setOut(r); if (r.status === 'needPassword') setNeedPw(true); if (r.status === 'ok') { setDone({ data: r.data }); setOut(null); } }
+    finally { setBusy(false); }
+  };
+  return h(Sheet, { open: true, title: t('mig.apply').replace('…', ''), onClose, busy,
+    footer: done ? h(Btn, { tone: 'primary', onClick: onClose }, t('close')) : h(React.Fragment, null, h(Btn, { onClick: onClose, disabled: busy }, t('cancel')),
+      h(Btn, { tone: 'danger', busy, disabled: confirm !== want || (needPw && !pw), onClick: run }, t('mig.applyN', { n: want }))) },
+    done ? h(Applied, done) : h(React.Fragment, null, h('p', null, t('mig.confirmHint')),
+      h('label', { className: 'oc-field' }, table ? t('mig.typeTable', { t: table }) : t('mig.typeApply'), h('input', { name: 'confirm', value: confirm, onChange: (e) => setConfirm(e.target.value), spellCheck: false, autoComplete: 'off' })),
+      needPw ? h(PasswordField, { value: pw, onChange: setPw }) : null, h(MigError, { out }), out?.status === 'stale' ? h(Btn, { onClick: onClose }, t('mig.backToPlan')) : null));
+}
+
+function Migrations({ route }) {
+  const { t, perms, locale } = useCtx();
+  const [load, reload] = useLoad(async () => {
+    const routes = await client.routes();
+    const gate = opsAvailability(routes, perms, 'core.migrations.plan', 'devtools:read');
+    return { routes, gate, data: gate === 'ok' ? await call('core.migrations.plan') : null };
+  }, [perms]);
+  const [sheet, setSheet] = useState(null);
+  useEffect(() => { if (route.collection) setSheet({ mode: 'edit', key: route.collection }); }, [route.collection]);
+  const close = () => { setSheet(null); if (route.collection) go({ page: 'migrations' }); reload(); };
+  const plan = load.status === 'done' ? load.data.data : null;
+  const writeLock = can(perms, 'devtools:write') ? null : { why: t('mig.writeLock'), how: t('lock.permHow') };
+  const refused = (plan?.pending ?? []).filter((x) => x.verdict === 'refused').length;
+  const waiting = plan ? plan.pending.length + plan.drafts.length : 0;
+  const applyLock = writeLock ?? (refused ? { why: t('mig.blocked', { n: refused }), how: t('mig.todo.refused') } : null);
+  const acts = plan ? h('div', { className: 'oc-acts' },
+    writeLock ? h(Locked, { label: t('mig.new'), why: writeLock.why, how: writeLock.how }) : h(Btn, { tone: 'primary', onClick: () => setSheet({ mode: 'new' }) }, t('mig.new')),
+    plan.applyAvailable && waiting ? (applyLock ? h(Locked, { label: t('mig.apply'), why: applyLock.why, how: applyLock.how }) : h(Btn, { tone: 'danger', onClick: () => setSheet({ mode: 'apply' }) }, t('mig.apply'))) : null) : null;
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('mig.title')), acts), h('p', { className: 'oc-hint' }, t('mig.hint')),
+    plan && !plan.applyAvailable ? h('p', { className: 'oc-hint', 'data-profile': plan.profile }, t('mig.prod'), ' ', mono(plan.command)) : null,
+    h(OpsGate, { load, reload, readId: 'core.migrations.plan', perm: 'devtools:read', isEmpty: (d) => d.pending.length === 0 && d.drafts.length === 0, empty: { title: t('mig.empty'), desc: t('mig.emptyHint') } }, (d) => h(React.Fragment, null,
+      d.data.pending.length ? h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
+        h('thead', null, h('tr', null, ['file', 'verdict', 'statements', 'todo'].map((k) => h('th', { key: k }, t(`mig.h.${k}`))))),
+        h('tbody', null, planRows(locale, d.data).map((r) => h('tr', { key: r.file },
+          h('td', { 'data-l': t('mig.h.file') }, mono(r.file), r.source ? small(r.source) : null),
+          h('td', { 'data-l': t('mig.h.verdict') }, h(Badge, { tone: verdictTone(r.verdict) }, t(`mig.v.${r.verdict}`))),
+          h('td', { 'data-l': t('mig.h.statements') }, r.statements.length ? r.statements.map((x, i) => h('div', { key: i }, mono(x))) : '—'),
+          h('td', { 'data-l': t('mig.h.todo') }, r.todo)))))) : null,
+      d.data.drafts.length ? h('div', { className: 'oc-card' }, h('div', { className: 'oc-sec' }, h('h3', null, t('mig.waiting'))), h('p', { className: 'oc-hint' }, t('mig.waitingHint')),
+        d.data.drafts.map((x) => h('div', { key: x.file, className: 'oc-sec' }, h('b', null, mono(x.file)), ' ', small(x.source), h('pre', { className: 'mono oc-pre' }, x.sql),
+          h('div', { className: 'oc-acts' }, h(Btn, { size: 'sm', onClick: () => copyText(x.sql) }, t('mig.copy')), h(Btn, { size: 'sm', onClick: () => download(x.file, x.sql) }, t('mig.download')))))) : null)),
+    sheet && (sheet.mode === 'new' || sheet.mode === 'edit') ? h(DraftSheet, { key: sheet.key ?? 'new', editKey: sheet.mode === 'edit' ? sheet.key : null, plan, onClose: close }) : null,
+    sheet?.mode === 'apply' && plan ? h(ApplySheet, { plan, onClose: close }) : null);
+}
+
+const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]], // [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Migrations under Data ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
   // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
   // [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files first in Operate (mockup order)
   ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
@@ -947,7 +1119,7 @@ function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events, { route }) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
+    : route.page === 'migrations' ? h(Migrations, { route }) : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events, { route }) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

@@ -92,3 +92,12 @@ body { background: var(--background); color: var(--foreground); font-family: var
 .oc-files-pick { align-items: end; flex-wrap: wrap; }
 .oc-card > .oc-h { padding: 12px 14px; margin: 0; }
 .oc-card > .oc-h h3 { margin: 0; flex: 1; }
+/* [2026-12-30 07:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — collection draft: field rows, the applied box; phone: each field a card, 44 px inputs (m5) */
+.oc-fields input:not([type=checkbox]), .oc-fields select { font: inherit; border: 1px solid var(--input); border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box; background: var(--background, #fff); }
+.oc-fields td { vertical-align: top; }
+.oc-ok { border: 1px solid var(--success, #15803d); background: var(--success-soft, #ecfdf5); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.oc-err ul { margin: 4px 0; padding-left: 18px; }
+@media (max-width: 720px) {
+  .oc-fields input:not([type=checkbox]), .oc-fields select, .oc-field input, .oc-field select { min-height: 44px; }
+  .oc-fields input[type=checkbox] { width: 22px; height: 22px; }
+}
