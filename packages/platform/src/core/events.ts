@@ -665,17 +665,22 @@ export async function dispatchAllSites(onError: (siteId: string, err: unknown) =
  */
 export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
   setEventLogger(log);
-  let busy = false;
   let stopped = false;
-  let running: Promise<unknown> = Promise.resolve();
-  const guard = (name: string, fn: () => Promise<unknown>) => () => {
+  // [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-326 — one busy flag PER loop (dispatcher, clock), like the extra loops below. One shared flag let a long delivery (a job may run up to
+  //   timeoutMs = 15 min, or unbounded) skip every clock tick: the hourly event of an hour that passed meanwhile was never written, cron slots went late.
+  const runs: Promise<unknown>[] = [];
+  const guard = (name: string, fn: () => Promise<unknown>) => {
+    let busy = false;
+    const at = runs.push(Promise.resolve()) - 1;
+    return () => {
     if (busy || stopped) return;
     busy = true;
-    running = fn()
+    runs[at] = fn()
       .then((r) => { const x = r as Partial<DispatchResult> | undefined; if (x?.dead) log.warn({ dead: x.dead }, 'Sự kiện hết lượt thử (dead): xem /api/v1/system/events'); })
       // B1b (G4): đối tượng lỗi, không String(err) — giữ stack, cause, mã PG (R-LOG-1)
       .catch((err: unknown) => logError(log, err, { evt: 'bizcity.event.runtime_failed', job: name }, `${name}: lỗi`))
       .finally(() => { busy = false; });
+    };
   };
   // Lỗi của một site: ghi log kèm site, các site khác vẫn chạy (R-SITE-10).
   const siteFail = (job: string) => (site: string, err: unknown) => logError(log, err, { evt: 'bizcity.event.runtime_failed', job, site }, `${job}: lỗi ở site ${site}`);
@@ -703,7 +708,7 @@ export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
     clearInterval(dispatch);
     clearInterval(clock);
     for (const x of extra) clearInterval(x.t);
-    await running;
+    await Promise.all(runs);
     await Promise.all(extra.map((x) => x.wait()));
     for (const x of extra) x.l.setLogger?.(null);
     if (deliveryLog === log) setEventLogger(null);
