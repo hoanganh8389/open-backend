@@ -16,6 +16,8 @@ import { currentTraceId } from './tracing.js';
 import { ghiKiem } from './nhat-ky-kiem.js';
 
 // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — remedy of DB_DISK_FULL (L-317)
+// [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — remedy of DB_TIMEOUT (L-324)
+import { DB_TIMEOUT_REMEDY } from '../db/timeouts.js';
 const DB_DISK_FULL_REMEDY = 'free or grow the disk of the PostgreSQL data directory (PGDATA), then retry; reads keep working while it is full';
 
 /**
@@ -142,6 +144,8 @@ export function registerErrorHandler(app: FastifyInstance): void {
     }
     // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — L-317: disk full (53100) was a bare 500 INTERNAL_ERROR. Now 503 NOT_READY (retryable) with
     //   reason DB_DISK_FULL and what to do; the transaction is already rolled back by PostgreSQL, nothing half-written.
+    // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: a checkout that ran past DB_CONNECT_TIMEOUT_MS, or a statement cancelled by statement_timeout (57014), was a hang or a bare 500
+    if (pgCode === 'BIZCITY_DB_TIMEOUT' || pgCode === '57014') return send(ERROR_CODES.NOT_READY, 'The database did not answer in time', { reason: 'DB_TIMEOUT', remedy: DB_TIMEOUT_REMEDY, context: { step: 'db-timeout' } });
     if (pgCode === '53100') return send(ERROR_CODES.NOT_READY, 'The database disk is full: writes are refused until space is freed', { reason: 'DB_DISK_FULL', remedy: DB_DISK_FULL_REMEDY, context: { step: 'db-disk' } });
     if (pgCode === '23514') return send(ERROR_CODES.POSTING_FAILED, err.message, withRemedy(ERROR_CODES.POSTING_FAILED, dbStep));
     if (pgCode === '23505') return send(ERROR_CODES.CONFLICT, 'Dữ liệu bị trùng (mã đã tồn tại)', withReason('DB_UNIQUE_VIOLATION'));

@@ -168,6 +168,8 @@ export function errorCodeOf(err: unknown): ErrorCode {
   if (pg === '23505') return ERROR_CODES.CONFLICT;
   // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — same code as core/http.ts for disk full (L-317)
   if (pg === '53100') return ERROR_CODES.NOT_READY;
+  // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — same code as core/http.ts for a database timeout (L-324)
+  if (pg === 'BIZCITY_DB_TIMEOUT' || pg === '57014') return ERROR_CODES.NOT_READY;
   if (pg === '23503') return /update or delete/i.test(String((err as Error).message)) ? ERROR_CODES.CONFLICT : ERROR_CODES.VALIDATION;
   return ERROR_CODES.INTERNAL;
 }

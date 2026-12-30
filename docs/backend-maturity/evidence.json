@@ -3693,6 +3693,23 @@
       ],
       "commit": "2df80ade86c514ab6345b93b7a1124f4d0edf3c3",
       "at": "2026-12-30T20:55:25.445Z"
+    },
+    "packages/server/test/lf11-pg-frozen.test.mjs": {
+      "sha": "3add6b8538686f8887d7b06d5eaa9dffb1ed58a5619664b102075a89bf38ef8a",
+      "exit": 0,
+      "ms": 21878,
+      "tests": [
+        {
+          "name": "LF-11 fault: the PostgreSQL server freezes (no answer, sockets open) — readiness and requests answer in bounded time, the app recovers when it thaws",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 unit: withDbTimeout rejects in time and hands back a late result; DB_TIMEOUT maps to NOT_READY; env defaults are stated",
+          "status": "pass"
+        }
+      ],
+      "commit": "62459c855f3b03c3f133fd84d5c9e816cc6df579",
+      "at": "2026-12-30T21:31:12.567Z"
     }
   }
 }
