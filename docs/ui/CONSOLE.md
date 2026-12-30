@@ -27,7 +27,7 @@ Một bản cài Lean (`templates/tarball-app`) hôm nay chỉ có API: đăng n
 | o1 | ① đăng nhập · ② chủ đầu tiên bắt đổi mật khẩu tạm (`.owner-signin.txt`) · ③ console chưa bật | `POST /api/v1/auth/login`, `POST /api/v1/auth/change-password` (màn u1, u9 ④ của web-shell) |
 | o2 | Collections: mỗi `defineEntity` người gọi đọc được | `GET /api/v1/meta/entities` (`core.meta.entities`, lọc theo quyền read, bỏ module đã tắt) |
 | o3 | Bản ghi: danh sách phân trang con trỏ, sheet tạo mới dựng từ trường, lỗi trường kèm mã, `Idempotency-Key` mỗi sheet | route sinh từ `defineEntity`: list / get / create / update (`PATCH`) / archive |
-| o4 | Schema (chỉ đọc): trường, phần mở rộng của app, action và route | `entityMeta` qua `GET /api/v1/meta/entities` + `/api/v1/openapi.json` |
+| o4 | Schema (chỉ đọc; tạo / sửa collection từ màn: mockup m1…m5 DUYỆT 2026-12-30, [CONSOLE-COLLECTION-DRAFT.md](CONSOLE-COLLECTION-DRAFT.md) <!-- [2026-12-29 10:54 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 -->): trường, phần mở rộng của app, action và route | `entityMeta` qua `GET /api/v1/meta/entities` + `/api/v1/openapi.json` |
 | o5 | Rules (chỉ đọc tới OB03-R2; collection khai `access` ⇒ màn sửa luật r1…r5, [CONSOLE-RULES.md](CONSOLE-RULES.md) <!-- [2026-12-29 11:13 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 -->): quyền mỗi action × vai, cách ly đơn vị | quyền trong `entityMeta.permissions`; vai từ `GET /api/v1/roles` (cần `users:write`; thiếu quyền ⇒ chỉ hiện mã quyền) |
 | o6 | Module: tĩnh / đóng gói, băm lock, degraded, không nạp (kèm cách sửa); bật / tắt theo đơn vị | `GET /api/v1/modules` (`core.module.list`), `POST /api/v1/modules/:key/disable|enable` (có lý do, `settings:write`) |
 | o7 | Bốn trạng thái: đang tải · rỗng · lỗi có cách sửa + mã · không có quyền; nút khoá có lý do; phiên bị thu hồi | — |
@@ -51,7 +51,7 @@ Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) 
   - Người khác **không thấy gì**, chặn ở máy chủ: mọi GET dưới `/console` trả đúng 404 của lõi như khi console tắt (cùng mã, cùng thân, không cookie, không CSP), trừ khi yêu cầu mang **vé console** — cookie HttpOnly · Secure · SameSite=Strict · `Path=/console/`, ký bằng khoá dẫn từ `JWT_SECRET`, sống 1 giờ, console tự gia hạn khi đang mở.
   - Đăng nhập dời sang trang trung tính **`/signin/`** (o1): trang này không nhắc tới console; đăng nhập xong nó hỏi `POST /api/v1/signin/next` — máy chủ trả `/console/` + vé cho người có quyền, `null` cho người khác (cùng dạng 200). Route này không phải action nên không có trong OpenAPI. Thanh Bàn soi chỉ vẽ trong console; `core.inspect.*` trả 403 cho người không có `devtools:read`, 401 cho khách, và vắng khỏi OpenAPI của họ.
   - Hệ quả: o7 "không có quyền" của console giờ chỉ gặp khi một vai có `devtools:read` mà thiếu quyền của từng màn.
-- **Q4 — Sửa schema trên màn:** **không** ở bước này (schema là mã + migration; o4 nói cách sửa).
+- **Q4 — Sửa schema trên màn:** **không** ở bước này (schema là mã + migration; o4 nói cách sửa). <!-- [2026-12-30 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 --> **Đảo cho hồ sơ `dev` theo chủ 2026-12-30** (owner / 2026-12-30 / source=decision): tạo và sửa collection từ màn qua ba bước draft → plan → apply, chỉ ở `dev`, `devtools:write` + step-up; `prod` giữ quyết định cũ — xem [CONSOLE-COLLECTION-DRAFT.md](CONSOLE-COLLECTION-DRAFT.md) §5.
 - **Q5 — Phục vụ tệp tĩnh:** **bản build của console đi kèm gói `@bizcity/server`**, không tải từ CDN. Lane R vẫn quyết cách đóng vào bản phát hành; mã giữ bước đóng gói ở một chỗ.
 
 ## 6. Checklist (sau khi duyệt)
