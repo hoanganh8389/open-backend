@@ -196,7 +196,8 @@ async function j01(J) {
   await J.step('start-ready', ['ops-migrate-install-bootstrap'], async () => {
     const log = path.join(WORK, 'server.log');
     const fd = (await import('node:fs')).openSync(log, 'a');
-    const child = spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
+    const se = startEnv();
+    const child = spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, env: se.env, detached: true, stdio: ['ignore', fd, fd] });
     child.unref();
     state.serverPid = child.pid; saveState();
     let ready = '';
@@ -209,7 +210,7 @@ async function j01(J) {
     return {
       checks: { readyLine: Boolean(ready), health200: h.status === 200, statusReady: h.json?.status === 'ready', onlyTheAppRunsHere: procs.length === 1 && procs[0].includes('main.mjs') },
       health: h.json ?? null,
-      detail: `${ready || `no READY line: ${tail(readFileSync(log, 'utf8'), 300)}`}; health ${h.status} status ${JSON.stringify(h.json?.status ?? null)} state ${hd.state ?? '-'} checks ${JSON.stringify(hd.checks ?? {})}${hd.reason ? ` reason ${hd.reason}` : ''}${h.body?.error?.code ? ` error ${h.body.error.code}` : ''}; long-running here: ${procs.map((p) => p.replace(/^\d+ /, '')).join(' | ')}; PostgreSQL in its own container`,
+      detail: `${ready || `no READY line: ${tail(readFileSync(log, 'utf8'), 300)}`}; health ${h.status} status ${JSON.stringify(h.json?.status ?? null)} state ${hd.state ?? '-'} checks ${JSON.stringify(hd.checks ?? {})}${hd.reasons ? ` reasons ${JSON.stringify(hd.reasons)}` : ''}${hd.reason ? ` reason ${hd.reason}` : ''}${h.body?.error?.code ? ` error ${h.body.error.code}` : ''}; started as ${se.followed}; long-running here: ${procs.map((p) => p.replace(/^\d+ /, '')).join(' | ')}; PostgreSQL in its own container`,
     };
   });
 }
@@ -451,12 +452,24 @@ async function j05(J) {
 // ---------------------------------------------------------------- J06
 // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — stop and start the app J01 started, from the same folder: READY, the records and the J05
 //   denials re-read; `bizcity doctor`; a migration added and the app started without migrating must refuse (UAR_SCHEMA_PENDING) and apply nothing.
+// [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-README — start the server the way the quick start of the version UNDER TEST says (the README the app was created with,
+//   copied by `bizcity init` from the release's template): after #1304 it runs `unset DATABASE_URL` before step 5, so the owner URL the runner
+//   exports does not win over the runtime login in .env.run; 0.9.18's README exports DATABASE_URL and keeps it. Version-aware by reading, not by number.
+const startEnv = () => {
+  const f = path.join(state.appDir, 'README.md');
+  const qs = existsSync(f) ? (/<!-- bizcity:quickstart:start -->([\s\S]*?)<!-- bizcity:quickstart:end -->/.exec(readFileSync(f, 'utf8'))?.[1] ?? '') : '';
+  const lines = qs.split('\n').map((l) => l.trim());
+  const at = lines.findIndex((l) => /^unset DATABASE_URL$/.test(l)); const start = lines.findIndex((l) => /main\.mjs$/.test(l) && !l.startsWith('#'));
+  const env = { ...process.env };
+  if (at >= 0 && (start < 0 || at < start)) { delete env.DATABASE_URL; return { env, followed: 'the README says (unset DATABASE_URL before step 5)' }; }
+  return { env, followed: qs ? 'the README says (DATABASE_URL stays exported)' : 'no quick start block in the app README (DATABASE_URL stays exported)' };
+};
 const appEnv = () => { const kv = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => /^[A-Z_][A-Z0-9_]*=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]) : []); return { ...process.env, ...Object.fromEntries([...kv(path.join(state.appDir, '.env')), ...kv(path.join(state.appDir, '.env.run'))]) }; };
 // [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — extra env wins over .env / .env.run (J08 starts the app on the restored database)
 const startApp = async (how = 'up', extra = {}) => {
   const log = path.join(WORK, `server-${Date.now()}.log`);
   const fd = (await import('node:fs')).openSync(log, 'a');
-  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: { ...appEnv(), ...extra }, detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
+  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: { ...appEnv(), ...extra }, detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, env: { ...startEnv().env, ...extra }, detached: true, stdio: ['ignore', fd, fd] });
   let exit = null; child.on('exit', (c) => { exit = c; });
   child.unref();
   let ready = '';

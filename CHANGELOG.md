@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS + J01-README -->
+- **`/system/health/ready` names the reason code of a check that is not pass.** Both the 200 and the 503 now carry `reasons` (additive), for example `reasons: { role: ['UAR_ROLE_PRIVILEGED'] }`. It holds only the codes; the message text, which names roles and tables, stays off this public route. A `warn` no longer leaves the cause to a guess. The J01 consumer now starts the server the way the quick start of the version under test says, read from the README the app was created with. On main that means `unset DATABASE_URL` before step 5. The 0.9.18 README keeps its exported `DATABASE_URL`. J01 --local on main now reaches `READY READY` with `role: pass`.
+
 <!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
 - **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
 
