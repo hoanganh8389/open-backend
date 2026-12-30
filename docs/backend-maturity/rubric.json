@@ -1318,7 +1318,7 @@
           "LF-10"
         ],
         "status": "in-progress",
-        "ref": "slice 1: docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server)"
+        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default)"
       },
       {
         "id": "LF-12",

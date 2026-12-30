@@ -16,9 +16,25 @@ This page lists, for each area, the test that backs it and what it does not cove
 | Restore | partial | `packages/platform/test/at20-drill-restore.test.mjs` (restore into an isolated database, fingerprints compared), `packages/server/test/lean05-restart-restore.test.mjs` (data **and** access rules after restore, server as the runtime role), `packages/server/test/ob15-r2-slo.test.mjs` (RTO / RPO over 3 runs, [ob15-slo-evidence.json](ob15-slo-evidence.json)) | the ~1 GB drill does not meet the 5 min RTO on this machine ([ob15-rto-size-1024mb.json](ob15-rto-size-1024mb.json)). The j4 run is pending |
 | Upgrade | covered | `packages/cli/test/upgrade.test.mjs`, `packages/server/test/at33-tarball-app-upgrade.test.mjs` (the packed template app moves to a new core) | — |
 | Fault: database connections drop | covered | `packages/server/test/lf11-db-fault.test.mjs` (this PR), `packages/platform/test/l202-mat-ket-noi.test.mjs` (platform level) | — |
-| Fault: other | partial | `packages/platform/test/stab-crash-durability.test.mjs` (SIGKILL of a child process, every ACK has its row) | app-process kill and restart under the server, disk full, PostgreSQL server restart (would touch the shared test container, not done) |
-| Security | partial | `packages/server/test/at16-isolation.test.mjs`, `packages/platform/test/stab-si01-tenant-isolation.test.mjs`, `stab-si02-authorization.test.mjs`, `stab-si03-revocation.test.mjs`, `lean09-runtime-denial.test.mjs`, `packages/platform/test/ob15-rate-limit.test.mjs` (general rate limit, opt-in) | a check of the host profile itself (container user, open ports, TLS in front). No test yet |
+| Fault: app process killed | covered | `packages/server/test/lf11-app-kill.test.mjs` (slice 2): SIGKILL while sign-ins are in flight, then a new process. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process answers ready and takes writes. | — |
+| Fault: other | partial | `packages/platform/test/stab-crash-durability.test.mjs` (SIGKILL of a child process, every ACK has its row) | disk full; PostgreSQL server restart (would touch the shared test container, not done) |
+| Security | partial | `packages/server/test/at16-isolation.test.mjs`, `packages/platform/test/stab-si01-tenant-isolation.test.mjs`, `stab-si02-authorization.test.mjs`, `stab-si03-revocation.test.mjs`, `lean09-runtime-denial.test.mjs`, `packages/platform/test/ob15-rate-limit.test.mjs` (general rate limit, opt-in). Host profile of the Lean template, from its files: `packages/server/test/lf11-host-profile.test.mjs` (slice 2). The runtime image runs as a non-root user. Only the app publishes a port, bound to 127.0.0.1 unless `APP_BIND` says otherwise. PostgreSQL and setup publish nothing. No service is privileged, uses host networking or mounts the Docker socket. `packages/server/test/ob15-compose.test.mjs` checks the running stack, but needs Docker and is not a board check. | TLS in front of the app (left to the operator's proxy, nothing tests it). The slice-2 tests are not in the board checks yet |
 | Load | partial | `packages/server/test/ob15-r2-slo.test.mjs` and the owner-approved latency SLO PS-01 (counts on the linux-ref machine only, see OB15-R2 on the board) | a load test on the Lean template app. Nothing measures throughput on one host yet |
+
+## Slice 2 <!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
+
+- **App kill** (`lf11-app-kill.test.mjs`, child fixture `packages/server/test/fixtures/lf11-app.mjs`):
+  - the test starts the server as a child process on its own throwaway database and signs in once (it keeps the refresh token);
+  - it sends 30 sign-ins over about 0.5 s and kills the process with SIGKILL 150 ms in;
+  - it counts only the sign-ins answered 200 and checks that `user_sessions` grew by at least that many;
+  - it starts a new process: readiness 200, the old refresh token refreshes, a new sign-in is stored.
+
+  The test kills only processes it spawned (a guard test checks this). It does not fault the database.
+- **Host profile** (`lf11-host-profile.test.mjs`): reads `templates/tarball-app/Dockerfile` (last stage) and `compose.yaml` (parsed). It needs no Docker.
+- **Red checks:**
+  - `USER root` in the Dockerfile ⇒ red;
+  - a published `5432:5432` on `db` ⇒ red;
+  - deleting the session rows after the kill ⇒ red ("every acknowledged sign-in left its session row").
 
 ## The database-drop test (slice 1)
 
