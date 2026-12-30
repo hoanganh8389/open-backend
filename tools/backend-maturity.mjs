@@ -14,6 +14,8 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseTap, sha256, checkResult } from './trust-scoreboard.mjs';
+// [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — FR gates read journey-evidence@1 records (tools/journey-evidence.mjs)
+import { FILES as JFILES, frGateStatus, journeyStatus, loadRecords } from './journey-evidence.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const DIR = 'docs/backend-maturity';
@@ -64,9 +66,11 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
   return bad;
 }
 
-/** M2A readiness: no journey evidence kind exists yet, so every release gate is NOT_RUN; readiness = PASS / required (never estimated). */
-export function m2aReadiness(r) {
-  const gates = (r.releaseGates?.gates ?? []).map((g) => ({ ...g, status: 'NOT_RUN' }));
+/** M2A readiness: an FR gate is PASS only when every journey it lists has a valid journey-evidence@1 record AND every gate in its mapsTo is PASS (owner 2026-12-30);
+ *  readiness = PASS / required (never estimated). journeys: id ⇒ { status, why }; lean: LEAN gate id ⇒ status. Missing input ⇒ NOT_RUN. */
+// [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — status from journey records + mapped gates instead of a fixed NOT_RUN
+export function m2aReadiness(r, { journeys = {}, lean = {} } = {}) {
+  const gates = (r.releaseGates?.gates ?? []).map((g) => { const s = frGateStatus(g, journeys, lean); return { ...g, status: s.status, why: s.why }; });
   const pass = gates.filter((g) => g.status === 'PASS').length;
   return { gates, pass, required: gates.length, readiness: gates.length ? Math.round(100 * pass / gates.length) : 0 };
 }
@@ -113,7 +117,7 @@ export function board(r, evidence, current) {
 }
 
 /** Markdown board. */
-export function render(r, b) {
+export function render(r, b, journeys = {}) {
   const L = [];
   L.push('<!-- [2026-12-27 11:07 PM Johnny Chu - Chu Hoàng Anh] OB-L0-01 -->');
   L.push('# Open Backend — Lean maturity board');
@@ -151,15 +155,15 @@ export function render(r, b) {
   L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
   L.push('');
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release view + LF work packages (status from rubric, never a checkmark typed into the board)
-  const m = m2aReadiness(r);
+  const m = m2aReadiness(r, { journeys, lean: Object.fromEntries(b.gates.map((g) => [g.id, g.status])) });
   if (m.required) {
     L.push('## M2A Launchable Preview gates');
     L.push('');
-    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only on journey evidence (pinned artifact, real PostgreSQL, external consumer); none is recorded yet. M2A is a sub-release gate, not a maturity stage.`);
+    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only when every journey it lists has a valid \`journey-evidence@1\` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. G01–G24 have no status source in this repository yet. M2A is a sub-release gate, not a maturity stage.`);
     L.push('');
-    L.push('| Gate | Lane | What | Maps to | Journey | Status |');
-    L.push('|---|---|---|---|---|---|');
-    for (const g of m.gates) L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${g.status} |`);
+    L.push('| Gate | Lane | What | Maps to | Journey | Status | Why |');
+    L.push('|---|---|---|---|---|---|---|');
+    for (const g of m.gates) L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${g.status} | ${g.why} |`);
     L.push('');
   }
   const wp = r.workPackages?.items ?? [];
@@ -223,10 +227,14 @@ if (isMain) {
     writeFileSync(path.join(ROOT, FILES.evidence), JSON.stringify(evidence, null, 2) + '\n');
   }
   const b = board(rubric, evidence, current);
-  const md = render(rubric, b);
+  // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — journey records feed the M2A gates
+  const jdefs = read(JFILES.defs);
+  const journeys = journeyStatus(jdefs, loadRecords(ROOT).records);
+  const lean = Object.fromEntries(b.gates.map((g) => [g.id, g.status]));
+  const md = render(rubric, b, journeys);
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — JSON view carries M2A readiness and LF status too
-  const m2a = m2aReadiness(rubric);
-  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status }) => ({ id, status })) }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
+  const m2a = m2aReadiness(rubric, { journeys, lean });
+  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status, why }) => ({ id, status, why })), journeys }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     const same = (f, s) => existsSync(path.join(ROOT, f)) && readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n') === s;
     if (!same(FILES.md, md) || !same(FILES.json, json)) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
