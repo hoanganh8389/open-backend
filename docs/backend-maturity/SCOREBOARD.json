@@ -895,8 +895,8 @@
     {
       "id": "G01",
       "status": "PASS",
-      "why": "every listed check PASS on current evidence",
-      "source": "checks"
+      "why": "J01: record J01-v0.9.18.json; supporting checks: PASS",
+      "source": "journey"
     },
     {
       "id": "G02",

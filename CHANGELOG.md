@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source -->
+- **G01 is judged on the published release.** Its source is now the J01 journey record pinned to `journeys.json › target.tag` (new `journey` source kind). The source-tree tests (release-signature, lean01-pinned-artifact) stay as supporting checks: they can make G01 FAIL, never PASS on their own. On v0.9.18 G01 is PASS (J01 record valid), so FR01 still passes and readiness stays 20. Test: `packages/platform/test/backend-maturity.test.mjs`.
+
 <!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 -->
 - **LF-12 round 2 record (owner decision 2026-12-30, option b).** The task was changed after the first baseline (two servers, a store with an atomic `setIfAbsent`, 12 private hidden checks including H11 and H12, frozen and hashed before the first run). Arm A, 5 context-free agent runs without Silk: 5/5 pass all 12 checks, so no Silk rule was drafted and arm B was not run; the failure loop is still not shown. Recorded in `docs/receipts/external/lf12-record-payment-once/round-2/` and checked by `lf12-paired-runs.test.mjs`.
 
