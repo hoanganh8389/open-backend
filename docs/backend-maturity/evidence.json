@@ -1964,9 +1964,9 @@
       "at": "2026-12-28T19:55:07.228Z"
     },
     "packages/cli/test/ob09-r2-receipt.test.mjs": {
-      "sha": "7a7036ea1c4db6a246dc75e27a31bde97397f8bb0830836abb1378371a4a6f0a",
+      "sha": "0f6959d1295c24fc07e54b91e8056fcd3b0a28c22bd25dd107d652c0d37c582e",
       "exit": 0,
-      "ms": 637,
+      "ms": 639,
       "tests": [
         {
           "name": "biên nhận OB09-R2: khuôn, máy, commit đo có trong kho",
@@ -1983,10 +1983,14 @@
         {
           "name": "biên nhận OB09-R2 (warm): N ≥ 3, mọi lượt qua, đủ bước, trung vị / lớn nhất tính lại đúng",
           "status": "pass"
+        },
+        {
+          "name": "biên nhận OB09-R2: bản 0.9.17 còn làm lịch sử, bản hiện hành đo trên release đã phát hành",
+          "status": "pass"
         }
       ],
-      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
-      "at": "2026-12-29T05:11:18.342Z"
+      "commit": "4c0cb424ca7853bd6b3661bc3e3c7a5a67d81941",
+      "at": "2026-12-30T15:13:17.010Z"
     },
     "packages/platform/test/ob15-rate-limit.test.mjs": {
       "sha": "c99bd0dc0a821d73cdf01b288f1fcea775cd07fb206315b5fd847a518436e799",
@@ -2583,9 +2587,9 @@
       "at": "2026-12-29T07:54:50.250Z"
     },
     "packages/cli/test/lean06-time-to-first.test.mjs": {
-      "sha": "051e9779b0a5d2b4849f2d70eb3c7c6b4f6edc42dffa21d7bc5339eba407797a",
+      "sha": "0300e11cdc7a0d7794aaa77a5396ca07fd4fa04a95dda2f48f4a325235fe1cb1",
       "exit": 0,
-      "ms": 557,
+      "ms": 791,
       "tests": [
         {
           "name": "LEAN-06 bản ghi đã cam kết: đúng khối README hiện tại, lượt đạt mỗi chế độ, số khớp lượt, có mốc + điều kiện",
@@ -2600,8 +2604,8 @@
           "status": "pass"
         }
       ],
-      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
-      "at": "2026-12-29T05:11:18.972Z"
+      "commit": "4c0cb424ca7853bd6b3661bc3e3c7a5a67d81941",
+      "at": "2026-12-30T15:13:17.955Z"
     },
     "packages/platform/test/lean07-reuse-receipts.test.mjs": {
       "sha": "801610de8f5623b6aa33c456ed20eaf5e3207a68647891c77ac54291165a98e6",
@@ -2708,9 +2712,9 @@
       "at": "2026-12-29T08:19:35.613Z"
     },
     "packages/cli/test/lean10-footprint.test.mjs": {
-      "sha": "249e3bbb7c49dc66b5b79e7bb8bb3473c551f12e9cc716ef3b75210229668c06",
+      "sha": "8f1d7998a6058a3f14ac69f43eb7299545477c7bda639d1adcb21d021867f85e",
       "exit": 0,
-      "ms": 4757,
+      "ms": 1125,
       "tests": [
         {
           "name": "the committed LEAN-10 record passes its check; its commit exists; the markdown carries the numbers",
@@ -2723,10 +2727,14 @@
         {
           "name": "the check refuses a record that is old, incomplete, edited or no longer matches the template",
           "status": "pass"
+        },
+        {
+          "name": "LEAN-10: the 0.9.17 record stays as history, the current one measures the published release the README pins",
+          "status": "pass"
         }
       ],
-      "commit": "3269abd915080e37af25803230b65499592d0fd1",
-      "at": "2026-12-29T08:53:08.706Z"
+      "commit": "4c0cb424ca7853bd6b3661bc3e3c7a5a67d81941",
+      "at": "2026-12-30T15:13:19.169Z"
     },
     "packages/cli/test/lean02-runtime.test.mjs": {
       "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",

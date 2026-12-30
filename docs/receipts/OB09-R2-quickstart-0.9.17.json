@@ -1,0 +1,210 @@
+{
+  "schema": "ob09-r2-quickstart@2",
+  "preconditions": [
+    "A PostgreSQL server is already running and reachable; the measurement connects with a role allowed to CREATE DATABASE and each run gets a new empty database. Starting PostgreSQL is not counted.",
+    "Node.js and npm are already installed (versions in machine); installing them is not counted.",
+    "The core comes from release tarballs packed from the current source before the runs (packSeconds, not counted); the app is built in a temporary folder outside the repository and never reads a core checkout.",
+    "Network access to the npm registry: cold runs download every registry package into a new empty cache; warm runs share one cache filled by an uncounted priming run.",
+    "Port 4100 on 127.0.0.1 is free; runs are sequential on one machine; other load on the machine or the PostgreSQL server is not controlled.",
+    "Time to first backend = init + install + migrate + install-modules + bootstrap + start-ready; time to first authenticated CRUD = that + first-crud. Measured only: no target is set (owner decision pending, FR07)."
+  ],
+  "generatedAt": "2026-12-29T04:57:24.935Z",
+  "version": "0.9.17",
+  "source": {
+    "commit": "31d58cf2d4b6aa3bdb24169f7a396e2733c4d683",
+    "dirty": false
+  },
+  "readme": "templates/tarball-app/README.md#bizcity:quickstart",
+  "commands": [
+    "export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp",
+    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp",
+    "cd myapp",
+    "npm install",
+    "node --env-file=.env ops.mjs migrate",
+    "node --env-file=.env ops.mjs install",
+    "node --env-file=.env ops.mjs bootstrap",
+    "node --env-file=.env --env-file=.env.run main.mjs",
+    "curl http://127.0.0.1:4100/api/v1/system/health/ready",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<from .owner-signin.txt>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H \"authorization: Bearer <accessToken>\" -H \"content-type: application/json\" -d '{\"currentPassword\":\"<from .owner-signin.txt>\",\"newPassword\":\"<your own>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<your own>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\" -H \"idempotency-key: first-note-0001\" -H \"content-type: application/json\" -d '{\"title\":\"first note\"}'",
+    "curl http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\""
+  ],
+  "substitution": "the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.",
+  "machine": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGb": 64,
+    "node": "v24.15.0",
+    "npm": "11.12.1",
+    "postgres": "16.15",
+    "superuserLogin": true
+  },
+  "packSeconds": 68.1,
+  "modes": {
+    "cold": {
+      "note": "A new empty npm cache folder each run (`npm_config_cache`): every registry package is downloaded.",
+      "runs": [
+        {
+          "ok": true,
+          "steps": {
+            "init": 43.8,
+            "install": 29.3,
+            "migrate": 11.7,
+            "install-modules": 6.9,
+            "bootstrap": 9.9,
+            "start-ready": 9.3,
+            "first-crud": 0.9
+          },
+          "total": 111.8
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 38.4,
+            "install": 34.3,
+            "migrate": 8,
+            "install-modules": 4.5,
+            "bootstrap": 5.5,
+            "start-ready": 7,
+            "first-crud": 1.1
+          },
+          "total": 99
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 28.2,
+            "install": 29.4,
+            "migrate": 8.3,
+            "install-modules": 4.5,
+            "bootstrap": 4.6,
+            "start-ready": 5.5,
+            "first-crud": 0.9
+          },
+          "total": 81.4
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "passed": 3,
+        "failed": 0,
+        "median": {
+          "init": 38.4,
+          "install": 29.4,
+          "migrate": 8.3,
+          "install-modules": 4.5,
+          "bootstrap": 5.5,
+          "start-ready": 7,
+          "first-crud": 0.9,
+          "total": 99
+        },
+        "max": {
+          "init": 43.8,
+          "install": 34.3,
+          "migrate": 11.7,
+          "install-modules": 6.9,
+          "bootstrap": 9.9,
+          "start-ready": 9.3,
+          "first-crud": 1.1,
+          "total": 111.8
+        },
+        "milestones": {
+          "firstBackendS": {
+            "median": 97.7,
+            "max": 110.9
+          },
+          "firstCrudS": {
+            "median": 98.8,
+            "max": 111.8
+          }
+        }
+      }
+    },
+    "warm": {
+      "note": "One npm cache folder shared by the runs, filled by one uncounted priming run first.",
+      "runs": [
+        {
+          "ok": true,
+          "steps": {
+            "init": 5,
+            "install": 25.7,
+            "migrate": 11.5,
+            "install-modules": 2.9,
+            "bootstrap": 3.6,
+            "start-ready": 5,
+            "first-crud": 0.9
+          },
+          "total": 54.6
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 6.6,
+            "install": 29.1,
+            "migrate": 10.6,
+            "install-modules": 5.3,
+            "bootstrap": 4.5,
+            "start-ready": 5.9,
+            "first-crud": 0.9
+          },
+          "total": 62.9
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 6.6,
+            "install": 31,
+            "migrate": 8.6,
+            "install-modules": 3.6,
+            "bootstrap": 5,
+            "start-ready": 7.1,
+            "first-crud": 1
+          },
+          "total": 63
+        }
+      ],
+      "summary": {
+        "runs": 3,
+        "passed": 3,
+        "failed": 0,
+        "median": {
+          "init": 6.6,
+          "install": 29.1,
+          "migrate": 10.6,
+          "install-modules": 3.6,
+          "bootstrap": 4.5,
+          "start-ready": 5.9,
+          "first-crud": 0.9,
+          "total": 62.9
+        },
+        "max": {
+          "init": 6.6,
+          "install": 31,
+          "migrate": 11.5,
+          "install-modules": 5.3,
+          "bootstrap": 5,
+          "start-ready": 7.1,
+          "first-crud": 1,
+          "total": 63
+        },
+        "milestones": {
+          "firstBackendS": {
+            "median": 61.9,
+            "max": 62
+          },
+          "firstCrudS": {
+            "median": 62.9,
+            "max": 62.9
+          }
+        }
+      }
+    }
+  },
+  "warmPrime": {
+    "ok": true,
+    "total": 83.2
+  }
+}

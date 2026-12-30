@@ -160,7 +160,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/ob09-r2-quickstart-readme.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
-| OB09 | `packages/cli/test/ob09-r2-receipt.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB09 | `packages/cli/test/ob09-r2-receipt.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/ob01-r2-init.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/event-engine-spec.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/app-webhook.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
