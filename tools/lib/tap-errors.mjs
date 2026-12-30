@@ -1,4 +1,4 @@
-// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): câu báo của assertion đỏ trong đầu ra TAP của node --test (khối YAML "error:").
+// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): câu báo của assertion đỏ trong đầu ra TAP của node --test (khối YAML "error:").
 export function tapErrors(tap) {
   const lines = String(tap ?? '').split(/\r?\n/); const out = []; let name = '';
   for (let i = 0; i < lines.length && out.length < 3; i++) {

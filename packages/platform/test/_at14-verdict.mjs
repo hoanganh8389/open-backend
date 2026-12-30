@@ -1,4 +1,4 @@
-// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): phán quyết của item-perf (2) tách ra thành hàm thuần để thử được không cần CSDL.
+// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): phán quyết của item-perf (2) tách ra thành hàm thuần để thử được không cần CSDL.
 //   Một lần đo đỏ khi: trung vị ≥ 1000 ms · không đọc được thống kê dòng · số dòng đọc mỗi lần gọi ×≥ 2 (50 lần đầu → 50 lần cuối).
 //   Lần đo 1 đỏ ⇒ đo lại MỘT lần; chỉ chặn khi lần 2 cũng đỏ. Lần 2 chạy trên bảng đã có dữ liệu của lần 1 nên tỉ lệ ×2 bị pha loãng
 //   (đo thật, cấy quét cả bảng: lần 1 ×4,18, lần 2 chỉ ×1,59) ⇒ lần 2 chặn THÊM trên độ dốc: số dòng đọc thêm mỗi lần gọi trên mỗi lần gọi đã ghi

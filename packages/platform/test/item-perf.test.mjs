@@ -95,7 +95,7 @@ test('AT14: tải công bố (30 chuỗi × 7 bước) — không N+1, trễ kh�
   assert.ok(q7 < q1 * 7, `N+1: lô 7 bước = ${q7} truy vấn, lô 1 bước = ${q1} (phải < ${q1 * 7})`);
 
   // (2) tải công bố
-  // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): cổng đầy đủ của OB-L4 đỏ ở đây khi mã đúng (chạy riêng 2/2 qua). Hai cái CHẶN của (2) đo dưới tải của máy dùng chung.
+  // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): cổng đầy đủ của OB-L4 đỏ ở đây khi mã đúng (chạy riêng 2/2 qua). Hai cái CHẶN của (2) đo dưới tải của máy dùng chung.
   //   Nay: đo một lần; nếu một cái CHẶN đỏ thì GHI số đo lần đầu (out.attempts[0]) rồi đo lại MỘT lần trên chuỗi mới; chỉ chặn khi CẢ HAI lần đỏ.
   //   Không giấu hồi quy thật: ca cấy scan / const đỏ ở cả hai lần (hồi quy là tất định, tải thì không). Lần đầu đỏ luôn hiện trong số đo và trong dòng của kiem-uif.
   const tablesBefore = await tables(); const TOTAL = CHAINS * 7; const WARM = path.length; const WIN = 50;

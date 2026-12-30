@@ -17,9 +17,22 @@ This page lists, for each area, the test that backs it and what it does not cove
 | Upgrade | covered | `packages/cli/test/upgrade.test.mjs`, `packages/server/test/at33-tarball-app-upgrade.test.mjs` (the packed template app moves to a new core) | — |
 | Fault: database connections drop | covered | `packages/server/test/lf11-db-fault.test.mjs` (this PR), `packages/platform/test/l202-mat-ket-noi.test.mjs` (platform level) | — |
 | Fault: app process killed | covered | `packages/server/test/lf11-app-kill.test.mjs` (slice 2): SIGKILL while sign-ins are in flight, then a new process. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process answers ready and takes writes. | — |
-| Fault: other | partial | `packages/platform/test/stab-crash-durability.test.mjs` (SIGKILL of a child process, every ACK has its row) | disk full; PostgreSQL server restart (would touch the shared test container, not done) |
+| Fault: PostgreSQL server restart | covered when Docker is present | <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 --> `packages/server/test/lf11-pg-restart.test.mjs` (slice 3), on its own throwaway PostgreSQL container: while the server is stopped, readiness answers 503 (database check) and a write fails as 5xx; after it starts, readiness is 200 again, the postmaster start time changed, every session acknowledged before is still there, an old refresh token refreshes, and a new write works. | Without Docker, or without the local `postgres:16-alpine` image, it is SKIP, not PASS. Not in the board checks yet. A crash of PostgreSQL itself (kill -9, recovery from WAL) is not tested: `docker stop` is a clean fast shutdown |
+| Fault: other | partial | `packages/platform/test/stab-crash-durability.test.mjs` (SIGKILL of a child process, every ACK has its row) | disk full |
 | Security | partial | `packages/server/test/at16-isolation.test.mjs`, `packages/platform/test/stab-si01-tenant-isolation.test.mjs`, `stab-si02-authorization.test.mjs`, `stab-si03-revocation.test.mjs`, `lean09-runtime-denial.test.mjs`, `packages/platform/test/ob15-rate-limit.test.mjs` (general rate limit, opt-in). Host profile of the Lean template, from its files: `packages/server/test/lf11-host-profile.test.mjs` (slice 2). The runtime image runs as a non-root user. Only the app publishes a port, bound to 127.0.0.1 unless `APP_BIND` says otherwise. PostgreSQL and setup publish nothing. No service is privileged, uses host networking or mounts the Docker socket. `packages/server/test/ob15-compose.test.mjs` checks the running stack, but needs Docker and is not a board check. | TLS in front of the app (left to the operator's proxy, nothing tests it). The slice-2 tests are not in the board checks yet |
 | Load | partial | `packages/server/test/ob15-r2-slo.test.mjs` and the owner-approved latency SLO PS-01 (counts on the linux-ref machine only, see OB15-R2 on the board) | a load test on the Lean template app. Nothing measures throughput on one host yet |
+
+## Slice 3 <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
+
+- **PostgreSQL server restart** (`lf11-pg-restart.test.mjs`):
+  - the test starts its own container from `postgres:16-alpine`. It has a unique name (`oc-lf11-pgr-p<pid>-<hex>`), the label `oc.lf11-pg-restart`, and a free port on 127.0.0.1;
+  - it builds a throwaway database there with the usual helper and runs `createServer({ profile: 'dev', auth: true })` on it as `oc_app`;
+  - it makes 5 sign-ins (all answered 200) and counts `user_sessions`;
+  - `docker stop`: readiness 503 with `checks.database: fail`, and a sign-in answers 5xx without hanging;
+  - `docker start` on the same data: readiness 200 again, `pg_postmaster_start_time()` changed, the same session count, a refresh token from before the restart refreshes, a new sign-in works, and no `uncaughtException` / `unhandledRejection` was raised.
+- **Guard:** every `docker stop / start / rm` goes through `ownCt()`, which accepts only the name this process generated (a test checks it refuses `ob-baseline-pg` and `oc-test-pg`). The container is removed in `after()` and on process exit, also when the test fails. The shared test server is never touched.
+- **No Docker** (or no local image; the test does not pull): SKIP with the reason, e.g. `no Docker server here (docker version: ENOENT)`.
+- **Red check:** with the pool error listener switched off in the built platform (`watchPoolErrors` a no-op), the test fails on `terminating connection due to administrator command` / `Connection terminated unexpectedly`.
 
 ## Slice 2 <!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
 

@@ -156,7 +156,7 @@ const rejected = (fn) => { try { fn(); return null; } catch (e) { return e; } };
 }
 
 /* UIF-C8 [UIF-OS-4b], UIF-C9 [UIF-OS-4c] — cần CSDL: chạy bộ test thật, không tự dựng lại */
-// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): bộ test CSDL đỏ ⇒ in câu báo của assertion đỏ (có số đo) vào log cổng.
+// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): bộ test CSDL đỏ ⇒ in câu báo của assertion đỏ (có số đo) vào log cổng.
 //   Hàm đọc ở tools/lib/tap-errors.mjs. Trước chỉ in "bộ test thoát 1, fail=1" ⇒ ca đỏ của OB-L4 mất số đo khi log bị ghi đè. Đọc khối YAML "error:" của TAP; tối đa 3 lỗi, mỗi lỗi 600 ký tự.
 function runDbSuite(id, file, minTests, what, { env = {}, timeout = 240000, after } = {}) {
   if (!process.env.TEST_DATABASE_URL) { add(id, 'SKIP', `không có TEST_DATABASE_URL — chưa chứng minh ${what} chạy thật trên PostgreSQL`); return; }
@@ -185,7 +185,7 @@ runDbSuite('UIF-C14.business-template', 'templates/item-business-app/test/golden
 const at14Out = path.join(tmpdir(), `uif-at14-${process.pid}.json`);
 // [2026-12-29 11:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16 in trung vị đầu/cuối, tăng trễ (chỉ ghi) và số dòng đọc mỗi lần gọi (cái chặn mới) thay cho p95 hai cửa sổ.
 runDbSuite('UIF-C16.perf', 'packages/platform/test/item-perf.test.mjs', 1, 'AT14 gọn CSDL + hiệu năng của cổng ghi: không N+1, trễ không xấu đi theo kích thước, chỉ mục dùng được, 0 bảng mới', {
-  // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): đo lại 1 lần khi lần đầu đỏ ⇒ trần thời gian gấp đôi.
+  // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): đo lại 1 lần khi lần đầu đỏ ⇒ trần thời gian gấp đôi.
   env: { UIF_AT14_OUT: at14Out }, timeout: 900000,
   after: () => { try { const m = JSON.parse(readFileSync(at14Out, 'utf8')); return ` [tải ${m.load.calls} lần gọi; ${m.queries.batch1} truy vấn/bước lẻ, lô 7 bước ${m.queries.batch7}; p50 ${m.latency_ms.p50} ms, p95 ${m.latency_ms.p95} ms; trung vị đầu ${m.latency_ms.first_p50} → cuối ${m.latency_ms.last_p50} (×${m.latency_ms.grow_raw}, chỉ ghi); dòng đọc/lần gọi ${m.rows_read_per_call.first} → ${m.rows_read_per_call.last} (×${m.rows_read_per_call.grow}, chặn < 2×); bảng ${m.tables.before}→${m.tables.after}${m.retried ? `; LẦN ĐO 1 ĐỎ (${m.attempts[0].fails.join("; ")}) ⇒ đo lại 1 lần, qua` : ""}]`; } catch { return ''; } },
 });
@@ -223,7 +223,7 @@ runDbSuite('UIF-C9.journey', 'packages/platform/test/item-journey.test.mjs', 7, 
   for (const [at, ids] of Object.entries(COVER)) {
     const st = ids.map((i) => byId[i]);
     if (st.some((x) => x === undefined)) f.push(at + ': kiểm tra ' + ids.filter((i) => byId[i] === undefined).join(', ') + ' không còn trong kiem-uif');
-    // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): nêu tên kiểm tra đang đỏ ⇒ thấy ngay C15 đỏ chỉ vì nó (không lỗi riêng).
+    // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): nêu tên kiểm tra đang đỏ ⇒ thấy ngay C15 đỏ chỉ vì nó (không lỗi riêng).
     else if (st.some((x) => x === 'FAIL')) f.push(at + ': kiểm tra chứng minh nó đang đỏ (' + ids.filter((i) => byId[i] === 'FAIL').join(', ') + ')');
     else if (st.some((x) => x === 'SKIP')) notRun.push(at); else proven.push(at);
   }

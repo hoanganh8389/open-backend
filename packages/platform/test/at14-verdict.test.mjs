@@ -1,4 +1,4 @@
-// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-313): luật đo lại của item-perf thử bằng SỐ ĐO THẬT (không cần CSDL).
+// [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): luật đo lại của item-perf thử bằng SỐ ĐO THẬT (không cần CSDL).
 //   Ca cấy tất định (scan, const) phải đỏ ở lần 1 VÀ vẫn đỏ sau khi đo lại; ca đỏ vì tải / thống kê trễ (lần 1 đỏ, lần 2 sạch) thì qua, và lần 1 vẫn được ghi.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
