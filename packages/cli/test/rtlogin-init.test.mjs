@@ -49,3 +49,11 @@ test('renderInit never prints the runtime password, and says which login the ser
   const off = renderInit({ ...base, databaseUrl: false, runtimeLogin: false });
   assert.match(off, /DB_SET_ROLE=app_runtime/);
 });
+
+test('scramVerifier: PostgreSQL format SCRAM-SHA-256$<iter>:<salt>$<StoredKey>:<ServerKey> (a malformed one would be hashed again as a plain password)', async () => {
+  const { scramVerifier } = await import('../../platform/dist/db/runtime-role.js');
+  const v = scramVerifier('abcdefabcdefabcdefabcdefabcdef', Buffer.alloc(16, 7));
+  assert.match(v, /^SCRAM-SHA-256\$4096:[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$/);
+  assert.equal(v, scramVerifier('abcdefabcdefabcdefabcdefabcdef', Buffer.alloc(16, 7)), 'deterministic for a given salt');
+  assert.notEqual(v.split('$')[2], scramVerifier('abcdefabcdefabcdefabcdefabcdeg', Buffer.alloc(16, 7)).split('$')[2]);
+});
