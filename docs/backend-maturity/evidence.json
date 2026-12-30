@@ -1720,9 +1720,9 @@
       "at": "2026-12-28T12:33:00.162Z"
     },
     "packages/cli/test/ob01-r2-init.test.mjs": {
-      "sha": "f239786141f62b66003861cdd2990753021752897fb3a6c2b258be2641f4970e",
+      "sha": "b57c643dfbb25ae177cc33cbb322a610a4f02bfdf42535441908c02f67f54561",
       "exit": 0,
-      "ms": 124462,
+      "ms": 76511,
       "tests": [
         {
           "name": "init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có tệp ⇒ từ chối",
@@ -1733,8 +1733,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c98f2fade3cb8164ef3764bcb0e806e0a999886b",
-      "at": "2026-12-30T16:13:04.683Z"
+      "commit": "b05b13eb013e272f482dfe94bf6ca82a69ef5b55",
+      "at": "2026-12-30T19:19:53.916Z"
     },
     "packages/platform/test/ob03-r2a-access.test.mjs": {
       "sha": "4bb2242c105c8d23d7c828dc67e1f58da503f8b8bb559c20d845283a9db061c5",
@@ -2455,17 +2455,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "fd3e8d809a5cb87d8cc555900bc025987c9c036b9cfed80cd28b5df878f91b53",
+      "sha": "2e578c61d94dbafb4f68f78e4fff9700e759657bf36b6de8856ff59b48afc666",
       "exit": 0,
-      "ms": 261820,
+      "ms": 119224,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "98fff2779cf2bef04827347cc49f9e989dc25666",
-      "at": "2026-12-30T17:27:25.634Z"
+      "commit": "b05b13eb013e272f482dfe94bf6ca82a69ef5b55",
+      "at": "2026-12-30T19:23:00.482Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -2939,17 +2939,17 @@
       "at": "2026-12-29T15:58:01.618Z"
     },
     "packages/server/test/fr04-artifact-collection.test.mjs": {
-      "sha": "01a138c6bc1ec55acca6b0791ee510cf5490a8d874984e03cdc034e71f7047b7",
+      "sha": "39ea4a5e03c51773e8ef59a534a9a706a7931875810894acbb3d0af925084623",
       "exit": 0,
-      "ms": 67881,
+      "ms": 67199,
       "tests": [
         {
           "name": "FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệu che, sai kiểu không ghi",
           "status": "pass"
         }
       ],
-      "commit": "7ac2695390468bc004381090c4dfe08a9ed1b1bc",
-      "at": "2026-12-30T16:43:03.697Z"
+      "commit": "b05b13eb013e272f482dfe94bf6ca82a69ef5b55",
+      "at": "2026-12-30T19:21:01.207Z"
     },
     "packages/server/test/ob08-files-list.test.mjs": {
       "sha": "7157b44c9ec0b3053ef074c897094108d27c72f2ce59f8be4fb40084f837d394",
