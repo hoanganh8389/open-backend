@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 -->
+- **A full database disk answers 503 `NOT_READY` / `DB_DISK_FULL`, not 500 (L-317).** A write refused with SQLSTATE 53100 now carries a reason and a remedy and is retryable. Reads and readiness keep working. LF-11 slice 5 (`lf11-disk-full.test.mjs`) proves it on the test's own PostgreSQL container with PGDATA on a size-limited tmpfs: the fill, the refusal, writes resuming once space is freed, nothing committed lost. It is an OB15 board check; without Docker it is SKIP.
 <!-- [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
 - **Upgrade notes: the L-315 security entry is complete.** `docs/UPGRADING-AFTER-0.9.18.md` › Security fixes now says, from #1307: what was exposed (MCP list / call / approve across servers of one process; permission checks and write confirmation still applied; OpenAPI documentation only; HTTP routes never), what changed (`mountActions` records per app, MCP fails closed, `mountedActions` / `actionsOf`), and the known debt L-316 (`callAction`, `/system/capabilities`, registry index, lock digest still process-wide).
 
