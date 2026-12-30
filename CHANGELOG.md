@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:54 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 J01 README -->
+- **Template README: DEGRADED with `role: warn` is expected on the Lean preview path, and the README now says why.**
+  - `migrate` creates the runtime role, so the login role needs `CREATEROLE`. The readiness check counts that login as privileged, because `RESET ROLE` can go back up from the runtime role.
+  - The old sentence ("a non-superuser owner role gives a clean READY") did not hold. The real J01 run on v0.9.18 showed DEGRADED.
+  - Separate migrate and start logins are proposed and wait for the owner. Docs only, no code.
+
 <!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
 - **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).
 
