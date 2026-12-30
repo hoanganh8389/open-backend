@@ -488,7 +488,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     try { holdFor(await pendingMigrations(undefined, { sources })); } catch { schemaCheckedAt = Date.now(); /* keep the hold; readiness reports the error */ }
   }
   let registryFindings: string[] = []; // UAR-AT-08 — điền ở bước 7 (sau extend)
-  // [2026-12-31 04:08 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-323: readiness has a time limit (DB_READY_TIMEOUT_MS, default 5000). A frozen database made the probe itself hang
+  // [2026-12-31 04:08 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: readiness has a time limit (DB_READY_TIMEOUT_MS, default 5000). A frozen database made the probe itself hang
   //   (orchestrators then saw a timeout, not a 503 with a reason). Over the limit ⇒ database: fail DB_TIMEOUT; the checks still running finish in the background.
   async function readiness(): Promise<{ ok: boolean; checks: Record<string, string> }> {
     const [{ env: penv }, { withDbTimeout }] = await Promise.all([import('@bizcity/platform/config/env'), import('@bizcity/platform/db/timeouts')]);
@@ -529,7 +529,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         ].filter(Boolean);
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
-    // [2026-12-31 04:11 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT, same as the readiness limit (L-323)
+    // [2026-12-31 04:11 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT, same as the readiness limit (L-324)
     } catch (e) { checks.database = (e as { code?: string }).code === 'BIZCITY_DB_TIMEOUT' ? `fail: DB_TIMEOUT ${(e as Error).message}` : `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
     // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
     //   with the fix, instead of every request answering a misleading error
@@ -595,7 +595,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       .map(([k, v]) => [k, [...new Set([...v.matchAll(/(?:^(?:warn|fail):\s*|;\s*)([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)].map((m) => m[1]))]] as const).filter(([, c]) => c.length));
     const withReasons = Object.keys(reasons).length ? { reasons } : {};
     // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — the reason code travels with the 503, so a caller does not have to read the checks
-    // [2026-12-31 04:09 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a readiness that ran out of time carries reason DB_TIMEOUT (L-323)
+    // [2026-12-31 04:09 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a readiness that ran out of time carries reason DB_TIMEOUT (L-324)
     if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...withReasons, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}), ...(r.checks.database?.startsWith('fail: DB_TIMEOUT') ? { reason: 'DB_TIMEOUT' } : {}) });
     return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...withReasons, ...info() });
   });

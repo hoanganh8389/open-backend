@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // @bizcity-layer P+A data
-// [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-323: time limits of the runtime pool, one place. Before: no connect / checkout / statement limit, so a frozen
+// [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: time limits of the runtime pool, one place. Before: no connect / checkout / statement limit, so a frozen
 //   PostgreSQL (process stopped, sockets still open) made every request and the readiness probe wait forever.
 import type pg from 'pg';
 import { env } from '../config/env.js';

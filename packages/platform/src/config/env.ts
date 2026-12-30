@@ -48,7 +48,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url().default('postgres://ketoan:ketoan@localhost:5434/ketoan'),
   /** Chuyển sang vai trò này sau khi kết nối (SET ROLE) — chạy test / CI dưới vai trò không superuser để RLS có hiệu lực (PHASE-007). Bản thật: kết nối thẳng bằng DB_APP_USER. */
   DB_SET_ROLE: z.string().regex(/^[a-z_][a-z0-9_]*$/, 'Tên vai trò CSDL không hợp lệ').optional(),
-  // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-323: database time limits (ms) of the runtime pool; a frozen database (no answer, sockets open) no longer hangs a request or readiness.
+  // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: database time limits (ms) of the runtime pool; a frozen database (no answer, sockets open) no longer hangs a request or readiness.
   /** Max wait for a ready pooled connection: connect a new one, or wait for a free slot, plus the per-checkout RLS reset. 0 = no limit. Default 5000. */
   DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(0).max(600_000).default(5_000),
   /** Server-side statement_timeout of every runtime pool connection. A handler with timeoutMs sets its own (local) limit. 0 = no limit. Default 60000. */

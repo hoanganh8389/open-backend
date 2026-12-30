@@ -23,7 +23,7 @@ copy of production before you switch.
 9. If a client validates OpenAPI or MCP output schemas strictly, re-generate or re-check it: collection fields and list rows now carry their JSON type (§16).
 10. If your app imports an installed module but does not pass it to `createServer`, rebuild `bizcity.lock.json` once, or production refuses to start with `UAR_LOCK_DRIFT` (§9, Security fixes L-318). <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
 
-11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-323).
+11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
 
 ## Breaking: what can stop working
 
@@ -113,7 +113,7 @@ login. No migration.
 | After `instance restore` and before `migrate apply`, requests answer 503 `NOT_READY` `RUNTIME_ROLE_NO_GRANTS` instead of 422 `POSTING_FAILED`. | #1142 | run `bizcity migrate apply` with `APP_RUNTIME_ROLE` |
 | A placed deny (branch / warehouse / unit) now also counts for a tenant-wide holder, behind the tenant setting `bizcity.authz.placed_deny`, **default `shadow`** (answer unchanged, differences counted). | #1202 | review `GET /api/v1/system/authz-shadow`, then set `on` |
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
-| <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-323). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
+| <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 ## Not breaking, but you probably want to act
@@ -282,8 +282,24 @@ such a client will reject the row; fix the data or declare the field optional. R
     process-wide digest (the algorithm before this change).
   - New exports: `recordServerModules(app, loaded, unloaded, installed)` and `releaseServerModules(app)` (createServer calls both),
     `servingServer()`, `runWithActions(defs, fn, app?)`, and an optional `server` on `registrySnapshot` / `describeRegistry` / `checkRegistry`.
-  - Still process-wide: the per-tenant module switches and `markModulesUnloaded`, which the screens, menus and entity metadata read.
+  - The screens, menus and entity metadata follow the same per-server set since L-323, below. <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server: was "still process-wide" -->
   - Test: `packages/server/test/registry-two-servers.test.mjs` (real `createServer` in child processes, Postgres as `oc_app`).
+  <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server -->
+- **Screens, menus and entity metadata follow the modules of the serving server (L-323).**
+  - The set of modules a server planned but could not load (`markModulesUnloaded`, L-179) was one per process, so a second `createServer`
+    replaced the first one's set. The first server's screens, menu and entity metadata then showed again a module it could not load, and
+    also showed the other server's modules.
+  - Now, inside a request, `unloadedModules()`, `disabledGatedModules()` and `assertModuleKeyEnabled()` read the serving server's own
+    set. It covers modules planned but not loaded, installed but not passed to this server, and loaded only by another server. Without a
+    record (no `createServer`, CLI, boot code), they read the process-wide set as before.
+  - The per-tenant on/off switches stay in the database: two servers on one database share them, as designed.
+  - Unchanged: code that is imported but was never planned by any server nor installed still shows, as it does with a single server.
+    Hiding it would make a server's boot lock depend on which server starts first. <!-- [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 -->
+  - One server: no change, except the L-318 edge case (an installed module whose code is imported but not passed to `createServer`). Its
+    screens and entities are now hidden too, like its lock entries.
+  - New exports: `serverOffModules(server)` and `servingScope` (`core/serving-scope`). `recordServerModules` / `releaseServerModules` now
+    live in `module-registry` and are still exported from `registry-index`.
+  - Test: `packages/server/test/modules-off-two-servers.test.mjs` (child processes, Postgres as `oc_app`).
 
 ## New and off by default
 

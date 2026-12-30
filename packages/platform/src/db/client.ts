@@ -38,7 +38,7 @@ pg.types.setTypeParser(1082, (v) => v);
 let realPool: pg.Pool | undefined;
 function defaultPool(): pg.Pool {
   if (!realPool) {
-    // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — connect / statement (/ query) limits from env (L-323)
+    // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — connect / statement (/ query) limits from env (L-324)
     realPool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10, ...runtimePoolTimeouts() });
     watchPoolErrors(realPool);
   }
@@ -65,7 +65,7 @@ registerSitePool(DEFAULT_SITE_ID, pool);
  * đang chạy (core/request-context.ts), hoặc rỗng khi không có (migration, seed, dispatcher, đăng nhập). Mỗi lần mượn đều ghi lại từ đầu
  * (một câu, cả bizcity.tenant_scope = rỗng) — không tin trạng thái kết nối để lại (H0, L-319). Đặt ngoài giao dịch (set_config(..., false)) nên giữ qua BEGIN / ROLLBACK.
  */
-// [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-323: the whole checkout (pool wait + the H0 reset below) is bounded by DB_CONNECT_TIMEOUT_MS. A frozen server left the reset
+// [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: the whole checkout (pool wait + the H0 reset below) is bounded by DB_CONNECT_TIMEOUT_MS. A frozen server left the reset
 //   statement waiting forever on a warm connection. A connection that arrives late is released with an error (the pool drops it). The H0 statement is unchanged.
 async function checkout(): Promise<pg.PoolClient> {
   {

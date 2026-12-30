@@ -572,7 +572,7 @@
     },
     {
       "date": "2026-12-31",
-      "reason": "LF-11 slice 7 / L-323 (OB-L4, OB-L0 2026-12-31): env thêm DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS, DB_QUERY_TIMEOUT_MS, DB_READY_TIMEOUT_MS (có mặc định); ERROR_REASONS thêm DB_TIMEOUT — chỉ cộng thêm khoá, client cũ không đổi; chỉ ghi lại ba mục này",
+      "reason": "LF-11 slice 7 / L-324 (OB-L4, OB-L0 2026-12-31): env thêm DB_CONNECT_TIMEOUT_MS, DB_STATEMENT_TIMEOUT_MS, DB_QUERY_TIMEOUT_MS, DB_READY_TIMEOUT_MS (có mặc định); ERROR_REASONS thêm DB_TIMEOUT — chỉ cộng thêm khoá, client cũ không đổi; chỉ ghi lại ba mục này",
       "them": 0,
       "doi": 3,
       "doiVD": [
