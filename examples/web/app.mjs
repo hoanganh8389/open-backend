@@ -77,7 +77,7 @@ function App({ call, ketNoi, caiDat }) {
   };
   // [2026-12-04 12:11 PM Johnny Chu - Chu Hoàng Anh] DX-UI Q-DT-5 — UiKitStyles ở gốc: token --overlay cho lớp phủ sheet của view framework
   return h('div', { className: 'vd-app' }, h(UiKitStyles), h(ScreenStyles), h(InspectorStyles), h(DashboardStyles),
-    h('header', { className: 'vd-top' }, h('b', null, 'App mẫu'), h('span', { className: 'vd-sub' }, 'viết bằng khung OpenSilk · dữ liệu thử'),
+    h('header', { className: 'vd-top' }, h('b', null, 'App mẫu'), h('span', { className: 'vd-sub' }, 'viết bằng khung Open Backend · dữ liệu thử'),
       h('span', { style: { flex: 1 } }), h(NotificationBell, { call, onOpenLink: (l) => { if (importLink(l)) location.hash = `#${l}`; else openRef(l); } })),
     h('nav', { className: 'vd-nav', 'aria-label': 'Menu' },
       h('a', { href: `#/${TONG_QUAN}`, className: screen === TONG_QUAN ? 'vd-on' : undefined }, 'Tổng quan'),

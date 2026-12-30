@@ -5,6 +5,9 @@
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 
+<!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
+- **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
+
 <!-- [2026-12-31 04:33 AM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 close-out -->
 - **LF-09 closed on the board.** All four parts of M2B (collection draft from the console, safe migration plan, SDK read, MCP read) are merged (#1188, #1198, #1203, #1207, #1210, #1244, #1252, #1277), and the five LF-09 test files pass 82/82 under the runtime role. The rubric marks LF-09 `merged`; its dependency LF-08 (candidate integration, signing, approval to publish) stays open, so this is merged, not released.
 
