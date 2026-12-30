@@ -1,0 +1,195 @@
+{
+  "schema": "journey-evidence@1",
+  "journey": "J01",
+  "stepsHash": "433c7f366d1d4d780daebbba61be6f7debdad8ff248bbf7be6b65a803f1018c2",
+  "measuredAt": "2026-12-30T11:43:53.896Z",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.18",
+    "publishedAt": "2026-12-30T01:36:58Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.18.tgz",
+        "sha256": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "releaseDigest": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9"
+      },
+      {
+        "name": "bizcity-cli-0.9.18.tgz",
+        "sha256": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "releaseDigest": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b"
+      },
+      {
+        "name": "bizcity-contracts-0.9.18.tgz",
+        "sha256": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "releaseDigest": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.18.tgz",
+        "sha256": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "releaseDigest": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0"
+      },
+      {
+        "name": "bizcity-platform-0.9.18.tgz",
+        "sha256": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "releaseDigest": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c"
+      },
+      {
+        "name": "bizcity-server-0.9.18.tgz",
+        "sha256": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "releaseDigest": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e"
+      },
+      {
+        "name": "bizcity-testing-0.9.18.tgz",
+        "sha256": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "releaseDigest": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.18.tgz",
+        "sha256": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "releaseDigest": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888"
+      },
+      {
+        "name": "migration-app-receipt.json",
+        "sha256": "8fff096600cfe5b664b045c50ae1032ed403de9b3469c0e63dc5dd9953d26ad8",
+        "releaseDigest": "8fff096600cfe5b664b045c50ae1032ed403de9b3469c0e63dc5dd9953d26ad8"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "releaseDigest": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c"
+      },
+      {
+        "name": "release-manifest.json.sig",
+        "sha256": "917d1ff265b3c3a91054a0736f35ae09050b66100992c0caa33979fa36edc34c",
+        "releaseDigest": "917d1ff265b3c3a91054a0736f35ae09050b66100992c0caa33979fa36edc34c"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "releaseDigest": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7"
+      },
+      {
+        "name": "SHA256SUMS",
+        "sha256": "1a54ce4a4bc9c12d8b01e627c1ce547928c3a00e653265dee3dc8d45926be820",
+        "releaseDigest": "1a54ce4a4bc9c12d8b01e627c1ce547928c3a00e653265dee3dc8d45926be820"
+      }
+    ]
+  },
+  "source": {
+    "commit": "2493c4a5642763b540d93dec59817c7e8b8de37d",
+    "dirty": false,
+    "runner": "tools/journey-run.mjs",
+    "consumerScript": "tools/journey-consumer.mjs"
+  },
+  "consumer": {
+    "mode": "container",
+    "outsideRepo": true,
+    "coreCheckout": false,
+    "image": "node:24.15.0-bookworm",
+    "how": "one container with nothing mounted; this journey ran as its own `node consumer.mjs` process; PostgreSQL in a separate fresh container"
+  },
+  "machine": {
+    "os": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "arch": "x64",
+    "node": "v24.15.0",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "postgres": "16.15",
+    "postgresImage": "postgres:16-alpine",
+    "dbRole": "superuser=false createrole=true bypassrls=false",
+    "host": "Windows_NT 10.0.26300 (Docker Desktop)"
+  },
+  "steps": [
+    {
+      "id": "fetch",
+      "status": "pass",
+      "checks": {
+        "releaseFound": true,
+        "published": true,
+        "everyFileDownloaded": true,
+        "needed": true
+      },
+      "detail": "13 assets of hoanganh8389/open-backend@v0.9.18",
+      "ms": 8811
+    },
+    {
+      "id": "verify",
+      "status": "pass",
+      "checks": {
+        "digestsMatch": true,
+        "sumsMatch": true,
+        "tarballsInSums": true,
+        "cliExtracted": true,
+        "releaseCheckClean": true,
+        "signatureVerified": true,
+        "manifestListsEveryTarball": true
+      },
+      "detail": "checkRelease of the published CLI clean; signature VERIFIED (hoanganh8389); 8 tarballs in the manifest",
+      "ms": 395
+    },
+    {
+      "id": "tampered-refused",
+      "status": "pass",
+      "refused": true,
+      "checks": {
+        "refusedByReleaseCheck": true,
+        "nothingInstalled": true
+      },
+      "detail": "checkRelease: bizcity-server-0.9.18.tgz: sha256 4caa68390d3f ≠ manifest abdf510e050c (tệp đổi sau khi đóng gói); bizcity-server-0.9.18.tgz: không khớp SHA256SUMS",
+      "ms": 300
+    },
+    {
+      "id": "init",
+      "status": "pass",
+      "checks": {
+        "exit0": true,
+        "envWritten": true,
+        "envRunWritten": true,
+        "noSecretPrinted": true,
+        "outsideEveryRepository": true,
+        "noCoreCheckoutConfigured": true
+      },
+      "detail": "le:/work/rel/\n  .env: JWT_SECRET and BIZCITY_SECRETS_KEY generated for this app (mode 600), DATABASE_URL taken from your environment\nnext:\n  cd app_62ccc117\n  npm install\n  # bootstrap creates the first tenant + owner; the sign-in is in .owner-signin.txt (mode 600). The server listens on port 4246.\n",
+      "ms": 29610
+    },
+    {
+      "id": "install",
+      "status": "pass",
+      "checks": {
+        "exit0": true,
+        "coreInstalled": true,
+        "coreFromVerifiedBytes": true
+      },
+      "detail": "5 @bizcity packages in the lock, integrity = release manifest",
+      "ms": 25480
+    },
+    {
+      "id": "ops-migrate-install-bootstrap",
+      "status": "pass",
+      "checks": {
+        "migrate": true,
+        "installModules": true,
+        "bootstrap": true,
+        "signinWritten": true,
+        "signinMode600": true
+      },
+      "detail": "migrate, install, bootstrap exit 0; .owner-signin.txt mode 600",
+      "ms": 9857
+    },
+    {
+      "id": "start-ready",
+      "status": "pass",
+      "checks": {
+        "readyLine": true,
+        "health200": true,
+        "statusReady": true,
+        "onlyTheAppRunsHere": true
+      },
+      "detail": "READY DEGRADED; health 200 status \"ready\" state DEGRADED checks {\"database\":\"pass\",\"role\":\"warn\",\"schema\":\"pass\",\"rls\":\"pass\",\"modules\":\"pass\"}; long-running here: node --env-file=.env --env-file=.env.run main.mjs; PostgreSQL in its own container",
+      "ms": 3153
+    }
+  ],
+  "result": "pass",
+  "notes": []
+}
