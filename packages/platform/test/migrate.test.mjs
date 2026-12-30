@@ -10,7 +10,9 @@ import pg from 'pg';
 // [2026-11-30 05:45 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-TEST — CSDL trống riêng của worktree (không dùng CSDL quản trị chung)
 const { csdlTrong } = await import('./_csdl.mjs');
 const url = await csdlTrong('oc_t_migrate');
-process.env.DATABASE_URL ??= url ?? 'postgres://x@localhost/x';
+// [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-295 — csdlTrong KHÔNG đặt DATABASE_URL (khác csdlMoi); `??=` để một DATABASE_URL có sẵn trong vỏ thắng ⇒ ba
+//   lời gọi không truyền kết nối (pendingMigrations(undefined), runMigrations(), runDiagnostics) đọc CSDL khác CSDL test vừa ghi ⇒ 3 đỏ trong bộ đầy đủ. Có CSDL thử ⇒ luôn dùng nó.
+process.env.DATABASE_URL = url ?? process.env.DATABASE_URL ?? 'postgres://x@localhost/x';
 const { runMigrations, planMigrations, pendingMigrations, requiredSchemaVersion } = await import('../dist/db/migrate.js');
 
 const dir = (files) => { const d = mkdtempSync(path.join(tmpdir(), 'mig-')); for (const [n, s] of Object.entries(files)) writeFileSync(path.join(d, n), s); return d; };

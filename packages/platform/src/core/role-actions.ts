@@ -38,7 +38,7 @@ import { z } from 'zod';
 import { ERROR_CODES, type ErrorReason, decimalFromDb } from '@bizcity/contracts';
 import type { Db } from '../db/client.js';
 import { defineAction, type ActionContext, type AnyActionDef } from './actions.js';
-import { effectivePermissionsWithTenantRoles, impliersOf, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, roleDefaults, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
+import { deniedFrom, effectivePermissionsWithTenantRoles, impliersOf, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, roleDefaults, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
 import { CORE_PERMISSION_META, codePermissions } from './authz/catalog.js';
 import { matchPattern } from './authz/engine.js';
 import { AppError, Errors } from './errors.js';
@@ -73,6 +73,13 @@ const knownPermissions = (): string[] => [...(PERMISSIONS as readonly string[]),
 function assertHolds(auth: AuthContext, permissions: Iterable<string>, what: string): void {
   const missing = [...permissions].filter((p) => !auth.permissions.has(p as Permission));
   if (missing.length) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', `${what} có quyền bạn không có (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}) — không làm được`, { missing: missing.slice(0, 20) });
+}
+
+// [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — đường khôi phục: người quản trị gỡ được luật Cấm đang chặn chính mình; so với quyền TRƯỚC khi trừ Cấm. Người khác vẫn phải tự có quyền đó
+/** For removing a deny only: an administrator is judged by what they hold without the tenant's denies, everyone else by what they hold now. */
+function beforeDeny(auth: AuthContext): AuthContext {
+  const admin = [auth.role, ...(auth.roles ?? [])].some((r) => r !== null && ADMIN_ROLES.has(r));
+  return admin ? { ...auth, permissions: new Set<Permission>([...auth.permissions, ...deniedFrom(auth.permissions)]) } : auth;
 }
 
 /* ── vai: hệ thống (sổ code) hoặc riêng của đơn vị (tenant_roles) ── */
@@ -622,7 +629,7 @@ export const rolesUpdateAction = defineAction({
       if (!rule) throw Errors.notFound(`luật ${rm.ruleId} của vai ${role.code}`);
       if (rule.removed_at) throw Errors.conflict(`Luật ${rm.ruleId} đã gỡ`, { ruleId: rm.ruleId });
       // Gỡ Cho = thu bớt; gỡ Cấm = mở lại quyền ⇒ người gỡ phải tự có các quyền mẫu Cấm đang chặn (không dùng gỡ Cấm để cấp cái mình không có).
-      if (rule.effect === 'deny') assertHolds(me, knownPermissions().filter((p) => matchPattern(rule.permission, p)), `Gỡ luật Cấm ${rule.permission}`);
+      if (rule.effect === 'deny') assertHolds(beforeDeny(me), knownPermissions().filter((p) => matchPattern(rule.permission, p)), `Gỡ luật Cấm ${rule.permission}`);
       if (rule.effect === 'deny') await assertApprovalCap(tx, tenantId, me.userId, knownPermissions().filter((p) => matchPattern(rule.permission, p)), null, `Gỡ luật Cấm ${rule.permission}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
       if (rule.effect === 'deny') opensHigh.push(...knownPermissions().filter((p) => matchPattern(rule.permission, p) && isHighPermission(p)));
       await sql`UPDATE tenant_role_rules SET removed_by = ${me.actor}, removed_at = now(), remove_reason = ${rm.reason} WHERE tenant_id = ${tenantId} AND id = ${rm.ruleId}`.execute(tx);
