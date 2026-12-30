@@ -3,7 +3,7 @@
 //   this one file into a fresh container (no repository, no core checkout) and runs it once per journey as its own process. It uses only Node built-ins,
 //   the published release assets it downloads itself, and the app it installs from them. It writes /work/out/<J>.json: one entry per journey step with
 //   status pass | fail | blocked. A step is pass only when every check of that step held; a step that could not run is blocked, never pass.
-//   Usage (inside the container): node consumer.mjs <J01|J02|J04|J05|J06|J07>
+//   Usage (inside the container): node consumer.mjs <J01|J02|J03|J04|J05|J06|J07>
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -200,6 +200,59 @@ async function j01(J) {
   });
 }
 
+// ---------------------------------------------------------------- J03
+// [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — typed CRUD on the sample collection (hello.note) of the app J01 started, on its real PostgreSQL: create with an
+//   Idempotency-Key, the same request again (same response, one row), read · update · list, and a payload that breaks the type (typed error with a field,
+//   nothing stored). The row is read back from PostgreSQL under the tenant's row-level security. Leaves state.j03 for J06's restart. Later steps need
+//   only a record id, so a create answered with the wrong status still lets them run (the status is its own failed check).
+const dbRow = async (sqlText, params, tenantId) => {
+  let pg; try { pg = (await import('node:module')).createRequire(path.join(state.appDir, 'package.json'))('pg'); } catch { return { error: 'the app has no pg client' }; }
+  const c = new pg.Client({ connectionString: process.env.DATABASE_URL }); await c.connect();
+  try {
+    await c.query('BEGIN'); await c.query("SELECT set_config('bizcity.tenant_id', $1, true)", [String(tenantId)]);
+    const r = await c.query(sqlText, params); await c.query('ROLLBACK'); return { rows: r.rows };
+  } catch (e) { return { error: e.message }; } finally { await c.end(); }
+};
+async function j03(J) {
+  const ctx = {};
+  await J.step('create', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession(); ctx.token = token;
+    ctx.tenantId = (await http('GET', `${base()}/api/v1/auth/me`, { token })).json?.tenant?.id;
+    ctx.title = `j03-${Date.now()}`; ctx.key = `j03-create-${Date.now()}`;
+    const c = await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': ctx.key }, body: { title: ctx.title, body: 'typed' } });
+    ctx.first = c; ctx.id = idOf(c.json);
+    if (ctx.id) { state.j03 = { id: String(ctx.id), title: ctx.title }; saveState(); }
+    return { checks: { created201: c.status === 201, hasId: Boolean(ctx.id), typedTitle: c.json?.title === ctx.title, typedBody: c.json?.body === 'typed' }, detail: `POST /api/v1/hello/notes → ${c.status}, id ${ctx.id ?? '-'}, fields ${Object.keys(c.json ?? {}).join(', ')}` };
+  });
+  await J.step('replay', [], async () => {
+    if (!ctx.id) throw new Error('create returned no record');
+    const again = await http('POST', `${base()}/api/v1/hello/notes`, { token: ctx.token, headers: { 'idempotency-key': ctx.key }, body: { title: ctx.title, body: 'typed' } });
+    const rows = await dbRow('SELECT count(*)::int AS n FROM hello_note WHERE title = $1', [ctx.title], ctx.tenantId);
+    return { checks: { sameStatus: again.status === ctx.first.status, sameId: idOf(again.json) === ctx.id, oneRowInPostgres: rows.rows?.[0]?.n === 1 }, detail: `replay → ${again.status}, id ${idOf(again.json) ?? '-'}; rows with that title in PostgreSQL: ${rows.rows?.[0]?.n ?? rows.error}` };
+  });
+  await J.step('read-update-list', [], async () => {
+    if (!ctx.id) throw new Error('create returned no record');
+    const g = await http('GET', `${base()}/api/v1/hello/notes/${ctx.id}`, { token: ctx.token });
+    const newTitle = `${ctx.title}-updated`;
+    const u = await http('PATCH', `${base()}/api/v1/hello/notes/${ctx.id}`, { token: ctx.token, headers: { 'idempotency-key': `j03-update-${Date.now()}` }, body: { title: newTitle } });
+    const l = await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: ctx.token });
+    const rows = await dbRow('SELECT title FROM hello_note WHERE id = $1', [ctx.id], ctx.tenantId);
+    if (u.status < 300) { state.j03 = { id: String(ctx.id), title: newTitle }; saveState(); }
+    return { checks: { read200: g.status === 200 && g.json?.title === ctx.title, updated: u.status === 200 && u.json?.title === newTitle, listed: itemsOf(l.json).some((n) => String(n.id) === String(ctx.id) && n.title === newTitle), storedInPostgres: rows.rows?.[0]?.title === newTitle }, detail: `GET → ${g.status}; PATCH → ${u.status} ${u.body?.error?.code ?? ''}; list → ${l.status}; PostgreSQL title: ${rows.rows?.[0]?.title ?? rows.error}`.trim() };
+  });
+  await J.step('invalid-refused', [], async () => {
+    if (!ctx.token) throw new Error('no owner session');
+    const marker = `j03-invalid-${Date.now()}`;
+    const bad = await http('POST', `${base()}/api/v1/hello/notes`, { token: ctx.token, headers: { 'idempotency-key': marker }, body: { title: 'x'.repeat(201), body: marker } });
+    const e = bad.body?.error ?? {};
+    const field = e.fields?.[0]?.path ?? e.details?.field ?? null; // the core's error carries fields: [{ path, message }]
+    const rows = await dbRow('SELECT count(*)::int AS n FROM hello_note WHERE body = $1', [marker], ctx.tenantId);
+    const refused = bad.status === 400 || bad.status === 422;
+    return { refused, checks: { refused4xx: refused, hasCode: Boolean(e.code), hasMessage: Boolean(e.message), namesTheField: field === 'title' || String(field ?? '').endsWith('title'), nothingStored: rows.rows?.[0]?.n === 0 }, detail: `title of 201 characters → ${bad.status} ${e.code ?? ''} field ${field ?? '-'}; rows stored: ${rows.rows?.[0]?.n ?? rows.error}` };
+  });
+}
+
 // ---------------------------------------------------------------- J04
 async function j04(J) {
   const guide = existsSync(path.join(state.appDir ?? '', 'README.md')) ? readFileSync(path.join(state.appDir, 'README.md'), 'utf8') : '';
@@ -303,12 +356,37 @@ async function j02(J) {
     const old = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: s.email, password: s.password } });
     return { checks: { login200: l.status === 200 && Boolean(full), notLimited: l.json?.mustChangePassword !== true && n.status === 200, temporaryPasswordGone: old.status === 401 }, detail: `login ${l.status}, a collection list ${n.status}, the temporary password again → ${old.status}` };
   });
+  // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J02 console (OB-L0 / OB-L4) — the console answers 404 without its pass cookie (by design); the pass comes from
+  //   POST /api/v1/signin/next with the owner's Bearer token (set-cookie bizcity_console), as packages/server/test/at01-tarball-app.test.mjs does. A viewer
+  //   (`node ops.mjs user add … --role viewer`) gets no pass and 404. A release that ships no console fails here with that cause.
   await J.step('console', ['login'], async () => {
-    const c = await fetch(`${base()}/console/`, { headers: { authorization: `Bearer ${full}` } });
-    const html = await c.text();
-    const isHtml = (c.headers.get('content-type') ?? '').includes('text/html');
+    const shipsWebShell = existsSync(path.join(state.appDir, 'node_modules/@bizcity/web-shell'));
+    const nx = await fetch(`${base()}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${full}` } });
+    const nxJson = await nx.json().catch(() => null);
+    const cookie = (nx.headers.getSetCookie?.() ?? []).find((c) => c.startsWith('bizcity_console='))?.split(';')[0] ?? null;
+    const page = cookie ? await fetch(`${base()}/console/`, { headers: { cookie } }) : null;
+    const html = page ? await page.text() : '';
     const m = await http('GET', `${base()}/api/v1/meta/menu`, { token: full });
-    return { checks: { consoleServed: c.status === 200 && isHtml, consoleReadsLiveApi: c.status === 200 && isHtml && /\/api\/v1\//.test(html) && m.status === 200 }, detail: `GET /console/ → ${c.status} ${c.headers.get('content-type') ?? ''} ${c.status === 200 ? '' : tail(html, 160)}; GET /api/v1/meta/menu → ${m.status}` };
+    const guest = await fetch(`${base()}/console/`);
+    // a viewer: a limited user made by the app's own ops command, signed in, password changed
+    let viewer = { tried: false, status: null, why: '' };
+    const add = sh('node', ['ops.mjs', 'user', 'add', s.tenant, 'j02-viewer@main.local', '--role', 'viewer'], { cwd: state.appDir, env: appEnv() });
+    const vf = path.join(state.appDir, `.user-signin-${s.tenant}-j02-viewer@main.local.txt`);
+    if (add.status === 0 && existsSync(vf)) {
+      const v = Object.fromEntries(readFileSync(vf, 'utf8').split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+      const l1 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: 'j02-viewer@main.local', password: v.password } });
+      const vpw = `V-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 24)}`;
+      if (l1.json?.mustChangePassword) await http('POST', `${base()}/api/v1/auth/change-password`, { token: l1.json.accessToken, body: { currentPassword: v.password, newPassword: vpw } });
+      const l2 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: 'j02-viewer@main.local', password: l1.json?.mustChangePassword ? vpw : v.password } });
+      const vnx = l2.json?.accessToken ? await fetch(`${base()}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${l2.json.accessToken}` } }) : null;
+      const vcookie = (vnx?.headers.getSetCookie?.() ?? []).find((c) => c.startsWith('bizcity_console='))?.split(';')[0];
+      const vp = await fetch(`${base()}/console/`, { headers: vcookie ? { cookie: vcookie } : { authorization: `Bearer ${l2.json?.accessToken ?? ''}` } });
+      viewer = { tried: true, status: vp.status, why: `viewer login ${l2.status}, signin/next ${vnx?.status ?? '-'}, pass cookie ${vcookie ? 'issued' : 'none'}` };
+    } else viewer.why = `\`node ops.mjs user add\` exit ${add.status}: ${tail(add.out.split('\n').filter(Boolean).slice(-2).join(' / '), 160)}`;
+    return {
+      checks: { signinNextOffersConsole: nx.status === 200 && nxJson?.data?.next === '/console/', consolePassIssued: Boolean(cookie), consoleServed: page?.status === 200 && /<script type="importmap">/.test(html), liveApiForOwner: m.status === 200, guestGets404: guest.status === 404, viewerGets404: viewer.tried && viewer.status === 404 },
+      detail: `${shipsWebShell ? '' : `${TAG} does not ship the console (no @bizcity/web-shell in the app, no /api/v1/signin/next); `}POST /api/v1/signin/next → ${nx.status} next ${nxJson?.data?.next ?? '-'}; pass cookie ${cookie ? 'issued' : 'none'}; GET /console/ with it → ${page?.status ?? 'not tried'}; guest → ${guest.status}; GET /api/v1/meta/menu → ${m.status}; viewer: ${viewer.tried ? `GET /console/ → ${viewer.status} (${viewer.why})` : viewer.why}`,
+    };
   });
   await J.step('logout-revokes', ['login'], async () => {
     const o = await http('POST', `${base()}/api/v1/auth/logout`, { token: full });
@@ -386,8 +464,8 @@ async function j06(J) {
     const t2 = st.ready ? await ownerSession() : null;
     const after = t2 ? itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: t2 })).json).map((n) => `${n.id}:${n.title}`).sort() : [];
     return {
-      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: false, j05DenialsUnchanged: denials.length > 0 },
-      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 has no runner, so no J03 record exists to re-check; J05 left ${denials.length} denial(s) to re-check`,
+      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: Boolean(state.j03?.id) && after.some((x) => x === `${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
+      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? `${state.j03.id} ${after.some((x) => x === `${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing'} after the restart` : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check`,
     };
   });
   await J.step('doctor', [], async () => {
@@ -415,7 +493,7 @@ async function j06(J) {
 
 const id = process.argv[2];
 const J = journey(id);
-const run = { J01: j01, J02: j02, J04: j04, J05: j05, J06: j06, J07: j07 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
+const run = { J01: j01, J02: j02, J03: j03, J04: j04, J05: j05, J06: j06, J07: j07 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
 if (!run) { console.error(`unknown journey ${id}`); process.exit(2); }
 await run(J);
 mkdirSync(OUT, { recursive: true });

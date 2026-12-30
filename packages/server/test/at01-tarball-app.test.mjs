@@ -231,6 +231,25 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     assert.equal(page.status, 200);
     assert.match(await page.text(), /<script type="importmap">/);
     assert.equal((await fetch(`${B}/console/web-shell/components.js`, { headers: { cookie } })).status, 200, 'web-shell đi trong gói server');
+    // [2026-12-30 11:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG — chủ 2026-12-28 Q3: console + Bàn soi chỉ cho vai cao nhất. Viewer đã đăng nhập (documents:read):
+    //   /signin/next không cấp vé console (next null, cookie bị xoá), /console/ ⇒ 404 như console tắt (kể cả với Bearer), Bàn soi bị từ chối
+    const vPw0 = /^password=(.*)$/m.exec(uSign)[1];
+    const vl1 = await (await post('/auth/login', { tenantCode: 'main', email: 'viewer@main.local', password: vPw0 })).json();
+    assert.equal(vl1.data?.mustChangePassword, true, JSON.stringify(vl1).slice(0, 300));
+    const vPw = 'Lean-preview-viewer-2026!';
+    const vch = await post('/auth/change-password', { currentPassword: vPw0, newPassword: vPw }, vl1.data.accessToken);
+    assert.equal(vch.status, 200, JSON.stringify(await vch.clone().json()).slice(0, 300));
+    const vtk = (await (await post('/auth/login', { tenantCode: 'main', email: 'viewer@main.local', password: vPw })).json()).data.accessToken;
+    assert.equal((await get('/hello/notes?limit=1', vtk)).status, 200, 'viewer đọc được dữ liệu (vé đầy đủ)');
+    const vnx = await fetch(`${B}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${vtk}` } });
+    assert.equal(vnx.status, 200);
+    assert.equal((await vnx.json()).data.next, null, 'viewer: không được đưa vào console');
+    const vck = vnx.headers.getSetCookie().filter((c) => c.startsWith('bizcity_console='));
+    assert.ok(vck.every((c) => /^bizcity_console=;/.test(c) && /Max-Age=0/.test(c)), 'viewer: không có vé console, chỉ có lệnh xoá: ' + vck.join(' | '));
+    for (const u of ['/console/', '/console/app.mjs', '/console/web-shell/components.js']) assert.equal((await fetch(B + u, { headers: { authorization: `Bearer ${vtk}` } })).status, 404, `viewer: ${u} ⇒ 404`);
+    assert.equal((await fetch(`${B}/console/`, { headers: { authorization: `Bearer ${vtk}`, cookie: 'bizcity_console=forged.value' } })).status, 404, 'viewer: vé giả ⇒ 404');
+    const vins = await get('/system/inspect/traces', vtk);
+    assert.ok([403, 404].includes(vins.status), `viewer: Bàn soi bị từ chối (${vins.status})`);
     const ins = await (await fetch(`${B}/api/v1/system/inspect/traces`, { headers: { authorization: `Bearer ${tk}` } })).json();
     assert.equal(typeof ins.data?.enabled, 'boolean', 'Bàn soi gắn sẵn cho chủ: ' + JSON.stringify(ins).slice(0, 200));
     const scr = await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/meta/screens`, { headers: { authorization: `Bearer ${tk}` } })).json();

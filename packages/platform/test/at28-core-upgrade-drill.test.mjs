@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { base, csdlTrong, skip, tenCsdlRieng, HAU_TO } from './_csdl.mjs';
+import { base, csdlTrong, skip, tenCsdlRieng, HAU_TO, HAU_TO_TIEN_TRINH } from './_csdl.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(here, '../db/migrations');
@@ -25,7 +25,12 @@ const { dienTap } = await import(new URL('../../../tools/dien-tap/dien-tap.mjs',
 
 const dir = mkdtempSync(path.join(tmpdir(), 'at28-up-'));
 const q = async (u, sql, args) => { const c = new pg.Client({ connectionString: u }); await c.connect(); try { return (await c.query(sql, args)).rows; } finally { await c.end(); } };
-after(async () => { if (base) for (const { datname } of await q(base, 'SELECT datname FROM pg_database WHERE datname LIKE $1', [`dt\\_at28%`])) await q(base, `DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`); });
+// [2026-12-31 12:21 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-308 — dọn đúng CSDL diễn tập của tiến trình này: trước đây LIKE 'dt\_at28%' + DROP … WITH (FORCE)
+//   xoá cả CSDL diễn tập của worktree / tiến trình khác đang chạy at28 (đá kết nối của họ giữa chừng). Nay nhãn mang hậu tố worktree + tiến trình,
+//   và after() chỉ xoá hai tên dien-tap tạo cho các nhãn đã dùng (dt_<nhãn>_a, dt_<nhãn>_sao_luu).
+const DA_DUNG = new Set();
+const nhanRieng = (nhan) => { const n = [nhan, HAU_TO, HAU_TO_TIEN_TRINH].filter(Boolean).join('_'); DA_DUNG.add(n); return n; };
+after(async () => { if (base) for (const n of DA_DUNG) for (const ten of [`dt_${n}_a`, `dt_${n}_sao_luu`]) await q(base, `DROP DATABASE IF EXISTS "${ten}" WITH (FORCE)`); });
 
 /** Thư mục migration lõi tới `upto` (bản lõi cũ). */
 function coreUpTo(upto) {
@@ -44,7 +49,7 @@ function lenhMigrate(ten, appDirs = []) {
   ].join('\n'));
   return `"${process.execPath}" "${f}"`;
 }
-const chay = (nhan, lenh) => dienTap({ server: base, nguon: NGUON, nhan: HAU_TO ? `${nhan}_${HAU_TO}` : nhan, lenhMigrate: lenh, hoSo: 'core', out: path.join(dir, nhan) });
+const chay = (nhan, lenh) => dienTap({ server: base, nguon: NGUON, nhan: nhanRieng(nhan), lenhMigrate: lenh, hoSo: 'core', out: path.join(dir, nhan) });
 const buoc = (bb) => Object.fromEntries(bb.buoc.map((b) => [b.ma, b.dat]));
 const soMigration = () => q(url, 'SELECT max(name) v, count(*)::int n FROM schema_migrations');
 // site ở bản lõi cũ (nguồn 'core' như Runner) + dữ liệu nghiệp vụ — dùng chung cho mọi ca (mỗi ca chạy riêng được)
