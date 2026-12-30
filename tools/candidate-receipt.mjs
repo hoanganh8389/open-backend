@@ -121,7 +121,8 @@ async function main(argv) {
   const t0 = Date.now();
   const rec = { schema: SCHEMA, commit, clean: true, partial, startedAt: new Date(t0).toISOString(), node: process.version, platform: `${process.platform}-${process.arch}`,
     limits: { fileTimeoutS, testTimeoutS, jobs }, testDatabase: !!env.TEST_DATABASE_URL };
-  const pnpm = (script, limitMs) => runLimited(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['run', script], { cwd: root, env, limitMs, shell: process.platform === 'win32' });
+  // pnpm on Windows is a .cmd shim: run one command string through the shell (no args array with shell: DEP0190)
+  const pnpm = (script, limitMs) => (process.platform === 'win32' ? runLimited(`pnpm run ${script}`, [], { cwd: root, env, limitMs, shell: true }) : runLimited('pnpm', ['run', script], { cwd: root, env, limitMs }));
   if (has('--skip-build')) rec.build = { ok: null, why: 'skipped' };
   else { const b = await pnpm('build', 30 * 60_000); rec.build = { ok: b.code === 0 && !b.timedOut, ms: b.ms, ...(b.code === 0 ? {} : { tail: b.out.trim().split(/\r?\n/).slice(-6) }) }; console.log(`build: ${rec.build.ok ? 'ok' : 'FAILED'} · ${b.ms} ms`); }
   if (has('--skip-gate')) rec.gate = { ok: null, why: 'skipped' };
