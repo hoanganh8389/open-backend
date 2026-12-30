@@ -9,6 +9,9 @@
   - A row opens below with its changes and the hash check (`core.evidence.get`); the list never shows the changes. Open by id still works.
   - The actor shows as written (`user:4`, not `user:user:4`), also in the opened record.
   - Four states and the phone layout are checked in the real-browser test.
+<!-- [2026-12-30 11:19 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources -->
+- **FR08 and FR10 are now scorable (still NOT_RUN).** G22 reads a `candidate-review@1` receipt (`docs/receipts/candidate/<sha12>.review.json`, reviewer lane R or the owner, Trust / UAR / T09 and the connected apps checked, all on the candidate commit); G23 reads the owner's approval in `gGates.candidate.approved` for that commit; G24 adds "README steps tested" (G15's release-receipt rule on `gGates.candidate.tag`) and "preview limits stated" (a README section matching a declared list). No record exists yet, so all three stay NOT_RUN.
+
 <!-- [2026-12-30 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH -->
 - **The RTO drill keeps a crashed step instead of losing the run (L-306).** OB-L2's 1 GB j4 run died in a `check` step with 0xC0000409 (Windows Node ending with a pg pool open) and wrote no record.
   - The step process (`lean05-probe.mjs`) writes its answer synchronously, closes every pool it opened, and ends by itself; a forced exit names what stayed open.
