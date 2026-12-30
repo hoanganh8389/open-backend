@@ -60,9 +60,13 @@ export function runtimeUrl(databaseUrl, runtimeRole, password) {
 export function runEnvText({ databaseUrl, runtimeRole, password }) {
   const url = runtimeUrl(databaseUrl, runtimeRole, password);
   const head = '# Written by `bizcity init` — loaded only to START the server, after .env (a value here wins over .env; an exported variable wins over both).';
-  if (url) return [head, `# The server logs in as ${runtimeRole} (no CREATEROLE, no DDL): row-level security applies and RESET ROLE cannot climb back to the owner.`, `# \`node --env-file=.env ops.mjs migrate\` gives ${runtimeRole} this password (APP_RUNTIME_PASSWORD in .env); change both together to rotate it.`, `DATABASE_URL=${url}`, ''].join('\n');
+  if (url) return [head, `# The server logs in as ${runtimeRole} (no CREATEROLE, no DDL): row-level security applies and RESET ROLE cannot climb back to the owner.`, `# \`node --env-file=.env ops.mjs migrate\` gives ${runtimeRole} this password (APP_RUNTIME_PASSWORD in .env); change both together to rotate it.`, `DATABASE_URL=${url}`,
+    // [2026-12-31 02:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER (OB-L3 J01, regression from #1269) — an exported DATABASE_URL (the owner) wins over this
+    //   file, because --env-file never overrides the environment; DB_SET_ROLE still drops that login to the runtime role (warn, not fail). With the runtime
+    //   login it is SET ROLE to itself: no change, and readiness stays pass (session_user = current_user).
+    `# If an exported DATABASE_URL (the owner) wins over the line above, DB_SET_ROLE still runs every request as ${runtimeRole}.`, `DB_SET_ROLE=${runtimeRole}`, ''].join('\n');
   return [head, '# DATABASE_URL was not set at init: the server logs in as the .env role and switches to the runtime role (health role=warn).',
-    `# For a separate runtime login, once .env has DATABASE_URL: run migrate, then add DATABASE_URL here with user ${runtimeRole} and the password APP_RUNTIME_PASSWORD from .env, and remove DB_SET_ROLE.`,
+    `# For a separate runtime login, once .env has DATABASE_URL: run migrate, then add DATABASE_URL here with user ${runtimeRole} and the password APP_RUNTIME_PASSWORD from .env (keep DB_SET_ROLE: an exported DATABASE_URL would win over that line).`,
     `DB_SET_ROLE=${runtimeRole}`, ''].join('\n');
 }
 

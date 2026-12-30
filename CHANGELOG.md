@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER -->
+- **Fix (release-blocking, from #1269): the quick start no longer comes up `READY DEGRADED` / 503 when `DATABASE_URL` is exported** (OB-L3 J01 --local, L-313). `--env-file` never overrides the environment, so an owner `DATABASE_URL` exported in step 1 won over the runtime login in `.env.run`, and with no `DB_SET_ROLE` the server ran as the owner (readiness `role` fail).
+  - `bizcity init`: `.env.run` keeps `DB_SET_ROLE` = the runtime role next to the runtime login (SET ROLE to itself: no change, readiness stays pass). Ships in the next release.
+  - Template README quick start: `DATABASE_URL` on the `init` line only (nothing exported), `unset DATABASE_URL` before the server starts; proven on v0.9.18 (OB09-R2 and LEAN-10 re-measured).
+  - `measure-quickstart` / `measure-footprint` are strict: the start must be `READY READY` with health/ready state READY. `--accept-pre-fix-role-warn` covers only a published release up to v0.9.18 (no runtime login yet) and only `role` warn.
+  - New test `packages/cli/test/qs-exported-owner.test.mjs`: exports the owner URL, runs the README block on the core packed from this tree, needs READY READY.
+
+
+
 <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
 - **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.
 <!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles -->

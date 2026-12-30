@@ -107,7 +107,8 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
   assert.equal(rtUrl.username, role, '.env.run logs in as the runtime role');
   assert.equal(rtUrl.password, secrets.APP_RUNTIME_PASSWORD, 'with the password migrate gives it');
   assert.equal(rtUrl.pathname, new URL(dbUrl).pathname, 'same database');
-  assert.doesNotMatch(runEnv, /^DB_SET_ROLE=/m);
+  // [2026-12-31 02:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER — DB_SET_ROLE = the runtime role next to its login (SET ROLE to itself: no change)
+  assert.match(runEnv, new RegExp(`^DB_SET_ROLE=${role}$`, 'm'));
   assert.equal(r.res.data.runtimeLogin, true);
   // mẫu chép nguyên: mọi tệp của mẫu (trừ package.json đã ghim lõi, .gitignore đã thêm dòng) trùng byte với templates/tarball-app
   for (const f of ['main.mjs', 'ops.mjs', 'modules.mjs', 'README.md', 'migrations/0101_hello_note.sql', 'modules/hello/module.mjs']) assert.equal(readFileSync(path.join(app, f), 'utf8'), readFileSync(path.join(REPO, 'templates', 'tarball-app', f), 'utf8'), `${f} chép nguyên`);
