@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
+- **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
+
+
 <!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
 - **LF-11 slice 2: killing the app process loses nothing acknowledged, and the template's host profile is checked without Docker.**
   - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.

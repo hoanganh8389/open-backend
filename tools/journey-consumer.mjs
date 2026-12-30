@@ -16,6 +16,8 @@ const REPO = process.env.JOURNEY_REPO;
 const TAG = process.env.JOURNEY_TAG;
 const VERSION = TAG?.replace(/^v/, '');
 const REL = path.join(WORK, 'rel');
+// [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — the runner copied a pack of the working tree into REL: no GitHub fetch, no release digest, no signature
+const LOCAL = process.env.JOURNEY_LOCAL === '1';
 const OUT = path.join(WORK, 'out');
 const STATE = path.join(WORK, 'state.json');
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -93,6 +95,13 @@ const idOf = (j) => j?.id ?? j?.data?.id ?? j?.item?.id;
 // ---------------------------------------------------------------- J01
 async function j01(J) {
   await J.step('fetch', [], async () => {
+    if (LOCAL) { // [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL
+      const assets = readdirSync(REL).filter((f) => statSync(path.join(REL, f)).isFile()).map((name) => { const buf = readFileSync(path.join(REL, name)); return { name, sha256: sha256(buf), releaseDigest: null, bytes: buf.length, http: null }; });
+      state.release = { publishedAt: null, assets, local: true }; saveState();
+      const names = assets.map((a) => a.name);
+      const need = ['SHA256SUMS', 'release-manifest.json', `bizcity-cli-${VERSION}.tgz`, `bizcity-server-${VERSION}.tgz`, `bizcity-platform-${VERSION}.tgz`];
+      return { checks: { packPresent: assets.length > 0, needed: need.every((n) => names.includes(n)) }, detail: `LOCAL pack: ${assets.length} files copied by the runner (no GitHub fetch)` };
+    }
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${TAG}`, { headers: { 'user-agent': 'open-backend-journey-runner', accept: 'application/vnd.github+json' } });
     const rel = await r.json();
     mkdirSync(REL, { recursive: true });
@@ -120,8 +129,7 @@ async function j01(J) {
     const sig = rs.verifyReleaseSignature(REL, { version: VERSION });
     const m = JSON.parse(readFileSync(path.join(REL, 'release-manifest.json'), 'utf8'));
     const tgz = assets.filter((a) => a.name.endsWith('.tgz'));
-    return {
-      checks: {
+    const checks = {
         digestsMatch: assets.every((a) => /^[0-9a-f]{64}$/.test(a.releaseDigest) && a.sha256 === a.releaseDigest),
         sumsMatch: listed.length > 0 && listed.every((f) => assets.find((a) => a.name === f)?.sha256 === sums[f]),
         tarballsInSums: tgz.every((a) => sums[a.name] === a.sha256),
@@ -129,8 +137,12 @@ async function j01(J) {
         releaseCheckClean: errs.length === 0,
         signatureVerified: sig.state === 'VERIFIED',
         manifestListsEveryTarball: tgz.every((a) => (m.packages ?? []).some((p) => p.file === a.name && p.sha256 === a.sha256)),
-      },
-      detail: `checkRelease of the published CLI ${errs.length ? `errors: ${errs.slice(0, 3).join('; ')}` : 'clean'}; signature ${sig.state} (${sig.signer ?? sig.reason}); ${tgz.length} tarballs in the manifest`,
+    };
+    // [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — a local pack has no release digest and no signature: those two checks are left out, and the detail says so
+    if (LOCAL) { delete checks.digestsMatch; delete checks.signatureVerified; }
+    return {
+      checks,
+      detail: (LOCAL ? 'LOCAL pack — not applicable here: release digest, release signature; ' : '') + `checkRelease of the published CLI ${errs.length ? `errors: ${errs.slice(0, 3).join('; ')}` : 'clean'}; signature ${sig.state} (${sig.signer ?? sig.reason}); ${tgz.length} tarballs in the manifest`,
     };
   });
   await J.step('tampered-refused', ['verify'], async () => {

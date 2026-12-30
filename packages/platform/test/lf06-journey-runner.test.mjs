@@ -82,3 +82,29 @@ test('consumer serves J02, J03, J05, J06, J08 with every defined step', () => {
     for (const s of defs.journeys.find((x) => x.id === id).steps) assert.ok(fn.includes(`J.step('${s.id}'`), `${id} step ${s.id}`);
   }
 });
+
+// [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL (OB-L0) — `journey-run --local` packs the working tree and runs the journeys on it, as an early
+//   warning for the next release. Its reports must never count: the marker `local` sits inside every report, journey-evidence refuses any report that
+//   carries it (even one that is otherwise perfect), --check fails when one lands in docs/receipts, and the runner never writes a local report there.
+test('local: a report built with --local carries the marker and is refused as evidence even when every step passed', () => {
+  const steps = j07.steps.map((s) => pass(s.id, s.negative ? { refused: true } : {}));
+  const local = { commit: 'e'.repeat(40), dirty: true, version: '0.9.18' };
+  const rec = R.buildRecord({ defs, journeyId: 'J07', out: out(steps), source: { commit: 'd'.repeat(40), dirty: false }, consumer: { mode: 'container', outsideRepo: true, coreCheckout: false }, machine: { os: 'Linux', node: 'v24', postgres: '16' }, local });
+  assert.deepEqual(rec.local, local, 'the marker is inside the report');
+  assert.equal(rec.artifact.source, 'local-pack');
+  const bad = J.checkRecord(rec, defs);
+  assert.ok(bad.length > 0 && /local/.test(bad[0]), bad.join('; '));
+  assert.notEqual(J.journeyStatus(defs, [rec]).J07.status, 'PASS');
+  // the marker alone is enough: a published-release record with `local` added is refused too
+  const pub = build(steps); assert.deepEqual(J.checkRecord(pub, defs), []);
+  assert.match(J.checkRecord({ ...pub, local }, defs)[0], /local/);
+  assert.deepEqual(J.localReports([{ id: 'a.json', ...pub }, { id: 'b.json', ...pub, local }]), ['b.json']);
+});
+
+test('local: the runner never writes a local report under docs/receipts', () => {
+  assert.throws(() => R.localOutDir(path.join(ROOT, 'docs', 'receipts', 'journeys')), /docs[\\/]receipts/);
+  assert.throws(() => R.localOutDir(path.join(ROOT, 'docs', 'receipts')), /docs[\\/]receipts/);
+  const d = R.localOutDir(undefined);
+  assert.ok(!path.resolve(d).startsWith(path.resolve(ROOT, 'docs', 'receipts')), d);
+  for (const f of readdirSync(path.join(ROOT, J.FILES.records)).filter((x) => x.endsWith('.json'))) assert.equal(JSON.parse(readFileSync(path.join(ROOT, J.FILES.records, f), 'utf8')).local, undefined, `${f} is a local report`);
+});
