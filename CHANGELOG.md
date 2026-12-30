@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 READINESS-LOCAL -->
+- **Readiness note for lane R (not evidence).** `docs/backend-maturity/READINESS-LOCAL-2026-12-31.md` records J01–J08 run with `journey-run --local` on a pack of main: J01–J04, J06, J07 pass; J05 skips three steps (owner decision on org units); J08 backup still fails because `pg_dump` refuses tables with FORCE ROW LEVEL SECURITY under the app owner role. The FR gates still read only published release records.
+
 <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server -->
 - **Screens, menus and entity metadata follow the modules of the serving server (L-323).** The "planned but not loaded" module set was one per process, so a second `createServer` replaced the first server's set. The first server's screens, menu and entity metadata then showed a module it could not load, plus the other server's modules. Inside a request, `unloadedModules()`, `disabledGatedModules()` and `assertModuleKeyEnabled()` now read the serving server's set (the L-318 record, now in `module-registry`). Without a record, behaviour is unchanged. New: `serverOffModules`, `core/serving-scope`. Test `packages/server/test/modules-off-two-servers.test.mjs`.
 
