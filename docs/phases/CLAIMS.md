@@ -28,6 +28,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L3 | J01-503: the consumer reads readiness checks from error.details on a 503 (names the failing check) <!-- [2026-12-31 02:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 --> | tools/journey-consumer.mjs | `fix/journey-health-503` · #1299 | xong trong #1299 | 2026-12-31 |
 | OB-L3 | JOURNEY-LOCAL: journey-run --local (pack of the working tree, reports never evidence, never under docs/receipts) + one run of J01–J08 on main <!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL --> | tools/journey-run.mjs, tools/journey-consumer.mjs, tools/journey-evidence.mjs, packages/platform/test/lf06-journey-runner.test.mjs | `feat/journey-local` · #1297 | xong trong #1297 | 2026-12-31 |
 | OB-L3 | J08 consumer (backup · restore into an empty database · a changed backup refused) + record on v0.9.18 <!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 --> | tools/journey-consumer.mjs, tools/journey-run.mjs, packages/platform/test/lf06-journey-runner.test.mjs, docs/receipts/journeys/J08-v0.9.18.json | `feat/journey-j08` · #1295 | xong trong #1295 | 2026-12-31 |
 | OB-L2 | Nháp ghi chú nâng cấp cho bản sau 0.9.18 (OB-L0 giao 2026-12-31, cho lane R): mọi thay đổi hành vi từ v0.9.18, PR + việc phải làm, đánh dấu phá vỡ; không bump / tag <!-- [2026-12-31 01:26 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES --> | `docs/UPGRADING-AFTER-0.9.18.md` | docs/ob-l2-upgrade-notes-after-0918 | xong (PR này) | 2026-12-31 |
