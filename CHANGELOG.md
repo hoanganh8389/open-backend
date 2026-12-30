@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 07:01 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 -->
+- **Console Events has a Dead tab (OB08-R3 p3b, G5).** `createServer({ console: true })` now mounts the core's read set `EVENTS_READ_ACTIONS` (`core.events.dead`, `core.events.recent`; `reports:read`, no MCP / assistant); `EVENTS_ACTIONS` stays the app's choice.
+  - `#/events?tab=dead&consumer=<receiver>`: dead deliveries, 50 per page with "Load 50 more", filtered by receiver in the URL (F5 keeps it). The table cuts the last error to 200 characters. Details show the whole error (≤ 500) and never the event payload. "Replay this receiver…" opens the existing Replay sheet.
+  - The "dead N" count on Jobs and on Receivers is a link to that list (a job is a receiver too).
+  - Four states and the phone layout are checked in the real-browser test.
+
 <!-- [2026-12-30 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 -->
 - **Console collection draft: the server side (LF-09 G7–G10, owner approved Q1–Q6 on 2026-12-30).**
   - Three core actions, mounted by `createServer` when the console is on, users only (no API key, MCP or AI): `core.migrations.plan` (GET `/api/v1/console/migrations/plan`), `core.migrations.draft` and `core.migrations.apply` (POST). They call the same functions as `bizcity migrate plan | draft | apply`.

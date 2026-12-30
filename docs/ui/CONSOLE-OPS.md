@@ -123,7 +123,7 @@ Thêm một test trên Fastify + Postgres thật cho từng action: người có
 **Checklist C:**
 
 - [x] p2b — mockup của màn đã ra (#1233);
-- [ ] p3b + huy hiệu Dead (G5) — chờ `core.events.dead` (OB-L3);
+- [x] p3b + huy hiệu Dead (G5) — `core.events.dead` (#1242); console gắn `EVENTS_READ_ACTIONS`; huy hiệu dead trên Việc nền và Nơi nhận là liên kết tới `#/events?tab=dead&consumer=…`; chi tiết hiện cả lỗi (≤ 500), không hiện payload; "Phát lại nơi nhận này…" mở sheet Phát lại có sẵn <!-- [2026-12-30 07:01 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 -->
 - [ ] p3c (G6) — chờ `core.events.recent` (OB-L3);
 - [ ] p4b (G7) — chờ `core.evidence.list` (OB-L1);
 - [ ] p8b cho từng màn trên, trong cùng test trình duyệt.

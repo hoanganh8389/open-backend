@@ -17,7 +17,7 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
-  opsAvailability, notMountedLock, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  opsAvailability, notMountedLock, deadRows, deadHref, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
@@ -378,7 +378,7 @@ function Jobs() {
           h('td', { 'data-l': t('job.h.every') }, r.every),
           h('td', { 'data-l': t('job.h.pending') }, mono(num(r.pending, { locale: intlLocale(locale) }))),
           h('td', { 'data-l': t('job.h.retry') }, r.retry ? h(Badge, { tone: 'warning' }, num(r.retry, { locale: intlLocale(locale) })) : mono('0')),
-          h('td', { 'data-l': t('job.h.dead') }, r.dead ? h(Badge, { tone: 'danger' }, num(r.dead, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('job.h.dead') }, r.dead ? h(DeadBadge, { n: r.dead, consumer: r.id }) : mono('0')), // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — the badge opens the Dead tab filtered to this job
           h('td', { 'data-l': t('job.h.last') }, when(r.lastDoneAt, locale)),
           h('td', { 'data-l': t('job.h.error') }, r.lastError ? small(r.lastError) : '—'),
           h('td', { className: 'oc-acts' }, !r.run ? h('span', { className: 'oc-hint', title: t('job.byEnqueue') }, '—')
@@ -434,8 +434,71 @@ function LiveChip({ onReload }) {
   return h('span', { title: c.title, 'aria-live': 'polite' }, h(Badge, { tone: c.tone ?? undefined }, c.text));
 }
 
-function Events() {
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — "dead N": a link to the Dead tab filtered to that receiver
+function DeadBadge({ n, consumer }) {
+  const { t, locale } = useCtx();
+  const c = num(n, { locale: intlLocale(locale) });
+  return h('a', { href: deadHref(consumer), className: 'oc-dead', title: t('dead.open', { n: c, c: consumer }), 'aria-label': t('dead.open', { n: c, c: consumer }) }, h(Badge, { tone: 'danger' }, c));
+}
+
+/** Why Replay is locked for this caller on this server, or null. */
+function replayLockOf(t, locale, perms, routes) {
+  if (!routes?.['core.events.replay']) return can(perms, 'settings:write') ? notMountedLock(locale, 'core.events.replay') : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') };
+  return can(perms, 'settings:write') ? null : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') };
+}
+
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b: core.events.dead, filtered by receiver (in the URL), 50 per page with "Load 50 more", Details sheet (whole last error, never the payload), "Replay this receiver…"
+function DeadList({ route, onReplay }) {
   const { t, perms, locale } = useCtx();
+  const consumer = route.consumer ?? null;
+  const [load, reload] = useLoad(async () => {
+    const routes = await client.routes();
+    const gate = opsAvailability(routes, perms, 'core.events.dead', 'reports:read');
+    return { routes, gate, data: gate === 'ok' ? await call('core.events.dead', consumer ? { consumer } : {}) : null };
+  }, [consumer, perms]);
+  const [more, setMore] = useState({ items: [], next: undefined, busy: false, err: null });
+  const [open, setOpen] = useState(null);
+  useEffect(() => { setMore({ items: [], next: undefined, busy: false, err: null }); setOpen(null); }, [load]);
+  const first = load.status === 'done' ? load.data.data : null;
+  const next = more.next === undefined ? first?.nextCursor ?? null : more.next;
+  const loadMore = async () => {
+    setMore((m) => ({ ...m, busy: true, err: null }));
+    try { const out = await call('core.events.dead', { ...(consumer ? { consumer } : {}), cursor: next }); setMore((m) => ({ items: [...m.items, ...out.items], next: out.nextCursor, busy: false, err: null })); }
+    catch (e) { setMore((m) => ({ ...m, busy: false, err: toUiError(e)?.message ?? String(e) })); }
+  };
+  const lock = load.status === 'done' ? replayLockOf(t, locale, perms, load.data.routes) : null;
+  const filter = h('div', { className: 'oc-acts', style: { marginBottom: 8 } },
+    consumer ? h(Chip, { on: true, onClick: () => go({ page: 'events', tab: 'dead' }) }, t('dead.filter', { c: consumer }), ' ×') : h('span', { className: 'oc-hint' }, t('dead.all')));
+  return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('dead.hint')), filter,
+    h(OpsGate, { load, reload, readId: 'core.events.dead', perm: 'reports:read', isEmpty: (d) => d.items.length === 0,
+      empty: { title: consumer ? t('dead.emptyOne', { c: consumer }) : t('dead.empty'), desc: t('dead.emptyHint') } }, (d) => {
+      const rows = deadRows(locale, [...d.data.items, ...more.items]);
+      return h('div', { className: 'oc-card' },
+        h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['at', 'consumer', 'type', 'subject', 'attempts', 'error'].map((k) => h('th', { key: k }, t(`dead.h.${k}`))), h('th', null))),
+          h('tbody', null, rows.map((r) => h('tr', { key: r.key },
+            h('td', { 'data-l': t('dead.h.at') }, r.deadAt ? when(r.deadAt, locale) : small(r.at)),
+            h('td', { 'data-l': t('dead.h.consumer') }, mono(r.consumer)),
+            h('td', { 'data-l': t('dead.h.type') }, mono(r.type), small(mono(r.eventId))),
+            h('td', { 'data-l': t('dead.h.subject') }, mono(r.subject)),
+            h('td', { 'data-l': t('dead.h.attempts') }, mono(num(r.attempts, { locale: intlLocale(locale) }))),
+            h('td', { 'data-l': t('dead.h.error') }, r.errorShort ? small(r.errorShort) : '—'),
+            h('td', { className: 'oc-acts' }, h(Btn, { size: 'sm', onClick: () => setOpen(r) }, t('dead.details'))))))),
+        h('div', { className: 'oc-sec oc-foot oc-acts' }, next ? h(Btn, { size: 'sm', busy: more.busy, onClick: loadMore }, t('dead.more')) : h('span', { className: 'oc-hint' }, t('dead.end')),
+          more.err ? h('span', { className: 'oc-err', role: 'alert' }, more.err) : null));
+    }),
+    h(Sheet, { open: !!open, title: t('dead.sheet'), onClose: () => setOpen(null),
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setOpen(null) }, t('close')),
+        open ? (lock ? h(Locked, { label: t('dead.replay'), why: lock.why, how: lock.how }) : h(Btn, { tone: 'danger', onClick: () => { const c = open.consumer; setOpen(null); onReplay(c); } }, t('dead.replay'))) : null) },
+      open ? h('table', { className: 'oc-tb' }, h('tbody', null,
+        [['dead.h.consumer', mono(open.consumer)], ['dead.h.type', mono(open.type)], ['dead.event', mono(open.eventId)], ['dead.h.subject', mono(open.subject)],
+          ['dead.h.attempts', mono(String(open.attempts))], ['dead.h.at', open.deadAt ? when(open.deadAt, locale) : open.at], ['dead.h.error', open.error ? h('pre', { className: 'mono oc-pre' }, open.error) : '—']]
+          .map(([k, v]) => h('tr', { key: k }, h('th', null, t(k)), h('td', null, v))))) : null,
+      open ? h('p', { className: 'oc-hint' }, t('dead.noPayload')) : null));
+}
+
+function Events({ route }) {
+  const { t, perms, locale } = useCtx();
+  const dead = route?.tab === 'dead'; // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — tabs: receivers (#/events) · dead (#/events?tab=dead&consumer=)
   const [load, reload] = useOps('core.events.status', 'reports:read');
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -451,12 +514,13 @@ function Events() {
     try { const out = await client.call(check.request.action, check.request.input, { idempotencyKey: check.request.idempotencyKey }); setSheet(null); setDone(t('evt.replayed', { n: num(out?.replayed ?? 0, { locale: intlLocale(locale) }) })); reload(); }
     catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
   };
+  const tabs = h('div', { className: 'oc-tabs', role: 'tablist' }, h(Chip, { on: !dead, onClick: () => go({ page: 'events' }) }, t('evt.tab.receivers')),
+    h(Chip, { on: dead, onClick: () => go({ page: 'events', tab: 'dead', ...(route?.consumer ? { consumer: route.consumer } : {}) }) }, t('evt.tab.dead')));
   return h('div', { className: 'oc-page' },
-    h('div', { className: 'oc-h' }, h('h1', null, t('evt.title')), h(LiveChip, { onReload: reload })), h('p', { className: 'oc-hint' }, t('evt.hint')),
+    h('div', { className: 'oc-h' }, h('h1', null, t('evt.title')), h(LiveChip, { onReload: reload })), tabs,
     done ? h('p', { className: 'oc-hint', role: 'status' }, done) : null,
-    h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
-      const replayLock = !d.routes['core.events.replay'] ? (can(perms, 'settings:write') ? notMountedLock(locale, 'core.events.replay') : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') })
-        : can(perms, 'settings:write') ? null : { why: t('lock.perm', { p: 'settings:write' }), how: t('lock.permHow') };
+    dead ? h(DeadList, { route, onReplay: open }) : h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('evt.hint')), h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
+      const replayLock = replayLockOf(t, locale, perms, d.routes); // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — one helper for both tabs
       return h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
         h('thead', null, h('tr', null, ['consumer', 'on', 'pending', 'done', 'dead', 'oldest'].map((k) => h('th', { key: k }, t(`evt.h.${k}`))), h('th', null))),
         h('tbody', null, consumerRows(d.data).map((r) => h('tr', { key: r.consumer },
@@ -464,11 +528,11 @@ function Events() {
           h('td', { 'data-l': t('evt.h.on') }, r.on.length ? r.on.map((x) => h(Badge, { key: x }, x)) : '—'),
           h('td', { 'data-l': t('evt.h.pending') }, mono(num(r.pending, { locale: intlLocale(locale) }))),
           h('td', { 'data-l': t('evt.h.done') }, mono(num(r.done, { locale: intlLocale(locale) }))),
-          h('td', { 'data-l': t('evt.h.dead') }, r.dead ? h(Badge, { tone: 'danger' }, num(r.dead, { locale: intlLocale(locale) })) : mono('0')),
+          h('td', { 'data-l': t('evt.h.dead') }, r.dead ? h(DeadBadge, { n: r.dead, consumer: r.consumer }) : mono('0')), // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5
           h('td', { 'data-l': t('evt.h.oldest') }, when(r.oldestPendingAt, locale)),
           h('td', { className: 'oc-acts' }, !r.registered ? '—' : replayLock ? h(Locked, { label: t('evt.replay'), why: replayLock.why, how: replayLock.how })
             : h(Btn, { size: 'sm', onClick: () => open(r.consumer) }, t('evt.replay'))))))));
-    }),
+    })),
     h(Sheet, { open: !!sheet, title: sheet ? t('evt.replaySheet', { c: sheet.consumer }) : '', onClose: () => setSheet(null), busy, error: err ?? check.error,
       footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
         h(Btn, { tone: 'danger', busy, disabled: !check.request, onClick: save }, t('evt.replay').replace('…', ''))) },
@@ -816,7 +880,7 @@ function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events, { route }) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

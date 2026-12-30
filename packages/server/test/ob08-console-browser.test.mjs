@@ -24,6 +24,9 @@ before(async () => {
   const url = await csdlMoi('oc_t_console_browser');
   const F = await import('./fixtures/console-fixture.mjs');
   const who = await F.seedConsoleApp(url);
+  // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
+  await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
+  await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
   server = await F.consoleServer({ actions: await F.opsActions(), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }] } });
   await server.start({ port: 0, host: '127.0.0.1' });
   origin = `http://127.0.0.1:${server.app.server.address().port}`;
@@ -49,6 +52,9 @@ const SCREENS = [
     empty: (d) => ({ ...d, items: [] }), emptyText: 'No job or schedule' },
   { frame: 'p3 Events', hash: '#/events', url: '*/api/v1/system/events*', perm: 'reports:read', ready: text('obc.audit-copy'),
     empty: (d) => ({ ...d, subscribers: [], consumers: [] }), emptyText: 'No receiver and no delivery' },
+  // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
+  { frame: 'p3b Dead', hash: '#/events?tab=dead', url: '*/api/v1/system/events/dead*', perm: 'reports:read', ready: text('boom-g5-audit'),
+    empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No dead delivery' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
   { frame: 'p5 Playground', hash: '#/playground', url: '*/api/v1/openapi.json*', perm: null, ready: text('operations in your OpenAPI document'),
@@ -105,7 +111,10 @@ for (const s of SCREENS) {
 const btn = (scope, label) => `[...document.querySelectorAll('${scope} button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
 test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting', { skip }, async () => {
   await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');
+  // [2026-12-30 06:57 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — wait for the obc.digest ROW (its text alone can show before the table is drawn)
+  const digestRow = `[...document.querySelectorAll('.oc-main tbody tr')].find((r) => r.innerText.includes('obc.digest'))`;
   const runOnce = async () => {
+    await b.until(`!!${digestRow}?.querySelector('button:not([disabled])')`, 'the obc.digest row with Run now');
     await b.js(`([...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('obc.digest')).querySelector('button').click(), true)`); // the sample app's own schedule
     await b.until(`!!document.querySelector('[role=dialog] input[type=checkbox]')`, 'run sheet');
     await b.js(`(document.querySelector('[role=dialog] input[type=checkbox]').click(), true)`); await b.js(`(${btn('[role=dialog]', 'Run now')}.click(), true)`);
@@ -139,8 +148,36 @@ test('p7 no write permission: Run now, Replay and sampling are locked with the r
     assert.equal(await b.js(`[...document.querySelectorAll('.oc-main button')].filter((x) => x.innerText.includes('Run now') && !x.disabled).length`), 0);
     await b.js(`(location.hash = '#/events', true)`); await b.until(`${text('obc.audit-copy')} && ${lockedWith('Replay', 'settings:write')}`, 'Events: Replay locked');
     await b.js(`(location.hash = '#/logs', true)`); await b.until(`${text('Inspector mode')} && [...document.querySelectorAll('.oc-main .bz-locked')].length >= 1`, 'Logs: sampling locked');
-  } finally { await off(); }
-  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'console with the real permissions');
+    // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b: the Details sheet shows the dead row, its Replay is locked with the reason
+    await b.js(`(location.hash = '#/events?tab=dead', true)`); await b.until(text('boom-g5-audit'), 'Dead tab');
+    await b.js(`([...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('boom-g5-audit')).querySelector('button').click(), true)`);
+    await b.until(`[...document.querySelectorAll('[role=dialog] .bz-locked')].some((l) => l.innerText.includes('Replay this receiver') && l.innerText.includes('Needs settings:write.') && l.querySelector('button').disabled)`, 'Dead: Replay locked in the sheet');
+    await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]')`, 'sheet closed');
+  } finally { // [2026-12-30 06:57 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — reload in finally: a failure here must not leave the read-only permissions to the next tests
+    await off(); await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'console with the real permissions');
+  }
+});
+
+// [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — the "dead N" badge on Jobs opens the Dead tab filtered to that job; F5 keeps the filter; Details shows the whole error and no payload;
+//   "Replay this receiver…" opens the receivers' Replay sheet for it; the filter chip clears to every receiver
+test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details, Replay this receiver, clear the filter', { skip }, async () => {
+  await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Export notes'), 'jobs');
+  const link = `document.querySelector('.oc-main a.oc-dead[href="#/events?tab=dead&consumer=obc.export"]')`;
+  await b.until(`!!${link} && ${link}.innerText.trim() === '2'`, 'the badge of obc.export is a link with its dead count');
+  await b.js(`(${link}.click(), true)`);
+  await b.until(`location.hash === '#/events?tab=dead&consumer=obc.export' && ${text('Receiver: obc.export')} && ${text('boom-g5 xxx')}`, 'filtered Dead tab');
+  const rowsOf = `[...document.querySelectorAll('.oc-main tbody tr')].map((r) => r.querySelector('td:nth-child(2)').innerText.trim())`;
+  assert.deepEqual(await b.js(rowsOf), ['obc.export', 'obc.export'], 'only that receiver');
+  assert.ok(await b.js(`[...document.querySelectorAll('.oc-main tbody td[data-l="Last error"]')].every((td) => td.innerText.length <= 200)`), 'the table cuts the error to 200');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('Receiver: obc.export')} && ${text('boom-g5 xxx')}`, 'F5 lands on the same filtered list');
+  await b.js(`([...document.querySelectorAll('.oc-main tbody tr')][0].querySelector('button').click(), true)`);
+  await b.until(`!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').innerText.includes('tail-g5')`, 'Details: the whole error');
+  assert.ok(!(await b.js(`document.body.innerText.includes('payload-not-shown')`)), 'never the event payload');
+  await b.js(`(${btn('[role=dialog]', 'Replay this receiver…')}.click(), true)`);
+  await b.until(`!!document.querySelector('[role=dialog]') && document.querySelector('[role=dialog]').innerText.includes('Replay events for obc.export') && !!document.querySelector('[role=dialog] input[type=datetime-local]')`, 'the Replay sheet for that receiver');
+  await b.js(`(${btn('[role=dialog]', 'Cancel')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]')`, 'closed');
+  await b.js(`([...document.querySelectorAll('.oc-main button')].find((x) => x.innerText.includes('Receiver: obc.export')).click(), true)`);
+  await b.until(`location.hash === '#/events?tab=dead' && ${text('All receivers')} && ${text('boom-g5-audit')}`, 'every receiver again');
 });
 
 // ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
