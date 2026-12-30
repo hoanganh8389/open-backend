@@ -1,4 +1,4 @@
-// [2026-12-31 03:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-318) — the pool hands each checkout a clean RLS state:
+// [2026-12-31 03:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-319) — the pool hands each checkout a clean RLS state:
 //   a session-level set_config left on a pooled connection by one request (an injection, a module's own SQL) must not reach the next request
 //   of another tenant on the SAME connection. Before the fix: the checkout never reset bizcity.tenant_scope, and re-set bizcity.tenant_id only
 //   when its cached key changed ⇒ both leaked (red: tenant B saw tenant A's rows). Same backend pid is asserted, so the case is real.

@@ -61,7 +61,7 @@ registerSitePool(DEFAULT_SITE_ID, pool);
 /**
  * Cô lập đơn vị ở tầng CSDL (RLS, migration 0041, PHASE-007): mỗi lần mượn kết nối, đặt bizcity.tenant_id = đơn vị của yêu cầu
  * đang chạy (core/request-context.ts), hoặc rỗng khi không có (migration, seed, dispatcher, đăng nhập). Mỗi lần mượn đều ghi lại từ đầu
- * (một câu, cả bizcity.tenant_scope = rỗng) — không tin trạng thái kết nối để lại (H0, L-318). Đặt ngoài giao dịch (set_config(..., false)) nên giữ qua BEGIN / ROLLBACK.
+ * (một câu, cả bizcity.tenant_scope = rỗng) — không tin trạng thái kết nối để lại (H0, L-319). Đặt ngoài giao dịch (set_config(..., false)) nên giữ qua BEGIN / ROLLBACK.
  */
 const tenantPool = {
   async connect(): Promise<pg.PoolClient> {
@@ -70,7 +70,7 @@ const tenantPool = {
     const want = currentRequest()?.tenantId ?? '';
     // [2026-11-21 Nguyễn Văn Thủy] kèm chi nhánh đang làm việc của yêu cầu (sổ chứng từ chung ghi nơi lập, 0177) (đóng góp)
     const wb = currentRequest()?.workBranch ?? '';
-    // [2026-12-31 03:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-318) — every checkout writes the RLS state from scratch, in one statement:
+    // [2026-12-31 03:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-319) — every checkout writes the RLS state from scratch, in one statement:
     //   bizcity.tenant_scope back to '' and bizcity.tenant_id / branch to this request's values (and the role again when DB_SET_ROLE is set).
     //   Before: tenant_scope was never reset and tenant_id only when the cached key changed, so a session-level set_config left by one request
     //   (an injection, a module's own SQL) reached the next request on the same connection — other tenants included. No cache now: the session is not trusted.
