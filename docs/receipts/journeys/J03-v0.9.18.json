@@ -1,0 +1,156 @@
+{
+  "schema": "journey-evidence@1",
+  "journey": "J03",
+  "stepsHash": "28dec6fea24a465ed8e2ff4e93005bf1154d16d7ef5fd9679991a900969517ae",
+  "measuredAt": "2026-12-30T17:12:55.570Z",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.18",
+    "publishedAt": "2026-12-30T01:36:58Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.18.tgz",
+        "sha256": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "releaseDigest": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9"
+      },
+      {
+        "name": "bizcity-cli-0.9.18.tgz",
+        "sha256": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "releaseDigest": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b"
+      },
+      {
+        "name": "bizcity-contracts-0.9.18.tgz",
+        "sha256": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "releaseDigest": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.18.tgz",
+        "sha256": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "releaseDigest": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0"
+      },
+      {
+        "name": "bizcity-platform-0.9.18.tgz",
+        "sha256": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "releaseDigest": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c"
+      },
+      {
+        "name": "bizcity-server-0.9.18.tgz",
+        "sha256": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "releaseDigest": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e"
+      },
+      {
+        "name": "bizcity-testing-0.9.18.tgz",
+        "sha256": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "releaseDigest": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.18.tgz",
+        "sha256": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "releaseDigest": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888"
+      },
+      {
+        "name": "migration-app-receipt.json",
+        "sha256": "8fff096600cfe5b664b045c50ae1032ed403de9b3469c0e63dc5dd9953d26ad8",
+        "releaseDigest": "8fff096600cfe5b664b045c50ae1032ed403de9b3469c0e63dc5dd9953d26ad8"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "releaseDigest": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c"
+      },
+      {
+        "name": "release-manifest.json.sig",
+        "sha256": "917d1ff265b3c3a91054a0736f35ae09050b66100992c0caa33979fa36edc34c",
+        "releaseDigest": "917d1ff265b3c3a91054a0736f35ae09050b66100992c0caa33979fa36edc34c"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "releaseDigest": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7"
+      },
+      {
+        "name": "SHA256SUMS",
+        "sha256": "1a54ce4a4bc9c12d8b01e627c1ce547928c3a00e653265dee3dc8d45926be820",
+        "releaseDigest": "1a54ce4a4bc9c12d8b01e627c1ce547928c3a00e653265dee3dc8d45926be820"
+      }
+    ]
+  },
+  "source": {
+    "commit": "73076c10c02c6405f0f1e2f28943ecafb9893a13",
+    "dirty": false,
+    "runner": "tools/journey-run.mjs",
+    "consumerScript": "tools/journey-consumer.mjs"
+  },
+  "consumer": {
+    "mode": "container",
+    "outsideRepo": true,
+    "coreCheckout": false,
+    "image": "node:24.15.0-bookworm",
+    "how": "one container with nothing mounted; this journey ran as its own `node consumer.mjs` process; PostgreSQL in a separate fresh container"
+  },
+  "machine": {
+    "os": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "arch": "x64",
+    "node": "v24.15.0",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "postgres": "16.15",
+    "postgresImage": "postgres:16-alpine",
+    "dbRole": "superuser=false createrole=true bypassrls=false",
+    "host": "Windows_NT 10.0.26300 (Docker Desktop)"
+  },
+  "steps": [
+    {
+      "id": "create",
+      "status": "fail",
+      "checks": {
+        "created201": false,
+        "hasId": true,
+        "typedTitle": true,
+        "typedBody": true
+      },
+      "detail": "failed: created201 — POST /api/v1/hello/notes → 200, id 1, fields id, title, body, archived",
+      "ms": 1163
+    },
+    {
+      "id": "replay",
+      "status": "pass",
+      "checks": {
+        "sameStatus": true,
+        "sameId": true,
+        "oneRowInPostgres": true
+      },
+      "detail": "replay → 200, id 1; rows with that title in PostgreSQL: 1",
+      "ms": 229
+    },
+    {
+      "id": "read-update-list",
+      "status": "pass",
+      "checks": {
+        "read200": true,
+        "updated": true,
+        "listed": true,
+        "storedInPostgres": true
+      },
+      "detail": "GET → 200; PATCH → 200 ; list → 200; PostgreSQL title: j03-1798650774361-updated",
+      "ms": 185
+    },
+    {
+      "id": "invalid-refused",
+      "status": "pass",
+      "refused": true,
+      "checks": {
+        "refused4xx": true,
+        "hasCode": true,
+        "hasMessage": true,
+        "namesTheField": true,
+        "nothingStored": true
+      },
+      "detail": "title of 201 characters → 400 VALIDATION_ERROR field title; rows stored: 0",
+      "ms": 101
+    }
+  ],
+  "result": "fail",
+  "notes": []
+}

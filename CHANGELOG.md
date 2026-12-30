@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 + J02 console -->
+- **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
+
+
+
 <!-- [2026-12-31 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
 - **OB08-R3 (console operations screens) is now present on the board.** G5 Dead (#1255), G6 Recent (#1265) and G7 Evidence list (#1273) are all in, on top of p1–p6. Each has the four states and the phone layout in the real-browser test. `CONSOLE-OPS.md` p8b is ticked.
 <!-- [2026-12-31 12:20 AM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG -->

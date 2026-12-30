@@ -84,7 +84,11 @@ async function main() {
   const log = (s) => console.error(`[journey-run ${run}] ${s}`);
   const records = [];
   try {
-    must(dk(['network', 'create', net]), 'network');
+    // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — Docker's default address pools can be used up by other projects on the machine ("fully subnetted"):
+    //   then the run takes an explicit private /24 of its own instead of failing; the network is still removed at the end
+    let nr = dk(['network', 'create', net]);
+    for (let i = 0; nr.status !== 0 && /fully subnetted/.test(nr.err) && i < 8; i++) nr = dk(['network', 'create', '--subnet', `10.213.${Math.floor(Math.random() * 250) + 2}.0/24`, net]);
+    must(nr, 'network');
     must(dk(['run', '-d', '--name', pg, '--network', net, '--network-alias', 'pg', '-e', `POSTGRES_PASSWORD=${superPw}`, PG_IMAGE]), 'postgres');
     for (let i = 0; i < 60 && dk(['exec', pg, 'pg_isready', '-U', 'postgres']).status !== 0; i++) await new Promise((r) => setTimeout(r, 1000));
     await new Promise((r) => setTimeout(r, 2000));
