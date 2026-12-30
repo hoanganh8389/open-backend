@@ -2065,9 +2065,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "a6cb270e1a9089b5417a05d251e1782210bbe3466571c777de8db4666961921f",
+      "sha": "7be47f32089661696638079d121c9cce60b74a9d54dc65348d11fbe80cd5ff5f",
       "exit": 0,
-      "ms": 28798,
+      "ms": 31307,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2079,6 +2079,10 @@
         },
         {
           "name": "model: locked buttons say why and how; rows of o2 / o4 / o5 / o6",
+          "status": "pass"
+        },
+        {
+          "name": "model o6 (G1): static, packed with digest and lock date, degraded, not loaded with how to fix",
           "status": "pass"
         },
         {
@@ -2186,8 +2190,8 @@
           "status": "pass"
         }
       ],
-      "commit": "ed27cb92cd71225e01c7088ee5f0601dfd548dfe",
-      "at": "2026-12-30T16:47:32.818Z"
+      "commit": "fda8b7c5f07319cbbe1f698f8362bc2deb48a96e",
+      "at": "2026-12-30T18:16:51.035Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2961,9 +2965,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "d292b22ac4b9c8d068386434f8d6558e69a341e8a9ebbd211e1de037813838cd",
+      "sha": "7d8a8196659c6f9d2b9b862507baaf8df1f12280795e5d59927d4cd0b6d58a47",
       "exit": 0,
-      "ms": 79785,
+      "ms": 89685,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3158,6 +3162,10 @@
           "status": "pass"
         },
         {
+          "name": "G1 modules: static vs packed with digest and lock date, degraded, not loaded with the fix",
+          "status": "pass"
+        },
+        {
           "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3198,8 +3206,8 @@
           "status": "pass"
         }
       ],
-      "commit": "f3913571c746da68e61c5d45e4a5fb91e03547e4",
-      "at": "2026-12-30T18:12:54.377Z"
+      "commit": "fda8b7c5f07319cbbe1f698f8362bc2deb48a96e",
+      "at": "2026-12-30T18:18:20.800Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",

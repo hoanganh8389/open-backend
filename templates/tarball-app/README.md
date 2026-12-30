@@ -238,6 +238,9 @@ pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into 
 
 `allModules()` in `modules.mjs` adds every packed module to the static list, and `main.mjs`, `ops.mjs install` and `bizcity doctor` use it. Before importing a packed module it checks that the folder still has the code digest recorded in the lock. A folder edited after install is not loaded: start prints one line naming the module, and `ops.mjs install` and doctor fail. Commit `module-artifacts.lock.json` and the unpacked folder together. With no lock file the app runs on its static list.
 
+<!-- [2026-12-31 01:05 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 -->
+On a core newer than 0.9.18 the console's Modules screen shows each module as static or packed (short digest and lock date), and lists the modules that are in the lock but were not loaded, with the reason and the reinstall command. `main.mjs` passes the skipped list to `createServer` (`skippedModules`) for that.
+
 ## Run it in containers (Docker Compose)
 
 <!-- [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 -->
