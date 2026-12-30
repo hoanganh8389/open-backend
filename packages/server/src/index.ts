@@ -125,6 +125,9 @@ export interface CreateServerOptions {
   // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console (docs/ui/CONSOLE.md, mockup o1…o8): static files + public API only; off by default like openapi / auth
   /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Also mounts the core's role reads (`core.roles.list`, `matrix`, `effective`, `get`; `users:write`) and one role write for the rules editor, `core.roles.update` (`users:write`; a change that opens a high-risk permission needs `core.auth.step-up`); no other role write (create, archive, restore, assign, revoke). Default `false`. Needs `auth: true` and `openapi: true`. */
   console?: boolean | ConsoleOptions;
+  // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G9 — nơi màn "tạo collection" ghi khai báo ở hồ sơ dev (chủ duyệt Q2 2026-12-30)
+  /** Dev profile only: folder where the console's collection draft (`core.migrations.draft` with `write: true`) writes `<table>.collection.mjs`; the app imports it from its entities list and restarts. Unset ⇒ the code is returned to copy. Ignored in production. */
+  collectionsDir?: string;
   // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
   /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
   rateLimit?: boolean | import('@bizcity/platform/core/rate-limit').RateLimitOptions;
@@ -365,6 +368,10 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
       ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
+      // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
+      ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).migrationConsoleActions(
+        { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
+        { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate }).filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
       ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)
