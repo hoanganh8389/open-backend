@@ -27,7 +27,9 @@ const server = await createServer({
 }).catch(uarExit);
 // [2026-12-28 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — HOST: 127.0.0.1 by default; the container image sets 0.0.0.0 (compose publishes the port on 127.0.0.1 of the host)
 await server.start({ port: Number(process.env.PORT ?? 4100), host: process.env.HOST ?? '127.0.0.1' }).catch(uarExit);
-console.log(`READY ${server.status().state}`);
+// [2026-12-30 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — a migration not applied ⇒ NOT READY with the code (writes refused until migrate), never READY
+const st = server.status();
+console.log(st.notReady ? `NOT READY ${st.notReady} (${st.state}) — run the migrate operation` : `READY ${st.state}`);
 const stop = async () => { await server.close(); process.exit(0); };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);

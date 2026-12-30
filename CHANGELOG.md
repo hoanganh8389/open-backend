@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
+- **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
+
 <!-- [2026-12-30 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 -->
 - **J02, J05 and J06 recorded on v0.9.18: all three FAIL, with the cause.** The journey consumer gains J02, J05 and J06 (`tools/journey-consumer.mjs`), and `tools/journey-run.mjs --record` limits what `--write` writes. J02: the temporary-password limits, password change, sign-in and logout revocation pass; `/console/` is 404 in the app 0.9.18 creates. J05: the app has no user, role or unit routes and no protected field, so no scoped user or record can be made. J06: restart keeps the data, `bizcity doctor` has no ✗ line and `npm run up` refuses a pending migration (UAR_SCHEMA_PENDING, nothing applied); it fails because no J03 record and no J05 denial exist to re-check. FR03 and FR06 now read FAIL instead of NOT_RUN.
 

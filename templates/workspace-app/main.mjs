@@ -15,7 +15,9 @@ const server = await createServer({
   service: 'workspace-app',
 }).catch(uarExit);
 await server.start({ port: Number(process.env.PORT ?? 4100), host: '127.0.0.1' }).catch(uarExit);
-console.log(`READY ${server.status().state}`);
+// [2026-12-30 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — a migration not applied ⇒ NOT READY with the code (writes refused until migrate), never READY
+const st = server.status();
+console.log(st.notReady ? `NOT READY ${st.notReady} (${st.state}) — run the migrate operation` : `READY ${st.state}`);
 const stop = async () => { await server.close(); process.exit(0); };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
