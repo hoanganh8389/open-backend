@@ -173,14 +173,15 @@ async function j01(J) {
     const mismatched = core.filter(([k, v]) => { const n = k.slice(k.lastIndexOf('@bizcity/')); const p = (m.packages ?? []).find((x) => x.name === n); return !p || p.integrity !== v.integrity; }).map(([k]) => k);
     return { checks: { exit0: r.status === 0, coreInstalled: core.length >= 4, coreFromVerifiedBytes: core.length > 0 && mismatched.length === 0 }, detail: `${core.length} @bizcity packages in the lock, integrity = release manifest${mismatched.length ? `; mismatch: ${mismatched.join(', ')}` : ''}${r.status ? ` — ${tail(r.out, 400)}` : ''}` };
   });
-  await J.step('setup', ['install'], async () => {
+  // [2026-12-30 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner — OB-L0: this step runs the three ops.mjs commands `bizcity init` of 0.9.18 prints, not `npm run setup` (0.9.18's template has no setup script)
+  await J.step('ops-migrate-install-bootstrap', ['install'], async () => {
     const runs = ['migrate', 'install', 'bootstrap'].map((op) => ({ op, ...sh('node', ['--env-file=.env', 'ops.mjs', op], { cwd: state.appDir }) }));
     const f = path.join(state.appDir, '.owner-signin.txt');
     const mode = existsSync(f) ? (statSync(f).mode & 0o777) : null;
     const failed = runs.filter((r) => r.status !== 0);
     return { checks: { migrate: runs[0].status === 0, installModules: runs[1].status === 0, bootstrap: runs[2].status === 0, signinWritten: existsSync(f), signinMode600: mode === 0o600 }, detail: failed.length ? failed.map((r) => `${r.op}: exit ${r.status} ${tail(r.out, 300)}`).join(' | ') : `migrate, install, bootstrap exit 0; .owner-signin.txt mode ${mode?.toString(8)}` };
   });
-  await J.step('start-ready', ['setup'], async () => {
+  await J.step('start-ready', ['ops-migrate-install-bootstrap'], async () => {
     const log = path.join(WORK, 'server.log');
     const fd = (await import('node:fs')).openSync(log, 'a');
     const child = spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });

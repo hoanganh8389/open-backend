@@ -5,7 +5,7 @@
 <!-- [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner -->
 - **LF-06: journey runner, and the first real journey records on v0.9.18.**
   - `tools/journey-run.mjs` + `tools/journey-consumer.mjs`: fresh PostgreSQL container, consumer container with nothing mounted, each journey its own process, release assets checked against the release digest, `SHA256SUMS` and the signed manifest (published CLI `checkRelease` + `ssh-keygen` signature), install from those tarballs, never PASS on a step without checks.
-  - Records in `docs/receipts/journeys/`: **J01 PASS** (state DEGRADED: the login role needs CREATEROLE for migrate, so the role check warns), **J04 FAIL** (0.9.18's app does not mount `/api/v1/api-keys` → 404, and its README documents no scoped credential), **J07 PASS** (`trust.effect-uniqueness` R01 reused with a digest-checked reference).
+  - Records in `docs/receipts/journeys/`: **J01 PASS** (its step `ops-migrate-install-bootstrap` runs the three `node --env-file=.env ops.mjs migrate | install | bootstrap` commands that 0.9.18's `bizcity init` prints — 0.9.18 has no `npm run setup`, so this says nothing about the README three-command path; state DEGRADED: the login role needs CREATEROLE for migrate, so the role check warns), **J04 FAIL** (0.9.18's app does not mount `/api/v1/api-keys` → 404, and its README documents no scoped credential), **J07 PASS** (`trust.effect-uniqueness` R01 reused with a digest-checked reference).
   - Board: FR09 PASS, FR04 / FR05 / FR07 FAIL (J04), others NOT_RUN; M2A readiness 10/100.
   - `checkRecord`: a negative step must show the refusal only when it passed, so an honest FAIL stays FAIL.
 
