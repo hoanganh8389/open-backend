@@ -20,6 +20,7 @@ copy of production before you switch.
 6. Optional but recommended: give the runtime role its own login (§10).
 7. Before relying on `instance backup`, install the PostgreSQL client tools of the server's major version where it runs (§14).
 8. With sign-in on, check who holds `users:read` / `users:write`: user administration and roles are now mounted (§15).
+9. If a client validates OpenAPI or MCP output schemas strictly, re-generate or re-check it: collection fields and list rows now carry their JSON type (§16).
 
 ## Breaking: what can stop working
 
@@ -194,6 +195,27 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
 - Check who holds `users:read` / `users:write` in your roles: those users can now see and manage users from the API and the console.
 - An app that manages users itself passes `userAdmin: false`. An app action with the same id as a core one is kept instead of the core's.
 - Guide: [docs/guides/USERS-ROLES.md](guides/USERS-ROLES.md).
+
+### 16. OpenAPI and MCP describe collection fields and list rows with their JSON type (OB07-R2b)
+
+<!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
+Before, a `defineEntity` collection published every field of its get / create / update / archive output as "any value", and a generated list
+action published its rows as an open record. Now:
+
+- **Entity output.** Each field has its JSON type: text, code, ref and date ⇒ `string`; number and money ⇒ `number`; bool ⇒ `boolean`;
+  enum ⇒ `string` with its values. A field is `null`-able when it is optional without a default, and a sensitive number, money or bool field
+  is `null`-able too (masking turns it into `null`). A sensitive enum is a plain `string` (the mask is not one of the values).
+- **List rows.** `data` items are an object with `id` (`string`) and every listed column with its type; derived keys such as
+  `<ref>__display` stay open. Columns of a hand-written `defineListAction` are `null`-able unless the column says `nullable: false` (new
+  optional `ListColumn` field).
+- **Same shapes in MCP** `outputSchema` (it is built from the same output schema).
+- **No behaviour change.** Responses are the same; the types are documentation (`z.unknown().meta(…)`), so the runtime and the test-time
+  output check accept what they accepted before.
+
+**What to do:** nothing for most hosts. A client that validates responses against the document strictly will now check these types: if your
+database holds `NULL` in a column the collection declares required or with a default (for example rows written by hand-written SQL),
+such a client will reject the row; fix the data or declare the field optional. Re-run `bizcity client types` to get typed rows
+(`createClient<Actions>()`).
 
 ## Security fixes
 
