@@ -7,7 +7,7 @@
  *   match          cùng quyết định
  *   only_legacy    đường cũ cho, bộ tính từ chối   → bộ tính chặt hơn / thiếu dữ liệu: phải sửa trước khi chuyển
  *   only_engine    đường cũ từ chối, bộ tính cho    → bộ tính cho THỪA: chặn chuyển (T028-9 "không có ALLOW sai")
- *   skipped_admin  người giữ vai trò quản trị cao (ADMIN_ROLES): đường cũ miễn Cấm, bộ tính chưa có ngoại lệ đó — không so
+ *   skipped_admin  không còn dùng, luôn 0: từ AUTHZ-A2 vai trò quản trị cao cũng chịu Cấm ở cả hai đường nên được so như mọi người
  * Không bao giờ đổi quyết định, không bao giờ ném lỗi (lỗi của shadow chỉ đếm `error`). Bật theo đơn vị bằng khoá cấu hình
  * `bizcity.authz.shadow` = on (mặc định off); khi tắt chỉ tốn một lần tra khoá đã đệm 15 giây. Khi bật, mỗi yêu cầu có người dùng đăng nhập
  * nạp lại lần gán + vai trò từ CSDL (không đệm, để không so trên dữ liệu cũ) — dùng để chạy thử một thời gian, không để mãi.
@@ -20,9 +20,8 @@ import { currentSiteId, siteScopedKey } from '../../db/site.js';
 import { getSetting } from '../settings.js';
 // [2026-12-02 08:48 PM Johnny Chu - Chu Hoàng Anh] S006-C2-3 — đệm bật / tắt qua lớp cache chung
 import { defineCache } from '../../cache/cache.js';
-import { listModulePermissions } from '../auth.js';
 import { authorize } from './engine.js';
-import { buildCatalog, codePermissions, type CatalogEntry } from './catalog.js';
+import { codeCatalog } from './catalog.js';
 import { loadAuthzSnapshot } from './store.js';
 // [2026-11-09 02:35 PM kiennt] PHASE-028 — S028-16: mỗi lần đếm cũng tăng bizcity_authz_shadow_total{result}; lệch gần nhất lọc được theo đơn vị
 import { metrics } from '../metrics.js';
@@ -52,8 +51,8 @@ export interface ShadowInput {
   permission: string;
   /** Quyết định của đường cũ: auth.permissions.has(permission). */
   legacyAllowed: boolean;
-  /** Người giữ vai trò thuộc ADMIN_ROLES (chính hoặc bổ sung). */
-  isAdmin: boolean;
+  /** @deprecated ignored since AUTHZ-A2: administrators are compared like everyone else. */
+  isAdmin?: boolean;
 }
 
 /**
@@ -68,7 +67,6 @@ const recent: ShadowDiff[] = [];
 //   hiện ở listCaches / Bàn soi, CACHE=off đọc thẳng cấu hình. catalogCache GIỮ nguyên: chỉ nhớ danh mục tính từ quyền khai trong mã (không đọc dữ liệu, đổi khi số quyền đổi) — miễn R-STD-CACHE-1, xem 20-CACHE-CHUNG §7.
 const enabledCache = defineCache<boolean>({ name: 'core.authz.shadow-enabled', scope: 'site', ttlMs: CACHE_MS, max: 10_000,
   invalidatedBy: ['khoá cấu hình bizcity.authz.shadow đổi (hết hạn 15 giây; forgetShadowEnabled ở tiến trình đổi)'] });
-let catalogCache: { size: number; map: Map<string, CatalogEntry> } | null = null;
 
 const zero = (): Record<ShadowResult, number> => ({ match: 0, only_legacy: 0, only_engine: 0, skipped_admin: 0, error: 0 });
 const byTenant = new Map<string, Record<ShadowResult, number>>();
@@ -124,10 +122,15 @@ export async function shadowEnabled(tenantId: string, conn: Db = db): Promise<bo
   });
 }
 
-function catalog(): Map<string, CatalogEntry> {
-  const size = listModulePermissions().length;
-  if (!catalogCache || catalogCache.size !== size) catalogCache = { size, map: buildCatalog(codePermissions()) };
-  return catalogCache.map;
+// [2026-12-29 09:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 — lệch của luật Cấm theo nơi đi chung số đếm và danh sách lệch với shadow, không có sổ thứ hai
+/**
+ * Record that a tenant-wide holder was let through a place where a deny holds (`only_legacy`: the old path allows, the engine refuses).
+ * @bizcity-role TRS
+ */
+export function noteScopedDeny(d: Pick<ShadowDiff, 'tenantId' | 'userId' | 'permission' | 'engineReason'>): void {
+  count(d.tenantId, 'only_legacy');
+  recent.push({ ...d, at: new Date().toISOString(), siteId: currentSiteId(), result: 'only_legacy', legacyAllowed: true });
+  if (recent.length > RECENT_MAX) recent.shift();
 }
 
 /**
@@ -135,12 +138,11 @@ function catalog(): Map<string, CatalogEntry> {
  * @bizcity-role GRD TRS
  */
 export async function shadowCompare(input: ShadowInput, conn: Db = db, log?: { warn: (o: object, msg: string) => void }): Promise<ShadowResult> {
-  if (input.isAdmin) { count(input.tenantId, 'skipped_admin'); return 'skipped_admin'; }
   try {
     const snap = await loadAuthzSnapshot(conn, input.tenantId, input.userId);
     const d = authorize({
       principal: { kind: 'user', id: input.userId }, permission: input.permission, purpose: 'operate', now: new Date(),
-      authzVersion: snap.authzVersion, catalog: catalog(), assignments: snap.assignments, roles: snap.roles,
+      authzVersion: snap.authzVersion, catalog: codeCatalog(), assignments: snap.assignments, roles: snap.roles,
     });
     const result: ShadowResult = d.allowed === input.legacyAllowed ? 'match' : input.legacyAllowed ? 'only_legacy' : 'only_engine';
     count(input.tenantId, result);

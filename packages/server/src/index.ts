@@ -15,7 +15,7 @@
 import type { FastifyInstance } from 'fastify';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { UarError } from './errors.js';
+import { UarError, type UarCode } from './errors.js';
 import { computeLock, verifyLock, type AppLock } from './lock.js';
 import { genReqId, registerObservability } from './observability.js';
 import type { AppLoop } from './lease.js';
@@ -103,6 +103,9 @@ export interface CreateServerOptions {
   //   INSPECTOR tắt ⇒ lõi trả enabled:false). Không gắn `core.inspect.sample` (action ghi — công cụ vận hành). Thiếu ⇒ open-cake trên Runner hỏng test Bàn soi.
   /** Gắn action đọc của Bàn soi (`core.inspect.traces / trace / caches / links / pack`). Mặc định `true`; `false` khi app tự gắn route cùng đường dẫn (vd `mountCoreReads` cũ của open-cake). */
   inspectorActions?: boolean;
+  // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — báo trước, chặn sau: mặc định chỉ cảnh báo
+  /** Hand-mounted `/api/v1/*` routes without a permission guard: `warn` (default) logs each one with its source line; `refuse` does not start. */
+  unguardedRoutes?: 'warn' | 'refuse';
   // [2026-12-21 07:48 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — off by default: an app gains no route it did not ask for
   /** Mount the workspace actions (`core.workspace.*`, `core.duty.*` under `/api/v1/workspace`). Default `false`. */
   workspace?: boolean;
@@ -506,6 +509,17 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   //   cùng khoá); cổng và phép kiểm thì thay. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
   //   Phát hiện khác của facade (UAR_REGISTRY_FOREIGN / UNMOUNTED) chỉ cảnh báo.
   registryFindings = core.checkRegistry();
+  // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
+  const unguarded = registryFindings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
+  if (unguarded.length) {
+    if (opts.unguardedRoutes === 'refuse') {
+      await app.close().catch(() => {}); await closeDb().catch(() => {});
+      // The code is not in the `UarCode` union yet: widening a public type is a breaking change for the API gate, so it joins the union at the next minor.
+      throw new UarError('UAR_ROUTE_UNGUARDED' as UarCode, 'routes or screens without a permission', unguarded, "Declare the permission at the source line shown, or set unguardedRoutes: 'warn' while you fix them.");
+    }
+    for (const f of unguarded) if (loggerOpt) app.log.warn({ registry: f.split(' ')[0] }, f); else process.emitWarning(f, 'BizcityRegistry');
+    registryFindings = registryFindings.filter((f) => !unguarded.includes(f));
+  }
   const collisions = registryFindings.filter((f) => f.startsWith('UAR_REGISTRY_COLLISION'));
   if (collisions.length && profile === 'production') {
     await app.close().catch(() => {}); await closeDb().catch(() => {});

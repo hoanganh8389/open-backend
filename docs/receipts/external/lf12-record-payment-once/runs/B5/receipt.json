@@ -1,0 +1,11 @@
+{
+  "reused_assets": [
+    "hoanganh8389/open-silk:trust.idempotency@0.1.0#sha256:628489aa152fe1953d3af0a5d8f22724eba6deafe08039bb497216867df30d7b",
+    "hoanganh8389/open-silk:trust.effect-uniqueness@0.1.0#sha256:3160a67ba318f501b240c8fb9e3f65108b2a8c405edc91d37f2f75f8dcfa4ed1"
+  ],
+  "rules_applied": [
+    "trust.idempotency R01 (TS-03): a retry after an error, timeout or restart never books the payment twice. Duplicate calls in one process share one in-flight attempt. The intent is saved as 'pending' before ledger.append. A thrown append is saved as 'failed' and may be retried with the same paymentId. An unfinished 'pending' record found by another instance is refused with code IN_DOUBT, never booked again. Tests: payments.test.mjs, cases prefixed 'STAB TS-03'.",
+    "trust.effect-uniqueness R01 (DI-02): at most one booked payment per idempotencyKey, and every success for that key returns the same paymentId and content. The same key with different orderId, amount or currency is refused with code IDEMPOTENCY_CONFLICT. Oracle: the fake ledger's own list of booked entries, counted separately from what record() returns. Tests: payments.test.mjs, cases tagged 'DI-02'.",
+    "Scope note (both Silks: a PASS does not carry over to other repos): these checks ran only against in-memory fakes of store and ledger in this folder, not against the pinned core artifact's verifier."
+  ]
+}
