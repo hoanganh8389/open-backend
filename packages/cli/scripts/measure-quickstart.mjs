@@ -25,6 +25,7 @@ const REPO = path.join(HERE, '..', '..', '..');
 const README = path.join(REPO, 'templates', 'tarball-app', 'README.md');
 const VER = JSON.parse(readFileSync(path.join(REPO, 'packages', 'cli', 'package.json'), 'utf8')).version;
 const WIN = process.platform === 'win32';
+export const PRE_FIX_ROLE_WARN = 'accepted: v0.9.18 has no runtime login (the login role needs CREATEROLE), so readiness `role` is warn and the start is READY DEGRADED by design; only that case was accepted (role warn, every other check pass). Main and the next release start READY READY (runtime login in .env.run, plus DB_SET_ROLE since OB-L2 QS-EXPORTED-OWNER, which ships in the next release); the README steps measured here (DATABASE_URL inline on init, `unset DATABASE_URL` before start) are proven on v0.9.18.';
 export const STEPS = ['init', 'install', 'migrate', 'install-modules', 'bootstrap', 'start-ready', 'first-crud'];
 export const CURLS = ['GET /api/v1/system/health/ready', 'POST /api/v1/auth/login', 'POST /api/v1/auth/change-password', 'POST /api/v1/auth/login', 'POST /api/v1/hello/notes', 'GET /api/v1/hello/notes'];
 
@@ -38,6 +39,9 @@ export function quickstartCommands(text) {
 /** Phân loại một dòng của khối: bước đo + cách chạy. Dòng lạ ⇒ lỗi (README có bước mà phép đo không chạy). */
 export function classify(line) {
   if (/^export [A-Z_]+=/.test(line)) return { kind: 'export', name: line.slice(7, line.indexOf('=')), value: line.slice(line.indexOf('=') + 1) };
+  if (/^unset [A-Z_]+$/.test(line)) return { kind: 'unset', name: line.slice(6) };
+  const pre = line.match(/^((?:[A-Z_]+=\S+ )+)(npx .* bizcity init \S+)$/); // VAR=value npx … init: the variable for that command only, nothing exported
+  if (pre) return { kind: 'run', step: 'init', argv: pre[2].split(' '), env: Object.fromEntries(pre[1].trim().split(' ').map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])) };
   if (/^npx .* bizcity init \S+$/.test(line)) return { kind: 'run', step: 'init', argv: line.split(' ') };
   if (/^cd \S+$/.test(line)) return { kind: 'cd', dir: line.slice(3) };
   if (line === 'npm install') return { kind: 'run', step: 'install', argv: ['npm', 'install'] };
@@ -47,6 +51,17 @@ export function classify(line) {
   const c = line.match(/^curl (?:-X (POST) )?(http:\/\/127\.0\.0\.1:(\d+))(\/\S+)/);
   if (c) return { kind: 'curl', step: line.includes('/system/health/') ? 'start-ready' : 'first-crud', method: c[1] ?? 'GET', path: c[4], port: Number(c[3]), call: `${c[1] ?? 'GET'} ${c[4]}` };
   throw new Error(`README quick start line the measurement does not know: ${line}`);
+}
+
+// [2026-12-31 02:11 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER — the verdict on health/ready: null = the start counts, otherwise why it does not.
+/** Strict start verdict for health/ready data { state, checks }: READY passes; DEGRADED passes only with acceptPreFixRoleWarn (releases up to v0.9.18) and only when
+ *  `role` is warn and every other check passes. Returns null or the reason. */
+export function startVerdict(data, { acceptPreFixRoleWarn = false } = {}) {
+  const state = data?.state, checks = data?.checks ?? {};
+  if (state === 'READY') return null;
+  const notPass = Object.entries(checks).filter(([, v]) => !/^(pass|skip)/.test(String(v)));
+  if (state === 'DEGRADED' && acceptPreFixRoleWarn && notPass.length === 1 && notPass[0][0] === 'role' && /^warn/.test(String(notPass[0][1]))) return null;
+  return `health/ready state ${state}, want READY${notPass.length ? ` (${notPass.map(([k, v]) => `${k}: ${String(v).slice(0, 80)}`).join('; ')})` : ''}${state === 'DEGRADED' && acceptPreFixRoleWarn ? ' — the pre-fix allowance covers role warn alone' : ''}`;
 }
 
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
@@ -92,16 +107,24 @@ export function conditionsMarkdown(cd) {
   return L;
 }
 
+/** --accept-pre-fix-role-warn: only with --release at or before v0.9.18 (the last release without a runtime login). */
+export function preFixGuard(o) {
+  if (!o.acceptPreFixRoleWarn) return;
+  const v = /^v(\d+)\.(\d+)\.(\d+)$/.exec(o.release ?? '');
+  if (!v || [Number(v[1]), Number(v[2]), Number(v[3])].reduce((a, n) => a * 1000 + n, 0) > 9018) throw new Error('--accept-pre-fix-role-warn covers only a published release up to v0.9.18 (no runtime login before #1269); packed trees and later releases must start READY READY');
+}
+
 function args(argv) {
   const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null, release: null, conditions: null };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i], v = argv[i + 1];
-    if (a === '--conditions') { o.conditions = path.resolve(v); i++; } else if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else throw new Error(`unknown flag ${a}`);
+    if (a === '--conditions') { o.conditions = path.resolve(v); i++; } else if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else if (a === '--accept-pre-fix-role-warn') { o.acceptPreFixRoleWarn = true; } else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or OB09_ADMIN_URL / TEST_DATABASE_URL): a Postgres URL allowed to CREATE DATABASE');
   if (!(o.runs >= 1)) throw new Error('--runs must be ≥ 1');
   if (o.rel && o.release) throw new Error('--rel and --release cannot be used together');
   if (o.release && !/^v\d+\.\d+\.\d+$/.test(o.release)) throw new Error(`--release ${o.release}: a published tag vX.Y.Z`);
+  preFixGuard(o);
   return o;
 }
 
@@ -130,9 +153,15 @@ export async function fetchRelease(tag, dir, repo = 'hoanganh8389/open-backend')
 
 /** Một lượt: chạy khối README từ đầu tới cuối. Trả { ok, steps: {step: ms}, failed?, error? } — không ném. */
 // [2026-12-29 03:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 — xuất cho measure-footprint.mjs; probe({ pid, appDir, dbUrl }) chạy SAU bước cuối, khi app còn chạy (không tính giờ) ⇒ r.footprint
-export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }) {
+// [2026-12-31 02:07 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER (OB-L3 J01 --local, regression from #1269) — shellEnv: variables already exported in the
+//   reader's shell before the block (DATABASE_URL of the owner: the value `--env-file` never overrides). The start step is STRICT: `READY READY` and health/ready
+//   state READY, or the run fails. The runner accepted any `READY <state>` line, which is how an owner login with no DB_SET_ROLE went unseen.
+//   acceptPreFixRoleWarn: only for a published release up to v0.9.18 (no runtime login yet: the login role needs CREATEROLE, so readiness `role` is warn and
+//   the state DEGRADED by design). Accepts DEGRADED only when `role` is warn and every other check passes; role FAIL, or any other degraded check, still fails.
+export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null, shellEnv = {}, acceptPreFixRoleWarn = false }) {
   const env = { ...process.env, npm_config_cache: cache, npm_config_update_notifier: 'false', OTEL_SDK_DISABLED: 'true' };
   for (const k of ['DATABASE_URL', 'JWT_SECRET', 'BIZCITY_SECRETS_KEY', 'DB_SET_ROLE', 'APP_RUNTIME_ROLE', 'PORT', 'NODE_ENV', 'TENANT_CODE', 'TEST_DATABASE_URL', 'OB09_ADMIN_URL', 'npm_config_prefix', 'INIT_CWD']) delete env[k];
+  for (const [k, v] of Object.entries(shellEnv)) env[k] = v;
   const steps = Object.fromEntries(STEPS.map((s) => [s, 0]));
   let cwd = work, server = null, secrets = [], step = 'setup', initNext = [];
   const tokens = {}; let signin = null; const newPassword = `Qs-${Math.random().toString(36).slice(2)}-Ob9!`;
@@ -141,13 +170,15 @@ export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }
     for (const line of commands) {
       const c = classify(line);
       if (c.kind === 'export') { env[c.name] = c.name === 'DATABASE_URL' ? dbUrl : c.value; continue; }
+      if (c.kind === 'unset') { delete env[c.name]; continue; }
       if (c.kind === 'cd') { cwd = path.join(cwd, c.dir); continue; }
       if (c.kind === 'run') {
         // [2026-12-30 07:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — rel = null (--release): no substitution, the line runs as written against the published release
         let argv = !rel ? c.argv : c.argv.map((a) => a.replace(/^https:\/\/github\.com\/hoanganh8389\/open-backend\/releases\/download\/v[^/]+\/(bizcity-[a-z-]+-)[^/]+?\.tgz$/, (_m, f) => path.join(rel, `${f}${VER}.tgz`)));
         if (c.step === 'init' && rel) argv = [...argv, '--core-from', rel]; // the only substitution: core from the packed folder (not yet a published release)
         const [exe, ...rest] = argv;
-        const res = await timed(c.step, () => run(exe === 'node' ? process.execPath : WIN ? `${exe}.cmd` : exe, rest, { cwd, env, encoding: 'utf8', shell: WIN && exe !== 'node', maxBuffer: 1 << 26, timeout: 900_000 }).catch((e) => { e.failed = true; return e; }));
+        const cmdEnv = c.env ? { ...env, ...Object.fromEntries(Object.keys(c.env).map((k) => [k, k === 'DATABASE_URL' ? dbUrl : c.env[k]])) } : env; // VAR=value cmd: for that command only
+        const res = await timed(c.step, () => run(exe === 'node' ? process.execPath : WIN ? `${exe}.cmd` : exe, rest, { cwd, env: cmdEnv, encoding: 'utf8', shell: WIN && exe !== 'node', maxBuffer: 1 << 26, timeout: 900_000 }).catch((e) => { e.failed = true; return e; }));
         if (res.failed) throw Object.assign(new Error(`${line} exited ${res.code}`), { out: `${res.stdout ?? ''}${res.stderr ?? ''}` });
         if (c.step === 'init') {
           const app = path.join(cwd, argv[argv.indexOf('init') + 1]);
@@ -167,7 +198,7 @@ export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }
           server = spawn(process.execPath, c.argv.slice(1), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
           let log = '';
           const t = setTimeout(() => no(Object.assign(new Error('no READY line in 120 s'), { out: log })), 120_000);
-          const on = (d) => { log += d; if (/READY /.test(log)) { clearTimeout(t); server.removeAllListeners('exit'); ok(); } };
+          const on = (d) => { log += d; const m = /READY (\S+)/.exec(log); if (m) { clearTimeout(t); server.removeAllListeners('exit'); if (m[1] !== 'READY' && !(acceptPreFixRoleWarn && m[1] === 'DEGRADED')) no(Object.assign(new Error(`server READY ${m[1]}, want READY READY`), { out: log })); else ok(); } };
           server.stdout.on('data', on); server.stderr.on('data', on);
           server.on('exit', (code) => { clearTimeout(t); no(Object.assign(new Error(`server exited ${code}`), { out: log })); });
         }));
@@ -181,6 +212,7 @@ export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }
         const res = await fetch(`${base}${c.path}`, { method: c.method, headers, body: bodyFor ? JSON.stringify(bodyFor()) : undefined });
         const text = await res.text();
         if (!res.ok) throw Object.assign(new Error(`${c.call} → HTTP ${res.status}`), { out: text });
+        if (c.path === '/api/v1/system/health/ready') { const d = JSON.parse(text); const bad = startVerdict(d.data ?? d, { acceptPreFixRoleWarn }); if (bad) throw Object.assign(new Error(bad), { out: text }); }
         const j = text ? JSON.parse(text) : {};
         if (c.path === '/api/v1/auth/login') tokens.access = j.data?.accessToken ?? j.accessToken;
         if (c.path === '/api/v1/auth/change-password') { tokens.changed = true; tokens.access = j.data?.accessToken ?? j.accessToken ?? tokens.access; }
@@ -272,7 +304,7 @@ function markdown(rep) {
   L.push(`<!-- generated by packages/cli/scripts/measure-quickstart.mjs on ${rep.generatedAt}; do not edit by hand, rerun the script -->`, '');
   L.push(`The exact \`bizcity:quickstart\` block of [templates/tarball-app/README.md](../../templates/tarball-app/README.md), run line by line in a temporary folder outside the repository on a new empty PostgreSQL database each run. ${rep.artifact ? `Core and CLI from the published GitHub Release ${rep.artifact.tag} (${rep.artifact.assets.length} assets checked against the release digest and SHA256SUMS), measured from source \`${rep.source.commit.slice(0, 12)}\`.` : `Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`${rep.source.dirty ? ', working tree had uncommitted changes' : ''}).`} Seconds, wall clock.`, '');
   L.push(`Substitution: ${rep.substitution}`, '');
-  L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}${rep.machine.superuserLogin ? ' (the login role is a superuser, so the server reports READY DEGRADED)' : ''}. Packing: ${rep.packSeconds == null ? 'reused folder (not timed)' : `${rep.packSeconds} s (not part of the newcomer path)`}.`, '');
+  L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}${rep.machine.superuserLogin ? ' (the login role is a superuser, so the server reports READY DEGRADED)' : ''}${rep.preFixRoleWarn ? `. Start state: ${rep.preFixRoleWarn}` : ''}. Packing: ${rep.packSeconds == null ? 'reused folder (not timed)' : `${rep.packSeconds} s (not part of the newcomer path)`}.`, '');
   L.push('Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), '');
   L.push(...conditionsMarkdown(rep.conditions)); // [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped) // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
   for (const [mode, m] of Object.entries(rep.modes)) {
@@ -305,7 +337,7 @@ async function main() {
     packSeconds = r1(performance.now() - t);
   }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
-  const rep = { schema: 'ob09-r2-quickstart@2', preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, ...(artifact ? { release: artifact.tag, artifact } : {}), substitution: artifact ? `none: every line ran as written against the published GitHub Release ${artifact.tag}; before the runs its assets were downloaded once and checked against the release digest and SHA256SUMS (not counted).` : 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
+  const rep = { schema: 'ob09-r2-quickstart@2', preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, ...(artifact ? { release: artifact.tag, artifact } : {}), substitution: artifact ? `none: every line ran as written against the published GitHub Release ${artifact.tag}; before the runs its assets were downloaded once and checked against the release digest and SHA256SUMS (not counted).` : 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, ...(o.acceptPreFixRoleWarn ? { preFixRoleWarn: PRE_FIX_ROLE_WARN } : {}), modes: {} };
   const stopConditions = o.conditions ? watchConditions(o.conditions) : null; // [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped)
   const tag = (s) => s.replace(/[^a-z0-9_]/g, '');
   const warmCache = path.join(home, 'cache-warm');
@@ -315,14 +347,14 @@ async function main() {
     if (mode === 'warm') { // prime once, not counted
       if (!(await portFree(port))) throw new Error(`port ${port} is busy`);
       const w = path.join(home, 'warm-prime'); mkdirSync(w);
-      const p = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, tag('ob09r2_q_prime')), cache: warmCache, work: w });
+      const p = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, tag('ob09r2_q_prime')), cache: warmCache, work: w, acceptPreFixRoleWarn: Boolean(o.acceptPreFixRoleWarn) });
       rep.warmPrime = p.ok ? { ok: true, total: p.total } : { ok: false, failedStep: p.failedStep, error: p.error };
     }
     for (let i = 0; i < o.runs; i++) {
       if (!(await portFree(port))) { runs.push({ ok: false, failedStep: 'setup', error: `port ${port} is busy`, steps: {} }); continue; }
       const w = path.join(home, `${mode}-${i + 1}`); mkdirSync(w);
       const cache = mode === 'cold' ? path.join(home, `cache-cold-${i + 1}`) : warmCache;
-      const r = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, tag(`ob09r2_q_${mode}_${i + 1}`)), cache, work: w });
+      const r = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, tag(`ob09r2_q_${mode}_${i + 1}`)), cache, work: w, acceptPreFixRoleWarn: Boolean(o.acceptPreFixRoleWarn) });
       console.error(`${mode} ${i + 1}/${o.runs}: ${r.ok ? `${r.total} s` : `FAILED at ${r.failedStep}: ${r.error}`}`);
       runs.push(r);
     }
