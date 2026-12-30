@@ -514,6 +514,24 @@ export function listActions(): AnyActionDef[] {
   return [...registry.values()];
 }
 
+// [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3)
+const MOUNTED = 'bizcityMountedActions';
+/**
+ * Actions mounted on this Fastify app (or an ancestor) with `mountActions`; `undefined` when nothing was mounted there. Scope for MCP (no fallback: fail closed).
+ * @bizcity-role RNT GRD
+ */
+export function mountedActions(app: FastifyInstance): AnyActionDef[] | undefined {
+  const s = (app as unknown as Record<string, Set<AnyActionDef> | undefined>)[MOUNTED];
+  return s ? [...s] : undefined;
+}
+/**
+ * Actions of this app for documentation: `mountedActions(app)`, or every registered action when nothing was mounted on it (behaviour before 2026-12-31).
+ * @bizcity-role RNT
+ */
+export function actionsOf(app: FastifyInstance): AnyActionDef[] {
+  return mountedActions(app) ?? listActions();
+}
+
 /**
  * Băm input đã chuẩn hoá (khoá sắp xếp) để so hai lần gửi cùng Idempotency-Key.
  * @bizcity-role EVT FND
@@ -906,6 +924,10 @@ export function registerActions(defs: AnyActionDef[]): void {
  */
 export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
   registerActions(defs);
+  // [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3) — remember WHICH app mounted the action (the registry above is one per process; two createServer in one process must not see each other's actions
+  //   through MCP / OpenAPI). An instance decorator: child contexts registered later inherit it.
+  if (!app.hasDecorator(MOUNTED)) app.decorate(MOUNTED, new Set<AnyActionDef>());
+  for (const def of defs) (app as unknown as Record<string, Set<AnyActionDef>>)[MOUNTED]!.add(def);
   for (const def of defs) {
     const http = def.expose.http;
     if (!http) continue;

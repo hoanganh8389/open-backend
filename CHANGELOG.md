@@ -29,7 +29,13 @@
   - `measure-quickstart` / `measure-footprint` are strict: the start must be `READY READY` with health/ready state READY. `--accept-pre-fix-role-warn` covers only a published release up to v0.9.18 (no runtime login yet) and only `role` warn.
   - New test `packages/cli/test/qs-exported-owner.test.mjs`: exports the owner URL, runs the README block on the core packed from this tree, needs READY READY.
 
-
+<!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
+- **Security: one server's /mcp no longer runs another server's actions (L-315).** The action registry is shared by the whole process. When a host started two `createServer` instances in one process (tests, multi-app hosts), server B's `/mcp` listed and ran every MCP tool that server A had mounted, and B's OpenAPI documented A's routes.
+  - Each server now records the actions it mounts (`mountActions`). MCP and OpenAPI read only that list.
+  - Fail closed: `/mcp` on an app with no mounted actions offers no tool and logs one `MCP_NO_MOUNTED_ACTIONS` warning that names the fix.
+  - New exports: `mountedActions(app)` and `actionsOf(app)`.
+  - Not fixed yet (L-316, next PR): `callAction`, `/system/capabilities`, the registry index and the lock digest still read the process-wide list.
+  - Test: `packages/platform/test/l315-registry-per-server.test.mjs`.
 
 <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
 - **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.
