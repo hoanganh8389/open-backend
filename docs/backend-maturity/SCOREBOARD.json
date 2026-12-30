@@ -1093,8 +1093,8 @@
         "why": "record J07-v0.9.18.json"
       },
       "J08": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step backup: fail; step restore: blocked; step foreign-backup-refused: blocked"
       }
     }
   },

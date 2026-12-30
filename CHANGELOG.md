@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
+- **J08 (backup and restore) has a consumer and a record on v0.9.18.**
+  - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
+  - The runner makes the two empty databases.
+  - On v0.9.18 the backup step fails: `pg_dump` is not installed in the consumer container, and the release documents no such prerequisite and no backup flow for the app; restore and the refusal are blocked.
+
+
 <!-- [2026-12-31 01:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 -->
 - **LF-11 slice 1: the server keeps working when its database drops.** New test `packages/server/test/lf11-db-fault.test.mjs` on a real server and its own throwaway database. It ends every session, then refuses new connections for a while, and checks that:
   - the process does not exit;
