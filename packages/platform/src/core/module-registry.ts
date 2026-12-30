@@ -17,6 +17,8 @@
  *
  * Không có đường nạp mã từ ngoài mã nguồn: module là import tĩnh trong mã đã dựng (ADR-0011 D3, không drop-in).
  */
+import type { FastifyInstance } from 'fastify';
+import { servingScope } from './serving-scope.js';
 import { createHash } from 'node:crypto';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -207,7 +209,45 @@ export function markModulesUnloaded(keys: readonly string[]): void { unloaded.cl
  * Module có mã nhưng không nạp ở tiến trình này.
  * @bizcity-role RNT
  */
-export const unloadedModules = (): ReadonlySet<string> => unloaded;
+export const unloadedModules = (): ReadonlySet<string> => offNow(); // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — the serving server's set inside a request
+
+// [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (moved here by L-323) — per-server module record: loaded, planned but not loaded,
+//   installed in module_registry. Keyed by the app's HTTP server, released on close.
+const SERVER_MODULES = new WeakMap<object, { loaded: ReadonlySet<string>; unloaded: ReadonlySet<string>; installed: ReadonlySet<string> }>();
+const loadedBy = new Map<string, Set<object>>();
+/**
+ * Record the modules a server loaded, the planned ones it did not load, and the ones installed in its database (createServer calls it); the registry index and the lock digest of that server use it.
+ * @bizcity-role RNT TRS
+ */
+export function recordServerModules(app: FastifyInstance, loaded: readonly string[], unloaded: readonly string[], installed: readonly string[] = []): void {
+  releaseServerModules(app);
+  SERVER_MODULES.set(app.server, { loaded: new Set(loaded), unloaded: new Set(unloaded), installed: new Set(installed) });
+  for (const k of loaded) { let s = loadedBy.get(k); if (!s) loadedBy.set(k, (s = new Set())); s.add(app.server); }
+}
+/**
+ * Forget the module record of a closed server (createServer calls it on close).
+ * @bizcity-role RNT TRS
+ */
+export function releaseServerModules(app: FastifyInstance): void {
+  const rec = SERVER_MODULES.get(app.server);
+  if (!rec) return;
+  for (const k of rec.loaded) { const s = loadedBy.get(k); s?.delete(app.server); if (s && !s.size) loadedBy.delete(k); }
+  SERVER_MODULES.delete(app.server);
+}
+/**
+ * Modules that are off for server `srv` whatever the tenant: its planned-but-unloaded ones, installed ones it did not load, and ones only other live servers
+ * loaded. `undefined` when `srv` has no record (no createServer, CLI, boot code): callers then use the process-wide set, as before.
+ * @bizcity-role RNT GRD
+ */
+export function serverOffModules(srv: object | undefined): ReadonlySet<string> | undefined {
+  const rec = srv ? SERVER_MODULES.get(srv) : undefined;
+  if (!rec) return undefined;
+  const off = new Set(rec.unloaded);
+  for (const k of [...rec.installed, ...loadedBy.keys()]) if (!rec.loaded.has(k)) off.add(k);
+  return off;
+}
+// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — markModulesUnloaded is one per process (a later server replaces it); inside a request, read the serving server's own set instead
+const offNow = (): ReadonlySet<string> => serverOffModules(servingScope.getStore()?.server) ?? unloaded;
 /**
  * Chỉ cho test.
  * @bizcity-role TST
@@ -218,9 +258,10 @@ export function resetGatedModules(): void { gated.clear(); unloaded.clear(); }
  * @bizcity-role RNT
  */
 export async function disabledGatedModules(tenantId: string | undefined, trx: Db = db): Promise<Set<string>> {
-  if (!tenantId || !gated.size) return new Set(unloaded); // UAR-AT-09 L-179: module không nạp ⇒ tắt ở mọi nơi
+  const un = offNow(); // [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server
+  if (!tenantId || !gated.size) return new Set(un); // UAR-AT-09 L-179: module không nạp ⇒ tắt ở mọi nơi
   const off = await disabledModules(tenantId, trx);
-  return new Set([...unloaded, ...[...off].filter((k) => gated.has(k))]);
+  return new Set([...un, ...[...off].filter((k) => gated.has(k))]);
 }
 /**
  * Chặn action của module đã tắt ở đơn vị ⇒ MODULE_DISABLED. Mã action dạng `<khoá module>.…` (STD-ACT-6).
@@ -236,7 +277,7 @@ export async function assertModuleEnabled(actionId: string, tenantId: string | u
  * @bizcity-role GRD RNT
  */
 export async function assertModuleKeyEnabled(key: string, tenantId: string | undefined, trx: Db = db): Promise<void> {
-  if (unloaded.has(key)) throw Errors.moduleDisabled(key); // UAR-AT-09 L-179
+  if (offNow().has(key)) throw Errors.moduleDisabled(key); // UAR-AT-09 L-179 · [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server
   if (!tenantId || !gated.has(key)) return;
   if ((await disabledModules(tenantId, trx)).has(key)) throw Errors.moduleDisabled(key);
 }
