@@ -3,7 +3,7 @@
 
 [Tiếng Việt](README.vi.md)
 
-This sample walks the first-app path end to end on OpenSilk: **one request, one clickable mockup, one approval, one app running on PostgreSQL, then a change without losing data.**
+This sample walks the first-app path end to end on Open Backend: **one request, one clickable mockup, one approval, one app running on PostgreSQL, then a change without losing data.**
 
 - The request is [request.md](request.md): one sentence.
 - What was understood, assumed and left open is in [scope.json](scope.json).
@@ -98,7 +98,7 @@ node examples/personal-assets/run.mjs modules disable insurance --note "<reason>
 | Disable / enable | Per workspace. While disabled, REST, MCP and in-process calls get `MODULE_DISABLED`, and the menu and screens hide the module. The data stays. |
 | Upgrade | A higher version with an additive migration upgrades in place and keeps every row. A downgrade is refused. |
 
-Core compatibility (`requires.core`) is checked when `defineModule` loads the code after install. The standard has no core range in the manifest, so discovery cannot see it. Capabilities are not checked: open-silk has no capability table yet.
+Core compatibility (`requires.core`) is checked when `defineModule` loads the code after install. The standard has no core range in the manifest, so discovery cannot see it. Capabilities are not checked: open-backend has no capability table yet.
 
 Core changes this needed, all in the PR:
 
@@ -133,7 +133,7 @@ The suite is also part of `pnpm test`.
 
 The DX-AT ids come from the DX/AX Foundation spec, where they are *proposed*, not canon.
 
-## Where this sits in OpenSilk
+## Where this sits in Open Backend
 
 | Spec item | Existing home | Status here |
 |---|---|---|

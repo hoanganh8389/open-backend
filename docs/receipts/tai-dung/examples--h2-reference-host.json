@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "examples/h2-reference-host",
-    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "commit": "6ae5c215d2e9e08f2944cc0c95a63e33500b28cf",
     "tree": {
       "files": 4,
-      "sha256": "1b4e85de29634c9e5d5b5d5d1a631501968df265d3a8ad2e740b508cdcea9195"
+      "sha256": "3c547f0e2575212215b855d62911a7a6dbb2889033d8d0167fda9d83233152ed"
     }
   },
   "reused": {
