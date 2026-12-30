@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 05:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-326 -->
+- **A long event delivery no longer stops the event clock (L-326).** `startEventRuntime` ran the dispatcher and the clock behind one busy flag, so while a subscriber was still running (up to 15 minutes, or without a limit) every clock tick was skipped and the hourly clock event of an hour that passed meanwhile was never written; cron slots ran late. Each loop now has its own busy flag, and stopping the runtime waits for every running pass. Test: `ob12-clock-not-starved.test.mjs`.
+
 <!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
 - **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
 
