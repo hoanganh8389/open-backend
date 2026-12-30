@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE -->
+- **Five new import cycles cut (kiem-lean-code, L-322).** Each shared piece moved one layer down, with the old export names kept: `AuthzTraceStep` to `authz/types.ts`; `migrationChecksum` to `db/migration-checksum.ts`; `parseRuleConditions` to `authz/conditions.ts`; the seat filters take a narrow `SeatCallContext` instead of importing `ActionContext`; the app manifest registry to `core/app-registry.ts` so `auth.ts` no longer imports `apps.ts`. Circular edges in platform + web-shell: 25 → 18 (the five targets plus `apps → auth`, `apps → peer-delivery`, `authz/store → authz/legacy`); the existing auth/authz cycle is now reported through `authz/legacy → auth`. No behaviour change. Test: `packages/platform/test/lean-cycles.test.mjs`.
+
 <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE -->
 - **kiem-lean-code measured for real (L-322).** The analyzers pinned in `tools/lean-code` were installed and run: full scan of main is **KHÔNG ĐẠT** (279 new, 96 worse findings since the 2026-12-10 ledger), hidden until now because the gate reported SKIP when the analyzers were not installed. `packages/cli/src/client-types.mjs` (OB07-R2) is split into small functions with the same output, so it adds no debt (`--changed` ĐẠT). The gate now installs the analyzers itself (`npm ci` from the pinned `tools/lean-code/package-lock.json`, no new dependency) when `tools/lean-code/node_modules` is missing, so kiem-lean-code runs instead of SKIP; a failed install is still SKIP with its reason, never a pass, and the check stays report-only (báo hỏng, not blocking). The rest of the debt is listed for the owner (LOI-DA-GAP L-322).
 
