@@ -6,13 +6,15 @@
 //   Variants change only what the restore can set: the session (PGOPTIONS) or pg_restore flags; one is server-level (wal_level=minimal needs a restart) and is labelled so.
 //   node packages/server/test/ob15-restore-phases.mjs --size 1024 [--only a,b] [--precondition "…"] --write   ⇒ docs/ops/ob15-rto-size-1024mb-phases.json
 //   Needs TEST_DATABASE_URL + TEST_PG_CONTAINER of a Postgres container that is this run's own (the server-level variant restarts it).
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — reuse one seed: --seed-only --keep-src <db> seeds once and keeps it; --src <db> measures against it and never drops it (see prepareSource in ob15-measure.mjs).
+//   The record carries data.seed (database, size, row counts, seed version, checksum) and data.seedReused. Without the two flags nothing changes.
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { seedSize, machineProfile, preconditionsOf, APPROVED, step, setStepTimeout } from './ob15-measure.mjs';
+import { machineProfile, preconditionsOf, APPROVED, setStepTimeout, prepareSource } from './ob15-measure.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 export const phasesEvidence = (mb) => path.join(ROOT, `docs/ops/ob15-rto-size-${mb}mb-phases.json`);
@@ -94,23 +96,22 @@ function restart(base, log) {
   throw new Error('server did not come back after restart');
 }
 
-export async function measurePhases({ mb, only = null, preconditions, log = () => {} }) {
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — keepSrc / src as in measureSize
+export async function measurePhases({ mb, only = null, preconditions, keepSrc = null, src: srcDb = null, log = () => {} }) {
   const base = process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('TEST_DATABASE_URL is not set');
-  const { csdlMoi } = await import('../../platform/test/_csdl.mjs');
   const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
   const admin = async (sql) => { const c = new pg.Client({ connectionString: base }); await c.connect(); try { return await c.query(sql); } finally { await c.end(); } };
-  const src = await csdlMoi(`oc_t_ob15_phases${mb}`);
-  const srcName = decodeURIComponent(new URL(src).pathname.slice(1));
   const tgt = `oc_t_ob15_phases_tgt`;
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ob15-phases-'));
   const runs = [];
+  let source = null;
   let data; let exportMs; let copyOutMs; let copyInMs; let dumpBytes;
   try {
     setStepTimeout(4 * 3_600_000);
-    step(src, { op: 'seed' }); // the sample app (tenants main + a second one), as the size drill does
-    data = await seedSize(src, mb, log);
-    log(`seed done: ${JSON.stringify(data)}`);
+    source = await prepareSource({ mb, logical: `oc_t_ob15_phases${mb}`, keepSrc, src: srcDb, log }); // the sample app + the size seed, as the size drill does
+    const srcName = source.name;
+    data = { ...source.data, seed: source.identity, seedReused: source.reused };
     const c = conn(base);
     exportMs = timed(() => sh(base, `pg_dump --format=custom --host=127.0.0.1 --port=5432 --username=${c.user} --file=${FILE} ${srcName}`, 'pg_dump')).ms;
     dumpBytes = Number(sh(base, `wc -c < ${FILE}`, 'size').trim());
@@ -120,7 +121,7 @@ export async function measurePhases({ mb, only = null, preconditions, log = () =
     sh(base, 'rm -f /tmp/ob15-phases-copy.dump', 'rm copy');
     rmSync(host, { force: true });
     log(`export ${exportMs} ms · ${dumpBytes} B · docker cp out ${copyOutMs} ms · in ${copyInMs} ms`);
-    await admin(`DROP DATABASE IF EXISTS ${srcName} WITH (FORCE)`);
+    if (!source.keep) await admin(`DROP DATABASE IF EXISTS ${srcName} WITH (FORCE)`);
     for (const v of VARIANTS.filter((x) => !only || only.includes(x.name))) {
       await admin(`DROP DATABASE IF EXISTS ${tgt} WITH (FORCE)`); await admin(`CREATE DATABASE ${tgt}`);
       if (v.server) await setServer(base, admin, v.server, log);
@@ -139,7 +140,7 @@ export async function measurePhases({ mb, only = null, preconditions, log = () =
   } finally {
     rmSync(dir, { recursive: true, force: true });
     spawnSync('docker', ['exec', CT(), 'rm', '-f', FILE]);
-    await admin(`DROP DATABASE IF EXISTS ${srcName} WITH (FORCE)`).catch(() => {});
+    if (source && !source.keep) await admin(`DROP DATABASE IF EXISTS ${source.name} WITH (FORCE)`).catch(() => {});
   }
   const baseRun = runs.find((r) => r.name === 'baseline');
   const git = (a) => spawnSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).stdout.trim();
@@ -175,7 +176,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const si = process.argv.indexOf('--size'); const mb = si > 0 ? Number(process.argv[si + 1]) : 1024;
   const oi = process.argv.indexOf('--only'); const only = oi > 0 ? process.argv[oi + 1].split('|') : null;
   const notes = process.argv.flatMap((a, i) => (a === '--precondition' && process.argv[i + 1] ? [process.argv[i + 1]] : []));
-  const ev = await measurePhases({ mb, only, preconditions: preconditionsOf(process.env.TEST_DATABASE_URL ?? 'postgres://x@127.0.0.1:5432/x', { dedicated: process.argv.includes('--dedicated-pg'), notes }), log: (s) => console.error(s) });
+  // [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — --seed-only --keep-src <db> / --src <db>
+  const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] ?? null : null; };
+  const keepSrc = arg('--keep-src'); const srcDb = arg('--src');
+  if (process.argv.includes('--seed-only')) {
+    if (!keepSrc) { console.error('--seed-only needs --keep-src <database>'); process.exit(2); }
+    setStepTimeout(4 * 3_600_000);
+    const s = await prepareSource({ mb, keepSrc, log: (x) => console.error(x) });
+    console.log(JSON.stringify({ seed: s.identity, data: s.data }, null, 1));
+    process.exit(0);
+  }
+  const ev = await measurePhases({ mb, only, keepSrc, src: srcDb, preconditions: preconditionsOf(process.env.TEST_DATABASE_URL ?? 'postgres://x@127.0.0.1:5432/x', { dedicated: process.argv.includes('--dedicated-pg'), notes }), log: (s) => console.error(s) });
   const bad = validatePhases(ev, mb);
   console.log(JSON.stringify(ev.runs.map((r) => ({ name: r.name, restoreMs: r.restoreMs, phases: r.phases, savedPct: r.savedPct })), null, 1));
   if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }

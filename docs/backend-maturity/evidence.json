@@ -1382,9 +1382,9 @@
       ]
     },
     "packages/cli/test/upgrade.test.mjs": {
-      "sha": "b86c8ae508c1ba50432bc8bee0cf2bd510e85bb5e7deab3100edb70a3c281aeb",
+      "sha": "e63fbb5c6b1a87bb14ad09f6fac562528d03a644538e74406375e41c51d9dc1e",
       "exit": 0,
-      "ms": 63450,
+      "ms": 55307,
       "tests": [
         {
           "name": "UIU-AT-01: plan is read-only (no byte changes, .git included) and inventories every workspace",
@@ -1465,8 +1465,14 @@
         {
           "name": "UIU-09b: upgrade apply --receipt twice ⇒ APPLIED then ALREADY_APPLIED (0 files) ⇒ Idempotency 1/1; a receipt inside the app is refused",
           "status": "pass"
+        },
+        {
+          "name": "TEN-PHAT-HANH: from 0.9.18 release pins move to the open-backend address; older targets keep theirs",
+          "status": "pass"
         }
-      ]
+      ],
+      "commit": "4a16c28a28432796b196a24cd6bb7c19c1eaae3d",
+      "at": "2026-12-30T12:34:20.117Z"
     },
     "packages/server/test/at33-tarball-app-upgrade.test.mjs": {
       "sha": "1051c97fb3a9fa9b4498d366e00fbabbf3926829719e3994aeeec9c2c1950a4c",
@@ -2053,9 +2059,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "280c862d895869518a1a01bbe962064789e46e9e7751d7e197a0870c56df3974",
+      "sha": "dd47bce86ec59f6e54fe18dc7d4e1c8936ee4b10d0ede749bb485441cb4d84d4",
       "exit": 0,
-      "ms": 29504,
+      "ms": 46756,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2114,6 +2120,14 @@
           "status": "pass"
         },
         {
+          "name": "model p3b: the Dead tab and its receiver filter live in the URL; rows cut the error; the dead badge links to the filtered tab",
+          "status": "pass"
+        },
+        {
+          "name": "p3b on a real server: the console mounts core.events.dead; the owner reads dead rows by receiver and page by page; a reader and another tenant see none",
+          "status": "pass"
+        },
+        {
           "name": "model p3 Live: SSE parser across chunks, the chip state from every frame, back-off",
           "status": "pass"
         },
@@ -2150,8 +2164,8 @@
           "status": "pass"
         }
       ],
-      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
-      "at": "2026-12-29T18:52:42.076Z"
+      "commit": "5b5d5be73ff352b83a9757bc3c02dacbde9be6f5",
+      "at": "2026-12-30T12:49:34.182Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2921,9 +2935,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "5ba0f4026d9e3ee5ffde0d0bcca2ebf380447fac14c07a4a7b2ba9b6a383a680",
+      "sha": "fcd2effedb411608311d5cb6628a7dfbaddf92731505610f480efd62ccee52fd",
       "exit": 0,
-      "ms": 18250,
+      "ms": 24670,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -2974,6 +2988,22 @@
           "status": "pass"
         },
         {
+          "name": "p7 p3b Dead: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3b Dead: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3b Dead: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3b Dead: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
           "name": "p7 p4 Logs: loading, then ready from the real server",
           "status": "pass"
         },
@@ -3014,6 +3044,10 @@
           "status": "pass"
         },
         {
+          "name": "G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details, Replay this receiver, clear the filter",
+          "status": "pass"
+        },
+        {
           "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3023,6 +3057,10 @@
         },
         {
           "name": "p8 p3 Events: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p3b Dead: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
         {
@@ -3038,8 +3076,8 @@
           "status": "pass"
         }
       ],
-      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
-      "at": "2026-12-29T18:53:00.390Z"
+      "commit": "5b5d5be73ff352b83a9757bc3c02dacbde9be6f5",
+      "at": "2026-12-30T12:49:58.917Z"
     }
   }
 }

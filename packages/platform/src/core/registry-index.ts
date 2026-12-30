@@ -24,6 +24,7 @@ import { registeredModules } from './module-lifecycle.js';
 import { unloadedModules } from './module-registry.js';
 import { listPorts, portOverrides } from './ports.js';
 import { listRoles } from './roles.js';
+import { unguardedRoutes } from './route-guards.js';
 import { settingsRegistry } from './settings.js';
 import { BUILD_VERSION } from './version.js';
 
@@ -173,6 +174,9 @@ export function checkRegistry(): string[] {
   //   Thay mà không khai lý do (replaces) ⇒ UAR_REGISTRY_COLLISION. Các registry khác ném ngay lúc đăng ký (khác đối tượng cùng khoá).
   for (const o of portOverrides()) if (!o.reason) out.push(`UAR_REGISTRY_COLLISION port ${o.port}: provided again by a different provider without { replaces }`);
   for (const o of diagnosticOverrides()) if (!o.reason) out.push(`UAR_REGISTRY_COLLISION diagnostic ${o.code}: "${o.title}" replaced "${o.replacedTitle}" without replaces`);
+  // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — route tự mở và màn chưa khai quyền đọc
+  for (const x of unguardedRoutes()) out.push(`UAR_ROUTE_UNGUARDED ${x.method} ${x.url}${x.at ? ` at ${x.at}` : ''}: any signed-in caller can use it — add preHandler: requirePermission('<module>:<verb>'), turn it into an action, or wrap its own check in routeGuard()`);
+  for (const s of listScreens()) if (!(s.kind === 'document' ? s.permission : s.entity.permissions.read)) out.push(`UAR_SCREEN_UNGUARDED ${s.key}: no read permission — declare one on the ${s.kind === 'document' ? 'screen' : 'entity'}`);
   return [...new Set(out)].sort();
 }
 

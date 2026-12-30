@@ -17,6 +17,7 @@ import { db, type Db } from '../../db/client.js';
 // [2026-11-29 03:50 PM Johnny Chu - Chu Hoàng Anh] S006-C2-1 — đệm vai trò bổ sung dời sang defineCache (ADR-0007): lõi tự ghép site vào khoá; giữ hai chế độ cũ (cùng authz_version + cùng ngày / 15 s)
 import { defineCache } from '../../cache/cache.js';
 import { assignmentInWindow, assignmentNotEnded } from './assignment-window.js';
+import { heldPermissionsOfUser } from './held-permissions.js';
 
 const CACHE_MS = 15_000;
 
@@ -33,6 +34,9 @@ export interface ExtraAuthz {
   allow: string[];
   /** Mẫu quyền Cấm của vai trò đơn vị. */
   deny: string[];
+  // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
+  /** New module permissions not released in this tenant yet: default roles do not grant them. */
+  held?: string[];
 }
 
 // [2026-11-09 02:30 PM kiennt] PHASE-028 — S028-16: đệm theo tenants.authz_version — truyền version thì đệm còn đúng khi CÙNG version (không theo thời gian); đổi vai trò / luật / lần gán ở bản API nào cũng làm đệm mọi bản cũ ngay (trigger 0075)
@@ -87,7 +91,9 @@ export async function loadExtraAuthz(userId: string, conn: Db): Promise<ExtraAut
         // [2026-12-29 02:36 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-COND — luật Cho có điều kiện lưu sai không vào tập quyền (đóng, cùng luật với bộ tính)
         .filter((r) => r.effect === 'deny' || parseRuleConditions(r.conditions).ok)
     : [];
+  const held = await heldPermissionsOfUser(conn, userId);
   const value: ExtraAuthz = {
+    ...(held.length ? { held } : {}),
     roles: [...new Set(rows.map((r) => r.role).filter((x): x is Role => !!x))],
     baseRoles: [...new Set(rows.map((r) => r.base_role).filter((x): x is Role => !!x))],
     allow: [...new Set(rules.filter((r) => r.effect === 'allow').map((r) => r.permission))],

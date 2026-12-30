@@ -83,7 +83,7 @@ after(async () => { await app?.close(); await admin?.end(); await db.destroy(); 
 
 // [2026-12-10 06:50 PM Johnny Chu - Chu Hoàng Anh] S046-5d-2c (open-silk #577) — thêm core.roles.matrix + core.roles.restore (11 id)
 test('bộ action: đủ 9 id chuẩn §16.2 + ma trận + dùng lại, gác users:write (thời kỳ chuyển), không mở cho trợ lý, gắn HTTP được (input.omit — L-138)', () => {
-  assert.deepEqual(R.ROLE_ACTIONS.map((d) => d.id).sort(), ['core.roles.archive', 'core.roles.assign', 'core.roles.create', 'core.roles.effective', 'core.roles.get', 'core.roles.history', 'core.roles.list', 'core.roles.matrix', 'core.roles.permissions', 'core.roles.restore', 'core.roles.revoke', 'core.roles.update']);
+  assert.deepEqual(R.ROLE_ACTIONS.map((d) => d.id).sort(), ['core.roles.archive', 'core.roles.assign', 'core.roles.create', 'core.roles.effective', 'core.roles.get', 'core.roles.history', 'core.roles.list', 'core.roles.matrix', 'core.roles.new-permissions', 'core.roles.permissions', 'core.roles.release-permission', 'core.roles.restore', 'core.roles.revoke', 'core.roles.update']);
   for (const d of R.ROLE_ACTIONS) {
     assert.equal(d.expose.mcp, false, d.id); assert.equal(d.expose.ai, 'deny', d.id);
     assert.equal(d.permission, 'users:write', d.id);
