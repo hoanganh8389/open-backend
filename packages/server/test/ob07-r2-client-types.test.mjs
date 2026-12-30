@@ -175,10 +175,14 @@ test('artifact: the app\'s CLI writes the types from the live document; the cons
     const dir = path.join(tmp, 'consumer'); mkdirSync(dir);
     cpSync(path.join(app, 'actions.ts'), path.join(dir, 'actions.ts'));
     writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
-    // the core publishes list rows as open records and the note's text columns without a JSON type (z.custom),
-    // so the real app checks the typed fields it does publish: id (string) on create/get; rows stay unknown (OB07-R2 debt)
     assert.match(text, /"hello\.note\.create": \{\n    input: \{\n      title: string;/, 'create input is typed from the app');
-    consumerCases(dir, { create: 'hello.note.create', list: 'hello.note.list', get: 'hello.note.get', required: 'title', extra: 'colour', outField: 'id', rowField: null });
+    // OB07-R2 gap closed: the entity's columns and the list row are published with their JSON type (title, body: string; row = id + listed columns)
+    const entry = (id) => text.slice(text.indexOf(`"${id}": {`), text.indexOf('\n  };', text.indexOf(`"${id}": {`)));
+    for (const id of ['hello.note.create', 'hello.note.get']) {
+      assert.match(entry(id), /output: \{[^]*\btitle: string;[^]*\bbody: string;/, `${id}: title and body are string\n${entry(id)}`);
+    }
+    assert.match(entry('hello.note.list'), /data: Array<\{[^]*\bid: string;[^]*\btitle: string;/, `list row: id and title are string\n${entry('hello.note.list')}`);
+    consumerCases(dir, { create: 'hello.note.create', list: 'hello.note.list', get: 'hello.note.get', required: 'title', extra: 'colour', outField: 'title', rowField: 'title' });
   } finally {
     child.kill('SIGTERM');
     await done;
