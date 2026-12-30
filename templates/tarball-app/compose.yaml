@@ -49,6 +49,9 @@ services:
       LEGACY_LOGIN_URL: ${APP_RUNTIME_PASSWORD:-postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}}
       APP_RUNTIME_ROLE: ${APP_RUNTIME_ROLE}
       JWT_SECRET: ${JWT_SECRET}
+      # [2026-12-31 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 — L-320: the reverse proxy's address as the app sees it (README › Behind a reverse proxy);
+      #   empty = off (X-Forwarded-For ignored). Without it every client behind the proxy is the proxy.
+      BIZCITY_TRUSTED_PROXIES: ${BIZCITY_TRUSTED_PROXIES:-}
     command: ["sh", "-c", "if [ -n \"$$RUNTIME_LOGIN_URL\" ]; then export DATABASE_URL=\"$$RUNTIME_LOGIN_URL\"; unset DB_SET_ROLE; else export DATABASE_URL=\"$$LEGACY_LOGIN_URL\" DB_SET_ROLE=\"$$APP_RUNTIME_ROLE\"; fi; unset RUNTIME_LOGIN_URL LEGACY_LOGIN_URL; exec node main.mjs"]
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-4100}:4100"
