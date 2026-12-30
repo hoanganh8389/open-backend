@@ -32,6 +32,9 @@ before(async () => {
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
   await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
   await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — evidence for p4b: 52 accepted rows (more than one page of 50) and 2 refused ones; their "after" value must only show when a row is opened
+  await F.seedEvidence(url, { action: 'obc.g7.probe', n: 52, after: { note: 'g7-after-value' } });
+  await F.seedEvidence(url, { action: 'obc.g7.refused', actor: 'apikey:2', n: 2, ok: false, code: 'FORBIDDEN', after: { note: 'g7-after-value' } });
   server = await F.consoleServer({ actions: await F.opsActions(), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }] } });
   await server.start({ port: 0, host: '127.0.0.1' });
   origin = `http://127.0.0.1:${server.app.server.address().port}`;
@@ -68,6 +71,9 @@ const SCREENS = [
     empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No domain event yet' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list
+  { frame: 'p4b Evidence', hash: '#/logs?tab=evidence', url: '*/api/v1/evidence', perm: 'devtools:read', ready: text('obc.g7.probe'),
+    empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No evidence yet' },
   { frame: 'p5 Playground', hash: '#/playground', url: '*/api/v1/openapi.json*', perm: null, ready: text('operations in your OpenAPI document'),
     empty: (d) => ({ ...d, paths: {} }), emptyText: 'Your OpenAPI document lists no operation.' },
 ];
@@ -228,6 +234,41 @@ test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab
 });
 
 // ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
+//   a row opens below with its changes (never in the list), Clear filters
+test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
+  // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — count list rows only (the opened record has its own tables)
+  const rows = `document.querySelectorAll('.oc-main table.oc-evlist tbody tr').length`;
+  const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
+  const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
+  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/logs?tab=evidence', true)`);
+  await b.until(`${text('obc.g7.probe')} && ${rows} === 50`, 'first page of 50');
+  assert.ok(!(await b.js(text('g7-after-value'))), 'the written value is not in the list');
+  await b.js(`(${btn('.oc-main', 'Load 50 more')}.click(), true)`);
+  await b.until(`${rows} > 50`, 'the next page appended');
+  // a filter replaces the history entry and lives in the URL
+  const h0 = await b.js('history.length');
+  await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
+  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main table.oc-evlist tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
+  assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
+  assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
+  assert.equal(await b.js(`document.querySelector('.oc-evf [name=ok]').value`), 'false');
+  // "From" after "To" is said in place, nothing is listed
+  await setVal('from', '2026-12-31T00:00'); await setVal('to', '2026-12-30T00:00'); await apply();
+  await b.until(text('"From" must be before "To".'), 'from/to said in place');
+  await setVal('from', ''); await setVal('to', ''); await apply();
+  await b.until(`!location.hash.includes('from=') && ${rows} === 2`, 'back to the refused rows');
+  // open a row: the URL keeps the filters, the record shows its changes with the hash check
+  await b.js(`(document.querySelector('.oc-main a.oc-evopen').click(), true)`);
+  await b.until(`/ev=\\d+/.test(location.hash) && location.hash.includes('ok=false') && ${text('g7-after-value')} && ${text('Changes')}`, 'the record opened below the list');
+  assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-sel')`), 'the opened row is marked');
+  // clear filters keeps the opened record, lists everything again
+  await b.js(`(${btn('.oc-evf', 'Clear filters')}.click(), true)`);
+  await b.until(`!location.hash.includes('ok=') && !location.hash.includes('action=') && /ev=\\d+/.test(location.hash) && ${rows} === 50`, 'filters cleared');
+});
+
 const layout = `(() => {
   const css = (el, p, pseudo) => getComputedStyle(el, pseudo ?? null)[p];
   const body = document.querySelector('.oc-body');

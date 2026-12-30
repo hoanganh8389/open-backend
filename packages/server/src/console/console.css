@@ -92,3 +92,7 @@ body { background: var(--background); color: var(--foreground); font-family: var
 .oc-files-pick { align-items: end; flex-wrap: wrap; }
 .oc-card > .oc-h { padding: 12px 14px; margin: 0; }
 .oc-card > .oc-h h3 { margin: 0; flex: 1; }
+/* [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the evidence filters in one wrapping row, full width on a phone; the opened row marked */
+.oc-evf { align-items: end; margin-bottom: 8px; }
+.oc-tb tr.oc-sel td { background: var(--muted, #f4f4f5); }
+@media (max-width: 720px) { .oc-evf .oc-field { flex: 1 1 100%; } .oc-evf input, .oc-evf select { min-height: 44px; } }

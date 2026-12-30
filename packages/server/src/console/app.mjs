@@ -18,7 +18,7 @@ import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
   opsAvailability, notMountedLock, deadRows, deadHref, recentRows, pollState, RECENT_POLL_MS, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
-  logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
+  logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts, evidenceFilters, evidenceListInput, evidenceListRows, actorText,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
   accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
@@ -703,16 +703,76 @@ function TraceCard({ traceId }) {
   }));
 }
 
+// [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the evidence list with its filters in the URL (core.evidence.list, devtools:read), newest first, "Load 50 more" by cursor;
+//   a row opens it below with core.evidence.get (changes + hash check). A filter change replaces the history entry (R-ROUTE); opening a record pushes one.
+function EvidenceList({ route }) {
+  const { t, perms, locale } = useCtx();
+  const f = evidenceFilters(route);
+  const key = JSON.stringify(f);
+  const [form, setForm] = useState(f);
+  useEffect(() => { setForm(f); }, [key]);
+  const q = evidenceListInput(locale, route);
+  const [load, reload] = useLoad(async () => {
+    const routes = await client.routes();
+    const gate = opsAvailability(routes, perms, 'core.evidence.list', 'devtools:read');
+    if (gate !== 'ok') return { gate, data: null };
+    if (q.error) throw Object.assign(new Error(q.error), { code: 'VALIDATION_ERROR' });
+    return { gate, data: await call('core.evidence.list', q.input) };
+  }, [key, perms]);
+  const [more, setMore] = useState({ items: [], next: undefined, busy: false, err: null });
+  useEffect(() => { setMore({ items: [], next: undefined, busy: false, err: null }); }, [load]);
+  const first = load.status === 'done' ? load.data.data : null;
+  const next = more.next === undefined ? first?.nextCursor ?? null : more.next;
+  const loadMore = async () => {
+    setMore((m) => ({ ...m, busy: true, err: null }));
+    try { const out = await call('core.evidence.list', evidenceListInput(locale, route, next).input); setMore((m) => ({ items: [...m.items, ...out.items], next: out.nextCursor, busy: false, err: null })); }
+    catch (e) { setMore((m) => ({ ...m, busy: false, err: toUiError(e)?.message ?? String(e) })); }
+  };
+  const base = { page: 'logs', tab: 'evidence' };
+  const apply = (e) => { e.preventDefault(); location.replace(routeHash({ ...base, ...Object.fromEntries(Object.entries(form).filter(([, v]) => v)) })); };
+  const set = (k) => (e) => setForm((x) => ({ ...x, [k]: e.target.value }));
+  const field = (k, input) => h('label', { className: 'oc-field' }, t(`evl.${k}`), input);
+  const filters = h('form', { className: 'oc-acts oc-evf', onSubmit: apply },
+    field('action', h('input', { name: 'action', value: form.action ?? '', placeholder: 'hello.note.update', onChange: set('action') })),
+    field('actor', h('input', { name: 'actor', value: form.actor ?? '', placeholder: t('evl.actorHint'), onChange: set('actor') })),
+    field('ok', h('select', { name: 'ok', value: form.ok ?? '', onChange: set('ok') }, h('option', { value: '' }, t('evl.any')), h('option', { value: 'true' }, t('evl.okTrue')), h('option', { value: 'false' }, t('evl.okFalse')))),
+    field('from', h('input', { name: 'from', type: 'datetime-local', value: form.from ?? '', onChange: set('from') })),
+    field('to', h('input', { name: 'to', type: 'datetime-local', value: form.to ?? '', onChange: set('to') })),
+    h(Btn, { tone: 'primary', type: 'submit' }, t('evl.apply')),
+    Object.keys(f).length ? h(Btn, { onClick: () => location.replace(routeHash({ ...base, ...(route.ev ? { ev: route.ev } : {}) })) }, t('evl.clear')) : null);
+  if (load.status === 'done' && load.data.gate === 'denied') return h('p', { className: 'oc-hint' }, t('evl.listDenied'));
+  return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('evl.hint')), filters,
+    q.error ? h('p', { className: 'oc-err', role: 'alert' }, q.error) : h(OpsGate, { load, reload, readId: 'core.evidence.list', perm: 'devtools:read', isEmpty: (d) => d.items.length === 0,
+      empty: { title: Object.keys(f).length ? t('evl.emptyOne') : t('evl.empty'), desc: t('evl.emptyHint') } }, (d) => {
+      const rows = evidenceListRows([...d.data.items, ...more.items]);
+      const open = (id) => go({ ...base, ...f, ev: id });
+      // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — the list table is marked oc-evlist so the opened record's tables below are not counted as list rows
+      return h('div', { className: 'oc-card' },
+        h('table', { className: 'oc-tb oc-cards oc-evlist' }, h('thead', null, h('tr', null, ['seq', 'at', 'actor', 'action', 'object', 'result'].map((k) => h('th', { key: k }, t(`evl.h.${k}`))), h('th', null))),
+          h('tbody', null, rows.map((r) => h('tr', { key: r.key, className: route.ev === r.id ? 'oc-sel' : undefined },
+            h('td', { 'data-l': t('evl.h.seq') }, mono(r.seq)),
+            h('td', { 'data-l': t('evl.h.at') }, when(r.at, locale)),
+            h('td', { 'data-l': t('evl.h.actor') }, mono(r.actor)),
+            h('td', { 'data-l': t('evl.h.action') }, mono(r.action)),
+            h('td', { 'data-l': t('evl.h.object') }, mono(r.object)),
+            h('td', { 'data-l': t('evl.h.result') }, h(Badge, { tone: r.ok ? 'success' : 'danger' }, r.code)),
+            h('td', { className: 'oc-acts' }, h('a', { className: 'oc-evopen', href: routeHash({ ...base, ...f, ev: r.id }), onClick: (e) => { e.preventDefault(); open(r.id); } }, t('evl.open'))))))),
+        h('div', { className: 'oc-sec oc-foot oc-acts' }, next ? h(Btn, { size: 'sm', busy: more.busy, onClick: loadMore }, t('evl.more')) : h('span', { className: 'oc-hint' }, t('evl.end')),
+          more.err ? h('span', { className: 'oc-err', role: 'alert' }, more.err) : null));
+    }));
+}
+
 function EvidenceTab({ route }) {
   const { t, perms, locale } = useCtx();
   const [text, setText] = useState(route.ev ?? '');
   const [err, setErr] = useState(null);
   const [gate] = useLoad(async () => opsAvailability(await client.routes(), perms, 'core.evidence.get', 'documents:read'), [perms]);
   const [load, reload] = useLoad(async () => (route.ev ? call('core.evidence.get', { id: route.ev }) : null), [route.ev]);
-  const open = (e) => { e.preventDefault(); const r = evidenceId(locale, text); setErr(r.error ?? null); if (r.id) go({ page: 'logs', tab: 'evidence', ev: r.id }); };
-  if (gate.status === 'done' && gate.data === 'denied') return h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'documents:read' }) });
-  if (gate.status === 'done' && gate.data === 'absent') { const l = notMountedLock(locale, 'core.evidence.get'); return h(State, { kind: 'empty', title: t('na.title'), desc: `${l.why} ${l.how}` }); }
-  return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('ev.hint')),
+  const open = (e) => { e.preventDefault(); const r = evidenceId(locale, text); setErr(r.error ?? null); if (r.id) go({ page: 'logs', tab: 'evidence', ...evidenceFilters(route), ev: r.id }); };
+  const list = h(EvidenceList, { route }); // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — the list stands on its own gate (devtools:read); open by id keeps core.evidence.get's
+  if (gate.status === 'done' && gate.data === 'denied') return h(React.Fragment, null, list, h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'documents:read' }) }));
+  if (gate.status === 'done' && gate.data === 'absent') { const l = notMountedLock(locale, 'core.evidence.get'); return h(React.Fragment, null, list, h(State, { kind: 'empty', title: t('na.title'), desc: `${l.why} ${l.how}` })); }
+  return h(React.Fragment, null, list, h('p', { className: 'oc-hint' }, t('ev.hint')),
     h('form', { className: 'oc-acts', onSubmit: open }, h('label', { className: 'oc-field' }, t('ev.find'), h('input', { value: text, inputMode: 'numeric', onChange: (e) => setText(e.target.value) })),
       h(Btn, { tone: 'primary', type: 'submit' }, t('ev.open'))),
     err ? h('p', { className: 'oc-err', role: 'alert' }, err) : null,
@@ -721,7 +781,8 @@ function EvidenceTab({ route }) {
       const row = (k, val) => h('tr', null, h('th', null, t(`ev.h.${k}`)), h('td', null, val));
       return h('div', { className: 'oc-card oc-pg-op' }, h('div', { className: 'oc-pg-head' }, mono(`#${ev.id}`), ' ', h(Badge, { tone: v.tone ?? undefined }, v.text)),
         h('table', { className: 'oc-tb oc-kv' }, h('tbody', null,
-          row('at', timeOf(ev.at, locale)), row('actor', mono(`${ev.actor.kind}:${ev.actor.id}${ev.actor.via ? ` via ${ev.actor.via}` : ''}`)), row('action', mono(ev.action)),
+          // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — actor as written (no "user:user:4")
+          row('at', timeOf(ev.at, locale)), row('actor', mono(actorText(ev.actor))), row('action', mono(ev.action)),
           row('object', mono(`${ev.object.type}${ev.object.id ? ` ${ev.object.id}` : ''}`)), row('request', mono(ev.requestId ?? '—')),
           row('result', h(Badge, { tone: ev.result.ok ? 'success' : 'danger' }, ev.result.ok ? 'ok' : (ev.result.code ?? 'error'))),
           row('chain', mono(`seq ${ev.chain.seq ?? '—'} · ${(ev.chain.hash ?? '—').slice(0, 16)}`)))),

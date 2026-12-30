@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 -->
+- **Console Logs › Evidence lists the records (OB08-R3 p4b, G7).** Uses `core.evidence.list` (#1254, `devtools:read`), which the app mounts with `EVIDENCE_ACTIONS`.
+  - `#/logs?tab=evidence&action=&actor=&ok=&from=&to=`: filters live in the URL; a change replaces the history entry and F5 keeps it. 50 per page with "Load 50 more", newest first.
+  - "From" after "To" is said in place. Times typed in the browser's zone are sent as instants.
+  - A row opens below with its changes and the hash check (`core.evidence.get`); the list never shows the changes. Open by id still works.
+  - The actor shows as written (`user:4`, not `user:user:4`), also in the opened record.
+  - Four states and the phone layout are checked in the real-browser test.
 <!-- [2026-12-30 11:14 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
 - **Container template: the app logs in as the runtime role (follow-up of the option-3 login split).** In `templates/tarball-app`, `compose.yaml` passes `APP_RUNTIME_PASSWORD` from `.env` to setup (migrate gives the runtime role `LOGIN`), and the app starts with `DATABASE_URL` = the runtime login, no `DB_SET_ROLE`, and never receives the owner password, so readiness reports `"role":"pass"`.
   - An `.env` from before, without `APP_RUNTIME_PASSWORD` (or with it empty), still starts the old way: owner login + `DB_SET_ROLE`, role check `warn`. Adding the line and running `docker compose up -d` switches an existing app.
