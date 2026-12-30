@@ -3616,9 +3616,9 @@
       "at": "2026-12-30T19:49:08.954Z"
     },
     "packages/server/test/lf11-disk-full.test.mjs": {
-      "sha": "da5d733c95fd94aed3363b962e698cffc8762895bdb8288997054934b196a6ca",
+      "sha": "abb09aecf644d97df0064b41349da4f6da213ebb17c6bd57be7a582f4ba23e0c",
       "exit": 0,
-      "ms": 27653,
+      "ms": 28929,
       "tests": [
         {
           "name": "LF-11 disk-full guard: the test acts only on the container it created",
@@ -3633,8 +3633,8 @@
           "status": "pass"
         }
       ],
-      "commit": "8a2f2715b7c1c2d22817d7b0d50c75c4ac3fab9b",
-      "at": "2026-12-30T20:05:29.036Z"
+      "commit": "5784e4d29773f2f5b91b82f11e39f852d30469ff",
+      "at": "2026-12-30T20:14:21.936Z"
     }
   }
 }
