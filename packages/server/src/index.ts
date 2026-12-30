@@ -115,6 +115,10 @@ export interface CreateServerOptions {
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. With `true` the server also registers the daily session cleanup schedule `core.auth-cleanup` (once per process; an app that registers `AUTH_JOBS` itself is not registered twice). */
   auth?: boolean;
+  // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — J04 (OB-L2) FAIL on 0.9.18: an app with auth had no way to create a key. With auth on, the core's key actions are mounted by default
+  //   (they need users:write, are closed to keys / MCP / AI, and a key never exceeds its creator's rights); `apiKeys: false` turns them off
+  /** With `auth: true`, mount the core API key actions (`API_KEY_ACTIONS`: `GET` / `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id`; `users:write`, not for keys / MCP / AI). Default `true` when `auth` is on; `false` leaves them out. */
+  apiKeys?: boolean;
   // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
   /**
    * Addresses of the reverse proxies in front of the app: exact IPs, or IPv4 CIDR ranges of at least /8. Requests arriving from them take the client address (`req.ip`)
@@ -369,6 +373,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — key management with sign-in (opt out: apiKeys: false); an app that mounts its own copy keeps it
+      ...(opts.auth === true && opts.apiKeys !== false ? (await import('@bizcity/platform/core/api-key-actions')).API_KEY_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
       ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
