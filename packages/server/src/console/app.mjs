@@ -17,7 +17,7 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
-  opsAvailability, notMountedLock, deadRows, deadHref, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  opsAvailability, notMountedLock, deadRows, deadHref, recentRows, pollState, RECENT_POLL_MS, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
@@ -496,9 +496,75 @@ function DeadList({ route, onReplay }) {
       open ? h('p', { className: 'oc-hint' }, t('dead.noPayload')) : null));
 }
 
+// [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c: core.events.recent, page one polled every RECENT_POLL_MS (no stream contract, owner option B). The poll stops on Pause, while the browser tab is
+//   hidden, and after an error (Retry runs it again); older pages come from "Load 50 more" and are not polled. The type filter lives in the URL.
+function RecentList({ route }) {
+  const { t, perms, locale } = useCtx();
+  const type = route.type ?? null;
+  const [load, reload] = useLoad(async () => {
+    const routes = await client.routes();
+    const gate = opsAvailability(routes, perms, 'core.events.recent', 'reports:read');
+    return { routes, gate, data: gate === 'ok' ? await call('core.events.recent', type ? { type } : {}) : null };
+  }, [type, perms]);
+  const [fresh, setFresh] = useState(null);
+  const [at, setAt] = useState(null);
+  const [paused, setPaused] = useState(false);
+  const [failed, setFailed] = useState(null);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  const [tick, setTick] = useState(0);
+  const [more, setMore] = useState({ items: [], next: undefined, busy: false, err: null });
+  useEffect(() => { setFresh(null); setFailed(null); setAt(load.status === 'done' ? new Date() : null); setMore({ items: [], next: undefined, busy: false, err: null }); }, [load]);
+  useEffect(() => { const on = () => setHidden(document.hidden); document.addEventListener('visibilitychange', on); return () => document.removeEventListener('visibilitychange', on); }, []);
+  const ready = load.status === 'done' && load.data.gate === 'ok';
+  useEffect(() => {
+    if (!ready || paused || failed || hidden) return undefined;
+    let stop = false;
+    const id = setTimeout(async () => {
+      try { const out = await call('core.events.recent', type ? { type } : {}); if (!stop) { setFresh(out); setAt(new Date()); setTick((n) => n + 1); } }
+      catch (e) { if (!stop) setFailed(e); }
+    }, RECENT_POLL_MS);
+    return () => { stop = true; clearTimeout(id); };
+  }, [ready, paused, failed, hidden, type, tick, load]);
+  const base = load.status === 'done' ? load.data.data : null;
+  const next = more.next === undefined ? base?.nextCursor ?? null : more.next;
+  const loadMore = async () => {
+    setMore((m) => ({ ...m, busy: true, err: null }));
+    try { const out = await call('core.events.recent', { ...(type ? { type } : {}), cursor: next }); setMore((m) => ({ items: [...m.items, ...out.items], next: out.nextCursor, busy: false, err: null })); }
+    catch (e) { setMore((m) => ({ ...m, busy: false, err: toUiError(e)?.message ?? String(e) })); }
+  };
+  const ps = pollState(paused, !!failed, hidden);
+  const fe = failed ? toUiError(failed) : null;
+  const bar = h('div', { className: 'oc-acts oc-poll', style: { marginBottom: 8 } },
+    type ? h(Chip, { on: true, onClick: () => go({ page: 'events', tab: 'recent' }) }, t('recent.filter', { t: type }), ' ×') : h('span', { className: 'oc-hint' }, t('recent.all')),
+    ready ? h('span', { className: 'oc-hint', role: 'status', 'data-poll': ps }, t(`recent.${ps}`), at ? ` · ${t('recent.updated', { t: at.toLocaleTimeString(intlLocale(locale)) })}` : '') : null,
+    ready && !failed ? h(Btn, { tone: paused ? 'primary' : undefined, onClick: () => setPaused(!paused), 'aria-pressed': paused }, paused ? t('recent.resume') : t('recent.pause')) : null);
+  return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('recent.hint')), bar,
+    failed ? h(State, { kind: 'error', error: fe ?? undefined, action: h(Btn, { onClick: () => { setFailed(null); setTick((n) => n + 1); } }, t('st.retry')) }) : null,
+    h(OpsGate, { load, reload, readId: 'core.events.recent', perm: 'reports:read', isEmpty: (d) => d.items.length === 0,
+      empty: { title: type ? t('recent.emptyOne', { t: type }) : t('recent.empty'), desc: t('recent.emptyHint') } }, (d) => {
+      const rows = recentRows(locale, (fresh ?? d.data).items, more.items);
+      const n = (x) => num(x, { locale: intlLocale(locale) });
+      return h('div', { className: 'oc-card' },
+        h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['at', 'type', 'subject', 'source', 'actor', 'deliveries'].map((k) => h('th', { key: k }, t(`recent.h.${k}`))))),
+          h('tbody', null, rows.map((r) => h('tr', { key: r.eventId },
+            h('td', { 'data-l': t('recent.h.at') }, when(r.occurredAt, locale)),
+            h('td', { 'data-l': t('recent.h.type') }, type ? mono(r.type) : h('a', { href: routeHash({ page: 'events', tab: 'recent', type: r.type }), title: t('recent.byType', { t: r.type }) }, mono(r.type)), small(mono(r.eventId))),
+            h('td', { 'data-l': t('recent.h.subject') }, mono(r.subject)),
+            h('td', { 'data-l': t('recent.h.source') }, mono(r.source)),
+            h('td', { 'data-l': t('recent.h.actor') }, mono(r.actor)),
+            h('td', { 'data-l': t('recent.h.deliveries') }, r.total === 0 ? small(t('recent.none')) : h('span', { className: 'oc-acts' },
+              r.d.pending ? h(Badge, { tone: 'warning' }, t('recent.pending', { n: n(r.d.pending) })) : null,
+              r.d.done ? h(Badge, null, t('recent.done', { n: n(r.d.done) })) : null,
+              r.d.dead ? h('a', { href: deadHref(), className: 'oc-dead' }, h(Badge, { tone: 'danger' }, t('recent.dead', { n: n(r.d.dead) }))) : null,
+              r.d.skipped ? h(Badge, null, t('recent.skipped', { n: n(r.d.skipped) })) : null)))))),
+        h('div', { className: 'oc-sec oc-foot oc-acts' }, next ? h(Btn, { size: 'sm', busy: more.busy, onClick: loadMore }, t('dead.more')) : h('span', { className: 'oc-hint' }, t('dead.end')),
+          more.err ? h('span', { className: 'oc-err', role: 'alert' }, more.err) : null));
+    }));
+}
+
 function Events({ route }) {
   const { t, perms, locale } = useCtx();
-  const dead = route?.tab === 'dead'; // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — tabs: receivers (#/events) · dead (#/events?tab=dead&consumer=)
+  const dead = route?.tab === 'dead'; const recent = route?.tab === 'recent'; // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — tabs: receivers (#/events) · dead (#/events?tab=dead&consumer=)
   const [load, reload] = useOps('core.events.status', 'reports:read');
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -514,12 +580,13 @@ function Events({ route }) {
     try { const out = await client.call(check.request.action, check.request.input, { idempotencyKey: check.request.idempotencyKey }); setSheet(null); setDone(t('evt.replayed', { n: num(out?.replayed ?? 0, { locale: intlLocale(locale) }) })); reload(); }
     catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
   };
-  const tabs = h('div', { className: 'oc-tabs', role: 'tablist' }, h(Chip, { on: !dead, onClick: () => go({ page: 'events' }) }, t('evt.tab.receivers')),
+  const tabs = h('div', { className: 'oc-tabs', role: 'tablist' }, h(Chip, { on: !dead && !recent, onClick: () => go({ page: 'events' }) }, t('evt.tab.receivers')),
+    h(Chip, { on: recent, onClick: () => go({ page: 'events', tab: 'recent' }) }, t('evt.tab.recent')),
     h(Chip, { on: dead, onClick: () => go({ page: 'events', tab: 'dead', ...(route?.consumer ? { consumer: route.consumer } : {}) }) }, t('evt.tab.dead')));
   return h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, t('evt.title')), h(LiveChip, { onReload: reload })), tabs,
     done ? h('p', { className: 'oc-hint', role: 'status' }, done) : null,
-    dead ? h(DeadList, { route, onReplay: open }) : h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('evt.hint')), h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
+    recent ? h(RecentList, { route }) : dead ? h(DeadList, { route, onReplay: open }) : h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('evt.hint')), h(OpsGate, { load, reload, readId: 'core.events.status', perm: 'reports:read', isEmpty: (d) => consumerRows(d).length === 0, empty: { title: t('evt.empty'), desc: t('evt.emptyHint') } }, (d) => {
       const replayLock = replayLockOf(t, locale, perms, d.routes); // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — one helper for both tabs
       return h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
         h('thead', null, h('tr', null, ['consumer', 'on', 'pending', 'done', 'dead', 'oldest'].map((k) => h('th', { key: k }, t(`evt.h.${k}`))), h('th', null))),

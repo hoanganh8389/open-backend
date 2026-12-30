@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 07:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 -->
+- **Console Events has a Recent tab (OB08-R3 p3c, G6).** `#/events?tab=recent&type=<event type>` lists the tenant's newest domain events (`core.events.recent`). Each row shows the time, type, subject, source module, actor and delivery counts; a dead count links to the Dead tab. The payload is never shown.
+  - Page one is read again every 5 s.
+  - Polling stops on **Pause**, while the browser tab is hidden, and after an error (code and request id shown); **Resume** or **Retry** starts it again.
+  - Older pages come from "Load 50 more" and are not polled.
+  - The type filter is in the URL, so F5 keeps it.
+  - The real-browser test counts the reads on the wire.
+
 <!-- [2026-12-30 07:01 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 -->
 - **Console Events has a Dead tab (OB08-R3 p3b, G5).** `createServer({ console: true })` now mounts the core's read set `EVENTS_READ_ACTIONS` (`core.events.dead`, `core.events.recent`; `reports:read`, no MCP / assistant); `EVENTS_ACTIONS` stays the app's choice.
   - `#/events?tab=dead&consumer=<receiver>`: dead deliveries, 50 per page with "Load 50 more", filtered by receiver in the URL (F5 keeps it). The table cuts the last error to 200 characters. Details show the whole error (≤ 500) and never the event payload. "Replay this receiver…" opens the existing Replay sheet.

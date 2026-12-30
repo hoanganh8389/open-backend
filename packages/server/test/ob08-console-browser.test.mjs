@@ -14,7 +14,7 @@ import { findBrowser, launch } from './fixtures/cdp.mjs';
 const BIN = findBrowser();
 const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
 
-let server = null; let b = null; let origin = '';
+let server = null; let b = null; let origin = ''; let dbUrl = ''; // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — the test writes a new event while the Recent tab polls
 const text = (s) => `document.body.innerText.includes(${JSON.stringify(s)})`;
 const main = (sel) => `!!document.querySelector('.oc-main ${sel}')`;
 
@@ -24,6 +24,7 @@ before(async () => {
   const url = await csdlMoi('oc_t_console_browser');
   const F = await import('./fixtures/console-fixture.mjs');
   const who = await F.seedConsoleApp(url);
+  dbUrl = url;
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
   await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
   await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
@@ -55,6 +56,9 @@ const SCREENS = [
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
   { frame: 'p3b Dead', hash: '#/events?tab=dead', url: '*/api/v1/system/events/dead*', perm: 'reports:read', ready: text('boom-g5-audit'),
     empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No dead delivery' },
+  // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
+  { frame: 'p3c Recent', hash: '#/events?tab=recent', url: '*/api/v1/system/events/recent*', perm: 'reports:read', ready: main('td[data-l="From module"]'),
+    empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No domain event yet' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
   { frame: 'p5 Playground', hash: '#/playground', url: '*/api/v1/openapi.json*', perm: null, ready: text('operations in your OpenAPI document'),
@@ -178,6 +182,41 @@ test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details
   await b.js(`(${btn('[role=dialog]', 'Cancel')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]')`, 'closed');
   await b.js(`([...document.querySelectorAll('.oc-main button')].find((x) => x.innerText.includes('Receiver: obc.export')).click(), true)`);
   await b.until(`location.hash === '#/events?tab=dead' && ${text('All receivers')} && ${text('boom-g5-audit')}`, 'every receiver again');
+});
+
+// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c: page one is read again every 5 s (counted on the wire), a new event shows up without reload; Pause stops it, Resume starts it;
+//   a hidden tab stops it; an error stops it and shows code + request id, Retry starts it again; a type link filters (URL, F5)
+test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL', { skip }, async () => {
+  const F = await import('./fixtures/console-fixture.mjs');
+  await b.js(`(location.hash = '#/events?tab=recent', true)`); await b.until(`${main('td[data-l="From module"]')} && document.querySelector('[data-poll]')?.dataset.poll === 'live'`, 'recent, live');
+  let n = 0; let off = await b.intercept('*/api/v1/system/events/recent*', 'Request', (p, api) => { n += 1; return api.continue(); });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    await F.seedDead(dbUrl, { consumer: 'obc.audit-copy', n: 1, subject: 'g6-new' });
+    await wait(11_000);
+    assert.ok(n >= 2 && n <= 3, `about one read every 5 s (${n} in 11 s)`);
+    assert.ok(await b.js(text('g6-new:1')), 'the new event shows without reload');
+    await b.js(`(${btn('.oc-main', 'Pause')}.click(), true)`); await b.until(`document.querySelector('[data-poll]')?.dataset.poll === 'paused' && !!${btn('.oc-main', 'Resume')}`, 'paused');
+    n = 0; await wait(7_000); assert.equal(n, 0, 'no read while paused');
+    await b.js(`(${btn('.oc-main', 'Resume')}.click(), true)`); await wait(6_500); assert.ok(n >= 1, 'Resume reads again');
+    await b.js(`(Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }), document.dispatchEvent(new Event('visibilitychange')), true)`);
+    await b.until(`document.querySelector('[data-poll]')?.dataset.poll === 'hidden'`, 'hidden');
+    n = 0; await wait(7_000); assert.equal(n, 0, 'no read while the tab is hidden');
+    await b.js(`(delete document.hidden, document.dispatchEvent(new Event('visibilitychange')), true)`);
+    await off();
+    off = await b.intercept('*/api/v1/system/events/recent*', 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Poll broke', requestId: 'req-ob08-g6' } }));
+    await b.until(`document.querySelector('[data-poll]')?.dataset.poll === 'failed' && ${text('req-ob08-g6')} && ${main('td[data-l="From module"]')}`, 'stopped after an error; the last rows stay');
+    await off(); n = 0; off = await b.intercept('*/api/v1/system/events/recent*', 'Request', (p, api) => { n += 1; return api.continue(); });
+    await wait(6_500); assert.equal(n, 0, 'no read after an error until Retry');
+    await b.js(`([...document.querySelectorAll('.oc-main .bz-state-error button')].find((x) => x.innerText.trim() === 'Retry').click(), true)`);
+    await b.until(`document.querySelector('[data-poll]')?.dataset.poll === 'live' && !document.querySelector('.oc-main .bz-state-error')`, 'Retry: live again');
+    await wait(6_500); assert.ok(n >= 1, 'reads again after Retry');
+  } finally { await off(); }
+  await b.js(`([...document.querySelectorAll('.oc-main td[data-l="Type"] a')].find((x) => x.innerText.includes('core.jobs.run')).click(), true)`);
+  await b.until(`location.hash === '#/events?tab=recent&type=core.jobs.run' && ${text('Type: core.jobs.run')}`, 'type filter in the URL');
+  assert.ok(await b.js(`[...document.querySelectorAll('.oc-main td[data-l="Type"]')].every((td) => td.innerText.includes('core.jobs.run'))`), 'only that type');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('Type: core.jobs.run')} && ${main('td[data-l="From module"]')}`, 'F5 keeps the filter');
+  await b.js(`(location.hash = '#/api', true)`);
 });
 
 // ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
