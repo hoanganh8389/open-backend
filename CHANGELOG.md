@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 4 -->
+- **LF-11 slice 4: a PostgreSQL crash, and the LF-11 tests on the board.**
+  - `lf11-pg-crash.test.mjs` kills the test's own PostgreSQL container with SIGKILL while sign-ins are in flight and a transaction is open, then starts it. PostgreSQL's log shows crash recovery and WAL replay. Committed rows and every acknowledged sign-in survive, nothing from the open transaction appears, and `amcheck` passes on the indexes. The app answers 503 while the server is down, then ready again, and writes resume.
+  - The restart and crash tests share one helper, `fixtures/lf11-own-pg.mjs`.
+  - The five LF-11 test files are OB15 board checks. Without Docker the two PostgreSQL tests are SKIP, so the board marks OB15 NOT_RUN, never PASS.
 <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
 - **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.
 <!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles -->
