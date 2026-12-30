@@ -21,6 +21,9 @@
   - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.
   - `packages/server/test/lf11-host-profile.test.mjs`: the Lean template's runtime image runs as a non-root user; only the app publishes a port, bound to 127.0.0.1 by default; no privileged service, host network or Docker socket.
   - The matrix rows in `docs/ops/LF-11-M4-ONE-HOST.md` are updated: app kill is covered; other faults and security stay partial, with the remaining gaps named.
+
+<!-- [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 -->
+- **Tests: template apps start on port 0 and read the port from the READY line (L-305).** Since #1292 the templates print `READY <state> http://127.0.0.1:<port>`. The new helper `startOnPortZero` starts the app with `PORT=0` and reads the bound port from that line, so a test no longer picks a port that another process can take first. If the READY line carries no address, the helper stops the app and reports it; it never guesses a port. Switched: at01, fr04, wsf-1 and ob01-r2-init. These keep the retrying `startOnFreePort`: at23 and at35 (their fixture app prints no address), at31 and at33 (they run cores older than #1292), and ob15 (docker publishes the port).
 <!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
 - **J08 (backup and restore) has a consumer and a record on v0.9.18.**
   - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
