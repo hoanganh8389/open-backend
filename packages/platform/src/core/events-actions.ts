@@ -103,12 +103,58 @@ export const eventsDeadAction = defineAction({
   },
 });
 
+// [2026-12-30 06:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G6 (owner 2026-12-30, option B) — core.events.recent: the tenant's newest events, metadata only, 50 per page; no stream contract.
+const RECENT_PAGE = 50;
+const deliveryCounts = z.object({ pending: z.number(), done: z.number(), dead: z.number(), skipped: z.number() });
 /**
- * Read-only event inspection actions (`core.events.dead`), kept apart from `EVENTS_ACTIONS` so an app that mounts the two operation actions
+ * Action `core.events.recent` (`GET /api/v1/system/events/recent?type=&cursor=`): the tenant's newest domain events, 50 per page, newest first. Each row:
+ * event id, type, subject, source module, actor kind and id, when it occurred, and how many deliveries are pending / done / dead / skipped.
+ * Never the event payload. Read-only, `reports:read`, not for MCP / the assistant. A paged read, not a live stream.
+ * @bizcity-role EVT TRS
+ */
+export const eventsRecentAction = defineAction({
+  id: 'core.events.recent', title: 'Sự kiện gần đây', tags: ['Hệ thống'],
+  description: 'Sự kiện mới nhất của đơn vị: mã, loại, chủ thể, module phát, người gây ra (loại + mã), lúc xảy ra, số việc giao chờ / xong / dead / bỏ qua. Không có dữ liệu của sự kiện. 50 dòng mỗi trang, mới trước.',
+  permission: 'reports:read', effect: 'read', idempotency: 'none',
+  input: z.object({ type: z.string().min(3).max(200).optional(), cursor: z.string().max(200).optional() }),
+  output: z.object({
+    items: z.array(z.object({ eventId: z.string(), type: z.string(), subject: z.string(), source: z.string(), actorKind: z.string(), actorId: z.string(), occurredAt: z.string(), deliveries: deliveryCounts })),
+    nextCursor: z.string().nullable(),
+  }),
+  expose: { http: { method: 'GET', path: '/api/v1/system/events/recent' }, mcp: false, ai: 'deny' },
+  handler: async (ctx, input) => {
+    const after = input.cursor ? decodeEventCursor(input.cursor, (p) => p.length === 1 && UUID_RE.test(p[0]!)) : null;
+    const rows = (await sql<{ id: string; type: string; subject: string; source_module: string; actor_kind: string; actor_id: string; occurred_at: Date; pending: number; done: number; dead: number; skipped: number }>`
+      SELECT o.id::text, o.type, o.subject, o.source_module, o.actor_kind, o.actor_id, o.occurred_at,
+             count(d.event_id) FILTER (WHERE d.status = 'pending')::int AS pending,
+             count(d.event_id) FILTER (WHERE d.status = 'done')::int AS done,
+             count(d.event_id) FILTER (WHERE d.status = 'dead')::int AS dead,
+             count(d.event_id) FILTER (WHERE d.status = 'skipped')::int AS skipped
+        FROM (SELECT * FROM event_outbox o
+               WHERE o.tenant_id = ${ctx.tenant.id}
+                 ${input.type ? sql`AND o.type = ${input.type}` : sql``}
+                 ${after ? sql`AND o.id < ${after[0]}::uuid` : sql``}
+               ORDER BY o.id DESC LIMIT ${RECENT_PAGE + 1}) o
+        LEFT JOIN event_deliveries d ON d.event_id = o.id AND d.tenant_id = o.tenant_id
+       GROUP BY o.id, o.type, o.subject, o.source_module, o.actor_kind, o.actor_id, o.occurred_at
+       ORDER BY o.id DESC`.execute(ctx.data.tx as Db)).rows;
+    const page = rows.slice(0, RECENT_PAGE);
+    const last = page[page.length - 1];
+    return {
+      items: page.map((r) => ({ eventId: r.id, type: r.type, subject: r.subject, source: r.source_module, actorKind: r.actor_kind, actorId: r.actor_id, occurredAt: iso(r.occurred_at)!,
+        deliveries: { pending: Number(r.pending), done: Number(r.done), dead: Number(r.dead), skipped: Number(r.skipped) } })),
+      nextCursor: rows.length > RECENT_PAGE && last ? encodeEventCursor([last.id]) : null,
+    };
+  },
+});
+
+/**
+ * Read-only event inspection actions (`core.events.dead`, `core.events.recent`), kept apart from `EVENTS_ACTIONS` so an app that mounts the two operation actions
  * gets exactly the contract it had; mount these on purpose: `mountActions(app, [...EVENTS_READ_ACTIONS])`.
  * @bizcity-role EVT RNT
  */
-export const EVENTS_READ_ACTIONS: readonly AnyActionDef[] = [eventsDeadAction] as AnyActionDef[];
+// [2026-12-30 06:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G6 — core.events.recent joins the read set
+export const EVENTS_READ_ACTIONS: readonly AnyActionDef[] = [eventsDeadAction, eventsRecentAction] as AnyActionDef[];
 
 /**
  * Hai action vận hành sự kiện miền.
