@@ -102,3 +102,37 @@ test('khuôn đổi tệp mà không ghi lại digest ⇒ máy kiểm khuôn c�
     assert.match(r.stdout + r.stderr, /TPL-4/);
   } finally { rmSync(reg, { recursive: true, force: true }); }
 });
+
+// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-298 — đỏ trước / xanh sau cho máy kiểm dấu xung đột. Dấu được ghép bằng chuỗi để chính tệp này
+//   không có dòng nào bắt đầu bằng dấu (nó cũng là tệp được git theo dõi).
+const M = { open: '<'.repeat(7), mid: '='.repeat(7), close: '>'.repeat(7) };
+test('L-298: dấu xung đột trong CHANGELOG.md của một nhánh ⇒ cổng KHÔNG ĐẠT (FAIL chặn 1); nhánh sạch ⇒ ĐẠT; tiêu đề setext "=======" không phải dấu', async () => {
+  const { rmSync } = await import('node:fs');
+  const K = await import(new URL('../../../tools/kiem-dau-xung-dot.mjs', import.meta.url).href);
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const m = DANH_SACH.find((x) => x.ten === 'kiem-dau-xung-dot');
+  assert.ok(m && (m.muc ?? 'chan') === 'chan' && !m.canNen && m.nhom === undefined, JSON.stringify(m));
+  assert.deepEqual(K.EXCLUDE, {}, 'no fixture holds markers on purpose today; adding one needs its reason here');
+  assert.deepEqual(K.markersIn('Title\n' + M.mid + '\ntext'), [], 'a setext heading is not a marker');
+  assert.deepEqual(K.markersIn('a\n' + M.open + ' HEAD\nx\n' + M.mid + '\ny\n' + M.close + ' origin/main\n').map((x) => x.line), [2, 4, 6]);
+  const repo = mkdtempSync(path.join(tmpdir(), 'kiem-dxd-'));
+  try {
+    const g = (...a) => spawnSync('git', ['-C', repo, ...a], { encoding: 'utf8' });
+    g('init', '-q'); g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+    const changelog = (body) => '# Changelog\n\n## [Chưa phát hành]\n\n' + body;
+    writeFileSync(path.join(repo, 'CHANGELOG.md'), changelog('- one\n'));
+    writeFileSync(path.join(repo, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1]));
+    g('add', '-A'); g('commit', '-qm', 'clean');
+    const ds = path.join(repo, '..', path.basename(repo) + '-ds.json');
+    writeFileSync(ds, JSON.stringify([{ ten: m.ten, tep: m.tep, doi: ['--root', repo] }]));
+    let r = chayCong(ds);
+    assert.equal(r.status, 0, r.stdout); assert.match(r.stdout, /FAIL chặn 0/);
+    writeFileSync(path.join(repo, 'CHANGELOG.md'), changelog(M.open + ' HEAD\n- mine\n' + M.mid + '\n- theirs\n' + M.close + ' origin/main\n'));
+    g('commit', '-qam', 'merge left markers');
+    r = chayCong(ds);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stdout, /FAIL chặn 1/);
+    assert.match(r.stdout, /CHANGELOG\.md:5: conflict marker/);
+    rmSync(ds, { force: true });
+  } finally { rmSync(repo, { recursive: true, force: true }); }
+});
