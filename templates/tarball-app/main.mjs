@@ -24,6 +24,8 @@ const server = await createServer({
   // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: /console/ + its inspector bar for the highest role only (devtools:read: the owner role);
   //   everyone else gets the same 404 as "console off". Sign in at /signin/ (core newer than 0.9.17)
   console: true,
+  // [2026-12-31 12:50 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — packed modules not loaded (with the reason) show on the console's Modules screen as "not loaded" (core newer than 0.9.18; older cores ignore it)
+  skippedModules: skipped,
 }).catch(uarExit);
 // [2026-12-28 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 — HOST: 127.0.0.1 by default; the container image sets 0.0.0.0 (compose publishes the port on 127.0.0.1 of the host)
 await server.start({ port: Number(process.env.PORT ?? 4100), host: process.env.HOST ?? '127.0.0.1' }).catch(uarExit);

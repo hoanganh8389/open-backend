@@ -547,6 +547,17 @@
       ],
       "mat": [],
       "goi": "platform"
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "G1 (OB-L4, OB-L0 2026-12-31): core.module.list thêm trường tuỳ chọn source / artifact / degraded / notLoaded — chỉ cộng thêm, client cũ bỏ qua; chỉ ghi lại mục này (L-269)",
+      "them": 0,
+      "doi": 1,
+      "doiVD": [
+        "platform/core/module-lifecycle#MODULE_ACTIONS"
+      ],
+      "mat": [],
+      "goi": "platform"
     }
   ],
   "entries": [
@@ -2729,8 +2740,8 @@
       "usedBy": [
         "examples"
       ],
-      "sig": "(ActionDef<ZodObject<{}, $strip>, ZodObject<{ modules: ZodArray<ZodObject<{ key: ZodString; label: ZodString; version: ZodString; installed: ZodNullable<ZodString>; registryStatus: ZodNullable<ZodString>; enabled: ZodBoolean; required: ZodBoolean; requires: ZodRecord<ZodString, ZodString>; requiredBy: ZodArray<ZodString>; health: ZodNullable<ZodObject<{ ok: ZodBoolean; detail: ZodOptional<ZodString>; }, $strip>>; }, $strip>>; }, $strip>> | ActionDef<ZodObject<{ key: ZodString; reason: ZodString; }, $strip>, ZodObject<{ key: ZodString; enabled: ZodBoolean; }, $strip>>)[]",
-      "fp": "a069ef6132ac"
+      "sig": "(ActionDef<ZodObject<{}, $strip>, ZodObject<{ modules: ZodArray<ZodObject<{ key: ZodString; label: ZodString; version: ZodString; installed: ZodNullable<ZodString>; registryStatus: ZodNullable<ZodString>; enabled: ZodBoolean; required: ZodBoolean; requires: ZodRecord<ZodString, ZodString>; requiredBy: ZodArray<ZodString>; health: ZodNullable<ZodObject<{ ok: ZodBoolean; detail: ZodOptional<ZodString>; }, $strip>>; source: ZodOptional<ZodEnum<{ artifact: \"artifact\"; static: \"static\"; }>>; artifact: ZodOptional<ZodObject<{ file: ZodString; sha256: ZodString; lockedAt: ZodNullable<ZodString>; }, $strip>>; degraded: ZodOptional<ZodArray<ZodObject<{ need: ZodString; mode: ZodEnum<{ readonly: \"readonly\"; block: \"block\"; hide: \"hide\"; }>; why: ZodString; }, $strip>>>; }, $strip>>; notLoaded: ZodOptional<ZodArray<ZodObject<{ key: ZodString; source: ZodEnum<{ artifact: \"artifact\"; static: \"static\"; }>; version: ZodOptional<ZodString>; sha256: ZodOptional<ZodString>; reason: ZodString; }, $strip>>>; }, $strip>> | ActionDef<ZodObject<{ key: ZodString; reason: ZodString; }, $strip>, ZodObject<{ key: ZodString; enabled: ZodBoolean; }, $strip>>)[]",
+      "fp": "1b710aa3b2b8"
     },
     {
       "key": "platform/core/module-lifecycle#moduleHealth",

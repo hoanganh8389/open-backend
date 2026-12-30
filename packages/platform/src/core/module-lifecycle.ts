@@ -190,7 +190,9 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
     // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — nguồn khai phải khớp băm thật của thư mục (không ghi nguồn giả)
     const src = opts.sources?.[key];
     if (src && src.sha256 !== hash) { fail(key, `nguồn khai sha256 ${src.sha256} khác băm thư mục ${hash} (MODULE_SOURCE_MISMATCH)`); continue; }
-    const srcOf = src ? { source: src } : {};
+    // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — the degradation found at install (CER-A2) is kept in the history entry, so core.module.list can show it later
+    const degOf = rep.degraded?.find((x) => x.key === key)?.reasons;
+    const srcOf = { ...(src ? { source: src } : {}), ...(degOf?.length ? { degraded: degOf } : {}) };
     // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 L-UAR-1 — hook chạy TRƯỚC khi ghi sổ: hook ném ⇒ sổ giữ nguyên ⇒ lần sau chạy lại hook (hook phải idempotent,
     //   PHASE-005 · 50). Trước đây ghi sổ trước ⇒ hook lỗi để lại "đã cài" giả và không bao giờ chạy lại.
     try {
@@ -363,17 +365,47 @@ export async function moduleHealth(mods: readonly LifecycleModule[] = registered
 const ModuleRow = z.object({
   key: z.string(), label: z.string(), version: z.string(), installed: z.string().nullable(), registryStatus: z.string().nullable(),
   enabled: z.boolean(), required: z.boolean(), requires: z.record(z.string(), z.string()), requiredBy: z.array(z.string()), health: z.object({ ok: z.boolean(), detail: z.string().optional() }).nullable(),
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — additive, optional: where the code came from (static import or an installed artifact: file, code digest, lock date) and the degradation recorded at install
+  source: z.enum(['static', 'artifact']).optional(),
+  artifact: z.object({ file: z.string(), sha256: z.string(), lockedAt: z.string().nullable() }).optional(),
+  degraded: z.array(z.object({ need: z.string(), mode: z.enum(['block', 'hide', 'readonly']), why: z.string() })).optional(),
 });
+// [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — a module the server did not load at start: planned but refused / not installed, or listed in module-artifacts.lock.json and skipped by the app
+const NotLoadedRow = z.object({ key: z.string(), source: z.enum(['static', 'artifact']), version: z.string().optional(), sha256: z.string().optional(), reason: z.string() });
+/**
+ * One module the server did not load at start, with the reason (shown by core.module.list as `notLoaded`).
+ * @bizcity-role CTR RNT
+ */
+export type NotLoadedModule = z.infer<typeof NotLoadedRow>;
+let notLoadedAtStart: NotLoadedModule[] = [];
+/**
+ * Record what the server did not load at start (createServer calls it once after registerModules). Replaces the previous report.
+ * @bizcity-role RNT
+ */
+export function setModuleLoadReport(report: { notLoaded: readonly NotLoadedModule[] }): void { notLoadedAtStart = report.notLoaded.map((x) => ({ ...x })); }
+/** Artifact lock entry a loaded module carries (`LoadedArtifact.artifact` of @bizcity/module-sdk/artifacts). */
+type CarriedArtifact = { file?: unknown; sha256?: unknown; installedAt?: unknown };
+type HistoryEntry = { at?: string; action?: string; source?: { kind?: string; file?: string; sha256?: string }; degraded?: { need: string; mode: 'block' | 'hide' | 'readonly'; why: string }[] };
+/** Source, artifact block and recorded degradation of one loaded module: the lock entry it carries first, else the last install / upgrade / reinstall entry of its history. */
+function originOf(m: LifecycleModule, history: unknown): Pick<z.infer<typeof ModuleRow>, 'source' | 'artifact' | 'degraded'> {
+  const last = (Array.isArray(history) ? (history as HistoryEntry[]) : []).filter((h) => h && ['install', 'upgrade', 'reinstall'].includes(String(h.action))).pop();
+  const degraded = last?.degraded?.length ? { degraded: last.degraded } : {};
+  const a = (m as { artifact?: CarriedArtifact }).artifact;
+  if (a && typeof a.sha256 === 'string') return { source: 'artifact', artifact: { file: String(a.file ?? ''), sha256: a.sha256, lockedAt: typeof a.installedAt === 'string' ? a.installedAt : null }, ...degraded };
+  if (last?.source?.kind === 'artifact' && last.source.sha256) return { source: 'artifact', artifact: { file: last.source.file ?? '', sha256: last.source.sha256, lockedAt: last.at ?? null }, ...degraded };
+  return { source: 'static', ...degraded };
+}
 /**
  * Action `core.module.list` (`GET /api/v1/modules`) listing registered modules with installed version, registry status and whether each is enabled for the tenant.
  * @bizcity-role RNT TRS
  */
 export const moduleListAction = defineAction({
   id: 'core.module.list', title: 'Phân hệ', permission: 'conformance:read', effect: 'read', idempotency: 'natural',
-  input: z.object({}), output: z.object({ modules: z.array(ModuleRow) }), expose: { http: { method: 'GET', path: '/api/v1/modules' }, mcp: true, ai: 'read' },
+  input: z.object({}), output: z.object({ modules: z.array(ModuleRow), notLoaded: z.array(NotLoadedRow).optional() }), expose: { http: { method: 'GET', path: '/api/v1/modules' }, mcp: true, ai: 'read' },
   async handler(ctx) {
     const mods = registeredModules();
-    const reg = new Map((await ctx.data.tx.selectFrom('module_registry').select(['key', 'version', 'status']).execute()).map((r) => [r.key, r]));
+    // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — + history (source and degradation of the last install)
+    const reg = new Map((await ctx.data.tx.selectFrom('module_registry').select(['key', 'version', 'status', 'history']).execute()).map((r) => [r.key, r]));
     const off = await disabledModules(ctx.tenant.id, ctx.data.tx);
     const health = await moduleHealth(mods);
     const on = mods.filter((m) => !off.has(m.manifest.key));
@@ -381,7 +413,8 @@ export const moduleListAction = defineAction({
       key: m.manifest.key, label: m.manifest.label ?? m.manifest.key, version: m.manifest.version,
       installed: reg.get(m.manifest.key)?.version ?? null, registryStatus: reg.get(m.manifest.key)?.status ?? null,
       enabled: !off.has(m.manifest.key), required: m.required === true, requires: m.requires?.modules ?? {}, requiredBy: dependentsOf(m.manifest.key, on), health: health[m.manifest.key] ?? null,
-    })).sort((a, b) => a.key.localeCompare(b.key)) };
+      ...originOf(m, reg.get(m.manifest.key)?.history),
+    })).sort((a, b) => a.key.localeCompare(b.key)), notLoaded: [...notLoadedAtStart].sort((a, b) => a.key.localeCompare(b.key)) };
   },
 });
 const Toggle = z.object({ key: z.string().regex(/^[a-z][a-z0-9-]*$/), reason: z.string().trim().min(3).max(500) });

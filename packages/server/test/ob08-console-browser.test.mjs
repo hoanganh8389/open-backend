@@ -403,6 +403,27 @@ test('m5 phone: the draft sheet from the bottom; each field a labelled card; inp
   } finally { await b.viewport(1400, 900); }
 });
 
+// [2026-12-31 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — o6 Source / State from core.module.list: the real answer with the G1 fields filled in (a static and a packed module, one degraded, one not loaded)
+test('G1 modules: static vs packed with digest and lock date, degraded, not loaded with the fix', { skip, timeout: TEST_MS }, async () => {
+  const sha = 'sha256:' + '9f3c' + '0'.repeat(58) + 'a1';
+  const s = { url: '*/api/v1/modules', hash: '#/modules' };
+  const off = await open(s, 'Response', async (p, api) => {
+    const real = await api.body();
+    const mods = real.data.modules.map((m, i) => (i === 0 ? { ...m, source: 'artifact', artifact: { file: `${m.key}-${m.version}.tgz`, sha256: sha, lockedAt: '2026-12-28T10:00:00.000Z' },
+      degraded: [{ need: 'mail', mode: 'hide', why: 'no mail port: email notifications off' }] } : { ...m, source: 'static' }));
+    await api.fulfill(200, { ...real, data: { ...real.data, modules: mods, notLoaded: [{ key: 'reports', source: 'artifact', version: '0.3.0', sha256: sha, reason: 'folder changed after install' }] } });
+  });
+  try {
+    await b.until(`${text('reports')} && ${text('not loaded')}`, 'not-loaded row');
+    assert.ok(await b.js(text('packed')) && await b.js(text('sha256:9f3c…a1')), 'packed with the short digest');
+    assert.ok(await b.js(text('degraded')) && await b.js(text('no mail port: email notifications off (mail: hide)')), 'degraded with its reason');
+    assert.ok(await b.js(text('folder changed after install')) && await b.js(text('bizcity module install reports-0.3.0.tgz')), 'the reason and how to fix it');
+    assert.ok(!(await b.js(text('pending (G1)'))), 'no placeholder left');
+    assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-notloaded') && !document.querySelector('.oc-main tr.oc-notloaded button')`), 'nothing to switch on a module that did not load');
+  } finally { await off(); }
+  await b.js(`(location.hash = '#/api', true)`);
+});
+
 const layout = `(() => {
   const css = (el, p, pseudo) => getComputedStyle(el, pseudo ?? null)[p];
   const body = document.querySelector('.oc-body');

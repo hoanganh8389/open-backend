@@ -37,7 +37,7 @@ Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) 
 
 ## 4. Chỗ thiếu ở API (không làm trong bước mockup)
 
-- **G1 — module đóng gói chưa có trong `core.module.list`.** Cột Source / State của o6 cần thêm trường cộng thêm: `source` (`static` | `artifact`), `artifact` (`sha256`, ngày lock), `degraded[]`, và module có trong lock nhưng không nạp được. Cần lane chủ của `core/module-lifecycle.ts` đồng ý trước khi màn hiện thật; tới lúc đó o6 chỉ hiện các cột đã có.
+- **G1 — đã làm.** <!-- [2026-12-31 01:05 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — fields added to core.module.list --> `core.module.list` nay trả thêm (cộng thêm, bản cũ bỏ qua được): `source` (`static` | `artifact`), `artifact` (`file`, `sha256`, `lockedAt`), `degraded[]` (`need`, `mode`, `why`) và `notLoaded[]` (module có trong kế hoạch hoặc trong `module-artifacts.lock.json` mà không nạp, kèm lý do). o6 hiện cột Source (tĩnh / đóng gói + băm rút gọn · ngày lock), nhãn degraded và dòng "not loaded" có cách sửa, không có nút. Test: `packages/server/test/g1-module-source.test.mjs` (server thật) và test "G1 modules" trong `ob08-console-browser.test.mjs`.
 - **G2 — không có số bản ghi.** `meta/entities` không đếm; o2 không có cột đếm. Không đề xuất action mới ở bước này.
 - **G3 — tên chính sách RLS không có trong API công khai.** o5 dùng một câu cố định "cách ly đơn vị luôn bật".
 
@@ -56,6 +56,6 @@ Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) 
 
 ## 6. Checklist (sau khi duyệt)
 
-**A — màn theo mockup:** o1 ①②③ · o2 · o3 danh sách + trang sau + sheet tạo + sửa + lưu trữ · o4 · o5 · o6 (cột đã có; cột G1 khi API có) · o7 cho từng màn · o8.
+**A — màn theo mockup:** o1 ①②③ · o2 · o3 danh sách + trang sau + sheet tạo + sửa + lưu trữ · o4 · o5 · o6 (cột đã có + cột G1) · o7 cho từng màn · o8.
 
 **B — mã:** tuỳ chọn `console` trong `packages/server` (tắt mặc định, test: tắt ⇒ 404, bật ⇒ trang + không lộ khoá) · đọc routes từ OpenAPI (SDK OB07) · mẫu tarball-app bật · AT-01 mở console, đăng nhập, liệt kê `hello.note` · self-check trình duyệt cho mỗi màn.

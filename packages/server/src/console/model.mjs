@@ -26,7 +26,11 @@ export const MSG = {
     'rul.rolesFrom': 'One column per role: GET /api/v1/roles/effective (permissions after implications and Deny rules). Read only; roles are changed elsewhere.', 'rul.denied': 'denied by {by}',
     'mod.title': 'Modules', 'mod.hint': 'Modules this instance runs (GET /api/v1/modules). Installing a module is a deployment step (bizcity module install, then ops install), not done from the browser.',
     'mod.h.module': 'Module', 'mod.h.source': 'Source', 'mod.h.code': 'Code version', 'mod.h.installed': 'Installed', 'mod.h.state': 'State', 'mod.h.tenant': 'For this tenant',
-    'mod.pending': 'pending', 'mod.pendingHint': 'Static or packed, lock hash and load errors need a field core.module.list does not return yet (G1).',
+    // [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — o6 Source / State from core.module.list (static vs packed, lock digest + date, degraded, not loaded with the fix)
+    'mod.static': 'static', 'mod.packed': 'packed', 'mod.lock': 'lock {d}', 'mod.degraded': 'degraded', 'mod.notLoaded': 'not loaded',
+    'mod.noSource': 'unknown', 'mod.noSourceHint': 'This server does not say where its modules come from (core 0.9.18 or older).',
+    'mod.fixArtifact': 'Reinstall the pack: bizcity module install {f}. Never edit an installed pack.', 'mod.fixStatic': 'Install it with the module install step (node ops.mjs install), then restart the server.',
+    'mod.notLoadedHint': 'Modules the server did not load at start. Each says why and how to fix it.',
     'mod.on': 'on', 'mod.off': 'off', 'mod.required': 'required', 'mod.disable': 'Disable…', 'mod.enable': 'Enable…', 'mod.reason': 'Reason (written to the audit log)',
     'mod.sheetDisable': 'Disable {m} for this tenant', 'mod.sheetEnable': 'Enable {m} for this tenant', 'mod.reasonShort': 'Write at least 3 characters.',
     'mod.healthy': 'healthy', 'mod.unhealthy': 'unhealthy',
@@ -208,7 +212,10 @@ export const MSG = {
     'rul.rolesFrom': 'Mỗi vai một cột: GET /api/v1/roles/effective (quyền sau khi kéo theo và trừ luật Cấm). Chỉ đọc; đổi vai ở chỗ khác.', 'rul.denied': 'bị chặn bởi {by}',
     'mod.title': 'Phân hệ', 'mod.hint': 'Phân hệ bản cài này chạy (GET /api/v1/modules). Cài module là bước triển khai (bizcity module install, rồi ops install), không làm từ trình duyệt.',
     'mod.h.module': 'Phân hệ', 'mod.h.source': 'Nguồn', 'mod.h.code': 'Bản mã', 'mod.h.installed': 'Đã cài', 'mod.h.state': 'Trạng thái', 'mod.h.tenant': 'Ở đơn vị này',
-    'mod.pending': 'chờ', 'mod.pendingHint': 'Tĩnh hay đóng gói, băm lock và lỗi nạp cần trường core.module.list chưa trả (G1).',
+    'mod.static': 'tĩnh', 'mod.packed': 'đóng gói', 'mod.lock': 'lock {d}', 'mod.degraded': 'suy giảm', 'mod.notLoaded': 'không nạp',
+    'mod.noSource': 'không rõ', 'mod.noSourceHint': 'Máy chủ này không cho biết module đến từ đâu (lõi 0.9.18 trở về trước).',
+    'mod.fixArtifact': 'Cài lại gói: bizcity module install {f}. Không sửa gói đã cài.', 'mod.fixStatic': 'Cài module bằng bước cài module (node ops.mjs install), rồi khởi động lại máy chủ.',
+    'mod.notLoadedHint': 'Module máy chủ không nạp lúc khởi động. Mỗi dòng nói lý do và cách sửa.',
     'mod.on': 'bật', 'mod.off': 'tắt', 'mod.required': 'bắt buộc', 'mod.disable': 'Tắt…', 'mod.enable': 'Bật…', 'mod.reason': 'Lý do (ghi vào nhật ký)',
     'mod.sheetDisable': 'Tắt {m} ở đơn vị này', 'mod.sheetEnable': 'Bật {m} ở đơn vị này', 'mod.reasonShort': 'Viết ít nhất 3 ký tự.',
     'mod.healthy': 'khoẻ', 'mod.unhealthy': 'không khoẻ',
@@ -557,9 +564,27 @@ export function moduleRows(locale, modules, perms) {
     const lock = m.required ? { why: tr(locale, 'lock.required'), how: tr(locale, 'lock.requiredHow', { by: (m.requiredBy ?? []).join(', ') || '—' }) } : lockReason(locale, perms, 'settings:write');
     return {
       key: m.key, label: m.label, version: m.version, installed: m.installed ?? '—', registry: m.registryStatus ?? '—', enabled: !!m.enabled, required: !!m.required,
-      health: m.health ? (m.health.ok ? 'ok' : 'bad') : null, healthDetail: m.health?.detail ?? null, source: null, lock,
+      health: m.health ? (m.health.ok ? 'ok' : 'bad') : null, healthDetail: m.health?.detail ?? null, lock,
+      // [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — source / digest / lock date / degraded from core.module.list; an older core sends none (source null)
+      source: m.source ?? null, digest: shortDigest(m.artifact?.sha256), lockedAt: m.artifact?.lockedAt ?? null,
+      degraded: (m.degraded ?? []).map((d) => `${d.why} (${d.need}: ${d.mode})`),
     };
   });
+}
+
+// [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — `sha256:9f3c…a1`: enough to compare with the lock by eye
+/** Short form of a code digest, or null. */
+export function shortDigest(sha) {
+  const m = /^sha256:([0-9a-f]{64})$/.exec(sha ?? '');
+  return m ? `sha256:${m[1].slice(0, 4)}…${m[1].slice(-2)}` : null;
+}
+
+/** Rows of the modules the server did not load (core.module.list `notLoaded`), each with how to fix it. */
+export function notLoadedRows(locale, list) {
+  return (list ?? []).map((x) => ({
+    key: x.key, source: x.source, version: x.version ?? null, digest: shortDigest(x.sha256), reason: x.reason,
+    fix: x.source === 'artifact' ? tr(locale, 'mod.fixArtifact', { f: `${x.key}-${x.version ?? '<version>'}.tgz` }) : tr(locale, 'mod.fixStatic'),
+  }));
 }
 
 /** Route table from an OpenAPI document of the core (`x-bizcity-action` on each operation). */

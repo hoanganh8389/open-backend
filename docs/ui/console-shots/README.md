@@ -43,7 +43,6 @@ TEST_DATABASE_URL=postgres://… node packages/server/test/fixtures/console-shot
 ## Still open
 
 - **Language.** The web-shell words follow the console language (English by default, Vietnamese with the header button). A few labels come already worded from the server's screen metadata, in the caller's locale. Example: the "+ Thêm note" button, because the sample tenant has no locale set.
-- **G1.** The Source column (static or packed module, lock hash, load errors) shows "pending". `core.module.list` does not return these fields yet.
 - **Not mounted on a Lean instance:** Users, Roles and Settings. Those screens say which core actions they need.
 - **Not shown on screen:**
   - G2: a record count;

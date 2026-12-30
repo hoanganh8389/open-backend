@@ -60,9 +60,29 @@ test('model: locked buttons say why and how; rows of o2 / o4 / o5 / o6', () => {
   const mods = M.moduleRows('en', [{ key: 'core-x', label: 'X', version: '1', installed: '1', registryStatus: 'active', enabled: true, required: true, requiredBy: ['b'], health: null },
     { key: 'hello', label: 'Hello', version: '1', installed: null, registryStatus: null, enabled: false, required: false, requiredBy: [], health: { ok: false, detail: 'db' } }], []);
   assert.equal(mods[0].lock.why, 'Required module.'); assert.match(mods[0].lock.how, /b/);
-  assert.equal(mods[1].lock.why, 'Needs settings:write.'); assert.equal(mods[1].source, null, 'Source stays pending until core.module.list returns it (G1)');
+  assert.equal(mods[1].lock.why, 'Needs settings:write.'); assert.equal(mods[1].source, null, 'an older core returns no source: the cell says so');
   assert.equal(M.tr('en', 'tenant', { t: 'main' }), 'tenant main'); assert.equal(M.tr('xx', 'records'), 'Records');
   for (const k of Object.keys(M.MSG.en)) assert.ok(k in M.MSG.vi, `vi has ${k}`);
+});
+
+// [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — o6 Source / State from core.module.list: static vs packed (short digest + lock date), degraded with its reasons, modules that did not load with the fix
+test('model o6 (G1): static, packed with digest and lock date, degraded, not loaded with how to fix', () => {
+  const sha = 'sha256:' + '9f3c'.padEnd(64, '0').slice(0, 62) + 'a1';
+  const [st, pk] = M.moduleRows('en', [
+    { key: 'hello', label: 'Hello', version: '1.0.0', installed: '1.0.0', registryStatus: 'active', enabled: true, required: false, requiredBy: [], health: null, source: 'static' },
+    { key: 'support', label: 'Support', version: '1.2.0', installed: '1.2.0', registryStatus: 'active', enabled: true, required: false, requiredBy: [], health: null, source: 'artifact',
+      artifact: { file: 'support-1.2.0.tgz', sha256: sha, lockedAt: '2026-12-28T10:00:00.000Z' }, degraded: [{ need: 'mail', mode: 'hide', why: 'no mail port' }] },
+  ], []);
+  assert.equal(st.source, 'static'); assert.equal(st.digest, null); assert.deepEqual(st.degraded, []);
+  assert.equal(pk.source, 'artifact'); assert.equal(pk.digest, 'sha256:9f3c…a1'); assert.equal(pk.lockedAt, '2026-12-28T10:00:00.000Z');
+  assert.deepEqual(pk.degraded, ['no mail port (mail: hide)']);
+  const nl = M.notLoadedRows('en', [
+    { key: 'reports', source: 'artifact', version: '0.3.0', sha256: sha, reason: 'folder changed after install' },
+    { key: 'x', source: 'static', version: '1.0.0', reason: 'not installed' },
+  ]);
+  assert.deepEqual(nl.map((r) => [r.key, r.source, r.digest, r.reason]), [['reports', 'artifact', 'sha256:9f3c…a1', 'folder changed after install'], ['x', 'static', null, 'not installed']]);
+  assert.match(nl[0].fix, /bizcity module install reports-0\.3\.0\.tgz/); assert.match(nl[1].fix, /install/);
+  assert.deepEqual(M.notLoadedRows('en', undefined), [], 'an older core has no notLoaded');
 });
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell (exact · estimate · capped · none) and o5 role columns (granted · denied by rule · not held · no permission)

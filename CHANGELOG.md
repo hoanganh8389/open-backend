@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 -->
+- **`core.module.list` says where each module came from, and lists the ones that did not load (G1).** New optional fields (older clients ignore them):
+  - per module: `source` (`static` | `artifact`), `artifact` (`file`, `sha256`, `lockedAt`), `degraded[]` (`need`, `mode`, `why`);
+  - `notLoaded[]`: modules in the plan or in `module-artifacts.lock.json` that were not loaded, with the reason.
+  - `createServer` takes an optional `skippedModules` (the `skipped` list of `loadModuleArtifacts`); the tarball-app template passes it.
+  - The console's Modules screen shows Source (static / packed with short digest · lock date), a degraded badge, and "not loaded" rows with the reinstall command and no button.
 <!-- [2026-12-31 01:26 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
 - **Draft upgrade notes for the release after 0.9.18 (docs only, for lane R).** [`docs/UPGRADING-AFTER-0.9.18.md`](docs/UPGRADING-AFTER-0.9.18.md) lists every change since `v0.9.18` that alters behaviour for an upgrading app, with the PR and what to do; breaking ones first (placeholder secrets, write hold while a migration is pending, destructive-migration marker, denies for every session, approval limits, new module permissions not auto-granted, step-up on role edits, refresh grace). Version, tag and wording stay with lane R.
 
