@@ -153,6 +153,33 @@ The same steps run as a script in the open-backend repository, `examples/lean-cl
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
+<!-- [2026-12-31 12:30 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — a program with a scoped API key, no password and no admin secret; the block below is run as is by the open-backend test fr05-api-key-guide -->
+### Call it from a program with a scoped API key
+
+A person signs in with a password; a program (a script, an import, another service) gets an **API key** instead. The key carries scopes, never more than the person who created it holds, and it can be revoked. `roles.mjs` registers one scope for the sample collection, `hello:write` (`documents:read` + `documents:write`, the permissions of `hello.note`). Core newer than 0.9.18.
+
+Set `BASE` (for example `http://127.0.0.1:4100`), `EMAIL` and `PASSWORD` (the owner, after the first password change). `node` reads the JSON answers, so nothing else is needed:
+
+<!-- bizcity:api-key-guide -->
+```bash
+# 1. the owner signs in and creates a key with the scope hello:write; the answer shows the key ONCE (store it in your secret store)
+TOKEN=$(curl -s -X POST "$BASE/api/v1/auth/login" -H 'content-type: application/json' \
+  -d "{\"tenantCode\":\"main\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.accessToken')
+KEY=$(curl -s -X POST "$BASE/api/v1/api-keys" -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -H "idempotency-key: notes-key-$(date +%s)" -d '{"name":"notes importer","scopes":["hello:write"]}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.key')
+# 2. the program uses only the key (x-api-key): create a note, then list notes
+curl -s -X POST "$BASE/api/v1/hello/notes" -H "x-api-key: $KEY" -H 'content-type: application/json' \
+  -H "idempotency-key: note-$(date +%s)" -d '{"title":"From a program"}'
+curl -s "$BASE/api/v1/hello/notes?limit=20" -H "x-api-key: $KEY"
+# 3. outside its scope is refused: a key cannot manage keys, users or roles (prints 403)
+curl -s -o /dev/null -w '%{http_code}\n' "$BASE/api/v1/api-keys" -H "x-api-key: $KEY"
+```
+
+- The server keeps only a hash and a short prefix of the key. The list (`GET /api/v1/api-keys`, signed in) never shows it again, and the server log masks the `x-api-key` header.
+- Resend the same `idempotency-key` to retry a create safely.
+- To rotate: create a new key, switch the program, then `DELETE /api/v1/api-keys/<id>` the old one. A revoked or expired key answers `401`.
+- Add scopes for your own collections next to `hello:write` in `roles.mjs`. The full guide is `docs/guides/API-KEYS.md` in the open-backend repository.
+
 <!-- [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — the console served by the server (main.mjs sets console: true) -->
 ### Open the console
 

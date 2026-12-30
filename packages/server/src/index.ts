@@ -780,6 +780,8 @@ export async function addUser(input: import('@bizcity/platform/core/first-owner'
 
 // [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — app ngoài monorepo (tarball) đăng ký vai của nó (vd viewer = documents:read) mà không phải import @bizcity/platform
 export { registerRoles, type RoleDef } from '@bizcity/platform/core/roles';
+// [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 — app ngoài monorepo đăng ký phạm vi khoá API của nó (vd hello:write của mẫu tarball-app), cùng cách registerRoles
+export { registerApiScopes } from '@bizcity/platform/core/roles';
 
 /**
  * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.
