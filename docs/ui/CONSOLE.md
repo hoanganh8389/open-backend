@@ -37,7 +37,9 @@ Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) 
   - Chỉ người có `users:write` thấy mục này trên menu; người khác mở thẳng `#/users` thì gặp trạng thái không có quyền, và lõi từ chối mọi lời gọi.
   - Các việc ghi do lõi yêu cầu xác thực lại (tạo với mật khẩu tạm, khoá, đặt lại mật khẩu) thì sheet hỏi mật khẩu của người quản trị.
   - Chưa có phạm vi đơn vị: chỉ gán được vai cho cả đơn vị, phần đơn vị chờ chủ.
-  - Roles và Settings vẫn là "Not on this instance".
+  - <!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles --> **Roles đã gắn:** `#/roles` là màn Vai trò của web-shell (danh sách vai, ma trận quyền của một vai, sửa luật có lý do), chạy trên `core.roles.*`. Cũng chỉ người có `users:write` thấy. Sửa luật mở quyền rủi ro cao thì lõi đòi xác thực lại; console hỏi mật khẩu trong một sheet rồi gửi lại đúng lần lưu đó. Chỉ phạm vi cả đơn vị.
+  - Settings vẫn là "Not on this instance".
+  - Menu có test chặn L-312: test đơn vị so `NAV` với danh sách cố định, test trình duyệt so menu đã dựng với cùng danh sách.
 
 ## 4. Chỗ thiếu ở API (không làm trong bước mockup)
 
