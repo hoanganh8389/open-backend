@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 4 -->
+- **LF-11 slice 4: a PostgreSQL crash, and the LF-11 tests on the board.**
+  - `lf11-pg-crash.test.mjs` kills the test's own PostgreSQL container with SIGKILL while sign-ins are in flight and a transaction is open, then starts it. PostgreSQL's log shows crash recovery and WAL replay. Committed rows and every acknowledged sign-in survive, nothing from the open transaction appears, and `amcheck` passes on the indexes. The app answers 503 while the server is down, then ready again, and writes resume.
+  - The restart and crash tests share one helper, `fixtures/lf11-own-pg.mjs`.
+  - The five LF-11 test files are OB15 board checks. Without Docker the two PostgreSQL tests are SKIP, so the board marks OB15 NOT_RUN, never PASS.
 <!-- [2026-12-31 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER -->
 - **Fix (release-blocking, from #1269): the quick start no longer comes up `READY DEGRADED` / 503 when `DATABASE_URL` is exported** (OB-L3 J01 --local, L-313). `--env-file` never overrides the environment, so an owner `DATABASE_URL` exported in step 1 won over the runtime login in `.env.run`, and with no `DB_SET_ROLE` the server ran as the owner (readiness `role` fail).
   - `bizcity init`: `.env.run` keeps `DB_SET_ROLE` = the runtime role next to the runtime login (SET ROLE to itself: no change, readiness stays pass). Ships in the next release.

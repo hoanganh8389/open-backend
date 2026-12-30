@@ -3529,6 +3529,91 @@
       ],
       "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
       "at": "2026-12-30T15:19:19.985Z"
+    },
+    "packages/server/test/lf11-db-fault.test.mjs": {
+      "sha": "b12c46a212be6e7a52d9dbbc108a385b4f429b814b81633b9fb3ce4371308482",
+      "exit": 0,
+      "ms": 6782,
+      "tests": [
+        {
+          "name": "LF-11 guard: faulting any database other than this test's own is refused",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: the database drops under a running server — no crash, readiness says so and recovers, writes resume, nothing lost",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:48:21.150Z"
+    },
+    "packages/server/test/lf11-app-kill.test.mjs": {
+      "sha": "8edd2182182cfcbc803ad85a2c397b479c202312833d44efe534eb2a600e3442",
+      "exit": 0,
+      "ms": 16708,
+      "tests": [
+        {
+          "name": "LF-11 guard: only processes this test started are killed",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 app kill: SIGKILL mid-traffic, start again — nothing acknowledged is lost, a pre-kill session still refreshes, ready and writable again",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:48:37.922Z"
+    },
+    "packages/server/test/lf11-host-profile.test.mjs": {
+      "sha": "7b0bb6635f0863a5ae6391db4d8fb3433f54d45a02d3c071a507381df0bb2be9",
+      "exit": 0,
+      "ms": 532,
+      "tests": [
+        {
+          "name": "LF-11 host profile: the runtime image runs as a non-root user",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 host profile: only the app publishes a port, bound to 127.0.0.1 by default; no privileged, host network or Docker socket",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:48:38.515Z"
+    },
+    "packages/server/test/lf11-pg-restart.test.mjs": {
+      "sha": "699266a873c26876573ababd7323e54c3864821870e068170538487d5dcd1376",
+      "exit": 0,
+      "ms": 15845,
+      "tests": [
+        {
+          "name": "LF-11 guard: the test acts only on the container it created",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: the PostgreSQL server restarts under a running app — no crash, readiness says so and recovers, nothing acknowledged is lost, writes resume",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:48:54.424Z"
+    },
+    "packages/server/test/lf11-pg-crash.test.mjs": {
+      "sha": "dccafa4b746cdb88c343b8e7aee6eb6e27c8025feedf6a61472321318cc560de",
+      "exit": 0,
+      "ms": 14471,
+      "tests": [
+        {
+          "name": "LF-11 crash guard: the test acts only on the container it created",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 crash: PostgreSQL is killed (SIGKILL) under a running app — crash recovery runs, committed writes survive, nothing half-written appears, writes resume",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:49:08.954Z"
     }
   }
 }
