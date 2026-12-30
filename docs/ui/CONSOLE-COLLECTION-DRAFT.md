@@ -96,9 +96,37 @@ Menu console thêm một mục **Migrations** dưới Data (cạnh Collections, 
 - [ ] m4 bảy trạng thái;
 - [ ] m5 điện thoại.
 
-**B — mã:**
-- [ ] G7: ba route, 404 cho người không có `devtools:read`;
-- [ ] G8 theo Q1;
-- [ ] G9 theo Q2;
-- [ ] G10: dấu của plan + `MIGRATION_PLAN_STALE`;
-- [ ] test dưới `oc_app`: kết quả của màn giống CLI (`lf09-collection-migration-plan.test.mjs`); bằng chứng trình duyệt như `console-shots.mjs`.
+**B — mã:** <!-- [2026-12-30 06:12 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — máy chủ xong; hợp đồng ở §7 cho OB-L4 -->
+- [x] G7: ba route, 404 cho người không có `devtools:read`;
+- [x] G8 theo Q1: apply chỉ ở `dev`; bản nháp đọc schema bằng kết nối owner chỉ đọc (`DATABASE_URL`), thiếu ⇒ `NOT_READY` `MIGRATION_DRAFT_NO_OWNER_URL` như CLI;
+- [x] G9 theo Q2: ở `dev` ghi `NNNN_draft_<bảng>.sql.draft` vào thư mục migration và `<bảng>.collection.mjs` vào `createServer({ collectionsDir })` (app import tệp này vào danh sách entities rồi khởi động lại — không sửa tệp entities có sẵn của app); ở `prod` chỉ trả SQL + mã để sao chép;
+- [x] G10: dấu của plan + `MIGRATION_PLAN_STALE`;
+- [x] test dưới `oc_app`: `packages/server/test/lf09-console-migrations.test.mjs` (kết quả giống CLI: cùng câu lệnh với `draftEntityMigration`, cùng nhận định refused / reviewed); bằng chứng trình duyệt thuộc phần màn (OB-L4).
+
+## 7. Hợp đồng máy chủ (cho màn, OB-L4)
+
+Ba action của lõi (`@bizcity/platform/core/migration-console`), `createServer` gắn khi `console` bật. Chỉ người dùng đăng nhập (không khoá API, không MCP, không AI). Người không có `devtools:read` nhận **404** ở cả ba (như console).
+
+| Action | Route | Quyền | Vào | Ra |
+|---|---|---|---|---|
+| `core.migrations.plan` | `GET /api/v1/console/migrations/plan` | `devtools:read` | — | `profile`, `applyAvailable` (= dev), `writeFilesAvailable` (= dev), `planHash`, `pending[]` {`file`, `source`, `verdict` `pending`/`refused`/`reviewed`/`legacy`, `reason?`, `statements[]` {`line`, `kind`, `text`}}, `drafts[]` {`file`, `source`, `sql`}, `blocked` (có `refused`), `command` (`bizcity migrate apply`) |
+| `core.migrations.draft` | `POST /api/v1/console/migrations/draft` | `devtools:write` + step-up | `collection` (spec bên dưới), `write?`, `into?` (tên nguồn migration khi app có nhiều nguồn), `confirmPassword?` | `changed`, `table`, `create`, `statements[]`, `notes[]`, `refusals[]` {`entity`, `table`, `kind`, `column?`, `reason`}, `sql` (văn bản `.sql.draft`, null khi không đổi), `code` (mã `defineCollection`), `files` {`draft`, `collection`} (null khi không ghi), `planHash` |
+| `core.migrations.apply` | `POST /api/v1/console/migrations/apply` | `devtools:write` + step-up, chỉ `dev` | `planHash` (đã hiện ở m2), `promote?` (một `.sql.draft` đang chờ), `confirm` (tên bảng của bản nháp, hoặc `apply` khi không promote), `confirmPassword?` | `applied[]`, `promoted`, `planHash` (plan mới) |
+
+Spec collection (JSON của form m1): `key` (`<module>.<collection>`), `label`, `table?` (mặc định suy từ key: `hello.note` ⇒ `hello_note`), `lifecycle?` (`archive`), `fields[]` {`name`, `kind` `text`/`code`/`number`/`money`/`bool`/`enum`/`date`/`ref`, `label`, `optional?`, `search?`, `default?`, `values?` (enum), `to?` (ref), `scale?`}, `permissions` {`read`, `write?`}. Đọc = list + view; ghi = create + update (+ archive khi có `lifecycle`). Spec sai ⇒ `VALIDATION_ERROR` 400 kèm đường dẫn trường. Một key đã có trong app vẫn dựng nháp được (Q4); bản nháp không khai collection vào máy chủ đang chạy.
+
+Lỗi màn phải hiện (mã + `details.reason`):
+
+| Khi | Mã · HTTP | `details` |
+|---|---|---|
+| có `devtools:read`, thiếu `devtools:write` | `FORBIDDEN` 403 | `permission: devtools:write` |
+| chưa nhập lại mật khẩu trong 10 phút | `FORBIDDEN` 403 | `reason: AUTH_STEP_UP_REQUIRED` ⇒ hỏi mật khẩu, gửi lại cùng lời gọi kèm `confirmPassword` |
+| ghi tệp / apply ở `prod` | `FORBIDDEN` 403 | `reason: MIGRATION_CONSOLE_DEV_ONLY`, `remedy` |
+| còn migration chưa áp khi dựng nháp | `CONFLICT` 409 | `reason: MIGRATION_PENDING`, `pending[]` |
+| ghi nháp khi một nháp khác đang chờ | `CONFLICT` 409 | `reason: MIGRATION_DRAFT_WAITING` |
+| plan đổi từ lúc hiện (tệp thêm / xoá / sửa) | `CONFLICT` 409 | `reason: MIGRATION_PLAN_STALE`, `planHash` mới ⇒ tải lại plan |
+| có tệp `refused` | `CONFLICT` 409 | `reason: MIGRATION_DESTRUCTIVE_UNREVIEWED`, `files[]` — không áp tệp nào (Q5: dấu chỉ viết trong tệp) |
+| gõ sai tên bảng / `apply` | `VALIDATION_ERROR` 400 | — |
+| thiếu kết nối owner (`DATABASE_URL`) | `NOT_READY` | `reason: MIGRATION_DRAFT_NO_OWNER_URL` |
+
+Bỏ / đổi tên trường không phải lỗi: `refusals[]` có `kind: drop-column`, không ghi tệp nào. Mỗi lời gọi ghi để lại bằng chứng (`audit_logs`, mật khẩu đã che); lần ghi tệp ghi chú `migration.draft`, lần áp ghi chú `migration.apply`.
