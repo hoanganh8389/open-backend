@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:09 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 -->
+- **A deny placed at a branch, warehouse or unit now also counts for someone who holds the permission tenant-wide (owner decision 2026-12-29: deny wins).** `authorizeScoped`, `requireScope` and `allowedScope` returned "allowed" from the tenant-wide permission set before looking at placed denies, while `requireDocument` already refused. The four now give the same answer.
+  - New tenant setting `bizcity.authz.placed_deny` = `off | shadow | on`, **default `shadow`**: the answer does not change yet; each difference is counted as `only_legacy` in the existing authorization shadow counters and list (`GET /api/v1/system/authz-shadow`). `on` refuses. No second log, no new table.
+  - With `on`, `allowedScope` throws `VALIDATION_ERROR` for "everything except some places" (it cannot express that; use `workspaceWhere`), as it already did for people whose rights come only from assignments.
+  - Cost for a tenant-wide holder: one `EXISTS` query; the snapshot and the resolver run only for people who have such a deny. API keys and external sessions are unchanged.
+  - New exports: `PLACED_DENY_KEY` (`core/authz/scope`), `noteScopedDeny` (`core/authz/shadow`). Test: `authz-placed-deny.test.mjs` (5).
+
 <!-- [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner -->
 - **LF-06: journey runner, and the first real journey records on v0.9.18.**
   - `tools/journey-run.mjs` + `tools/journey-consumer.mjs`: fresh PostgreSQL container, consumer container with nothing mounted, each journey its own process, release assets checked against the release digest, `SHA256SUMS` and the signed manifest (published CLI `checkRelease` + `ssh-keygen` signature), install from those tarballs, never PASS on a step without checks.

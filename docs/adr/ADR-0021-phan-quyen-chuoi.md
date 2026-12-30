@@ -61,7 +61,7 @@ Without D4, D2 and D3 have no effect for tenant-wide holders (§1.1).
 ## 3. Alternatives considered
 
 - **Evaluate conditions inside the action gate.** The gate runs before the handler and has no resource. It would need a resource loader declared on every action.
-- **Remove the tenant-wide shortcut from `authorizeScoped`.** It changes existing routes at once, including the hot intake route, without a shadow period.
+- **Remove the tenant-wide shortcut from `authorizeScoped`.** It changes existing routes at once, including the hot intake route, without a shadow period. <!-- [2026-12-29 10:09 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 --> Superseded in part on 2026-12-29: the owner decided that a deny wins over a tenant-wide right. The shortcut stays for people without a placed deny; for the others the engine answers, first in shadow (`bizcity.authz.placed_deny`), then per tenant.
 - **Separation as a rule condition (`creator: 'not_self'`).** Rejected in D2.
 - **Write every `AuthzDecision` automatically.** Actions that pass the gate take no engine decision, so there is nothing to write for them.
 
