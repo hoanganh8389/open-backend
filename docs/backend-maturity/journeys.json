@@ -1,0 +1,95 @@
+{
+  "$comment": "[2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — journey definitions J01–J08 for the M2A / M2B release gates (FR01–FR10). DRAFT by OB-L2, built from the FR text and the evidence already recorded (OB09-R2 quickstart, LEAN-06, LEAN-10, LF-05, LEAN-08). The owner did not supply §5 of OPEN-BACKEND-LEAN-FAST-RELEASE, so these steps await the owner's review. A record of a journey (journey-evidence@1 in docs/receipts/journeys/) is valid only for the step list below: change a step and every record of that journey becomes stale. JOURNEYS.md is generated from this file by tools/journey-evidence.mjs --write.",
+  "status": "draft",
+  "draftedBy": "OB-L2",
+  "reviewedBy": null,
+  "decisions": [
+    { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "Q1 A: the pinned artifact is the published GitHub Release; every asset's sha256 is checked against the release's own digest." },
+    { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "Q3 C: M2A accepts a separate process in a folder outside every repository; M2B needs another machine or a container with no access to the host checkout." },
+    { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "An FR gate passes only when every journey it lists has a valid current record AND every gate in its mapsTo passes." },
+    { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "Q2 B: OB-L2 drafts J01–J08 from FR01–FR10 and the existing evidence; the draft is labelled as awaiting the owner's review." }
+  ],
+  "target": { "repo": "hoanganh8389/open-backend", "tag": "v0.9.18", "note": "the latest published GitHub Release on 2026-12-30 (Latest, published 2026-12-30T01:36:58Z, signed release-manifest.json and SHA256SUMS). A record must pin this tag. Move the target only to a published release." },
+  "consumers": {
+    "M2A": ["separate-process", "container", "other-machine"],
+    "M2B": ["container", "other-machine"]
+  },
+  "journeys": [
+    {
+      "id": "J01", "title": "Install and start from the published release", "gates": ["FR01", "FR02", "FR07"],
+      "steps": [
+        { "id": "fetch", "what": "download the CLI and core tarballs, SHA256SUMS, release-manifest.json and its .sig from the GitHub Release of the target tag", "expect": "every file downloaded" },
+        { "id": "verify", "what": "the sha256 of every asset equals the release digest and its SHA256SUMS line; the manifest signature verifies; the manifest lists every tarball with the same sha256", "expect": "all match" },
+        { "id": "tampered-refused", "what": "check a tarball with one changed byte against the manifest", "expect": "refused before install; nothing installed", "negative": true },
+        { "id": "init", "what": "run `bizcity init` from the verified CLI in a new folder outside every repository, with DATABASE_URL set to an empty PostgreSQL database", "expect": "app folder with .env / .env.run; no secret printed; no core checkout read" },
+        { "id": "install", "what": "install the app's dependencies (core from the verified tarballs)", "expect": "exit 0" },
+        { "id": "setup", "what": "migrate, install the modules, bootstrap the first tenant and owner", "expect": "exit 0; owner sign-in written to .owner-signin.txt (mode 600)" },
+        { "id": "start-ready", "what": "start the server as the runtime role; GET /api/v1/system/health/ready", "expect": "READY line and 200; the long-running services are the app and PostgreSQL only" }
+      ]
+    },
+    {
+      "id": "J02", "title": "First owner sign-in, console and session", "gates": ["FR03", "FR05"],
+      "steps": [
+        { "id": "temp-login", "what": "sign in with the temporary password from .owner-signin.txt", "expect": "200 with a token limited to change-password, me and logout" },
+        { "id": "temp-limited", "what": "call any other route (for example list a collection) with the temporary token", "expect": "refused: password change required", "negative": true },
+        { "id": "change-password", "what": "change the temporary password", "expect": "200" },
+        { "id": "login", "what": "sign in with the new password", "expect": "200 with a full owner token" },
+        { "id": "console", "what": "open /console/ on the live API with the owner session", "expect": "the console loads its data from the live API" },
+        { "id": "logout-revokes", "what": "log out, then reuse the old token", "expect": "the old token is refused (401)", "negative": true }
+      ]
+    },
+    {
+      "id": "J03", "title": "Typed collection CRUD on real PostgreSQL", "gates": ["FR04"],
+      "steps": [
+        { "id": "create", "what": "create a record in the sample collection with an Idempotency-Key", "expect": "201 with the typed record" },
+        { "id": "replay", "what": "send the same request with the same Idempotency-Key", "expect": "the first response again; no second record" },
+        { "id": "read-update-list", "what": "read, update and list the record", "expect": "the change is visible and stored in PostgreSQL" },
+        { "id": "invalid-refused", "what": "create with a payload that breaks the collection's type", "expect": "refused with a typed error (code, message, field); nothing stored", "negative": true }
+      ]
+    },
+    {
+      "id": "J04", "title": "External consumer with a scoped credential", "gates": ["FR04", "FR05", "FR07"],
+      "steps": [
+        { "id": "scoped-credential", "what": "the owner issues a credential scoped to the sample collection", "expect": "credential issued; no admin secret leaves the server" },
+        { "id": "client-crud", "what": "a separate Node process outside every repository, using only the published client package or plain HTTP and the public guide, creates and lists records", "expect": "the records it created are listed" },
+        { "id": "out-of-scope-refused", "what": "the same credential reads another collection or an admin route", "expect": "refused (403)", "negative": true },
+        { "id": "guide-matches", "what": "compare the commands the consumer ran with the public guide", "expect": "identical" }
+      ]
+    },
+    {
+      "id": "J05", "title": "Scope and protected data denial", "gates": ["FR03", "FR04"],
+      "steps": [
+        { "id": "two-scopes", "what": "create a second user with a role scoped to unit A, a record in unit A and one in unit B", "expect": "user and records created" },
+        { "id": "own-scope", "what": "the user reads and lists unit A", "expect": "the unit A record only" },
+        { "id": "other-scope-refused", "what": "the user reads the unit B record by id", "expect": "refused (404 or 403); the record is not disclosed", "negative": true },
+        { "id": "protected-field-refused", "what": "the user reads or writes a protected field", "expect": "refused or masked; no protected value in the response", "negative": true }
+      ]
+    },
+    {
+      "id": "J06", "title": "Restart keeps data and access rules", "gates": ["FR06"],
+      "steps": [
+        { "id": "stop-start", "what": "stop the server and start it again from the same folder", "expect": "READY; the J03 records and the J05 denials are unchanged" },
+        { "id": "doctor", "what": "run `bizcity doctor`", "expect": "no ✗ line" },
+        { "id": "pending-migration-refused", "what": "add a migration and start without migrating", "expect": "start refuses (UAR_SCHEMA_PENDING) and applies nothing", "negative": true }
+      ]
+    },
+    {
+      "id": "J07", "title": "Retrieve and use a verified Silk", "gates": ["FR09"],
+      "steps": [
+        { "id": "retrieve", "what": "take a Silk from the catalog at the pinned core version and download its file", "expect": "file downloaded" },
+        { "id": "verify-digest", "what": "compare the file's sha256 with the digest in the Silk reference", "expect": "match" },
+        { "id": "use", "what": "apply the Silk's rule in the app and record a reuse receipt", "expect": "the receipt names the Silk ref with its digest" },
+        { "id": "wrong-digest-refused", "what": "use a Silk reference with a wrong digest", "expect": "refused", "negative": true }
+      ]
+    },
+    {
+      "id": "J08", "title": "Backup and restore keep state and access rules", "gates": [],
+      "note": "not referenced by any M2A gate (FR06 is the restart subset); kept for M2B and LEAN-05",
+      "steps": [
+        { "id": "backup", "what": "back up the app database with the documented command", "expect": "backup file with a recorded sha256" },
+        { "id": "restore", "what": "restore it into a new empty database and start the app on it", "expect": "READY; same records and denials as before" },
+        { "id": "foreign-backup-refused", "what": "restore a backup whose sha256 does not match its record", "expect": "refused", "negative": true }
+      ]
+    }
+  ]
+}
