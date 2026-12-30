@@ -12,9 +12,10 @@ const auth = await import('../dist/core/auth.js');
 const roles = await import('../dist/core/roles.js');
 const sorted = (s) => [...s].sort();
 
-test('nền: chỉ owner, 13 quyền nền, phạm vi khoá nền', () => {
+// [2026-12-30 09:25 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 — thêm users:grant-any (ADR-0029): 13 → 14 quyền nền
+test('nền: chỉ owner, 14 quyền nền, phạm vi khoá nền', () => {
   assert.deepEqual(roles.listRoles().map((r) => r.key), ['owner']);
-  assert.equal(auth.PERMISSIONS.length, 13);
+  assert.equal(auth.PERMISSIONS.length, 14);
   assert.ok(!auth.PERMISSIONS.includes('ledger:read'));
   assert.deepEqual(sorted(auth.rolePermissions('owner')), sorted(auth.PERMISSIONS));
   assert.deepEqual(sorted(auth.scopePermissions(['reports:read'])), ['conformance:read', 'reports:read']);

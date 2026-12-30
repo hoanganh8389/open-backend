@@ -16,14 +16,27 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseTap, sha256, checkResult } from './trust-scoreboard.mjs';
 // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — FR gates read journey-evidence@1 records (tools/journey-evidence.mjs)
 import { FILES as JFILES, frGateStatus, journeyStatus, loadRecords } from './journey-evidence.mjs';
+// [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipt (full suite + pre-merge gate on the candidate commit): G19 status and G24 freshness
+import { candidateStatus, candidateFresh } from './candidate-receipt.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const DIR = 'docs/backend-maturity';
-export const FILES = { rubric: `${DIR}/rubric.json`, evidence: `${DIR}/evidence.json`, md: `${DIR}/SCOREBOARD.md`, json: `${DIR}/SCOREBOARD.json` };
+export const FILES = { rubric: `${DIR}/rubric.json`, evidence: `${DIR}/evidence.json`, md: `${DIR}/SCOREBOARD.md`, json: `${DIR}/SCOREBOARD.json`, ggates: `${DIR}/G-GATES.md` };
 const LANES = ['OB-L0', 'OB-L1', 'OB-L2', 'OB-L3', 'OB-L4'];
 const STAGES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const UPTO_C2 = new Set(['M2', 'M3']);
 const WP_STATUS = ['planned', 'in-progress', 'merged', 'verified', 'blocked'];
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G01–G24 status sources: 'lean' = status of a LEAN gate, 'checks' = own check files (same evidence rule), 'none' = no source yet (never PASS)
+const G_SOURCES = ['lean', 'checks', 'receipt', 'journey', 'none'];
+// [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — 'journey': status from a journey-evidence@1 record pinned to journeys.json › target.tag (published release);
+//   its listed checks are supporting only: a FAIL makes the gate FAIL, but source-tree checks alone never make it PASS
+// [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — 'receipt': status from receipts measured on the pinned published release (journeys.json › target.tag), never from source-tree checks
+const RECEIPT_TYPES = ['ob09-r2-quickstart', 'lf05-run', 'candidate-suite', 'candidate-fresh'];
+// [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts live in a folder, one file per candidate commit (<dir>/<sha12>.json); the candidate is declared in rubric.gGates.candidate
+//   and only lane R or the owner choose a release candidate (OB-L0 2026-12-30)
+const CANDIDATE_RECEIPTS = ['candidate-suite', 'candidate-fresh'];
+const CANDIDATE_BY = ['owner', 'lane R'];
+const G_ID = /^G(0[1-9]|1\d|2[0-4])$/;
 
 /** Rubric errors (empty = valid). `exists(file)` tells whether a repo path exists. */
 export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))) {
@@ -57,6 +70,41 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     if (!LANES.includes(g.lane)) bad.push(`${g.id}: unknown lane ${g.lane}`);
     for (const m of g.mapsTo ?? []) if (!leanIds.has(m) && !/^G(0[1-9]|1\d|2[0-4])$/.test(m)) bad.push(`${g.id}: maps to unknown gate ${m}`);
   }
+  // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates: known id, one source kind, LEAN ref known, check paths exist, a 'none' gate lists no check
+  const ap = r.gGates?.approved;
+  if (ap !== undefined && !(ap && ap.by && /^\d{4}-\d{2}-\d{2}$/.test(ap.at ?? '') && ap.source)) bad.push('gGates.approved needs { by, at: YYYY-MM-DD, source }');
+  const gIds = new Set();
+  for (const g of r.gGates?.gates ?? []) {
+    if (!G_ID.test(g.id ?? '')) bad.push(`${g.id}: G gate id outside G01–G24`);
+    if (gIds.has(g.id)) bad.push(`${g.id}: duplicate G gate`);
+    gIds.add(g.id);
+    if (!g.claim) bad.push(`${g.id}: no claim`);
+    // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a G gate has ONE source, or a list of parts (each a claim + one source; the gate is the worst part)
+    if (g.parts !== undefined) {
+      if (g.source !== undefined) bad.push(`${g.id}: a gate has a source or parts, not both`);
+      if (!Array.isArray(g.parts) || g.parts.length < 2) bad.push(`${g.id}: parts needs at least two parts`);
+      for (const [i, p] of (Array.isArray(g.parts) ? g.parts : []).entries()) { if (!p.claim) bad.push(`${g.id} part ${i + 1}: no claim`); checkSource(`${g.id} part ${i + 1}`, p.source); }
+    } else checkSource(g.id, g.source);
+  }
+  function checkSource(id, src) {
+    const k = src?.kind;
+    if (!G_SOURCES.includes(k)) bad.push(`${id}: unknown source kind ${k}`);
+    if (k === 'lean' && !leanIds.has(src.ref)) bad.push(`${id}: source LEAN gate ${src.ref} unknown`);
+    if (k === 'checks' && !(src.checks ?? []).length) bad.push(`${id}: source 'checks' lists no check`);
+    if (k === 'receipt' && !(src.receipts ?? []).length) bad.push(`${id}: source 'receipt' lists no receipt`);
+    for (const x of src?.receipts ?? []) {
+      if (!RECEIPT_TYPES.includes(x.type)) bad.push(`${id}: unknown receipt type ${x.type}`);
+      else if (CANDIDATE_RECEIPTS.includes(x.type)) { if (typeof x.dir !== 'string' || !x.dir || x.file !== undefined) bad.push(`${id}: a ${x.type} receipt names a folder (dir), one file per candidate commit`); }
+      else if (!exists(x.file)) bad.push(`${id}: path not found ${x.file}`);
+    }
+    if (k !== 'receipt' && (src?.receipts ?? []).length) bad.push(`${id}: only a 'receipt' source lists receipts`);
+    if (k !== 'checks' && k !== 'journey' && (src?.checks ?? []).length) bad.push(`${id}: only a 'checks' or 'journey' source lists checks`);
+    if (k === 'journey' && !/^J\d{2}$/.test(src.journey ?? '')) bad.push(`${id}: source 'journey' needs a journey id`);
+    for (const c of src?.checks ?? []) if (!exists(c)) bad.push(`${id}: path not found ${c}`);
+  }
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the release candidate: a full commit, a date, chosen by lane R or the owner only
+  const cand = r.gGates?.candidate;
+  if (cand !== undefined && !(cand && /^[0-9a-f]{40}$/.test(cand.commit ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(cand.at ?? '') && CANDIDATE_BY.includes(cand.by))) bad.push(`gGates.candidate needs { commit: 40 hex, at: YYYY-MM-DD, by: ${CANDIDATE_BY.join(' | ')} } (only lane R or the owner choose a release candidate)`);
   const lfIds = new Set((r.workPackages?.items ?? []).map((w) => w.id));
   for (const w of r.workPackages?.items ?? []) {
     if (!WP_STATUS.includes(w.status)) bad.push(`${w.id}: unknown status ${w.status}`);
@@ -69,8 +117,18 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
 /** M2A readiness: an FR gate is PASS only when every journey it lists has a valid journey-evidence@1 record AND every gate in its mapsTo is PASS (owner 2026-12-30);
  *  readiness = PASS / required (never estimated). journeys: id ⇒ { status, why }; lean: LEAN gate id ⇒ status. Missing input ⇒ NOT_RUN. */
 // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — status from journey records + mapped gates instead of a fixed NOT_RUN
+// [2026-12-30 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit — (OB-L0): a PASS that rests on a G gate the owner has not approved (rubric.gGates.approved absent) is PASS_DRAFT:
+//   shown as "PASS on draft gates (awaiting owner review)" and given no readiness credit until gGates.approved = { by, at, source } is recorded.
+export const DRAFT_PASS = 'PASS_DRAFT';
+export function gGatesApproved(r) { const a = r.gGates?.approved; return !!(a && a.by && a.at && a.source); }
 export function m2aReadiness(r, { journeys = {}, lean = {} } = {}) {
-  const gates = (r.releaseGates?.gates ?? []).map((g) => { const s = frGateStatus(g, journeys, lean); return { ...g, status: s.status, why: s.why }; });
+  const approved = gGatesApproved(r);
+  const gates = (r.releaseGates?.gates ?? []).map((g) => {
+    const s = frGateStatus(g, journeys, lean);
+    const drafts = (g.mapsTo ?? []).filter((m) => G_ID.test(m));
+    if (s.status === 'PASS' && drafts.length && !approved) return { ...g, status: DRAFT_PASS, why: `PASS on draft gates (awaiting owner review): ${drafts.join(', ')}` };
+    return { ...g, status: s.status, why: s.why };
+  });
   const pass = gates.filter((g) => g.status === 'PASS').length;
   return { gates, pass, required: gates.length, readiness: gates.length ? Math.round(100 * pass / gates.length) : 0 };
 }
@@ -87,6 +145,70 @@ export function gateStatus(g, evidence, current) {
   return { status: 'NOT_RUN', checks, why: 'a check is skipped, stale or not run' };
 }
 
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — a G gate takes its status only from its declared source; 'none' and undefined G ids stay NOT_RUN ("no source yet").
+// [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — one receipt against the target tag (e.g. 'v0.9.18'). PASS only when the receipt says it ran on that published release
+//   (`release` = tag) and every run is ok; a receipt from the source tree / packed tarball is NOT_RUN; a `notMeasurable` record for the
+//   target version is FAIL (the README path cannot run on that release); a run that failed on the release is FAIL.
+/** Status of one receipt: { status, why }. rec = parsed JSON or null. candidate = the declared candidate commit (candidate receipts only). */
+export function receiptStatus(type, rec, tag, candidate) {
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts are judged against the candidate commit, not the published tag
+  if (type === 'candidate-suite') return candidateStatus(rec, candidate);
+  if (type === 'candidate-fresh') {
+    if (!candidate) return { status: 'NOT_RUN', why: 'no candidate commit declared' };
+    if (!rec) return { status: 'NOT_RUN', why: 'no candidate receipt' };
+    return candidateFresh(rec, candidate) ? { status: 'PASS', why: `receipt measured on the candidate ${candidate.slice(0, 12)}` } : { status: 'NOT_RUN', why: `stale: receipt for ${String(rec.commit ?? '?').slice(0, 12)}, candidate ${candidate.slice(0, 12)}` };
+  }
+  if (!tag) return { status: 'NOT_RUN', why: 'no target release' };
+  if (!rec) return { status: 'NOT_RUN', why: 'receipt not found' };
+  const ver = tag.replace(/^v/, '');
+  if (type === 'lf05-run' && rec.notMeasurable?.version === ver) return { status: 'FAIL', why: `not measurable on ${tag}: ${String(rec.notMeasurable.reason ?? '').slice(0, 120)}` };
+  if (rec.release !== tag) return { status: 'NOT_RUN', why: rec.release ? `measured on ${rec.release}, target ${tag}` : `measured on the source tree (${rec.version ?? '?'}), not on the published ${tag}` };
+  const runs = Object.values(rec.modes ?? {}).flatMap((m) => m.runs ?? []);
+  if (!runs.length) return { status: 'NOT_RUN', why: `no run recorded on ${tag}` };
+  if (runs.some((x) => !x.ok)) return { status: 'FAIL', why: `a run failed on ${tag}` };
+  return { status: 'PASS', why: `${runs.length} run(s) ok on ${tag}` };
+}
+
+/** Status of one G gate: { status, why, source }. leanStatus: LEAN id ⇒ status. ctx: { tag, readReceipt(file) } for 'receipt' sources, { journeys } for 'journey' sources. */
+export function gGateStatus(g, leanStatus, evidence, current, ctx = {}) {
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a gate made of parts is the worst of its parts (FAIL > NOT_RUN > PASS); a part with no source is NOT_RUN
+  if (Array.isArray(g.parts)) {
+    const ps = g.parts.map((p) => ({ claim: p.claim, ...gGateStatus({ id: g.id, source: p.source }, leanStatus, evidence, current, ctx) }));
+    const why = ps.map((p) => `${p.claim}: ${p.status} (${p.why})`).join('; ');
+    const status = ps.some((p) => p.status === 'FAIL') ? 'FAIL' : ps.every((p) => p.status === 'PASS') ? 'PASS' : 'NOT_RUN';
+    return { status, why, source: 'parts', parts: ps.map((p) => ({ claim: p.claim, status: p.status, why: p.why, source: p.source })) };
+  }
+  const k = g.source?.kind;
+  if (k === 'journey') {
+    const j = (ctx.journeys ?? {})[g.source.journey] ?? { status: 'NOT_RUN', why: 'journey status not read' };
+    const sup = (g.source.checks ?? []).length ? gateStatus({ checks: g.source.checks }, evidence, current) : null;
+    const why = `${g.source.journey}: ${j.why || j.status}${sup ? `; supporting checks: ${sup.status}` : ''}`;
+    if (j.status === 'FAIL' || sup?.status === 'FAIL') return { status: 'FAIL', why, source: k };
+    return { status: j.status === 'PASS' ? 'PASS' : 'NOT_RUN', why, source: k };
+  }
+  if (k === 'receipt') {
+    const fileOf = (x) => (CANDIDATE_RECEIPTS.includes(x.type) ? (ctx.candidate ? `${x.dir}/${ctx.candidate.slice(0, 12)}.json` : null) : x.file);
+    const parts = g.source.receipts.map((x) => { const file = fileOf(x); return { file: file ?? `${x.dir}/<candidate>.json`, ...receiptStatus(x.type, file && ctx.readReceipt ? ctx.readReceipt(file) : null, ctx.tag, ctx.candidate) }; });
+    const why = parts.map((p) => `${p.file.split('/').pop()}: ${p.why}`).join('; ');
+    if (parts.some((p) => p.status === 'FAIL')) return { status: 'FAIL', why, source: k };
+    if (parts.every((p) => p.status === 'PASS')) return { status: 'PASS', why, source: k };
+    return { status: 'NOT_RUN', why, source: k };
+  }
+  if (k === 'lean') { const st = leanStatus[g.source.ref] ?? 'NOT_RUN'; return { status: st, why: `from ${g.source.ref} (${st})`, source: k }; }
+  if (k === 'checks') { const s = gateStatus({ checks: g.source.checks }, evidence, current); return { status: s.status, why: s.why, source: k }; }
+  return { status: 'NOT_RUN', why: 'no source yet', source: 'none' };
+}
+
+/** An FR gate is scorable when every gate it maps to has a status source (a LEAN gate, or a G gate whose source is not 'none'). */
+export function frScorable(fr, r) {
+  const lean = new Set((r.gates ?? []).map((g) => g.id));
+  const g = new Map((r.gGates?.gates ?? []).map((x) => [x.id, x]));
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a gate made of parts has a source only when every part has one
+  const sourced = (x) => (Array.isArray(x.parts) ? x.parts.every((p) => p.source?.kind && p.source.kind !== 'none') : x.source?.kind !== 'none');
+  const missing = (fr.mapsTo ?? []).filter((m) => !lean.has(m) && !(g.get(m) && sourced(g.get(m))));
+  return { scorable: missing.length === 0, missing };
+}
+
 /** Level of one pillar: { level, checks: [{ file, status, reason }], why }. */
 export function pillarLevel(p, evidence, current) {
   const checks = (p.checks ?? []).map((file) => ({ file, ...checkResult({ evidence: { kind: 'test', file } }, evidence, current) }));
@@ -101,7 +223,7 @@ export function pillarLevel(p, evidence, current) {
 }
 
 /** Whole board, deterministic for the same rubric + evidence + file hashes. */
-export function board(r, evidence, current) {
+export function board(r, evidence, current, ctx = {}) {
   const pillars = r.pillars.map((p) => {
     const l = pillarLevel(p, evidence, current);
     return { id: p.id, name: p.name, weight: p.weight, lane: p.lane, owner: p.owner, level: l.level, points: Math.round(p.weight * l.level / 5 * 10) / 10, why: l.why, estimatePct: p.estimatePct, checks: l.checks, requirements: p.requirements };
@@ -113,7 +235,45 @@ export function board(r, evidence, current) {
   const stage = m1Missing.length ? 'M0' : 'M1';
   // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gates carry their own status (not part of score / stage)
   const gates = (r.gates ?? []).map((g) => { const s = gateStatus(g, evidence, current); return { id: g.id, status: s.status, why: s.why, checks: s.checks.map((c) => c.file) }; });
-  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates };
+  // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates carry their own status too (not part of score / stage)
+  const leanSt = Object.fromEntries(gates.map((g) => [g.id, g.status]));
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the candidate commit comes from the rubric unless the caller passes one
+  const gctx = { ...ctx, candidate: ctx.candidate ?? r.gGates?.candidate?.commit };
+  const gGates = (r.gGates?.gates ?? []).map((g) => { const s = gGateStatus(g, leanSt, evidence, current, gctx); return { id: g.id, status: s.status, why: s.why, source: s.source, ...(s.parts ? { parts: s.parts } : {}) }; });
+  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates, gGates };
+}
+
+/** LEAN + G gate status map for the FR gates. */
+export function statusMap(b) { return Object.fromEntries([...(b.gates ?? []), ...(b.gGates ?? [])].map((g) => [g.id, g.status])); }
+
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G-GATES.md, generated from rubric.gGates + the board (one source; the claims live in rubric.json)
+/** G-GATES.md. */
+export function renderGGates(r, b) {
+  const G = r.gGates; if (!G) return null;
+  const st = new Map((b.gGates ?? []).map((g) => [g.id, g]));
+  const used = new Map();
+  for (const fr of r.releaseGates?.gates ?? []) for (const m of fr.mapsTo ?? []) if (G_ID.test(m)) used.set(m, [...(used.get(m) ?? []), fr.id]);
+  const L = ['<!-- GENERATED by tools/backend-maturity.mjs from docs/backend-maturity/rubric.json (gGates) — do not edit -->', '# G01–G24 release gates', ''];
+  L.push(`> **${G.label}.** ${G.note}`, '');
+  L.push(gGatesApproved(r) ? `Approved: ${G.approved.by} / ${G.approved.at} / source=${G.approved.source}.` : 'Approval: none recorded (`gGates.approved` = { by, at, source }). Until then a FR PASS that rests on a G gate is PASS_DRAFT and gives no readiness credit.', '');
+  for (const d of G.decisions ?? []) L.push(`- Decision: ${d.by} / ${d.at} / source=${d.source} — ${d.text}`);
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the declared release candidate (or none)
+  L.push('', G.candidate ? `Release candidate: \`${G.candidate.commit}\` (${G.candidate.by} / ${G.candidate.at}).` : 'Release candidate: none declared (`gGates.candidate` = { commit, at, by: owner | lane R }). Until then G19 and the freshness part of G24 are NOT_RUN.');
+  L.push('', 'A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board\'s evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `journey` = a journey record pinned to the published release (supporting checks can make it FAIL, never PASS); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. A candidate receipt (`tools/candidate-receipt.mjs`: full suite + pre-merge gate on the candidate commit) counts only for the declared candidate; another commit is NOT_RUN (stale). A gate with parts is the worst of its parts. No gate is ever typed PASS.', '');
+  L.push('| Gate | Claim | Used by | Source | Evidence / test | Status | Why |', '|---|---|---|---|---|---|---|');
+  for (const g of G.gates) {
+    const s = st.get(g.id) ?? { status: 'NOT_RUN', why: '' };
+    // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a gate with parts lists each part (claim · source · evidence); candidate receipts name their folder
+    const evOf = (src) => src.kind === 'lean' ? src.ref : src.kind === 'journey' ? [`journey ${src.journey} on the target release`, ...(src.checks ?? []).map((c) => `supporting: \`${c}\``)].join('<br>') : src.kind === 'receipt' ? src.receipts.map((x) => CANDIDATE_RECEIPTS.includes(x.type) ? `\`${x.dir}/<candidate sha12>.json\` (${x.type}, on the candidate commit)` : `\`${x.file}\` (${x.type}, on the target release)`).join('<br>') : src.kind === 'checks' ? src.checks.map((c) => `\`${c}\``).join('<br>') : `no source yet${src.note ? ` — ${src.note}` : ''}`;
+    const ev = Array.isArray(g.parts) ? g.parts.map((p, i) => `${i + 1}. ${p.claim} — ${p.source.kind}: ${evOf(p.source)}`).join('<br>') : evOf(g.source);
+    L.push(`| ${g.id} | ${g.claim} | ${(used.get(g.id) ?? []).join(', ') || '—'} | ${Array.isArray(g.parts) ? 'parts' : g.source.kind} | ${ev} | ${s.status} | ${s.why} |`);
+  }
+  const undef = Array.from({ length: 24 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`).filter((id) => !G.gates.some((g) => g.id === id));
+  L.push('', `Not drafted (no FR01–FR10 gate needs them): ${undef.join(', ') || 'none'}.`, '');
+  L.push('## FR gates and their sources', '', '| FR | Maps to | Scorable | Missing a source |', '|---|---|---|---|');
+  for (const fr of r.releaseGates?.gates ?? []) { const sc = frScorable(fr, r); L.push(`| ${fr.id} | ${fr.mapsTo.join(', ')} | ${sc.scorable ? 'yes' : 'no'} | ${sc.missing.join(', ') || '—'} |`); }
+  L.push('', 'Scorable means every mapped gate has a status source; the FR gate still needs its journey records and every mapped gate PASS to pass.', '');
+  return L.join('\n');
 }
 
 /** Markdown board. */
@@ -155,15 +315,15 @@ export function render(r, b, journeys = {}) {
   L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
   L.push('');
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release view + LF work packages (status from rubric, never a checkmark typed into the board)
-  const m = m2aReadiness(r, { journeys, lean: Object.fromEntries(b.gates.map((g) => [g.id, g.status])) });
+  const m = m2aReadiness(r, { journeys, lean: statusMap(b) });
   if (m.required) {
     L.push('## M2A Launchable Preview gates');
     L.push('');
-    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only when every journey it lists has a valid \`journey-evidence@1\` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. G01–G24 have no status source in this repository yet. M2A is a sub-release gate, not a maturity stage.`);
+    L.push(`**Readiness ${m.readiness} / 100 (${m.pass}/${m.required} PASS).** A gate passes only when every journey it lists has a valid \`journey-evidence@1\` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. A G gate takes its status from the source listed in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source stays NOT_RUN. ${gGatesApproved(r) ? `G gates approved by ${r.gGates.approved.by} on ${r.gGates.approved.at}.` : 'Until the owner approves the G gates (`rubric.json › gGates.approved`), a PASS that rests on one is shown as "PASS on draft gates" and gives no readiness credit.'} M2A is a sub-release gate, not a maturity stage.`);
     L.push('');
-    L.push('| Gate | Lane | What | Maps to | Journey | Status | Why |');
-    L.push('|---|---|---|---|---|---|---|');
-    for (const g of m.gates) L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${g.status} | ${g.why} |`);
+    L.push('| Gate | Lane | What | Maps to | Journey | Scorable | Status | Why |');
+    L.push('|---|---|---|---|---|---|---|---|');
+    for (const g of m.gates) { const sc = frScorable(g, r); L.push(`| ${g.id} | ${g.lane} | ${g.what} | ${g.mapsTo.join(', ')} | ${g.journey.join(', ') || '—'} | ${sc.scorable ? 'yes' : `no (${sc.missing.join(', ')})`} | ${g.status === DRAFT_PASS ? 'PASS on draft gates (awaiting owner review)' : g.status} | ${g.why} |`); }
     L.push('');
   }
   const wp = r.workPackages?.items ?? [];
@@ -209,7 +369,8 @@ if (isMain) {
     if (lack.length) { console.log(`✗ missing ${lack.join(', ')} — nothing measured. RESULT: FAIL (environment)`); process.exit(2); }
     const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim();
     // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gate check files are measured too
-    const all = [...new Set([...rubric.pillars.flatMap((p) => p.checks), ...(rubric.gates ?? []).flatMap((g) => g.checks ?? [])])];
+    // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gate check files are measured too
+    const all = [...new Set([...rubric.pillars.flatMap((p) => p.checks), ...(rubric.gates ?? []).flatMap((g) => g.checks ?? []), ...(rubric.gGates?.gates ?? []).flatMap((g) => g.source?.checks ?? [])])];
     if (stale && !evidence) { console.log('✗ no evidence to refresh — use --run. RESULT: FAIL'); process.exit(2); }
     if (!stale) evidence = { rubric: rubric.version, commit: git('rev-parse', 'HEAD'), node: process.version, db: true, at: new Date().toISOString(), files: {} };
     const todo = stale ? all.filter((f) => evidence.files[f]?.sha !== current(f)) : all;
@@ -226,22 +387,28 @@ if (isMain) {
     }
     writeFileSync(path.join(ROOT, FILES.evidence), JSON.stringify(evidence, null, 2) + '\n');
   }
-  const b = board(rubric, evidence, current);
+  // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — receipts and the target tag for 'receipt' G sources
+  const readReceipt = (f) => { try { return JSON.parse(readFileSync(path.join(ROOT, f), 'utf8')); } catch { return null; } };
+  // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — journey statuses before the board, for 'journey' G sources
+  const journeysForG = journeyStatus(read(JFILES.defs), loadRecords(ROOT).records);
+  const b = board(rubric, evidence, current, { tag: read(JFILES.defs).target?.tag, readReceipt, journeys: journeysForG });
   // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — journey records feed the M2A gates
   const jdefs = read(JFILES.defs);
   const journeys = journeyStatus(jdefs, loadRecords(ROOT).records);
-  const lean = Object.fromEntries(b.gates.map((g) => [g.id, g.status]));
+  const lean = statusMap(b);
+  const gdoc = renderGGates(rubric, b);
   const md = render(rubric, b, journeys);
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — JSON view carries M2A readiness and LF status too
   const m2a = m2aReadiness(rubric, { journeys, lean });
-  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status, why }) => ({ id, status, why })), journeys }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
+  const json = JSON.stringify({ ...b, pillars: b.pillars.map(({ requirements, ...p }) => p), gGates: b.gGates, m2a: { readiness: m2a.readiness, pass: m2a.pass, required: m2a.required, gates: m2a.gates.map(({ id, status, why }) => ({ id, status, why, scorable: frScorable({ mapsTo: rubric.releaseGates.gates.find((x) => x.id === id).mapsTo }, rubric).scorable })), journeys }, workPackages: (rubric.workPackages?.items ?? []).map(({ id, status, ref }) => ({ id, status, ref })) }, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     const same = (f, s) => existsSync(path.join(ROOT, f)) && readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n') === s;
-    if (!same(FILES.md, md) || !same(FILES.json, json)) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
+    if (!same(FILES.md, md) || !same(FILES.json, json) || (gdoc && !same(FILES.ggates, gdoc))) { console.log(`✗ ${FILES.md} / ${FILES.json} out of date — run node tools/backend-maturity.mjs --write. RESULT: FAIL`); process.exit(1); }
     console.log(`✓ board up to date: ${b.score} / 100, stage ${b.stage}. RESULT: PASS`);
   } else if (process.argv.includes('--write') || process.argv.includes('--run') || stale) {
     writeFileSync(path.join(ROOT, FILES.md), md);
     writeFileSync(path.join(ROOT, FILES.json), json);
+    if (gdoc) writeFileSync(path.join(ROOT, FILES.ggates), gdoc);
     console.log(`wrote ${FILES.md}: ${b.score} / 100, stage ${b.stage}, checks ${b.checksPass}/${b.checksTotal}`);
   } else process.stdout.write(md);
 }

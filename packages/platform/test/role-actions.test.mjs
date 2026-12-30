@@ -375,3 +375,61 @@ test('sửa vai mở quyền rủi ro cao ⇒ AUTH_STEP_UP_REQUIRED, không ghi 
   assert.equal(rm.statusCode, 200, rm.body);
   assert.match(rm.json().data.rules.map((x) => x.permission).sort().join(','), /^kho:xuat-huy,reports:read$/);
 });
+
+// [2026-12-30 09:20 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029) — người giữ users:grant-any phân được quyền nghiệp vụ mình không có; ba chốt còn nguyên
+test('users:grant-any: tạo vai, thêm quyền, gán, thu hồi vượt quyền của mình; không trao tiếp, không đụng quản trị, không tự mở quyền; bỏ quyền này thì chặn như cũ', { skip }, async () => {
+  const tD = await themDonVi(url, 'dv-d');
+  const hash = await hashPassword(PW);
+  const add = (id, email, role) => q('INSERT INTO users (id, tenant_id, email, full_name, password_hash, role, password_set_at) VALUES ($1, $2, $3, $4, $5, $6, now())', [id, tD, email, `Người ${id}`, hash, role]);
+  await add(21, 'chu@d.vn', 'owner'); await add(22, 'qtht@d.vn', 'quan_ly'); await add(23, 'nv@d.vn', 'nhan_vien'); await add(24, 'qtht2@d.vn', 'quan_ly'); await add(25, 'chu-phu@d.vn', 'nhan_vien');
+  await login('chuD', 'dv-d', 'chu@d.vn'); await login('uyD', 'dv-d', 'qtht@d.vn');
+  await q("INSERT INTO user_role_assignments (tenant_id, user_id, role, scope_type, scope_id, reason, granted_by) VALUES ($1, 25, 'owner', 'branch', 7, 'Chủ một chi nhánh', 'system:seed')", [tD]);
+  const exceeds = { status: 403, code: 'FORBIDDEN', reason: 'AUTHZ_ROLE_EXCEEDS_GRANTOR' }, self = { status: 403, code: 'FORBIDDEN', reason: 'AUTHZ_SELF_ASSIGN' };
+  const allow = (...p) => p.map((permission) => ({ permission, effect: 'allow' }));
+  const stepUp = async (who) => { const r = await call('POST', '/api/v1/auth/step-up', { token: tok[who], body: { password: PW } }); assert.equal(r.statusCode, 200, r.body); };
+  const kho = { code: 'r-thu-kho', label: 'Thủ kho', kind: 'job', rules: allow('kho:xuat-huy') };
+  assert.deepEqual(errOf(await call('POST', '/api/v1/roles', { token: tok.uyD, body: kho })), exceeds, 'chưa có users:grant-any');
+
+  // chủ đơn vị trao quyền cho hai quản trị hệ thống
+  await stepUp('chuD');
+  const uy = await call('POST', '/api/v1/roles', { token: tok.chuD, body: { code: 'r-quan-tri', label: 'Quản trị hệ thống', kind: 'job', rules: allow('users:grant-any') } });
+  assert.equal(uy.statusCode, 201, uy.body);
+  let assignment;
+  for (const id of [22, 24]) { const r = await call('POST', `/api/v1/users/${id}/roles`, { token: tok.chuD, body: { role: 'r-quan-tri', reason: 'Giao phân quyền' } }); assert.equal(r.statusCode, 201, r.body); if (id === 22) assignment = r.json().data.id; }
+
+  // làm được: tạo vai có quyền mình không có, thêm quyền, gán, thu hồi
+  const c = await call('POST', '/api/v1/roles', { token: tok.uyD, body: kho });
+  assert.equal(c.statusCode, 201, c.body);
+  assert.equal(errOf(await call('POST', '/api/v1/users/23/roles', { token: tok.uyD, body: { role: 'r-thu-kho', reason: 'Nhận kho' } })).reason, 'AUTH_STEP_UP_REQUIRED', 'quyền cao vẫn hỏi mật khẩu');
+  await stepUp('uyD');
+  const g = await call('POST', '/api/v1/users/23/roles', { token: tok.uyD, body: { role: 'r-thu-kho', reason: 'Nhận kho' } });
+  assert.equal(g.statusCode, 201, g.body);
+  const p = await call('PATCH', '/api/v1/roles/r-thu-kho', { token: tok.uyD, body: { addRules: allow('kho:xem', 'settings:write'), reason: 'Thêm việc' } });
+  assert.equal(p.statusCode, 200, p.body);
+  const rv = await call('POST', `/api/v1/users/23/roles/${g.json().data.id}/revoke`, { token: tok.uyD, body: { reason: 'Đổi việc' } });
+  assert.equal(rv.statusCode, 200, rv.body);
+
+  // không trao tiếp chính quyền này, kể cả qua vai có sẵn
+  assert.deepEqual(errOf(await call('PATCH', '/api/v1/roles/r-thu-kho', { token: tok.uyD, body: { addRules: allow('users:grant-any'), reason: 'Trao tiếp' } })), exceeds);
+  assert.deepEqual(errOf(await call('POST', '/api/v1/users/23/roles', { token: tok.uyD, body: { role: 'r-quan-tri', reason: 'Trao tiếp' } })), exceeds);
+  // không đụng vai quản trị, người quản trị (kể cả quản trị ở một chi nhánh), quản trị hệ thống khác
+  assert.deepEqual(errOf(await call('POST', '/api/v1/users/23/roles', { token: tok.uyD, body: { role: 'owner', reason: 'Lập chủ mới' } })), exceeds);
+  for (const id of [21, 24, 25]) assert.deepEqual(errOf(await call('POST', `/api/v1/users/${id}/roles`, { token: tok.uyD, body: { role: 'r-thu-kho', reason: 'Thử' } })), exceeds, `người ${id}`);
+  // không tự gán, không mở thêm quyền trong vai đang gán cho mình (ở phạm vi nào cũng vậy), không gỡ Cấm của vai đó
+  assert.deepEqual(errOf(await call('POST', '/api/v1/users/22/roles', { token: tok.uyD, body: { role: 'r-thu-kho', reason: 'Tự gán' } })), self);
+  const mine = await call('POST', '/api/v1/roles', { token: tok.chuD, body: { code: 'r-viec-rieng', label: 'Việc riêng', kind: 'job', rules: [...allow('documents:read'), { permission: 'settings:*', effect: 'deny' }] } });
+  assert.equal(mine.statusCode, 201, mine.body);
+  assert.equal((await call('POST', '/api/v1/users/22/roles', { token: tok.chuD, body: { role: 'r-viec-rieng', scope: { type: 'branch', id: '7' }, reason: 'Một chi nhánh' } })).statusCode, 201);
+  const own = (body) => call('PATCH', '/api/v1/roles/r-viec-rieng', { token: tok.uyD, body: { reason: 'Thử tự mở', ...body } });
+  assert.deepEqual(errOf(await own({ addRules: allow('documents:edit-all') })), self);
+  assert.deepEqual(errOf(await own({ removeRules: [{ ruleId: mine.json().data.rules.find((r) => r.effect === 'deny').id, reason: 'Mở cấu hình' }] })), self);
+  assert.equal((await own({ addRules: allow('reports:read') })).statusCode, 200, 'quyền mình đang có thì vẫn thêm được');
+  // vai ngừng dùng còn gán cho mình: dùng lại sẽ mở quyền cho mình
+  assert.equal((await call('PATCH', '/api/v1/roles/r-viec-rieng', { token: tok.chuD, body: { addRules: allow('documents:edit-all'), reason: 'Chủ thêm' } })).statusCode, 200);
+  assert.equal((await call('POST', '/api/v1/roles/r-viec-rieng/archive', { token: tok.chuD, body: { reason: 'Tạm ngừng' } })).statusCode, 200);
+  assert.deepEqual(errOf(await call('POST', '/api/v1/roles/r-viec-rieng/restore', { token: tok.uyD, body: { reason: 'Dùng lại' } })), self);
+
+  // chủ thu hồi quyền ⇒ chặn như cũ ngay
+  assert.equal((await call('POST', `/api/v1/users/22/roles/${assignment}/revoke`, { token: tok.chuD, body: { reason: 'Thu lại' } })).statusCode, 200);
+  assert.deepEqual(errOf(await call('PATCH', '/api/v1/roles/r-thu-kho', { token: tok.uyD, body: { addRules: allow('documents:edit-all'), reason: 'Thử lại' } })), exceeds);
+});

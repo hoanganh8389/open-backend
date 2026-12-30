@@ -404,7 +404,7 @@ const signupDisabled = (): AppError => new AppError(ERROR_CODES.NOT_FOUND, 'Khô
 /** Vai cho người tự đăng ký chế độ open: có trong sổ, không phải vai quản trị, không quyền rủi ro cao (R-USER-28). */
 const safeSignupRole = (key: string): boolean => {
   const d = roleDef(key);
-  return !!d && isKnownRole(key) && !d.admin && ![...rolePermissions(key)].some((p) => isHighRiskPermission(p) || p === 'users:write' || p === 'settings:write');
+  return !!d && isKnownRole(key) && !d.admin && ![...rolePermissions(key)].some((p) => isHighRiskPermission(p) || p === 'users:write' || p === 'users:grant-any' || p === 'settings:write'); // [2026-12-30 09:19 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029)
 };
 
 interface SignupJob extends ResetJob { mode: 'request' | 'open'; role: string; hash: string; fullName: string }

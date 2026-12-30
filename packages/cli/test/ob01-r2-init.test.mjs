@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip, tenCsdl } from '../../platform/test/_csdl.mjs';
+// [2026-12-30 10:42 PM Johnny Chu - Chu Hoàng Anh] L-305 — app do init dựng chạy trên cổng trống: cổng bị giành (EADDRINUSE trước READY) ⇒ đổi PORT trong .env của app, thử lại, có dòng log
+import { freePort, startOnFreePort } from '../../platform/test/_port-retry.mjs';
 
 const run = promisify(execFile);
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -26,7 +27,6 @@ const cleanEnv = (extra = {}) => { const e = { ...process.env, OTEL_SDK_DISABLED
 let HOME, REL, BIN, dbUrl, port, role;
 const outputs = []; // mọi stdout / stderr đã thấy — kiểm khoá không lọt
 const keep = (r) => { outputs.push(String(r.stdout ?? ''), String(r.stderr ?? '')); return r; };
-const freePort = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
 const init = async (dir, args = [], env = cleanEnv()) => {
   const r = await run(process.execPath, [BIN, 'init', dir, ...args, '--json'], { cwd: HOME, env, encoding: 'utf8' }).catch((e) => e);
   keep(r);
@@ -66,6 +66,13 @@ test('init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có t
     assert.ok(!/dev-secret|change|example/i.test(ea[k]), `${k} không phải khoá mặc định`);
   }
   assert.equal(ea.DATABASE_URL, undefined, 'không có DATABASE_URL khi môi trường không đặt');
+  // [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — a second generated password for the runtime login; without DATABASE_URL, .env.run keeps DB_SET_ROLE (the earlier way) and says how to switch
+  assert.match(ea.APP_RUNTIME_PASSWORD ?? '', /^[0-9a-f]{48}$/, 'APP_RUNTIME_PASSWORD: 48 hex');
+  assert.notEqual(ea.APP_RUNTIME_PASSWORD, eb.APP_RUNTIME_PASSWORD);
+  const run1 = readFileSync(path.join(HOME, 'k1', '.env.run'), 'utf8');
+  assert.match(run1, /^DB_SET_ROLE=k1_runtime$/m);
+  assert.doesNotMatch(run1, /^DATABASE_URL=/m);
+  assert.equal(a.res.data.runtimeLogin, false);
   assert.equal(a.res.data.databaseUrl, false);
   assert.ok(a.res.data.next.some((c) => c.includes('set DATABASE_URL')), 'nhắc đặt DATABASE_URL');
   if (!WIN) for (const f of ['.env', '.env.run']) assert.equal(statSync(path.join(HOME, 'k1', f)).mode & 0o777, 0o600, `${f} quyền 600`);
@@ -81,7 +88,7 @@ test('init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có t
   const k3 = await init(path.join(HOME, 'k3'));
   assert.equal(k3.status, 1); assert.equal(k3.res.error.code, 'CLI_INIT_NOT_EMPTY');
   assert.ok(!existsSync(path.join(HOME, 'k3', '.env')));
-  for (const s of [ea.JWT_SECRET, ea.BIZCITY_SECRETS_KEY, eb.JWT_SECRET, eb.BIZCITY_SECRETS_KEY]) assert.ok(!outputs.some((o) => o.includes(s)), 'khoá không xuất hiện ở đầu ra');
+  for (const s of [ea.JWT_SECRET, ea.BIZCITY_SECRETS_KEY, ea.APP_RUNTIME_PASSWORD, eb.JWT_SECRET, eb.BIZCITY_SECRETS_KEY, eb.APP_RUNTIME_PASSWORD]) assert.ok(!outputs.some((o) => o.includes(s)), 'khoá không xuất hiện ở đầu ra');
 });
 
 test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hello.note (Postgres thật, gói đã đóng, ngoài kho)', { skip, timeout: 900_000 }, async () => {
@@ -94,6 +101,14 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
   const pkg = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'));
   assert.match(pkg.dependencies['@bizcity/server'], new RegExp(`^file:.*bizcity-server-${VER}\\.tgz$`), 'gói lõi trỏ về --core-from, cùng phiên bản CLI');
   const secrets = envOf(app);
+  // [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — .env.run: the runtime login (user = runtime role, its own password, same host / database), no DB_SET_ROLE
+  const runEnv = readFileSync(path.join(app, '.env.run'), 'utf8');
+  const rtUrl = new URL(/^DATABASE_URL=(.+)$/m.exec(runEnv)?.[1] ?? 'x:');
+  assert.equal(rtUrl.username, role, '.env.run logs in as the runtime role');
+  assert.equal(rtUrl.password, secrets.APP_RUNTIME_PASSWORD, 'with the password migrate gives it');
+  assert.equal(rtUrl.pathname, new URL(dbUrl).pathname, 'same database');
+  assert.doesNotMatch(runEnv, /^DB_SET_ROLE=/m);
+  assert.equal(r.res.data.runtimeLogin, true);
   // mẫu chép nguyên: mọi tệp của mẫu (trừ package.json đã ghim lõi, .gitignore đã thêm dòng) trùng byte với templates/tarball-app
   for (const f of ['main.mjs', 'ops.mjs', 'modules.mjs', 'README.md', 'migrations/0101_hello_note.sql', 'modules/hello/module.mjs']) assert.equal(readFileSync(path.join(app, f), 'utf8'), readFileSync(path.join(REPO, 'templates', 'tarball-app', f), 'utf8'), `${f} chép nguyên`);
 
@@ -106,16 +121,16 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
     if (exe === 'npm') { keep(await run(NPM, [...args, ...NPM_FLAGS], { cwd: app, env, encoding: 'utf8', shell: WIN, timeout: 600_000 })); continue; }
     assert.equal(exe, 'node', `lệnh lạ: ${cmd}`);
     if (args.at(-1) === 'main.mjs') {
-      server = spawn(process.execPath, args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
-      let log = '';
-      await new Promise((ok, no) => {
-        const t = setTimeout(() => no(new Error(`server không READY sau 60 s:\n${log}`)), 60_000);
-        const on = (d) => { log += d; if (/READY /.test(log)) { clearTimeout(t); ok(); } };
-        server.stdout.on('data', on); server.stderr.on('data', on);
-        server.on('exit', (c) => { clearTimeout(t); no(new Error(`server thoát ${c}:\n${log}`)); });
-      });
-      server.removeAllListeners('exit');
+      const envFile = path.join(app, '.env');
+      const s = await startOnFreePort((p) => {
+        if (p !== port) writeFileSync(envFile, readFileSync(envFile, 'utf8').replace(/^PORT=.*$/m, `PORT=${p}`));
+        return spawn(process.execPath, args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      }, { port, ready: /READY /, label: 'ob01 init app', timeoutMs: 60_000 });
+      server = s.child; port = s.port;
+      const log = s.out();
+      assert.match(log, /READY /, `server không READY:\n${log}`);
       outputs.push(log);
+      assert.match(log, /READY READY\b/, `separate runtime login ⇒ state READY, not DEGRADED:\n${log}`);
       continue;
     }
     const step = await run(process.execPath, args, { cwd: app, env, encoding: 'utf8', timeout: 300_000 }).catch((e) => e);
@@ -146,11 +161,16 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
     const listed = await call('GET', '/api/v1/hello/notes', null, tok);
     assert.equal(listed.status, 200, JSON.stringify(listed.body));
     assert.ok(JSON.stringify(listed.body).includes('first note'), 'đọc lại được bản ghi vừa tạo');
+    // [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — J01-style: health role = pass
+    const ready = await call('GET', '/api/v1/system/health/ready');
+    const rd = ready.body?.data ?? ready.body;
+    assert.equal(ready.status, 200, JSON.stringify(ready.body));
+    assert.equal(rd.checks?.role, 'pass', JSON.stringify(rd));
     const noAuth = await call('GET', '/api/v1/hello/notes');
     assert.equal(noAuth.status, 401, 'không vé ⇒ 401');
     console.log(`OB01-R2 wall time init → first authenticated CRUD: ${(ms / 1000).toFixed(1)} s (includes npm install from local tarballs)`);
   } finally {
     server.kill();
   }
-  for (const k of ['JWT_SECRET', 'BIZCITY_SECRETS_KEY']) assert.ok(!outputs.some((o) => o.includes(secrets[k])), `${k} không xuất hiện ở đầu ra init / npm / ops / server / HTTP`);
+  for (const k of ['JWT_SECRET', 'BIZCITY_SECRETS_KEY', 'APP_RUNTIME_PASSWORD']) assert.ok(!outputs.some((o) => o.includes(secrets[k])), `${k} không xuất hiện ở đầu ra init / npm / ops / server / HTTP`);
 });

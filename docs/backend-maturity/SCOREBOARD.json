@@ -464,8 +464,8 @@
         {
           "file": "packages/cli/test/ob09-r2-receipt.test.mjs",
           "status": "PASS",
-          "reason": "4 ca: 4 qua · 0 trượt · 0 bỏ qua",
-          "tests": 4
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
         },
         {
           "file": "packages/cli/test/ob01-r2-init.test.mjs",
@@ -891,60 +891,176 @@
       ]
     }
   ],
+  "gGates": [
+    {
+      "id": "G01",
+      "status": "PASS",
+      "why": "J01: record J01-v0.9.18.json; supporting checks: PASS",
+      "source": "journey"
+    },
+    {
+      "id": "G02",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G03",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G04",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G05",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G06",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G07",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G08",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G09",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
+      "source": "checks"
+    },
+    {
+      "id": "G15",
+      "status": "FAIL",
+      "why": "OB09-R2-quickstart.json: 6 run(s) ok on v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
+      "source": "receipt"
+    },
+    {
+      "id": "G19",
+      "status": "NOT_RUN",
+      "why": "<candidate>.json: no candidate commit declared",
+      "source": "receipt"
+    },
+    {
+      "id": "G22",
+      "status": "NOT_RUN",
+      "why": "no source yet",
+      "source": "none"
+    },
+    {
+      "id": "G23",
+      "status": "NOT_RUN",
+      "why": "no source yet",
+      "source": "none"
+    },
+    {
+      "id": "G24",
+      "status": "NOT_RUN",
+      "why": "evidence is fresh for the candidate: NOT_RUN (<candidate>.json: no candidate commit declared); README steps are tested: NOT_RUN (no source yet); preview limits are stated: NOT_RUN (no source yet)",
+      "source": "parts",
+      "parts": [
+        {
+          "claim": "evidence is fresh for the candidate",
+          "status": "NOT_RUN",
+          "why": "<candidate>.json: no candidate commit declared",
+          "source": "receipt"
+        },
+        {
+          "claim": "README steps are tested",
+          "status": "NOT_RUN",
+          "why": "no source yet",
+          "source": "none"
+        },
+        {
+          "claim": "preview limits are stated",
+          "status": "NOT_RUN",
+          "why": "no source yet",
+          "source": "none"
+        }
+      ]
+    }
+  ],
   "m2a": {
-    "readiness": 10,
-    "pass": 1,
+    "readiness": 20,
+    "pass": 2,
     "required": 10,
     "gates": [
       {
         "id": "FR01",
-        "status": "NOT_RUN",
-        "why": "G01: no status source in this repository"
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
+        "scorable": true
       },
       {
         "id": "FR02",
-        "status": "NOT_RUN",
-        "why": "G15: no status source in this repository"
+        "status": "FAIL",
+        "why": "G15 FAIL",
+        "scorable": true
       },
       {
         "id": "FR03",
         "status": "NOT_RUN",
-        "why": "J02: no record; J05: no record; G03: no status source in this repository; G04: no status source in this repository"
+        "why": "J02: no record; J05: no record",
+        "scorable": true
       },
       {
         "id": "FR04",
         "status": "FAIL",
-        "why": "J04 FAIL"
+        "why": "J04 FAIL",
+        "scorable": true
       },
       {
         "id": "FR05",
         "status": "FAIL",
-        "why": "J04 FAIL"
+        "why": "J04 FAIL",
+        "scorable": true
       },
       {
         "id": "FR06",
         "status": "NOT_RUN",
-        "why": "J06: no record; G01: no status source in this repository; G05: no status source in this repository; G07: no status source in this repository"
+        "why": "J06: no record",
+        "scorable": true
       },
       {
         "id": "FR07",
         "status": "FAIL",
-        "why": "J04 FAIL"
+        "why": "J04 FAIL",
+        "scorable": true
       },
       {
         "id": "FR08",
         "status": "NOT_RUN",
-        "why": "G19: no status source in this repository; G22: no status source in this repository; G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey"
+        "why": "G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
+        "scorable": false
       },
       {
         "id": "FR09",
         "status": "PASS",
-        "why": "every journey record valid and every mapped gate PASS"
+        "why": "every journey record valid and every mapped gate PASS",
+        "scorable": true
       },
       {
         "id": "FR10",
         "status": "NOT_RUN",
-        "why": "G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey"
+        "why": "G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
+        "scorable": false
       }
     ],
     "journeys": {
@@ -1046,7 +1162,7 @@
     {
       "id": "LF-12",
       "status": "in-progress",
-      "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. A redesigned task waits on the owner."
+      "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. Round 2 (owner 2026-12-30, option b; task changed after the first baseline: two servers, atomic setIfAbsent, 12 hidden checks incl. H11/H12) at round-2/: arm A 5/5 again, no Silk draft, arm B not run; another variant is the owner's call."
     }
   ]
 }

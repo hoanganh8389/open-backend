@@ -58,20 +58,20 @@ M1 is open for: none.
 
 ## M2A Launchable Preview gates
 
-**Readiness 10 / 100 (1/10 PASS).** A gate passes only when every journey it lists has a valid `journey-evidence@1` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. G01–G24 have no status source in this repository yet. M2A is a sub-release gate, not a maturity stage.
+**Readiness 20 / 100 (2/10 PASS).** A gate passes only when every journey it lists has a valid `journey-evidence@1` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. A G gate takes its status from the source listed in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source stays NOT_RUN. G gates approved by owner on 2026-12-30. M2A is a sub-release gate, not a maturity stage.
 
-| Gate | Lane | What | Maps to | Journey | Status | Why |
-|---|---|---|---|---|---|---|
-| FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | NOT_RUN | G01: no status source in this repository |
-| FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | NOT_RUN | G15: no status source in this repository |
-| FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | NOT_RUN | J02: no record; J05: no record; G03: no status source in this repository; G04: no status source in this repository |
-| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | FAIL | J04 FAIL |
-| FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | FAIL | J04 FAIL |
-| FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | NOT_RUN | J06: no record; G01: no status source in this repository; G05: no status source in this repository; G07: no status source in this repository |
-| FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | FAIL | J04 FAIL |
-| FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | NOT_RUN | G19: no status source in this repository; G22: no status source in this repository; G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey |
-| FR09 | OB-L4 | one verified Silk retrieval and use receipt inside the journey (not the M5 independence claim) | LEAN-08 | J07 | PASS | every journey record valid and every mapped gate PASS |
-| FR10 | OB-L0 | candidate approved, README steps tested, preview limits stated, evidence fresh | G23, G24 | — | NOT_RUN | G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey |
+| Gate | Lane | What | Maps to | Journey | Scorable | Status | Why |
+|---|---|---|---|---|---|---|---|
+| FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | yes | PASS | every journey record valid and every mapped gate PASS |
+| FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | yes | FAIL | G15 FAIL |
+| FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | yes | NOT_RUN | J02: no record; J05: no record |
+| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | FAIL | J04 FAIL |
+| FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | yes | FAIL | J04 FAIL |
+| FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | yes | NOT_RUN | J06: no record |
+| FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | yes | FAIL | J04 FAIL |
+| FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | no (G22, G23, G24) | NOT_RUN | G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
+| FR09 | OB-L4 | one verified Silk retrieval and use receipt inside the journey (not the M5 independence claim) | LEAN-08 | J07 | yes | PASS | every journey record valid and every mapped gate PASS |
+| FR10 | OB-L0 | candidate approved, README steps tested, preview limits stated, evidence fresh | G23, G24 | — | no (G23, G24) | NOT_RUN | G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
 
 ## Work packages (LF)
 
@@ -91,7 +91,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | LF-09 | OB-L1 | T / R / I | P1 | M2B: collection draft (UI or CLI), safe migration plan, external SDK, MCP read | LF-08 | in-progress | slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; slice safe migration plan: packages/cli/test/lf09-collection-migration-plan.test.mjs — migrate draft of a collection = new table + RLS (ENABLE / FORCE / tenant_isolation), plan ignores the draft until renamed, apply with APP_RUNTIME_ROLE gives oc_app DML through default privileges; drop / rename refused by the draft, a hand-written DROP COLUMN shown refused by plan and stopped by apply --dry-run / apply until it carries the review marker; after apply REST = MCP = SDK under oc_app, tenant B NOT_FOUND; collection draft from UI not started |
 | LF-10 | OB-L3 | T / R / I | P1 | M3: files, SSE, jobs, notifications (audit now, integrate after M2) | LF-00, LF-03 | merged | #1187, #1190 — docs/backend-maturity/LF-10-M3-INTEGRATION.md |
 | LF-11 | OB-L4 | R + I | P2 | M4: backup / restore / upgrade / fault / security / load on one host | LF-10 | planned | — |
-| LF-12 | OB-L3 | Silk owner | P2 | M5: independent agent task, failure to Silk to reuse loop, paired measurement | LF-11 | in-progress | Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. A redesigned task waits on the owner. |
+| LF-12 | OB-L3 | Silk owner | P2 | M5: independent agent task, failure to Silk to reuse loop, paired measurement | LF-11 | in-progress | Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. Round 2 (owner 2026-12-30, option b; task changed after the first baseline: two servers, atomic setIfAbsent, 12 hidden checks incl. H11/H12) at round-2/: arm A 5/5 again, no Silk draft, arm B not run; another variant is the owner's call. |
 
 ## Blockers
 
@@ -160,7 +160,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/ob09-r2-quickstart-readme.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
-| OB09 | `packages/cli/test/ob09-r2-receipt.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB09 | `packages/cli/test/ob09-r2-receipt.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/ob01-r2-init.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/event-engine-spec.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
 | OB10 | `packages/platform/test/app-webhook.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |

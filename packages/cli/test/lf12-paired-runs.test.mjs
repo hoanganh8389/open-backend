@@ -76,3 +76,31 @@ test('LF-12: SUMMARY.json is recomputed from the runs; the statement says only w
   const readme = read('README.md').toString('utf8');
   for (const m of ['an AI agent with no context, not a different person', 'Not shown: the baseline had no failures', "The operator's own reference implementation fails H11", '~/.claude/CLAUDE.md', 'outside the score']) assert.ok(readme.includes(m), `README says: ${m}`);
 });
+
+// [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 (owner 2026-12-30, option b) — the round-2 record says the task changed after the first
+//   baseline, carries the owner decision and the frozen private hashes, and its arm A numbers are recomputed from the 5 runs; no arm B, no Silk draft.
+test('LF-12 round 2: task changed after the first baseline; decision, frozen hashes, 5 arm A runs recomputed', { skip: !hasTag }, () => {
+  const R2 = (p) => read(`round-2/${p}`);
+  const sum = JSON.parse(R2('SUMMARY.json').toString('utf8'));
+  assert.equal(sum.taskChangedAfterFirstBaseline, true);
+  assert.deepEqual([sum.decision.by, sum.decision.date, sum.decision.source], ['owner', '2026-12-30', 'decision']);
+  assert.equal(sum.independentAgent, LABEL);
+  for (const h of Object.values(sum.privateHarness.sha256)) assert.match(h, /^[0-9a-f]{64}$/);
+  assert.ok(!existsSync(path.join(PIN, 'round-2/harness/hidden.test.mjs')), 'the hidden test stays private');
+  const readme = sha(atTag('README.md')); const task = sha(R2('harness/TASK-A.md'));
+  const rs = [1, 2, 3, 4, 5].map((i) => {
+    const r = JSON.parse(R2(`runs/A${i}/run.json`).toString('utf8'));
+    assert.equal(r.given['TASK.md'], task); assert.equal(r.given['README.md'], readme); assert.equal(r.given['silk-index.json'], undefined);
+    for (const [f, h] of Object.entries(r.files)) assert.equal(sha(R2(`runs/A${i}/${f}`)), h, `A${i}/${f}`);
+    assert.deepEqual(Object.keys(r.hidden.cases).sort(), Array.from({ length: 12 }, (_, k) => `H${k + 1}`).sort());
+    return r;
+  });
+  const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  const a = sum.arms.A;
+  assert.equal(a.runs, 5); assert.equal(a.hiddenAllPass, rs.filter((r) => r.hidden.all && r.hidden.total === 12).length);
+  assert.equal(a.medianTurns, med(rs.map((r) => r.agent.turns)));
+  assert.equal(a.totalUsd, +rs.reduce((s, r) => s + r.agent.costUsd, 0).toFixed(4));
+  assert.equal(sum.arms.B, undefined, 'arm B was not run');
+  const text = R2('README.md').toString('utf8');
+  for (const m of ['The task was changed after the first baseline', 'owner / 2026-12-30 / source=decision', 'not a different person', 'Arm A had no failures again', 'Arm B was not run']) assert.ok(text.includes(m), `README says: ${m}`);
+});
