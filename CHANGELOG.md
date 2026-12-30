@@ -5,6 +5,18 @@
 <!-- [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS + J01-README -->
 - **`/system/health/ready` names the reason code of a check that is not pass.** Both the 200 and the 503 now carry `reasons` (additive), for example `reasons: { role: ['UAR_ROLE_PRIVILEGED'] }`. It holds only the codes; the message text, which names roles and tables, stays off this public route. A `warn` no longer leaves the cause to a guess. The J01 consumer now starts the server the way the quick start of the version under test says, read from the README the app was created with. On main that means `unset DATABASE_URL` before step 5. The 0.9.18 README keeps its exported `DATABASE_URL`. J01 --local on main now reaches `READY READY` with `role: pass`.
 
+<!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Upgrade notes: users and roles.** `docs/UPGRADING-AFTER-0.9.18.md` §15 and checklist item 8: `createServer({ auth: true })` mounts user administration and roles (#1293), with what needs `users:read` / `users:write` and a fresh password, `userAdmin: false`, the console Users and Roles screens (#1298, #1300), and units not resolved yet (fail closed). The page lists the coming security entry for the per-process action registry (OB-L1) as not yet written.
+
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE -->
+- **Back up and restore is documented and copy-tested in the tarball template (OB-L3 J08).** `instance backup` failed with `spawn pg_dump ENOENT` on `node:24` bookworm because the PostgreSQL client tools are not there. The template README has a new **Back up and restore** section:
+  - prerequisite: install `postgresql-client-16` (the compose server's major) from the PostgreSQL apt repository, with notes for macOS and Windows;
+  - backup → `instance check --latest` → `instance verify --latest`, then restore into a new empty database and `node ops.mjs migrate`;
+  - compose stopgap: a raw `pg_dump` / `pg_restore` in the `db` container, stated as a known gap (no manifest, no sha256, no reconciliation).
+  - both blocks end with `unset DATABASE_URL`: they export `.env`, and an exported owner URL would win over `.env.run` when the server starts (L-313, #1304).
+  New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
+
+
 <!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
 - **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
 
@@ -20,7 +32,13 @@
   - `measure-quickstart` / `measure-footprint` are strict: the start must be `READY READY` with health/ready state READY. `--accept-pre-fix-role-warn` covers only a published release up to v0.9.18 (no runtime login yet) and only `role` warn.
   - New test `packages/cli/test/qs-exported-owner.test.mjs`: exports the owner URL, runs the README block on the core packed from this tree, needs READY READY.
 
-
+<!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
+- **Security: one server's /mcp no longer runs another server's actions (L-315).** The action registry is shared by the whole process. When a host started two `createServer` instances in one process (tests, multi-app hosts), server B's `/mcp` listed and ran every MCP tool that server A had mounted, and B's OpenAPI documented A's routes.
+  - Each server now records the actions it mounts (`mountActions`). MCP and OpenAPI read only that list.
+  - Fail closed: `/mcp` on an app with no mounted actions offers no tool and logs one `MCP_NO_MOUNTED_ACTIONS` warning that names the fix.
+  - New exports: `mountedActions(app)` and `actionsOf(app)`.
+  - Not fixed yet (L-316, next PR): `callAction`, `/system/capabilities`, the registry index and the lock digest still read the process-wide list.
+  - Test: `packages/platform/test/l315-registry-per-server.test.mjs`.
 
 <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
 - **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.
