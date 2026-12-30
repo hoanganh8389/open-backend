@@ -438,10 +438,11 @@ async function j05(J) {
 // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — stop and start the app J01 started, from the same folder: READY, the records and the J05
 //   denials re-read; `bizcity doctor`; a migration added and the app started without migrating must refuse (UAR_SCHEMA_PENDING) and apply nothing.
 const appEnv = () => { const kv = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => /^[A-Z_][A-Z0-9_]*=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]) : []); return { ...process.env, ...Object.fromEntries([...kv(path.join(state.appDir, '.env')), ...kv(path.join(state.appDir, '.env.run'))]) }; };
-const startApp = async (how = 'up') => {
+// [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — extra env wins over .env / .env.run (J08 starts the app on the restored database)
+const startApp = async (how = 'up', extra = {}) => {
   const log = path.join(WORK, `server-${Date.now()}.log`);
   const fd = (await import('node:fs')).openSync(log, 'a');
-  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: appEnv(), detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
+  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: { ...appEnv(), ...extra }, detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
   let exit = null; child.on('exit', (c) => { exit = c; });
   child.unref();
   let ready = '';
@@ -493,9 +494,75 @@ async function j06(J) {
   });
 }
 
+// [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — backup and restore keep state and access rules. The backup is the release's own CLI: `bizcity instance backup` (listed in
+//   `bizcity --help`; the step records whether the help lists it) writes <file>.dump + <file>.dump.manifest.json with the dump's sha256. The restore goes
+//   into an empty database the runner made (the operator's job: the app's owner role may not CREATE DATABASE), then `npm run up` on it, and the records
+//   must match what the app held before, J03's record included; J05's denials are re-checked when J05 left any. A dump changed by one byte, with its
+//   original manifest, must be refused before anything is written into a second empty database. The app is put back on its own database at the end.
+const bizcityBin = () => path.join(state.appDir, 'node_modules/.bin/bizcity');
+const notesOn = async (token) => itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token })).json).map((n) => `${n.id}:${n.title}`).sort();
+const tablesIn = async (url) => {
+  const pg = (await import('node:module')).createRequire(path.join(state.appDir, 'package.json'))('pg');
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  try { return (await c.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')")).rows[0].n; } finally { await c.end(); }
+};
+async function j08(J) {
+  const ctx = {};
+  await J.step('backup', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    ctx.before = await notesOn(await ownerSession());
+    const help = sh(bizcityBin(), ['--help'], { cwd: state.appDir, env: appEnv() });
+    const listed = /instance backup/.test(help.out);
+    const r = sh(bizcityBin(), ['instance', 'backup'], { cwd: state.appDir, env: appEnv() });
+    const named = /→ (\S+?\.dump)\b/.exec(r.out)?.[1];
+    const file = named ? path.resolve(state.appDir, named) : null;
+    const actual = file && existsSync(file) ? sha256(readFileSync(file)) : null;
+    const man = file && existsSync(`${file}.manifest.json`) ? JSON.parse(readFileSync(`${file}.manifest.json`, 'utf8')) : null;
+    if (actual) { ctx.file = file; state.j08 = { sha256: actual }; saveState(); }
+    return {
+      checks: { listedInHelp: listed, backedUp: r.status === 0 && Boolean(actual), sha256Recorded: Boolean(actual) && man?.dump?.sha256 === actual },
+      detail: `\`bizcity --help\` lists instance backup: ${listed}; \`bizcity instance backup\` exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-3).join(' / '), 300)}; ${ctx.before.length} hello.note record(s) before; manifest sha256 ${man?.dump?.sha256?.slice(0, 12) ?? '-'}, file ${actual?.slice(0, 12) ?? '-'}`,
+    };
+  });
+  await J.step('restore', ['backup'], async () => {
+    const target = process.env.J08_RESTORE_DATABASE_URL;
+    if (!target) throw new Error('the runner made no empty database to restore into');
+    const emptyBefore = (await tablesIn(target)) === 0;
+    const stopped = await stopApp();
+    const r = sh(bizcityBin(), ['instance', 'restore', ctx.file], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
+    const st = r.status === 0 ? await startApp('up', { DATABASE_URL: target }) : { ready: '', exit: null, log: '' };
+    if (st.pid) { state.serverPid = st.pid; saveState(); }
+    const after = st.ready ? await notesOn(await ownerSession()) : [];
+    const denials = state.j05Denials ?? [];
+    // back on the app's own database for anything that runs after J08
+    if (st.pid) await stopApp();
+    const home = await startApp('up'); state.serverPid = home.pid; saveState();
+    return {
+      checks: { emptyBefore, stopped, restored: r.status === 0, readyOnRestored: Boolean(st.ready), recordsSame: ctx.before.length > 0 && JSON.stringify(ctx.before) === JSON.stringify(after), j03RecordPresent: Boolean(state.j03?.id) && after.includes(`${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
+      detail: `\`bizcity instance restore\` into an empty database exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; \`npm run up\` on it: ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 160)}`}; ${ctx.before.length} record(s) before, ${after.length} after, same ${JSON.stringify(ctx.before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? (after.includes(`${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing') : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check; back on its own database: ${home.ready ? 'READY' : `no READY (exit ${home.exit})`}`,
+    };
+  });
+  await J.step('foreign-backup-refused', ['backup'], async () => {
+    const target = process.env.J08_FOREIGN_DATABASE_URL;
+    if (!target) throw new Error('the runner made no second empty database');
+    const bad = ctx.file.replace(/\.dump$/, '-changed.dump');
+    const buf = readFileSync(ctx.file); buf[buf.length >> 1] ^= 0xff; writeFileSync(bad, buf);
+    writeFileSync(`${bad}.manifest.json`, readFileSync(`${ctx.file}.manifest.json`));
+    const r = sh(bizcityBin(), ['instance', 'restore', bad], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
+    const tables = await tablesIn(target);
+    const refused = r.status !== 0 && tables === 0;
+    return {
+      refused,
+      checks: { refused: r.status !== 0, saysWhy: /sha256|mismatch|does not match|checksum/i.test(r.out), nothingWritten: tables === 0 },
+      detail: `a copy of the dump with one byte changed and the original manifest: \`bizcity instance restore\` exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; tables in the target afterwards: ${tables}`,
+    };
+  });
+}
+
 const id = process.argv[2];
 const J = journey(id);
-const run = { J01: j01, J02: j02, J03: j03, J04: j04, J05: j05, J06: j06, J07: j07 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
+// [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — J08 in the run map
+const run = { J01: j01, J02: j02, J03: j03, J04: j04, J05: j05, J06: j06, J07: j07, J08: j08 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
 if (!run) { console.error(`unknown journey ${id}`); process.exit(2); }
 await run(J);
 mkdirSync(OUT, { recursive: true });

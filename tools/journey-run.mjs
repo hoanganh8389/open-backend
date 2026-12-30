@@ -95,6 +95,9 @@ async function main() {
     const psql = (sql) => must(dk(['exec', pg, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-tAc', sql]), `psql ${sql.slice(0, 40)}`);
     psql(`CREATE ROLE ${owner} LOGIN CREATEROLE PASSWORD '${ownerPw}'`);
     psql(`CREATE DATABASE ${db} OWNER ${owner}`);
+    // [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — two empty databases the operator makes for the restore (the owner role may not CREATE DATABASE): the restore target and a second one the changed backup must leave empty
+    psql(`CREATE DATABASE ${db}_restore OWNER ${owner}`);
+    psql(`CREATE DATABASE ${db}_foreign OWNER ${owner}`);
     const postgres = psql('SHOW server_version');
     const ownerRole = psql(`SELECT 'superuser=' || rolsuper || ' createrole=' || rolcreaterole || ' bypassrls=' || rolbypassrls FROM pg_roles WHERE rolname = '${owner}'`);
     must(dk(['run', '-d', '--init', '--name', box, '--network', net, '--memory', '4g', '-w', '/work', IMAGE, 'sleep', 'infinity']), 'consumer container');
@@ -105,7 +108,8 @@ async function main() {
     for (const id of ids) {
       log(`run ${id} as its own process in ${box}`);
       const env = ['-e', `JOURNEY_REPO=${defs.target.repo}`, '-e', `JOURNEY_TAG=${tag}`, '-e', `JOURNEY_PORT=${port}`, '-e', `JOURNEY_APP_NAME=app_${run}`, '-e', `JOURNEY_SILK_REF=${silkRef}`,
-        '-e', `DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}`];
+        '-e', `DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}`,
+        '-e', `J08_RESTORE_DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}_restore`, '-e', `J08_FOREIGN_DATABASE_URL=postgres://${owner}:${ownerPw}@pg:5432/${db}_foreign`];
       const r = dk(['exec', ...env, box, 'node', '/work/consumer.mjs', id]);
       log(`${id}: exit ${r.status} ${r.out.split('\n').pop()}${r.status ? ` ${r.err.slice(-400)}` : ''}`);
       const out = JSON.parse(must(dk(['exec', box, 'cat', `/work/out/${id}.json`]), `read ${id} output`));

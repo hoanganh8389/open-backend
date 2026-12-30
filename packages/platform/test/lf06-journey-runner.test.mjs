@@ -72,9 +72,10 @@ test('committed journey records: valid or honestly failed, one per journey, and 
 
 // [2026-12-30 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — the consumer serves J02, J05 and J06 and reports every step journeys.json defines for them
 //   (a step it never reports becomes "blocked" in the record, so a missing one could not pass silently, but it would hide what was tried)
-test('consumer serves J02, J03, J05, J06 with every defined step', () => {
+// [2026-12-31 01:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — J08 too (backup, restore, a foreign backup refused)
+test('consumer serves J02, J03, J05, J06, J08 with every defined step', () => {
   const src = readFileSync(path.join(ROOT, 'tools/journey-consumer.mjs'), 'utf8');
-  for (const id of ['J02', 'J03', 'J05', 'J06']) { // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — J03 too
+  for (const id of ['J02', 'J03', 'J05', 'J06', 'J08']) { // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — J03 too
     assert.match(src, new RegExp(`${id}: j${id.slice(1)}\\b`), `${id} in the run map`);
     const body = src.slice(src.indexOf(`async function j${id.slice(1)}(J)`));
     const fn = body.slice(0, body.indexOf('\n}\n'));
