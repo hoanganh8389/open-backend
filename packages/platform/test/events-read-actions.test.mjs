@@ -9,7 +9,7 @@ import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
 const url = await csdlMoi('oc_t_events_read');
 const { emitEvent, defineSubscriber, registerSubscribers, dispatchOnce } = await import('../dist/core/events.js');
-const { eventsDeadAction, EVENTS_READ_ACTIONS, EVENTS_ACTIONS } = await import('../dist/core/events-actions.js');
+const { eventsDeadAction, eventsRecentAction, EVENTS_READ_ACTIONS, EVENTS_ACTIONS } = await import('../dist/core/events-actions.js');
 const { runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
 const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
@@ -86,5 +86,47 @@ test('paging: 120 dead rows ⇒ 50 + 50 + 20, each once, newest event first; a f
   assert.equal(all, 121);
   for (const bad of ['khong-phai-base64!', Buffer.from('{"a":1}').toString('base64url'), Buffer.from('["not-a-uuid","evr.page"]').toString('base64url')]) {
     assert.equal(await ma(goi(eventsDeadAction, { cursor: bad }, t1, 'reports:read')), 'VALIDATION_ERROR', bad);
+  }
+});
+
+// [2026-12-30 06:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G6 (owner 2026-12-30, option B) — core.events.recent: newest events of the tenant, metadata + delivery counts,
+//   never the payload; another tenant's events stay invisible; reports:read; pages of 50 walk every event once; a forged cursor is refused.
+//   Runs after the G5 cases above: t1 then holds 121 events (1 failed + 120 paged), t2 holds 1.
+test('core.events.recent contract: GET /api/v1/system/events/recent, reports:read, read-only, no MCP / assistant', () => {
+  const r = eventsRecentAction;
+  assert.deepEqual([r.id, r.expose.http.method, r.expose.http.path, r.permission, r.effect, r.expose.mcp, r.expose.ai], ['core.events.recent', 'GET', '/api/v1/system/events/recent', 'reports:read', 'read', false, 'deny']);
+  assert.ok(EVENTS_READ_ACTIONS.includes(r));
+});
+
+test('core.events.recent: newest first, metadata + delivery counts, no payload, tenant-scoped, type filter, permission', { skip }, async () => {
+  const p = (await goi(eventsRecentAction, {}, t1, 'reports:read')).data;
+  assert.equal(p.items.length, 50);
+  assert.ok(!JSON.stringify(p).includes(SECRET), 'never the payload');
+  assert.deepEqual(Object.keys(p.items[0]).sort(), ['actorId', 'actorKind', 'deliveries', 'eventId', 'occurredAt', 'source', 'subject', 'type']);
+  const ids = p.items.map((i) => i.eventId);
+  assert.deepEqual(ids, [...ids].sort().reverse());
+  const failed = (await goi(eventsRecentAction, { type: 'evr.item.failed' }, t1, 'reports:read')).data;
+  assert.equal(failed.items.length, 1);
+  assert.deepEqual([failed.items[0].subject, failed.items[0].source, failed.items[0].actorKind, failed.items[0].actorId], ['evr.item:1', 'evr', 'system', 'evr']);
+  assert.deepEqual(failed.items[0].deliveries, { pending: 0, done: 0, dead: 1, skipped: 0 });
+  assert.ok(!Number.isNaN(Date.parse(failed.items[0].occurredAt)));
+  const other = (await goi(eventsRecentAction, {}, t2, 'reports:read')).data;
+  assert.deepEqual(other.items.map((i) => i.subject), ['evr.item:t2'], 'only its own tenant');
+  assert.equal(await ma(goi(eventsRecentAction, {}, t1, 'documents:read')), 'FORBIDDEN');
+});
+
+test('core.events.recent paging: 121 events ⇒ 50 + 50 + 21, each once; a forged cursor is refused', { skip }, async () => {
+  const seen = []; const sizes = [];
+  let cursor;
+  do {
+    const p = (await goi(eventsRecentAction, cursor ? { cursor } : {}, t1, 'reports:read')).data;
+    sizes.push(p.items.length); seen.push(...p.items.map((i) => i.eventId));
+    cursor = p.nextCursor;
+  } while (cursor);
+  assert.deepEqual(sizes, [50, 50, 21]);
+  assert.equal(new Set(seen).size, 121);
+  assert.deepEqual(seen, [...seen].sort().reverse());
+  for (const bad of ['%%%', Buffer.from('["a","b"]').toString('base64url'), Buffer.from('["not-a-uuid"]').toString('base64url')]) {
+    assert.equal(await ma(goi(eventsRecentAction, { cursor: bad }, t1, 'reports:read')), 'VALIDATION_ERROR', bad);
   }
 });
