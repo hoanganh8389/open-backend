@@ -7,11 +7,12 @@ import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip, tenCsdl } from '../../platform/test/_csdl.mjs';
+// [2026-12-30 10:42 PM Johnny Chu - Chu Hoàng Anh] L-305 — app do init dựng chạy trên cổng trống: cổng bị giành (EADDRINUSE trước READY) ⇒ đổi PORT trong .env của app, thử lại, có dòng log
+import { freePort, startOnFreePort } from '../../platform/test/_port-retry.mjs';
 
 const run = promisify(execFile);
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -26,7 +27,6 @@ const cleanEnv = (extra = {}) => { const e = { ...process.env, OTEL_SDK_DISABLED
 let HOME, REL, BIN, dbUrl, port, role;
 const outputs = []; // mọi stdout / stderr đã thấy — kiểm khoá không lọt
 const keep = (r) => { outputs.push(String(r.stdout ?? ''), String(r.stderr ?? '')); return r; };
-const freePort = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port: p } = s.address(); s.close(() => ok(p)); }); });
 const init = async (dir, args = [], env = cleanEnv()) => {
   const r = await run(process.execPath, [BIN, 'init', dir, ...args, '--json'], { cwd: HOME, env, encoding: 'utf8' }).catch((e) => e);
   keep(r);
@@ -121,15 +121,14 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
     if (exe === 'npm') { keep(await run(NPM, [...args, ...NPM_FLAGS], { cwd: app, env, encoding: 'utf8', shell: WIN, timeout: 600_000 })); continue; }
     assert.equal(exe, 'node', `lệnh lạ: ${cmd}`);
     if (args.at(-1) === 'main.mjs') {
-      server = spawn(process.execPath, args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
-      let log = '';
-      await new Promise((ok, no) => {
-        const t = setTimeout(() => no(new Error(`server không READY sau 60 s:\n${log}`)), 60_000);
-        const on = (d) => { log += d; if (/READY /.test(log)) { clearTimeout(t); ok(); } };
-        server.stdout.on('data', on); server.stderr.on('data', on);
-        server.on('exit', (c) => { clearTimeout(t); no(new Error(`server thoát ${c}:\n${log}`)); });
-      });
-      server.removeAllListeners('exit');
+      const envFile = path.join(app, '.env');
+      const s = await startOnFreePort((p) => {
+        if (p !== port) writeFileSync(envFile, readFileSync(envFile, 'utf8').replace(/^PORT=.*$/m, `PORT=${p}`));
+        return spawn(process.execPath, args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      }, { port, ready: /READY /, label: 'ob01 init app', timeoutMs: 60_000 });
+      server = s.child; port = s.port;
+      const log = s.out();
+      assert.match(log, /READY /, `server không READY:\n${log}`);
       outputs.push(log);
       assert.match(log, /READY READY\b/, `separate runtime login ⇒ state READY, not DEGRADED:\n${log}`);
       continue;

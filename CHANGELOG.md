@@ -34,6 +34,9 @@
     - LEAN-10: 5/5 installs passed (app RSS ~127 MB, node_modules 47.9 MB, database 11.8 MB). PS-01 5/5 with 0 errors, p95 40.7–48.9 ms.
   - The 0.9.17 measurements stay as history in `docs/receipts/OB09-R2-quickstart-0.9.17.*` and `LEAN-10-footprint-0.9.17.*`; tests check that they are still there.
 
+<!-- [2026-12-30 10:44 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 -->
+- **Tests that start a real app no longer lose their port under load (L-305, cli slice).** They picked a free port, released it and let the app bind it later, so another process could take it first (EADDRINUSE, file red). A shared helper `packages/platform/test/_port-retry.mjs` (`startOnFreePort`) retries on a new port when the app exits with EADDRINUSE before READY, at most 5 tries. Each retry prints a `[port-retry]` line. Used by `at23-repair`, `at35-cli` and `ob01-r2-init` (which rewrites `PORT` in the app's `.env` when it changes port). `PORT_RETRY_CHIEM=1` takes the first port to prove it. Server and personal-assets follow in their own PRs.
+
 <!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source -->
 - **G01 is judged on the published release.** Its source is now the J01 journey record pinned to `journeys.json › target.tag` (new `journey` source kind). The source-tree tests (release-signature, lean01-pinned-artifact) stay as supporting checks: they can make G01 FAIL, never PASS on their own. On v0.9.18 G01 is PASS (J01 record valid), so FR01 still passes and readiness stays 20. Test: `packages/platform/test/backend-maturity.test.mjs`.
 
