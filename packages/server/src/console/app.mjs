@@ -18,6 +18,8 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { UsersScreen, UsersStyles } from '@bizcity/web-shell/users-screen';
 import { UserDetail, UserDetailStyles } from '@bizcity/web-shell/user-detail';
 import { InviteUserSheet, InviteStyles } from '@bizcity/web-shell/invite-sheet';
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the Roles screen is the core's web-shell screen (u5: list, permission matrix, edit, create, archive)
+import { RolesScreen, RolesStyles } from '@bizcity/web-shell/roles-screen';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, notLoadedRows, apiRows, countCell, roleColumns,
@@ -25,7 +27,7 @@ import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, 
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts, evidenceFilters, evidenceListInput, evidenceListRows, actorText,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
-  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason, navVisible } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
+  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason, navVisible, NAV, callWithStepUp } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -1035,6 +1037,35 @@ function Users({ route, me }) {
   });
 }
 
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the Roles screen on core.roles.* (mounted with auth, #1293). Admin only like Users (users:write gates every core.roles.*).
+//   The web-shell screen shows the core's answer but has no password field: when the core asks for step-up (a change that opens a high-risk permission,
+//   #1163), the console wraps `call`: it asks for the password here, sends core.auth.step-up, then the same call again (callWithStepUp). Roles only, whole
+//   tenant: role rules have no unit scope, and assignments stay on the Users screen.
+function StepUpSheet({ ask, onAnswer }) {
+  const { t } = useCtx();
+  const [pw, setPw] = useState('');
+  useEffect(() => { setPw(''); }, [ask]);
+  return h(Sheet, { open: !!ask, title: t('su.title'), onClose: () => onAnswer(null), error: ask?.wrong ? t('rr.wrongPw') : null,
+    footer: h(React.Fragment, null, h(Btn, { onClick: () => onAnswer(null) }, t('cancel')), h(Btn, { tone: 'primary', disabled: !pw, onClick: () => onAnswer(pw) }, t('su.go'))) },
+    h('p', { className: 'oc-hint' }, t('rr.passwordHint')),
+    h('label', { className: 'oc-field' }, t('rr.password'), h('input', { type: 'password', name: 'stepUpPassword', autoComplete: 'current-password', value: pw, onChange: (e) => setPw(e.target.value) })));
+}
+function Roles({ route }) {
+  const { t, perms, signOut } = useCtx();
+  const [load, reload] = useLoad(() => client.routes(), []);
+  const [ask, setAsk] = useState(null); // { wrong, resolve }
+  const askPw = useCallback((o) => new Promise((resolve) => setAsk({ ...o, resolve })), []);
+  const wrapped = useCallback((id, input) => callWithStepUp(call, id, input, askPw), [askPw]);
+  if (!can(perms, 'users:write')) return h('div', { className: 'oc-page' }, h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'users:write' }) }));
+  return h(Block, { load, reload, isEmpty: () => false, perm: 'users:write' }, (routes) => {
+    if (!routes['core.roles.list']) return h(NotMounted, { actions: 'core.roles.*' });
+    return h('div', { className: 'oc-page oc-roles' }, h(RolesStyles),
+      h(RolesScreen, { call: wrapped, search: route.search ?? '', hrefBase: '#/roles', onSignIn: signOut,
+        onSearch: (next, how) => { const x = routeHash({ page: 'roles', search: next }); if (location.hash === x) return; if (how === 'push') location.hash = x; else { history.replaceState(null, '', x); dispatchEvent(new HashChangeEvent('hashchange')); } } }),
+      h(StepUpSheet, { ask, onAnswer: (pw) => { const r = ask?.resolve; setAsk(null); r?.(pw); } }));
+  });
+}
+
 function NotMounted({ actions }) {
   const { t } = useCtx();
   return h('div', { className: 'oc-page' }, h(State, { kind: 'empty', title: t('na.title'), desc: t('na.hint', { a: actions }) }));
@@ -1211,21 +1242,14 @@ function Migrations({ route }) {
     sheet?.mode === 'apply' && plan ? h(ApplySheet, { plan, onClose: close }) : null);
 }
 
-// [2026-12-31 01:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — L-310: the Access group had slipped into the line comment of the LF-09 stamp (#1277), so Users / Roles / Rules were missing from the menu
-// [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Migrations under Data
-const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]],
-  ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
-  // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
-  // [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files first in Operate (mockup order)
-  ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
-  ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
+// [2026-12-31 02:13 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — NAV moved to model.mjs (exported, so a test can hold the full menu: guard for L-312)
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
     : route.page === 'migrations' ? h(Migrations, { route }) : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events, { route }) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
-      : route.page === 'users' ? h(Users, { route, me }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
+      : route.page === 'users' ? h(Users, { route, me }) : route.page === 'roles' ? h(Roles, { route })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },
     h('header', { className: 'oc-top' }, h('b', null, 'Open Backend'), h('span', { className: 'oc-hint' }, `${t('title')} · ${t('tenant', { t: me.tenant?.code ?? me.tenantCode ?? '—' })}`),

@@ -152,9 +152,9 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/nguoi-dung.test.mjs` | PASS | 9 ca: 9 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/vai-quyen.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 31 ca: 31 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 33 ca: 33 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-files-list.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 64 ca: 64 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 68 ca: 68 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |

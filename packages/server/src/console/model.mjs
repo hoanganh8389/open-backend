@@ -38,6 +38,8 @@ export const MSG = {
     'st.denied': 'You do not have permission to see this', 'st.deniedHint': 'Needs {p}. Ask an owner of the tenant.',
     'st.session': 'Session ended', 'st.sessionHint': 'You were signed out (password changed, account locked or session expired). Sign in again.',
     'st.retry': 'Retry', 'st.signIn': 'Sign in again',
+    // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the step-up sheet the Roles screen opens when the core asks for the password
+    'su.title': 'Confirm it is you', 'su.go': 'Continue',
     'na.title': 'Not on this instance', 'na.hint': 'This screen needs the {a} actions, which this server does not mount.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Every action you may call, read from /api/v1/openapi.json with your session.',
     // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs / p3 Events words (CONSOLE-OPS.md, approved 2026-12-29)
@@ -223,6 +225,8 @@ export const MSG = {
     'st.denied': 'Bạn không có quyền xem mục này', 'st.deniedHint': 'Cần quyền {p}. Hỏi chủ đơn vị.',
     'st.session': 'Phiên đã hết', 'st.sessionHint': 'Bạn đã bị đăng xuất (đổi mật khẩu, khoá tài khoản hoặc phiên hết hạn). Đăng nhập lại.',
     'st.retry': 'Thử lại', 'st.signIn': 'Đăng nhập lại',
+    // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES
+    'su.title': 'Xác nhận là bạn', 'su.go': 'Tiếp tục',
     'na.title': 'Bản cài này không có', 'na.hint': 'Màn này cần các action {a}, máy chủ này không gắn.',
     'api.title': 'API (OpenAPI)', 'api.hint': 'Mọi action bạn được gọi, đọc từ /api/v1/openapi.json bằng phiên của bạn.',
     // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Tệp
@@ -449,6 +453,8 @@ export function parseRoute(hash) {
     const id = USER_ID.test(parts[1] ?? '') ? parts[1] : null;
     return { page: 'users', q, ...(id ? { id } : {}), ...(!id && query ? { search: `?${query}` } : {}) };
   }
+  // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — #/roles?role=…&view=…&q=… (the web-shell Roles screen keeps its own query)
+  if (parts[0] === 'roles') return { page: 'roles', q, ...(query ? { search: `?${query}` } : {}) };
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
 }
@@ -457,7 +463,37 @@ const USER_ID = /^[0-9]{1,19}$/;
 
 /** [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the menu shows a page only to who may open it: Users needs users:write (the core gates core.users.* with it); every other page as before. */
 export function navVisible(page, perms) {
-  return page !== 'users' || can(perms, 'users:write');
+  // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — Roles too: the core gates every core.roles.* with users:write
+  return !(page === 'users' || page === 'roles') || can(perms, 'users:write');
+}
+
+// [2026-12-31 02:13 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the console menu (moved from app.mjs). The stamp above that says L-310 means L-312 (the LOI-DA-GAP row).
+/** The console menu: [group label key, [[page, label key], …]] in order. `navVisible` decides per person; the browser test holds every item. */
+// [2026-12-31 01:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — L-310: the Access group had slipped into the line comment of the LF-09 stamp (#1277), so Users / Roles / Rules were missing from the menu
+// [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Migrations under Data
+export const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]],
+  ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+  // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
+  // [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files first in Operate (mockup order)
+  ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
+  ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
+
+/**
+ * [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — call an action; when the core answers AUTH_STEP_UP_REQUIRED (a role change that opens a high-risk permission, #1163), ask the person for
+ * their password with `ask({ wrong })`, send it to core.auth.step-up, then send the same call again. `ask` resolves to the password, or to '' / null
+ * when the person cancels (then the first error is thrown). A wrong password asks again; any other error is thrown as is.
+ */
+export async function callWithStepUp(call, id, input, ask) {
+  try { return await call(id, input); } catch (e) {
+    if (saveOutcome(e) !== 'stepUp') throw e;
+    let wrong = false;
+    for (;;) {
+      const pw = await ask({ wrong });
+      if (!pw) throw e;
+      try { await call('core.auth.step-up', { password: pw }); } catch (e2) { if (saveOutcome(e2) === 'stepUp') { wrong = true; continue; } throw e2; }
+      return call(id, input);
+    }
+  }
 }
 
 /** Route ⇒ hash (inverse of parseRoute). */
@@ -469,6 +505,7 @@ export function routeHash(r) {
     if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`;
   }
   if (r.page === 'users') return r.id ? `#/users/${encodeURIComponent(r.id)}` : `#/users${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users
+  if (r.page === 'roles') return `#/roles${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES
   if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
   // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
   if (r.page === 'migrations' && r.collection) return `#/migrations?${new URLSearchParams({ collection: r.collection })}`; // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5

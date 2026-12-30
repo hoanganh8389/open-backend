@@ -43,7 +43,8 @@ TEST_DATABASE_URL=postgres://… node packages/server/test/fixtures/console-shot
 ## Still open
 
 - **Language.** The web-shell words follow the console language (English by default, Vietnamese with the header button). A few labels come already worded from the server's screen metadata, in the caller's locale. Example: the "+ Thêm note" button, because the sample tenant has no locale set.
-- **Not mounted on a Lean instance:** Roles and Settings. Those screens say which core actions they need. <!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users --> Users is mounted since LF-04 (the web-shell Users screen on `core.users.*`); no screenshot of it yet.
+- **Not mounted on a Lean instance:** Settings. That screen says which core actions it needs. <!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles --> Roles is mounted too (the web-shell Roles screen on `core.roles.*`, step-up asked in a sheet); no screenshot of it yet.
+- <!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users --> Users is mounted since LF-04 (the web-shell Users screen on `core.users.*`); no screenshot of it yet.
 - **Not shown on screen:**
   - G2: a record count;
   - G3: the name of the row-level security policy.

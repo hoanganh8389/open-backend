@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
-import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
+import { startOnPortZero } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +90,8 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.ok(Number(/APPLIED (\d+)/.exec(mig.stdout)?.[1]) > 1, `migrate áp lõi + app: ${mig.stdout}`);
 
   const start = async (extra = {}) => { // [2026-12-28 05:03 PM Johnny Chu - Chu Hoàng Anh] LF-01 — thêm biến môi trường cho lượt chạy bằng vai runtime
-    return startOnFreePort((port) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } }), { label: 'at01 app' });
+    // [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 — app mẫu trên lõi hiện tại: PORT=0, cổng đọc từ dòng READY (#1292), không còn chọn cổng trước
+    return startOnPortZero((port) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } }), { label: 'at01 app' });
   };
   const refused = await start();
   const code = await Promise.race([refused.done, new Promise((ok) => setTimeout(() => ok('still running'), 30_000))]);
