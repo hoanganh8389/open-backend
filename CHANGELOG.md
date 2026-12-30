@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
+- **The quick start of `templates/tarball-app` installs the 0.9.18 CLI** (it still named 0.9.17). The README also said that `npm run setup`, more tenants from the command line and the console sign-in page come with a core newer than 0.9.17; the published 0.9.18 does not have them, so it now says newer than 0.9.18. Documentation only.
+
 <!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 -->
 - **A module typed as `ModuleDef` is accepted again by `createServer` and `installModules` under `tsc --strict` (L-304).** L-297 let `degradation` in the module SDK take the `string` a JSON import gives, but the install plan's `PlanManifestFields` still listed only the three modes, so the two types no longer matched. The plan now takes the same type.
   - A value outside `block | hide | readonly` does not count as a declared degradation: the missing capability, port or read view is an error, as if nothing were declared. `defineModule` already refuses such a manifest, so only a manifest passed without it is affected.
