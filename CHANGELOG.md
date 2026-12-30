@@ -18,6 +18,16 @@
   - A value outside `block | hide | readonly` does not count as a declared degradation: the missing capability, port or read view is an error, as if nothing were declared. `defineModule` already refuses such a manifest, so only a manifest passed without it is affected.
   - New export: `degradationMode` (`core/module-plan`). Tests: `l255-server-module-kieu.test.mjs` (was red), `cer-a2-plan-checks.test.mjs` (+1).
 
+<!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES -->
+- **G01–G24 drafted, with a status source each (OB-L1 draft awaiting owner review).** The owner decided on 2026-12-30 (source=decision) that OB-L1 drafts them, because OPEN-BACKEND-LEAN-FAST-RELEASE is not available.
+  - `rubric.json › gGates` gives each G gate that FR01–FR10 need a one-line claim and one source: `lean` (a LEAN gate's status), `checks` (its own test files, same evidence rule) or `none` ("no source yet", always NOT_RUN). The ten G ids no FR uses are not drafted.
+  - `docs/backend-maturity/G-GATES.md` is generated from it and lists which FR gates are scorable. The board feeds G statuses into the FR gates. FR08 and FR10 are not scorable (G19, G22–G24 have no source). The score formula is unchanged.
+  <!-- [2026-12-30 08:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit -->
+  - Until the owner approves the drafts (`gGates.approved` = { by, at, source }), an FR PASS that rests on a G gate shows as "PASS on draft gates (awaiting owner review)" (`PASS_DRAFT`) and gives no readiness credit. FR02 is PASS_DRAFT now; readiness stays 10.
+  <!-- [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source -->
+  - The owner approved the set on 2026-12-30 (`gGates.approved`), with G15 amended to "the README quick start runs as written on the pinned release". G15 now uses a new `receipt` source: the OB09-R2 quick-start receipt and the LF-05 run record, measured on the published release (`journeys.json › target.tag`). A source-tree receipt is NOT_RUN, and a `notMeasurable` record for that release is FAIL. On v0.9.18 G15 is FAIL (the README path needs the setup script from #1215), so FR02 is FAIL and readiness stays 10.
+  - Tests: `packages/platform/test/backend-maturity.test.mjs` (source rules, validation, scorable, generated doc) and `lf06-journey-evidence.test.mjs` (the committed board reads G statuses).
+
 <!-- [2026-12-30 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG -->
 - **Browser tests can no longer hang a run (L-302).** The CDP test driver (`packages/server/test/fixtures/cdp.mjs`) had waits with no limit; one stuck reply held a full-suite run for 10+ hours with msedge left behind.
   - Every CDP call now has a deadline (20 s) and fails when the socket closes; `until` stops at its own deadline; the DevTools port and socket must open in time.
