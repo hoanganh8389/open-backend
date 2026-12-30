@@ -162,6 +162,7 @@ Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuấ
 <!-- opensilk:pitch:end -->
 
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft for the owner) -->
+<!-- [2026-12-31 12:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 4 (OB-L0): 0.9.18 does not ship the console, main does; the evidence list is on main (#1273), not in 0.9.18 -->
 ## Giới hạn bản xem trước
 
 Open Backend đang ở bản xem trước. Những gì chưa làm được, kèm bằng chứng:
@@ -169,7 +170,7 @@ Open Backend đang ở bản xem trước. Những gì chưa làm được, kèm
 - Khôi phục một cơ sở dữ liệu khoảng 1 GB chưa đạt mục tiêu 5 phút: trung vị 11,5 phút qua 3 lần chạy tuần tự trên máy phát triển, lần nhanh nhất sau khi chỉnh là 5,4 phút và phải khởi động lại máy chủ (`docs/ops/OB15-SLO-RTO-RPO.md`).
 - Đường bắt đầu nhanh trong README cần script setup có sau v0.9.18; trên v0.9.18 hãy chạy ba bước `node ops.mjs` (migrate, install, bootstrap) (hành trình J01).
 - App do v0.9.18 tạo chưa có route HTTP cho khoá API, người dùng, vai hay đơn vị, nên client ngoài có phạm vi và người dùng theo đơn vị cần bản phát hành sau (hành trình J04, J05).
-- App do v0.9.18 tạo chưa phục vụ console quản trị (`/console/` trả 404, hành trình J02); console trong repo này chưa liệt kê được bằng chứng hay duyệt log (chỗ thiếu G7, `docs/ui/CONSOLE-OPS.md`).
+- v0.9.18 không có console; main có (hành trình J02). Danh sách bằng chứng (chỗ thiếu G7) đã có trên main (#1273) nhưng không có trong v0.9.18; chưa có chỗ duyệt log máy chủ (`docs/ui/CONSOLE-OPS.md`).
 - Khởi động app bằng `npm run up`: lệnh này từ chối khi còn migration chưa áp dụng (`UAR_SCHEMA_PENDING`), còn `node main.mjs` chạy trần vẫn khởi động (hành trình J06).
 - Độ ổn định bộ nhớ khi chạy tải dài (RS-01) chưa có lượt đạt nào trên máy tham chiếu Linux (`docs/trust/STABILITY-MATURITY.md`).
 
