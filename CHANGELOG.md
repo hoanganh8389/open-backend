@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 -->
+- **be-mat không còn báo ĐỔI giả khi chỉ đổi thứ tự in (L-326).** `tools/lib/type-order.mjs` đưa chữ ký về dạng chuẩn: sắp thành viên union và thành viên kiểu đối tượng, giữ nguyên tuple, tham số, đối số generic và thứ tự overload. `be-mat --check` so dạng chuẩn khi vân tay khác; sổ bề mặt không phải ghi lại.
+
 <!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
 - **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
 
