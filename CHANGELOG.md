@@ -4,6 +4,13 @@
 
 <!-- [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 -->
 - **Template app behind a TLS reverse proxy (L-320).** `compose.yaml` now passes `BIZCITY_TRUSTED_PROXIES` to the app, and `.env.example` and the README explain it. Before, as shipped, every client behind the proxy looked like the proxy: one login throttle and one rate-limit budget for everyone, and sessions recorded the proxy. LF-11 slice 6 (`lf11-tls-proxy.test.mjs`, an OB15 check) runs an in-process HTTPS proxy. It checks Secure / HttpOnly / SameSite cookies, X-Forwarded-For believed only from the listed proxy, and the real client in sessions and the IP rate limit. A guard checks that the core never reads a forwarded scheme or host.
+
+<!-- [2026-12-31 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-316 -->
+- **Upgrade notes: L-316 completed.** `docs/UPGRADING-AFTER-0.9.18.md` Security fixes: the L-315 debt line now points to #1317 and no longer names `/system/capabilities` (no such route); the L-316 entry names #1317, the `RegistryScope` export and its own test; "Not in this draft yet" lists L-318 instead of L-316.
+
+<!-- [2026-12-31 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0) -->
+- **Security: every pool checkout writes the RLS state from scratch (L-319).** A session-level `set_config` left on a pooled connection no longer carries into the next request. Before, `bizcity.tenant_scope` was never reset on checkout, and `bizcity.tenant_id` was re-set only when the cached key changed. One statement per checkout now sets the scope to `''`, sets the tenant and branch, and sets the role again when `DB_SET_ROLE` is set. This costs about one more database round trip on checkouts that used to hit the cache. `withSystemScope` and migrations are unchanged.
+
 <!-- [2026-12-31 03:23 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 -->
 - **Typed action calls from TypeScript (OB07-R2).** New `bizcity client types --url <server> | --from <openapi.json> [--out actions.ts]` writes one `Actions` type (input and output per action id) from the app's own OpenAPI document; no new dependency, types only (no URL, token or key in the file). `createClient<Actions>()` from `@bizcity/web-shell/api-client` then rejects an unknown action id, an unknown or missing field and a wrong field type at compile time; `createClient()` without a type argument works as before. The tarball template README has a **Typed calls from TypeScript** block, run by the test on the packed app. Not typed yet: list rows (the core publishes them as open records) and columns built with `z.custom` stay `unknown`.
 
