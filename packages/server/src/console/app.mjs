@@ -14,6 +14,10 @@ import { ScreenRenderer } from '@bizcity/web-shell/components';
 // [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — numbers go through the shared web-shell formatter (R-STD-I18N-10), not toLocaleString
 import { num, intlLocale, dateTime } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
+// [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users screen is the core's web-shell screen (u2 list, u4 one user, u3 add, u7 lock): no second copy in the console
+import { UsersScreen, UsersStyles } from '@bizcity/web-shell/users-screen';
+import { UserDetail, UserDetailStyles } from '@bizcity/web-shell/user-detail';
+import { InviteUserSheet, InviteStyles } from '@bizcity/web-shell/invite-sheet';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, notLoadedRows, apiRows, countCell, roleColumns,
@@ -21,7 +25,7 @@ import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, 
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts, evidenceFilters, evidenceListInput, evidenceListRows, actorText,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
-  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
+  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason, navVisible } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -1007,6 +1011,30 @@ function Api() {
     h(Block, { load, reload, isEmpty: (d) => Object.keys(d).length === 0 }, (d) => h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
       h('tbody', null, apiRows(d).map((r) => h('tr', { key: r.id }, h('td', { 'data-l': 'action' }, mono(r.id)), h('td', { 'data-l': 'HTTP' }, mono(`${r.method} ${r.path}`)))))))));
 }
+// [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users screen on core.users.* (mounted by createServer({ auth: true }), #1293). Admin only: the console itself is served only with
+//   the console pass, and the screen needs users:write (no users:write ⇒ the menu hides it and the page says why; the core refuses every call anyway).
+//   Writes go through the web-shell sheets, which ask for the admin's password when the core answers AUTH_STEP_UP_REQUIRED (create with a temporary
+//   password, lock, reset password). No unit scoping: the screens get no scope options, so a role is given for the whole tenant only (units wait on the owner).
+function Users({ route, me }) {
+  const { t, perms, signOut, locale } = useCtx();
+  const [load, reload] = useLoad(() => client.routes(), []);
+  const [add, setAdd] = useState(null); // 'invite' | 'create'
+  const [tick, setTick] = useState(0);
+  if (!can(perms, 'users:write')) return h('div', { className: 'oc-page' }, h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'users:write' }) }));
+  return h(Block, { load, reload, isEmpty: () => false, perm: 'users:write' }, (routes) => {
+    if (!routes['core.users.list']) return h(NotMounted, { actions: 'core.users.*' });
+    const format = { locale: intlLocale(locale) };
+    return h('div', { className: 'oc-page oc-users' }, h(UsersStyles), h(UserDetailStyles), h(InviteStyles),
+      route.id
+        ? h(UserDetail, { call, id: route.id, meId: me?.user?.id, onBack: () => go({ page: 'users' }), onSignIn: signOut, reloadKey: tick, format })
+        : h(UsersScreen, { call, search: route.search ?? '', onSearch: (s) => { const x = routeHash({ page: 'users', search: s }); if (location.hash !== x) history.replaceState(null, '', x); dispatchEvent(new HashChangeEvent('hashchange')); },
+          meId: me?.user?.id, onOpen: (id) => go({ page: 'users', id }), onSignIn: signOut, reloadKey: tick, format, viewsKey: false,
+          ...(routes['core.users.invite'] ? { onInvite: () => setAdd('invite') } : {}), ...(routes['core.users.create'] ? { onCreate: () => setAdd('create') } : {}) }),
+      h(InviteUserSheet, { open: !!add, call, mode: add ?? 'create', format, onClose: () => setAdd(null),
+        onDone: () => { setTick((n) => n + 1); }, onOpenExisting: () => setAdd(null) }));
+  });
+}
+
 function NotMounted({ actions }) {
   const { t } = useCtx();
   return h('div', { className: 'oc-page' }, h(State, { kind: 'empty', title: t('na.title'), desc: t('na.hint', { a: actions }) }));
@@ -1183,7 +1211,10 @@ function Migrations({ route }) {
     sheet?.mode === 'apply' && plan ? h(ApplySheet, { plan, onClose: close }) : null);
 }
 
-const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]], // [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Migrations under Data ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+// [2026-12-31 01:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — L-310: the Access group had slipped into the line comment of the LF-09 stamp (#1277), so Users / Roles / Rules were missing from the menu
+// [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Migrations under Data
+const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]],
+  ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
   // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
   // [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files first in Operate (mockup order)
   ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
@@ -1194,14 +1225,14 @@ function Shell({ me, route }) {
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
     : route.page === 'migrations' ? h(Migrations, { route }) : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events, { route }) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
-      : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
+      : route.page === 'users' ? h(Users, { route, me }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },
     h('header', { className: 'oc-top' }, h('b', null, 'Open Backend'), h('span', { className: 'oc-hint' }, `${t('title')} · ${t('tenant', { t: me.tenant?.code ?? me.tenantCode ?? '—' })}`),
       h('span', { className: 'oc-me' }, me.user?.email ?? ''), h(Btn, { size: 'sm', tone: 'ghost', onClick: toggleLang }, t('lang')), h(Btn, { size: 'sm', onClick: signOut }, t('signOut'))),
     h('div', { className: 'oc-body' },
       h('nav', { className: 'oc-nav' }, NAV.map(([g, items]) => h(React.Fragment, { key: g }, h('span', { className: 'oc-grp' }, t(g)),
-        items.map(([p, k]) => h('a', { key: p, href: `#/${p}`, className: active === p ? 'on' : undefined }, t(k)))))),
+        items.filter(([p]) => navVisible(p, me?.permissions)).map(([p, k]) => h('a', { key: p, href: `#/${p}`, className: active === p ? 'on' : undefined }, t(k)))))),
       h('main', { className: 'oc-main' }, body)));
 }
 

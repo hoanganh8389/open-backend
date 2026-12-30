@@ -33,7 +33,11 @@ Một bản cài Lean (`templates/tarball-app`) hôm nay chỉ có API: đăng n
 | o7 | Bốn trạng thái: đang tải · rỗng · lỗi có cách sửa + mã · không có quyền; nút khoá có lý do; phiên bị thu hồi | — |
 | o8 | Điện thoại 390 px: collections thành thẻ, bản ghi thành thẻ + trang sau, tạo trong sheet đáy, nút 44 px | — |
 
-Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) · Instance (Settings, API). Users / Roles / Settings là màn web-shell sẵn có.
+Menu của console: Data (Collections, Modules) · Access (Users, Roles, Rules) · Instance (Settings, API). Users / Roles / Settings là màn web-shell sẵn có. <!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users --> **Users đã gắn** (LF-04): `#/users` là màn Người dùng của web-shell (danh sách u2, trang một người u4, thêm u3, khoá u7), chạy trên `core.users.*` mà `createServer({ auth: true })` gắn sẵn (#1293).
+  - Chỉ người có `users:write` thấy mục này trên menu; người khác mở thẳng `#/users` thì gặp trạng thái không có quyền, và lõi từ chối mọi lời gọi.
+  - Các việc ghi do lõi yêu cầu xác thực lại (tạo với mật khẩu tạm, khoá, đặt lại mật khẩu) thì sheet hỏi mật khẩu của người quản trị.
+  - Chưa có phạm vi đơn vị: chỉ gán được vai cho cả đơn vị, phần đơn vị chờ chủ.
+  - Roles và Settings vẫn là "Not on this instance".
 
 ## 4. Chỗ thiếu ở API (không làm trong bước mockup)
 

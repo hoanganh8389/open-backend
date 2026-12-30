@@ -13,6 +13,7 @@ import { findBrowser, launch, guardFile } from './fixtures/cdp.mjs';
 import { mkdtempSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module'; // [2026-12-31 01:58 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — pg for the step-up reset
 
 const BIN = findBrowser();
 const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
@@ -240,6 +241,89 @@ test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab
   await b.until(`location.hash === '#/events?tab=recent&type=core.jobs.run' && ${text('Type: core.jobs.run')}`, 'type filter in the URL');
   assert.ok(await b.js(`[...document.querySelectorAll('.oc-main td[data-l="Type"]')].every((td) => td.innerText.includes('core.jobs.run'))`), 'only that type');
   await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('Type: core.jobs.run')} && ${main('td[data-l="From module"]')}`, 'F5 keeps the filter');
+  await b.js(`(location.hash = '#/api', true)`);
+});
+
+// [2026-12-31 01:58 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the console's Users screen is the core's web-shell screen on core.users.* (createServer({ auth: true }) mounts
+//   them, #1293): the list from the real server, the four states of its read, one user's page, lock with a reason and the admin's password (step-up), unlock, create with a
+//   temporary password (step-up, shown once). The admin's step-up time is cleared in the database first, so the core really asks for the password. Runs before the m tests
+//   (their pending migration holds every other write).
+const usersUrl = '*/api/v1/users?*';
+const pgc = async (q, v = []) => { const c = new (createRequire(new URL('../../platform/package.json', import.meta.url))('pg').Client)({ connectionString: dbUrl }); await c.connect(); try { return (await c.query(q, v)).rows; } finally { await c.end(); } };
+const noStepUp = () => pgc("UPDATE user_sessions s SET step_up_at = NULL FROM users u WHERE u.id = s.user_id AND u.email = 'owner@main.local'");
+const uval = (sel, v) => b.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; })()`);
+const inDialog = (s2) => `(document.querySelector('[role=dialog]')?.innerText ?? '').includes(${JSON.stringify(s2)})`;
+const dialogBtn = (label) => `[...document.querySelectorAll('[role=dialog] button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
+const openUsers = async () => { await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page'); await b.js(`(location.hash = '#/users', true)`); };
+const rowBtn = (email, label) => `[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes(${JSON.stringify(email)}))?.querySelectorAll('button') && [...[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes(${JSON.stringify(email)})).querySelectorAll('button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
+
+test('LF-04 users: the menu has Users and the screen lists the tenant\'s users from core.users.list (no "not on this instance")', { skip, timeout: TEST_MS }, async () => {
+  assert.ok(await b.js(`!!document.querySelector('.oc-nav a[href="#/users"]')`), 'Users in the menu for the admin');
+  await openUsers();
+  await b.until(`${text('reader@main.local')} && ${text('owner@main.local')}`, 'users list');
+  assert.ok(!(await b.js(text('Not on this instance'))), 'the placeholder is gone');
+});
+
+test('LF-04 users: empty, error with code and request id, no permission — on the real list read', { skip, timeout: TEST_MS }, async () => {
+  const s = { url: usersUrl, hash: '#/users' };
+  let off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: [] }); });
+  try { await b.until(`${main('.bz-state-empty')} || ${text('No other users yet')}`, 'users empty'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-lf04-500' } }));
+  try { await b.until(`${text('INTERNAL_ERROR')} && ${text('req-lf04-500')}`, 'users error'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-lf04-403' } }));
+  try { await b.until(`${main('.bz-state-denied')} || ${text('req-lf04-403')}`, 'users denied'); assert.ok(!(await b.js(text('reader@main.local'))), 'no row on a refusal'); } finally { await off(); }
+  await openUsers(); await b.until(text('reader@main.local'), 'ready again');
+});
+
+test('LF-04 users: one user\'s page from core.users.get, back to the list', { skip, timeout: TEST_MS }, async () => {
+  const [reader] = await pgc("SELECT id::text AS id FROM users WHERE email = 'reader@main.local'");
+  await b.js(`(location.hash = '#/users/${reader.id}', true)`);
+  await b.until(`location.hash === '#/users/${reader.id}' && ${text('reader@main.local')} && !!document.querySelector('.oc-main .bz-udetail, .oc-main [class*=udetail]')`, 'user page');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('reader@main.local')} && location.hash === '#/users/${reader.id}'`, 'F5 keeps the user page');
+});
+
+test('LF-04 users: lock asks for a reason and, when the core says so, the admin\'s password (step-up); the row turns locked; unlock needs a reason only', { skip, timeout: TEST_MS }, async () => {
+  await noStepUp();
+  await openUsers(); await b.until(text('reader@main.local'), 'list');
+  await b.js(`(${rowBtn('reader@main.local', 'Lock…')}.click(), true)`);
+  await b.until(`!!document.querySelector('#bz-lock-reason')`, 'lock sheet');
+  await uval('#bz-lock-reason', 'LF-04 browser test lock');
+  await b.js(`(${dialogBtn('Lock account')}.click(), true)`);
+  await b.until(`!!document.querySelector('#bz-lock-pw')`, 'the core asked for the password (step-up)');
+  await uval('#bz-lock-pw', owner.password);
+  await b.js(`(${dialogBtn('Lock account')}.click(), true)`);
+  await b.until(`!document.querySelector('#bz-lock-reason')`, 'sheet closed after lock');
+  const [r1] = await pgc("SELECT is_active FROM users WHERE email = 'reader@main.local'");
+  assert.equal(r1.is_active, false, 'locked in the database');
+  await b.until(`${rowBtn('reader@main.local', 'Unlock…')} !== undefined || [...document.querySelectorAll('.oc-main tr')].some((r) => r.innerText.includes('reader@main.local') && /Unlock/.test(r.innerText))`, 'row offers unlock');
+  await b.js(`([...[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('reader@main.local')).querySelectorAll('button')].find((x) => /^Unlock/.test(x.innerText.trim())).click(), true)`);
+  await b.until(`!!document.querySelector('#bz-lock-reason')`, 'unlock sheet');
+  assert.ok(!(await b.js(`!!document.querySelector('#bz-lock-pw')`)), 'no password field for unlock');
+  await uval('#bz-lock-reason', 'LF-04 browser test unlock');
+  await b.js(`(${dialogBtn('Unlock')}.click(), true)`);
+  await b.until(`!document.querySelector('#bz-lock-reason')`, 'sheet closed after unlock');
+  const [r2] = await pgc("SELECT is_active FROM users WHERE email = 'reader@main.local'");
+  assert.equal(r2.is_active, true, 'unlocked in the database');
+});
+
+test('LF-04 users: create with a temporary password — step-up asked, the password shown once, the new user listed; no unit scope offered', { skip, timeout: TEST_MS }, async () => {
+  await noStepUp();
+  await openUsers(); await b.until(text('reader@main.local'), 'list');
+  await b.js(`([...document.querySelectorAll('.oc-main button')].find((x) => x.innerText.trim() === '＋ Create user').click(), true)`);
+  await b.until(`!!document.querySelector('#bz-inv-email') && !!document.querySelector('#bz-inv-role option[value="obc_reader"]')`, 'create sheet with roles');
+  await uval('#bz-inv-email', 'lf04-new@main.local'); await uval('#bz-inv-name', 'LF04 New'); await uval('#bz-inv-role', 'obc_reader');
+  await b.js(`(${dialogBtn('Create user')}.click(), true)`);
+  await b.until(`!!document.querySelector('#bz-inv-pw')`, 'the core asked for the password (step-up)');
+  const scopes = await b.js(`[...document.querySelectorAll('[role=dialog] select')].filter((s) => /scope|phạm vi/i.test(s.getAttribute('aria-label') ?? '')).flatMap((s) => [...s.options].map((o) => o.value)).filter(Boolean)`);
+  assert.deepEqual(scopes, ['tenant'], 'only the whole tenant: no unit to pick');
+  await uval('#bz-inv-pw', owner.password);
+  await b.js(`(${dialogBtn('Create user')}.click(), true)`);
+  await b.until(inDialog('Temporary password — shown once'), 'temporary password shown once');
+  await b.js(`(${dialogBtn('Done')}.click(), true)`);
+  await b.until(text('lf04-new@main.local'), 'the new user in the list');
+  const [n] = await pgc("SELECT must_change_password FROM users WHERE email = 'lf04-new@main.local'");
+  assert.equal(n.must_change_password, true, 'must change the temporary password');
   await b.js(`(location.hash = '#/api', true)`);
 });
 

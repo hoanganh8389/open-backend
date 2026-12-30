@@ -409,8 +409,8 @@
         {
           "file": "packages/server/test/ob08-console.test.mjs",
           "status": "PASS",
-          "reason": "30 ca: 30 qua · 0 trượt · 0 bỏ qua",
-          "tests": 30
+          "reason": "31 ca: 31 qua · 0 trượt · 0 bỏ qua",
+          "tests": 31
         },
         {
           "file": "packages/server/test/ob08-files-list.test.mjs",
@@ -421,8 +421,8 @@
         {
           "file": "packages/server/test/ob08-console-browser.test.mjs",
           "status": "PASS",
-          "reason": "59 ca: 59 qua · 0 trượt · 0 bỏ qua",
-          "tests": 59
+          "reason": "64 ca: 64 qua · 0 trượt · 0 bỏ qua",
+          "tests": 64
         }
       ]
     },
@@ -1121,8 +1121,8 @@
     },
     {
       "id": "LF-04",
-      "status": "in-progress",
-      "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 merged (collections, API examples with Copy as curl); users not delivered: the console shows Users as not mounted although core.users.* exists (OB-L1 area, OB-L0 2026-12-31)"
+      "status": "merged",
+      "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 (collections, API examples with Copy as curl); users: the web-shell Users screen on core.users.* in the console (#1293 mounts the actions), admin only, step-up where the core asks, no unit scope — packages/server/test/ob08-console-browser.test.mjs \"LF-04 users\""
     },
     {
       "id": "LF-05",

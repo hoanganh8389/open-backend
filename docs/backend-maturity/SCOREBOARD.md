@@ -82,7 +82,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | LF-01 | OB-L4 | R | P0 | one distribution path; Lean artifact from templates/tarball-app + tools/dong-goi.mjs | LF-00 | merged | #1057, #1058 |
 | LF-02 | OB-L4 | R | P0 | thin bootstrap / preflight / doctor / start wrapper; local admin secret; no silent migrate | LF-01 | merged | #1061 |
 | LF-03 | OB-L2 | T + R (auth) | P0 | sample collection on Entity / Action, A/B policy, auth / session | LF-00 | merged | #1053 |
-| LF-04 | OB-L4 | I / T | P0 | minimal console (users, collection, API examples) + external JS / HTTP consumer | LF-03 | in-progress | #1077 (external JS / HTTP consumer, examples/lean-client); console #1100 merged (collections, API examples with Copy as curl); users not delivered: the console shows Users as not mounted although core.users.* exists (OB-L1 area, OB-L0 2026-12-31) |
+| LF-04 | OB-L4 | I / T | P0 | minimal console (users, collection, API examples) + external JS / HTTP consumer | LF-03 | merged | #1077 (external JS / HTTP consumer, examples/lean-client); console #1100 (collections, API examples with Copy as curl); users: the web-shell Users screen on core.users.* in the console (#1293 mounts the actions), admin only, step-up where the core asks, no unit scope — packages/server/test/ob08-console-browser.test.mjs "LF-04 users" |
 | LF-05 | OB-L2 | Growth + R | P0 | Run Open Backend / Reuse with AI quick start, copy-tested, EN / VI / ZH | LF-01, LF-02 | in-progress | template setup/start + lf05-run test merged; README run block waits on the 0.9.18 release (OB-L0 option B) |
 | LF-06 | OB-L0 | I + code lanes | P0 | gate harness on Trust / UAR / Evidence; external J01–J07 and negative cases; T09 review | LF-01, LF-02, LF-03, LF-04, LF-05 | in-progress | #1041 (board); #1241 journey-evidence@1 + J01–J08 draft (OB-L2, awaiting owner review); runner tools/journey-run.mjs on v0.9.18: J01 PASS, J04 FAIL (no scoped-credential route or guide in 0.9.18), J07 PASS |
 | LF-07 | OB-L3 | Silk owner | P0 | find existing Trust / Business Silk, use it in the sample tests, record reuse | LF-03, LF-06 | merged | docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent |
@@ -152,9 +152,9 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/nguoi-dung.test.mjs` | PASS | 9 ca: 9 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/vai-quyen.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 30 ca: 30 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 31 ca: 31 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-files-list.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 59 ca: 59 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 64 ca: 64 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |

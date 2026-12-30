@@ -444,8 +444,20 @@ export function parseRoute(hash) {
   }
   // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: #/migrations?collection=<key> opens the draft sheet on an existing collection (Q4)
   if (parts[0] === 'migrations') { const c = new URLSearchParams(query).get('collection') ?? ''; return { page: 'migrations', q, ...(MIG_KEY.test(c) ? { collection: c } : {}) }; }
+  // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — #/users?<list query of core.users.list> (the web-shell Users screen keeps its own query) and #/users/<id> (one user)
+  if (parts[0] === 'users') {
+    const id = USER_ID.test(parts[1] ?? '') ? parts[1] : null;
+    return { page: 'users', q, ...(id ? { id } : {}), ...(!id && query ? { search: `?${query}` } : {}) };
+  }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
+}
+
+const USER_ID = /^[0-9]{1,19}$/;
+
+/** [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the menu shows a page only to who may open it: Users needs users:write (the core gates core.users.* with it); every other page as before. */
+export function navVisible(page, perms) {
+  return page !== 'users' || can(perms, 'users:write');
 }
 
 /** Route ⇒ hash (inverse of parseRoute). */
@@ -456,6 +468,7 @@ export function routeHash(r) {
     if (r.tab === 'evidence') for (const k of EV_FILTERS) if (r[k]) u.set(k, r[k]); // // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7
     if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`;
   }
+  if (r.page === 'users') return r.id ? `#/users/${encodeURIComponent(r.id)}` : `#/users${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users
   if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
   // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
   if (r.page === 'migrations' && r.collection) return `#/migrations?${new URLSearchParams({ collection: r.collection })}`; // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5

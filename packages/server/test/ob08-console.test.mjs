@@ -955,3 +955,17 @@ test('p2 cancel on a real server: Run now gives an event id, the console cancels
   const reader = await login(s.app, who.reader);
   assert.equal((await post(reader, '/api/v1/jobs/obc.digest/cancel', req.input, `ob08-cancel-r-${Date.now()}`)).statusCode, 403, 'the server refuses a reader');
 });
+
+// [2026-12-31 02:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users page is in the menu only for users:write; its routes keep the list query and the opened user
+test('model LF-04: Users in the menu only with users:write; #/users routes', () => {
+  assert.equal(M.navVisible('users', ['users:write']), true);
+  assert.equal(M.navVisible('users', ['users:*']), true);
+  assert.equal(M.navVisible('users', ['documents:read', 'devtools:read']), false, 'no users:write ⇒ hidden');
+  assert.equal(M.navVisible('users', []), false);
+  assert.equal(M.navVisible('collections', []), true, 'other pages unchanged');
+  assert.deepEqual(M.parseRoute('#/users'), { page: 'users', q: '' });
+  assert.deepEqual(M.parseRoute('#/users?q=ann&sort=email'), { page: 'users', q: 'ann', search: '?q=ann&sort=email' });
+  assert.deepEqual(M.parseRoute('#/users/42'), { page: 'users', q: '', id: '42' });
+  assert.deepEqual(M.parseRoute('#/users/abc'), { page: 'users', q: '' }, 'not an id ⇒ the list');
+  for (const h of ['#/users', '#/users?q=ann&sort=email', '#/users/42']) assert.equal(M.routeHash(M.parseRoute(h)), h);
+});

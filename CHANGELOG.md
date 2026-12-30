@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users -->
+- **The console has a Users screen (LF-04 done).** `#/users` mounts the core's web-shell Users screen on `core.users.*`, which `createServer({ auth: true })` mounts (#1293):
+  - list, one user's page, create with a temporary password, invite, lock and unlock with a reason;
+  - the admin's password is asked when the core requires step-up (create, lock, reset password);
+  - only people with `users:write` see it in the menu, and the core refuses everyone else;
+  - no unit scope: roles are given for the whole tenant only.
+  - Fix (L-312): since #1277 the console menu had lost its Access group (Users, Roles, Rules), which had slipped into a line comment.
 <!-- [2026-12-31 02:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 -->
 - **J01 names the failing readiness check.** On a 503, `/api/v1/system/health/ready` carries its checks in `error.details`, not in `data`, so the start-ready step printed `checks {}`. It now prints the state, every check, the reason and the error code from the 503 body (on main: `role: fail`).
 

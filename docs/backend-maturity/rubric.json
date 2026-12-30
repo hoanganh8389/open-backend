@@ -1220,8 +1220,8 @@
         "dependsOn": [
           "LF-03"
         ],
-        "status": "in-progress",
-        "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 merged (collections, API examples with Copy as curl); users not delivered: the console shows Users as not mounted although core.users.* exists (OB-L1 area, OB-L0 2026-12-31)"
+        "status": "merged",
+        "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 (collections, API examples with Copy as curl); users: the web-shell Users screen on core.users.* in the console (#1293 mounts the actions), admin only, step-up where the core asks, no unit scope — packages/server/test/ob08-console-browser.test.mjs \"LF-04 users\""
       },
       {
         "id": "LF-05",
