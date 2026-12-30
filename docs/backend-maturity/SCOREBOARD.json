@@ -3,11 +3,11 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 38.8,
+  "score": 37.6,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 95,
+  "checksPass": 94,
   "checksTotal": 95,
   "pillars": [
     {
@@ -696,9 +696,9 @@
       "weight": 6,
       "lane": "OB-L4",
       "owner": "OB-L4",
-      "level": 2,
-      "points": 2.4,
-      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "level": 1,
+      "points": 1.2,
+      "why": "1 check(s) not PASS",
       "estimatePct": 45,
       "checks": [
         {
@@ -715,9 +715,8 @@
         },
         {
           "file": "packages/cli/test/upgrade.test.mjs",
-          "status": "PASS",
-          "reason": "20 ca: 20 qua · 0 trượt · 0 bỏ qua",
-          "tests": 20
+          "status": "UNKNOWN",
+          "reason": "bằng chứng cũ: tệp test đã đổi sau lần đo"
         },
         {
           "file": "packages/server/test/at33-tarball-app-upgrade.test.mjs",
@@ -892,19 +891,19 @@
     }
   ],
   "m2a": {
-    "readiness": 0,
-    "pass": 0,
+    "readiness": 10,
+    "pass": 1,
     "required": 10,
     "gates": [
       {
         "id": "FR01",
         "status": "NOT_RUN",
-        "why": "J01: no record; G01: no status source in this repository"
+        "why": "G01: no status source in this repository"
       },
       {
         "id": "FR02",
         "status": "NOT_RUN",
-        "why": "J01: no record; G15: no status source in this repository"
+        "why": "G15: no status source in this repository"
       },
       {
         "id": "FR03",
@@ -913,13 +912,13 @@
       },
       {
         "id": "FR04",
-        "status": "NOT_RUN",
-        "why": "J03: no record; J04: no record; J05: no record; G02: no status source in this repository; G04: no status source in this repository; G05: no status source in this repository; G06: no status source in this repository; G07: no status source in this repository"
+        "status": "FAIL",
+        "why": "J04 FAIL"
       },
       {
         "id": "FR05",
-        "status": "NOT_RUN",
-        "why": "J02: no record; J04: no record; G08: no status source in this repository; G09: no status source in this repository"
+        "status": "FAIL",
+        "why": "J04 FAIL"
       },
       {
         "id": "FR06",
@@ -928,8 +927,8 @@
       },
       {
         "id": "FR07",
-        "status": "NOT_RUN",
-        "why": "J01: no record; J04: no record"
+        "status": "FAIL",
+        "why": "J04 FAIL"
       },
       {
         "id": "FR08",
@@ -938,8 +937,8 @@
       },
       {
         "id": "FR09",
-        "status": "NOT_RUN",
-        "why": "J07: no record"
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS"
       },
       {
         "id": "FR10",
@@ -949,8 +948,8 @@
     ],
     "journeys": {
       "J01": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "PASS",
+        "why": "record J01-v0.9.18.json"
       },
       "J02": {
         "status": "NOT_RUN",
@@ -961,8 +960,8 @@
         "why": "no record"
       },
       "J04": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step scoped-credential: fail; step client-crud: blocked; step out-of-scope-refused: blocked; step guide-matches: fail"
       },
       "J05": {
         "status": "NOT_RUN",
@@ -973,8 +972,8 @@
         "why": "no record"
       },
       "J07": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "PASS",
+        "why": "record J07-v0.9.18.json"
       },
       "J08": {
         "status": "NOT_RUN",
@@ -1016,7 +1015,7 @@
     {
       "id": "LF-06",
       "status": "in-progress",
-      "ref": "#1041 (board); journey-evidence@1 kind + J01–J08 draft (OB-L2, awaiting owner review): no journey record yet"
+      "ref": "#1041 (board); #1241 journey-evidence@1 + J01–J08 draft (OB-L2, awaiting owner review); runner tools/journey-run.mjs on v0.9.18: J01 PASS, J04 FAIL (no scoped-credential route or guide in 0.9.18), J07 PASS"
     },
     {
       "id": "LF-07",

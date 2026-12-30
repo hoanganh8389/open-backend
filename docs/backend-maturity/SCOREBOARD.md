@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38.8 / 100 · stage M1 · checks 95/95 PASS**
+**Verified score 37.6 / 100 · stage M1 · checks 94/95 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -27,7 +27,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | OB-L3 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB13 Notifications | 3 | C2 | 1.2 | OB-L2 | OB-L2 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB15 Operations / trust | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 45 % | 1 check(s) not PASS |
 | OB16 Silk experience | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 20 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 
 ## Lean requirements still missing
@@ -58,19 +58,19 @@ M1 is open for: none.
 
 ## M2A Launchable Preview gates
 
-**Readiness 0 / 100 (0/10 PASS).** A gate passes only when every journey it lists has a valid `journey-evidence@1` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. G01–G24 have no status source in this repository yet. M2A is a sub-release gate, not a maturity stage.
+**Readiness 10 / 100 (1/10 PASS).** A gate passes only when every journey it lists has a valid `journey-evidence@1` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. G01–G24 have no status source in this repository yet. M2A is a sub-release gate, not a maturity stage.
 
 | Gate | Lane | What | Maps to | Journey | Status | Why |
 |---|---|---|---|---|---|---|
-| FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | NOT_RUN | J01: no record; G01: no status source in this repository |
-| FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | NOT_RUN | J01: no record; G15: no status source in this repository |
+| FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | NOT_RUN | G01: no status source in this repository |
+| FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | NOT_RUN | G15: no status source in this repository |
 | FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | NOT_RUN | J02: no record; J05: no record; G03: no status source in this repository; G04: no status source in this repository |
-| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | NOT_RUN | J03: no record; J04: no record; J05: no record; G02: no status source in this repository; G04: no status source in this repository; G05: no status source in this repository; G06: no status source in this repository; G07: no status source in this repository |
-| FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | NOT_RUN | J02: no record; J04: no record; G08: no status source in this repository; G09: no status source in this repository |
+| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | FAIL | J04 FAIL |
+| FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | FAIL | J04 FAIL |
 | FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | NOT_RUN | J06: no record; G01: no status source in this repository; G05: no status source in this repository; G07: no status source in this repository |
-| FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | NOT_RUN | J01: no record; J04: no record |
+| FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | FAIL | J04 FAIL |
 | FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | NOT_RUN | G19: no status source in this repository; G22: no status source in this repository; G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey |
-| FR09 | OB-L4 | one verified Silk retrieval and use receipt inside the journey (not the M5 independence claim) | LEAN-08 | J07 | NOT_RUN | J07: no record |
+| FR09 | OB-L4 | one verified Silk retrieval and use receipt inside the journey (not the M5 independence claim) | LEAN-08 | J07 | PASS | every journey record valid and every mapped gate PASS |
 | FR10 | OB-L0 | candidate approved, README steps tested, preview limits stated, evidence fresh | G23, G24 | — | NOT_RUN | G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey |
 
 ## Work packages (LF)
@@ -85,7 +85,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | LF-03 | OB-L2 | T + R (auth) | P0 | sample collection on Entity / Action, A/B policy, auth / session | LF-00 | merged | #1053 |
 | LF-04 | OB-L4 | I / T | P0 | minimal console (users, collection, API examples) + external JS / HTTP consumer | LF-03 | in-progress | #1077 (external JS / HTTP consumer, examples/lean-client); console #1100 open |
 | LF-05 | OB-L2 | Growth + R | P0 | Run Open Backend / Reuse with AI quick start, copy-tested, EN / VI / ZH | LF-01, LF-02 | in-progress | template setup/start + lf05-run test merged; README run block waits on the 0.9.18 release (OB-L0 option B) |
-| LF-06 | OB-L0 | I + code lanes | P0 | gate harness on Trust / UAR / Evidence; external J01–J07 and negative cases; T09 review | LF-01, LF-02, LF-03, LF-04, LF-05 | in-progress | #1041 (board); journey-evidence@1 kind + J01–J08 draft (OB-L2, awaiting owner review): no journey record yet |
+| LF-06 | OB-L0 | I + code lanes | P0 | gate harness on Trust / UAR / Evidence; external J01–J07 and negative cases; T09 review | LF-01, LF-02, LF-03, LF-04, LF-05 | in-progress | #1041 (board); #1241 journey-evidence@1 + J01–J08 draft (OB-L2, awaiting owner review); runner tools/journey-run.mjs on v0.9.18: J01 PASS, J04 FAIL (no scoped-credential route or guide in 0.9.18), J07 PASS |
 | LF-07 | OB-L3 | Silk owner | P0 | find existing Trust / Business Silk, use it in the sample tests, record reuse | LF-03, LF-06 | merged | docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent |
 | LF-08 | OB-L0 | R + reviewer | P0 | candidate integration, signing / checksum, approval to publish the Lean preview | LF-01, LF-02, LF-03, LF-04, LF-05, LF-06, LF-07 | planned | — |
 | LF-09 | OB-L1 | T / R / I | P1 | M2B: collection draft (UI or CLI), safe migration plan, external SDK, MCP read | LF-08 | in-progress | slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; slice safe migration plan: packages/cli/test/lf09-collection-migration-plan.test.mjs — migrate draft of a collection = new table + RLS (ENABLE / FORCE / tenant_isolation), plan ignores the draft until renamed, apply with APP_RUNTIME_ROLE gives oc_app DML through default privileges; drop / rename refused by the draft, a hand-written DROP COLUMN shown refused by plan and stopped by apply --dry-run / apply until it carries the review marker; after apply REST = MCP = SDK under oc_app, tenant B NOT_FOUND; collection draft from UI not started |
@@ -189,7 +189,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB14 | `packages/platform/test/ob14-mcp-human-confirm.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/at20-drill-restore.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/cli/test/backup-cli.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
-| OB15 | `packages/cli/test/upgrade.test.mjs` | PASS | 20 ca: 20 qua · 0 trượt · 0 bỏ qua |
+| OB15 | `packages/cli/test/upgrade.test.mjs` | UNKNOWN | bằng chứng cũ: tệp test đã đổi sau lần đo |
 | OB15 | `packages/server/test/at33-tarball-app-upgrade.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/ob15-rate-limit.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
