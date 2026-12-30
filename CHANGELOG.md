@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 -->
+- **J02, J05 and J06 recorded on v0.9.18: all three FAIL, with the cause.** The journey consumer gains J02, J05 and J06 (`tools/journey-consumer.mjs`), and `tools/journey-run.mjs --record` limits what `--write` writes. J02: the temporary-password limits, password change, sign-in and logout revocation pass; `/console/` is 404 in the app 0.9.18 creates. J05: the app has no user, role or unit routes and no protected field, so no scoped user or record can be made. J06: restart keeps the data, `bizcity doctor` has no ✗ line and `npm run up` refuses a pending migration (UAR_SCHEMA_PENDING, nothing applied); it fails because no J03 record and no J05 denial exist to re-check. FR03 and FR06 now read FAIL instead of NOT_RUN.
+
 <!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 -->
 - **Console Logs › Evidence lists the records (OB08-R3 p4b, G7).** Uses `core.evidence.list` (#1254, `devtools:read`), which the app mounts with `EVIDENCE_ACTIONS`.
   - `#/logs?tab=evidence&action=&actor=&ok=&from=&to=`: filters live in the URL; a change replaces the history entry and F5 keeps it. 50 per page with "Load 50 more", newest first.

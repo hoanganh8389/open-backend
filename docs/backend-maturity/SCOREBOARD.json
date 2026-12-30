@@ -1016,26 +1016,26 @@
       },
       {
         "id": "FR03",
-        "status": "NOT_RUN",
-        "why": "J02: no record; J05: no record",
+        "status": "FAIL",
+        "why": "J02, J05 FAIL",
         "scorable": true
       },
       {
         "id": "FR04",
         "status": "FAIL",
-        "why": "J04 FAIL",
+        "why": "J04, J05 FAIL",
         "scorable": true
       },
       {
         "id": "FR05",
         "status": "FAIL",
-        "why": "J04 FAIL",
+        "why": "J02, J04 FAIL",
         "scorable": true
       },
       {
         "id": "FR06",
-        "status": "NOT_RUN",
-        "why": "J06: no record",
+        "status": "FAIL",
+        "why": "J06 FAIL",
         "scorable": true
       },
       {
@@ -1069,8 +1069,8 @@
         "why": "record J01-v0.9.18.json"
       },
       "J02": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step console: fail"
       },
       "J03": {
         "status": "NOT_RUN",
@@ -1081,12 +1081,12 @@
         "why": "step scoped-credential: fail; step client-crud: blocked; step out-of-scope-refused: blocked; step guide-matches: fail"
       },
       "J05": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step two-scopes: fail; step own-scope: blocked; step other-scope-refused: blocked; step protected-field-refused: fail"
       },
       "J06": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step stop-start: fail"
       },
       "J07": {
         "status": "PASS",
