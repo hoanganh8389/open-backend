@@ -464,7 +464,7 @@ AI 让几乎每个人都能写软件。但一个看起来不错、能跑起来�
 
 **Lean Dual Trust：**Zero Core Duplication · Minimal Kernel · Business as Extension · API/MCP First · Pay for What You Use · Stable Contracts · Trust Without Bloat。
 
-发布版本：[0.9.17](https://github.com/hoanganh8389/open-backend/releases/tag/v0.9.17) 是最新的稳定版本，包含 UAR 相关的包；它由发布者签名（`release-manifest.json.sig`，由 `bizcity upgrade plan --release` 检查），相对 0.9.0 只做增量。从 0.8.x 升级，请先阅读 [CHANGELOG](CHANGELOG.md) 中 0.9.0 的条目（有一处不兼容的契约变更）；从 0.7.x 升级，请先阅读 [UPGRADING-0.8](docs/UPGRADING-0.8.md)。[0.7.8](https://github.com/hoanganh8389/open-backend/releases/tag/v0.7.8) 是 0.7 的最后一个版本。见[发布页](https://github.com/hoanganh8389/open-backend/releases)和 [CHANGELOG](CHANGELOG.md)。
+发布版本：[0.9.18](https://github.com/hoanganh8389/open-backend/releases/tag/v0.9.18) 是最新的稳定版本，包含 UAR 相关的包；它由发布者签名（`release-manifest.json.sig`，由 `bizcity upgrade plan --release` 检查），相对 0.9.17 有两处行为变更（缺少租户时行级安全一律拒绝；MCP 写操作需要人工批准），升级前请阅读 [CHANGELOG](CHANGELOG.md) 中 0.9.18 的条目。从 0.8.x 升级，请先阅读 [CHANGELOG](CHANGELOG.md) 中 0.9.0 的条目（有一处不兼容的契约变更）；从 0.7.x 升级，请先阅读 [UPGRADING-0.8](docs/UPGRADING-0.8.md)。[0.7.8](https://github.com/hoanganh8389/open-backend/releases/tag/v0.7.8) 是 0.7 的最后一个版本。见[发布页](https://github.com/hoanganh8389/open-backend/releases)和 [CHANGELOG](CHANGELOG.md)。
 
 | 参考 | 用途 |
 | --- | --- |

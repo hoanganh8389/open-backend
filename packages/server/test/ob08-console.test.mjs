@@ -693,3 +693,81 @@ test('p4 on a real server: the owner reads recent requests, one trace, its links
   assert.equal(rs.statusCode, 403, 'a reader cannot touch the sampling flag');
   } finally { if (!wasOn) { C.disableInspector(); await T2.disableTracing(); env.OTEL_SDK_DISABLED = otel; } }
 });
+
+// [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files model: route, record form, sizes, upload refusals in words, link and revoke requests
+test('model p1: route with target + record, the record form, sizes, upload refusals, link request, revoke only after confirmation', () => {
+  assert.deepEqual(M.parseRoute('#/files?target=note&id=12'), { page: 'files', target: 'note', id: '12' });
+  assert.equal(M.routeHash({ page: 'files', target: 'note', id: '12' }), '#/files?target=note&id=12');
+  assert.deepEqual(M.parseRoute('#/files?target=Bad Target&id=12'), { page: 'files' }, 'a bad target drops both');
+  assert.deepEqual(M.parseRoute('#/files'), { page: 'files' });
+  assert.deepEqual(M.filesOpen('en', 'note', ' 7 '), { route: { page: 'files', target: 'note', id: '7' } });
+  assert.ok(M.filesOpen('en', 'note', '').error);
+  assert.equal(M.sizeText(512), '512 B');
+  assert.equal(M.sizeText(188416), '184 KB');
+  assert.equal(M.sizeText(1258291), '1.2 MB');
+  assert.match(M.uploadError('en', { code: 'FILE_TOO_LARGE', details: { maxBytes: 1048576 } }), /1 MB/);
+  assert.match(M.uploadError('en', { code: 'FILE_TYPE_NOT_ALLOWED', details: { detected: 'html' } }), /html/);
+  assert.match(M.uploadError('vi', { code: 'FILE_QUOTA_EXCEEDED', details: { usedBytes: 2048, quotaBytes: 4096 } }), /2 KB trên 4 KB/);
+  assert.equal(M.uploadError('en', { code: 'X', message: 'other' }), 'other');
+  assert.deepEqual(M.linkRequest({ attachmentId: 9, ttlSec: 300, inline: true }), { action: 'core.files.link', input: { attachmentId: '9', ttlSec: 300, inline: true } });
+  assert.equal(M.linkRequest({ attachmentId: 9, ttlSec: 7200 }), null, 'only the offered lifetimes');
+  assert.equal(M.revokeRequest({ attachmentId: 9, confirmed: false }), null);
+  assert.deepEqual(M.revokeRequest({ attachmentId: 9, confirmed: true }), { method: 'POST', path: '/api/v1/files/link/revoke', body: { attachmentId: '9' } });
+  for (const k of ['nav.files', 'fil.title', 'fil.absent', 'fil.revokeBody']) assert.notEqual(M.tr('vi', k), M.tr('en', k), k);
+});
+
+// [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2: cancel one waiting run (core.jobs.cancel) behind the same confirmation as Run now
+test('model p2 cancel: lock with the reason, one of event id / cron slot, nothing sent until ticked, the refusals in words', () => {
+  const routes = { 'core.jobs.list': {}, 'core.jobs.run': {}, 'core.jobs.cancel': { method: 'POST', path: '/api/v1/jobs/:id/cancel' } };
+  const item = { id: 'obc.digest', module: 'obc', kind: 'schedule', label: 'Daily digest', every: 'daily', pending: 1, retry: 0, dead: 0, lastDoneAt: null, lastError: null };
+  assert.deepEqual(M.jobRows('en', [item], ['settings:write'], routes)[0].cancel, { ok: true });
+  assert.equal(M.jobRows('en', [{ ...item, pending: 0 }], ['settings:write'], routes)[0].cancel, null, 'nothing waiting ⇒ no cancel button');
+  assert.deepEqual(M.jobRows('en', [item], ['documents:read'], routes)[0].cancel.lock, { why: 'Needs settings:write.', how: 'Ask an owner for this permission.' });
+  assert.match(M.jobRows('en', [item], ['settings:write'], { 'core.jobs.run': {} })[0].cancel.lock.how, /JOBS_ACTIONS/, 'not mounted ⇒ says how');
+  const ev = '0f9a3c1e-2b4d-4e6f-8a9b-1c2d3e4f5a6b';
+  const s = { id: 'obc.digest', eventId: ev, slot: '', key: 'k3', confirmed: true };
+  assert.deepEqual(M.cancelRequest('en', s).request, { action: 'core.jobs.cancel', input: { id: 'obc.digest', eventId: ev }, idempotencyKey: 'k3' });
+  assert.deepEqual(M.cancelRequest('en', { ...s, eventId: '', slot: '2026-12-30T07:00' }).request.input, { id: 'obc.digest', slot: '2026-12-30T07:00' });
+  assert.deepEqual(M.cancelRequest('en', { ...s, confirmed: false }), { error: null, request: null }, 'not ticked ⇒ no write');
+  assert.equal(M.cancelRequest('en', { ...s, key: '' }).request, null, 'no key ⇒ no write');
+  assert.deepEqual(M.cancelRequest('en', { ...s, eventId: '' }), { error: null, request: null }, 'nothing named yet ⇒ no error, no write');
+  assert.equal(M.cancelRequest('en', { ...s, slot: '2026-12-30T07:00' }).error, 'Fill in the event id or the cron slot, not both.');
+  assert.equal(M.cancelRequest('en', { ...s, eventId: 'abc' }).error, 'Event id must be a UUID.');
+  assert.equal(M.cancelRequest('vi', { ...s, eventId: '', slot: '30/12 7h' }).error, 'Lượt cron phải có dạng 2026-12-30T07:00.');
+  assert.match(M.cancelError('en', { code: 'NOT_FOUND', message: 'x' }), /No such run/);
+  assert.equal(M.cancelError('en', { code: 'CONFLICT', details: { reason: 'JOB_RUN_NOT_PENDING', status: 'skipped', attempts: 0 } }),
+    'This run is no longer waiting (skipped, 0 attempts). Only a run that has not started can be cancelled.');
+  assert.equal(M.cancelError('en', { code: 'INTERNAL_ERROR', message: 'boom' }), 'boom');
+});
+
+test('p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer({ actions: await F.opsActions() });
+  handles.push(s);
+  const owner = await login(s.app, who.owner);
+  const post = (h2, u, payload, key) => s.app.inject({ method: 'POST', url: u, headers: { ...h2, ...(key ? { 'idempotency-key': key } : {}) }, payload });
+  const pendingOf = async () => (await s.app.inject({ method: 'GET', url: '/api/v1/jobs', headers: owner })).json().data.items.find((i) => i.id === 'obc.digest').pending;
+  const ran = await post(owner, '/api/v1/jobs/obc.digest/run', { id: 'obc.digest' }, `ob08-cancel-run-${Date.now()}`);
+  assert.equal(ran.statusCode, 200, ran.body);
+  const eventId = ran.json().data.eventId;
+  const before = await pendingOf();
+  assert.ok(before >= 1);
+  const req = M.cancelRequest('en', { id: 'obc.digest', eventId, slot: '', key: `ob08-cancel-${Date.now()}`, confirmed: true }).request;
+  const c1 = await post(owner, `/api/v1/jobs/${req.input.id}/cancel`, req.input, req.idempotencyKey);
+  assert.equal(c1.statusCode, 200, c1.body);
+  assert.deepEqual(c1.json().data, { id: 'obc.digest', eventId, cancelled: true });
+  assert.equal(await pendingOf(), before - 1, 'the run no longer waits');
+  const same = await post(owner, `/api/v1/jobs/${req.input.id}/cancel`, req.input, req.idempotencyKey);
+  assert.deepEqual(same.json().data, c1.json().data, 'the same key (a retry in the sheet) answers the same');
+  const c2 = await post(owner, '/api/v1/jobs/obc.digest/cancel', req.input, `ob08-cancel-2-${Date.now()}`);
+  assert.equal(c2.statusCode, 409, c2.body);
+  const e2 = c2.json().error;
+  assert.equal(M.cancelError('en', e2), 'This run is no longer waiting (skipped, 0 attempts). Only a run that has not started can be cancelled.');
+  const c3 = await post(owner, '/api/v1/jobs/obc.digest/cancel', { id: 'obc.digest', eventId: '0f9a3c1e-2b4d-4e6f-8a9b-1c2d3e4f5a6b' }, `ob08-cancel-3-${Date.now()}`);
+  assert.equal(c3.statusCode, 404, c3.body);
+  assert.match(M.cancelError('en', c3.json().error), /No such run/);
+  const c4 = await post(owner, '/api/v1/jobs/obc.digest/cancel', { id: 'obc.digest', slot: '2026-12-30T07:00' }, `ob08-cancel-4-${Date.now()}`);
+  assert.equal(c4.statusCode, 404, 'a cron slot that is not due has no run');
+  const reader = await login(s.app, who.reader);
+  assert.equal((await post(reader, '/api/v1/jobs/obc.digest/cancel', req.input, `ob08-cancel-r-${Date.now()}`)).statusCode, 403, 'the server refuses a reader');
+});

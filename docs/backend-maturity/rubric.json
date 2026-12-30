@@ -192,7 +192,8 @@
         "packages/platform/test/stab-ps02-query-budget.test.mjs",
         "packages/platform/test/lf03-lean-collection-journey.test.mjs",
         "packages/platform/test/lf09-mcp-collection-read.test.mjs",
-        "packages/platform/test/lf09-sdk-collection-read.test.mjs"
+        "packages/platform/test/lf09-sdk-collection-read.test.mjs",
+        "packages/server/test/fr04-artifact-collection.test.mjs"
       ]
     },
     {
@@ -231,7 +232,8 @@
         "packages/cli/test/migration-meta.test.mjs",
         "packages/platform/test/ob05-r2-migration-draft.test.mjs",
         "packages/cli/test/ob05-r2-migrate-draft.test.mjs",
-        "packages/cli/test/lf09-collection-migration-plan.test.mjs", "packages/platform/test/lf09-draft-grants-note.test.mjs"
+        "packages/cli/test/lf09-collection-migration-plan.test.mjs",
+        "packages/platform/test/lf09-draft-grants-note.test.mjs"
       ]
     },
     {
@@ -328,8 +330,8 @@
           "id": "OB08-R3",
           "stage": "M3",
           "what": "files, jobs / events, logs, API playground screens",
-          "status": "missing",
-          "ref": "core/jobs-actions.ts has no screen"
+          "status": "partial",
+          "ref": "console ops screens built from the approved mockup docs/ui/mockup-src/console-ops.html (#1105). Frame ⇒ check: p1 Files #1229 (packages/server/test/ob08-files-list.test.mjs on real Fastify + Postgres: guest 401, reader 403, viewer read-only, other tenant 404, per-server targets; model test in ob08-console.test.mjs); p2 Jobs + p3 Events #1172, Live chip #1185 (ob08-console 'p2 / p3 on a real server', 'p3 Live on a real server'); p4 Logs + p5 Playground + p6 write confirmation #1191 (ob08-console 'p4 on a real server', 'p5 · p6 on a real server' + model tests). p7 + p8 in a real headless browser against the same server: packages/server/test/ob08-console-browser.test.mjs (each of p1…p5 shows loading, empty, error with code + Retry, and no permission (403); writes locked with the reason for a read-only person; at 390 px one column, no sideways scroll, tables as labelled cards, 44 px buttons, sheets from the bottom; 1400 px keeps table heads; mutations: the phone media block off ⇒ 5 p8 tests red, 403 read as error ⇒ 5 denied tests red). Job cancel on p2 (core.jobs.cancel, same confirm-tick sheet): ob08-console 'p2 cancel on a real server' + model test, ob08-console-browser 'p2 cancel'. Partial because of API gaps G5 dead-letter rows, G6 live domain-event stream, G7 log browsing (docs/ui/CONSOLE-OPS.md §3)"
         }
       ],
       "checks": [
@@ -337,7 +339,9 @@
         "packages/web-shell/test/nguoi-dung.test.mjs",
         "packages/web-shell/test/vai-quyen.test.mjs",
         "packages/web-shell/test/cai-dat.test.mjs",
-        "packages/server/test/ob08-console.test.mjs"
+        "packages/server/test/ob08-console.test.mjs",
+        "packages/server/test/ob08-files-list.test.mjs",
+        "packages/server/test/ob08-console-browser.test.mjs"
       ]
     },
     {
@@ -616,8 +620,8 @@
           "id": "OB16-R2",
           "stage": "M3",
           "what": "independent agent reuses a canonical Silk with receipts",
-          "status": "partial",
-          "ref": "fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner"
+          "status": "present",
+          "ref": "LEAN-08 (owner decision 2026-12-29, Q-LEAN08 = C / A / A): a context-free AI agent — NOT a different person — in a new temporary folder outside every repository, given only the public README, the Silk catalog and a one-paragraph task, chose and reused platform.i18n-locale-invariants@0.1.0 in a new app; receipt pinned byte-for-byte at docs/receipts/external/lean08-stock-labels@88451e23/ (SOURCE.json sha256, coreRef v0.9.17; prompt, transcript, given / not given / still had, refused negative case), checked by tools/silk-ref.mjs pinned at SOURCE.coreRef (L-278, #1213) and packages/cli/test/lean08-independent-silk.test.mjs (#1211). Earlier: fail-closed reference check (#1093) and the open-kiot receipt pinned at docs/receipts/external/open-kiot@4960488c (open-kiot #303), core-owner reuse. Still open: reuse by an outside party (product level C5)."
         }
       ],
       "checks": [
@@ -625,7 +629,8 @@
         "packages/cli/test/silk-intake.test.mjs",
         "packages/platform/test/ob16-silk-ref.test.mjs",
         "packages/platform/test/ob16-external-receipt.test.mjs",
-        "packages/platform/test/lf07-silk-reuse.test.mjs"
+        "packages/platform/test/lf07-silk-reuse.test.mjs",
+        "packages/cli/test/lean08-independent-silk.test.mjs"
       ]
     }
   ],
@@ -987,8 +992,8 @@
           "LF-01",
           "LF-02"
         ],
-        "status": "planned",
-        "ref": null
+        "status": "in-progress",
+        "ref": "template setup/start + lf05-run test merged; README run block waits on the 0.9.18 release (OB-L0 option B)"
       },
       {
         "id": "LF-06",

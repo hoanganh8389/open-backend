@@ -26,13 +26,15 @@ test('xepLoai: chỉ xoá mồ côi đủ cũ không ai nối; --hau-to xoá đ�
     { name: 'oc_t_a_cccccc', bytes: 1, conns: 0, created: moi },  // mồ côi nhưng mới (bản sao repo khác đang chạy?)
     { name: 'oc_t_a_dddddd', bytes: 1, conns: 0, created: null }, // không biết tuổi
     { name: 'oc_t_a_eeeeee', bytes: 1, conns: 0, created: cu },   // --giu
+    { name: 'oc_t_a_bbbbbb_p12_ab12', bytes: 1, conns: 0, created: cu }, // [2026-12-30 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: tên riêng tiến trình của worktree mồ côi ⇒ xoá
+    { name: 'oc_t_a_aaaaaa_p12_ab12', bytes: 1, conns: 0, created: cu }, // … của worktree còn ⇒ giữ (tiến trình chết: _csdl.mjs tự quét)
     { name: 'postgres', bytes: 1, conns: 0, created: cu }, { name: 'oc_t_"; drop', bytes: 1, conns: 0, created: cu },
   ];
   const song = new Map([['aaaaaa', 'D:/x']]);
   const loai = (o) => Object.fromEntries(xepLoai(rows, { song, now, ...o }).map((r) => [r.name, r.loai]));
-  assert.deepEqual(loai({ giu: new Set(['eeeeee']) }), { oc_t_a_aaaaaa: 'giu', oc_t_a_bbbbbb: 'xoa', oc_t_b_bbbbbb: 'giu', oc_t_a_cccccc: 'giu', oc_t_a_dddddd: 'giu', oc_t_a_eeeeee: 'giu' });
+  assert.deepEqual(loai({ giu: new Set(['eeeeee']) }), { oc_t_a_aaaaaa: 'giu', oc_t_a_bbbbbb: 'xoa', oc_t_b_bbbbbb: 'giu', oc_t_a_cccccc: 'giu', oc_t_a_dddddd: 'giu', oc_t_a_eeeeee: 'giu', oc_t_a_bbbbbb_p12_ab12: 'xoa', oc_t_a_aaaaaa_p12_ab12: 'giu' });
   assert.equal(loai({ cuHonGio: 0 }).oc_t_a_cccccc, 'xoa');
-  assert.deepEqual(loai({ chi: 'aaaaaa' }), { oc_t_a_aaaaaa: 'xoa', oc_t_a_bbbbbb: 'giu', oc_t_b_bbbbbb: 'giu', oc_t_a_cccccc: 'giu', oc_t_a_dddddd: 'giu', oc_t_a_eeeeee: 'giu' });
+  assert.deepEqual(loai({ chi: 'aaaaaa' }), { oc_t_a_aaaaaa: 'xoa', oc_t_a_bbbbbb: 'giu', oc_t_b_bbbbbb: 'giu', oc_t_a_cccccc: 'giu', oc_t_a_dddddd: 'giu', oc_t_a_eeeeee: 'giu', oc_t_a_bbbbbb_p12_ab12: 'giu', oc_t_a_aaaaaa_p12_ab12: 'xoa' });
   assert.equal(loai({ chi: 'bbbbbb' }).oc_t_b_bbbbbb, 'giu', 'đang có phiên nối ⇒ giữ cả khi chọn đích danh');
 });
 

@@ -1,0 +1,386 @@
+{
+  "schema": "ob15-restore-phases@1",
+  "targetDumpMB": 1024,
+  "measuredAt": "2026-12-29T17:18:54.314Z",
+  "commit": "a31ffd8cd9e4311902f1eccb7a93227b4faedfd8",
+  "dirty": true,
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGiB": 64,
+    "node": "v24.15.0",
+    "postgres": "16.15",
+    "pgTools": "docker exec ob-l4-drill-pg (pg_dump / pg_restore)"
+  },
+  "preconditions": {
+    "pgContainer": "ob-l4-drill-pg",
+    "pgHost": "127.0.0.1",
+    "pgPort": 55631,
+    "dedicatedPg": true,
+    "notes": [
+      "Dedicated Postgres container ob-l4-drill-pg (127.0.0.1:55631, postgres:16-alpine, docker defaults), not ob-baseline-pg; the wal_level=minimal variant restarts this container and resets it afterwards.",
+      "Other lanes' tests (and OB-L4's own maturity rerun / gate on ob-baseline-pg) ran on the same machine during this run and shared its CPU and disk.",
+      "One run per variant, as asked: each number is a single run, not a median.",
+      "The container was paused 11:18–11:32 PM (+07:00) during the export at OB-L0's request; every restore below ran after the resume, when the other lanes were back and the CPU was shared again.",
+      "Run-to-run drift: the data copy (COPY) phase is not changed by maintenance_work_mem or max_parallel_maintenance_workers, yet it took 464 s in the baseline and 333–335 s in those two runs; read differences under about 30% as noise from the shared machine, not as a setting effect."
+    ]
+  },
+  "data": {
+    "tables": {
+      "business_documents": 2027941,
+      "document_versions": 2027941
+    },
+    "linesPerDocument": 8,
+    "perDocDumpBytes": 529,
+    "seedMs": 2130667,
+    "dbBytes": 5813738519,
+    "dumpBytes": 1074106658,
+    "exportMs": null,
+    "dockerCopyOutMs": 18197,
+    "dockerCopyInMs": 54273,
+    "format": "pg_dump --format=custom (the product format), kept inside the container: restoreMs below excludes the docker cp the size drill includes",
+    "exportNote": "Export time dropped (OB-L0 2026-12-29): the container was paused from 11:18 to 11:32 PM during pg_dump at OB-L0's request, so the measured 1,018,114 ms is not an export time."
+  },
+  "runs": [
+    {
+      "name": "baseline",
+      "scope": "none",
+      "settings": {},
+      "flags": [],
+      "restoreMs": 508455,
+      "phases": {
+        "schema": 1501,
+        "data": 463738,
+        "index": 14696,
+        "constraint": 28344,
+        "other": 176
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 244112
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 219577
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 14667
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.business_documents business_documents_tenant_id_doc_ref_key\"",
+          "ms": 5887
+        },
+        {
+          "phase": "index",
+          "name": "creating INDEX \"public.business_documents_status_idx\"",
+          "ms": 4339
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 0,
+      "savedPct": 0
+    },
+    {
+      "name": "maintenance_work_mem=1GB",
+      "scope": "session",
+      "settings": {
+        "maintenance_work_mem": "1GB"
+      },
+      "flags": [],
+      "restoreMs": 365853,
+      "phases": {
+        "schema": 1421,
+        "data": 333398,
+        "index": 10686,
+        "constraint": 20119,
+        "other": 229
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 175508
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 157857
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 13007
+        },
+        {
+          "phase": "index",
+          "name": "creating INDEX \"public.business_documents_no_idx\"",
+          "ms": 3214
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.business_documents business_documents_tenant_id_doc_ref_key\"",
+          "ms": 3158
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 142602,
+      "savedPct": 28
+    },
+    {
+      "name": "max_parallel_maintenance_workers=4",
+      "scope": "session",
+      "settings": {
+        "max_parallel_maintenance_workers": "4"
+      },
+      "flags": [],
+      "restoreMs": 372881,
+      "phases": {
+        "schema": 1392,
+        "data": 334885,
+        "index": 10508,
+        "constraint": 25938,
+        "other": 157
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 171683
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 163165
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 10433
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_pkey\"",
+          "ms": 5372
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.business_documents business_documents_tenant_id_doc_ref_key\"",
+          "ms": 4225
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 135574,
+      "savedPct": 26.7
+    },
+    {
+      "name": "synchronous_commit=off",
+      "scope": "session",
+      "settings": {
+        "synchronous_commit": "off"
+      },
+      "flags": [],
+      "restoreMs": 357550,
+      "phases": {
+        "schema": 748,
+        "data": 318426,
+        "index": 11930,
+        "constraint": 26253,
+        "other": 192
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 165039
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 153358
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 10731
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.business_documents business_documents_tenant_id_doc_ref_key\"",
+          "ms": 3939
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_pkey\"",
+          "ms": 3801
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 150905,
+      "savedPct": 29.7
+    },
+    {
+      "name": "single-transaction",
+      "scope": "restore flag",
+      "settings": {},
+      "flags": [
+        "--single-transaction"
+      ],
+      "restoreMs": 332374,
+      "phases": {
+        "schema": 632,
+        "data": 309648,
+        "index": 10480,
+        "constraint": 11440,
+        "other": 173
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 173910
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 135712
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.business_documents business_documents_tenant_id_doc_ref_key\"",
+          "ms": 3564
+        },
+        {
+          "phase": "index",
+          "name": "creating INDEX \"public.business_documents_no_idx\"",
+          "ms": 3087
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 3022
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 176081,
+      "savedPct": 34.6
+    },
+    {
+      "name": "wal_level=minimal + single-transaction",
+      "scope": "server (restart)",
+      "settings": {},
+      "flags": [
+        "--single-transaction"
+      ],
+      "server": {
+        "wal_level": "minimal",
+        "max_wal_senders": "0"
+      },
+      "restoreMs": 323662,
+      "phases": {
+        "schema": 563,
+        "data": 299720,
+        "index": 12512,
+        "constraint": 10722,
+        "other": 145
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 150530
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 149166
+        },
+        {
+          "phase": "index",
+          "name": "creating INDEX \"public.business_documents_status_idx\"",
+          "ms": 3606
+        },
+        {
+          "phase": "index",
+          "name": "creating INDEX \"public.business_documents_type_idx\"",
+          "ms": 3489
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 3241
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 184793,
+      "savedPct": 36.3
+    },
+    {
+      "name": "combined session (mwm 1GB + 4 maintenance workers + sync off)",
+      "scope": "session",
+      "settings": {
+        "maintenance_work_mem": "1GB",
+        "max_parallel_maintenance_workers": "4",
+        "synchronous_commit": "off"
+      },
+      "flags": [],
+      "restoreMs": 385546,
+      "phases": {
+        "schema": 797,
+        "data": 356506,
+        "index": 8877,
+        "constraint": 19151,
+        "other": 214
+      },
+      "top": [
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.document_versions\"",
+          "ms": 183350
+        },
+        {
+          "phase": "data",
+          "name": "processing data for table \"public.business_documents\"",
+          "ms": 173112
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_pkey\"",
+          "ms": 9684
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.document_versions document_versions_tenant_id_doc_ref_version_key\"",
+          "ms": 3813
+        },
+        {
+          "phase": "constraint",
+          "name": "creating CONSTRAINT \"public.business_documents business_documents_tenant_id_doc_ref_key\"",
+          "ms": 2727
+        }
+      ],
+      "verboseLines": 1050,
+      "restoredDocuments": 2027941,
+      "savedVsBaselineMs": 122909,
+      "savedPct": 24.2
+    }
+  ],
+  "approvedRtoMs": 300000,
+  "under5MinRestoreOnly": [],
+  "note": "One run per variant (as asked): a single number, not a median. Restore only (no migrate / first ready, which took 3–11 s in the size drill). Server-level variants restart this run's own container and reset afterwards.",
+  "dirtyNote": "dirty=true only because a new unit test file (packages/server/test/ob15-restore-phases.test.mjs) was added in the worktree during the run; the measuring code is the committed one at this commit."
+}

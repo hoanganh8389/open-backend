@@ -25,7 +25,8 @@ export interface ModuleManifestLike {
   /** 1.x — ports the module provides / requires, with version (exact for provides, range for requires). */
   ports?: ModulePorts;
   /** 1.x — a requirement (capability or port) the module can run without, and how the missing part behaves. */
-  degradation?: Record<string, DegradationMode>;
+  // [2026-12-29 11:03 AM Johnny Chu - Chu Hoàng Anh] L-297 — import JSON cho kiểu string, không phải chữ cố định: kiểu nhận string, `degradation` được manifestFieldErrors kiểm lúc nạp
+  degradation?: Record<string, DegradationMode | (string & {})>;
   /** Shared libraries the module uses (1.5); 1.x adds an optional pin: `version` + `contentHash`. */
   libraries?: ModuleLibraryDecl[];
   actions?: string[];
@@ -133,9 +134,10 @@ export interface ModulePortRef { name: string; version: string }
 export interface ModulePorts { provides?: ModulePortRef[]; requires?: ModulePortRef[] }
 /**
  * A shared library declaration (`libraries[]`): id, fields, date basis, required flag and, from 1.x, an optional pin (`version`, `contentHash`).
+ * `at` accepts any string because a JSON import is typed that way; only `docDate` and `today` have a meaning.
  * @bizcity-role CTR GRD
  */
-export interface ModuleLibraryDecl { id: string; fields?: string[]; at?: 'docDate' | 'today'; required?: boolean; version?: string; contentHash?: string }
+export interface ModuleLibraryDecl { id: string; fields?: string[]; at?: 'docDate' | 'today' | (string & {}); required?: boolean; version?: string; contentHash?: string }
 
 const SEMVER_X = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const DIGEST_RE = /^sha256:[0-9a-f]{64}$/;

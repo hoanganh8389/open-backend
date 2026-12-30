@@ -81,3 +81,24 @@ test('kiem-i18n ở mức chặn và cần bizcity-platform (thiếu ⇒ SKIP, k
   const m = DANH_SACH.find((x) => x.ten === 'kiem-i18n --check');
   assert.ok(m && (m.muc ?? 'chan') === 'chan' && m.canNen === true, JSON.stringify(m));
 });
+
+// [2026-12-30 12:30 AM Johnny Chu - Chu Hoàng Anh] OB-L1 — #1193 đổi tệp của minimal-app + personal-assets mà không ghi lại digest (TPL-4); cổng không có
+//   máy kiểm khuôn nên không thấy. Nay cổng chạy `opensilk-template list` ở mức chặn: một khuôn sửa tệp mà không `digest --write` ⇒ thoát 1.
+test('khuôn đổi tệp mà không ghi lại digest ⇒ máy kiểm khuôn của cổng thoát 1 (TPL-4); khuôn trong repo ⇒ 0', async () => {
+  const { cpSync, readFileSync: rf, rmSync } = await import('node:fs');
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const m = DANH_SACH.find((x) => x.ten === 'opensilk-template list');
+  assert.ok(m && (m.muc ?? 'chan') === 'chan' && !m.canNen && m.nhom === undefined, JSON.stringify(m));
+  const run = (env = {}) => spawnSync(process.execPath, [m.tep, ...(m.doi ?? [])], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60_000 });
+  assert.equal(run().status, 0, 'khuôn trong repo khớp digest');
+  const reg = mkdtempSync(path.join(tmpdir(), 'kiem-tm-khuon-'));
+  try {
+    const root = fileURLToPath(new URL('../../..', import.meta.url));
+    const copy = path.join(reg, 'minimal-app-sua');
+    cpSync(path.join(root, 'templates', 'minimal-app'), copy, { recursive: true, filter: (s) => !s.includes('node_modules') });
+    writeFileSync(path.join(copy, 'run.mjs'), `${rf(path.join(copy, 'run.mjs'), 'utf8')}\n// đổi một dòng, không ghi lại digest\n`);
+    const r = run({ OPENSILK_TEMPLATES: reg });
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout + r.stderr, /TPL-4/);
+  } finally { rmSync(reg, { recursive: true, force: true }); }
+});

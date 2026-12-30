@@ -145,12 +145,16 @@ async function notificationActions(own: Set<string>): Promise<unknown[]> {
   const n = await import('@bizcity/platform/core/notify-rules');
   return [n.notifyMineAction, n.notifyReadAction, n.notifyPrefsAction, n.notifyPrefsSetAction].filter((a) => !own.has(a.id));
 }
-async function mountFiles(app: FastifyInstance, o: NonNullable<CreateServerOptions['files']>): Promise<void> {
+// [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — one checked upload configuration for the routes and the list actions (OB-L3 nit on #1229)
+async function fileConfigOf(o: NonNullable<CreateServerOptions['files']>) {
   const cfg = typeof o === 'object' ? o : {};
-  await (await import('@bizcity/platform/core/file-links')).mountFileLinks(app as never);
-  await (await import('@bizcity/platform/core/file-links-upload')).mountFileUploads(app as never, {
+  return (await import('@bizcity/platform/core/file-links-upload')).resolveFileUploads({
     targets: cfg.uploads ?? [], ...(cfg.quotaBytes !== undefined ? { quotaBytes: cfg.quotaBytes } : {}), ...(cfg.linkTtlSec !== undefined ? { linkTtlSec: cfg.linkTtlSec } : {}),
   });
+}
+async function mountFiles(app: FastifyInstance, fileCfg: import('@bizcity/platform/core/file-links-upload').FileUploadConfig): Promise<void> {
+  await (await import('@bizcity/platform/core/file-links')).mountFileLinks(app as never);
+  await (await import('@bizcity/platform/core/file-links-upload')).mountFileUploads(app as never, fileCfg);
 }
 async function mountStreams(app: FastifyInstance, o: NonNullable<CreateServerOptions['streams']>): Promise<void> {
   const { notifications = true, events = true, ...tune } = typeof o === 'object' ? o : {};
@@ -356,11 +360,17 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
       // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
       ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)
+      ...(opts.files ? (await import('@bizcity/platform/core/file-links-upload')).FILE_LIST_ACTIONS.filter((a) => !own.has(a.id)) : []),
       ...(opts.notifications ? await notificationActions(own) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
+    // [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) the file targets + default quota of THIS server, bound before the actions (core.files.targets / core.files.list read them per request)
+    // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — resolved once here, then the same value goes to bindFileList (now) and mountFileUploads (below)
+    const fileCfg = opts.files ? await fileConfigOf(opts.files) : null;
+    if (fileCfg) (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, fileCfg);
     mountActions(app, actions as never);
     // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
-    if (opts.files) await mountFiles(app, opts.files);
+    if (fileCfg) await mountFiles(app, fileCfg);
     if (opts.streams) await mountStreams(app, opts.streams);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
     if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
@@ -646,6 +656,32 @@ export async function createFirstOwner(input: import('@bizcity/platform/core/fir
   const [{ db }, { createFirstOwner: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
   return run(db, input);
 }
+
+// [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — thêm đơn vị / người dùng quyền hạn chế lúc triển khai (`ops tenant add`, `ops user add`); vai migration, KHÔNG action / HTTP / MCP
+/**
+ * Add one more tenant (migration role, deploy time; the first tenant comes from bootstrap). Refuses an existing code. Writes an audit row.
+ * Add its owner next with `createFirstOwner({ tenantCode })`. Close the pool with closeDatabase().
+ * @bizcity-role GRD DAT
+ */
+export async function addTenant(input: import('@bizcity/platform/core/first-owner').AddTenantInput): Promise<import('@bizcity/platform/core/first-owner').AddTenantResult> {
+  await preflightCore();
+  const [{ db }, { addTenant: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+/**
+ * Add a user with a limited role (registered, not admin, without users:write / roles:write) to a tenant (migration role, deploy time).
+ * Returns a temporary password to write to a private file once; it must be changed at the first sign-in. Writes an audit row.
+ * @bizcity-role GRD DAT
+ */
+export async function addUser(input: import('@bizcity/platform/core/first-owner').AddUserInput): Promise<import('@bizcity/platform/core/first-owner').AddUserResult> {
+  await preflightCore();
+  const [{ db }, { addUser: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+// [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — app ngoài monorepo (tarball) đăng ký vai của nó (vd viewer = documents:read) mà không phải import @bizcity/platform
+export { registerRoles, type RoleDef } from '@bizcity/platform/core/roles';
 
 /**
  * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.

@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38 / 100 · stage M1 · checks 91/91 PASS**
+**Verified score 38.8 / 100 · stage M1 · checks 95/95 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -28,15 +28,14 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB13 Notifications | 3 | C2 | 1.2 | OB-L2 | OB-L2 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB16 Silk experience | 4 | C1 | 0.8 | OB-L3 | OB-L3 | 20 % | Lean requirement missing: OB16-R2 |
+| OB16 Silk experience | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 20 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 
 ## Lean requirements still missing
 
 | Requirement | Stage | What | Where |
 |---|---|---|---|
-| OB08-R3 | M3 | files, jobs / events, logs, API playground screens | core/jobs-actions.ts has no screen |
+| OB08-R3 | M3 | files, jobs / events, logs, API playground screens | console ops screens built from the approved mockup docs/ui/mockup-src/console-ops.html (#1105). Frame ⇒ check: p1 Files #1229 (packages/server/test/ob08-files-list.test.mjs on real Fastify + Postgres: guest 401, reader 403, viewer read-only, other tenant 404, per-server targets; model test in ob08-console.test.mjs); p2 Jobs + p3 Events #1172, Live chip #1185 (ob08-console 'p2 / p3 on a real server', 'p3 Live on a real server'); p4 Logs + p5 Playground + p6 write confirmation #1191 (ob08-console 'p4 on a real server', 'p5 · p6 on a real server' + model tests). p7 + p8 in a real headless browser against the same server: packages/server/test/ob08-console-browser.test.mjs (each of p1…p5 shows loading, empty, error with code + Retry, and no permission (403); writes locked with the reason for a read-only person; at 390 px one column, no sideways scroll, tables as labelled cards, 44 px buttons, sheets from the bottom; 1400 px keeps table heads; mutations: the phone media block off ⇒ 5 p8 tests red, 403 read as error ⇒ 5 denied tests red). Job cancel on p2 (core.jobs.cancel, same confirm-tick sheet): ob08-console 'p2 cancel on a real server' + model test, ob08-console-browser 'p2 cancel'. Partial because of API gaps G5 dead-letter rows, G6 live domain-event stream, G7 log browsing (docs/ui/CONSOLE-OPS.md §3) |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), targets approved by the owner 2026-12-29 (RTO ≤ 5 min at the measured small size, met; one export every 24 h; docs/ops/OB15-SLO-RTO-RPO.md); size-scaled drill at ~1 GB dump does not meet 5 min on this machine (docs/ops/ob15-rto-size-1024mb.json); CI still missing (ADR-0016), so partial |
-| OB16-R2 | M3 | independent agent reuses a canonical Silk with receipts | fail-closed reference check for reused Silks (#1093, 489ac861, tools/silk-ref.mjs); open-kiot reuses platform.i18n-locale-invariants R01 with receipt docs/receipts/SILK-I18N-R01.json (open-kiot #303, 4960488c). the external receipt is pinned byte-for-byte at docs/receipts/external/open-kiot@4960488c (source commit + sha256 in SOURCE.json) and verified by tools/silk-ref.mjs pinned (hash mismatch fails). Not yet: reuse by an agent independent of the core owner |
 
 ## Gates
 
@@ -85,7 +84,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | LF-02 | OB-L4 | R | P0 | thin bootstrap / preflight / doctor / start wrapper; local admin secret; no silent migrate | LF-01 | merged | #1061 |
 | LF-03 | OB-L2 | T + R (auth) | P0 | sample collection on Entity / Action, A/B policy, auth / session | LF-00 | merged | #1053 |
 | LF-04 | OB-L4 | I / T | P0 | minimal console (users, collection, API examples) + external JS / HTTP consumer | LF-03 | in-progress | #1077 (external JS / HTTP consumer, examples/lean-client); console #1100 open |
-| LF-05 | OB-L2 | Growth + R | P0 | Run Open Backend / Reuse with AI quick start, copy-tested, EN / VI / ZH | LF-01, LF-02 | planned | — |
+| LF-05 | OB-L2 | Growth + R | P0 | Run Open Backend / Reuse with AI quick start, copy-tested, EN / VI / ZH | LF-01, LF-02 | in-progress | template setup/start + lf05-run test merged; README run block waits on the 0.9.18 release (OB-L0 option B) |
 | LF-06 | OB-L0 | I + code lanes | P0 | gate harness on Trust / UAR / Evidence; external J01–J07 and negative cases; T09 review | LF-01, LF-02, LF-03, LF-04, LF-05 | in-progress | #1041 (board) |
 | LF-07 | OB-L3 | Silk owner | P0 | find existing Trust / Business Silk, use it in the sample tests, record reuse | LF-03, LF-06 | merged | docs/receipts/LF-07-lean-silk-reuse.json + packages/platform/test/lf07-silk-reuse.test.mjs: lean-notes sample tests reuse trust.authorization, trust.effect-uniqueness, trust.idempotency (R01 each), checked by tools/silk-ref.mjs; core-owner reuse, not the OB16-R2 independent agent |
 | LF-08 | OB-L0 | R + reviewer | P0 | candidate integration, signing / checksum, approval to publish the Lean preview | LF-01, LF-02, LF-03, LF-04, LF-05, LF-06, LF-07 | planned | — |
@@ -132,6 +131,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB04 | `packages/platform/test/lf03-lean-collection-journey.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/lf09-mcp-collection-read.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB04 | `packages/platform/test/lf09-sdk-collection-read.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
+| OB04 | `packages/server/test/fr04-artifact-collection.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/migrate.test.mjs` | PASS | 12 ca: 12 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/schema-snapshot.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB05 | `packages/platform/test/stab-sm01-migration-integrity.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
@@ -153,7 +153,9 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/nguoi-dung.test.mjs` | PASS | 9 ca: 9 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/vai-quyen.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 20 ca: 20 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 23 ca: 23 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-files-list.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 28 ca: 28 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |
@@ -196,6 +198,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB16 | `packages/platform/test/ob16-silk-ref.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/ob16-external-receipt.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB16 | `packages/platform/test/lf07-silk-reuse.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
+| OB16 | `packages/cli/test/lean08-independent-silk.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 
 ## Deferred (outside the Lean roadmap, not counted as pass or N/A)
 

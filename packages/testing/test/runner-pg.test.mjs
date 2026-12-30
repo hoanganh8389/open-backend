@@ -23,8 +23,35 @@ async function sql(text) {
   try { return (await c.query(text)).rows; } finally { await c.end(); }
 }
 const databases = async () => (await sql('SELECT datname FROM pg_database WHERE NOT datistemplate ORDER BY 1')).map((r) => r.datname);
-before(async () => { if (!skip) { await sql(`DROP DATABASE IF EXISTS ${KEEP}`); await sql(`CREATE DATABASE ${KEEP}`); await sql(`DROP ROLE IF EXISTS ${ROLE}`); } });
-after(async () => { if (!skip) await sql(`DROP DATABASE IF EXISTS ${KEEP}`); rmSync(TMP, { recursive: true, force: true }); });
+// [2026-12-30 12:55 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-293: so DANH SÁCH CSDL CỦA CẢ MÁY CHỦ trước / sau thì đỏ khi lane khác (hay tệp test khác) tạo / xoá CSDL
+//   cùng lúc (gặp: `oc_t_about_<worktree khác>` xuất hiện giữa lượt). Nay hỏi đúng hai câu, chỉ trên thứ của test này:
+//   (a) không còn CSDL nào mang dấu của lượt vừa chạy (`r<6 hex cuối của run_id>b<số mẻ>`, cách isolate.ts đặt tên) ⇒ không mồ côi;
+//   (b) các CSDL MỒI có tên giống CSDL của mẻ (cùng tiền tố, khác dấu) và CSDL giữ lại vẫn còn ⇒ không xoá nhầm CSDL lạ.
+const DECOYS = [KEEP, 'atr_test_r000000b1', 'atr_test_r000000b1_ctl', 'items_r000000b1'];
+const ownedByRun = (id) => { const t = `r${id.slice(-6)}b\\d+`; return (n) => new RegExp(`(^|_)${t}(_|$)`).test(n); };
+async function assertScoped(ids) {
+  for (const id of ids) assert.match(id ?? '', /^\S+$/, 'lượt phải in run_id để kiểm dọn');
+  const all = await databases();
+  assert.deepEqual(all.filter((n) => ids.some((id) => ownedByRun(id)(n))), [], 'không còn CSDL mang dấu của lượt (mồ côi)');
+  assert.deepEqual(DECOYS.filter((n) => !all.includes(n)), [], 'CSDL mồi / CSDL giữ lại không bị xoá');
+}
+// [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L2 — L-293 as standing proof: while the runner works, a loop keeps creating / dropping foreign databases
+//   named like other test files' (`oc_t_console_<hash>_p<pid>_…`, `oc_t_console_browser_…`), one of them ending like a batch mark (`…_r000000b1`).
+//   The run-scoped check (assertScoped) must ignore them; a whole-server before / after comparison (the check before #1230) goes red at once.
+const FOREIGN = (n) => (n % 2 ? `oc_t_console_browser_${n}_r000000b1` : `oc_t_console_${process.pid.toString(16)}_p${process.pid}_${n}`);
+function churn() {
+  let stop = false, made = 0; const live = [];
+  const loop = (async () => {
+    while (!stop) {
+      const d = FOREIGN(made++); await sql(`CREATE DATABASE ${d}`); live.push(d);
+      if (live.length > 2) await sql(`DROP DATABASE IF EXISTS ${live.shift()} WITH (FORCE)`);
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+  })();
+  return async () => { stop = true; await loop; for (const d of live) await sql(`DROP DATABASE IF EXISTS ${d} WITH (FORCE)`); return made; };
+}
+before(async () => { if (!skip) { for (const d of DECOYS) { await sql(`DROP DATABASE IF EXISTS ${d}`); await sql(`CREATE DATABASE ${d}`); } await sql(`DROP ROLE IF EXISTS ${ROLE}`); } });
+after(async () => { if (!skip) for (const d of DECOYS) await sql(`DROP DATABASE IF EXISTS ${d}`); rmSync(TMP, { recursive: true, force: true }); });
 
 // mỗi tệp: CSDL của mẻ phải RỖNG lúc vào; tự tạo thêm một CSDL dẫn xuất (kiểu test site của app) và một CSDL kiểu freshDb rồi bỏ lại
 const own = (name) => `import { test } from 'node:test';
@@ -82,40 +109,49 @@ function cli(r, workers) {
 const counts = (r, id) => JSON.parse(readFileSync(path.join(r.root, 'runs', id, 'manifest.json'), 'utf8')).counts;
 
 test('1 / 2 / 4 worker trên PostgreSQL thật: cùng kết quả, không CSDL mồ côi, không đụng CSDL lạ', { skip, timeout: 300_000 }, async () => {
-  const before_ = await databases();
   const r = repo();
-  const seen = [];
-  for (const workers of [1, 2, 4]) {
-    const run = await cli(r, workers);
-    assert.equal(run.code, 0, run.out);
-    assert.match(run.out, /PASS \(full\) · files 5\/5/);
-    seen.push(counts(r, run.id));
-  }
-  assert.deepEqual(seen[1], seen[0]);
-  assert.deepEqual(seen[2], seen[0]);
-  assert.deepEqual(await databases(), before_);
+  const seen = []; const ids = [];
+  const stopChurn = churn(); let foreign = 0;
+  try {
+    for (const workers of [1, 2, 4]) {
+      const run = await cli(r, workers);
+      assert.equal(run.code, 0, run.out);
+      assert.match(run.out, /PASS \(full\) · files 5\/5/);
+      seen.push(counts(r, run.id)); ids.push(run.id);
+    }
+    assert.deepEqual(seen[1], seen[0]);
+    assert.deepEqual(seen[2], seen[0]);
+    await assertScoped(ids); // checked while foreign databases still exist
+  } finally { foreign = await stopChurn(); }
+  assert.ok(foreign >= 4, `foreign databases were created / dropped during the runs (${foreign})`);
 });
 
 test('hai lượt đồng thời cùng một máy chủ: không xoá / đọc CSDL của nhau; mẻ độc quyền xếp hàng theo khoá máy chủ', { skip, timeout: 300_000 }, async () => {
-  const before_ = await databases();
   const [one, two] = [repo(), repo()];
-  const [a, b] = await Promise.all([cli(one, 2), cli(two, 2)]);
-  assert.equal(a.code, 0, a.out);
-  assert.equal(b.code, 0, b.out);
-  assert.deepEqual(await databases(), before_);
-  assert.ok((await databases()).includes(KEEP));
+  const stopChurn = churn(); let foreign = 0;
+  try {
+    const [a, b] = await Promise.all([cli(one, 2), cli(two, 2)]);
+    assert.equal(a.code, 0, a.out);
+    assert.equal(b.code, 0, b.out);
+    assert.notEqual(a.id, b.id);
+    await assertScoped([a.id, b.id]); // checked while foreign databases still exist
+  } finally { foreign = await stopChurn(); }
+  assert.ok(foreign >= 4, `foreign databases were created / dropped during the runs (${foreign})`);
 });
 
 test('mẻ treo quá giờ: không PASS, CSDL của mẻ vẫn được dọn, bằng chứng không chứa mật khẩu', { skip, timeout: 120_000 }, async () => {
-  const before_ = await databases();
   const r = repo();
   writeFileSync(path.join(r.dir, 'test', 'a.test.mjs'), "import { test } from 'node:test';\ntest('treo', async () => { await new Promise((ok) => setTimeout(ok, 30_000)); });\n");
   const cfg = path.join(r.dir, 'bizcity.test.json');
   writeFileSync(cfg, JSON.stringify({ ...JSON.parse(readFileSync(cfg, 'utf8')), timeoutMs: 3000 }));
-  const run = await cli(r, 2);
-  assert.equal(run.code, 1, run.out);
-  assert.match(run.out, /BATCH_TIMEOUT/);
-  assert.deepEqual(await databases(), before_);
+  const stopChurn = churn(); let foreign = 0; let run;
+  try {
+    run = await cli(r, 2);
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.out, /BATCH_TIMEOUT/);
+    await assertScoped([run.id]); // checked while foreign databases still exist
+  } finally { foreign = await stopChurn(); }
+  assert.ok(foreign >= 4, `foreign databases were created / dropped during the run (${foreign})`);
   const password = new URL(ADMIN).password;
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
   for (const file of walk(r.root)) assert.equal(readFileSync(file, 'utf8').includes(`:${password}@`), false, file);
