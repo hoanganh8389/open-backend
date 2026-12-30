@@ -359,6 +359,10 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
     await app.register(authPlugin);
     // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
+    // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — bind THIS server's profile / migrations / collectionsDir before the console migration actions are mounted
+    if (opts.console) (await import('@bizcity/platform/core/migration-console')).bindMigrationConsole(app as never,
+      { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
+      { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
     const actions = [aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
       ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read')),
@@ -369,9 +373,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
       ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
       // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
-      ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).migrationConsoleActions(
-        { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
-        { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate }).filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
+      ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
       ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)
