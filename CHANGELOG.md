@@ -8,6 +8,12 @@
   - `/console/`, `/console/app.mjs` and `/console/web-shell/components.js` answer 404 with the viewer's token, and with a forged pass;
   - the inspector (`/api/v1/system/inspect/traces`) is refused.
   - Template and dependencies are unchanged: the console, with web-shell, ships inside `@bizcity/server` (prepack), and `main.mjs` already sets `console: true`. J02 on v0.9.18 fails because that release predates the console.
+<!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
+- **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
+
+<!-- [2026-12-31 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 RTO-LINUX -->
+- **RTO 1 GB on a dedicated, sized PostgreSQL container (receipt, not a release measurement).** `docs/receipts/RTO-linux-container.md` + two records: serial RTO median 392.2 s (max 467.9 s, 3/3) against 692.2 s in OB-L4's run on the shared `ob-baseline-pg`; the 300 s target is still not met. The restore-phase run shows which settings help (sync off, single transaction) but ran at 100% host CPU and its last step overlaps lane R, so it is marked not quiet. All runs: PostgreSQL in Docker on the dev laptop, not PostgreSQL on Windows. The j4 rerun waits for a quiet window.
+
 <!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
 - **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.
   - The page lists pending files with their verdict and the waiting drafts, the same scan as `bizcity migrate plan`.
