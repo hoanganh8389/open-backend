@@ -2,7 +2,7 @@
 // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 (chủ chốt 2026-12-20) — người bị giới hạn hạn mức không cấp được quyền duyệt lớn hơn hạn mức của mình, qua bất kỳ đường nào
 import type { Db } from '../../db/client.js';
 import { listModulePermissions } from '../auth.js';
-import { codeCatalog } from '../authz/catalog.js';
+import { codeCatalog, operationOf } from '../authz/catalog.js';
 import { approvalLimit } from '../authz/engine.js';
 import { loadAuthzSnapshot } from '../authz/store.js';
 import { ERROR_CODES } from '@bizcity/contracts';
@@ -14,7 +14,7 @@ import { AppError } from '../errors.js';
  * @bizcity-role GRD
  */
 export async function assertApprovalCap(tx: Db, tenantId: string, grantorId: string, permissions: Iterable<string>, amount: number | null, what: string): Promise<void> {
-  const approve = new Set(listModulePermissions().filter((p) => p.operation === 'approve').map((p) => p.key));
+  const approve = new Set(listModulePermissions().filter((p) => operationOf(p) === 'approve').map((p) => p.key)); // [2026-12-29 10:24 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A3 — cùng cách hiểu với bộ tính
   const asked = [...permissions].filter((p) => approve.has(p));
   if (!asked.length) return;
   const snap = await loadAuthzSnapshot(tx, tenantId, grantorId);

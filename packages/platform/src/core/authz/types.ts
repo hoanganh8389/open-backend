@@ -167,7 +167,7 @@ export interface AuthzCatalogEntry extends AuthzPermissionDef {
 export interface AuthzConditions {
   /** Sửa / huỷ trong N ngày kể từ lúc LẬP (không phải ngày chứng từ); 0 = trong ngày; null = không giới hạn. */
   edit_window_days?: number | null;
-  /** Người lập: chỉ của mình < cùng chi nhánh < tất cả. */
+  /** Người lập: `self` chỉ của mình, `all` tất cả. `branch` chưa tính được nên TỪ CHỐI; muốn theo chi nhánh thì gán vai ở chi nhánh đó. */
   creator?: 'self' | 'branch' | 'all';
   /** Hạn mức duyệt cá nhân (VND). Số CẤP duyệt theo khoảng tiền là việc của chính sách duyệt, không phải điều kiện này. */
   amount_max?: number | null;

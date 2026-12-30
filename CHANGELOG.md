@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:37 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A3 -->
+- **An approval limit on an assignment now holds for approval permissions that do not declare their operation.** The limit (`amountMax`) applied only when the permission said `operation: 'approve'`; almost none does, so the limit was stored, shown and silently ignored.
+  - An undeclared operation is read as `approve` when the key names an approval: the action part contains the word `approve` or `duyet` (`payments:approve`, `payments:approve-final`, `cake:broadcast-duyet`), except when it starts with `view`, `read`, `list` or `xem`. A declared `operation` always wins. New export: `operationOf` (`core/authz/catalog`).
+  - The same rule stops a capped person from handing out a larger limit (`assertApprovalCap`).
+  - **Check before upgrading:** only assignments with `amount_max` set are affected. Commands that ask `requireDocument` for such a permission must pass the document's `amount`; without it the capped person is refused.
+  - The stored meaning hash does not change.
+- **A rule condition `creator: 'branch'` is refused instead of being read as "everyone".** The engine does not know the branch of the maker. The schema stores no rule conditions today, so no tenant is affected. Give the role at that branch instead.
+- Test: `authz-approve-and-creator.test.mjs` (5; 4 fail on the previous code).
+
 <!-- [2026-12-29 10:29 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 -->
 - **Changed behaviour: a tenant deny now applies to every session, including external (SSO) sign-in and holders of an admin role (owner decision 2026-12-29).** Before, an SSO session was built from the permissions in its ticket without reading the tenant's denies, and an admin role was exempt from all of them.
   - **Check before upgrading:** an administrator who is under a tenant-wide deny today loses the denied permissions at the next request. List them with:
