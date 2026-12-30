@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 -->
+- **Candidate receipt: a status source for G19 and the freshness part of G24.** `tools/candidate-receipt.mjs --commit <sha>` runs build, `kiem:truoc-merge` and the full suite one file at a time on a named clean commit, with a per-file limit (the whole process tree is killed) and a per-test limit, so one hang is recorded as a timeout and the run goes on (L-302). It writes `candidate-suite@1` (results, every skip with its reason, durations, the commit) to `docs/receipts/candidate/<sha12>.json`. G19 is PASS only when build, gate and every file pass on the declared candidate (`gGates.candidate`, chosen by lane R or the owner only) and every skip has a reason; another commit is NOT_RUN (stale). G24 is now three parts and is the worst part, so a fresh receipt alone never makes it PASS. No candidate is declared yet, so both stay NOT_RUN.
+
 <!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN -->
 - **Separate migrate and runtime logins (owner / 2026-12-30 / source=decision, option 3).** A new app now reaches `READY` with `"role":"pass"` instead of `DEGRADED`.
   - `bizcity init` generates a second password, `APP_RUNTIME_PASSWORD`, in `.env`. With `DATABASE_URL` set, it writes the runtime login into `.env.run` as `DATABASE_URL` (user `APP_RUNTIME_ROLE`, that password, same host and database) instead of `DB_SET_ROLE`. The password is never printed.

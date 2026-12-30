@@ -44,6 +44,9 @@
         }
       }
     },
+    "candidate-receipt.mjs": {
+      "skip": "runs build, the pre-merge gate and the full suite on a named clean commit (TEST_DATABASE_URL, long); --status needs a receipt file. Covered by packages/platform/test/candidate-receipt.test.mjs"
+    },
     "cong-bo-bien-nhan.mjs": {
       "lines": {
         "--tu <sổ cục bộ> <run_id> [<run_id> …]": {
