@@ -3,7 +3,7 @@
 //   this one file into a fresh container (no repository, no core checkout) and runs it once per journey as its own process. It uses only Node built-ins,
 //   the published release assets it downloads itself, and the app it installs from them. It writes /work/out/<J>.json: one entry per journey step with
 //   status pass | fail | blocked. A step is pass only when every check of that step held; a step that could not run is blocked, never pass.
-//   Usage (inside the container): node consumer.mjs <J01|J04|J07>
+//   Usage (inside the container): node consumer.mjs <J01|J02|J04|J05|J06|J07>
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -269,9 +269,153 @@ async function j07(J) {
   });
 }
 
+// ---------------------------------------------------------------- J02
+// [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — first owner sign-in on the app J01 started: temporary token limited, password change, full
+//   session, /console/ on the live API, logout revokes the token. Sets state.ownerPassword, so the later journeys sign in with the changed password.
+async function j02(J) {
+  const s = state.appDir ? readSignin() : {};
+  let temp = null; let full = null;
+  await J.step('temp-login', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    if (state.ownerPassword) throw new Error('the temporary password was already changed in this run (J02 must be the first sign-in)');
+    const l = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: s.email, password: s.password } });
+    temp = l.json?.accessToken ?? null;
+    const me = temp ? await http('GET', `${base()}/api/v1/auth/me`, { token: temp }) : { status: 0 };
+    return { checks: { login200: l.status === 200 && Boolean(temp), mustChangePassword: l.json?.mustChangePassword === true, meAllowed: me.status === 200 }, detail: `login ${l.status}, mustChangePassword ${l.json?.mustChangePassword}, me ${me.status}` };
+  });
+  await J.step('temp-limited', ['temp-login'], async () => {
+    const tries = [['GET', '/api/v1/hello/notes?limit=1'], ['GET', '/api/v1/users'], ['POST', '/api/v1/hello/notes']];
+    const rs = [];
+    for (const [m, u] of tries) { const r = await http(m, `${base()}${u}`, { token: temp, headers: { 'idempotency-key': `j02-temp-${Date.now()}` }, ...(m === 'POST' ? { body: { title: 'j02 must not be written' } } : {}) }); rs.push({ m, u, status: r.status, reason: r.body?.error?.details?.reason ?? r.body?.error?.code }); }
+    const all = rs.every((r) => r.status === 403 && r.reason === 'AUTH_PASSWORD_CHANGE_REQUIRED');
+    return { refused: all, checks: { everyOtherRouteRefused: all }, detail: rs.map((r) => `${r.m} ${r.u} → ${r.status} ${r.reason}`).join('; ') };
+  });
+  await J.step('change-password', ['temp-login'], async () => {
+    const pw = `J-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 24)}`;
+    const c = await http('POST', `${base()}/api/v1/auth/change-password`, { token: temp, body: { currentPassword: s.password, newPassword: pw } });
+    if (c.status === 200) { state.ownerPassword = pw; saveState(); }
+    return { checks: { changed200: c.status === 200 }, detail: `change-password ${c.status}` };
+  });
+  await J.step('login', ['change-password'], async () => {
+    const l = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: s.email, password: state.ownerPassword } });
+    full = l.json?.accessToken ?? null;
+    const n = full ? await http('GET', `${base()}/api/v1/hello/notes?limit=1`, { token: full }) : { status: 0 };
+    const old = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: s.email, password: s.password } });
+    return { checks: { login200: l.status === 200 && Boolean(full), notLimited: l.json?.mustChangePassword !== true && n.status === 200, temporaryPasswordGone: old.status === 401 }, detail: `login ${l.status}, a collection list ${n.status}, the temporary password again → ${old.status}` };
+  });
+  await J.step('console', ['login'], async () => {
+    const c = await fetch(`${base()}/console/`, { headers: { authorization: `Bearer ${full}` } });
+    const html = await c.text();
+    const isHtml = (c.headers.get('content-type') ?? '').includes('text/html');
+    const m = await http('GET', `${base()}/api/v1/meta/menu`, { token: full });
+    return { checks: { consoleServed: c.status === 200 && isHtml, consoleReadsLiveApi: c.status === 200 && isHtml && /\/api\/v1\//.test(html) && m.status === 200 }, detail: `GET /console/ → ${c.status} ${c.headers.get('content-type') ?? ''} ${c.status === 200 ? '' : tail(html, 160)}; GET /api/v1/meta/menu → ${m.status}` };
+  });
+  await J.step('logout-revokes', ['login'], async () => {
+    const o = await http('POST', `${base()}/api/v1/auth/logout`, { token: full });
+    const again = await http('GET', `${base()}/api/v1/auth/me`, { token: full });
+    return { refused: again.status === 401, checks: { logout2xx: o.status < 300, oldTokenRefused401: again.status === 401 }, detail: `logout ${o.status}, the old token on /auth/me → ${again.status}` };
+  });
+}
+
+// ---------------------------------------------------------------- J05
+// [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — scope and protected data with what the app offers over HTTP: a second user, a role
+//   assignment scoped to a unit, one record per unit, then reads as that user. Each part the release cannot do is a failed check with its cause, never a skip.
+async function j05(J) {
+  const ctx = {};
+  await J.step('two-scopes', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession(); ctx.owner = token;
+    const roles = await http('GET', `${base()}/api/v1/roles`, { token });
+    const list = roles.json?.roles ?? [];
+    const pick = list.find((r) => !/owner|admin/i.test(r.key) && (r.permissions ?? []).some?.((p) => (p.key ?? p) === 'documents:read')) ?? list.find((r) => !/owner|admin/i.test(r.key)) ?? null;
+    const email = `j05-${Date.now()}@main.local`;
+    const u = state.ownerPassword ? await http('POST', `${base()}/api/v1/users`, { token, headers: { 'idempotency-key': `j05-user-${Date.now()}` }, body: { email, fullName: 'J05 unit A user', role: pick?.key ?? 'staff', confirmPassword: state.ownerPassword } }) : { status: 0 };
+    const uid = u.json?.user?.id;
+    if (uid) { state.j05 = { userId: uid, email, temp: u.json.temporaryPassword, role: pick?.key ?? 'staff' }; saveState(); }
+    // a unit to scope to: the app's HTTP surface lists no branch / warehouse / org unit; the role assignment names unit id 1
+    const a = uid ? await http('POST', `${base()}/api/v1/users/${uid}/roles`, { token, headers: { 'idempotency-key': `j05-assign-${Date.now()}` }, body: { role: pick?.key ?? 'staff', scope: { type: 'org_unit', id: '1' }, reason: 'journey J05: unit A', confirmPassword: state.ownerPassword } }) : { status: 0 };
+    const ent = await http('GET', `${base()}/api/v1/meta/entities`, { token });
+    const ents = ent.json?.entities ?? ent.json ?? [];
+    const unitField = JSON.stringify(ents).match(/"(branchId|orgUnitId|org_unit|branch_id|warehouseId|unitId)"/)?.[1] ?? null;
+    const paths = Object.keys((await http('GET', `${base()}/api/v1/openapi.json`, { token })).json?.paths ?? {});
+    const unitRoutes = paths.filter((p) => /branch|warehouse|org-?unit|\/units?\b/i.test(p));
+    return {
+      checks: { userCreated: u.status === 201 && Boolean(uid), roleScopedToUnitA: a.status === 201, unitsExist: unitRoutes.length > 0, recordsCarryAUnit: Boolean(unitField) },
+      detail: `GET /api/v1/roles → ${roles.status} (${list.length} roles), role used ${pick?.key ?? 'staff (no role list)'}; POST /api/v1/users → ${u.status} ${u.body?.error?.code ?? ''}; scoped assignment (org_unit 1) → ${a.status} ${a.body?.error?.message ?? ''}; user / role routes in openapi.json: ${paths.filter((p) => /\/(users|roles)\b/.test(p)).join(', ') || 'none'}; unit routes: ${unitRoutes.join(', ') || 'none'}; a unit field on any entity: ${unitField ?? 'none'} (${Array.isArray(ents) ? ents.length : '?'} entities)`.trim(),
+    };
+  });
+  await J.step('own-scope', ['two-scopes'], async () => { throw new Error('two-scopes passed, but this runner has no unit-scoped read written yet'); });
+  await J.step('other-scope-refused', ['two-scopes'], async () => { throw new Error('two-scopes passed, but this runner has no unit-scoped read written yet'); });
+  await J.step('protected-field-refused', [], async () => {
+    const token = ctx.owner ?? await ownerSession();
+    const ent = await http('GET', `${base()}/api/v1/meta/entities`, { token });
+    const sensitive = JSON.stringify(ent.json ?? {}).match(/"sensitive":(true|"[^"]+")/g) ?? [];
+    return { refused: false, checks: { secondUserExists: Boolean(state.j05?.userId), aProtectedFieldExists: sensitive.length > 0 }, detail: `second user: ${state.j05?.userId ? 'created' : 'none (two-scopes could not create one)'}; GET /api/v1/meta/entities → ${ent.status}; fields marked sensitive: ${sensitive.length}. The app the release creates has one collection (hello.note: title, body) and no protected field` };
+  });
+}
+
+// ---------------------------------------------------------------- J06
+// [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — stop and start the app J01 started, from the same folder: READY, the records and the J05
+//   denials re-read; `bizcity doctor`; a migration added and the app started without migrating must refuse (UAR_SCHEMA_PENDING) and apply nothing.
+const appEnv = () => { const kv = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => /^[A-Z_][A-Z0-9_]*=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]) : []); return { ...process.env, ...Object.fromEntries([...kv(path.join(state.appDir, '.env')), ...kv(path.join(state.appDir, '.env.run'))]) }; };
+const startApp = async (how = 'up') => {
+  const log = path.join(WORK, `server-${Date.now()}.log`);
+  const fd = (await import('node:fs')).openSync(log, 'a');
+  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: appEnv(), detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
+  let exit = null; child.on('exit', (c) => { exit = c; });
+  child.unref();
+  let ready = '';
+  for (let i = 0; i < 180 && !ready && exit === null; i++) { await new Promise((r) => setTimeout(r, 500)); ready = readFileSync(log, 'utf8').split('\n').find((l) => l.startsWith('READY')) ?? ''; }
+  return { pid: child.pid, ready, exit, log: readFileSync(log, 'utf8'), how };
+};
+const stopApp = async () => {
+  try { process.kill(-state.serverPid, 'SIGTERM'); } catch { try { process.kill(state.serverPid, 'SIGTERM'); } catch { /* gone */ } }
+  for (let i = 0; i < 60; i++) { try { process.kill(state.serverPid, 0); } catch { return true; } await new Promise((r) => setTimeout(r, 500)); }
+  return false;
+};
+async function j06(J) {
+  await J.step('stop-start', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession();
+    const mine = `j06-before-stop-${Date.now()}`;
+    const w = await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': mine }, body: { title: mine } });
+    const before = itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token })).json).map((n) => `${n.id}:${n.title}`).sort();
+    const denials = state.j05Denials ?? [];
+    const stopped = await stopApp();
+    const st = await startApp(); state.serverPid = st.pid; saveState();
+    const t2 = st.ready ? await ownerSession() : null;
+    const after = t2 ? itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: t2 })).json).map((n) => `${n.id}:${n.title}`).sort() : [];
+    return {
+      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: false, j05DenialsUnchanged: denials.length > 0 },
+      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 has no runner, so no J03 record exists to re-check; J05 left ${denials.length} denial(s) to re-check`,
+    };
+  });
+  await J.step('doctor', [], async () => {
+    const r = sh(path.join(state.appDir, 'node_modules/.bin/bizcity'), ['doctor'], { cwd: state.appDir, env: { ...process.env, ...Object.fromEntries(readFileSync(path.join(state.appDir, '.env'), 'utf8').split('\n').filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])) } });
+    const bad = r.out.split('\n').filter((l) => l.includes('✗'));
+    return { checks: { ran: r.status !== null && /doctor|✓|✗|ok|warn/i.test(r.out), noCrossLine: bad.length === 0 }, detail: `exit ${r.status}; ✗ lines: ${bad.length ? bad.slice(0, 3).map((l) => l.trim()).join(' | ') : 'none'}; ${tail(r.out.split('\n').filter((l) => /fail|warn/i.test(l)).join(' / '), 200)}` };
+  });
+  await J.step('pending-migration-refused', [], async () => {
+    if (!state.serverPid) throw new Error('no running app');
+    const f = path.join(state.appDir, 'migrations', '0999_j06_pending.sql');
+    writeFileSync(f, 'CREATE TABLE j06_pending_probe (id int);\n');
+    await stopApp();
+    const st = await startApp('up');
+    const bare = st.ready ? null : await startApp('main');
+    if (bare?.ready) { state.serverPid = bare.pid; saveState(); await stopApp(); }
+    let pg = null; try { pg = (await import('node:module')).createRequire(path.join(state.appDir, 'package.json'))('pg'); } catch { /* the app has no pg client */ }
+    let applied = null;
+    if (pg) { const c = new pg.Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); applied = (await c.query("SELECT to_regclass('public.j06_pending_probe') IS NOT NULL AS t")).rows[0].t; await c.end(); }
+    (await import('node:fs')).rmSync(f);
+    if (st.ready) { state.serverPid = st.pid; saveState(); } else { const again = await startApp('up'); state.serverPid = again.pid; saveState(); }
+    const refused = !st.ready && /UAR_SCHEMA_PENDING/.test(st.log);
+    return { refused, checks: { startRefused: !st.ready && st.exit !== null && st.exit !== 0, saysSchemaPending: /UAR_SCHEMA_PENDING/.test(st.log), appliedNothing: applied === false }, detail: `\`npm run up\` with 0999_j06_pending.sql not applied: ${st.ready ? 'READY (not refused)' : `exit ${st.exit}: ${tail(st.log.split('\n').filter(Boolean).slice(-2).join(' / '), 220)}`}; the bare \`node main.mjs\` J01 used: ${bare ? (bare.ready ? `${bare.ready} — starts with the migration pending` : `exit ${bare.exit}`) : 'not tried'}; probe table created: ${applied}` };
+  });
+}
+
 const id = process.argv[2];
 const J = journey(id);
-const run = { J01: j01, J04: j04, J07: j07 }[id];
+const run = { J01: j01, J02: j02, J04: j04, J05: j05, J06: j06, J07: j07 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
 if (!run) { console.error(`unknown journey ${id}`); process.exit(2); }
 await run(J);
 mkdirSync(OUT, { recursive: true });
