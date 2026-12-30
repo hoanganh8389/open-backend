@@ -248,8 +248,8 @@ such a client will reject the row; fix the data or declare the field optional. R
   - New exports: `servingActions()` (the serving server's actions inside a request, else `undefined`) and `runWithActions(defs, fn)`.
     The type `RegistryScope` is exported too. `registrySnapshot`, `describeRegistry` and `checkRegistry` take an optional `actions` list.
   - **What to do:** nothing for one server per process: every action is mounted on that server, so the digest is unchanged and an existing
-    `bizcity.lock.json` does not drift. Still open (L-318): the digest's non-action entries (entities, screens, permissions, roles, hooks,
-    jobs, ports) come from process-wide registries. Two servers with different modules in one process still share those.
+    `bizcity.lock.json` does not drift. The digest's non-action entries (entities, screens, permissions, roles, hooks, jobs, ports) are scoped
+    to the server by L-318, below. <!-- [2026-12-31 03:52 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318: no longer open -->
   - Tests: `packages/platform/test/l315-registry-per-server.test.mjs` (MCP) and `packages/platform/test/l316-registry-per-server.test.mjs`
     (`callAction`, registry index, child-context mount), three Fastify apps in one process, Postgres as `oc_app`.
 
