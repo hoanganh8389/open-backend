@@ -9,6 +9,11 @@
   - Older pages come from "Load 50 more" and are not polled.
   - The type filter is in the URL, so F5 keeps it.
   - The real-browser test counts the reads on the wire.
+<!-- [2026-12-30 09:22 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 -->
+- **New core permission `users:grant-any` (ADR-0029).** With `users:write`, its holder can create, change, assign and revoke tenant roles that contain permissions they do not hold. Meant for a system administrator who sets up access but does no business work. High-risk; an upgrade gives it only to administrator roles.
+  - Its holder cannot hand it on, cannot touch administrators or other holders, and cannot open a permission for themselves.
+  - Without it nothing changes: `AUTHZ_ROLE_EXCEEDS_GRANTOR` as before.
+
 <!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
 - **The quick start of `templates/tarball-app` installs the 0.9.18 CLI** (it still named 0.9.17). The README also said that `npm run setup`, more tenants from the command line and the console sign-in page come with a core newer than 0.9.17; the published 0.9.18 does not have them, so it now says newer than 0.9.18. Documentation only.
 

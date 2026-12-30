@@ -156,7 +156,7 @@ export async function createFirstOwner(db: Db, input: FirstOwnerInput): Promise<
 //   không HTTP, không MCP (test chứng minh); mật khẩu tạm phải đổi ở lần đăng nhập đầu; mỗi lần thêm để lại một dòng audit_logs (không chứa mật khẩu).
 const TENANT_CODE_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 /** Permissions that let a user hand out rights; a role holding one of them is never added from the command line (owners invite those in the app). */
-export const GRANTING_PERMISSIONS: readonly string[] = ['users:write', 'roles:write'];
+export const GRANTING_PERMISSIONS: readonly string[] = ['users:write', 'users:grant-any', 'roles:write']; // [2026-12-30 09:19 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029)
 
 /** Input of `addTenant`: a new tenant code (lower case, digits, - or _, up to 40) and an optional name. */
 export interface AddTenantInput { code: string; name?: string; by: string }
