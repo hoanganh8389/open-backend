@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
+- **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
+
 <!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
 - **J08 (backup and restore) has a consumer and a record on v0.9.18.**
   - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.

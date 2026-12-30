@@ -53,6 +53,8 @@ export function validateDefs(defs, releaseGates = []) {
 
 /** Problems of one record against the current definitions (empty = valid). stage: 'M2A' | 'M2B'. */
 export function checkRecord(rec, defs, stage = 'M2A') {
+  // [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — a report of `journey-run --local` (a pack of a working tree, not a published release) is never evidence, whatever its steps say
+  if (rec?.local) return [`local pre-check report (journey-run --local, commit ${String(rec.local.commit ?? '-').slice(0, 12)}): never evidence`];
   const out = [];
   if (rec?.schema !== SCHEMA) return [`schema ${rec?.schema}: need ${SCHEMA}`];
   const j = defs.journeys.find((x) => x.id === rec.journey);
@@ -103,6 +105,9 @@ export function frGateStatus(gate, journeys, leanStatus) {
   return { status: 'NOT_RUN', why: open.map((p) => `${p.id}: ${p.why || p.status}`).join('; ') };
 }
 
+// [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — the files that are local pre-check reports; --check fails while any sits in docs/receipts
+export const localReports = (records) => records.filter((r) => r.local).map((r) => r.id);
+
 /** Records in docs/receipts/journeys (a file that does not parse is reported, not skipped). */
 export function loadRecords(root = ROOT) {
   const dir = path.join(root, FILES.records);
@@ -146,7 +151,9 @@ if (isMain) {
     const same = existsSync(path.join(ROOT, FILES.md)) && readFileSync(path.join(ROOT, FILES.md), 'utf8').replace(/\r\n/g, '\n') === md;
     for (const x of bad) console.log(`✗ ${x}`);
     if (!same) console.log(`✗ ${FILES.md} out of date — run node tools/journey-evidence.mjs --write`);
-    const ok = !bad.length && same && !unreadable.length;
+    const locals = localReports(records); // [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL
+    for (const f of locals) console.log(`✗ ${f} is a local pre-check report (journey-run --local): it never belongs in ${FILES.records}`);
+    const ok = !bad.length && same && !unreadable.length && !locals.length;
     console.log(`RESULT: ${ok ? 'PASS' : 'FAIL'}`); process.exit(ok ? 0 : 1);
   }
 }
