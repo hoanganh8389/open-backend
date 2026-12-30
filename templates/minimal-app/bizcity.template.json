@@ -5,7 +5,7 @@
   "kind": "app",
   "version": "0.2.2",
   "description": "Một thực thể (tên + ghi chú): danh sách, form, chi tiết, hoạt động; PostgreSQL thật, RLS theo workspace; thả module vào modules/ (cùng vòng đời với personal-assets).",
-  "owner": "OpenSilk core (lane I)",
+  "owner": "Open Backend core (lane I)",
   "license": "GPL-2.0-or-later",
   "provenance": {
     "source": "hoanganh8389/open-silk",
@@ -53,5 +53,5 @@
     "test/*.test.mjs"
   ],
   "deploy": "local-dev",
-  "digest": "sha256:d286c27e763bac219959ca59876dd802bd88253b408e1875626ab822d9ac0ecb"
+  "digest": "sha256:8d3181d742b59dcc4d90997dafe953a335ccb52047a7906520ff550cc4f36abd"
 }

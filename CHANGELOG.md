@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 -->
+- **The brand spelling "OpenSilk" is gone from user-facing text too (L-325 follow-up).** `tools/kiem-ten-cu.mjs` now also blocks "OpenSilk" and "Open Silk" (case-sensitive; the lowercase `opensilk` command, package names and topic stay), allowing the API name `OpenSilkFooter` and "formerly OpenSilk". Fixed what it found: the template owner metadata ("Open Backend core (lane I/T)", digests and reuse receipts re-recorded), template READMEs, the minimal-app page title and header, the lint debt-book note of six templates, the web-shell README, and the trust mockup. The connection-settings hint in web-shell now goes through the i18n key `sync.peer.firstPacketHint` ("ứng dụng Open Backend"), which pays off one entry of the i18n debt book (654 → 653).
+
 <!-- [2026-12-31 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME -->
 - **The old repo name is gone from user-facing text (L-325).** `bizcity doctor` now says "no open-backend checkout (formerly open-silk; …)"; CLI help and errors say `--core <open-backend>` and `dev link-core ../open-backend`; the template apps, their READMEs, `.env.example` and CI sample name open-backend; the console trust layer reads "Technical · Open Backend". Stable identifiers are unchanged (`OPENSILK_*`, `opensilk:*`, `opensilk.lock.json`, Silk IDs `hoanganh8389/open-silk:…`, failure ids `open-silk:L-…`). A script that matched the old doctor text "no open-silk checkout" must match "no open-backend checkout". New gate check `tools/kiem-ten-cu.mjs` fails on a new user-facing "open-silk".
 
