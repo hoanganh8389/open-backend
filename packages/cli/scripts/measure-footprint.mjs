@@ -113,7 +113,9 @@ export function checkRecord(rep, { composeText, commands }) {
   if (rep.source?.dirty !== false) out.push('measured from a dirty working tree');
   if (JSON.stringify(rep.preconditions) !== JSON.stringify(preconditionsFor(rep))) out.push('preconditions missing or not the stated list');
   if (JSON.stringify(rep.commands) !== JSON.stringify(commands)) out.push('the record measured another quick start block than the README has now: rerun the measurement');
-  if (rep.artifact && !(rep.artifact.source === 'github-release' && rep.artifact.tag === `v${rep.version}` && rep.artifact.assets?.length && rep.artifact.assets.every((a) => /^[0-9a-f]{64}$/.test(a.sha256) && a.sha256 === a.releaseDigest && a.sha256 === a.sums))) out.push('artifact: not a published release whose every asset matches its digest and SHA256SUMS'); // [2026-12-30 07:41 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918
+  if (rep.artifact && !(rep.artifact.source === 'github-release' && rep.artifact.tag === `v${rep.version}` && rep.artifact.assets?.length && rep.artifact.assets.every((a) => /^[0-9a-f]{64}$/.test(a.sha256) && a.sha256 === a.releaseDigest && a.sha256 === a.sums))) out.push('artifact: not a published release whose every asset matches its digest and SHA256SUMS');
+  // [2026-12-30 08:41 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — G15 (#1260) reads the top-level release against journeys.json › target.tag: a release measurement carries it, a source-tree one does not
+  if (rep.artifact ? rep.release !== rep.artifact.tag : rep.release !== undefined) out.push('release: a release measurement carries release = artifact.tag (G15); a source-tree one has none'); // [2026-12-30 07:41 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918
   if (JSON.stringify(rep.services) !== JSON.stringify(serviceCount(composeText))) out.push('service count does not match templates/tarball-app/compose.yaml now');
   for (const k of ['profile', 'os', 'cpu', 'node', 'npm', 'postgres']) if (!rep.machine?.[k]) out.push(`machine.${k} missing`);
   const oc = rep.concurrentDbActivity;
@@ -178,7 +180,7 @@ async function main() {
   const { machineProfile } = await import('../../server/test/ob15-measure.mjs');
   const prof = await machineProfile(o.adminUrl);
   const m = await machine(o.adminUrl);
-  const rep = { schema: SCHEMA, preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, ...(artifact ? { artifact } : {}), machine: { profile: prof.profile, ...m }, countsAgainstTarget: prof.profile === 'linux-ref' ? 'ps01-latency-only' : false, services: serviceCount(readFileSync(COMPOSE, 'utf8')) };
+  const rep = { schema: SCHEMA, preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, ...(artifact ? { release: artifact.tag, artifact } : {}), machine: { profile: prof.profile, ...m }, countsAgainstTarget: prof.profile === 'linux-ref' ? 'ps01-latency-only' : false, services: serviceCount(readFileSync(COMPOSE, 'utf8')) };
   const stopWatch = watchOtherLoad(o.adminUrl);
   const cache = path.join(home, 'cache');
   const probe = async ({ pid, appDir, dbUrl }) => { await new Promise((r) => setTimeout(r, 2000)); return { appRssMb: rssMbOf(pid), nodeModulesMb: mb(folderBytes(path.join(appDir, 'node_modules'))), dbMb: await dbMb(dbUrl) }; };

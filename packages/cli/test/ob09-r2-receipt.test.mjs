@@ -57,6 +57,7 @@ test('biên nhận OB09-R2: bản 0.9.17 còn làm lịch sử, bản hiện hà
   assert.equal(R.artifact?.source, 'github-release', 'đo trên tài sản release, không phải gói từ cây nguồn');
   const pin = /releases\/download\/(v\d+\.\d+\.\d+)\//.exec(readFileSync(path.join(REPO, 'templates/tarball-app/README.md'), 'utf8'))?.[1];
   assert.equal(R.artifact.tag, pin, 'tag đã đo = tag README mẫu ghim');
+  assert.equal(R.release, pin, 'G15 (#1260): top-level release = target tag');
   assert.equal(R.version, pin.slice(1));
   for (const a of R.artifact.assets) assert.equal(a.sha256, a.releaseDigest, `${a.name}: sha256 = digest release`);
 });
