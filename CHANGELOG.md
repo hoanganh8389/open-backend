@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
+- **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).
+
 <!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 -->
 - **Console ops mockup: frames p2b, p3b, p3c, p4b and p8b, and the plan for G5, G6 and G7** (docs only, no code).
   - The owner approved G5, G6 and G7 on 2026-12-30:
