@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
+- **Preview limits stated in the README (draft for the owner).** A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
+
 <!-- [2026-12-30 11:14 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
 - **Container template: the app logs in as the runtime role (follow-up of the option-3 login split).** In `templates/tarball-app`, `compose.yaml` passes `APP_RUNTIME_PASSWORD` from `.env` to setup (migrate gives the runtime role `LOGIN`), and the app starts with `DATABASE_URL` = the runtime login, no `DB_SET_ROLE`, and never receives the owner password, so readiness reports `"role":"pass"`.
   - An `.env` from before, without `APP_RUNTIME_PASSWORD` (or with it empty), still starts the old way: owner login + `DB_SET_ROLE`, role check `warn`. Adding the line and running `docker compose up -d` switches an existing app.

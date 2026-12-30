@@ -161,6 +161,18 @@ Same requirement, same model, same acceptance checks, five starting points: from
 <sub>Start with 90% done: our design target for the reusable foundation.</sub>
 <!-- opensilk:pitch:end -->
 
+<!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft for the owner) -->
+## Preview limits
+
+Open Backend is a preview. What it does not do yet, each with its evidence:
+
+- Restoring a database of about 1 GB misses the 5-minute recovery target: median 11.5 min over 3 serial runs on the development machine, and the best tuned restore took 5.4 min with a server restart (`docs/ops/OB15-SLO-RTO-RPO.md`).
+- The README quick-start path needs the setup script added after v0.9.18; on v0.9.18 run the three `node ops.mjs` steps (migrate, install, bootstrap) instead (journey J01).
+- The app v0.9.18 creates has no HTTP routes for API keys, users, roles or units, so a scoped external client and unit-scoped users need a later release (journeys J04, J05).
+- The app v0.9.18 creates does not serve the admin console (`/console/` returns 404, journey J02); the console in this repository cannot list evidence or browse logs yet (gap G7, `docs/ui/CONSOLE-OPS.md`).
+- Start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06).
+- Runtime memory stability under sustained load (RS-01) has no passing run on the Linux reference machine yet (`docs/trust/STABILITY-MATURITY.md`).
+
 [Quick start](#quick-start) · [Business Silks](#business-silks) · [Benchmarks](#public-benchmarks) · [Capabilities](#the-foundation-is-already-built-ai-does-not-rebuild-it) · [Architecture](#architecture) · [For AI agents](#for-ai-agents) · [Releases](https://github.com/hoanganh8389/open-backend/releases)
 
 ## The pain, and why Dual Trust
