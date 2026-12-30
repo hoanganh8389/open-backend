@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 (owner 2026-12-30) -->
+- **`core.events.dead`: list the tenant's dead event deliveries.** New read action `GET /api/v1/system/events/dead?consumer=&cursor=` (`reports:read`, not for MCP or the assistant) in `EVENTS_READ_ACTIONS`: event id, receiver, type, subject, attempts, last error (≤ 500 characters) and when it died, 50 per page, never the payload. Dead deliveries now record when they died (`done_at`); rows that died earlier show `deadAt: null`. `EVENTS_ACTIONS` is unchanged.
+
 <!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 -->
 - **Console ops mockup: frames p2b, p3b, p3c, p4b and p8b, and the plan for G5, G6 and G7** (docs only, no code).
   - The owner approved G5, G6 and G7 on 2026-12-30:
