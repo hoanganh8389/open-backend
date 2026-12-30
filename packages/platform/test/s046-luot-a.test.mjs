@@ -29,6 +29,8 @@ const HOP_DONG = [
   ['core.events.status', 'GET', '/api/v1/system/events', 'reports:read', false, 'deny'],
   ['core.events.replay', 'POST', '/api/v1/system/events/replay', 'settings:write', false, 'deny'],
   ['core.evidence.verify', 'GET', '/api/v1/evidence/verify', 'conformance:run', true, 'read'],
+  // [2026-12-30 07:44 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 — core.evidence.list: a core addition (not in the open-ketoan copy); console only, devtools:read, no MCP / AI
+  ['core.evidence.list', 'GET', '/api/v1/evidence', 'devtools:read', false, 'deny'],
   ['core.evidence.get', 'GET', '/api/v1/evidence/:id', 'documents:read', true, 'read'],
   ['core.findings.list', 'GET', '/api/v1/findings', 'catalog:read', true, 'read'],
   ['core.findings.explain', 'GET', '/api/v1/findings/:code', 'catalog:read', true, 'read'],

@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 -->
+- **`core.evidence.list`: the tenant's evidence as a list, for the console logs tab (G7, owner approved "evidence list only" on 2026-12-30).**
+  - `GET /api/v1/evidence?action=&actor=&ok=&from=&to=&cursor=&limit=`, permission `devtools:read`, not an MCP tool, not for AI. Part of `EVIDENCE_ACTIONS`.
+  - Each row has the fields of `core.evidence.get` without `changes` (no before / after), newest first by chain sequence; `nextCursor` pages through the chain.
+  - Server logs and the JSONL run log stay off the API.
+
 <!-- [2026-12-30 07:40 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05-0918 -->
 - **LF-05 timing record: 0.9.18 marked as not measurable instead of a red test.**
   - The published `bizcity-cli-0.9.18.tgz` ships a template with migrate, install-modules and bootstrap but no `setup` script (#1215 came after the tag), so the three commands cannot run as written on 0.9.18.
