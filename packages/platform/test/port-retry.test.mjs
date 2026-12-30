@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { freePort, startOnFreePort } from './_port-retry.mjs';
+import { freePort, startOnFreePort, withPortRetry } from './_port-retry.mjs';
 
 // tiến trình con giả một app: nghe PORT, in READY; cổng bận ⇒ thoát với lỗi EADDRINUSE như app thật
 const APP = "const s=require('node:net').createServer();s.on('error',(e)=>{console.error(e.message);process.exit(1)});s.listen(Number(process.env.PORT),'127.0.0.1',()=>console.log('READY'));";
@@ -56,4 +56,19 @@ test('PORT_RETRY_CHIEM=1 forces the collision on the first try and the helper st
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', code, new URL('./_port-retry.mjs', import.meta.url).href, APP], { env: { ...process.env, PORT_RETRY_CHIEM: '1' }, encoding: 'utf8', timeout: 60_000 });
   assert.match(r.stdout, /READY-OK/, r.stdout + r.stderr);
   assert.match(r.stderr, /\[port-retry\] forced: port \d+ taken \(EADDRINUSE\), retry 1\/4/);
+});
+
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 lát server — withPortRetry: thử lại khi attempt báo cổng bị giành, có log, trần 5 lần
+test('withPortRetry: retries a taken port on a new one, logs it, keeps the cap', async () => {
+  const p = await freePort(); const seen = [];
+  const logs = []; const w = process.stderr.write.bind(process.stderr); process.stderr.write = (x, ...a) => { logs.push(String(x)); return w(x, ...a); };
+  let r, capped;
+  try {
+    r = await withPortRetry(async (port) => { seen.push(port); return { taken: port === p, value: `on ${port}` }; }, { port: p, label: 'compose' });
+    capped = await withPortRetry(async () => ({ taken: true, value: 'x' }), { label: 'busy' });
+  } finally { process.stderr.write = w; }
+  assert.equal(seen[0], p); assert.notEqual(r.port, p); assert.equal(r.value, `on ${r.port}`);
+  assert.equal(logs.filter((l) => l.startsWith(`[port-retry] compose: port ${p} taken, retry 1/4`)).length, 1);
+  assert.equal(logs.filter((l) => l.startsWith('[port-retry] busy:')).length, 4, 'four retries, five tries in all');
+  assert.equal(capped.value, 'x');
 });
