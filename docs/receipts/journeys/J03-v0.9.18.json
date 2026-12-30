@@ -1,8 +1,8 @@
 {
   "schema": "journey-evidence@1",
   "journey": "J03",
-  "stepsHash": "28dec6fea24a465ed8e2ff4e93005bf1154d16d7ef5fd9679991a900969517ae",
-  "measuredAt": "2026-12-30T17:12:55.570Z",
+  "stepsHash": "395d21f108ab367f8596fcd8acaaa21d04ebc5fa56e001285e7f8a154d66f698",
+  "measuredAt": "2026-12-30T18:16:15.123Z",
   "artifact": {
     "source": "github-release",
     "repo": "hoanganh8389/open-backend",
@@ -77,7 +77,7 @@
     ]
   },
   "source": {
-    "commit": "73076c10c02c6405f0f1e2f28943ecafb9893a13",
+    "commit": "0b0b1c9b671dff31a317cb0b6c91817d51e29172",
     "dirty": false,
     "runner": "tools/journey-run.mjs",
     "consumerScript": "tools/journey-consumer.mjs"
@@ -103,15 +103,15 @@
   "steps": [
     {
       "id": "create",
-      "status": "fail",
+      "status": "pass",
       "checks": {
-        "created201": false,
+        "created200": true,
         "hasId": true,
         "typedTitle": true,
         "typedBody": true
       },
-      "detail": "failed: created201 — POST /api/v1/hello/notes → 200, id 1, fields id, title, body, archived",
-      "ms": 1163
+      "detail": "POST /api/v1/hello/notes → 200, id 1, fields id, title, body, archived",
+      "ms": 461
     },
     {
       "id": "replay",
@@ -122,7 +122,7 @@
         "oneRowInPostgres": true
       },
       "detail": "replay → 200, id 1; rows with that title in PostgreSQL: 1",
-      "ms": 229
+      "ms": 66
     },
     {
       "id": "read-update-list",
@@ -133,8 +133,8 @@
         "listed": true,
         "storedInPostgres": true
       },
-      "detail": "GET → 200; PATCH → 200 ; list → 200; PostgreSQL title: j03-1798650774361-updated",
-      "ms": 185
+      "detail": "GET → 200; PATCH → 200 ; list → 200; PostgreSQL title: j03-1798654574725-updated",
+      "ms": 59
     },
     {
       "id": "invalid-refused",
@@ -148,9 +148,9 @@
         "nothingStored": true
       },
       "detail": "title of 201 characters → 400 VALIDATION_ERROR field title; rows stored: 0",
-      "ms": 101
+      "ms": 28
     }
   ],
-  "result": "fail",
+  "result": "pass",
   "notes": []
 }

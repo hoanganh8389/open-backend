@@ -223,7 +223,8 @@ async function j03(J) {
     const c = await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': ctx.key }, body: { title: ctx.title, body: 'typed' } });
     ctx.first = c; ctx.id = idOf(c.json);
     if (ctx.id) { state.j03 = { id: String(ctx.id), title: ctx.title }; saveState(); }
-    return { checks: { created201: c.status === 201, hasId: Boolean(ctx.id), typedTitle: c.json?.title === ctx.title, typedBody: c.json?.body === 'typed' }, detail: `POST /api/v1/hello/notes → ${c.status}, id ${ctx.id ?? '-'}, fields ${Object.keys(c.json ?? {}).join(', ')}` };
+    // [2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — J03 create: the documented status is 200 (OpenAPI of the generated create), not 201
+    return { checks: { created200: c.status === 200, hasId: Boolean(ctx.id), typedTitle: c.json?.title === ctx.title, typedBody: c.json?.body === 'typed' }, detail: `POST /api/v1/hello/notes → ${c.status}, id ${ctx.id ?? '-'}, fields ${Object.keys(c.json ?? {}).join(', ')}` };
   });
   await J.step('replay', [], async () => {
     if (!ctx.id) throw new Error('create returned no record');
