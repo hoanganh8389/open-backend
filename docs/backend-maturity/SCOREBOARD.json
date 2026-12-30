@@ -949,7 +949,7 @@
     {
       "id": "G15",
       "status": "FAIL",
-      "why": "OB09-R2-quickstart.json: measured on the source tree (0.9.18), not on the published v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
+      "why": "OB09-R2-quickstart.json: 6 run(s) ok on v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
       "source": "receipt"
     },
     {
