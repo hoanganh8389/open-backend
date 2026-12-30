@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/item-business-app",
-    "commit": "d2789a575734c8d9c8763ff67b6bb750270ebe55",
+    "commit": "027d9342a499b74c5dd72c5445215ab93938235c",
     "tree": {
       "files": 16,
-      "sha256": "63495437eee8111b6cad0b6ba9abb7d0e586e67f7b6e3971a2cd1efa3ce7d15a"
+      "sha256": "9381d587045156e25a1b1b6bbd95b94ef8cbece542d460062a49f42ebb5e0ff1"
     }
   },
   "reused": {

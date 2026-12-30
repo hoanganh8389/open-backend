@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38.8 / 100 · stage M1 · checks 95/95 PASS**
+**Verified score 37.6 / 100 · stage M1 · checks 94/95 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -27,7 +27,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB12 Jobs / schedules | 5 | C2 | 2 | OB-L3 | OB-L3 | 65 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB13 Notifications | 3 | C2 | 1.2 | OB-L2 | OB-L2 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB14 MCP / agent tools | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 55 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB15 Operations / trust | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
+| OB15 Operations / trust | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 45 % | 1 check(s) not PASS |
 | OB16 Silk experience | 4 | C2 | 1.6 | OB-L3 | OB-L3 | 20 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 
 ## Lean requirements still missing
@@ -189,7 +189,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB14 | `packages/platform/test/ob14-mcp-human-confirm.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/at20-drill-restore.test.mjs` | PASS | 2 ca: 2 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/cli/test/backup-cli.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
-| OB15 | `packages/cli/test/upgrade.test.mjs` | PASS | 20 ca: 20 qua · 0 trượt · 0 bỏ qua |
+| OB15 | `packages/cli/test/upgrade.test.mjs` | UNKNOWN | bằng chứng cũ: tệp test đã đổi sau lần đo |
 | OB15 | `packages/server/test/at33-tarball-app-upgrade.test.mjs` | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/platform/test/ob15-rate-limit.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB15 | `packages/server/test/ob15-r2-slo.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |

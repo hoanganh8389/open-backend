@@ -15,7 +15,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { base, csdlTrong, skip as skipDb, tenCsdl } from '../../platform/test/_csdl.mjs';
+// [2026-12-30 07:07 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH — L-292 made csdlTrong names per process; copies must use the real name (tenCsdlRieng), or CREATE DATABASE … TEMPLATE looks for the old one
+import { base, csdlTrong, skip as skipDb, tenCsdlRieng } from '../../platform/test/_csdl.mjs';
 
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), TPL = path.join(REPO, 'templates', 'workspace-app');
@@ -76,7 +77,7 @@ test(`F10 upgrade from ${PREV}: data kept, backup restorable, 0033 undone and ap
   await app(old, (f) => `${REL}${f}-${PREV}.tgz`);
   // the released core has no workspace: the same app before it adopted one — same migrations, no module yet
   writeFileSync(path.join(old, 'modules.mjs'), readFileSync(path.join(old, 'modules.mjs'), 'utf8').replace(/^import store.*$/m, '').replace('[store]', '[]')); writeFileSync(path.join(old, 'wiring.mjs'), '');
-  const url = await csdlTrong('oc_t_wsf1_up'), copy = async (from, to) => { await sqlOn(base, `DROP DATABASE IF EXISTS ${tenCsdl(to)} WITH (FORCE)`); await sqlOn(base, `CREATE DATABASE ${tenCsdl(to)} TEMPLATE ${tenCsdl(from)}`); const u = new URL(url); u.pathname = `/${tenCsdl(to)}`; return u.toString(); };
+  const url = await csdlTrong('oc_t_wsf1_up'), copy = async (from, to) => { await sqlOn(base, `DROP DATABASE IF EXISTS ${tenCsdlRieng(to)} WITH (FORCE)`); await sqlOn(base, `CREATE DATABASE ${tenCsdlRieng(to)} TEMPLATE ${tenCsdlRieng(from)}`); const u = new URL(url); u.pathname = `/${tenCsdlRieng(to)}`; return u.toString(); };
   must(await node(old, ['ops.mjs', 'migrate'], url), `migrate with ${PREV}`);
   assert.deepEqual(await sqlOn(url, "SELECT 1 FROM information_schema.columns WHERE table_name = 'entity_tasks' AND column_name = 'duty_id'"), [], 'the starting point really is the old schema');
   await sqlOn(url, `INSERT INTO tenants (id, code, name) VALUES (1, 'up', 'Up'); INSERT INTO users (id, tenant_id, email, full_name, password_hash, role) VALUES (1, 1, 'boss@up.vn', 'Boss', 'x', 'owner'), (2, 1, 'k@up.vn', 'K', 'x', 'staff');
