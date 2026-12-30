@@ -83,6 +83,14 @@ export const MSG = {
     'dead.empty': 'No dead delivery', 'dead.emptyHint': 'Every delivery in this tenant was handled or is still being tried.', 'dead.emptyOne': 'No dead delivery for {c}',
     'dead.details': 'Details', 'dead.sheet': 'Dead delivery', 'dead.event': 'Event id', 'dead.noPayload': 'The event payload is not shown here.',
     'dead.replay': 'Replay this receiver…', 'dead.open': 'Show the {n} dead deliveries of {c}', 'close': 'Close',
+    // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
+    'evt.tab.recent': 'Recent', 'recent.hint': 'The newest domain events of this tenant, newest first, 50 per page. Metadata only, never the payload. Source: GET /api/v1/system/events/recent (core.events.recent).',
+    'recent.h.at': 'When', 'recent.h.type': 'Type', 'recent.h.subject': 'Subject', 'recent.h.source': 'From module', 'recent.h.actor': 'By', 'recent.h.deliveries': 'Deliveries',
+    'recent.pending': 'waiting {n}', 'recent.done': 'done {n}', 'recent.dead': 'dead {n}', 'recent.skipped': 'skipped {n}', 'recent.none': 'no receiver',
+    'recent.filter': 'Type: {t}', 'recent.all': 'All types', 'recent.byType': 'Only {t}',
+    'recent.empty': 'No domain event yet', 'recent.emptyHint': 'Events appear here when a module emits one (emitEvent).', 'recent.emptyOne': 'No event of type {t}',
+    'recent.live': 'Refreshing every 5 s', 'recent.paused': 'Paused', 'recent.hidden': 'Paused while the tab is hidden', 'recent.failed': 'Stopped after an error',
+    'recent.pause': 'Pause', 'recent.resume': 'Resume', 'recent.updated': 'Updated {t}',
     // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip
     // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
     'nav.playground': 'API Playground', 'pg.title': 'API Playground', 'pg.find': 'Find an operation',
@@ -220,6 +228,14 @@ export const MSG = {
     'dead.empty': 'Không có lượt giao hết lượt', 'dead.emptyHint': 'Mọi lượt giao ở đơn vị này đã xử lý xong hoặc đang được thử.', 'dead.emptyOne': 'Không có lượt giao hết lượt của {c}',
     'dead.details': 'Chi tiết', 'dead.sheet': 'Lượt giao hết lượt', 'dead.event': 'Mã sự kiện', 'dead.noPayload': 'Không hiện dữ liệu của sự kiện ở đây.',
     'dead.replay': 'Phát lại nơi nhận này…', 'dead.open': 'Xem {n} lượt hết lượt của {c}', 'close': 'Đóng',
+    // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
+    'evt.tab.recent': 'Gần đây', 'recent.hint': 'Sự kiện miền mới nhất của đơn vị, mới trước, 50 dòng một trang. Chỉ thông tin mô tả, không có dữ liệu của sự kiện. Nguồn: GET /api/v1/system/events/recent (core.events.recent).',
+    'recent.h.at': 'Lúc', 'recent.h.type': 'Loại', 'recent.h.subject': 'Chủ thể', 'recent.h.source': 'Module phát', 'recent.h.actor': 'Người gây ra', 'recent.h.deliveries': 'Lượt giao',
+    'recent.pending': 'chờ {n}', 'recent.done': 'xong {n}', 'recent.dead': 'hết lượt {n}', 'recent.skipped': 'bỏ qua {n}', 'recent.none': 'không có nơi nhận',
+    'recent.filter': 'Loại: {t}', 'recent.all': 'Mọi loại', 'recent.byType': 'Chỉ {t}',
+    'recent.empty': 'Chưa có sự kiện miền nào', 'recent.emptyHint': 'Sự kiện hiện ở đây khi một module phát (emitEvent).', 'recent.emptyOne': 'Không có sự kiện loại {t}',
+    'recent.live': 'Tự làm mới mỗi 5 s', 'recent.paused': 'Đã dừng', 'recent.hidden': 'Tạm dừng khi tab bị ẩn', 'recent.failed': 'Đã dừng vì lỗi',
+    'recent.pause': 'Tạm dừng', 'recent.resume': 'Tiếp tục', 'recent.updated': 'Cập nhật {t}',
     // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground
     'nav.playground': 'Thử API', 'pg.title': 'Thử API (Playground)', 'pg.find': 'Tìm một operation',
     'pg.hint': 'Lệnh chạy bằng phiên bạn đang đăng nhập; vé không bao giờ hiện và không có ô nhập khoá. Chỉ liệt kê operation trong tài liệu OpenAPI của chính bạn (GET /api/v1/openapi.json).',
@@ -301,6 +317,8 @@ const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
  */
 // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: a receiver id (subscriber or job id) as the core accepts it (3–200 chars)
 const CONSUMER = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,199}$/;
+// [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: an event type as event_outbox accepts it (module.entity.verb, at least three parts)
+const EVENT_TYPE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){2,}$/;
 export function parseRoute(hash) {
   const raw = String(hash ?? '').replace(/^#\/?/, '');
   const [pathPart, query = ''] = raw.split('?');
@@ -332,7 +350,10 @@ export function parseRoute(hash) {
   }
   // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: #/events?tab=dead&consumer=<receiver>; any other tab is the receivers list (#/events)
   if (parts[0] === 'events') {
-    const u = new URLSearchParams(query); if (u.get('tab') !== 'dead') return { page: 'events', q };
+    const u = new URLSearchParams(query);
+    // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: #/events?tab=recent&type=<event type>
+    if (u.get('tab') === 'recent') { const ty = u.get('type') ?? ''; return { page: 'events', q, tab: 'recent', ...(EVENT_TYPE.test(ty) ? { type: ty } : {}) }; }
+    if (u.get('tab') !== 'dead') return { page: 'events', q };
     const c = u.get('consumer') ?? ''; return { page: 'events', q, tab: 'dead', ...(CONSUMER.test(c) ? { consumer: c } : {}) };
   }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
@@ -345,6 +366,7 @@ export function routeHash(r) {
   if (r.page === 'logs') { const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace); if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`; }
   if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
   // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
+  if (r.page === 'events' && r.tab === 'recent') { const u = new URLSearchParams({ tab: 'recent' }); if (r.type) u.set('type', r.type); return `#/events?${u}`; } // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
   if (r.page === 'events' && r.tab === 'dead') { const u = new URLSearchParams({ tab: 'dead' }); if (r.consumer) u.set('consumer', r.consumer); return `#/events?${u}`; }
   if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
   if (r.page !== 'collection') return `#/${r.page}${qs}`;
@@ -537,6 +559,21 @@ export function deadRows(locale, items) {
     deadAt: x.deadAt, at: x.deadAt ? null : tr(locale, 'dead.unknownAt'), error: x.lastError ?? null,
     errorShort: x.lastError ? (x.lastError.length > 200 ? `${x.lastError.slice(0, 199)}…` : x.lastError) : null }));
 }
+
+// [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: the poll period (owner 2026-12-30, option B: a paged read polled every 5 s, no stream contract)
+export const RECENT_POLL_MS = 5000;
+/** Rows of core.events.recent: page one (the polled one) first, then older pages, each event once. */
+export function recentRows(locale, first, older = []) {
+  const seen = new Set(); const out = [];
+  for (const x of [...(first ?? []), ...(older ?? [])]) {
+    if (seen.has(x.eventId)) continue; seen.add(x.eventId);
+    const d = x.deliveries ?? { pending: 0, done: 0, dead: 0, skipped: 0 };
+    out.push({ ...x, actor: `${x.actorKind}:${x.actorId}`, total: d.pending + d.done + d.dead + d.skipped, d });
+  }
+  return out;
+}
+/** What the poll line says: on · paused · hidden · failed. */
+export function pollState(paused, failed, hidden) { return failed ? 'failed' : paused ? 'paused' : hidden ? 'hidden' : 'live'; }
 
 /** Link of a "dead N" badge: the Dead tab filtered to that receiver (a job is a receiver too). */
 export const deadHref = (consumer) => routeHash({ page: 'events', tab: 'dead', consumer });

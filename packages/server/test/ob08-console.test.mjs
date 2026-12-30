@@ -492,6 +492,41 @@ test('p3b on a real server: the console mounts core.events.dead; the owner reads
   assert.equal((await plain.app.inject({ method: 'GET', url: '/api/v1/system/events/dead', headers: await login(plain.app, who.owner) })).statusCode, 404, 'console off ⇒ not mounted');
 });
 
+// [2026-12-30 07:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: the route, rows (each event once across the polled page and older pages), the poll line
+test('model p3c: the Recent tab and its type filter live in the URL; rows dedupe the polled page and older pages; the poll line', () => {
+  assert.deepEqual(M.parseRoute('#/events?tab=recent&type=obc.note.created'), { page: 'events', q: '', tab: 'recent', type: 'obc.note.created' });
+  for (const hsh of ['#/events?tab=recent', '#/events?tab=recent&type=core.jobs.run']) assert.equal(M.routeHash(M.parseRoute(hsh)), hsh, `F5 lands on ${hsh}`);
+  assert.deepEqual(M.parseRoute('#/events?tab=recent&type=Bad'), { page: 'events', q: '', tab: 'recent' }, 'a type event_outbox would refuse is dropped');
+  assert.equal(M.RECENT_POLL_MS, 5000);
+  const ev = (id, d = { pending: 0, done: 0, dead: 0, skipped: 0 }) => ({ eventId: id, type: 'obc.note.created', subject: 's', source: 'obc', actorKind: 'user', actorId: '7', occurredAt: '2026-12-30T01:00:00.000Z', deliveries: d });
+  const rows = M.recentRows('en', [ev('e3'), ev('e2', { pending: 1, done: 2, dead: 1, skipped: 0 })], [ev('e2'), ev('e1')]);
+  assert.deepEqual(rows.map((r) => r.eventId), ['e3', 'e2', 'e1'], 'an event that moved into the polled page is not shown twice');
+  assert.deepEqual([rows[0].total, rows[1].total, rows[1].actor], [0, 4, 'user:7']);
+  assert.deepEqual([M.pollState(false, false, false), M.pollState(true, false, false), M.pollState(false, false, true), M.pollState(true, true, true)], ['live', 'paused', 'hidden', 'failed']);
+});
+
+test('p3c on a real server: the owner reads recent events with delivery counts, by type and page by page; never the payload; a reader and another tenant see none', { skip }, async () => {
+  await seed();
+  const s = await F.consoleServer({ actions: await F.opsActions() });
+  handles.push(s);
+  await F.seedDead(url, { consumer: 'obc.g6-recv', type: 'obc.g6.made', n: 51, subject: 'g6' });
+  await F.seedDead(url, { tenantCode: 'fresh', consumer: 'obc.g6-other', type: 'obc.g6.made', n: 1, subject: 'g6-other' });
+  const owner = await login(s.app, who.owner);
+  const get = async (h2, u) => s.app.inject({ method: 'GET', url: u, headers: h2 });
+  const p1 = await get(owner, '/api/v1/system/events/recent?type=obc.g6.made');
+  assert.equal(p1.statusCode, 200, p1.body);
+  const d1 = p1.json().data;
+  assert.equal(d1.items.length, 50); assert.ok(d1.nextCursor);
+  assert.ok(d1.items.every((i) => i.type === 'obc.g6.made' && i.subject.startsWith('g6:') && i.deliveries.dead === 1 && i.source === 'obc'), 'filtered by type, own tenant only, counts');
+  assert.ok(!JSON.stringify(d1).includes('payload-not-shown'), 'never the event payload');
+  const p2 = (await get(owner, `/api/v1/system/events/recent?type=obc.g6.made&cursor=${encodeURIComponent(d1.nextCursor)}`)).json().data;
+  assert.deepEqual([p2.items.length, p2.nextCursor], [1, null]);
+  assert.equal(M.recentRows('en', d1.items, p2.items).length, 51, 'the two pages make 51 rows, none twice');
+  assert.equal((await get(owner, '/api/v1/system/events/recent?type=obc.g6.made&cursor=bad')).statusCode, 400);
+  const reader = await login(s.app, who.reader);
+  assert.equal((await get(reader, '/api/v1/system/events/recent')).statusCode, 403, 'reports:read is checked by the server');
+});
+
 // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the notification stream read with fetch + Bearer + Last-Event-ID (EventSource cannot send Bearer)
 test('model p3 Live: SSE parser across chunks, the chip state from every frame, back-off', () => {
   const a = M.parseSse('retry: 2000\n\nevent: ready\ndata: {"cursor":"5"}\n\n: ping\n\nid: 6\nevent: notifi');
