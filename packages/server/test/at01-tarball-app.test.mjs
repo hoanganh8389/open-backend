@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { createServer as netServer } from 'node:net';
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
+import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,6 @@ const VER = JSON.parse(readFileSync(path.join(REPO, 'packages', 'server', 'packa
 const win = process.platform === 'win32';
 const within = (p, base) => { const r = path.relative(base, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
 const walk = (d, out = []) => { for (const e of readdirSync(d, { withFileTypes: true })) { if (e.name === 'node_modules') continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p, out); else out.push(p); } return out; };
-const freePort = () => new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 
 test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi', { skip, timeout: 900_000 }, async () => {
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-at01-')));
@@ -90,13 +90,7 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.ok(Number(/APPLIED (\d+)/.exec(mig.stdout)?.[1]) > 1, `migrate áp lõi + app: ${mig.stdout}`);
 
   const start = async (extra = {}) => { // [2026-12-28 05:03 PM Johnny Chu - Chu Hoàng Anh] LF-01 — thêm biến môi trường cho lượt chạy bằng vai runtime
-    const port = await freePort();
-    const child = spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } });
-    let out = '';
-    child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
-    const done = new Promise((ok) => child.on('exit', (code) => ok(code)));
-    for (let i = 0; i < 300 && !/READY/.test(out) && child.exitCode === null; i += 1) await new Promise((ok) => setTimeout(ok, 200));
-    return { port, child, done, out: () => out };
+    return startOnFreePort((port) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } }), { label: 'at01 app' });
   };
   const refused = await start();
   const code = await Promise.race([refused.done, new Promise((ok) => setTimeout(() => ok('still running'), 30_000))]);
