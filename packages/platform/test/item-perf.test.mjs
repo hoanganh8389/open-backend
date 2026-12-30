@@ -25,6 +25,7 @@ import { writeFileSync } from 'node:fs';
 import pg from 'pg';
 import { z } from 'zod';
 import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { judgeAttempt, verdict, rowsSlope } from './_at14-verdict.mjs';
 
 const url = await csdlMoi('oc_t_item_perf');
 const { runAction, defineAction } = await import('../dist/core/actions.js');
@@ -94,31 +95,39 @@ test('AT14: tải công bố (30 chuỗi × 7 bước) — không N+1, trễ kh�
   assert.ok(q7 < q1 * 7, `N+1: lô 7 bước = ${q7} truy vấn, lô 1 bước = ${q1} (phải < ${q1 * 7})`);
 
   // (2) tải công bố
-  const tablesBefore = await tables(); const lat = []; const TOTAL = CHAINS * 7; const marks = new Set([7, 57, TOTAL - 50]); const snaps = {};
-  for (let i = 0; i < CHAINS; i++) {
-    const item = newId('item');
-    for (const [j, name] of path.entries()) {
-      const g = i * path.length + j; if (marks.has(g)) snaps[g] = await tup();
-      const t0 = performance.now();
-      await goi([step('fixed_asset', tr(name), `uifdemo.step:pf${i}S${j}`, j ? `uifdemo.step:pf${i}S${j - 1}` : undefined, item)]);
-      lat.push(performance.now() - t0);
+  // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): cổng đầy đủ của OB-L4 đỏ ở đây khi mã đúng (chạy riêng 2/2 qua). Hai cái CHẶN của (2) đo dưới tải của máy dùng chung.
+  //   Nay: đo một lần; nếu một cái CHẶN đỏ thì GHI số đo lần đầu (out.attempts[0]) rồi đo lại MỘT lần trên chuỗi mới; chỉ chặn khi CẢ HAI lần đỏ.
+  //   Không giấu hồi quy thật: ca cấy scan / const đỏ ở cả hai lần (hồi quy là tất định, tải thì không). Lần đầu đỏ luôn hiện trong số đo và trong dòng của kiem-uif.
+  const tablesBefore = await tables(); const TOTAL = CHAINS * 7; const WARM = path.length; const WIN = 50;
+  const measure = async (tag) => {
+    const lat = []; const marks = new Set([WARM, WARM + WIN, TOTAL - WIN]); const snaps = {};
+    for (let i = 0; i < CHAINS; i++) {
+      const item = newId('item');
+      for (const [j, name] of path.entries()) {
+        const g = i * path.length + j; if (marks.has(g)) snaps[g] = await tup();
+        const t0 = performance.now();
+        await goi([step('fixed_asset', tr(name), `uifdemo.step:pf${tag}${i}S${j}`, j ? `uifdemo.step:pf${tag}${i}S${j - 1}` : undefined, item)]);
+        lat.push(performance.now() - t0);
+      }
     }
-  }
-  // [2026-12-29 11:20 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16: cái CHẶN đổi (điều phối OB-L0 duyệt 2026-12-29). Lý do và số đo ở đầu tệp.
-  snaps.end = await tup();
-  const WARM = path.length; const WIN = 50; const body = lat.slice(WARM); const first = body.slice(0, WIN); const last = body.slice(-WIN);
-  const tFirst = (snaps[WARM + WIN] - snaps[WARM]) / WIN, tLast = (snaps.end - snaps[TOTAL - WIN]) / WIN; const tGrow = tLast / Math.max(tFirst, 1);
-  const growRaw = pct(last, 0.5) / Math.max(pct(first, 0.5), 1);
-  out.rows_read_per_call = { first: +tFirst.toFixed(2), last: +tLast.toFixed(2), grow: +tGrow.toFixed(2) };
-  out.latency_ms = { p50: Math.round(pct(lat, 0.5)), p95: Math.round(pct(lat, 0.95)), max: Math.round(Math.max(...lat)), warmup_calls: WARM, window_calls: WIN,
-    first_p50: Math.round(pct(first, 0.5)), last_p50: Math.round(pct(last, 0.5)), first_p95: Math.round(pct(first, 0.95)), last_p95: Math.round(pct(last, 0.95)), grow_raw: +growRaw.toFixed(2) };
+    snaps.end = await tup();
+    const body = lat.slice(WARM); const first = body.slice(0, WIN); const last = body.slice(-WIN);
+    const tFirst = (snaps[WARM + WIN] - snaps[WARM]) / WIN, tLast = (snaps.end - snaps[TOTAL - WIN]) / WIN; const tGrow = tLast / Math.max(tFirst, 1);
+    const growRaw = pct(last, 0.5) / Math.max(pct(first, 0.5), 1);
+    const m = { median: pct(body, 0.5), tFirst, tLast, span: TOTAL - WIN - WARM };
+    return { ...m, rows_read_per_call: { first: +tFirst.toFixed(2), last: +tLast.toFixed(2), grow: +tGrow.toFixed(2), slope: +rowsSlope(m).toFixed(4) },
+      latency_ms: { p50: Math.round(pct(lat, 0.5)), p95: Math.round(pct(lat, 0.95)), max: Math.round(Math.max(...lat)), warmup_calls: WARM, window_calls: WIN,
+        first_p50: Math.round(pct(first, 0.5)), last_p50: Math.round(pct(last, 0.5)), first_p95: Math.round(pct(first, 0.95)), last_p95: Math.round(pct(last, 0.95)), grow_raw: +growRaw.toFixed(2) } };
+  };
+  // Hai cái CHẶN (trung vị, số dòng đọc) và luật đo lại nằm ở _at14-verdict.mjs (thử không cần CSDL ở at14-verdict.test.mjs).
+  const attempts = [await measure('')]; let v = verdict(attempts);
+  if (v.retry) { attempts.push(await measure('R')); v = verdict(attempts); }
+  out.attempts = attempts.map((x, n) => ({ rows_read_per_call: x.rows_read_per_call, latency_ms: x.latency_ms, fails: judgeAttempt(x, { retry: n > 0 }) }));
+  const fin = out.attempts.at(-1); out.rows_read_per_call = fin.rows_read_per_call; out.latency_ms = fin.latency_ms; out.retried = out.attempts.length > 1;
   if (process.env.UIF_AT14_PLANT) out.plant = process.env.UIF_AT14_PLANT;
   if (process.env.UIF_AT14_OUT) writeFileSync(process.env.UIF_AT14_OUT, JSON.stringify(out, null, 2));
-  // CHẶN 1 — trung vị tuyệt đối, bỏ chuỗi khởi động. Mốc RẤT rộng: bắt chậm hẳn, không phải SLA (máy thử Windows + Docker ~50 ms mỗi lệnh ghi).
-  assert.ok(pct(body, 0.5) < 1000, `trung vị ${Math.round(pct(body, 0.5))} ms vượt mốc 1000 ms (máy thử, không phải SLA)`);
-  // CHẶN 2 — việc không tăng theo kích thước: số dòng đọc mỗi lần gọi, 50 lần đầu so 50 lần cuối. Không đọc được thống kê ⇒ không chứng minh được ⇒ đỏ.
-  assert.ok(tFirst > 0, 'không đọc được thống kê dòng của PostgreSQL (pg_stat_user_tables) — không chứng minh được thì không qua');
-  assert.ok(tGrow < 2, `việc xấu đi theo kích thước: mỗi lần gọi đọc ${tFirst.toFixed(1)} → ${tLast.toFixed(1)} dòng (×${tGrow.toFixed(2)}, phải < 2×) — thiếu chỉ mục / quét cả bảng?`);
+  if (out.retried) console.log(`UIF-C16.perf: lần đo 1 đỏ (${out.attempts[0].fails.join('; ')}) ⇒ đo lại 1 lần: ${v.fails.length ? 'vẫn đỏ' : 'qua'}`);
+  assert.deepEqual(v.fails, [], `đỏ ở cả ${out.attempts.length} lần đo: ${v.fails.join(' | ')}`);
   // CHỈ GHI — tăng trễ theo giờ đồng hồ (grow_raw) và p95: lật theo tải máy dùng chung nên không chặn.
 
   // (3) chỉ mục ở kích thước đã nạp

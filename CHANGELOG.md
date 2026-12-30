@@ -10,6 +10,15 @@
   - both blocks end with `unset DATABASE_URL`: they export `.env`, and an exported owner URL would win over `.env.run` when the server starts (L-313, #1304).
   New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
 
+
+<!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
+- **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
+
+<!-- [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 4 -->
+- **LF-11 slice 4: a PostgreSQL crash, and the LF-11 tests on the board.**
+  - `lf11-pg-crash.test.mjs` kills the test's own PostgreSQL container with SIGKILL while sign-ins are in flight and a transaction is open, then starts it. PostgreSQL's log shows crash recovery and WAL replay. Committed rows and every acknowledged sign-in survive, nothing from the open transaction appears, and `amcheck` passes on the indexes. The app answers 503 while the server is down, then ready again, and writes resume.
+  - The restart and crash tests share one helper, `fixtures/lf11-own-pg.mjs`.
+  - The five LF-11 test files are OB15 board checks. Without Docker the two PostgreSQL tests are SKIP, so the board marks OB15 NOT_RUN, never PASS.
 <!-- [2026-12-31 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER -->
 - **Fix (release-blocking, from #1269): the quick start no longer comes up `READY DEGRADED` / 503 when `DATABASE_URL` is exported** (OB-L3 J01 --local, L-313). `--env-file` never overrides the environment, so an owner `DATABASE_URL` exported in step 1 won over the runtime login in `.env.run`, and with no `DB_SET_ROLE` the server ran as the owner (readiness `role` fail).
   - `bizcity init`: `.env.run` keeps `DB_SET_ROLE` = the runtime role next to the runtime login (SET ROLE to itself: no change, readiness stays pass). Ships in the next release.
