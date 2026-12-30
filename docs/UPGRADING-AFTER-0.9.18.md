@@ -21,6 +21,7 @@ copy of production before you switch.
 7. Before relying on `instance backup`, install the PostgreSQL client tools of the server's major version where it runs (§14).
 8. With sign-in on, check who holds `users:read` / `users:write`: user administration and roles are now mounted (§15).
 9. If a client validates OpenAPI or MCP output schemas strictly, re-generate or re-check it: collection fields and list rows now carry their JSON type (§16).
+10. If your app imports an installed module but does not pass it to `createServer`, rebuild `bizcity.lock.json` once, or production refuses to start with `UAR_LOCK_DRIFT` (§9, Security fixes L-318). <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
 
 ## Breaking: what can stop working
 
@@ -109,6 +110,7 @@ login. No migration.
 | <!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 --> A write on a full database disk (SQLSTATE 53100) answers 503 `NOT_READY` `DB_DISK_FULL` with a remedy instead of 500 `INTERNAL_ERROR`. | #1309 | free or grow the PostgreSQL disk; a client may retry (`NOT_READY` is retryable) |
 | After `instance restore` and before `migrate apply`, requests answer 503 `NOT_READY` `RUNTIME_ROLE_NO_GRANTS` instead of 422 `POSTING_FAILED`. | #1142 | run `bizcity migrate apply` with `APP_RUNTIME_ROLE` |
 | A placed deny (branch / warehouse / unit) now also counts for a tenant-wide holder, behind the tenant setting `bizcity.authz.placed_deny`, **default `shadow`** (answer unchanged, differences counted). | #1202 | review `GET /api/v1/system/authz-shadow`, then set `on` |
+| <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 ## Not breaking, but you probably want to act
@@ -262,7 +264,7 @@ such a client will reject the row; fix the data or declare the field optional. R
   - Test: `packages/platform/test/pool-state-reset.test.mjs`.
 
   <!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
-- **The lock covers only the modules this server runs (L-318).**
+- **The lock covers only the modules this server runs (L-318, #1322, 45ed0e4c).**
   - `createServer` now records which modules it loaded. Its lock digest (`server.status().registry`), `core.meta.registry` and the registry
     findings leave out the entries (module, entity, screen, permission, role, hook, job, port…) of a module this server did not load:
     one that another server in the same process loaded, or one that is installed in the database but was not passed to this server.
@@ -305,4 +307,4 @@ parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). 
 
 ## Not in this draft yet
 
-- L-318: the lock digest's non-action entries per server (OB-L1, open). Add it to the security entry when it merges.
+- Nothing open from L-315…L-318. <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->

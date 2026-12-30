@@ -47,3 +47,14 @@ test('LF-11 host profile: only the app publishes a port, bound to 127.0.0.1 by d
   assert.equal(m[1], '127.0.0.1', 'bound to 127.0.0.1 unless APP_BIND says otherwise');
   assert.equal(m[3], '4100');
 });
+
+// [2026-12-31 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 — L-320: behind the reverse proxy the README asks for, the app must be told the proxy's
+//   address, or every client is the proxy (one login throttle and one rate-limit budget for everyone, sessions record the proxy).
+//   compose.yaml lists the app's environment one by one, so a BIZCITY_TRUSTED_PROXIES in .env reached the app only if listed here.
+test('LF-11 host profile: the app gets BIZCITY_TRUSTED_PROXIES from .env (empty = off), and the README and .env.example explain it next to the reverse proxy', () => {
+  const env = compose.services.app.environment ?? {};
+  assert.equal(env.BIZCITY_TRUSTED_PROXIES, '${BIZCITY_TRUSTED_PROXIES:-}', 'compose passes the proxy list to the app, empty by default');
+  const readme = readFileSync(new URL('README.md', TPL), 'utf8');
+  assert.match(readme, /BIZCITY_TRUSTED_PROXIES/, 'the README says how to list the proxy');
+  assert.match(readFileSync(new URL('.env.example', TPL), 'utf8'), /^#\s*BIZCITY_TRUSTED_PROXIES=/m, '.env.example has the line, commented out');
+});
