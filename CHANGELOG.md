@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:33 AM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 close-out -->
+- **LF-09 closed on the board.** All four parts of M2B (collection draft from the console, safe migration plan, SDK read, MCP read) are merged (#1188, #1198, #1203, #1207, #1210, #1244, #1252, #1277), and the five LF-09 test files pass 82/82 under the runtime role. The rubric marks LF-09 `merged`; its dependency LF-08 (candidate integration, signing, approval to publish) stays open, so this is merged, not released.
+
 <!-- [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 -->
 - **The brand spelling "OpenSilk" is gone from user-facing text too (L-325 follow-up).** `tools/kiem-ten-cu.mjs` now also blocks "OpenSilk" and "Open Silk" (case-sensitive; the lowercase `opensilk` command, package names and topic stay), allowing the API name `OpenSilkFooter` and "formerly OpenSilk". Fixed what it found: the template owner metadata ("Open Backend core (lane I/T)", digests and reuse receipts re-recorded), template READMEs, the minimal-app page title and header, the lint debt-book note of six templates, the web-shell README, and the trust mockup. The connection-settings hint in web-shell now goes through the i18n key `sync.peer.firstPacketHint` ("ứng dụng Open Backend"), which pays off one entry of the i18n debt book (654 → 653).
 
