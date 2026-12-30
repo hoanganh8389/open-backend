@@ -120,6 +120,10 @@ export interface CreateServerOptions {
   //   (they need users:write, are closed to keys / MCP / AI, and a key never exceeds its creator's rights); `apiKeys: false` turns them off
   /** With `auth: true`, mount the core API key actions (`API_KEY_ACTIONS`: `GET` / `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id`; `users:write`, not for keys / MCP / AI). Default `true` when `auth` is on; `false` leaves them out. */
   apiKeys?: boolean;
+  // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — J05 (OB-L2) FAIL on 0.9.18: an app with sign-in could not add a user or give one a scoped role (POST /api/v1/users, GET /api/v1/roles → 404).
+  //   With auth on, the core's user-admin and role actions are mounted by default (users:read / users:write, closed to keys, MCP and AI); `userAdmin: false` turns them off
+  /** With `auth: true`, mount the core user administration (`USER_ADMIN_ACTIONS`: `/api/v1/users` list / get / create / update / lock / unlock / reset-password / sessions / export / invites) and role actions (`ROLE_ACTIONS`: `/api/v1/roles`, assignments `/api/v1/users/:id/roles`, rules, matrix, history). Not for keys / MCP / AI. Default `true` when `auth` is on; `false` leaves them out. An app action with the same id wins. */
+  userAdmin?: boolean;
   // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
   /**
    * Addresses of the reverse proxies in front of the app: exact IPs, or IPv4 CIDR ranges of at least /8. Requests arriving from them take the client address (`req.ip`)
@@ -419,6 +423,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (opts.console) (await import('@bizcity/platform/core/migration-console')).bindMigrationConsole(app as never,
       { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
       { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
+    const userAdminOn = opts.auth === true && opts.userAdmin !== false; // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
     const actions = [aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
       ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read')),
@@ -427,9 +432,13 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — key management with sign-in (opt out: apiKeys: false); an app that mounts its own copy keeps it
       ...(opts.auth === true && opts.apiKeys !== false ? (await import('@bizcity/platform/core/api-key-actions')).API_KEY_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — users + roles with sign-in (opt out: userAdmin: false); an app that mounts its own copy keeps it
+      ...(userAdminOn ? (await import('@bizcity/platform/core/users-admin-actions')).USER_ADMIN_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      ...(userAdminOn ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
-      ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
+      // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — the console subset only when the full role set is not mounted (one copy of each action)
+      ...(opts.console && !userAdminOn ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
       // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
       // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
       ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
