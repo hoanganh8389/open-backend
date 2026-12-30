@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
-import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
+import { startOnPortZero } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,7 +69,8 @@ test('FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệ
     assert.deepEqual([signV.tenant, signV.email, signV.role], [signA.tenant, viewerEmail, 'viewer']);
 
     // ── chạy production bằng vai runtime
-    const st = await startOnFreePort((p) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, DB_SET_ROLE: RT, PORT: String(p) } }), { label: 'fr04 app' });
+    // [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 — app mẫu trên lõi hiện tại: PORT=0, cổng đọc từ dòng READY (#1292), không còn chọn cổng trước
+    const st = await startOnPortZero((p) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, DB_SET_ROLE: RT, PORT: String(p) } }), { label: 'fr04 app' });
     const { port, child, done } = st; let out = st.out(); child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
     try {
       assert.match(out, /READY/, out.slice(-1200));
