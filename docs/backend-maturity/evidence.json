@@ -3614,6 +3614,27 @@
       ],
       "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
       "at": "2026-12-30T19:49:08.954Z"
+    },
+    "packages/server/test/lf11-disk-full.test.mjs": {
+      "sha": "abb09aecf644d97df0064b41349da4f6da213ebb17c6bd57be7a582f4ba23e0c",
+      "exit": 0,
+      "ms": 28929,
+      "tests": [
+        {
+          "name": "LF-11 disk-full guard: the test acts only on the container it created",
+          "status": "pass"
+        },
+        {
+          "name": "L-317: SQLSTATE 53100 maps to NOT_READY for traces, and DB_DISK_FULL is a catalogued reason (no Docker needed)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 disk full: writes are refused fast with 503 DB_DISK_FULL, reads and readiness keep working, no crash; space freed ⇒ writes resume, nothing committed lost",
+          "status": "pass"
+        }
+      ],
+      "commit": "5784e4d29773f2f5b91b82f11e39f852d30469ff",
+      "at": "2026-12-30T20:14:21.936Z"
     }
   }
 }

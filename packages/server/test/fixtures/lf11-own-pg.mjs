@@ -16,7 +16,9 @@ export const docker = (args) => spawnSync('docker', args, { encoding: 'utf8', ti
 export const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
 
 /** Plans one own container for this process. Nothing is started yet; call start() when skip is false. */
-export function ownPg({ prefix, label }) {
+// [2026-12-31 02:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — tmpfs: PGDATA on a size-limited tmpfs (disk-full test; the host disk can never fill). Needs a Linux engine, else skip.
+export function ownPg({ prefix, label, tmpfs }) {
+  if (tmpfs !== undefined && !/^\d+m$/.test(tmpfs)) throw new Error(`bad tmpfs size "${tmpfs}" (e.g. 96m)`);
   if (!/^oc-lf11-[a-z]+$/.test(prefix)) throw new Error(`bad prefix "${prefix}"`);
   const NAME = `${prefix}-p${process.pid}-${randomBytes(3).toString('hex')}`;
   const shape = new RegExp(`^${prefix}-p\\d+-[0-9a-f]{6}$`);
@@ -27,6 +29,7 @@ export function ownPg({ prefix, label }) {
   let skip = false;
   const ver = docker(['version', '--format', '{{.Server.Version}}']);
   if (ver.error || ver.status !== 0) skip = `no Docker server here (docker version: ${ver.error?.code ?? `exit ${ver.status}`}) — this test needs its own PostgreSQL container`;
+  else if (tmpfs && docker(['info', '--format', '{{.OSType}}']).stdout.trim() !== 'linux') skip = `the Docker engine is not Linux, so no tmpfs mount for PGDATA (${docker(['info', '--format', '{{.OSType}}']).stdout.trim() || 'unknown'})`;
   else if (docker(['image', 'inspect', IMAGE]).status !== 0) skip = `image ${IMAGE} is not on this machine (the test does not pull it): docker pull ${IMAGE}`;
 
   let created = false;
@@ -55,7 +58,7 @@ export function ownPg({ prefix, label }) {
       await new Promise((res) => srv.close(res));
       const pw = randomBytes(12).toString('hex');
       const run = docker(['run', '-d', '--name', NAME, '--label', `${label}=1`, '--shm-size=256m', '-e', 'POSTGRES_USER=octest', '-e', `POSTGRES_PASSWORD=${pw}`,
-        '-p', `127.0.0.1:${port}:5432`, IMAGE]);
+        '-p', `127.0.0.1:${port}:5432`, ...(tmpfs ? ['--tmpfs', `/var/lib/postgresql/data:rw,size=${tmpfs}`] : []), IMAGE]);
       if (run.status !== 0) throw new Error(`docker run failed: ${run.stderr}`);
       created = true;
       self.adminUrl = `postgres://octest:${pw}@127.0.0.1:${port}/postgres`;
@@ -64,6 +67,8 @@ export function ownPg({ prefix, label }) {
     },
     /** Runs one docker command on the own container only (e.g. ['stop', '-t', '30'] ⇒ docker stop -t 30 <name>). */
     act(args) { return docker([...args, ownCt(NAME)]); },
+    // [2026-12-31 02:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — runs a command inside the own container (e.g. df on PGDATA)
+    execIn(cmd) { return docker(['exec', ownCt(NAME), ...cmd]); },
     removeOwn,
   };
   return self;

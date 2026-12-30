@@ -7,6 +7,9 @@ const out = (s) => process.stdout.write(`${s}\n`);
 const server = await S.createServer({ profile: process.env.AT17_PROFILE ?? 'production' });
 try {
   out(`READY ${JSON.stringify(await server.readiness())}`);
+  // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — the same readiness as the public route answers it (codes under reasons)
+  await server.start({ port: 0 }); // the route answers only once the instance accepts traffic
+  out(`HTTP ${JSON.stringify((await server.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' })).json())}`);
   const { pool } = await import('@bizcity/platform/db/client');
   const c = await pool.connect(); // kết nối của pool lõi: đã áp DB_SET_ROLE như runtime
   const probe = async (name, text) => {

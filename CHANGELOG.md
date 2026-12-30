@@ -5,6 +5,23 @@
 <!-- [2026-12-31 03:23 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 -->
 - **Typed action calls from TypeScript (OB07-R2).** New `bizcity client types --url <server> | --from <openapi.json> [--out actions.ts]` writes one `Actions` type (input and output per action id) from the app's own OpenAPI document; no new dependency, types only (no URL, token or key in the file). `createClient<Actions>()` from `@bizcity/web-shell/api-client` then rejects an unknown action id, an unknown or missing field and a wrong field type at compile time; `createClient()` without a type argument works as before. The tarball template README has a **Typed calls from TypeScript** block, run by the test on the packed app. Not typed yet: list rows (the core publishes them as open records) and columns built with `z.custom` stay `unknown`.
 
+<!-- [2026-12-31 03:17 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE -->
+- **J08 follows the "Back up and restore" section of the app's README as written.** The consumer runs the marked blocks in order:
+  - `pg-client-debian`: install the PostgreSQL 16 client;
+  - `backup-guide`: backup, then check, then verify;
+  - a changed dump must fail `check` and `restore`;
+  - `restore-guide`: restore into a new database, then migrate. It then starts the app as the runtime login on that database.
+
+  It records the last line that ran, never a value from `.env`. The runner passes `BACKUP_ADMIN_URL`. A README without these blocks (0.9.18) keeps the earlier direct path.
+
+<!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 -->
+- **A full database disk answers 503 `NOT_READY` / `DB_DISK_FULL`, not 500 (L-317).** A write refused with SQLSTATE 53100 now carries a reason and a remedy and is retryable. Reads and readiness keep working. LF-11 slice 5 (`lf11-disk-full.test.mjs`) proves it on the test's own PostgreSQL container with PGDATA on a size-limited tmpfs: the fill, the refusal, writes resuming once space is freed, nothing committed lost. It is an OB15 board check; without Docker it is SKIP.
+<!-- [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Upgrade notes: the L-315 security entry is complete.** `docs/UPGRADING-AFTER-0.9.18.md` › Security fixes now says, from #1307: what was exposed (MCP list / call / approve across servers of one process; permission checks and write confirmation still applied; OpenAPI documentation only; HTTP routes never), what changed (`mountActions` records per app, MCP fails closed, `mountedActions` / `actionsOf`), and the known debt L-316 (`callAction`, `/system/capabilities`, registry index, lock digest still process-wide).
+
+<!-- [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS + J01-README -->
+- **`/system/health/ready` names the reason code of a check that is not pass.** Both the 200 and the 503 now carry `reasons` (additive), for example `reasons: { role: ['UAR_ROLE_PRIVILEGED'] }`. It holds only the codes; the message text, which names roles and tables, stays off this public route. A `warn` no longer leaves the cause to a guess. The J01 consumer now starts the server the way the quick start of the version under test says, read from the README the app was created with. On main that means `unset DATABASE_URL` before step 5. The 0.9.18 README keeps its exported `DATABASE_URL`. J01 --local on main now reaches `READY READY` with `role: pass`.
+
 <!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
 - **Upgrade notes: users and roles.** `docs/UPGRADING-AFTER-0.9.18.md` §15 and checklist item 8: `createServer({ auth: true })` mounts user administration and roles (#1293), with what needs `users:read` / `users:write` and a fresh password, `userAdmin: false`, the console Users and Roles screens (#1298, #1300), and units not resolved yet (fail closed). The page lists the coming security entry for the per-process action registry (OB-L1) as not yet written.
 
@@ -32,7 +49,13 @@
   - `measure-quickstart` / `measure-footprint` are strict: the start must be `READY READY` with health/ready state READY. `--accept-pre-fix-role-warn` covers only a published release up to v0.9.18 (no runtime login yet) and only `role` warn.
   - New test `packages/cli/test/qs-exported-owner.test.mjs`: exports the owner URL, runs the README block on the core packed from this tree, needs READY READY.
 
-
+<!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
+- **Security: one server's /mcp no longer runs another server's actions (L-315).** The action registry is shared by the whole process. When a host started two `createServer` instances in one process (tests, multi-app hosts), server B's `/mcp` listed and ran every MCP tool that server A had mounted, and B's OpenAPI documented A's routes.
+  - Each server now records the actions it mounts (`mountActions`). MCP and OpenAPI read only that list.
+  - Fail closed: `/mcp` on an app with no mounted actions offers no tool and logs one `MCP_NO_MOUNTED_ACTIONS` warning that names the fix.
+  - New exports: `mountedActions(app)` and `actionsOf(app)`.
+  - Not fixed yet (L-316, next PR): `callAction`, `/system/capabilities`, the registry index and the lock digest still read the process-wide list.
+  - Test: `packages/platform/test/l315-registry-per-server.test.mjs`.
 
 <!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
 - **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.

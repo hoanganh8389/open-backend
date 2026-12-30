@@ -105,6 +105,7 @@ login. No migration.
 | `count=exact` on a generated list counts at most 100 000 rows within 2 s; above that `meta.totalCapped: true`, on timeout the estimate (`meta.totalExact` says which). New `count=estimate`. Default is still no count. | #1104 | read `meta.totalExact` if you show totals |
 | "Run now" (`core.jobs.run`) on a schedule not registered in the process refuses with `NOT_READY` / `JOB_NOT_REGISTERED` instead of answering 200. | #1234 | register the schedule (`registerJobs`) |
 | `createServer({ auth: true })` registers `core.auth-cleanup` itself; calling `registerJobs(AUTH_JOBS)` too is harmless. | #1239 | nothing |
+| <!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 --> A write on a full database disk (SQLSTATE 53100) answers 503 `NOT_READY` `DB_DISK_FULL` with a remedy instead of 500 `INTERNAL_ERROR`. | #1309 | free or grow the PostgreSQL disk; a client may retry (`NOT_READY` is retryable) |
 | After `instance restore` and before `migrate apply`, requests answer 503 `NOT_READY` `RUNTIME_ROLE_NO_GRANTS` instead of 422 `POSTING_FAILED`. | #1142 | run `bizcity migrate apply` with `APP_RUNTIME_ROLE` |
 | A placed deny (branch / warehouse / unit) now also counts for a tenant-wide holder, behind the tenant setting `bizcity.authz.placed_deny`, **default `shadow`** (answer unchanged, differences counted). | #1202 | review `GET /api/v1/system/authz-shadow`, then set `on` |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
@@ -194,6 +195,26 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
 - An app that manages users itself passes `userAdmin: false`. An app action with the same id as a core one is kept instead of the core's.
 - Guide: [docs/guides/USERS-ROLES.md](guides/USERS-ROLES.md).
 
+## Security fixes
+
+<!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
+- **MCP is scoped to the server that mounted the action (L-315).** In a process that runs two `createServer` instances, one server's `/mcp` could list and run MCP tools that only the other server mounted. Each server now lists and runs only the actions it mounted itself.
+  - If you call `mountMcpRoutes(app)` on a Fastify app where nothing was mounted with `mountActions`, `/mcp` now offers no tool and logs `MCP_NO_MOUNTED_ACTIONS`. Mount your actions with `mountActions(app, …)` first; `createServer` already does this.
+  - A host with one server per process sees no change.
+  <!-- [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES — completed from #1307 and its CHANGELOG line (OB-L0 2026-12-31) -->
+  - **What was exposed (#1307, e42c50ee).** The action registry (`registerActions` / `listActions`) is shared by the whole process. HTTP
+    routes were never affected: they belong to each Fastify app. MCP (`tools/list`, `tools/call`, `/api/v1/mcp/approve`) on server B listed
+    and ran every `mcp: true` action mounted by any server in the process, including modules B never loaded. The action's own permission
+    check and the write confirmation still applied, and both servers used the one process database: a scope bypass, not a tenant-data leak.
+    B's OpenAPI also documented A's routes (documentation only).
+  - **Now.** `mountActions(app, defs)` records the actions on the app (child contexts inherit them). MCP reads only that list and fails
+    closed; OpenAPI reads it too, falling back to the process list on an app with nothing recorded, because it only documents. New exports:
+    `mountedActions(app)` (the recorded actions, or `undefined`) and `actionsOf(app)` (the recorded actions, else the process list).
+  - **Known debt, not fixed in #1307 (L-316, next PR).** `callAction`, `/system/capabilities`, the registry index and
+    `registrySnapshot().digest` (the module lock) still read the process-wide registry. Until it lands, do not rely on them to tell two
+    servers of one process apart; one server per process avoids it.
+  - Test: `packages/platform/test/l315-registry-per-server.test.mjs` (three Fastify apps in one process, Postgres as `oc_app`).
+
 ## New and off by default
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
@@ -203,5 +224,4 @@ parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). 
 
 ## Not in this draft yet
 
-- Security entry for OB-L1's coming fix: the action registry is shared per process, so `/mcp` on one server could run actions mounted only by
-  another server in the same process. Added when that PR merges.
+- L-316: `callAction`, `/system/capabilities`, the registry index and the lock digest per server (OB-L1, next PR). Add it to the security entry when it merges.
