@@ -44,7 +44,7 @@ test('RTLOGIN compose: an older .env keeps DB_SET_ROLE (role warn); adding APP_R
   const envText = readFileSync(path.join(app, '.env.example'), 'utf8')
     .replace(/^APP_RUNTIME_PASSWORD=.*\n/m, '') // an .env written before this release
     .replace(/^POSTGRES_PASSWORD=.*$/m, `POSTGRES_PASSWORD=${owner.pw}`).replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${randomBytes(32).toString('hex')}`).replace(/^APP_PORT=.*$/m, `APP_PORT=${port}`);
-  assert.doesNotMatch(envText, /APP_RUNTIME_PASSWORD/);
+  assert.doesNotMatch(envText, /^APP_RUNTIME_PASSWORD=/m);
   writeFileSync(path.join(app, '.env'), envText);
   const project = `rtlc${randomBytes(3).toString('hex')}`;
   const image = `${project}-app:local`;

@@ -215,9 +215,11 @@ pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into 
 
 <!-- [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 -->
 `Dockerfile` and `compose.yaml` run the app and PostgreSQL 16 on one host.
+<!-- [2026-12-30 11:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
 
 ```bash
 cp .env.example .env          # then replace every value; .env stays out of git
+# a value still starting with replace-with stops setup and app when NODE_ENV=production (the image sets it)
 docker compose up -d --build  # db → setup (migrate · install · bootstrap, once) → app
 docker compose run --rm setup cat /run/setup/owner-signin.txt   # first owner's one-time sign-in
 curl -s http://127.0.0.1:4100/api/v1/system/health/ready
@@ -225,7 +227,7 @@ curl -s http://127.0.0.1:4100/api/v1/system/health/ready
 
 - **Image.** Two stages. The runtime stage runs as the non-root `node` user and has no pnpm. Secrets are not baked in: `DATABASE_URL` and `JWT_SECRET` come from the environment at run time. `HEALTHCHECK` calls the core readiness route.
 - **setup** is a one-shot service that uses the database owner (migration) role. It applies migrations, records the modules, and creates the first tenant and owner once. It writes the sign-in file to the `setup` volume. Running it again changes nothing.
-- **app** (release after 0.9.18; the core of 0.9.18 and earlier ignores `APP_RUNTIME_PASSWORD`, so leave it out there) logs in as `APP_RUNTIME_ROLE`, the role migrate created, with its own password `APP_RUNTIME_PASSWORD` from `.env` (24–128 letters or digits); setup's migrate gives the role that login. The app never receives the owner password, and the readiness `role` check is `pass`. <!-- [2026-12-30 11:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE --> An `.env` from before, without `APP_RUNTIME_PASSWORD`, still starts the old way: the owner login with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, and the `role` check warns. To switch, add the line and run `docker compose up -d`; setup runs migrate again and the app restarts with the runtime login. The app starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
+- **app** (release after 0.9.18; the core of 0.9.18 and earlier ignores `APP_RUNTIME_PASSWORD`, so leave it out there) logs in as `APP_RUNTIME_ROLE`, the role migrate created, with its own password `APP_RUNTIME_PASSWORD` from `.env` (24–128 random letters or digits; the line ships commented out in `.env.example`, so uncomment it and set a value); setup's migrate gives the role that login. The app never receives the owner password, and the readiness `role` check is `pass`. <!-- [2026-12-30 11:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE --> An `.env` from before, without `APP_RUNTIME_PASSWORD`, still starts the old way: the owner login with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, and the `role` check warns. To switch, add the line and run `docker compose up -d`; setup runs migrate again and the app restarts with the runtime login. The app starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
 - **Data** lives in named volumes: `pgdata` for the database, `appdata` for `DATA_DIR` (run logs and attachments), and `setup` for the sign-in file. `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `pgdata` with `pg_dump` (or `bizcity instance backup`), not by copying the volume while it runs.
 - **Upgrading.** Change the core version in `package.json`, then run `docker compose up -d --build`. setup runs again and applies the new migrations before the app starts.
 - **Limits of this profile.** setup logs in as the Postgres superuser that the image creates; the app does not, once `APP_RUNTIME_PASSWORD` is set (without it the `role` check warns, as above). This profile is one host. It has no replication, and nothing here sets a service objective (see the TODO table in `docs/guides/COMPOSE.md` of Open Backend).

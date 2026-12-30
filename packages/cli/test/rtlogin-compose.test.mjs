@@ -73,9 +73,8 @@ test('an empty APP_RUNTIME_PASSWORD= line counts as unset (fallback, not a login
   assert.match(env.DATABASE_URL, /^postgres:\/\/own1:/);
 });
 
-test('.env.example carries a usable APP_RUNTIME_PASSWORD placeholder (24–128 letters or digits, the rule migrate enforces)', () => {
+test('.env.example ships the APP_RUNTIME_PASSWORD line commented out with a replace-with placeholder (an unchanged copy keeps the old login; the platform env guard refuses the placeholder in production)', () => {
   const ex = readFileSync(path.join(REPO, 'templates', 'tarball-app', '.env.example'), 'utf8');
-  const m = ex.match(/^APP_RUNTIME_PASSWORD=(.*)$/m);
-  assert.ok(m, 'APP_RUNTIME_PASSWORD line');
-  assert.match(m[1], /^[A-Za-z0-9]{24,128}$/);
+  assert.doesNotMatch(ex, /^APP_RUNTIME_PASSWORD=/m);
+  assert.match(ex, /^# APP_RUNTIME_PASSWORD=replace-with-/m);
 });
