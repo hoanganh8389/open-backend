@@ -3,12 +3,12 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 40,
+  "score": 38.8,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 101,
-  "checksTotal": 101,
+  "checksPass": 102,
+  "checksTotal": 102,
   "pillars": [
     {
       "id": "OB01",
@@ -340,9 +340,9 @@
       "weight": 6,
       "lane": "OB-L2",
       "owner": "OB-L2",
-      "level": 2,
-      "points": 2.4,
-      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
+      "level": 1,
+      "points": 1.2,
+      "why": "Lean requirement missing: OB07-R2",
       "estimatePct": 15,
       "checks": [
         {
@@ -368,6 +368,12 @@
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
+        },
+        {
+          "file": "packages/server/test/ob07-r2-client-types.test.mjs",
+          "status": "PASS",
+          "reason": "5 ca: 5 qua · 0 trượt · 0 bỏ qua",
+          "tests": 5
         }
       ]
     },
