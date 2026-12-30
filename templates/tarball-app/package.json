@@ -17,14 +17,14 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@bizcity/server": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.17/bizcity-server-0.9.17.tgz",
-    "@bizcity/module-sdk": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.17/bizcity-module-sdk-0.9.17.tgz",
+    "@bizcity/server": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.18/bizcity-server-0.9.18.tgz",
+    "@bizcity/module-sdk": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.18/bizcity-module-sdk-0.9.18.tgz",
     "fastify": "5.12.8",
     "kysely": "0.28.20",
     "pg": "8.13.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@bizcity/cli": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz"
+    "@bizcity/cli": "https://github.com/hoanganh8389/open-silk/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz"
   }
 }

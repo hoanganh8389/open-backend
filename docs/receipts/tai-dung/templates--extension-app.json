@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/extension-app",
-    "commit": "4ca39ebaa761ab36e74158a15edd7184d5a48286",
+    "commit": "7521d45111e4d9f540602ce4c1aadc466a948db0",
     "tree": {
       "files": 12,
-      "sha256": "14e6509c1e18999d5b8dd50081261f5e1459bc394b20a88149b235dc50321e0b"
+      "sha256": "3eaaa6ba0e0a841b8291e7261df5bad05256e0f5d729f59d2febf7e8584a9e3d"
     }
   },
   "reused": {
