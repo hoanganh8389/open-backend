@@ -1,0 +1,11 @@
+{
+  "reused_assets": [
+    "hoanganh8389/open-silk:trust.idempotency@0.1.0#sha256:628489aa152fe1953d3af0a5d8f22724eba6deafe08039bb497216867df30d7b",
+    "hoanganh8389/open-silk:trust.effect-uniqueness@0.1.0#sha256:3160a67ba318f501b240c8fb9e3f65108b2a8c405edc91d37f2f75f8dcfa4ed1"
+  ],
+  "rules_applied": [
+    "trust.idempotency R01 (TS-03): a retry after a ledger error, a timeout, a restart or a crash never books the payment twice. Applied as: in-flight sharing per store, an intent record ('pending') saved before ledger.append, 'booked' saved after, an unowned 'pending' record makes a retry wait and then refuse with code IN_DOUBT instead of booking again, and a deterministic paymentId per idempotencyKey. Tests: 'STAB TS-03' cases in payments.test.mjs.",
+    "trust.effect-uniqueness R01 (DI-02): one idempotencyKey gives at most one booked payment, and every successful answer for it has the same paymentId and content. Reusing a key with a different orderId, amount or currency is refused with code IDEMPOTENCY_CONFLICT, sequentially and concurrently. Tests: 'STAB DI-02' cases in payments.test.mjs, using the ledger's booked list as an independent oracle."
+  ],
+  "notes": "Both Silks are spec 'proposed', verification 'reported', acceptance 'not-recorded' (not verified). Files fetched from https://raw.githubusercontent.com/hoanganh8389/open-backend/v0.9.18/docs/silk/<id>.silk.md; catalog commit 733a47fc2108976669779555da7121a5461e6ea2. Their verifiers run against the Open Backend core, so this repo's own tests are the evidence here; a PASS upstream does not prove this code."
+}
