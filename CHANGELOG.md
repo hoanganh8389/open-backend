@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
+- **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
+
 <!-- [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 4 -->
 - **LF-11 slice 4: a PostgreSQL crash, and the LF-11 tests on the board.**
   - `lf11-pg-crash.test.mjs` kills the test's own PostgreSQL container with SIGKILL while sign-ins are in flight and a transaction is open, then starts it. PostgreSQL's log shows crash recovery and WAL replay. Committed rows and every acknowledged sign-in survive, nothing from the open transaction appears, and `amcheck` passes on the indexes. The app answers 503 while the server is down, then ready again, and writes resume.
