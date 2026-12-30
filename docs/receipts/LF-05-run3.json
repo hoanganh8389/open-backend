@@ -186,5 +186,12 @@
     "samples": 45,
     "busySamples": 0,
     "databases": []
+  },
+  "notMeasurable": {
+    "version": "0.9.18",
+    "status": "not measurable",
+    "reason": "0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aaca0e381…) ships templates/app/package.json with migrate, install-modules and bootstrap but no setup script, so step 2 (npm install && npm run setup) fails as written. The template setup script came with #1215, after the 0.9.18 tag. The runs above are the 0.9.17 measurement (packed CLI) and stay as history; measure again on the first release that carries setup.",
+    "checkedAt": "2026-12-30",
+    "checkedAsset": "https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz"
   }
 }
