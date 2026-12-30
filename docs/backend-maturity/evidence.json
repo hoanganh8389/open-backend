@@ -3635,6 +3635,35 @@
       ],
       "commit": "5784e4d29773f2f5b91b82f11e39f852d30469ff",
       "at": "2026-12-30T20:14:21.936Z"
+    },
+    "packages/server/test/ob07-r2-client-types.test.mjs": {
+      "sha": "4b6bfd23c15fc4a7a56d388c2895a25d97b58274f300db649b0a277d39f2984b",
+      "exit": 0,
+      "ms": 70096,
+      "tests": [
+        {
+          "name": "README: the client-types block exists, runs `bizcity client types --url … --out actions.ts` and unsets the token",
+          "status": "pass"
+        },
+        {
+          "name": "schemaToTs: types, unions, enums, arrays, objects, unknown fallbacks",
+          "status": "pass"
+        },
+        {
+          "name": "actionTypesFromOpenApi: one entry per action id; input = path + query + body (not headers, not dryRun); types only, no URL or key",
+          "status": "pass"
+        },
+        {
+          "name": "tsc outside the repo: createClient<Actions>() accepts correct calls and rejects a wrong id, field, type or output use",
+          "status": "pass"
+        },
+        {
+          "name": "artifact: the app's CLI writes the types from the live document; the consumer type-checks against the real hello actions",
+          "status": "pass"
+        }
+      ],
+      "commit": "777bcfffceb524576be39695e6e88bf7282ac251",
+      "at": "2026-12-30T20:25:48.136Z"
     }
   }
 }

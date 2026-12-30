@@ -280,7 +280,8 @@
       "owner": "OB-L2",
       "estimatePct": 15,
       "sources": [
-        "packages/web-shell/src/action-client.ts"
+        "packages/web-shell/src/action-client.ts",
+        "packages/cli/src/client-types.mjs"
       ],
       "requirements": [
         {
@@ -289,13 +290,21 @@
           "what": "standalone typed JS/TS client usable outside the monorepo, with session refresh",
           "status": "present",
           "ref": "@bizcity/web-shell/api-client — login, call, list, typed errors (#1060), session refresh (#1064, eafc6094), packed and installed outside the repo (#1079, 94d39764), scoped role without admin secret (#1124, 58d238c1)"
+        },
+        {
+          "id": "OB07-R2",
+          "stage": "M3",
+          "what": "typed action calls generated from the app's own OpenAPI: unknown action id, unknown or missing field and wrong field type fail at compile time",
+          "status": "partial",
+          "ref": "`bizcity client types` (packages/cli/src/client-types.mjs) + createClient<Actions>() — proven by tsc outside the repo and on the packed tarball-app; open: list rows and z.custom columns are published without a JSON type, so they stay unknown"
         }
       ],
       "checks": [
         "packages/web-shell/test/action-client.test.mjs",
         "packages/platform/test/ob07-client-sdk.test.mjs",
         "packages/platform/test/ob07-r1-packed-client.test.mjs",
-        "packages/platform/test/lean03-scoped-external-client.test.mjs"
+        "packages/platform/test/lean03-scoped-external-client.test.mjs",
+        "packages/server/test/ob07-r2-client-types.test.mjs"
       ]
     },
     {
