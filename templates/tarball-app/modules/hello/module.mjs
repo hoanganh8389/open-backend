@@ -18,7 +18,9 @@ const ping = defineAction({
 const note = sdk.defineEntity ? sdk.defineEntity({
   key: 'hello.note', label: 'Note', class: 'record', storage: { table: 'hello_note' }, lifecycle: 'archive',
   permissions: { read: 'documents:read', write: 'documents:write' }, path: '/api/v1/hello/notes',
-  fields: { title: sdk.field.text('Title', { max: 200, search: true }), body: sdk.field.text('Body', { max: 4000, default: '', list: false }) },
+  // [2026-12-31 02:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 secret — one protected field (J05): the core's sensitive masking (S005-F4-1). sensitive: true ⇒ the value shows only to callers with the write permission
+  //   (documents:write: the owner, a key with hello:write); everyone else reads a masked value, and writing it without that permission is refused. Column: migrations/0102.
+  fields: { title: sdk.field.text('Title', { max: 200, search: true }), body: sdk.field.text('Body', { max: 4000, default: '', list: false }), secret: sdk.field.text('Secret', { max: 500, default: '', list: false, sensitive: true }) },
 }) : null;
 // [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — a screen for the collection: the console (and any web-shell app) draws list · form · detail from it; skipped on a core without defineScreen
 const screen = note && sdk.defineScreen ? sdk.defineScreen({ entity: 'hello.note', views: ['list', 'form', 'detail'], actions: ['create', 'update', 'archive'] }) : null;
