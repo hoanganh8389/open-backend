@@ -273,7 +273,7 @@ export async function mountMcpRoutes(app: FastifyInstance, opts: McpOptions = {}
         case 'tools/list':
           return done({ tools: visibleTools(pool, auth).map((a) => descriptor(a, o)) });
         case 'tools/call': {
-          const r = await runWithActions(pool(), () => callTool(pool, req, auth, params as CallParams)); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — callAction inside the tool sees this server's actions only
+          const r = await runWithActions(pool(), () => callTool(pool, req, auth, params as CallParams), app); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — callAction inside the tool sees this server's actions only
           // Nhãn tool chỉ nhận tên công cụ có thật (R-OBS-4: client gửi tên lạ không làm nổ số chuỗi số đo).
           const known = pool().some((a) => isTool(a) && (toolName(a) === params.name || (a.aliases ?? []).some((x) => x.replace(/-/g, '_') === params.name)));
           const result = 'isError' in r ? 'error' : r.structuredContent.complete === false ? 'needs_confirmation' : 'ok';
@@ -290,5 +290,5 @@ export async function mountMcpRoutes(app: FastifyInstance, opts: McpOptions = {}
   app.post('/api/v1/mcp/approve', {
     preHandler: requireAuthenticated(),
     schema: { tags: ['MCP'], summary: 'Người dùng (phiên đăng nhập, không phải khoá API, không phải phiên gọi MCP) duyệt một việc ghi MCP đang chờ' },
-  }, async (req) => ({ ok: true, data: await runWithActions(pool(), () => approve(pool, authOf(req), req.body)) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
+  }, async (req) => ({ ok: true, data: await runWithActions(pool(), () => approve(pool, authOf(req), req.body), app) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
 }
