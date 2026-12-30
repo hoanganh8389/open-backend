@@ -25,7 +25,9 @@ const STAGES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const UPTO_C2 = new Set(['M2', 'M3']);
 const WP_STATUS = ['planned', 'in-progress', 'merged', 'verified', 'blocked'];
 // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G01–G24 status sources: 'lean' = status of a LEAN gate, 'checks' = own check files (same evidence rule), 'none' = no source yet (never PASS)
-const G_SOURCES = ['lean', 'checks', 'receipt', 'none'];
+const G_SOURCES = ['lean', 'checks', 'receipt', 'journey', 'none'];
+// [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — 'journey': status from a journey-evidence@1 record pinned to journeys.json › target.tag (published release);
+//   its listed checks are supporting only: a FAIL makes the gate FAIL, but source-tree checks alone never make it PASS
 // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — 'receipt': status from receipts measured on the pinned published release (journeys.json › target.tag), never from source-tree checks
 const RECEIPT_TYPES = ['ob09-r2-quickstart', 'lf05-run'];
 const G_ID = /^G(0[1-9]|1\d|2[0-4])$/;
@@ -78,7 +80,8 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     if (k === 'receipt' && !(g.source.receipts ?? []).length) bad.push(`${g.id}: source 'receipt' lists no receipt`);
     for (const x of g.source?.receipts ?? []) { if (!RECEIPT_TYPES.includes(x.type)) bad.push(`${g.id}: unknown receipt type ${x.type}`); if (!exists(x.file)) bad.push(`${g.id}: path not found ${x.file}`); }
     if (k !== 'receipt' && (g.source?.receipts ?? []).length) bad.push(`${g.id}: only a 'receipt' source lists receipts`);
-    if (k !== 'checks' && (g.source?.checks ?? []).length) bad.push(`${g.id}: only a 'checks' source lists checks`);
+    if (k !== 'checks' && k !== 'journey' && (g.source?.checks ?? []).length) bad.push(`${g.id}: only a 'checks' or 'journey' source lists checks`);
+    if (k === 'journey' && !/^J\d{2}$/.test(g.source.journey ?? '')) bad.push(`${g.id}: source 'journey' needs a journey id`);
     for (const c of g.source?.checks ?? []) if (!exists(c)) bad.push(`${g.id}: path not found ${c}`);
   }
   const lfIds = new Set((r.workPackages?.items ?? []).map((w) => w.id));
@@ -138,9 +141,16 @@ export function receiptStatus(type, rec, tag) {
   return { status: 'PASS', why: `${runs.length} run(s) ok on ${tag}` };
 }
 
-/** Status of one G gate: { status, why, source }. leanStatus: LEAN id ⇒ status. ctx: { tag, readReceipt(file) } for 'receipt' sources. */
+/** Status of one G gate: { status, why, source }. leanStatus: LEAN id ⇒ status. ctx: { tag, readReceipt(file) } for 'receipt' sources, { journeys } for 'journey' sources. */
 export function gGateStatus(g, leanStatus, evidence, current, ctx = {}) {
   const k = g.source?.kind;
+  if (k === 'journey') {
+    const j = (ctx.journeys ?? {})[g.source.journey] ?? { status: 'NOT_RUN', why: 'journey status not read' };
+    const sup = (g.source.checks ?? []).length ? gateStatus({ checks: g.source.checks }, evidence, current) : null;
+    const why = `${g.source.journey}: ${j.why || j.status}${sup ? `; supporting checks: ${sup.status}` : ''}`;
+    if (j.status === 'FAIL' || sup?.status === 'FAIL') return { status: 'FAIL', why, source: k };
+    return { status: j.status === 'PASS' ? 'PASS' : 'NOT_RUN', why, source: k };
+  }
   if (k === 'receipt') {
     const parts = g.source.receipts.map((x) => ({ file: x.file, ...receiptStatus(x.type, ctx.readReceipt ? ctx.readReceipt(x.file) : null, ctx.tag) }));
     const why = parts.map((p) => `${p.file.split('/').pop()}: ${p.why}`).join('; ');
@@ -207,11 +217,11 @@ export function renderGGates(r, b) {
   L.push(`> **${G.label}.** ${G.note}`, '');
   L.push(gGatesApproved(r) ? `Approved: ${G.approved.by} / ${G.approved.at} / source=${G.approved.source}.` : 'Approval: none recorded (`gGates.approved` = { by, at, source }). Until then a FR PASS that rests on a G gate is PASS_DRAFT and gives no readiness credit.', '');
   for (const d of G.decisions ?? []) L.push(`- Decision: ${d.by} / ${d.at} / source=${d.source} — ${d.text}`);
-  L.push('', 'A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board\'s evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. No gate is ever typed PASS.', '');
+  L.push('', 'A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board\'s evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `journey` = a journey record pinned to the published release (supporting checks can make it FAIL, never PASS); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. No gate is ever typed PASS.', '');
   L.push('| Gate | Claim | Used by | Source | Evidence / test | Status | Why |', '|---|---|---|---|---|---|---|');
   for (const g of G.gates) {
     const s = st.get(g.id) ?? { status: 'NOT_RUN', why: '' };
-    const ev = g.source.kind === 'lean' ? g.source.ref : g.source.kind === 'receipt' ? g.source.receipts.map((x) => `\`${x.file}\` (${x.type}, on the target release)`).join('<br>') : g.source.kind === 'checks' ? g.source.checks.map((c) => `\`${c}\``).join('<br>') : `no source yet${g.source.note ? ` — ${g.source.note}` : ''}`;
+    const ev = g.source.kind === 'lean' ? g.source.ref : g.source.kind === 'journey' ? [`journey ${g.source.journey} on the target release`, ...(g.source.checks ?? []).map((c) => `supporting: \`${c}\``)].join('<br>') : g.source.kind === 'receipt' ? g.source.receipts.map((x) => `\`${x.file}\` (${x.type}, on the target release)`).join('<br>') : g.source.kind === 'checks' ? g.source.checks.map((c) => `\`${c}\``).join('<br>') : `no source yet${g.source.note ? ` — ${g.source.note}` : ''}`;
     L.push(`| ${g.id} | ${g.claim} | ${(used.get(g.id) ?? []).join(', ') || '—'} | ${g.source.kind} | ${ev} | ${s.status} | ${s.why} |`);
   }
   const undef = Array.from({ length: 24 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`).filter((id) => !G.gates.some((g) => g.id === id));
@@ -335,7 +345,9 @@ if (isMain) {
   }
   // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — receipts and the target tag for 'receipt' G sources
   const readReceipt = (f) => { try { return JSON.parse(readFileSync(path.join(ROOT, f), 'utf8')); } catch { return null; } };
-  const b = board(rubric, evidence, current, { tag: read(JFILES.defs).target?.tag, readReceipt });
+  // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — journey statuses before the board, for 'journey' G sources
+  const journeysForG = journeyStatus(read(JFILES.defs), loadRecords(ROOT).records);
+  const b = board(rubric, evidence, current, { tag: read(JFILES.defs).target?.tag, readReceipt, journeys: journeysForG });
   // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — journey records feed the M2A gates
   const jdefs = read(JFILES.defs);
   const journeys = journeyStatus(jdefs, loadRecords(ROOT).records);
