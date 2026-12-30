@@ -1,0 +1,46 @@
+{
+  "schema": "lf12_paired_runs@1",
+  "note": "[2026-12-30 07:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 — 5 runs without the Silk (A), 5 with the catalog at v0.9.18 (B). Recomputed from runs/*/run.json by packages/cli/test/lf12-paired-runs.test.mjs.",
+  "independentAgent": "context-free agent, not a different person",
+  "coreRef": "v0.9.18",
+  "privateHarness": {
+    "note": "kept private so later runs stay blind; check a copy against these sha256",
+    "sha256": {
+      "hidden.test.mjs": "1f1151e36350c2bb29530595cf79617696c91c1fa5456cc613b8e04b82ab1f39",
+      "probe-h11.test.mjs": "92ff13ea75c4d1c03b201e41c3cfc57179988e104e03b4de0269f3d88b5cd9f2",
+      "ref-good/payments.mjs": "e0c96326bafd6b7d197463ff09fabda8aa6b58badcf2efef7a35488a5a7be79a",
+      "ref-naive/payments.mjs": "ff3661ceb1e4935ae8ef4f50dfab77c1e6f24a4cb152ee664f09ac27a18b052e"
+    }
+  },
+  "arms": {
+    "A": {
+      "runs": 5,
+      "hiddenAllPass": 5,
+      "medianTurns": 12,
+      "medianMinutes": 1.72,
+      "medianOutputTokens": 10572,
+      "medianTotalTokens": 506672,
+      "medianUsd": 0.69,
+      "totalUsd": 3.376,
+      "probeOutsideScore": {
+        "H11": 5,
+        "H12": 2
+      }
+    },
+    "B": {
+      "runs": 5,
+      "hiddenAllPass": 5,
+      "medianTurns": 21,
+      "medianMinutes": 2.56,
+      "medianOutputTokens": 14624,
+      "medianTotalTokens": 1001692,
+      "medianUsd": 0.8026,
+      "totalUsd": 4.152,
+      "probeOutsideScore": {
+        "H11": 5,
+        "H12": 2
+      }
+    }
+  },
+  "failureLoop": "not shown: the baseline had no failures"
+}

@@ -49,6 +49,9 @@
   - Board: FR09 PASS, FR04 / FR05 / FR07 FAIL (J04), others NOT_RUN; M2A readiness 10/100.
   - `checkRecord`: a negative step must show the refusal only when it passed, so an honest FAIL stays FAIL.
 
+<!-- [2026-12-30 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 (owner 2026-12-30) -->
+- **LF-12 paired runs recorded.** Ten runs of a context-free AI agent (not a different person) on "record payment once": five without the Silk catalog, five with the catalog at v0.9.18. Both arms passed a private 10-check acceptance test in every run; the Silk arm cost more on this task (median 21 vs 12 turns, about twice the tokens). The failure → Silk → reuse loop is not shown, because the baseline had no failures. Pinned at `docs/receipts/external/lf12-record-payment-once/` and checked by `packages/cli/test/lf12-paired-runs.test.mjs`.
+
 <!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
 - **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).
 
