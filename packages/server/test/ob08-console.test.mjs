@@ -109,7 +109,10 @@ test('model: o2 row count from list meta; o5 one column per active role', () => 
 
 // ---- real Fastify + Postgres -----------------------------------------------------------------------------------------------------
 const url = await csdlMoi('oc_t_console');
-const F = skip ? null : await import('./fixtures/console-fixture.mjs');
+// [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — the action registry is one per process: a server started with the new default (users + roles)
+//   would put core.roles.create in every later server's OpenAPI. This file tests the console path alone, so every server here starts with userAdmin: false
+const F0 = skip ? null : await import('./fixtures/console-fixture.mjs');
+const F = F0 && { ...F0, consoleServer: (x = {}) => F0.consoleServer({ userAdmin: false, ...x }) };
 const S = await import('../dist/index.js');
 const A = await import('../dist/console-assets.js');
 const handles = [];
