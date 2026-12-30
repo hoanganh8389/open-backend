@@ -4,6 +4,10 @@
 
 <!-- [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 -->
 - **Template app behind a TLS reverse proxy (L-320).** `compose.yaml` now passes `BIZCITY_TRUSTED_PROXIES` to the app, and `.env.example` and the README explain it. Before, as shipped, every client behind the proxy looked like the proxy: one login throttle and one rate-limit budget for everyone, and sessions recorded the proxy. LF-11 slice 6 (`lf11-tls-proxy.test.mjs`, an OB15 check) runs an in-process HTTPS proxy. It checks Secure / HttpOnly / SameSite cookies, X-Forwarded-For believed only from the listed proxy, and the real client in sessions and the IP rate limit. A guard checks that the core never reads a forwarded scheme or host.
+
+<!-- [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET -->
+- **Journeys J05 / J06 (L-321).** J05 `protected-field-refused` now follows the app README: a second user with a read-only role sees `hello.note.secret` masked in get and list and gets 403 on a write, while the owner reads it. The three org-unit steps are recorded as `skip` with their reason (waiting on the owner's choice), never pass. J06 `stop-start` signs that user in again after the restart and re-checks the same denials instead of only counting them. `journey-run` accepts `skip` only with a reason and no checks, and a record with a skipped step never passes.
+
 <!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
 - **OpenAPI types collection fields and list rows (OB07-R2b).** A `defineEntity` collection now publishes each output field with its JSON type (string / number / boolean, enum values, `null` only when optional without a default or masked to `null`), and its list rows as `id` + the listed columns with their types (derived keys stay open). MCP `outputSchema` gets the same shapes. Documentation only: responses and output checks are unchanged. `bizcity client types` therefore gives `hello.note` `title: string`, `body: string` and typed list rows. New optional `ListColumn.nullable`. See UPGRADING §16.
 
