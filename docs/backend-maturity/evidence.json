@@ -2065,9 +2065,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "7be47f32089661696638079d121c9cce60b74a9d54dc65348d11fbe80cd5ff5f",
+      "sha": "718fbf2bce05eb26dca36dc970337d80efa6f1dc21eaab5ff3dc691b3416b8ff",
       "exit": 0,
-      "ms": 31307,
+      "ms": 23245,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2190,8 +2190,8 @@
           "status": "pass"
         }
       ],
-      "commit": "fda8b7c5f07319cbbe1f698f8362bc2deb48a96e",
-      "at": "2026-12-30T18:16:51.035Z"
+      "commit": "645958829aa8f910a96f0fb0ccf4419707530b12",
+      "at": "2026-12-30T18:39:03.122Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2498,9 +2498,9 @@
       "at": "2026-12-29T04:19:00.584Z"
     },
     "packages/server/test/ob03-r3-rules-editor.test.mjs": {
-      "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
+      "sha": "f01a6cf48ce6647de0eaa2fe4ba33659f7208effa5c0070a8398a5aba34aa780",
       "exit": 0,
-      "ms": 12887,
+      "ms": 4734,
       "tests": [
         {
           "name": "model: rows from access (G4), legacy collections have none; columns are active roles, system roles locked",
@@ -2519,8 +2519,8 @@
           "status": "pass"
         }
       ],
-      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
-      "at": "2026-12-29T04:16:16.056Z"
+      "commit": "645958829aa8f910a96f0fb0ccf4419707530b12",
+      "at": "2026-12-30T18:38:39.827Z"
     },
     "packages/platform/test/lean09-runtime-denial.test.mjs": {
       "sha": "30b7b2f10549c92ac2a3bc6a90419a3f8c049a29228038b6c06326c66983f869",
