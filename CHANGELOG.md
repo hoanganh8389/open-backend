@@ -11,6 +11,9 @@
     - LEAN-10: 5/5 installs passed (app RSS ~127 MB, node_modules 47.9 MB, database 11.8 MB). PS-01 5/5 with 0 errors, p95 40.7–48.9 ms.
   - The 0.9.17 measurements stay as history in `docs/receipts/OB09-R2-quickstart-0.9.17.*` and `LEAN-10-footprint-0.9.17.*`; tests check that they are still there.
 
+<!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 -->
+- **LF-12 round 2 record (owner decision 2026-12-30, option b).** The task was changed after the first baseline (two servers, a store with an atomic `setIfAbsent`, 12 private hidden checks including H11 and H12, frozen and hashed before the first run). Arm A, 5 context-free agent runs without Silk: 5/5 pass all 12 checks, so no Silk rule was drafted and arm B was not run; the failure loop is still not shown. Recorded in `docs/receipts/external/lf12-record-payment-once/round-2/` and checked by `lf12-paired-runs.test.mjs`.
+
 <!-- [2026-12-30 09:22 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 -->
 - **New core permission `users:grant-any` (ADR-0029).** With `users:write`, its holder can create, change, assign and revoke tenant roles that contain permissions they do not hold. Meant for a system administrator who sets up access but does no business work. High-risk; an upgrade gives it only to administrator roles.
   - Its holder cannot hand it on, cannot touch administrators or other holders, and cannot open a permission for themselves.
@@ -30,6 +33,9 @@
   - `close()` kills the browser's whole process tree (`taskkill /T` on Windows, the process group elsewhere); browsers are also killed when the test process exits.
   - `guardFile(ms)` ends a test file that runs past its limit. `ob08-console-browser`: 90 s per test, 120 s per hook, 8 min per file.
   - `cdp-hang.test.mjs` proves it on a real browser: a CDP answer that never comes fails the test in time, a test that waits forever is ended by the guard, and no msedge is left in either case.
+
+<!-- [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-303 -->
+- **`ba-ban-cai.test.mjs` no longer loses its ports under load (L-303).** The test picked a free port, released it, then handed it to the child process; another process could take it first (EADDRINUSE, whole file red). Each child now binds port 0 and reports it, behind a TCP front the parent holds for the whole run, so C keeps its address across a restart. `BA_CHIEM_CONG=1` grabs a free port before every start to prove it.
 
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
 - **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).
