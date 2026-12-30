@@ -30,8 +30,8 @@ test('đỏ-trước / tương thích: không truyền host ⇒ như cũ (module
   assert.deepEqual(r.errors, []); assert.deepEqual(keys(r), ['nhan-su', 'cham-cong']); assert.deepEqual(r.degraded, []);
 });
 
-// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-303 — kiểu nhận string (manifest JSON), nên chữ lạ phải đóng: thiếu năng lực vẫn là lỗi
-test('L-303: chế độ degradation không có trong ba chế độ ⇒ như không khai: thiếu năng lực là lỗi, không phải suy giảm', () => {
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 — kiểu nhận string (manifest JSON), nên chữ lạ phải đóng: thiếu năng lực vẫn là lỗi
+test('L-304: chế độ degradation không có trong ba chế độ ⇒ như không khai: thiếu năng lực là lỗi, không phải suy giảm', () => {
   const bad = P.planModules([hr({ degradation: { 'ledger.submit': 'ignore', 'ledger.query': 'readonly' } })], { capabilities: CORE, ports: [] });
   assert.deepEqual(bad.order, []); assert.match(bad.errors.join('\n'), /ledger\.submit.*CAPABILITY_MISSING/); assert.doesNotMatch(bad.errors.join('\n'), /ledger\.query/);
   assert.equal(P.degradationMode(hr({ degradation: { x: 'hide' } }), 'x'), 'hide');

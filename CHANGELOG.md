@@ -2,8 +2,8 @@
 
 ## [Chưa phát hành]
 
-<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-303 -->
-- **A module typed as `ModuleDef` is accepted again by `createServer` and `installModules` under `tsc --strict` (L-303).** L-297 let `degradation` in the module SDK take the `string` a JSON import gives, but the install plan's `PlanManifestFields` still listed only the three modes, so the two types no longer matched. The plan now takes the same type.
+<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 -->
+- **A module typed as `ModuleDef` is accepted again by `createServer` and `installModules` under `tsc --strict` (L-304).** L-297 let `degradation` in the module SDK take the `string` a JSON import gives, but the install plan's `PlanManifestFields` still listed only the three modes, so the two types no longer matched. The plan now takes the same type.
   - A value outside `block | hide | readonly` does not count as a declared degradation: the missing capability, port or read view is an error, as if nothing were declared. `defineModule` already refuses such a manifest, so only a manifest passed without it is affected.
   - New export: `degradationMode` (`core/module-plan`). Tests: `l255-server-module-kieu.test.mjs` (was red), `cer-a2-plan-checks.test.mjs` (+1).
 

@@ -130,7 +130,7 @@ export interface ModuleLifecycle {
 export interface PlanManifestFields {
   requires?: { capabilities?: readonly string[] };
   ports?: { provides?: readonly { name: string; version: string }[]; requires?: readonly { name: string; version: string }[] };
-  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-303 — như module-sdk (L-297): manifest đọc từ JSON cho kiểu string; chế độ lạ không phải suy giảm (degradationMode)
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 — như module-sdk (L-297): manifest đọc từ JSON cho kiểu string; chế độ lạ không phải suy giảm (degradationMode)
   degradation?: Readonly<Record<string, 'block' | 'hide' | 'readonly' | (string & {})>>;
   libraries?: readonly { id: string; required?: boolean; version?: string; contentHash?: string }[];
   data?: { reads?: readonly string[] };
@@ -156,7 +156,7 @@ export interface PlanHost {
  */
 export interface DegradedModule { key: string; reasons: { need: string; mode: 'block' | 'hide' | 'readonly'; why: string }[] }
 
-// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-303 — một chỗ đọc chế độ: chữ ngoài ba chế độ ⇒ coi như không khai, thiếu thì là LỖI (đóng), không phải suy giảm
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 — một chỗ đọc chế độ: chữ ngoài ba chế độ ⇒ coi như không khai, thiếu thì là LỖI (đóng), không phải suy giảm
 /**
  * The declared degradation mode for a missing need, or `undefined` when none is declared or the value is not a known mode (the missing need is then an error).
  * @bizcity-role RNT GRD
