@@ -253,6 +253,27 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     assert.ok([403, 404].includes(vins.status), `viewer: Bàn soi bị từ chối (${vins.status})`);
     const ins = await (await fetch(`${B}/api/v1/system/inspect/traces`, { headers: { authorization: `Bearer ${tk}` } })).json();
     assert.equal(typeof ins.data?.enabled, 'boolean', 'Bàn soi gắn sẵn cho chủ: ' + JSON.stringify(ins).slice(0, 200));
+    // [2026-12-31 02:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 secret — hello.note.secret is sensitive: the owner reads it, the viewer (documents:read only) reads it masked and cannot write it,
+    //   a key with hello:write (documents:write) reads and writes it — what the README says
+    const SECRET = 'door code 4711-J05-protected';
+    const withIdem = (h) => ({ ...h, 'content-type': 'application/json', 'idempotency-key': `at01-j05-${Math.random()}` });
+    const mk = await fetch(`${base}/hello/notes`, { method: 'POST', headers: withIdem({ authorization: `Bearer ${tk}` }), body: JSON.stringify({ title: 'J05 protected', secret: SECRET }) });
+    assert.equal(mk.status, 200, await mk.clone().text());
+    const nid = (await mk.json()).data.id;
+    assert.equal((await (await get(`/hello/notes/${nid}`, tk)).json()).data.secret, SECRET, 'the owner reads the protected field');
+    const vGet = await (await get(`/hello/notes/${nid}`, vtk)).json();
+    assert.ok(vGet.data && vGet.data.secret !== SECRET && !JSON.stringify(vGet).includes(SECRET), 'viewer: the protected field is masked: ' + JSON.stringify(vGet).slice(0, 300));
+    const vList = await (await get('/hello/notes?limit=50', vtk)).text();
+    assert.ok(!vList.includes(SECRET), 'viewer: the list never carries the value');
+    const vW = await fetch(`${base}/hello/notes/${nid}`, { method: 'PATCH', headers: withIdem({ authorization: `Bearer ${vtk}` }), body: JSON.stringify({ secret: 'x' }) });
+    assert.equal(vW.status, 403, 'viewer: writing the protected field is refused');
+    const kc = await fetch(`${base}/api-keys`, { method: 'POST', headers: withIdem({ authorization: `Bearer ${tk}` }), body: JSON.stringify({ name: 'j05 hello', scopes: ['hello:write'] }) });
+    assert.equal(kc.status, 201, await kc.clone().text());
+    const K = { 'x-api-key': (await kc.json()).data.key };
+    assert.equal((await (await fetch(`${base}/hello/notes/${nid}`, { headers: K })).json()).data.secret, SECRET, 'key with hello:write reads the protected field');
+    const kW = await fetch(`${base}/hello/notes/${nid}`, { method: 'PATCH', headers: withIdem(K), body: JSON.stringify({ secret: 'rotated by a key' }) });
+    assert.equal(kW.status, 200, await kW.clone().text());
+    assert.equal((await (await get(`/hello/notes/${nid}`, tk)).json()).data.secret, 'rotated by a key', 'the key wrote it');
     const scr = await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/meta/screens`, { headers: { authorization: `Bearer ${tk}` } })).json();
     assert.ok(scr.data.screens.some((x) => (x.entity ?? x.key) === 'hello.note'), JSON.stringify(scr).slice(0, 300));
   } finally { s2.child.kill(); await s2.done; }
