@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner -->
+- **LF-06: journey runner, and the first real journey records on v0.9.18.**
+  - `tools/journey-run.mjs` + `tools/journey-consumer.mjs`: fresh PostgreSQL container, consumer container with nothing mounted, each journey its own process, release assets checked against the release digest, `SHA256SUMS` and the signed manifest (published CLI `checkRelease` + `ssh-keygen` signature), install from those tarballs, never PASS on a step without checks.
+  - Records in `docs/receipts/journeys/`: **J01 PASS** (state DEGRADED: the login role needs CREATEROLE for migrate, so the role check warns), **J04 FAIL** (0.9.18's app does not mount `/api/v1/api-keys` → 404, and its README documents no scoped credential), **J07 PASS** (`trust.effect-uniqueness` R01 reused with a digest-checked reference).
+  - Board: FR09 PASS, FR04 / FR05 / FR07 FAIL (J04), others NOT_RUN; M2A readiness 10/100.
+  - `checkRecord`: a negative step must show the refusal only when it passed, so an honest FAIL stays FAIL.
+
 <!-- [2026-12-30 05:42 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 -->
 - **LF-06: the M2A release gates now read journey evidence.** New evidence kind `journey-evidence@1` (`tools/journey-evidence.mjs`) and journeys J01–J08 in `docs/backend-maturity/journeys.json` / `JOURNEYS.md`, an OB-L2 draft built from FR01–FR10 and the evidence already recorded, labelled as awaiting the owner's review. A record counts only for the published GitHub Release of the target tag (v0.9.18) with every asset's sha256 equal to the release digest, a clean named commit, a consumer outside every repository (separate process for M2A, container or another machine for M2B), the journey's current step list in order with every step passing and every negative step refused. An FR gate is PASS only when its journeys have valid records and its mapped gates pass (owner 2026-12-30); G01–G24 have no status source here, so gates that map to one stay NOT_RUN and say so. No record exists yet: readiness stays 0 / 100.
 
