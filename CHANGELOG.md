@@ -19,6 +19,8 @@
 - **G01–G24 drafted, with a status source each (OB-L1 draft awaiting owner review).** The owner decided on 2026-12-30 (source=decision) that OB-L1 drafts them, because OPEN-BACKEND-LEAN-FAST-RELEASE is not available.
   - `rubric.json › gGates` gives each G gate that FR01–FR10 need a one-line claim and one source: `lean` (a LEAN gate's status), `checks` (its own test files, same evidence rule) or `none` ("no source yet", always NOT_RUN). The ten G ids no FR uses are not drafted.
   - `docs/backend-maturity/G-GATES.md` is generated from it and lists which FR gates are scorable. The board feeds G statuses into the FR gates. FR08 and FR10 are not scorable (G19, G22–G24 have no source). The score formula is unchanged.
+  <!-- [2026-12-30 08:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit -->
+  - Until the owner approves the drafts (`gGates.approved` = { by, at, source }), an FR PASS that rests on a G gate shows as "PASS on draft gates (awaiting owner review)" (`PASS_DRAFT`) and gives no readiness credit. FR02 is PASS_DRAFT now; readiness stays 10.
   - Tests: `packages/platform/test/backend-maturity.test.mjs` (source rules, validation, scorable, generated doc) and `lf06-journey-evidence.test.mjs` (the committed board reads G statuses).
 
 <!-- [2026-12-30 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG -->

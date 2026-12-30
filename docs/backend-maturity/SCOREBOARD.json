@@ -978,8 +978,8 @@
     }
   ],
   "m2a": {
-    "readiness": 20,
-    "pass": 2,
+    "readiness": 10,
+    "pass": 1,
     "required": 10,
     "gates": [
       {
@@ -990,8 +990,8 @@
       },
       {
         "id": "FR02",
-        "status": "PASS",
-        "why": "every journey record valid and every mapped gate PASS",
+        "status": "PASS_DRAFT",
+        "why": "PASS on draft gates (awaiting owner review): G15",
         "scorable": true
       },
       {

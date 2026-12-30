@@ -3,6 +3,8 @@
 
 > **OB-L1 draft awaiting owner review.** OPEN-BACKEND-LEAN-FAST-RELEASE was not available, so the claims below are drafted only from what FR01–FR10 need (their `what` text) and the evidence already in this repository. Ids not used by FR01–FR10 are not drafted. Until the owner reviews it, a status proves only this draft.
 
+Approval: none recorded (`gGates.approved` = { by, at, source }). Until then a FR PASS that rests on a G gate is PASS_DRAFT and gives no readiness credit.
+
 - Decision: owner / 2026-12-30 / source=decision — OB-L1 drafts G01–G24 because the OPEN-BACKEND-LEAN-FAST-RELEASE document is not available; each G gate states a claim, the evidence that decides it and its status source; no source yet = never PASS.
 
 A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board's evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `none` = no source yet, always NOT_RUN. No gate is ever typed PASS.

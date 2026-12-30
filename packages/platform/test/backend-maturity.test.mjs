@@ -149,3 +149,19 @@ test('committed G gates: every G id an FR maps to is drafted, and no gate withou
   const b = B.board(r, { commit: 'c', at: 'x', files: {} }, () => 'h');
   for (const g of b.gGates) assert.notEqual(g.status, 'PASS', `${g.id} PASS with no evidence`);
 });
+
+// [2026-12-30 08:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES draft credit (OB-L0) — unapproved draft G gates give 0 readiness credit; approved ones give credit
+test('readiness: a PASS that rests on unapproved draft G gates is PASS_DRAFT with no credit; gGates.approved gives credit', () => {
+  const r = { gates: [{ id: 'LEAN-01', stage: 'M2', lane: 'OB-L0' }], releaseGates: { gates: [{ id: 'FR01', lane: 'OB-L1', what: 'w', mapsTo: ['G01', 'LEAN-01'], journey: ['J01'] }, { id: 'FR09', lane: 'OB-L4', what: 'w', mapsTo: ['LEAN-01'], journey: ['J01'] }] },
+    gGates: { label: 'l', note: 'n', gates: [{ id: 'G01', claim: 'c', source: { kind: 'checks', checks: ['t.test.mjs'] } }] } };
+  const io = { journeys: { J01: { status: 'PASS', why: 'r' } }, lean: { 'LEAN-01': 'PASS', G01: 'PASS' } };
+  const draft = B.m2aReadiness(r, io);
+  assert.deepEqual(draft.gates.map((g) => g.status), ['PASS_DRAFT', 'PASS'], 'only the FR resting on a G gate is held back');
+  assert.match(draft.gates[0].why, /PASS on draft gates \(awaiting owner review\): G01/);
+  assert.deepEqual([draft.pass, draft.readiness], [1, 50], 'the draft PASS gives no credit');
+  const ok = B.m2aReadiness({ ...r, gGates: { ...r.gGates, approved: { by: 'owner', at: '2026-12-31', source: 'decision' } } }, io);
+  assert.deepEqual([ok.gates[0].status, ok.pass, ok.readiness], ['PASS', 2, 100], 'approval gives credit');
+  assert.match(B.render({ version: 'v', profile: 'P', pillars: [], deferred: [], blockers: [], ...r }, { ...B.board({ version: 'v', profile: 'P', pillars: [], deferred: [], blockers: [], gates: [] }, null, same), gates: [{ id: 'LEAN-01', status: 'PASS' }], gGates: [{ id: 'G01', status: 'PASS' }] }, io.journeys), /\| PASS on draft gates \(awaiting owner review\) \|/);
+  assert.match(B.validateRubric({ ...r, pillars: [pillar()], gGates: { ...r.gGates, approved: { by: 'owner' } } }, () => true).join(), /gGates.approved needs/);
+  assert.equal(B.m2aReadiness(r, { ...io, lean: { 'LEAN-01': 'PASS', G01: 'NOT_RUN' } }).gates[0].status, 'NOT_RUN', 'a draft gate that does not pass is not dressed up');
+});
