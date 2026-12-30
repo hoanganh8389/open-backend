@@ -5,12 +5,55 @@
 <!-- [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH -->
 - **One release name: open-backend.** `bizcity upgrade plan / apply` now moves release pins from the `open-silk` address to `open-backend` when the target is 0.9.18 or later, also when the pin already has the target version. Before, it kept the old address; the packages point at each other under `open-backend`, so pnpm installed the core twice (found in open-kiot). Template pins, package `repository` fields and template links use the new address. Targets before 0.9.18 keep their address. Upgrade: nothing to do; an app on 0.9.18 with `open-silk` pins can run `upgrade plan --to 0.9.18` again.
 
+<!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 -->
+- **A hand-mounted route that forgets its permission is now reported, with the file, the line and the fix.** Actions check their own permission; a route mounted by hand does not, so any signed-in caller of any role could use it and nothing said so.
+  - `checkRegistry()` (and `core.meta.registry`) returns `UAR_ROUTE_UNGUARDED <method> <path> at <file>:<line>: …` for each `/api/v1/*` or `/mcp` route that is not public and carries none of the core's guards (`requirePermission`, `requireScope`, `requireUser`, `requireAuthenticated`, `requireInstallation`), and `UAR_SCREEN_UNGUARDED` for a screen without a read permission.
+  - `createServer({ unguardedRoutes: 'warn' | 'refuse' })`: `warn` (default) logs each one at start and changes nothing else, not even the readiness state; `refuse` does not start (`UAR_ROUTE_UNGUARDED`).
+  - A route that checks the caller in its own way: wrap the preHandler or handler in `routeGuard()` (`core/route-guards`). An app that guards routes with one global hook will see warnings until it does.
+  - All routes of the core declare a guard. Test: `packages/server/test/authz-route-guards.test.mjs` (4).
+
+<!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 -->
+- **A permission a module adds is no longer handed out by the upgrade itself** ([ADR-0028](docs/adr/ADR-0028-quyen-moi-chua-cap.md), core migration 0040). Before, the roles the module names as defaults had it in every tenant at the next start.
+  - **Behaviour change:** in tenants that already exist, a new permission stays with administrator roles until one of them releases it. Permissions of modules installed before this version, and tenants created later, keep the defaults.
+  - `GET /api/v1/roles/new-permissions` (`core.roles.new-permissions`) lists them with the roles that would get each one. `POST /api/v1/roles/new-permissions/release` (`core.roles.release-permission`) releases one, with a reason and a password check when it is high-risk. An explicit Allow in a tenant role also grants it.
+  - `installModules` reports them in `newPermissions`, also with `dryRun`.
+  - Rolling back 0040 stops while a permission is still held, because older code would grant it.
+  - Test: `packages/platform/test/authz-new-permission.test.mjs` (6).
+
+<!-- [2026-12-29 10:37 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A3 -->
+- **An approval limit on an assignment now holds for approval permissions that do not declare their operation.** The limit (`amountMax`) applied only when the permission said `operation: 'approve'`; almost none does, so the limit was stored, shown and silently ignored.
+  - An undeclared operation is read as `approve` when the key names an approval: the action part contains the word `approve` or `duyet` (`payments:approve`, `payments:approve-final`, `cake:broadcast-duyet`), except when it starts with `view`, `read`, `list` or `xem`. A declared `operation` always wins. New export: `operationOf` (`core/authz/catalog`).
+  - The same rule stops a capped person from handing out a larger limit (`assertApprovalCap`).
+  - **Check before upgrading:** only assignments with `amount_max` set are affected. Commands that ask `requireDocument` for such a permission must pass the document's `amount`; without it the capped person is refused.
+  - The stored meaning hash does not change.
+- **A rule condition `creator: 'branch'` is refused instead of being read as "everyone".** The engine does not know the branch of the maker. The schema stores no rule conditions today, so no tenant is affected. Give the role at that branch instead.
+- Test: `authz-approve-and-creator.test.mjs` (5; 4 fail on the previous code).
+
+<!-- [2026-12-29 10:29 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 -->
+- **Changed behaviour: a tenant deny now applies to every session, including external (SSO) sign-in and holders of an admin role (owner decision 2026-12-29).** Before, an SSO session was built from the permissions in its ticket without reading the tenant's denies, and an admin role was exempt from all of them.
+  - **Check before upgrading:** an administrator who is under a tenant-wide deny today loses the denied permissions at the next request. List them with:
+    `SELECT DISTINCT a.tenant_id, a.user_id, u.role, r.code FROM user_role_assignments a JOIN users u ON u.id = a.user_id AND u.tenant_id = a.tenant_id JOIN tenant_roles r ON r.id = a.tenant_role_id AND r.is_active JOIN tenant_role_rules x ON x.tenant_role_id = r.id AND x.effect = 'deny' AND x.removed_at IS NULL WHERE a.revoked_at IS NULL AND a.scope_type = 'tenant' AND a.purpose = 'operate'`
+  - **Recovery:** a deny never removes `users:write` from a holder of an admin role (`ADMIN_RECOVERY_PERMISSIONS`), so an administrator can remove the deny that blocks them with `core.roles.update`. That stays an audited action: reason, evidence, and a password check when a high-risk permission is opened again. Everyone else still cannot lift a deny on a right they do not hold.
+  - The flat permission set, the live event stream and the engine use the same rule (`subtractDenied`). Administrators are therefore compared in the authorization shadow; its `skipped_admin` counter stays at 0.
+  - The permission catalog is one shared copy (`codeCatalog`), rebuilt whenever a permission is registered again. It used to be rebuilt only when the number of permissions changed, so a permission declared again as high-risk could keep its old risk until restart.
+  - New exports in `core/auth`: `ADMIN_RECOVERY_PERMISSIONS`, `subtractDenied`, `deniedFrom` (what the denies removed; for explanation and recovery only, never to allow), `externalSessionPermissions`, `permissionRegistryRevision`. Existing types are unchanged. Test: `authz-deny-every-session.test.mjs` (5; 4 fail on the previous code).
+
+<!-- [2026-12-29 10:09 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 -->
+- **A deny placed at a branch, warehouse or unit now also counts for someone who holds the permission tenant-wide (owner decision 2026-12-29: deny wins).** `authorizeScoped`, `requireScope` and `allowedScope` returned "allowed" from the tenant-wide permission set before looking at placed denies, while `requireDocument` already refused. The four now give the same answer.
+  - New tenant setting `bizcity.authz.placed_deny` = `off | shadow | on`, **default `shadow`**: the answer does not change yet; each difference is counted as `only_legacy` in the existing authorization shadow counters and list (`GET /api/v1/system/authz-shadow`). `on` refuses. No second log, no new table.
+  - With `on`, `allowedScope` throws `VALIDATION_ERROR` for "everything except some places" (it cannot express that; use `workspaceWhere`), as it already did for people whose rights come only from assignments.
+  - Cost for a tenant-wide holder: one `EXISTS` query; the snapshot and the resolver run only for people who have such a deny. API keys and external sessions are unchanged.
+  - New exports: `PLACED_DENY_KEY` (`core/authz/scope`), `noteScopedDeny` (`core/authz/shadow`). Test: `authz-placed-deny.test.mjs` (5).
+
 <!-- [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner -->
 - **LF-06: journey runner, and the first real journey records on v0.9.18.**
   - `tools/journey-run.mjs` + `tools/journey-consumer.mjs`: fresh PostgreSQL container, consumer container with nothing mounted, each journey its own process, release assets checked against the release digest, `SHA256SUMS` and the signed manifest (published CLI `checkRelease` + `ssh-keygen` signature), install from those tarballs, never PASS on a step without checks.
   - Records in `docs/receipts/journeys/`: **J01 PASS** (its step `ops-migrate-install-bootstrap` runs the three `node --env-file=.env ops.mjs migrate | install | bootstrap` commands that 0.9.18's `bizcity init` prints — 0.9.18 has no `npm run setup`, so this says nothing about the README three-command path; state DEGRADED: the login role needs CREATEROLE for migrate, so the role check warns), **J04 FAIL** (0.9.18's app does not mount `/api/v1/api-keys` → 404, and its README documents no scoped credential), **J07 PASS** (`trust.effect-uniqueness` R01 reused with a digest-checked reference).
   - Board: FR09 PASS, FR04 / FR05 / FR07 FAIL (J04), others NOT_RUN; M2A readiness 10/100.
   - `checkRecord`: a negative step must show the refusal only when it passed, so an honest FAIL stays FAIL.
+
+<!-- [2026-12-30 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 (owner 2026-12-30) -->
+- **LF-12 paired runs recorded.** Ten runs of a context-free AI agent (not a different person) on "record payment once": five without the Silk catalog, five with the catalog at v0.9.18. Both arms passed a private 10-check acceptance test in every run; the Silk arm cost more on this task (median 21 vs 12 turns, about twice the tokens). The failure → Silk → reuse loop is not shown, because the baseline had no failures. Pinned at `docs/receipts/external/lf12-record-payment-once/` and checked by `packages/cli/test/lf12-paired-runs.test.mjs`.
 
 <!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
 - **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).

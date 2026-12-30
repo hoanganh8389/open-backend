@@ -1044,8 +1044,8 @@
     },
     {
       "id": "LF-12",
-      "status": "planned",
-      "ref": null
+      "status": "in-progress",
+      "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. A redesigned task waits on the owner."
     }
   ]
 }
