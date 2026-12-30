@@ -8,67 +8,19 @@
 //   acknowledged before the restart is still there, a refresh token from before still refreshes, and writes work afterwards.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import net from 'node:net';
+// [2026-12-31 02:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 4 — the own-container code moved to fixtures/lf11-own-pg.mjs (shared with the crash test); behaviour unchanged
+import { ownPg, sleep } from './fixtures/lf11-own-pg.mjs';
 
-const IMAGE = 'postgres:16-alpine';
-const LABEL = 'oc.lf11-pg-restart';
-const NAME = `oc-lf11-pgr-p${process.pid}-${randomBytes(3).toString('hex')}`;
 const LOGIC = 'oc_t_lf11_pg_restart';
 const PASSWORD = 'LF11-owner-password-2026!';
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
-const docker = (args) => spawnSync('docker', args, { encoding: 'utf8', timeout: 180_000 });
-const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
-
-/** The only container this test may stop, start or remove: the one it created. Anything else is refused. */
-function ownCt(name) {
-  if (name !== NAME || !/^oc-lf11-pgr-p\d+-[0-9a-f]{6}$/.test(name)) throw new Error(`LF-11 refuses to act on container "${name}" (only "${NAME}")`);
-  return name;
-}
-
-let skip = false;
-const ver = docker(['version', '--format', '{{.Server.Version}}']);
-if (ver.error || ver.status !== 0) skip = `no Docker server here (docker version: ${ver.error?.code ?? `exit ${ver.status}`}) — the PostgreSQL restart needs its own container`;
-else if (docker(['image', 'inspect', IMAGE]).status !== 0) skip = `image ${IMAGE} is not on this machine (the test does not pull it): docker pull ${IMAGE}`;
-
-let created = false;
-const removeOwn = () => { if (created) { docker(['rm', '-f', ownCt(NAME)]); created = false; } };
-process.on('exit', removeOwn);
-after(removeOwn);
-
-async function freePort() {
-  const srv = net.createServer();
-  await new Promise((res, rej) => srv.listen(0, '127.0.0.1', res).on('error', rej));
-  const { port } = srv.address();
-  await new Promise((res) => srv.close(res));
-  return port;
-}
-
-let adminUrl;
-async function waitAccepting(ms = 90_000) {
-  const end = Date.now() + ms; let last;
-  while (Date.now() < end) {
-    const c = new pg.Client({ connectionString: adminUrl, connectionTimeoutMillis: 2000 });
-    try { await c.connect(); await c.query('SELECT 1'); return; } catch (e) { last = e; } finally { await c.end().catch(() => {}); }
-    await sleep(500);
-  }
-  throw new Error(`the test's PostgreSQL did not accept connections: ${last?.message}`);
-}
+const own = ownPg({ prefix: 'oc-lf11-pgr', label: 'oc.lf11-pg-restart' });
+const { NAME, ownCt, skip } = own;
 
 let url, S;
 if (!skip) {
-  const port = await freePort();
-  const pw = randomBytes(12).toString('hex');
-  const run = docker(['run', '-d', '--name', NAME, '--label', `${LABEL}=1`, '--shm-size=256m', '-e', 'POSTGRES_USER=octest', '-e', `POSTGRES_PASSWORD=${pw}`,
-    '-p', `127.0.0.1:${port}:5432`, IMAGE]);
-  if (run.status !== 0) throw new Error(`docker run failed: ${run.stderr}`);
-  created = true;
-  adminUrl = `postgres://octest:${pw}@127.0.0.1:${port}/postgres`;
-  await waitAccepting();
-  // this process only: the shared TEST_DATABASE_URL is replaced by the test's own server before the helper reads it
-  process.env.TEST_DATABASE_URL = adminUrl;
+  await own.start(); // this process only: TEST_DATABASE_URL now points at the test's own server, before the helper reads it
   const C = await import('../../platform/test/_csdl.mjs');
   url = await C.csdlMoi(LOGIC);
   S = await import('../dist/index.js');
@@ -112,7 +64,7 @@ test('LF-11 fault: the PostgreSQL server restarts under a running app — no cra
     const startBefore = (await q('SELECT pg_postmaster_start_time()::text AS t'))[0].t;
 
     // 1) the server stops (docker stop: PostgreSQL's fast shutdown)
-    const stop = docker(['stop', '-t', '30', ownCt(NAME)]);
+    const stop = own.act(['stop', '-t', '30']);
     assert.equal(stop.status, 0, stop.stderr);
     const down = await ready();
     assert.equal(down.statusCode, 503, down.body);
@@ -121,9 +73,9 @@ test('LF-11 fault: the PostgreSQL server restarts under a running app — no cra
     assert.ok(w.statusCode >= 500 && w.statusCode < 600, `a write while the server is down fails as 5xx, not a hang: ${w.statusCode}`);
 
     // 2) it starts again on the same data
-    const start = docker(['start', ownCt(NAME)]);
+    const start = own.act(['start']);
     assert.equal(start.status, 0, start.stderr);
-    await waitAccepting();
+    await own.waitAccepting();
     const back = await untilReady();
     assert.equal(back.statusCode, 200, `ready again after the server restarted: ${back.body}`);
 
