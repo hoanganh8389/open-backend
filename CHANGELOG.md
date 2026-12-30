@@ -9,6 +9,9 @@
   - only people with `users:write` see it in the menu, and the core refuses everyone else;
   - no unit scope: roles are given for the whole tenant only.
   - Fix (L-312): since #1277 the console menu had lost its Access group (Users, Roles, Rules), which had slipped into a line comment.
+<!-- [2026-12-31 02:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 -->
+- **J01 names the failing readiness check.** On a 503, `/api/v1/system/health/ready` carries its checks in `error.details`, not in `data`, so the start-ready step printed `checks {}`. It now prints the state, every check, the reason and the error code from the 503 body (on main: `role: fail`).
+
 <!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
 - **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
 

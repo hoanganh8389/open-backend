@@ -202,12 +202,14 @@ async function j01(J) {
     let ready = '';
     for (let i = 0; i < 180 && !ready; i++) { await new Promise((r) => setTimeout(r, 500)); ready = readFileSync(log, 'utf8').split('\n').find((l) => l.startsWith('READY')) ?? ''; }
     const h = ready ? await http('GET', `${base()}/api/v1/system/health/ready`) : { status: 0, json: null };
+    // [2026-12-31 02:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 — a 503 readiness carries its checks in error.details (not in data): name the failing check in the detail
+    const hd = h.json?.checks ? h.json : (h.body?.error?.details ?? {});
     const procs = sh('ps', ['-eo', 'pid,args', '--no-headers']).out.split('\n').map((l) => l.trim()).filter(Boolean)
       .filter((l) => !/\bps -eo\b|consumer\.mjs|sleep infinity|docker-init|tini|^\d+ (sh|bash)( |$)/.test(l));
     return {
       checks: { readyLine: Boolean(ready), health200: h.status === 200, statusReady: h.json?.status === 'ready', onlyTheAppRunsHere: procs.length === 1 && procs[0].includes('main.mjs') },
       health: h.json ?? null,
-      detail: `${ready || `no READY line: ${tail(readFileSync(log, 'utf8'), 300)}`}; health ${h.status} status ${JSON.stringify(h.json?.status ?? null)} state ${h.json?.state ?? '-'} checks ${JSON.stringify(h.json?.checks ?? {})}; long-running here: ${procs.map((p) => p.replace(/^\d+ /, '')).join(' | ')}; PostgreSQL in its own container`,
+      detail: `${ready || `no READY line: ${tail(readFileSync(log, 'utf8'), 300)}`}; health ${h.status} status ${JSON.stringify(h.json?.status ?? null)} state ${hd.state ?? '-'} checks ${JSON.stringify(hd.checks ?? {})}${hd.reason ? ` reason ${hd.reason}` : ''}${h.body?.error?.code ? ` error ${h.body.error.code}` : ''}; long-running here: ${procs.map((p) => p.replace(/^\d+ /, '')).join(' | ')}; PostgreSQL in its own container`,
     };
   });
 }
