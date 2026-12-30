@@ -55,6 +55,9 @@ export const PERMISSIONS = [
   'reports:read',
   'settings:write',
   'users:write',
+  // [2026-12-30 09:19 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029) — chủ chốt 2026-12-30: quản trị hệ thống phân được quyền nghiệp vụ mà bản thân không có
+  /** Cấp cho người khác quyền mà mình không có (vẫn cần users:write). Chỉ vai quản trị trao được quyền này; không mở quyền cho chính mình. */
+  'users:grant-any',
   /** Xem kết quả Kiểm chuẩn (Conformance Engine, ADR-0012). */
   'conformance:read',
   /** Chạy một lượt Kiểm chuẩn và lưu ảnh chụp (chỉ đọc sổ; không đổi sổ, không đổi cấu hình). */
