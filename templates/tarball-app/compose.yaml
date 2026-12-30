@@ -26,6 +26,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       APP_RUNTIME_ROLE: ${APP_RUNTIME_ROLE:?set APP_RUNTIME_ROLE in .env}
+      # [2026-12-30 11:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE — migrate gives APP_RUNTIME_ROLE its own login with this password; empty keeps it NOLOGIN (older .env)
+      APP_RUNTIME_PASSWORD: ${APP_RUNTIME_PASSWORD:-}
       OWNER_SIGNIN_FILE: /run/setup/owner-signin.txt
     command: ["sh", "-c", "node ops.mjs migrate && node ops.mjs install && node ops.mjs bootstrap"]
     volumes:
@@ -37,12 +39,17 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # [2026-12-30 11:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE — with APP_RUNTIME_PASSWORD in .env the app logs in as APP_RUNTIME_ROLE
+  #   (health role = pass) and never gets the owner password. An older .env without it keeps the owner login
+  #   + DB_SET_ROLE (health role = warn) as before. Compose cannot test "unset", so the start command picks.
   app:
     image: ${APP_IMAGE:-my-app:local}
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      RUNTIME_LOGIN_URL: ${APP_RUNTIME_PASSWORD:+postgres://${APP_RUNTIME_ROLE}:${APP_RUNTIME_PASSWORD}@db:5432/${POSTGRES_DB}}
+      LEGACY_LOGIN_URL: ${APP_RUNTIME_PASSWORD:-postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}}
+      APP_RUNTIME_ROLE: ${APP_RUNTIME_ROLE}
       JWT_SECRET: ${JWT_SECRET}
-      DB_SET_ROLE: ${APP_RUNTIME_ROLE}
+    command: ["sh", "-c", "if [ -n \"$$RUNTIME_LOGIN_URL\" ]; then export DATABASE_URL=\"$$RUNTIME_LOGIN_URL\"; unset DB_SET_ROLE; else export DATABASE_URL=\"$$LEGACY_LOGIN_URL\" DB_SET_ROLE=\"$$APP_RUNTIME_ROLE\"; fi; unset RUNTIME_LOGIN_URL LEGACY_LOGIN_URL; exec node main.mjs"]
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-4100}:4100"
     volumes:
