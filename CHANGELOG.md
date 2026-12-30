@@ -4,6 +4,18 @@
 
 <!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 -->
 - **A full database disk answers 503 `NOT_READY` / `DB_DISK_FULL`, not 500 (L-315).** A write refused with SQLSTATE 53100 now carries a reason and a remedy and is retryable. Reads and readiness keep working. LF-11 slice 5 (`lf11-disk-full.test.mjs`) proves it on the test's own PostgreSQL container with PGDATA on a size-limited tmpfs: the fill, the refusal, writes resuming once space is freed, nothing committed lost. It is an OB15 board check; without Docker it is SKIP.
+<!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Upgrade notes: users and roles.** `docs/UPGRADING-AFTER-0.9.18.md` §15 and checklist item 8: `createServer({ auth: true })` mounts user administration and roles (#1293), with what needs `users:read` / `users:write` and a fresh password, `userAdmin: false`, the console Users and Roles screens (#1298, #1300), and units not resolved yet (fail closed). The page lists the coming security entry for the per-process action registry (OB-L1) as not yet written.
+
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE -->
+- **Back up and restore is documented and copy-tested in the tarball template (OB-L3 J08).** `instance backup` failed with `spawn pg_dump ENOENT` on `node:24` bookworm because the PostgreSQL client tools are not there. The template README has a new **Back up and restore** section:
+  - prerequisite: install `postgresql-client-16` (the compose server's major) from the PostgreSQL apt repository, with notes for macOS and Windows;
+  - backup → `instance check --latest` → `instance verify --latest`, then restore into a new empty database and `node ops.mjs migrate`;
+  - compose stopgap: a raw `pg_dump` / `pg_restore` in the `db` container, stated as a known gap (no manifest, no sha256, no reconciliation).
+  - both blocks end with `unset DATABASE_URL`: they export `.env`, and an exported owner URL would win over `.env.run` when the server starts (L-313, #1304).
+  New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
+
+
 <!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
 - **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
 

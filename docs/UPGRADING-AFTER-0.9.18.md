@@ -18,6 +18,8 @@ copy of production before you switch.
 4. Check administrators and approvers under the new authorization rules (§4–§6).
 5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
 6. Optional but recommended: give the runtime role its own login (§10).
+7. Before relying on `instance backup`, install the PostgreSQL client tools of the server's major version where it runs (§14).
+8. With sign-in on, check who holds `users:read` / `users:write`: user administration and roles are now mounted (§15).
 
 ## Breaking: what can stop working
 
@@ -149,6 +151,50 @@ only in the `dev` profile.
 
 **What to do:** nothing.
 
+### 14. Back up and restore: install the PostgreSQL client tools first (OB-L2 BACKUP-GUIDE)
+
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE — backup prerequisite + compose known gap (OB-L3 J08) -->
+`bizcity instance backup | verify | restore` run `pg_dump` / `pg_restore` from PATH. The `node:24` Debian image and most app hosts do not
+have them, and the command then fails with `UAR_STATE pg_dump failed (exit -1)` (`spawn pg_dump ENOENT`). The tarball template README now
+has a **Back up and restore** section: the exact install commands for the client tools of the server's major version, then backup, check,
+verify and restore, copy-tested in a clean `node:24` bookworm container (`packages/server/test/backup-guide.test.mjs`).
+
+**Known gap (compose):** the compose image has neither the CLI nor the PostgreSQL client tools. Until a backup service ships, the README
+gives a raw `pg_dump` / `pg_restore` inside the `db` container. That dump has no manifest, no sha256 check and no schema or row-count
+reconciliation; for those, run `instance backup` from a machine with the CLI and the client tools.
+
+**What to do:** install the client tools where backups run, or use the compose stopgap knowing what it does not check.
+
+### 15. User administration and roles are mounted with sign-in (#1293); console Users and Roles screens (#1298, #1300)
+
+<!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES — users/roles section from #1293, #1298, #1300 (OB-L0 2026-12-31) -->
+On 0.9.18 an app with `auth: true` had no way to add a user or give one a role: `POST /api/v1/users` and `GET /api/v1/roles` answered 404.
+`createServer({ auth: true })` now mounts the core's user administration and role actions by default:
+
+| What | Route | Permission |
+|---|---|---|
+| List / read users | `GET /api/v1/users`, `GET /api/v1/users/:id` | `users:read` |
+| Add a user (temporary password, shown once, changed at first sign-in) | `POST /api/v1/users` | `users:write` + your password again |
+| Edit, lock, unlock, reset password, end sessions | `PATCH /api/v1/users/:id`, `POST /api/v1/users/:id/…` | `users:write`; lock and reset also ask for your password again |
+| Roles, rules, matrix, history | `/api/v1/roles…` | `users:write` |
+| Give a role for a scope | `POST /api/v1/users/:id/roles` | `users:write` (+ your password for a high-risk role, §7) |
+
+"Your password again" means the call answers `AUTH_STEP_UP_REQUIRED` until the caller confirms with `core.auth.step-up`. API keys, MCP and AI
+cannot call any of these actions. They appear in the OpenAPI document of a server with sign-in on.
+
+With `console: true` (#1100), the console now has a **Users** screen (#1298: list, one person, add with a temporary password, lock and unlock,
+reset) and a **Roles** screen (#1300: roles, permission matrix, rule edits with a reason). Both run on these actions with the signed-in admin's
+token, show in the menu only for `users:write`, and open a password sheet when the core asks for step-up. Before, the console showed
+"Not on this instance" for Users.
+
+Not yet: a role scoped to a branch, warehouse or org unit grants rights only where the app can say what that id covers (the `masterdata` port).
+No provider ships yet, so such a grant is stored and listed but grants nothing (fail closed), and the console offers whole-tenant roles only.
+
+**What to do:**
+- Check who holds `users:read` / `users:write` in your roles: those users can now see and manage users from the API and the console.
+- An app that manages users itself passes `userAdmin: false`. An app action with the same id as a core one is kept instead of the core's.
+- Guide: [docs/guides/USERS-ROLES.md](guides/USERS-ROLES.md).
+
 ## New and off by default
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
@@ -158,4 +204,5 @@ parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). 
 
 ## Not in this draft yet
 
-- Users and roles routes mounted by default in `createServer` (OB-L1): add a section when that PR merges.
+- Security entry for OB-L1's coming fix: the action registry is shared per process, so `/mcp` on one server could run actions mounted only by
+  another server in the same process. Added when that PR merges.
