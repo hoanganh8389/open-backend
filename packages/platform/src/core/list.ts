@@ -47,6 +47,9 @@ export interface ListColumn {
   sumOnlyWith?: string;
   /** Quyền xem cột (R-STD-LIST-11): thiếu quyền ⇒ che giá trị, không bỏ cột. */
   permission?: Permission;
+  // [2026-12-31 03:36 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b — kiểu JSON của ô trong tài liệu OpenAPI: mặc định có thể null; defineEntity khai false khi trường luôn có giá trị
+  /** The value may be null (default true). Only documents the row in OpenAPI; the list engine does not check it. */
+  nullable?: boolean;
 }
 /**
  * Declarative list definition: `<module>.<entity>.list` id, view / export permissions, source table, columns, default sort and filters, scope columns, export formats and hooks.
@@ -516,6 +519,18 @@ export const LIST_QUERY_INPUT = z.object({
   count: z.enum(['none', 'exact', 'estimate']).optional().describe(`meta.total for the same filters, scope and row-level security: exact = counted up to ${LIST_COUNT_LIMITS.exactCap} rows within ${LIST_COUNT_LIMITS.timeoutMs} ms (above: totalCapped; timeout: planner estimate); estimate = planner estimate, counted exactly when at most ${LIST_COUNT_LIMITS.estimateExactBelow}`),
   sums: z.enum(['0', '1', 'true', 'false']).optional().describe('1 = meta.sums of the summable columns'),
 }).passthrough();
+// [2026-12-31 03:36 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b — dòng danh sách trong OpenAPI: id + cột đã khai với kiểu JSON (số / bool / chuỗi), khoá suy ra (vd <ref>__display) vẫn mở.
+//   Chỉ là tài liệu (z.unknown().meta): kiểm output khi chạy test vẫn như trước, không đổi hành vi.
+const cellJson = (c: ListColumn): Record<string, unknown> => {
+  const t = NUM_TYPES.includes(c.type) ? 'number' : c.type === 'bool' ? 'boolean' : 'string';
+  return { type: c.nullable === false ? t : [t, 'null'] };
+};
+const rowSchema = (columns: readonly ListColumn[]) => {
+  const shape: Record<string, z.ZodTypeAny> = {};
+  if (!columns.some((c) => c.field === 'id')) shape.id = z.unknown().meta({ type: 'string' });
+  for (const c of columns) shape[c.field] = z.unknown().meta(cellJson(c));
+  return z.object(shape).catchall(z.unknown());
+};
 const LIST_META_DOC = 'nextCursor (null on the last page) · query (normalized) · total (with count) · totalExact (false = planner estimate) · totalCapped (true = at least total) · sums (with sums=1) · masked (columns hidden by permission)';
 
 export function defineListAction(def: ListDef): { list: AnyActionDef; export?: AnyActionDef; exportStart?: AnyActionDef; def: ListDef } {
@@ -526,7 +541,7 @@ export function defineListAction(def: ListDef): { list: AnyActionDef; export?: A
     id: def.id, title: def.label, permission: def.permission, effect: 'read', idempotency: 'natural',
     description: `Danh sách ${def.label} theo bizcity_list@1.`,
     // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — tham số bizcity_list@1 có tên (OpenAPI / MCP thấy được); f.<cột>.<phép> vẫn qua passthrough
-    input: LIST_QUERY_INPUT, output: z.object({ data: z.array(z.record(z.string(), z.unknown())), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
+    input: LIST_QUERY_INPUT, output: z.object({ data: z.array(rowSchema(def.columns)), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
     expose: { http: { method: 'GET', path, query: LIST_QUERY_INPUT }, mcp: true, ai: 'read' },
     async handler(ctx, input) {
       // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng của người gọi

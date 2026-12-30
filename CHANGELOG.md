@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
+- **OpenAPI types collection fields and list rows (OB07-R2b).** A `defineEntity` collection now publishes each output field with its JSON type (string / number / boolean, enum values, `null` only when optional without a default or masked to `null`), and its list rows as `id` + the listed columns with their types (derived keys stay open). MCP `outputSchema` gets the same shapes. Documentation only: responses and output checks are unchanged. `bizcity client types` therefore gives `hello.note` `title: string`, `body: string` and typed list rows. New optional `ListColumn.nullable`. See UPGRADING §16.
+
 <!-- [2026-12-31 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-316 -->
 - **Upgrade notes: L-316 completed.** `docs/UPGRADING-AFTER-0.9.18.md` Security fixes: the L-315 debt line now points to #1317 and no longer names `/system/capabilities` (no such route); the L-316 entry names #1317, the `RegistryScope` export and its own test; "Not in this draft yet" lists L-318 instead of L-316.
 

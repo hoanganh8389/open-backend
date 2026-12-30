@@ -281,7 +281,8 @@
       "estimatePct": 15,
       "sources": [
         "packages/web-shell/src/action-client.ts",
-        "packages/cli/src/client-types.mjs"
+        "packages/cli/src/client-types.mjs",
+        "packages/platform/src/entity/entity.ts"
       ],
       "requirements": [
         {
@@ -295,8 +296,8 @@
           "id": "OB07-R2",
           "stage": "M3",
           "what": "typed action calls generated from the app's own OpenAPI: unknown action id, unknown or missing field and wrong field type fail at compile time",
-          "status": "partial",
-          "ref": "`bizcity client types` (packages/cli/src/client-types.mjs) + createClient<Actions>() — proven by tsc outside the repo and on the packed tarball-app; open: list rows and z.custom columns are published without a JSON type, so they stay unknown"
+          "status": "present",
+          "ref": "`bizcity client types` (packages/cli/src/client-types.mjs) + createClient<Actions>() (#1316); entity fields and list rows typed in OpenAPI (OB07-R2b) — proven by tsc outside the repo and on the packed tarball-app (hello.note title/body string, typed list rows); derived list keys (<ref>__display) stay open"
         }
       ],
       "checks": [
