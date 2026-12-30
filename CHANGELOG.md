@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
+- **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).
+
 <!-- [2026-12-30 06:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 -->
 - **`core.evidence.list`: the tenant's evidence as a list, for the console logs tab (G7, owner approved "evidence list only" on 2026-12-30).**
   - `GET /api/v1/evidence?action=&actor=&ok=&from=&to=&cursor=&limit=`, permission `devtools:read`, not an MCP tool, not for AI. Part of `EVIDENCE_ACTIONS`.
