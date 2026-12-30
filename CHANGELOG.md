@@ -5,7 +5,7 @@
 <!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN -->
 - **Separate migrate and runtime logins (owner / 2026-12-30 / source=decision, option 3).** A new app now reaches `READY` with `"role":"pass"` instead of `DEGRADED`.
   - `bizcity init` generates a second password, `APP_RUNTIME_PASSWORD`, in `.env`. With `DATABASE_URL` set, it writes the runtime login into `.env.run` as `DATABASE_URL` (user `APP_RUNTIME_ROLE`, that password, same host and database) instead of `DB_SET_ROLE`. The password is never printed.
-  - `migrate()` (`ops.mjs migrate`, `bizcity migrate apply`) with `APP_RUNTIME_PASSWORD` gives the runtime role `LOGIN`. It still runs as the owner/CREATEROLE login.
+  - `migrate()` (`ops.mjs migrate`, `bizcity migrate apply`) with `APP_RUNTIME_PASSWORD` gives the runtime role `LOGIN`, through the new export `ensureRuntimeLogin` of `@bizcity/platform/db/runtime-role` (`ensureRuntimeRole` keeps its signature). It still runs as the owner/CREATEROLE login.
     - The password is sent as a SCRAM-SHA-256 verifier computed by the core, so no SQL text, parameter or server statement log carries it.
     - Migrating with a new password rotates it.
     - A bad password, or a password without a role, stops the run before it connects.

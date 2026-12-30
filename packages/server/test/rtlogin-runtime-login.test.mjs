@@ -91,7 +91,7 @@ test('RTLOGIN: migrate with APP_RUNTIME_PASSWORD ⇒ runtime role LOGIN; server 
 });
 
 test('RTLOGIN: the core never sends the password as SQL text (only the SCRAM verifier), and its log does not carry it', { skip, timeout: 120_000 }, async () => {
-  const { ensureRuntimeRole } = await import('@bizcity/platform/db/runtime-role');
+  const { ensureRuntimeLogin } = await import('@bizcity/platform/db/runtime-role');
   const seen = [];
   const orig = pg.Client.prototype.query;
   pg.Client.prototype.query = function (text, values, ...rest) {
@@ -99,7 +99,7 @@ test('RTLOGIN: the core never sends the password as SQL text (only the SCRAM ver
     return orig.call(this, text, values, ...rest);
   };
   const logs = [];
-  try { await ensureRuntimeRole(ownUrl, RT, (x) => logs.push(x), { password: PW }); } finally { pg.Client.prototype.query = orig; }
+  try { await ensureRuntimeLogin(ownUrl, RT, PW, (x) => logs.push(x)); } finally { pg.Client.prototype.query = orig; }
   assert.ok(seen.some((t) => /ALTER ROLE .* LOGIN PASSWORD 'SCRAM-SHA-256\$4096:/.test(t)), 'the ALTER ROLE carries the verifier');
   assert.ok(!seen.some((t) => t.includes(PW)), 'no SQL text or parameter carries the password');
   assert.ok(!logs.join('\n').includes(PW));

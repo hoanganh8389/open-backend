@@ -626,7 +626,8 @@ export async function migrate(opts: { migrations?: readonly { name: string; dir:
   const [{ runMigrations }, { PLATFORM_MIGRATIONS_DIR }] = await Promise.all([import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths')]);
   const log = opts.log ?? (() => {});
   const applied = await runMigrations(log, { sources: [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])] });
-  if (role) await rr!.ensureRuntimeRole(process.env.DATABASE_URL!, role, log, password ? { password } : {});
+  if (role) await rr!.ensureRuntimeRole(process.env.DATABASE_URL!, role, log);
+  if (role && password) await rr!.ensureRuntimeLogin(process.env.DATABASE_URL!, role, password, log); // [2026-12-30 10:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — be-mat: ensureRuntimeRole keeps its exact signature; the login is a separate, additive export
   return applied;
 }
 

@@ -118,12 +118,10 @@ async function uncoveredTables(c: Q, role: string): Promise<string[]> {
 
 /**
  * Tạo (nếu chưa có) và cấp quyền cho vai chạy của app. Gọi SAU khi áp migration, bằng kết nối chủ bảng. Trả `created` = vai mới tạo lần này, `granted` = lần này có cấp quyền (phụ lục A).
- * `opts.password` (OB-L2-RTLOGIN, owner 2026-12-30): the role also gets LOGIN with that password (sent as a SCRAM verifier); `login` says so.
  * @bizcity-role GRD DAT RNT
  */
-export async function ensureRuntimeRole(connectionString: string, role: string, log: (msg: string) => void = () => {}, opts: { password?: string } = {}): Promise<{ role: string; created: boolean; granted: boolean; login: boolean }> {
+export async function ensureRuntimeRole(connectionString: string, role: string, log: (msg: string) => void = () => {}): Promise<{ role: string; created: boolean; granted: boolean }> {
   assertRuntimeRoleName(role);
-  if (opts.password !== undefined) assertRuntimePassword(opts.password); // [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — before any connection
   const c = guardClient(new pg.Client({ connectionString }));
   await c.connect();
   try {
@@ -137,8 +135,6 @@ export async function ensureRuntimeRole(connectionString: string, role: string, 
       const bad = [r.rolsuper && 'superuser', r.rolbypassrls && 'bypassrls'].filter(Boolean);
       if (bad.length) throw new RuntimeRoleError('RUNTIME_ROLE_PRIVILEGED', `role "${role}" is ${bad.join(', ')} — RLS cannot hold it; use a plain role`);
     }
-    // [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — LOGIN + the verifier (set again on every migrate: changing the password in .env and .env.run rotates it); no password ⇒ the role stays as it is (older apps)
-    if (opts.password !== undefined) { await ddl(c, 'ALTER ROLE %I LOGIN PASSWORD %L', role, scramVerifier(opts.password)); log(`Vai chạy ${role}: đăng nhập riêng (LOGIN, mật khẩu SCRAM) — máy chủ đăng nhập bằng vai này`); }
     await ddl(c, 'GRANT %I TO CURRENT_USER', role).catch(() => undefined); // nuot-loi: superuser không cần (và có thể báo vòng thành viên) — SET ROLE vẫn được
     const granted = !(await hasDefaultTableAcl(c, role));
     if (granted) {
@@ -154,6 +150,30 @@ export async function ensureRuntimeRole(connectionString: string, role: string, 
     }
     const bare = await uncoveredTables(c, role);
     if (bare.length) log(`CẢNH BÁO vai chạy ${role} không có quyền nào trên ${bare.length} bảng: ${bare.slice(0, 20).join(', ')}${bare.length > 20 ? ', …' : ''} — migration chạy bằng tài khoản khác, hoặc app cố ý thu hết (ADR-0013 A-D3)`);
-    return { role, created, granted, login: opts.password !== undefined };
+    return { role, created, granted };
+  } finally { await c.end(); }
+}
+
+// [2026-12-30 10:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — be-mat: ensureRuntimeRole keeps its exact signature; the login is a separate, additive export
+/**
+ * Give the runtime role its own LOGIN with `password` (separate migrate and runtime logins, owner 2026-12-30 option 3). Call after ensureRuntimeRole, with the
+ * owner connection. The password reaches PostgreSQL only as a SCRAM-SHA-256 verifier computed here (no SQL text, parameter or statement log carries it);
+ * calling it again with another password rotates it. Name and password are checked before connecting; the message never contains the password.
+ * @bizcity-role GRD DAT RNT
+ */
+export async function ensureRuntimeLogin(connectionString: string, role: string, password: string, log: (msg: string) => void = () => {}): Promise<{ role: string; login: true }> {
+  assertRuntimeRoleName(role);
+  assertRuntimePassword(password);
+  const c = guardClient(new pg.Client({ connectionString }));
+  await c.connect();
+  try {
+    const cur = await c.query<{ rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean }>('SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = $1', [role]);
+    if (!cur.rowCount) throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `role "${role}" does not exist: run ensureRuntimeRole (migrate with APP_RUNTIME_ROLE) first`);
+    const r = cur.rows[0]!;
+    const bad = [r.rolsuper && 'superuser', r.rolbypassrls && 'bypassrls', r.rolcreaterole && 'createrole'].filter(Boolean);
+    if (bad.length) throw new RuntimeRoleError('RUNTIME_ROLE_PRIVILEGED', `role "${role}" is ${bad.join(', ')} — a runtime login must be a plain role`);
+    await ddl(c, 'ALTER ROLE %I LOGIN PASSWORD %L', role, scramVerifier(password));
+    log(`Vai chạy ${role}: đăng nhập riêng (LOGIN, mật khẩu SCRAM) — máy chủ đăng nhập bằng vai này`);
+    return { role, login: true };
   } finally { await c.end(); }
 }
