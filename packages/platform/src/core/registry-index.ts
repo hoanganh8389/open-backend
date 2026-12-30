@@ -22,7 +22,7 @@ import { listItemTypes } from './item-types.js';
 import { listItemStepEventTypes } from './item-events.js';
 import { listJobDefs } from './jobs.js';
 import { registeredModules } from './module-lifecycle.js';
-import { unloadedModules } from './module-registry.js';
+import { serverOffModules, unloadedModules } from './module-registry.js';
 import { listPorts, portOverrides } from './ports.js';
 import { listRoles } from './roles.js';
 import { unguardedRoutes } from './route-guards.js';
@@ -75,33 +75,12 @@ const actionsIn = (opts: Pick<RegistryScope, 'actions'>): readonly AnyActionDef[
 //   Entries of modules no server recorded (registered outside createServer) stay, as before. One server per process ⇒ nothing is foreign ⇒ same digest.
 // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a) — plus the modules INSTALLED in this database (module_registry): one installed but not loaded by this server is not this server's,
 //   whatever the start order of other servers (a lock must not depend on it), and even with one server (its imported code is not running).
-const SERVER_MODULES = new WeakMap<object, { loaded: ReadonlySet<string>; unloaded: ReadonlySet<string>; installed: ReadonlySet<string> }>();
-const loadedBy = new Map<string, Set<object>>();
-/**
- * Record the modules a server loaded, the planned ones it did not load, and the ones installed in its database (createServer calls it); the registry index and the lock digest of that server use it.
- * @bizcity-role RNT TRS
- */
-export function recordServerModules(app: FastifyInstance, loaded: readonly string[], unloaded: readonly string[], installed: readonly string[] = []): void {
-  releaseServerModules(app);
-  SERVER_MODULES.set(app.server, { loaded: new Set(loaded), unloaded: new Set(unloaded), installed: new Set(installed) });
-  for (const k of loaded) { let s = loadedBy.get(k); if (!s) loadedBy.set(k, (s = new Set())); s.add(app.server); }
-}
-/**
- * Forget the module record of a closed server (createServer calls it on close).
- * @bizcity-role RNT TRS
- */
-export function releaseServerModules(app: FastifyInstance): void {
-  const rec = SERVER_MODULES.get(app.server);
-  if (!rec) return;
-  for (const k of rec.loaded) { const s = loadedBy.get(k); s?.delete(app.server); if (s && !s.size) loadedBy.delete(k); }
-  SERVER_MODULES.delete(app.server);
-}
+// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-322 modules-off-per-server — the per-server module record lives in module-registry (screens, menus and entity metadata read it too); re-exported here.
+export { recordServerModules, releaseServerModules } from './module-registry.js';
 /** Modules to leave out for one server: its own planned-but-unloaded ones, installed ones it did not load, and those only other servers loaded. Without a record: the process-wide unloaded set. */
 const moduleScope = (opts: Pick<RegistryScope, 'server'>): { skip: (owner: string) => boolean } => {
-  const srv = opts.server?.server ?? servingServer();
-  const rec = srv ? SERVER_MODULES.get(srv) : undefined;
-  if (!rec) { const un = unloadedModules(); return { skip: (o) => un.has(o) }; }
-  return { skip: (o) => rec.unloaded.has(o) || (!rec.loaded.has(o) && (rec.installed.has(o) || (loadedBy.get(o)?.size ?? 0) > 0)) };
+  const off = serverOffModules(opts.server?.server ?? servingServer()) ?? unloadedModules();
+  return { skip: (o) => off.has(o) };
 };
 const sortStr = (a: string[]): string[] => [...new Set(a)].sort();
 
