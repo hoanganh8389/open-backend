@@ -48,6 +48,16 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url().default('postgres://ketoan:ketoan@localhost:5434/ketoan'),
   /** Chuyển sang vai trò này sau khi kết nối (SET ROLE) — chạy test / CI dưới vai trò không superuser để RLS có hiệu lực (PHASE-007). Bản thật: kết nối thẳng bằng DB_APP_USER. */
   DB_SET_ROLE: z.string().regex(/^[a-z_][a-z0-9_]*$/, 'Tên vai trò CSDL không hợp lệ').optional(),
+  // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: database time limits (ms) of the runtime pool; a frozen database (no answer, sockets open) no longer hangs a request or readiness.
+  /** Max wait for a ready pooled connection: connect a new one, or wait for a free slot, plus the per-checkout RLS reset. 0 = no limit. Default 5000. */
+  DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(0).max(600_000).default(5_000),
+  /** Server-side statement_timeout of every runtime pool connection. A handler with timeoutMs sets its own (local) limit. 0 = no limit. Default 60000. */
+  DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(0).max(86_400_000).default(60_000),
+  /** Client-side limit of one query on the runtime pool (pg query_timeout): also covers a server that stopped answering mid-query. Opt-in; it also caps
+   *  handlers with a longer timeoutMs. 0 = off (default). */
+  DB_QUERY_TIMEOUT_MS: z.coerce.number().int().min(0).max(86_400_000).default(0),
+  /** Time limit of GET /system/health/ready (its database checks); over it ⇒ 503 NOT_READY, reason DB_TIMEOUT. Default 5000. */
+  DB_READY_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(5_000),
   /** Khoá ký phiên đăng nhập. Bắt buộc đổi ở môi trường thật. */
   JWT_SECRET: z.string().min(16).default('dev-secret-change-me-please-32chars'),
   JWT_TTL_HOURS: z.coerce.number().int().positive().default(12),

@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 -->
+- **Database time limits (L-324).** When PostgreSQL stops answering without closing its connections, requests and `/system/health/ready` now answer 503 `NOT_READY` with reason `DB_TIMEOUT` instead of waiting forever. New env limits, 0 = off: `DB_CONNECT_TIMEOUT_MS` (5000; pool wait plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` (60000; `statement_timeout` of runtime connections), `DB_QUERY_TIMEOUT_MS` (0, opt-in), `DB_READY_TIMEOUT_MS` (5000). SQLSTATE 57014 also maps to `DB_TIMEOUT`. LF-11 slice 7: `lf11-pg-frozen.test.mjs` (OB15 check). Upgrade note: SQL over 60 s in a handler needs `timeoutMs` or a higher limit.
 <!-- [2026-12-31 04:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 READINESS-LOCAL -->
 - **Readiness note for lane R (not evidence).** `docs/backend-maturity/READINESS-LOCAL-2026-12-31.md` records J01–J08 run with `journey-run --local` on a pack of main: J01–J04, J06, J07 pass; J05 skips three steps (owner decision on org units); J08 backup still fails because `pg_dump` refuses tables with FORCE ROW LEVEL SECURITY under the app owner role. The FR gates still read only published release records.
 

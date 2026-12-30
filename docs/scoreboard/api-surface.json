@@ -906,7 +906,7 @@
   "@bizcity/platform/config/env": {
    "AppEnv": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{}},
    "assertEnv": {"kind":"function","sig":"129f49c102875c18","params":[]},
-   "checkEnv": {"kind":"const","sig":"1d1ea3a314eddfb0","params":["!8feaed7c955e3c4a"]},
+   "checkEnv": {"kind":"const","sig":"443955e3b751397b","params":["!8feaed7c955e3c4a"]},
    "decodeSecretsKey": {"kind":"function","sig":"ffb6973c43927a4e","params":["!473287f8298dba71"]},
    "env": {"kind":"const","sig":"439312d315f6b21e"},
    "Env": {"kind":"type","sig":"ba8e95a3ad6988c4"},
@@ -1761,7 +1761,7 @@
    "printScreenOf": {"kind":"const","sig":"547d1852bdb26d96","params":["!473287f8298dba71"]},
    "PrintSetting": {"kind":"type","sig":"aeb4813a0cd7f458","members":{"id":"!473287f8298dba71","updatedAt":"!473287f8298dba71","updatedBy":"!473287f8298dba71"}},
    "PrintSettingInput": {"kind":"type","sig":"0ee9d0f6e1621c1e"},
-   "printSettingInputSchema": {"kind":"const","sig":"664c6f53d6225ef8"},
+   "printSettingInputSchema": {"kind":"const","sig":"efe42b7385b10ba9"},
    "printTemplateCode": {"kind":"const","sig":"bf45f17e1734562c"}
   },
   "@bizcity/platform/core/quy-tac": {
@@ -2390,7 +2390,7 @@
    "workspaceBlockAction": {"kind":"const","sig":"65d229f609acf54f"},
    "workspaceCoverageAction": {"kind":"const","sig":"d09a58d3dfbbfe5f"},
    "workspaceDayAction": {"kind":"const","sig":"ddb04b620726f7cf"},
-   "workspaceLabelsAction": {"kind":"const","sig":"f3edb9d8a403bffc"},
+   "workspaceLabelsAction": {"kind":"const","sig":"fe9b03d83e27ecd1"},
    "workspaceOpenAction": {"kind":"const","sig":"52a29a0753b82929"},
    "workspacePreviewAction": {"kind":"const","sig":"193fdfb76984c132"},
    "workspaceQueueAction": {"kind":"const","sig":"3d8606764f8ff60d"},
