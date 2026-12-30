@@ -3,15 +3,15 @@
   "preconditions": [
     "A PostgreSQL server is already running and reachable; the measurement connects with a role allowed to CREATE DATABASE and each run gets a new empty database. Starting PostgreSQL is not counted.",
     "Node.js and npm are already installed (versions in machine); installing them is not counted.",
-    "The core comes from release tarballs packed from the current source before the runs (packSeconds, not counted); the app is built in a temporary folder outside the repository and never reads a core checkout.",
+    "The CLI and the core come from the published GitHub Release named in `artifact` (downloaded by the README commands themselves; the assets were also downloaded once before the runs and checked against the release digest and SHA256SUMS, not counted); the app is built in a temporary folder outside the repository and never reads a core checkout.",
     "Network access to the npm registry: cold runs download every registry package into a new empty cache; warm runs share one cache filled by an uncounted priming run.",
     "Port 4100 on 127.0.0.1 is free; runs are sequential on one machine; other load on the machine or the PostgreSQL server is not controlled.",
     "Time to first backend = init + install + migrate + install-modules + bootstrap + start-ready; time to first authenticated CRUD = that + first-crud. Measured only: no target is set (owner decision pending, FR07)."
   ],
-  "generatedAt": "2026-12-30T13:42:52.954Z",
+  "generatedAt": "2026-12-30T14:19:37.959Z",
   "version": "0.9.18",
   "source": {
-    "commit": "440279b880834cb2d2d56d3f214e14ac1f9f9942",
+    "commit": "356ac89fa22a8f39bee799137c43073a91383489",
     "dirty": false
   },
   "readme": "templates/tarball-app/README.md#bizcity:quickstart",
@@ -31,7 +31,76 @@
     "curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\" -H \"idempotency-key: first-note-0001\" -H \"content-type: application/json\" -d '{\"title\":\"first note\"}'",
     "curl http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\""
   ],
-  "substitution": "the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.",
+  "release": "v0.9.18",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.18",
+    "publishedAt": "2026-12-30T01:36:58Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.18.tgz",
+        "sha256": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "releaseDigest": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "sums": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9"
+      },
+      {
+        "name": "bizcity-cli-0.9.18.tgz",
+        "sha256": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "releaseDigest": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "sums": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b"
+      },
+      {
+        "name": "bizcity-contracts-0.9.18.tgz",
+        "sha256": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "releaseDigest": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "sums": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.18.tgz",
+        "sha256": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "releaseDigest": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "sums": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0"
+      },
+      {
+        "name": "bizcity-platform-0.9.18.tgz",
+        "sha256": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "releaseDigest": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "sums": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c"
+      },
+      {
+        "name": "bizcity-server-0.9.18.tgz",
+        "sha256": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "releaseDigest": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "sums": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e"
+      },
+      {
+        "name": "bizcity-testing-0.9.18.tgz",
+        "sha256": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "releaseDigest": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "sums": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.18.tgz",
+        "sha256": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "releaseDigest": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "sums": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "releaseDigest": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "sums": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "releaseDigest": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "sums": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7"
+      }
+    ]
+  },
+  "substitution": "none: every line ran as written against the published GitHub Release v0.9.18; before the runs its assets were downloaded once and checked against the release digest and SHA256SUMS (not counted).",
   "machine": {
     "os": "Windows_NT 10.0.26300 x64",
     "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
@@ -39,10 +108,10 @@
     "memGb": 64,
     "node": "v24.15.0",
     "npm": "11.12.1",
-    "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+    "postgres": "16.15",
     "superuserLogin": true
   },
-  "packSeconds": 48.6,
+  "packSeconds": null,
   "modes": {
     "cold": {
       "note": "A new empty npm cache folder each run (`npm_config_cache`): every registry package is downloaded.",
@@ -50,41 +119,41 @@
         {
           "ok": true,
           "steps": {
-            "init": 25.9,
-            "install": 23.7,
-            "migrate": 4.4,
-            "install-modules": 3.2,
-            "bootstrap": 3.6,
-            "start-ready": 5.1,
-            "first-crud": 0.8
+            "init": 42.3,
+            "install": 16,
+            "migrate": 3.7,
+            "install-modules": 1.7,
+            "bootstrap": 1.7,
+            "start-ready": 2.4,
+            "first-crud": 0.4
           },
-          "total": 66.8
+          "total": 68.3
         },
         {
           "ok": true,
           "steps": {
-            "init": 26.4,
-            "install": 23.9,
-            "migrate": 3.5,
-            "install-modules": 2.7,
-            "bootstrap": 2.9,
-            "start-ready": 3.6,
-            "first-crud": 0.5
+            "init": 23.8,
+            "install": 19.2,
+            "migrate": 4.6,
+            "install-modules": 2.3,
+            "bootstrap": 1.9,
+            "start-ready": 1.9,
+            "first-crud": 0.4
           },
-          "total": 63.5
+          "total": 54.1
         },
         {
           "ok": true,
           "steps": {
-            "init": 25.2,
-            "install": 26.2,
-            "migrate": 5.6,
-            "install-modules": 2.9,
-            "bootstrap": 3.1,
-            "start-ready": 4.4,
-            "first-crud": 0.7
+            "init": 17,
+            "install": 20.4,
+            "migrate": 3.8,
+            "install-modules": 1.4,
+            "bootstrap": 1.8,
+            "start-ready": 1.9,
+            "first-crud": 0.4
           },
-          "total": 68.1
+          "total": 46.8
         }
       ],
       "summary": {
@@ -92,33 +161,33 @@
         "passed": 3,
         "failed": 0,
         "median": {
-          "init": 25.9,
-          "install": 23.9,
-          "migrate": 4.4,
-          "install-modules": 2.9,
-          "bootstrap": 3.1,
-          "start-ready": 4.4,
-          "first-crud": 0.7,
-          "total": 66.8
+          "init": 23.8,
+          "install": 19.2,
+          "migrate": 3.8,
+          "install-modules": 1.7,
+          "bootstrap": 1.8,
+          "start-ready": 1.9,
+          "first-crud": 0.4,
+          "total": 54.1
         },
         "max": {
-          "init": 26.4,
-          "install": 26.2,
-          "migrate": 5.6,
-          "install-modules": 3.2,
-          "bootstrap": 3.6,
-          "start-ready": 5.1,
-          "first-crud": 0.8,
-          "total": 68.1
+          "init": 42.3,
+          "install": 20.4,
+          "migrate": 4.6,
+          "install-modules": 2.3,
+          "bootstrap": 1.9,
+          "start-ready": 2.4,
+          "first-crud": 0.4,
+          "total": 68.3
         },
         "milestones": {
           "firstBackendS": {
-            "median": 65.9,
-            "max": 67.4
+            "median": 53.7,
+            "max": 67.8
           },
           "firstCrudS": {
-            "median": 66.7,
-            "max": 68.1
+            "median": 54.1,
+            "max": 68.2
           }
         }
       }
@@ -129,41 +198,41 @@
         {
           "ok": true,
           "steps": {
-            "init": 4.4,
-            "install": 24.6,
+            "init": 2.7,
+            "install": 13,
             "migrate": 4.2,
-            "install-modules": 2.5,
-            "bootstrap": 3.4,
-            "start-ready": 4.1,
-            "first-crud": 0.6
-          },
-          "total": 43.7
-        },
-        {
-          "ok": true,
-          "steps": {
-            "init": 4.2,
-            "install": 23.3,
-            "migrate": 3.7,
-            "install-modules": 2.7,
-            "bootstrap": 3.3,
-            "start-ready": 3.7,
-            "first-crud": 0.6
-          },
-          "total": 41.6
-        },
-        {
-          "ok": true,
-          "steps": {
-            "init": 4.2,
-            "install": 22.7,
-            "migrate": 3.4,
-            "install-modules": 2.8,
-            "bootstrap": 3,
-            "start-ready": 3.7,
+            "install-modules": 2,
+            "bootstrap": 1.9,
+            "start-ready": 2.4,
             "first-crud": 0.5
           },
-          "total": 40.4
+          "total": 26.6
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 2.4,
+            "install": 15.2,
+            "migrate": 3.6,
+            "install-modules": 1.4,
+            "bootstrap": 1.9,
+            "start-ready": 2.2,
+            "first-crud": 0.4
+          },
+          "total": 27.2
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 2.4,
+            "install": 16.8,
+            "migrate": 3.6,
+            "install-modules": 1.4,
+            "bootstrap": 1.7,
+            "start-ready": 2,
+            "first-crud": 0.4
+          },
+          "total": 28.4
         }
       ],
       "summary": {
@@ -171,33 +240,33 @@
         "passed": 3,
         "failed": 0,
         "median": {
-          "init": 4.2,
-          "install": 23.3,
-          "migrate": 3.7,
-          "install-modules": 2.7,
-          "bootstrap": 3.3,
-          "start-ready": 3.7,
-          "first-crud": 0.6,
-          "total": 41.6
+          "init": 2.4,
+          "install": 15.2,
+          "migrate": 3.6,
+          "install-modules": 1.4,
+          "bootstrap": 1.9,
+          "start-ready": 2.2,
+          "first-crud": 0.4,
+          "total": 27.2
         },
         "max": {
-          "init": 4.4,
-          "install": 24.6,
+          "init": 2.7,
+          "install": 16.8,
           "migrate": 4.2,
-          "install-modules": 2.8,
-          "bootstrap": 3.4,
-          "start-ready": 4.1,
-          "first-crud": 0.6,
-          "total": 43.7
+          "install-modules": 2,
+          "bootstrap": 1.9,
+          "start-ready": 2.4,
+          "first-crud": 0.5,
+          "total": 28.4
         },
         "milestones": {
           "firstBackendS": {
-            "median": 40.9,
-            "max": 43.2
+            "median": 26.7,
+            "max": 27.9
           },
           "firstCrudS": {
-            "median": 41.5,
-            "max": 43.8
+            "median": 27.1,
+            "max": 28.3
           }
         }
       }
@@ -205,6 +274,261 @@
   },
   "warmPrime": {
     "ok": true,
-    "total": 66.5
+    "total": 65.4
+  },
+  "conditions": {
+    "quiet": false,
+    "reason": "host CPU 70-88% from sessions outside the window (editors, agents, other repos' tests); OB-L0 rule 2026-12-30: measure and mark not quiet; lane R and our lanes paused, ob-baseline-pg had no other session",
+    "before": [
+      "2026-12-30T14:19:26.263Z: host CPU load 90% (Win32_Processor), 6 node.exe processes on the host (other sessions' tools, editors, agents)",
+      "measuring PostgreSQL ob-baseline-pg (postgres 16, container on the same host): 0 other client session(s)",
+      "containers running (41): cake-api-1, cake-db-1, cake-web-1, chi-btnet-local-cron-1, chi-btnet-local-db-1, chi-btnet-local-wp-1, erp-backup-1, erp-db-1, fb017-local-cell-1, fb017-local-mockhub-1, fb017-wp-db-1, fb017-wp-wp-1, hub-ketoan-api-1, hub-ketoan-db-1, hub-ketoan-web-1, hub-local-hubdb-1, hub-local-wp-1, ketoan-db-1, ketoan-grafana-1, ketoan-node-exporter-1, ketoan-postgres-exporter-1, ketoan-web-1, kiot-db-1, kiot-local-db-1, kiot-r0-db-1, lane1-sd-pg, local-pgadmin, local-postgres, ob-baseline-pg, ob-l2-rto-linux, ob-l4-drill-pg, ob-r18-pg, ob-r18-pg2, ok-b7-api-1, ok-b7-db-1, ok-b7-web-1, okt-thu-api-1, okt-thu-db-1, okt-thu-web-1, okt-wp-wp-1, okt-wp-wpdb-1",
+      "top container CPU: ob-baseline-pg 25.27%, ob-r18-pg2 19.47%, ob-r18-pg 17.52%, hub-local-hubdb-1 16.06%, kiot-r0-db-1 11.41%, okt-thu-db-1 9.45%, kiot-db-1 9.30%, ob-l2-rto-linux 1.40%",
+      "stopped for the window by OB-L0: ketoan-cadvisor-1, ketoan-prometheus-1, ketoan-alertmanager-1, erp-odoo-1, ketoan-api-1; other lanes holding DB gates"
+    ],
+    "watch": [
+      "ob-r18-pg",
+      "ob-r18-pg2",
+      "ob-baseline-pg"
+    ],
+    "samples": [
+      {
+        "at": "2026-12-30T14:20:09.503Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 16.66,
+            "mem": "1.492GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 18.87,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 29.5,
+            "mem": "2.262GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:20:39.513Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 9.76,
+            "mem": "1.492GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 10.33,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 68.08,
+            "mem": "2.269GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:21:09.516Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 13.6,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 18.67,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 19.05,
+            "mem": "2.263GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:21:39.518Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 5.76,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.38,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 14.76,
+            "mem": "2.265GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:22:09.533Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 13.64,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 14.63,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 20.08,
+            "mem": "2.265GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:22:39.540Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 17.06,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 14.49,
+            "mem": "1.35GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 31.98,
+            "mem": "2.266GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:23:09.547Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 7.68,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 8.33,
+            "mem": "1.35GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 11.24,
+            "mem": "2.268GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:23:39.547Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 7.03,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 7.58,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 11.16,
+            "mem": "2.268GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:24:09.556Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 8.47,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 9.48,
+            "mem": "1.352GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 14.12,
+            "mem": "2.271GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:24:39.557Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 8.36,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 8.57,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 13.97,
+            "mem": "2.271GiB / 31.21GiB"
+          }
+        ]
+      }
+    ],
+    "after": {
+      "at": "2026-12-30T14:25:00.064Z",
+      "stats": [
+        {
+          "name": "ob-r18-pg",
+          "cpuPct": 4.99,
+          "mem": "1.493GiB / 31.21GiB"
+        },
+        {
+          "name": "ob-r18-pg2",
+          "cpuPct": 4.96,
+          "mem": "1.35GiB / 31.21GiB"
+        },
+        {
+          "name": "ob-baseline-pg",
+          "cpuPct": 8.44,
+          "mem": "2.273GiB / 31.21GiB"
+        }
+      ]
+    },
+    "summary": {
+      "ob-r18-pg": {
+        "samples": 10,
+        "medianCpuPct": 9.76,
+        "maxCpuPct": 17.06
+      },
+      "ob-r18-pg2": {
+        "samples": 10,
+        "medianCpuPct": 10.33,
+        "maxCpuPct": 18.87
+      },
+      "ob-baseline-pg": {
+        "samples": 10,
+        "medianCpuPct": 19.05,
+        "maxCpuPct": 68.08
+      }
+    }
   }
 }
