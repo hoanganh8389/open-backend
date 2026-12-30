@@ -3,6 +3,7 @@
 //   this one file into a fresh container (no repository, no core checkout) and runs it once per journey as its own process. It uses only Node built-ins,
 //   the published release assets it downloads itself, and the app it installs from them. It writes /work/out/<J>.json: one entry per journey step with
 //   status pass | fail | blocked. A step is pass only when every check of that step held; a step that could not run is blocked, never pass.
+// [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — or skip: a step that waits on an owner decision, with its reason and no check; never pass.
 //   Usage (inside the container): node consumer.mjs <J01|J02|J03|J04|J05|J06|J07>
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -52,6 +53,11 @@ function journey(id) {
         steps.push({ id: stepId, status: 'fail', detail: `error: ${tail(e?.message ?? e, 400)}`, ms: Date.now() - t0 });
         failed.add(stepId);
       }
+    },
+    // [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — a step that waits on an owner decision: status skip with the reason, no checks; never pass (journey-run keeps the record result fail)
+    skip(stepId, reason) {
+      if (!String(reason ?? '').trim()) throw new Error(`skip ${stepId}: a skip needs a reason`);
+      steps.push({ id: stepId, status: 'skip', detail: `skipped: ${reason}`, ms: 0 }); failed.add(stepId);
     },
   };
 }
@@ -415,37 +421,65 @@ async function j02(J) {
 // ---------------------------------------------------------------- J05
 // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — scope and protected data with what the app offers over HTTP: a second user, a role
 //   assignment scoped to a unit, one record per unit, then reads as that user. Each part the release cannot do is a failed check with its cause, never a skip.
-async function j05(J) {
-  const ctx = {};
-  await J.step('two-scopes', [], async () => {
-    if (!state.serverPid) throw new Error('no running app from J01');
-    const token = await ownerSession(); ctx.owner = token;
-    const roles = await http('GET', `${base()}/api/v1/roles`, { token });
+// [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — the unit steps (two-scopes, own-scope, other-scope-refused) wait on the owner's choice between (1) and (2) for org units
+//   (CLAIMS: OB-L1 J05 users-roles): they are SKIP with that reason, never pass and never a guessed run. protected-field-refused follows the app
+//   README (#1313): hello.note.secret is sensitive; a second user with a read-only role sees it masked in get and list and a write to it answers 403,
+//   while the owner reads it. The denials are kept in the state so J06 re-checks them after the restart.
+const UNITS_WAIT = "org units wait on the owner's choice between (1) and (2) (CLAIMS: OB-L1 J05 users-roles); not run, so never PASS";
+/** A second user with a read-only role (no documents:write), signed in with a password of its own; created once and kept in the state. */
+async function readerSession(ownerToken) {
+  const s = readSignin();
+  if (!state.j05?.password) {
+    const roles = await http('GET', `${base()}/api/v1/roles`, { token: ownerToken });
     const list = roles.json?.roles ?? [];
-    const pick = list.find((r) => !/owner|admin/i.test(r.key) && (r.permissions ?? []).some?.((p) => (p.key ?? p) === 'documents:read')) ?? list.find((r) => !/owner|admin/i.test(r.key)) ?? null;
-    const email = `j05-${Date.now()}@main.local`;
-    const u = state.ownerPassword ? await http('POST', `${base()}/api/v1/users`, { token, headers: { 'idempotency-key': `j05-user-${Date.now()}` }, body: { email, fullName: 'J05 unit A user', role: pick?.key ?? 'staff', confirmPassword: state.ownerPassword } }) : { status: 0 };
-    const uid = u.json?.user?.id;
-    if (uid) { state.j05 = { userId: uid, email, temp: u.json.temporaryPassword, role: pick?.key ?? 'staff' }; saveState(); }
-    // a unit to scope to: the app's HTTP surface lists no branch / warehouse / org unit; the role assignment names unit id 1
-    const a = uid ? await http('POST', `${base()}/api/v1/users/${uid}/roles`, { token, headers: { 'idempotency-key': `j05-assign-${Date.now()}` }, body: { role: pick?.key ?? 'staff', scope: { type: 'org_unit', id: '1' }, reason: 'journey J05: unit A', confirmPassword: state.ownerPassword } }) : { status: 0 };
-    const ent = await http('GET', `${base()}/api/v1/meta/entities`, { token });
-    const ents = ent.json?.entities ?? ent.json ?? [];
-    const unitField = JSON.stringify(ents).match(/"(branchId|orgUnitId|org_unit|branch_id|warehouseId|unitId)"/)?.[1] ?? null;
-    const paths = Object.keys((await http('GET', `${base()}/api/v1/openapi.json`, { token })).json?.paths ?? {});
-    const unitRoutes = paths.filter((p) => /branch|warehouse|org-?unit|\/units?\b/i.test(p));
-    return {
-      checks: { userCreated: u.status === 201 && Boolean(uid), roleScopedToUnitA: a.status === 201, unitsExist: unitRoutes.length > 0, recordsCarryAUnit: Boolean(unitField) },
-      detail: `GET /api/v1/roles → ${roles.status} (${list.length} roles), role used ${pick?.key ?? 'staff (no role list)'}; POST /api/v1/users → ${u.status} ${u.body?.error?.code ?? ''}; scoped assignment (org_unit 1) → ${a.status} ${a.body?.error?.message ?? ''}; user / role routes in openapi.json: ${paths.filter((p) => /\/(users|roles)\b/.test(p)).join(', ') || 'none'}; unit routes: ${unitRoutes.join(', ') || 'none'}; a unit field on any entity: ${unitField ?? 'none'} (${Array.isArray(ents) ? ents.length : '?'} entities)`.trim(),
-    };
-  });
-  await J.step('own-scope', ['two-scopes'], async () => { throw new Error('two-scopes passed, but this runner has no unit-scoped read written yet'); });
-  await J.step('other-scope-refused', ['two-scopes'], async () => { throw new Error('two-scopes passed, but this runner has no unit-scoped read written yet'); });
+    const keys = (r) => (r.permissions ?? []).map((p) => p.key ?? p);
+    const pick = list.find((r) => r.key === 'viewer') ?? list.find((r) => !/owner|admin/i.test(r.key) && !keys(r).some((k) => /:write$/.test(k)));
+    if (!pick) throw new Error(`no read-only role in GET /api/v1/roles (${roles.status}, ${list.map((r) => r.key).join(', ') || 'none'})`);
+    const email = `j05-reader-${Date.now()}@main.local`;
+    const u = await http('POST', `${base()}/api/v1/users`, { token: ownerToken, headers: { 'idempotency-key': `j05-user-${Date.now()}` }, body: { email, fullName: 'J05 reader', role: pick.key, confirmPassword: state.ownerPassword } });
+    if (u.status !== 201 || !u.json?.user?.id || !u.json?.temporaryPassword) throw new Error(`POST /api/v1/users → ${u.status} ${u.body?.error?.code ?? ''}`);
+    const l1 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email, password: u.json.temporaryPassword } });
+    const pw = `R-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 24)}`;
+    if (l1.json?.mustChangePassword) {
+      const ch = await http('POST', `${base()}/api/v1/auth/change-password`, { token: l1.json.accessToken, body: { currentPassword: u.json.temporaryPassword, newPassword: pw } });
+      if (ch.status >= 300) throw new Error(`reader change-password: HTTP ${ch.status}`);
+      state.j05 = { userId: u.json.user.id, email, role: pick.key, password: pw };
+    } else state.j05 = { userId: u.json.user.id, email, role: pick.key, password: u.json.temporaryPassword };
+    saveState();
+  }
+  const l = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: state.j05.email, password: state.j05.password } });
+  if (l.status !== 200 || !l.json?.accessToken) throw new Error(`reader login: HTTP ${l.status}`);
+  return l.json.accessToken;
+}
+/** The J05 denials on one note: the reader sees the protected field masked in get and list, and a write to it answers 403; the owner still reads it. */
+async function protectedDenials(ownerToken, readerToken, d) {
+  const og = await http('GET', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: ownerToken });
+  const rg = await http('GET', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: readerToken });
+  const rl = await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: readerToken });
+  const rw = await http('PATCH', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: readerToken, headers: { 'idempotency-key': `j05-w-${Date.now()}` }, body: { secret: 'written by a reader' } });
+  const og2 = await http('GET', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: ownerToken });
+  return {
+    checks: { ownerReads: og.status === 200 && og.json?.secret === d.secret, readerGetMasked: rg.status === 200 && !rg.text.includes(d.secret), readerListMasked: rl.status === 200 && !rl.text.includes(d.secret), readerWrite403: rw.status === 403, valueUnchanged: og2.json?.secret === d.secret },
+    detail: `owner GET → ${og.status} (value ${og.json?.secret === d.secret ? 'shown' : 'not shown'}); reader (${state.j05?.role}) GET → ${rg.status} (value ${rg.text.includes(d.secret) ? 'SHOWN' : 'masked'}), list → ${rl.status} (value ${rl.text.includes(d.secret) ? 'SHOWN' : 'absent'}), PATCH secret → ${rw.status} ${rw.body?.error?.code ?? ''}`.trim(),
+  };
+}
+async function j05(J) {
+  J.skip('two-scopes', UNITS_WAIT);
+  J.skip('own-scope', UNITS_WAIT);
+  J.skip('other-scope-refused', UNITS_WAIT);
   await J.step('protected-field-refused', [], async () => {
-    const token = ctx.owner ?? await ownerSession();
-    const ent = await http('GET', `${base()}/api/v1/meta/entities`, { token });
-    const sensitive = JSON.stringify(ent.json ?? {}).match(/"sensitive":(true|"[^"]+")/g) ?? [];
-    return { refused: false, checks: { secondUserExists: Boolean(state.j05?.userId), aProtectedFieldExists: sensitive.length > 0 }, detail: `second user: ${state.j05?.userId ? 'created' : 'none (two-scopes could not create one)'}; GET /api/v1/meta/entities → ${ent.status}; fields marked sensitive: ${sensitive.length}. The app the release creates has one collection (hello.note: title, body) and no protected field` };
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession();
+    const reader = await readerSession(token);
+    const secret = `j05-secret-${createHash('sha256').update(String(Math.random())).digest('hex').slice(0, 16)}`;
+    const c = await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': `j05-note-${Date.now()}` }, body: { title: 'J05 protected', secret } });
+    const noteId = idOf(c.json);
+    if (c.status >= 300 || !noteId) return { refused: false, checks: { ownerCreates: false }, detail: `POST /api/v1/hello/notes with a secret → ${c.status} ${c.body?.error?.code ?? ''}: the app has no protected field to test` };
+    const d = { noteId, secret };
+    const r = await protectedDenials(token, reader, d);
+    const ok = Object.values(r.checks).every(Boolean);
+    if (ok) { state.j05Denials = [d]; saveState(); }
+    return { refused: r.checks.readerGetMasked && r.checks.readerListMasked && r.checks.readerWrite403, checks: { ownerCreates: true, ...r.checks }, detail: `note ${noteId}; ${r.detail}` };
   });
 }
 
@@ -493,9 +527,12 @@ async function j06(J) {
     const st = await startApp(); state.serverPid = st.pid; saveState();
     const t2 = st.ready ? await ownerSession() : null;
     const after = t2 ? itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: t2 })).json).map((n) => `${n.id}:${n.title}`).sort() : [];
+    // [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — the J05 denials are re-checked after the restart (the reader signs in again), not only counted
+    const re = t2 && denials.length ? await Promise.all(denials.map(async (d) => protectedDenials(t2, await readerSession(t2), d))) : [];
+    const deniedAgain = re.length > 0 && re.every((r) => Object.values(r.checks).every(Boolean));
     return {
-      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: Boolean(state.j03?.id) && after.some((x) => x === `${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
-      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? `${state.j03.id} ${after.some((x) => x === `${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing'} after the restart` : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check`,
+      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: Boolean(state.j03?.id) && after.some((x) => x === `${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: deniedAgain },
+      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? `${state.j03.id} ${after.some((x) => x === `${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing'} after the restart` : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check${re.length ? `: ${re.map((r) => r.detail).join(' | ')}` : ''}; the J05 unit denials are not re-checked: ${UNITS_WAIT}`,
     };
   });
   await J.step('doctor', [], async () => {

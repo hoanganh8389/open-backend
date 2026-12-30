@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET -->
+- **Journeys J05 / J06 (L-321).** J05 `protected-field-refused` now follows the app README: a second user with a read-only role sees `hello.note.secret` masked in get and list and gets 403 on a write, while the owner reads it. The three org-unit steps are recorded as `skip` with their reason (waiting on the owner's choice), never pass. J06 `stop-start` signs that user in again after the restart and re-checks the same denials instead of only counting them. `journey-run` accepts `skip` only with a reason and no checks, and a record with a skipped step never passes.
+
 <!-- [2026-12-31 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-316 -->
 - **Upgrade notes: L-316 completed.** `docs/UPGRADING-AFTER-0.9.18.md` Security fixes: the L-315 debt line now points to #1317 and no longer names `/system/capabilities` (no such route); the L-316 entry names #1317, the `RegistryScope` export and its own test; "Not in this draft yet" lists L-318 instead of L-316.
 
