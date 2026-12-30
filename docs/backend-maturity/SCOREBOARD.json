@@ -3,11 +3,11 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 37.6,
+  "score": 38.8,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 94,
+  "checksPass": 95,
   "checksTotal": 95,
   "pillars": [
     {
@@ -696,9 +696,9 @@
       "weight": 6,
       "lane": "OB-L4",
       "owner": "OB-L4",
-      "level": 1,
-      "points": 1.2,
-      "why": "1 check(s) not PASS",
+      "level": 2,
+      "points": 2.4,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 45,
       "checks": [
         {
@@ -715,8 +715,9 @@
         },
         {
           "file": "packages/cli/test/upgrade.test.mjs",
-          "status": "UNKNOWN",
-          "reason": "bằng chứng cũ: tệp test đã đổi sau lần đo"
+          "status": "PASS",
+          "reason": "21 ca: 21 qua · 0 trượt · 0 bỏ qua",
+          "tests": 21
         },
         {
           "file": "packages/server/test/at33-tarball-app-upgrade.test.mjs",
