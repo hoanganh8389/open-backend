@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:23 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 -->
+- **Typed action calls from TypeScript (OB07-R2).** New `bizcity client types --url <server> | --from <openapi.json> [--out actions.ts]` writes one `Actions` type (input and output per action id) from the app's own OpenAPI document; no new dependency, types only (no URL, token or key in the file). `createClient<Actions>()` from `@bizcity/web-shell/api-client` then rejects an unknown action id, an unknown or missing field and a wrong field type at compile time; `createClient()` without a type argument works as before. The tarball template README has a **Typed calls from TypeScript** block, run by the test on the packed app. Not typed yet: list rows (the core publishes them as open records) and columns built with `z.custom` stay `unknown`.
+
 <!-- [2026-12-31 03:17 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE -->
 - **J08 follows the "Back up and restore" section of the app's README as written.** The consumer runs the marked blocks in order:
   - `pg-client-debian`: install the PostgreSQL 16 client;
