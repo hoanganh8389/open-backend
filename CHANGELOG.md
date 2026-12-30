@@ -22,6 +22,9 @@
   - `guardFile(ms)` ends a test file that runs past its limit. `ob08-console-browser`: 90 s per test, 120 s per hook, 8 min per file.
   - `cdp-hang.test.mjs` proves it on a real browser: a CDP answer that never comes fails the test in time, a test that waits forever is ended by the guard, and no msedge is left in either case.
 
+<!-- [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-303 -->
+- **`ba-ban-cai.test.mjs` no longer loses its ports under load (L-303).** The test picked a free port, released it, then handed it to the child process; another process could take it first (EADDRINUSE, whole file red). Each child now binds port 0 and reports it, behind a TCP front the parent holds for the whole run, so C keeps its address across a restart. `BA_CHIEM_CONG=1` grabs a free port before every start to prove it.
+
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
 - **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).
 
