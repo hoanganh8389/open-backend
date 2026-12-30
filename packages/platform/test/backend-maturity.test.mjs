@@ -123,7 +123,7 @@ test('G gates: validation, FR scorable, board feeds FR gates, G-GATES.md lists t
   assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'guess' } }), /unknown source kind/);
   assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'lean', ref: 'LEAN-99' } }), /LEAN-99 unknown/);
   assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'checks', checks: ['gone.test.mjs'] } }), /path not found gone/);
-  assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'none', checks: ['t.test.mjs'] } }), /only a 'checks' source/);
+  assert.match(v({ id: 'G01', claim: 'c', source: { kind: 'none', checks: ['t.test.mjs'] } }), /only a 'checks' or 'journey' source/);
   assert.deepEqual(B.frScorable(base.releaseGates.gates[0], base), { scorable: true, missing: [] });
   assert.deepEqual(B.frScorable(base.releaseGates.gates[1], base), { scorable: false, missing: ['G23'] });
   assert.deepEqual(B.frScorable({ mapsTo: ['G05'] }, base), { scorable: false, missing: ['G05'] }, 'an undrafted G id has no source');
@@ -197,4 +197,23 @@ test('committed G15 on v0.9.18: never PASS (the README path needs the setup scri
   assert.equal(r.gGates.gates.find((g) => g.id === 'G15').source.kind, 'receipt');
   const tag = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/journeys.json'), 'utf8')).target.tag;
   if (tag === 'v0.9.18') assert.notEqual(sb.gGates.find((g) => g.id === 'G15').status, 'PASS');
+});
+
+// [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source (OB-L0) — G01 is decided by the J01 record on the published release;
+//   source-tree checks are supporting only: they can make it FAIL, never PASS on their own
+test('G01 journey source: source-tree checks alone NOT_RUN; a supporting FAIL fails; the release record passes', () => {
+  const g = { id: 'G01', claim: 'c', source: { kind: 'journey', journey: 'J01', checks: ['t.test.mjs'] } };
+  const pass = ev([{ name: 'a', status: 'pass' }]), fail = ev([{ name: 'a', status: 'fail' }], 'h1', 1);
+  assert.equal(B.gGateStatus(g, {}, pass, same, { journeys: { J01: { status: 'NOT_RUN', why: 'no record' } } }).status, 'NOT_RUN', 'source-tree checks pass, no release record');
+  assert.equal(B.gGateStatus(g, {}, pass, same).status, 'NOT_RUN', 'journeys not read');
+  assert.equal(B.gGateStatus(g, { G01: 'PASS' }, pass, same, {}).status, 'NOT_RUN', 'a lean map entry is not a source');
+  assert.equal(B.gGateStatus(g, {}, fail, same, { journeys: { J01: { status: 'PASS', why: 'r' } } }).status, 'FAIL', 'supporting FAIL');
+  assert.equal(B.gGateStatus(g, {}, pass, same, { journeys: { J01: { status: 'FAIL', why: 'step' } } }).status, 'FAIL');
+  assert.equal(B.gGateStatus(g, {}, pass, same, { journeys: { J01: { status: 'PASS', why: 'r' } } }).status, 'PASS');
+  assert.equal(B.gGateStatus({ ...g, source: { kind: 'journey', journey: 'J01' } }, {}, null, same, { journeys: { J01: { status: 'PASS', why: 'r' } } }).status, 'PASS', 'no supporting checks needed');
+  const base = { pillars: [pillar()], gates: [], gGates: { label: 'l', note: 'n', gates: [g] } };
+  assert.deepEqual(B.validateRubric(base, () => true), []);
+  assert.match(B.validateRubric({ ...base, gGates: { ...base.gGates, gates: [{ ...g, source: { kind: 'journey', checks: [] } }] } }, () => true).join(), /needs a journey id/);
+  const r = JSON.parse(readFileSync(path.join(ROOT, B.FILES.rubric), 'utf8'));
+  assert.deepEqual(r.gGates.gates.find((x) => x.id === 'G01').source.kind, 'journey');
 });

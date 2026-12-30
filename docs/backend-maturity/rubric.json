@@ -938,6 +938,12 @@
         "at": "2026-12-30",
         "source": "decision",
         "text": "The G01–G24 draft is approved as shown, with OB-L0's change to G15: the claim is \"the README quick start runs as written on the pinned release\", decided by receipts measured on the published release (OB09-R2 quick-start with --release, LF-05 run record; notMeasurable does not pass), not by source-tree tests."
+      },
+      {
+        "by": "OB-L0",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "G01 is judged on the published release like G15: its source is the J01 journey record pinned to journeys.json › target.tag; the source-tree tests stay as supporting checks that can make it FAIL but never PASS. A stricter source within the owner's approval."
       }
     ],
     "gates": [
@@ -945,7 +951,8 @@
         "id": "G01",
         "claim": "a release artifact verifies (signature, sha256, signed manifest) and installs and runs with no source checkout",
         "source": {
-          "kind": "checks",
+          "kind": "journey",
+          "journey": "J01",
           "checks": [
             "packages/cli/test/release-signature.test.mjs",
             "packages/server/test/lean01-pinned-artifact.test.mjs"
