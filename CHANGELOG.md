@@ -35,6 +35,21 @@
   - Cost for a tenant-wide holder: one `EXISTS` query; the snapshot and the resolver run only for people who have such a deny. API keys and external sessions are unchanged.
   - New exports: `PLACED_DENY_KEY` (`core/authz/scope`), `noteScopedDeny` (`core/authz/shadow`). Test: `authz-placed-deny.test.mjs` (5).
 
+<!-- [2026-12-30 05:42 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 -->
+- **LF-06: the M2A release gates now read journey evidence.** New evidence kind `journey-evidence@1` (`tools/journey-evidence.mjs`) and journeys J01–J08 in `docs/backend-maturity/journeys.json` / `JOURNEYS.md`, an OB-L2 draft built from FR01–FR10 and the evidence already recorded, labelled as awaiting the owner's review. A record counts only for the published GitHub Release of the target tag (v0.9.18) with every asset's sha256 equal to the release digest, a clean named commit, a consumer outside every repository (separate process for M2A, container or another machine for M2B), the journey's current step list in order with every step passing and every negative step refused. An FR gate is PASS only when its journeys have valid records and its mapped gates pass (owner 2026-12-30); G01–G24 have no status source here, so gates that map to one stay NOT_RUN and say so. No record exists yet: readiness stays 0 / 100.
+
+<!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 -->
+- **Console ops mockup: frames p2b, p3b, p3c, p4b and p8b, and the plan for G5, G6 and G7** (docs only, no code).
+  - The owner approved G5, G6 and G7 on 2026-12-30:
+    - `core.events.dead` with `reports:read`;
+    - `core.events.recent`, polled every 5 s with a pause button, with `reports:read`;
+    - `core.evidence.list` with `devtools:read`; server logs stay off the API.
+  - p2b gives the shipped cancel-a-run sheet (#1233) a mockup.
+  - The new frames show the screens built from those contracts, each with the four states and a phone layout. The plan is in `docs/ui/CONSOLE-OPS.md` §6.
+
+<!-- [2026-12-30 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG (owner 2026-12-30) -->
+- **`createServer({ auth: true })` registers the session cleanup schedule.** `core.auth-cleanup` (daily expired sessions, one-time tokens and stale throttle rows) is now registered by the server itself, so an auth app no longer needs `registerJobs(AUTH_JOBS)` for cleanup to run or for "Run now" to queue. Calling `registerJobs(AUTH_JOBS)` as well is harmless (one receiver); an app subscriber with the same id is kept.
+
 <!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L2 runner-pg churn -->
 - **`runner-pg` now proves its isolation while other databases come and go.** The three runner cases (1 / 2 / 4 workers, two concurrent runs, batch timeout) run with a loop that keeps creating and dropping foreign databases named like other test files' (`oc_t_console_<hash>_p<pid>_…`, `oc_t_console_browser_…_r000000b1`), and check "no orphan of this run, decoys kept" (L-293, #1230) while those databases still exist. The whole-server before / after check that the full suite on 65ffdd85 ran (before #1230) goes red 3/3 under the same loop; the current check is green 4/4.
 
