@@ -2059,9 +2059,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "e827752c82e3f33ca6f19ab5dff3862d11bc564a9d4a6ddab2e975522ede21a2",
+      "sha": "dd47bce86ec59f6e54fe18dc7d4e1c8936ee4b10d0ede749bb485441cb4d84d4",
       "exit": 0,
-      "ms": 83202,
+      "ms": 46756,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2128,14 +2128,6 @@
           "status": "pass"
         },
         {
-          "name": "model p3c: the Recent tab and its type filter live in the URL; rows dedupe the polled page and older pages; the poll line",
-          "status": "pass"
-        },
-        {
-          "name": "p3c on a real server: the owner reads recent events with delivery counts, by type and page by page; never the payload; a reader and another tenant see none",
-          "status": "pass"
-        },
-        {
           "name": "model p3 Live: SSE parser across chunks, the chip state from every frame, back-off",
           "status": "pass"
         },
@@ -2172,8 +2164,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c1be1e2f189269214a9ad9e62ffe35f6ccbf082a",
-      "at": "2026-12-30T15:12:59.017Z"
+      "commit": "5b5d5be73ff352b83a9757bc3c02dacbde9be6f5",
+      "at": "2026-12-30T12:49:34.182Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2943,9 +2935,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "300b0af02ae7808e7e6150dc160ea93133ae24cfea1347b6f0c6fd19f58170b7",
+      "sha": "f36740fc615187f727dda58dffd0bf47c7cca58adcad0247a9ff4ebce0295ac6",
       "exit": 0,
-      "ms": 94183,
+      "ms": 24804,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3012,22 +3004,6 @@
           "status": "pass"
         },
         {
-          "name": "p7 p3c Recent: loading, then ready from the real server",
-          "status": "pass"
-        },
-        {
-          "name": "p7 p3c Recent: empty — the screen's own empty text",
-          "status": "pass"
-        },
-        {
-          "name": "p7 p3c Recent: error with code and request id, Retry loads it again",
-          "status": "pass"
-        },
-        {
-          "name": "p7 p3c Recent: no permission — the server's 403 shows the denied state",
-          "status": "pass"
-        },
-        {
           "name": "p7 p4 Logs: loading, then ready from the real server",
           "status": "pass"
         },
@@ -3072,10 +3048,6 @@
           "status": "pass"
         },
         {
-          "name": "G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL",
-          "status": "pass"
-        },
-        {
           "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3092,10 +3064,6 @@
           "status": "pass"
         },
         {
-          "name": "p8 p3c Recent: phone width collapses as the mockup shows; desktop keeps the table",
-          "status": "pass"
-        },
-        {
           "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3108,8 +3076,281 @@
           "status": "pass"
         }
       ],
-      "commit": "c1be1e2f189269214a9ad9e62ffe35f6ccbf082a",
-      "at": "2026-12-30T15:14:33.321Z"
+      "commit": "92a03988187fd29522037c4ee528247624058920",
+      "at": "2026-12-30T13:20:30.423Z"
+    },
+    "packages/cli/test/release-signature.test.mjs": {
+      "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",
+      "exit": 0,
+      "ms": 3262,
+      "tests": [
+        {
+          "name": "signature required from 0.9.1 on (pre-releases of it too), not before",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-01b signed manifest ⇒ VERIFIED; edited after signing or signed by another key ⇒ BAD_SIGNATURE (always blocks)",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-01b unsigned: blocks from 0.9.1, only noted before; ssh-keygen missing ⇒ UNKNOWN, blocks when required",
+          "status": "pass"
+        },
+        {
+          "name": "UIU-01b wired into upgrade plan: an unsigned 0.9.1 release folder is invalid (BLOCKED); an unsigned 0.9.0 one has no signature error",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:15:40.453Z"
+    },
+    "packages/platform/test/first-owner.test.mjs": {
+      "sha": "25bbcdf03031f9e7acd424fe285202edb3b46af0e92a56e4cf5e0ea618111ff3",
+      "exit": 0,
+      "ms": 21974,
+      "tests": [
+        {
+          "name": "luật thuần: đơn vị → quản trị có sẵn → email; null ⇒ tạo",
+          "status": "pass"
+        },
+        {
+          "name": "đơn vị không có ⇒ NOT_FOUND (TENANT_NOT_FOUND), không ghi gì",
+          "status": "pass"
+        },
+        {
+          "name": "email trùng người đã có (không phải quản trị) ⇒ CONFLICT USER_EMAIL_TAKEN; email sai ⇒ VALIDATION",
+          "status": "pass"
+        },
+        {
+          "name": "tạo chủ đầu tiên: vai owner, mật khẩu tạm bắt đổi, không lưu rõ; đơn vị khác có chủ không chặn",
+          "status": "pass"
+        },
+        {
+          "name": "lần hai ⇒ CONFLICT FIRST_OWNER_EXISTS (thêm người sau bằng core.users.create), không ghi thêm",
+          "status": "pass"
+        },
+        {
+          "name": "nhiều đơn vị, không chọn ⇒ VALIDATION (field tenantCode) kèm danh sách mã",
+          "status": "pass"
+        },
+        {
+          "name": "mật khẩu tự chọn: yếu ⇒ AUTH_PASSWORD_WEAK; đạt ⇒ đăng nhập được, không bắt đổi, email mặc định",
+          "status": "pass"
+        },
+        {
+          "name": "ifMissing: đơn vị đã có chủ ⇒ skipped, không ghi, không lỗi",
+          "status": "pass"
+        },
+        {
+          "name": "luật thuần decideFirstTenant: có ⇒ use; không có + xin + CSDL trống ⇒ create; còn lại ⇒ TENANT_NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "createTenant khi đã có đơn vị ⇒ không thêm đơn vị thứ hai: mã lạ vẫn TENANT_NOT_FOUND, không ghi gì",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:16:02.514Z"
+    },
+    "packages/platform/test/ob-b1-first-owner.test.mjs": {
+      "sha": "8371403a0db161002f775ae329b07399bde9084a227dfc069765437d9090796c",
+      "exit": 0,
+      "ms": 27433,
+      "tests": [
+        {
+          "name": "createFirstOwner tạo đơn vị đầu tiên: trigger của app trên tenants ghi bảng FORCE RLS được (vai không superuser)",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:16:30.050Z"
+    },
+    "packages/platform/test/session-state.test.mjs": {
+      "sha": "5aa85fd8d82583b0dc648f181d55424c8e89ec3ee4bbcf67dc92d674d68eb52e",
+      "exit": 0,
+      "ms": 19154,
+      "tests": [
+        {
+          "name": "đệm 15 s: đổi session_version ở CSDL chưa thấy ngay; forgetSession thì đọc lại",
+          "status": "pass"
+        },
+        {
+          "name": "bumpSession: tăng số, xoá đệm — vé cũ hết hiệu lực ngay trong tiến trình này",
+          "status": "pass"
+        },
+        {
+          "name": "người dùng không tồn tại: trả false và KHÔNG đệm (tạo xong thấy ngay)",
+          "status": "pass"
+        },
+        {
+          "name": "checkSession không đệm: khoá tài khoản có hiệu lực ngay",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:16:49.362Z"
+    },
+    "packages/platform/test/users-admin-actions.test.mjs": {
+      "sha": "d18419eebc863f59ac1cce75d25299580bbde3b7d49b02639b426f718139792f",
+      "exit": 0,
+      "ms": 67648,
+      "tests": [
+        {
+          "name": "bộ action: đủ 14 id + step-up, không mở cho trợ lý, input.omit được (L-138), đầu vào bí mật khai secretInput",
+          "status": "pass"
+        },
+        {
+          "name": "danh sách / hồ sơ: người của đơn vị mình, trạng thái suy ra, không bí mật, không đơn vị khác; thiếu quyền ⇒ 403; lọc theo trạng thái; xuất csv",
+          "status": "pass"
+        },
+        {
+          "name": "quyền hiệu lực: nguồn theo vai chính; quyền ngoài vai không có",
+          "status": "pass"
+        },
+        {
+          "name": "luật máy chủ: không tự sửa mình; không leo thang; không cấp vai quá quyền; quản trị cuối cùng",
+          "status": "pass"
+        },
+        {
+          "name": "xác thực lại: bắt buộc cho khoá / đặt lại / tạo tạm; sai mật khẩu không qua; còn hiệu lực ≤ 10 phút rồi hết; tách theo phiên",
+          "status": "pass"
+        },
+        {
+          "name": "hãm xác thực lại: nhập sai tới ngưỡng ⇒ tạm khoá như đăng nhập (429), kể cả đăng nhập",
+          "status": "pass"
+        },
+        {
+          "name": "khoá: thu hồi phiên + chặn đăng nhập ngay; hook user.beforeDeactivate chặn được; lý do bắt buộc; mở khoá",
+          "status": "pass"
+        },
+        {
+          "name": "khoá thu hồi vé đang dùng ngay ở yêu cầu kế (vé của người bị khoá ⇒ 401)",
+          "status": "pass"
+        },
+        {
+          "name": "gỡ tạm khoá: ngưỡng của đơn vị (bizcity.auth.lockout_threshold) hạ 5 → 3; clear-lockout mở lại đăng nhập",
+          "status": "pass"
+        },
+        {
+          "name": "đặt lại mật khẩu: tạm — hiện một lần, buộc đổi, thu hồi phiên; email — dùng lại mã một lần, thu hồi phiên, mật khẩu cũ chưa đổi; bí mật không vào phản hồi lưu",
+          "status": "pass"
+        },
+        {
+          "name": "lời mời: gửi lại (mã mới huỷ mã cũ) · thu hồi (giữ dòng, status locked) · không gửi lại lời mời đã thu hồi / đã nhận",
+          "status": "pass"
+        },
+        {
+          "name": "tạo với mật khẩu tạm: trả một lần, phải đổi, email trùng ⇒ USER_EMAIL_TAKEN kèm trạng thái, qua chính sách mật khẩu, sự kiện, không lộ trong bằng chứng",
+          "status": "pass"
+        },
+        {
+          "name": "sửa: họ tên; đổi vai chính có hiệu lực ngay (session_version++, thu hồi phiên, ghi roleChange, sự kiện); vai không có trong sổ ⇒ 400",
+          "status": "pass"
+        },
+        {
+          "name": "thu hồi phiên: một phiên hoặc tất cả; phiên của người khác ⇒ 404; vé cũ không phiên cũng hết",
+          "status": "pass"
+        },
+        {
+          "name": "cách ly đơn vị: quản trị đơn vị B không thao tác được người của A (mọi action ⇒ 404), không thấy trong danh sách",
+          "status": "pass"
+        },
+        {
+          "name": "bí mật không vào audit_logs / action_requests / event_outbox / notifications (mật khẩu xác nhận, mật khẩu tạm, mã); thư không vào log",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:17:57.121Z"
+    },
+    "packages/platform/test/authz-deny-every-session.test.mjs": {
+      "sha": "4a1de56e78b093e872c220567034a3aef905f8cf83eb199648db0ad026140788",
+      "exit": 0,
+      "ms": 20829,
+      "tests": [
+        {
+          "name": "external (SSO) session: the tenant deny is subtracted, the rest stays",
+          "status": "pass"
+        },
+        {
+          "name": "owner: refused where denied, keeps users:write, and both permission paths agree",
+          "status": "pass"
+        },
+        {
+          "name": "recovery: the denied owner lifts the deny alone, after a password check, with evidence",
+          "status": "pass"
+        },
+        {
+          "name": "a non-admin with users:write still cannot lift a deny on a right they do not hold",
+          "status": "pass"
+        },
+        {
+          "name": "catalog: declaring a permission again with a new meaning is seen, although the number of permissions is the same",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:18:18.079Z"
+    },
+    "packages/platform/test/entity-sensitive.test.mjs": {
+      "sha": "7ccea1385c623aca23567ff393b4af2472552a7073fb925df532a0cad69a2280",
+      "exit": 0,
+      "ms": 18667,
+      "tests": [
+        {
+          "name": "khai báo sai bị chặn lúc nạp",
+          "status": "pass"
+        },
+        {
+          "name": "ghi: người có quyền thấy nguyên; người thiếu quyền xem thấy giá trị che ở kết quả thêm / sửa",
+          "status": "pass"
+        },
+        {
+          "name": "đọc: chi tiết, danh sách, xuất đều che theo quyền; nhật ký sửa không lộ giá trị",
+          "status": "pass"
+        },
+        {
+          "name": "nhập: cột nhạy cảm cần quyền xem; metadata đánh dấu sensitive",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:18:36.888Z"
+    },
+    "packages/platform/test/entity-ext-sensitive.test.mjs": {
+      "sha": "2f436b102b472482ab798aeb9fc3f0c9c2d31343cfe1badba5af059ee4b7a5c9",
+      "exit": 0,
+      "ms": 16825,
+      "tests": [
+        {
+          "name": "quyền sensitive chưa đăng ký bị chặn lúc nạp",
+          "status": "pass"
+        },
+        {
+          "name": "ext.get che theo quyền; ext.set chặn ghi trường mình không thấy",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:18:53.797Z"
+    },
+    "packages/server/test/j04-api-keys.test.mjs": {
+      "sha": "a19fdd012cabe50d63699b80d15cb3752f624065da9150700e10a932636c4826",
+      "exit": 0,
+      "ms": 26004,
+      "tests": [
+        {
+          "name": "J04: scoped API key — create, use within scope, refused outside, revoke; the key never shows again",
+          "status": "pass"
+        },
+        {
+          "name": "apiKeys: false ⇒ no key routes",
+          "status": "pass"
+        }
+      ],
+      "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
+      "at": "2026-12-30T15:19:19.985Z"
     }
   }
 }
