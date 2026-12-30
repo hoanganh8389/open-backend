@@ -407,7 +407,8 @@ async function settle(consumer: string, c: ClaimedDelivery, o: Outcome): Promise
       : sql`${base}, status = 'done', done_at = now(), last_error = NULL, error_class = NULL, receipt = ${JSON.stringify(o.receipt)}::jsonb, receipt_at = now()`)
     : o.status === 'skipped'
       ? sql`${base}, status = 'skipped', done_at = now(), last_error = NULL, error_class = NULL`
-      : sql`${base}, status = ${o.status}, last_error = ${o.error.slice(0, 500)}, error_class = ${o.errorClass}, next_at = ${dbAfterMs(o.delayMs ?? 0)}`;
+      // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — dead ⇒ done_at = when it died (core.events.dead "deadAt"); pending keeps done_at empty
+      : sql`${base}, status = ${o.status}, last_error = ${o.error.slice(0, 500)}, error_class = ${o.errorClass}, next_at = ${dbAfterMs(o.delayMs ?? 0)}${o.status === 'dead' ? sql`, done_at = now()` : sql``}`;
   // [2026-12-28 05:35 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chốt theo lease_token, ngoài ngữ cảnh đơn vị ⇒ phạm vi hệ thống
   const r = await withSystemScope(db, 'events.peer', (tx) => sql`UPDATE event_deliveries SET ${set}
      WHERE consumer = ${consumer} AND event_id = ${c.event_id}::uuid AND lease_token = ${c.lease_token}::uuid AND status = 'pending'`.execute(tx));
