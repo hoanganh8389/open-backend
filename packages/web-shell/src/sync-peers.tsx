@@ -239,7 +239,7 @@ export function PeerSettingsView({ peer, label, onBack, self, call, onChanged }:
         <span className="bz-peer-acts"><Locked label="⟲ Xoay khoá" why="Xoay khoá từ màn chưa có ở lõi." how="Chờ ghép cặp ở open-setup (C7)." /></span></section>
       <section className="bz-card"><h4>Nhịp gửi <small>đang dùng · chỉ đọc</small></h4>
         {lane.length ? <dl>{lane.map((r) => <span key={r.key} style={{ display: 'contents' }}><dt>{r.label}</dt><dd><span className="bz-mono">{r.key}</span> · {r.value}</dd></span>)}</dl> : <p className="bz-hint">{peer.sends.length ? 'Lõi không trả thông số.' : 'Bản cài này chỉ nhận từ đây — không có kênh gửi.'}</p>}
-        <p className="bz-hint">Gói đầu của một chứng từ hỏng hẳn ⇒ dừng các gói sau của chứng từ đó (bắt buộc khi gửi tới ứng dụng Open Backend).</p></section>
+        <p className="bz-hint">Gói đầu của một chứng từ hỏng hẳn ⇒ dừng các gói sau của chứng từ đó (bắt buộc khi gửi tới ứng dụng OpenSilk).</p></section>
       {peer.circuit && <section className="bz-card"><h4>Ngắt mạch</h4><dl><dt>Trạng thái</dt><dd>{peer.circuit.state === 'open' ? 'Mở (tạm ngừng gửi)' : peer.circuit.state === 'half_open' ? 'Nửa mở (đang dò một gói)' : 'Đóng (gửi bình thường)'}</dd>
         <dt>Lỗi liên tiếp</dt><dd className="bz-mono">{peer.circuit.fails}</dd>{peer.circuit.openUntil && <><dt>Mở tới</dt><dd className="bz-mono">{shortAt(peer.circuit.openUntil)}</dd></>}</dl></section>}
     </div>
