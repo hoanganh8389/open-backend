@@ -950,6 +950,12 @@
         "at": "2026-12-30",
         "source": "decision",
         "text": "G19 and the freshness part of G24 read tools/candidate-receipt.mjs receipts (docs/receipts/candidate/<sha12>.json) against gGates.candidate; only lane R or the owner declare the candidate; G24 is split into three parts and is the worst part (design OB-L3, agreed by OB-L0 and OB-L1)."
+      },
+      {
+        "by": "OB-L0",
+        "at": "2026-12-30",
+        "source": "decision",
+        "text": "FR08/FR10 sources: G22 reads a candidate-review@1 receipt (reviewer lane R or owner; trust, UAR, T09 and the connected apps checked all pass on the candidate commit); G23 reads the owner approval recorded in gGates.candidate.approved for that commit (only by: owner counts); G24 README steps = the G15 release receipts on the candidate tag; G24 limits = a README \"Preview limits\" section matching a declared list. Each stays NOT_RUN until its real record exists; OB-L3 writes no record."
       }
     ],
     "gates": [
@@ -1090,16 +1096,20 @@
         "id": "G22",
         "claim": "Trust, UAR and T09 reviewed for the candidate; impacted connected apps checked",
         "source": {
-          "kind": "none",
-          "note": "needs a review receipt"
+          "kind": "receipt",
+          "receipts": [
+            {
+              "type": "candidate-review",
+              "dir": "docs/receipts/candidate"
+            }
+          ]
         }
       },
       {
         "id": "G23",
         "claim": "the release candidate is approved by the owner",
         "source": {
-          "kind": "none",
-          "note": "needs the owner's recorded approval"
+          "kind": "approval"
         }
       },
       {
@@ -1121,15 +1131,26 @@
           {
             "claim": "README steps are tested",
             "source": {
-              "kind": "none",
-              "note": "the README quick start is checked on the published release by G15; no source for the candidate yet"
+              "kind": "receipt",
+              "on": "candidate-tag",
+              "receipts": [
+                {
+                  "file": "docs/receipts/OB09-R2-quickstart.json",
+                  "type": "ob09-r2-quickstart"
+                },
+                {
+                  "file": "docs/receipts/LF-05-run3.json",
+                  "type": "lf05-run"
+                }
+              ]
             }
           },
           {
             "claim": "preview limits are stated",
             "source": {
-              "kind": "none",
-              "note": "no source yet"
+              "kind": "readme-section",
+              "file": "README.md",
+              "heading": "Preview limits"
             }
           }
         ]

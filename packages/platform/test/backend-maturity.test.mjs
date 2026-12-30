@@ -243,6 +243,76 @@ test('G19 / G24: candidate receipt status, parts, candidate.by rule, scorable, G
   assert.match(B.renderGGates(base, B.board(base, ev([{ name: 'a', status: 'pass' }]), same)), /Release candidate: none declared/);
 });
 
+// [2026-12-30 11:19 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — G22 review receipt, G23 owner approval, G24 README-steps-on-candidate-tag and
+//   preview-limits parts: a missing record, the wrong commit and the wrong reviewer / approver give NOT_RUN; a failed area / app or a section mismatch gives FAIL;
+//   FR08 / FR10 become scorable and the committed rubric keeps them NOT_RUN (no record is written by the tool).
+test('FR08 / FR10 sources: G22 review, G23 approval, G24 candidate-tag + preview limits', () => {
+  const C1 = 'c'.repeat(40); const C2 = 'd'.repeat(40);
+  const rv = (o = {}) => ({ schema: 'candidate-review@1', commit: C1, reviewer: 'lane R', at: '2026-12-30', areas: { trust: { result: 'pass' }, uar: { result: 'pass' }, t09: { result: 'pass' } }, appsChecked: [{ app: 'open-ketoan', result: 'pass' }], ...o });
+  assert.equal(B.reviewStatus(rv(), undefined).status, 'NOT_RUN', 'no candidate');
+  assert.equal(B.reviewStatus(null, C1).status, 'NOT_RUN', 'missing record');
+  assert.match(B.reviewStatus(rv(), C2).why, /stale/, 'wrong commit');
+  assert.equal(B.reviewStatus(rv(), C2).status, 'NOT_RUN');
+  assert.equal(B.reviewStatus(rv({ reviewer: 'OB-L3' }), C1).status, 'NOT_RUN', 'wrong reviewer');
+  assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'pass' } } }), C1).status, 'NOT_RUN', 'T09 not reviewed');
+  assert.equal(B.reviewStatus(rv({ appsChecked: undefined }), C1).status, 'NOT_RUN', 'apps not recorded');
+  assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'fail' }, t09: { result: 'pass' } } }), C1).status, 'FAIL', 'an area fails');
+  assert.equal(B.reviewStatus(rv({ appsChecked: [{ app: 'open-kiot', result: 'fail' }] }), C1).status, 'FAIL', 'an app fails');
+  assert.equal(B.reviewStatus(rv({ reviewer: 'owner' }), C1).status, 'PASS');
+  const G22 = { id: 'G22', claim: 'c', source: { kind: 'receipt', receipts: [{ type: 'candidate-review', dir: 'docs/receipts/candidate' }] } };
+  const files = { [`docs/receipts/candidate/${C1.slice(0, 12)}.json`]: { schema: 'candidate-suite@1' } };
+  const ctx = (o) => ({ readReceipt: (f) => files[f] ?? null, ...o });
+  assert.equal(B.gGateStatus(G22, {}, null, same, ctx({ candidate: C1 })).status, 'NOT_RUN', 'the suite receipt is not a review');
+  files[`docs/receipts/candidate/${C1.slice(0, 12)}.review.json`] = rv();
+  assert.equal(B.gGateStatus(G22, {}, null, same, ctx({ candidate: C1 })).status, 'PASS', 'read from <sha12>.review.json');
+  // G23
+  const G23 = { id: 'G23', claim: 'c', source: { kind: 'approval' } };
+  const ap = { by: 'owner', at: '2026-12-30', source: 'chat', commit: C1 };
+  assert.equal(B.approvalStatus(undefined).status, 'NOT_RUN', 'no candidate');
+  assert.equal(B.approvalStatus({ commit: C1 }).status, 'NOT_RUN', 'missing approval');
+  assert.equal(B.approvalStatus({ commit: C1, approved: { ...ap, by: 'lane R' } }).status, 'NOT_RUN', 'wrong approver');
+  assert.match(B.approvalStatus({ commit: C2, approved: ap }).why, /stale/, 'approval of another commit');
+  assert.equal(B.gGateStatus(G23, {}, null, same, { candidateInfo: { commit: C1, approved: ap } }).status, 'PASS');
+  // G24 part 2: release receipt on the candidate's tag
+  const G15r = [{ type: 'ob09-r2-quickstart', file: 'q.json' }];
+  const P2 = { id: 'G24', source: { kind: 'receipt', on: 'candidate-tag', receipts: G15r } };
+  const q = { release: 'v0.9.19', modes: { a: { runs: [{ ok: true }] } } };
+  const rq = (rec) => ({ readReceipt: () => rec });
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq(q), tag: 'v0.9.19' }).status, 'NOT_RUN', 'no candidate tag: the target tag is not used');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq(null), candidateTag: 'v0.9.19' }).status, 'NOT_RUN', 'missing receipt');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq({ ...q, release: 'v0.9.18' }), candidateTag: 'v0.9.19' }).status, 'NOT_RUN', 'receipt of another release');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq({ ...q, modes: { a: { runs: [{ ok: false }] } } }), candidateTag: 'v0.9.19' }).status, 'FAIL');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq(q), candidateTag: 'v0.9.19' }).status, 'PASS');
+  // G24 part 3: README preview limits
+  const md = '# x\n\n## Preview limits\n\n- no SLA\n- single node\n\n## Next\n- other\n';
+  const P3 = { id: 'G24', source: { kind: 'readme-section', file: 'README.md', heading: 'Preview limits', items: ['single node', 'no SLA'] } };
+  const rs = (src, m) => B.gGateStatus(src, {}, null, same, { readText: () => m }).status;
+  assert.deepEqual(B.sectionBullets(md, 'Preview limits'), ['no SLA', 'single node']);
+  assert.equal(rs({ ...P3, source: { ...P3.source, items: undefined } }, md), 'NOT_RUN', 'no declared list');
+  assert.equal(rs(P3, null), 'NOT_RUN', 'README not read');
+  assert.equal(rs(P3, '# x\n'), 'FAIL', 'section missing');
+  assert.equal(rs({ ...P3, source: { ...P3.source, items: ['no SLA'] } }, md), 'FAIL', 'extra limit in README');
+  assert.equal(rs({ ...P3, source: { ...P3.source, items: ['no SLA', 'single node', 'beta API'] } }, md), 'FAIL', 'declared limit missing');
+  assert.equal(rs(P3, md), 'PASS');
+  // validator
+  const base = { pillars: [pillar()], gates: [], gGates: { label: 'l', note: 'n', gates: [G22, G23, { id: 'G24', claim: 'c', parts: [{ claim: 'a', source: P2.source }, { claim: 'b', source: P3.source }] }] } };
+  const v = (gg, ex = () => true) => B.validateRubric({ ...base, gGates: { ...base.gGates, ...gg } }, ex).join();
+  assert.equal(v({}), '');
+  assert.equal(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', tag: 'v0.9.19', approved: ap } }), '');
+  assert.match(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', approved: { ...ap, by: 'lane R' } } }), /approved needs/, 'only the owner approves');
+  assert.match(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', approved: { ...ap, commit: undefined } } }), /approved needs/, 'approval names its commit');
+  assert.match(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', tag: '0.9.19' } }), /release tag/);
+  assert.match(v({ gates: [{ ...G23, source: { kind: 'checks', checks: ['t.test.mjs'], on: 'candidate-tag' } }] }), /'on' is only/);
+  assert.match(v({ gates: [{ id: 'G24', claim: 'c', source: { kind: 'readme-section', file: 'README.md', heading: 'Preview limits', items: [] } }] }), /non-empty list/);
+  assert.match(v({ gates: [{ id: 'G24', claim: 'c', source: { kind: 'readme-section', file: 'gone.md', heading: 'h' } }] }, (f) => f !== 'gone.md'), /path not found gone.md/);
+  // committed rubric: FR08 / FR10 scorable, still NOT_RUN
+  const r = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/rubric.json'), 'utf8'));
+  for (const id of ['FR08', 'FR10']) assert.deepEqual(B.frScorable(r.releaseGates.gates.find((x) => x.id === id), r), { scorable: true, missing: [] }, id);
+  const sb = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/SCOREBOARD.json'), 'utf8'));
+  const gs = Object.fromEntries((sb.gGates ?? []).map((x) => [x.id, x.status]));
+  for (const id of ['G22', 'G23', 'G24']) assert.equal(gs[id], 'NOT_RUN', `${id} has no record yet`);
+});
+
 // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source (OB-L0) — G01 is decided by the J01 record on the published release;
 //   source-tree checks are supporting only: they can make it FAIL, never PASS on their own
 test('G01 journey source: source-tree checks alone NOT_RUN; a supporting FAIL fails; the release record passes', () => {
