@@ -611,17 +611,22 @@ function validateLoops(opts: CreateServerOptions): void {
  * Có hàm này để app ngoài monorepo không phải khai `@bizcity/platform` chỉ để migrate (phép thử UAR-AT-01 bắt được).
  * [2026-12-06 10:14 PM Johnny Chu - Chu Hoàng Anh] ADR-0013 (cll:0001) — `runtimeRole` (mặc định env APP_RUNTIME_ROLE; tham số thắng env): sau khi áp migration, tạo vai chạy NOLOGIN NOSUPERUSER NOBYPASSRLS nếu chưa có
  *   và cấp quyền dữ liệu (ensureRuntimeRole). Tên sai ⇒ lỗi TRƯỚC khi kết nối. Chạy lại được. Chỉ ở đây — createServer / start không tạo vai (D2).
+ * [2026-12-30 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN (owner 2026-12-30, option 3) — `runtimePassword` (default env APP_RUNTIME_PASSWORD): the runtime role also gets LOGIN with it, so the server can log in as the
+ *   non-privileged role (DATABASE_URL of .env.run) instead of SET ROLE from the owner. Not set ⇒ the role is left as before (older apps unchanged). Checked before connecting.
  * @bizcity-role DAT RNT
  */
-export async function migrate(opts: { migrations?: readonly { name: string; dir: string }[]; log?: (msg: string) => void; runtimeRole?: string } = {}): Promise<string[]> {
+export async function migrate(opts: { migrations?: readonly { name: string; dir: string }[]; log?: (msg: string) => void; runtimeRole?: string; runtimePassword?: string } = {}): Promise<string[]> {
   await preflightCore();
   const role = opts.runtimeRole ?? (process.env.APP_RUNTIME_ROLE?.trim() || undefined);
-  const rr = role ? await import('@bizcity/platform/db/runtime-role') : undefined;
+  const password = opts.runtimePassword ?? (process.env.APP_RUNTIME_PASSWORD?.trim() || undefined);
+  const rr = role || password ? await import('@bizcity/platform/db/runtime-role') : undefined;
+  if (password && !role) throw new rr!.RuntimeRoleError('RUNTIME_ROLE_INVALID', 'APP_RUNTIME_PASSWORD is set but APP_RUNTIME_ROLE is not: set the runtime role name too');
   if (role) rr!.assertRuntimeRoleName(role); // D3: trước mọi kết nối
+  if (password) rr!.assertRuntimePassword(password);
   const [{ runMigrations }, { PLATFORM_MIGRATIONS_DIR }] = await Promise.all([import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths')]);
   const log = opts.log ?? (() => {});
   const applied = await runMigrations(log, { sources: [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])] });
-  if (role) await rr!.ensureRuntimeRole(process.env.DATABASE_URL!, role, log);
+  if (role) await rr!.ensureRuntimeRole(process.env.DATABASE_URL!, role, log, password ? { password } : {});
   return applied;
 }
 

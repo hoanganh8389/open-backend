@@ -2,6 +2,18 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN -->
+- **Separate migrate and runtime logins (owner / 2026-12-30 / source=decision, option 3).** A new app now reaches `READY` with `"role":"pass"` instead of `DEGRADED`.
+  - `bizcity init` generates a second password, `APP_RUNTIME_PASSWORD`, in `.env`. With `DATABASE_URL` set, it writes the runtime login into `.env.run` as `DATABASE_URL` (user `APP_RUNTIME_ROLE`, that password, same host and database) instead of `DB_SET_ROLE`. The password is never printed.
+  - `migrate()` (`ops.mjs migrate`, `bizcity migrate apply`) with `APP_RUNTIME_PASSWORD` gives the runtime role `LOGIN`. It still runs as the owner/CREATEROLE login.
+    - The password is sent as a SCRAM-SHA-256 verifier computed by the core, so no SQL text, parameter or server statement log carries it.
+    - Migrating with a new password rotates it.
+    - A bad password, or a password without a role, stops the run before it connects.
+  - The server logs in as the non-privileged role: RESET ROLE stays on that role, and `DB_SET_ROLE` becomes optional.
+  - Older apps without `APP_RUNTIME_PASSWORD` keep a NOLOGIN role and `DB_SET_ROLE`, and still start, with the warning.
+  - Tests: `packages/server/test/rtlogin-runtime-login.test.mjs` (real PostgreSQL, CREATEROLE owner), `packages/cli/test/rtlogin-init.test.mjs`, and `ob01-r2-init.test.mjs` (`READY READY`, role = pass).
+  - Template README: the DEGRADED stopgap now says it applies up to 0.9.18.
+
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
 - **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).
 
