@@ -163,11 +163,12 @@ Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuấ
 
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft for the owner) -->
 <!-- [2026-12-31 12:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 4 (OB-L0): 0.9.18 does not ship the console, main does; the evidence list is on main (#1273), not in 0.9.18 -->
+<!-- [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 1 (OB-L0): RTO from the dedicated sized container receipt (#1283), shared vs dedicated container, parallel run pending -->
 ## Giới hạn bản xem trước
 
 Open Backend đang ở bản xem trước. Những gì chưa làm được, kèm bằng chứng:
 
-- Khôi phục một cơ sở dữ liệu khoảng 1 GB chưa đạt mục tiêu 5 phút: trung vị 11,5 phút qua 3 lần chạy tuần tự trên máy phát triển, lần nhanh nhất sau khi chỉnh là 5,4 phút và phải khởi động lại máy chủ (`docs/ops/OB15-SLO-RTO-RPO.md`).
+- Khôi phục một cơ sở dữ liệu khoảng 1 GB chưa đạt mục tiêu 5 phút. Trong container PostgreSQL riêng có cấu hình 8 CPU, 16 GB và 1 GB bộ nhớ chia sẻ, 3 lần chạy tuần tự cho trung vị 392,2 giây và tối đa 467,9 giây. Trong container dùng chung với giới hạn mặc định, trên cùng máy xách tay, trung vị là 692,2 giây và tối đa 1.126,8 giây. Khôi phục chiếm 99% thời gian đó. Lần chạy khôi phục song song chưa đo xong ([`docs/receipts/RTO-linux-container.md`](docs/receipts/RTO-linux-container.md)).
 - Đường bắt đầu nhanh trong README cần script setup có sau v0.9.18; trên v0.9.18 hãy chạy ba bước `node ops.mjs` (migrate, install, bootstrap) (hành trình J01).
 - App do v0.9.18 tạo chưa có route HTTP cho khoá API, người dùng, vai hay đơn vị, nên client ngoài có phạm vi và người dùng theo đơn vị cần bản phát hành sau (hành trình J04, J05).
 - v0.9.18 không có console; main có (hành trình J02). Danh sách bằng chứng (chỗ thiếu G7) đã có trên main (#1273) nhưng không có trong v0.9.18; chưa có chỗ duyệt log máy chủ (`docs/ui/CONSOLE-OPS.md`).

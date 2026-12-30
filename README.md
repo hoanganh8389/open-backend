@@ -163,11 +163,12 @@ Same requirement, same model, same acceptance checks, five starting points: from
 
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft for the owner) -->
 <!-- [2026-12-31 12:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 4 (OB-L0): 0.9.18 does not ship the console, main does; the evidence list is on main (#1273), not in 0.9.18 -->
+<!-- [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 1 (OB-L0): RTO from the dedicated sized container receipt (#1283), shared vs dedicated container, parallel run pending -->
 ## Preview limits
 
 Open Backend is a preview. What it does not do yet, each with its evidence:
 
-- Restoring a database of about 1 GB misses the 5-minute recovery target: median 11.5 min over 3 serial runs on the development machine, and the best tuned restore took 5.4 min with a server restart (`docs/ops/OB15-SLO-RTO-RPO.md`).
+- Restoring a database of about 1 GB misses the 5-minute recovery target. In a dedicated PostgreSQL container sized at 8 CPU, 16 GB and 1 GB shared memory, 3 serial runs gave a median of 392.2 s and a max of 467.9 s. In the shared container with default limits, on the same laptop, the median was 692.2 s and the max 1,126.8 s. Restore is 99% of that time. The parallel restore run is still pending ([`docs/receipts/RTO-linux-container.md`](docs/receipts/RTO-linux-container.md)).
 - The README quick-start path needs the setup script added after v0.9.18; on v0.9.18 run the three `node ops.mjs` steps (migrate, install, bootstrap) instead (journey J01).
 - The app v0.9.18 creates has no HTTP routes for API keys, users, roles or units, so a scoped external client and unit-scoped users need a later release (journeys J04, J05).
 - v0.9.18 does not ship the console; main does (journey J02). The evidence list (gap G7) is on main (#1273) but not in v0.9.18; browsing server logs is not offered (`docs/ui/CONSOLE-OPS.md`).

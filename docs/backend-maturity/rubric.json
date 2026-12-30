@@ -1152,7 +1152,7 @@
               "file": "README.md",
               "heading": "Preview limits",
               "items": [
-                "Restoring a database of about 1 GB misses the 5-minute recovery target: median 11.5 min over 3 serial runs on the development machine, and the best tuned restore took 5.4 min with a server restart (`docs/ops/OB15-SLO-RTO-RPO.md`).",
+                "Restoring a database of about 1 GB misses the 5-minute recovery target. In a dedicated PostgreSQL container sized at 8 CPU, 16 GB and 1 GB shared memory, 3 serial runs gave a median of 392.2 s and a max of 467.9 s. In the shared container with default limits, on the same laptop, the median was 692.2 s and the max 1,126.8 s. Restore is 99% of that time. The parallel restore run is still pending ([`docs/receipts/RTO-linux-container.md`](docs/receipts/RTO-linux-container.md)).",
                 "The README quick-start path needs the setup script added after v0.9.18; on v0.9.18 run the three `node ops.mjs` steps (migrate, install, bootstrap) instead (journey J01).",
                 "The app v0.9.18 creates has no HTTP routes for API keys, users, roles or units, so a scoped external client and unit-scoped users need a later release (journeys J04, J05).",
                 "v0.9.18 does not ship the console; main does (journey J02). The evidence list (gap G7) is on main (#1273) but not in v0.9.18; browsing server logs is not offered (`docs/ui/CONSOLE-OPS.md`).",
