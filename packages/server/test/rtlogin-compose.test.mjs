@@ -81,7 +81,7 @@ test('RTLOGIN compose: an older .env keeps DB_SET_ROLE (role warn); adding APP_R
     appendFileSync(path.join(app, '.env'), `APP_RUNTIME_PASSWORD=${runtimePw}\n`);
     const up2 = dc(['up', '-d']);
     assert.equal(up2.status, 0, `compose up (switch) failed: ${(up2.stdout + up2.stderr).slice(-3000)}`);
-    assert.match(dc(['logs', 'setup']).stdout, new RegExp(`${runtimeRole}`), 'setup log names the runtime role');
+    assert.match(dc(['logs', 'setup']).stdout, /APPLIED 0/, 'setup ran again with the new .env (recreated container: migrate applies nothing new, then gives LOGIN)');
     const r2 = await ready('pass');
     assert.equal(r2.checks.database, 'pass');
     assert.equal(psql(`select rolcanlogin from pg_roles where rolname = '${runtimeRole}'`), 't');
