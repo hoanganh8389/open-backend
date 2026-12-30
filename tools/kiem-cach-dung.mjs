@@ -137,10 +137,11 @@ export function runLine(toolsDir, p, line, { timeout = 120_000, cwd = ROOT } = {
   return { status: 'FAIL', exit, ms, why: exit === 2 ? `usage refusal on a documented form: ${tail}` : tail };
 }
 
-/** Lines the pre-merge gate runs exactly (file + args), from its exported list; entries that need the platform checkout are left out (the gate may SKIP them). */
+/** Lines the pre-merge gate runs exactly (file + args), from its exported list; entries that need the platform checkout or a database are left out (the gate may SKIP them). */
+// [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-301 (bắt rẻ của L-300): máy kiểm cần CSDL (canCsdl) của cổng có thể SKIP ⇒ không tính là dòng cổng đã chạy
 export async function gateLines() {
   const { DANH_SACH } = await import(pathToFileURL(path.join(ROOT, 'tools', 'kiem-truoc-merge.mjs')).href);
-  return DANH_SACH.filter((x) => !x.canNen).map((x) => [path.basename(x.tep), ...(x.doi ?? [])].join(' '));
+  return DANH_SACH.filter((x) => !x.canNen && !x.canCsdl).map((x) => [path.basename(x.tep), ...(x.doi ?? [])].join(' '));
 }
 
 async function main(argv) {
