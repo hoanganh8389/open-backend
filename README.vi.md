@@ -288,6 +288,8 @@ Rồi vào `../my-business`: chép `.env.example` thành `.env`, đặt `OPENSIL
 
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys --> Một chương trình gọi app của bạn (script, tích hợp) dùng khoá API có phạm vi thay cho mật khẩu: tạo bằng `POST /api/v1/api-keys`, gọi kèm header `x-api-key`; lời gọi ngoài phạm vi bị từ chối và khoá không bao giờ hiện trong log. Xem [API keys](docs/guides/API-KEYS.md).
 
+<!-- [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles --> Khi bật đăng nhập, app có thêm quản trị người dùng và vai: thêm người dùng với mật khẩu tạm, khoá, đặt lại, và gán vai cho cả đơn vị hoặc một chi nhánh (`POST /api/v1/users`, `POST /api/v1/users/:id/roles`). Khoá API, MCP và AI không gọi được các thao tác này. Xem [Users and roles](docs/guides/USERS-ROLES.md).
+
 ### Dành cho người dùng — đưa tài liệu nghiệp vụ cho AI
 
 Không cần học framework trước. Hãy mô tả công việc bạn muốn quản lý: con người, dữ liệu, quy trình hằng ngày, phê duyệt, báo cáo và kết quả mong muốn. Gửi cho coding agent yêu cầu sau:
