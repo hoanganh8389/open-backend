@@ -1,11 +1,14 @@
 // [2026-12-30 05:45 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — máy chủ cho màn "tạo / sửa collection" của console (mockup m1…m5, chủ duyệt Q1…Q6 2026-12-30).
 //   Ba action, cùng máy với CLI (không có đường thứ hai đổi lược đồ):
-//     core.migrations.plan   GET  /api/v1/console/migrations/plan    = `bizcity migrate plan` (pendingMigrationReview) + bản nháp đang chờ + dấu của plan
-//     core.migrations.draft  POST /api/v1/console/migrations/draft   = `bizcity migrate draft` cho MỘT collection khai bằng JSON (draftEntityMigration, chỉ đọc)
-//     core.migrations.apply  POST /api/v1/console/migrations/apply   = `bizcity migrate apply` (chỉ hồ sơ dev, Q1)
+//     core.migrations.plan   GET  /api/v1/migrations/plan    = `bizcity migrate plan` (pendingMigrationReview) + bản nháp đang chờ + dấu của plan
+//     core.migrations.draft  POST /api/v1/migrations/draft   = `bizcity migrate draft` cho MỘT collection khai bằng JSON (draftEntityMigration, chỉ đọc)
+//     core.migrations.apply  POST /api/v1/migrations/apply   = `bizcity migrate apply` (chỉ hồ sơ dev, Q1)
 //   Q3: người không có devtools:read nhận 404 (như console); draft / apply cần devtools:write + step-up. Q2 / G9: ghi tệp chỉ ở dev. G10: apply mang dấu plan,
 //   lệch ⇒ CONFLICT MIGRATION_PLAN_STALE. Q5: không có nút "đã duyệt" — dấu destructive-reviewed chỉ viết trong tệp. Không mở cho khoá API / trợ lý AI.
 //   Sống ở lõi (zod, mã lỗi, action, step-up); `@bizcity/server` gắn khi console bật và đưa vào bốn hàm của nó (plan / draft / render / migrate) — không có bản thứ hai.
+// [2026-12-30 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — routes moved from /api/v1/console/migrations/* to /api/v1/migrations/*: the OpenAPI
+//   document must not name the console (ob08-console "sign-in page is neutral"), and #1244 broke that
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -133,14 +136,29 @@ export interface MigrationConsoleDeps {
   migrate(o: { migrations?: readonly MigrationSource[] }): Promise<string[]>;
 }
 
+// [2026-12-30 06:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — the action registry is per process and refuses a second object with the same id ("Trùng mã action"): #1244 built new objects for every
+//   createServer, so a second console server in one process failed to start (ob08-console 11 red). Now the three actions are built ONCE per process and each
+//   server binds ITS options with an onRequest hook that opens an AsyncLocalStorage scope (the bindFileList way): two servers with different profiles or
+//   folders never share configuration. A request with no binding (a server that did not bind) gets the same 404 as "no console".
+interface MigrationConsoleBinding { o: MigrationConsoleOptions; S: MigrationConsoleDeps }
+const consoleScope = new AsyncLocalStorage<MigrationConsoleBinding>();
+const cur = (): MigrationConsoleBinding => { const b = consoleScope.getStore(); if (!b) throw Errors.notFound('route'); return b; };
 /**
- * The three console migration actions (`core.migrations.plan`, `draft`, `apply`) bound to this server's profile and app migration sources.
- * `createServer` mounts them when the console is on.
- * @bizcity-role DAT GRD RNT
+ * Bind this server's profile, app migration sources and `collectionsDir` to the console migration actions for every request of `app` (onRequest hook).
+ * Call it before the actions are mounted; `createServer` does when the console is on.
+ * @bizcity-role DAT RNT
  */
-export function migrationConsoleActions(o: MigrationConsoleOptions, S: MigrationConsoleDeps): AnyActionDef[] {
-  const dev = o.profile === 'dev';
-  const sources = o.sources;
+export function bindMigrationConsole(app: { addHook(name: 'onRequest', fn: (req: unknown, reply: unknown, done: () => void) => void): unknown }, o: MigrationConsoleOptions, S: MigrationConsoleDeps): void {
+  const binding: MigrationConsoleBinding = { o, S };
+  app.addHook('onRequest', (_req, _reply, done) => { consoleScope.run(binding, done); });
+}
+/**
+ * Run `fn` with a console migration binding (outside a server: tests, a CLI that calls the handlers directly).
+ * @bizcity-role RNT
+ */
+export function withMigrationConsole<T>(o: MigrationConsoleOptions, S: MigrationConsoleDeps, fn: () => T): T { return consoleScope.run({ o, S }, fn); }
+
+function buildActions(): AnyActionDef[] {
   type Ctx = ActionContext;
   const tx = (ctx: Ctx) => ctx.data.tx as unknown as Db;
   /** Q3: without devtools:read the routes do not exist (404, like the console); read without write ⇒ FORBIDDEN naming the permission. */
@@ -157,7 +175,7 @@ export function migrationConsoleActions(o: MigrationConsoleOptions, S: Migration
   const NO_AI = { mcp: false, ai: 'deny' } as const;
 
   /** Pending files (with destructive verdicts), waiting drafts and the plan fingerprint. */
-  async function readPlan() {
+  async function readPlan(S: MigrationConsoleDeps, sources: readonly MigrationSource[]) {
     const review = await S.pendingMigrationReview({ migrations: sources });
     const byFile = new Map(review.destructive.map((d) => [d.file, d]));
     const fileOf = (f: string): string | null => {
@@ -185,11 +203,12 @@ export function migrationConsoleActions(o: MigrationConsoleOptions, S: Migration
   const plan = defineAction({
     id: 'core.migrations.plan', title: 'Console: migration chờ áp (pending / refused / reviewed) + bản nháp đang chờ', permission: SIGNED_IN, effect: 'read', idempotency: 'natural',
     input: z.object({}), output: PlanOut,
-    expose: { http: { method: 'GET', path: '/api/v1/console/migrations/plan' }, ...NO_AI },
+    expose: { http: { method: 'GET', path: '/api/v1/migrations/plan' }, ...NO_AI },
     errors: [ERROR_CODES.NOT_FOUND],
     async handler(ctx) {
+      const { o, S } = cur(); const dev = o.profile === 'dev'; const sources = o.sources; // [2026-12-30 06:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — this server's binding
       gate(ctx, 'devtools:read');
-      const p = await readPlan();
+      const p = await readPlan(S, sources);
       return {
         profile: o.profile, applyAvailable: dev, writeFilesAvailable: dev, planHash: p.hash,
         pending: p.pending as never, drafts: p.drafts.map((d) => ({ file: d.file, source: d.source, sql: readFileSync(d.full, 'utf8') })),
@@ -206,15 +225,16 @@ export function migrationConsoleActions(o: MigrationConsoleOptions, S: Migration
       changed: z.boolean(), table: z.string(), create: z.boolean(), statements: z.array(z.string()), notes: z.array(z.string()), refusals: z.array(Refusal),
       sql: z.string().nullable(), code: z.string(), files: z.object({ draft: z.string().nullable(), collection: z.string().nullable() }), planHash: z.string(),
     }).strict(),
-    expose: { http: { method: 'POST', path: '/api/v1/console/migrations/draft' }, ...NO_AI },
+    expose: { http: { method: 'POST', path: '/api/v1/migrations/draft' }, ...NO_AI },
     errors: [ERROR_CODES.NOT_FOUND, ERROR_CODES.FORBIDDEN, ERROR_CODES.VALIDATION, ERROR_CODES.CONFLICT, ERROR_CODES.NOT_READY],
     async handler(ctx, input) {
+      const { o, S } = cur(); const dev = o.profile === 'dev'; const sources = o.sources; // [2026-12-30 06:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — this server's binding
       const me = gate(ctx, 'devtools:write');
       if (input.write && !dev) throw devOnly('Ghi tệp bản nháp từ console', 'copy or download the draft, put it in the migrations folder, then run `bizcity migrate apply`');
       await requireStepUp(tx(ctx), me, input.confirmPassword); // dev-only first: no password prompt for a request that is refused anyway
       const target = input.into ? sources.find((s) => s.name === input.into) : sources.length === 1 ? sources[0] : undefined;
       if (input.write && !target) throw Errors.validation(input.into ? `no migration source named ${input.into}` : `the app has ${sources.length} migration sources — pick one with "into"`);
-      const before = await readPlan();
+      const before = await readPlan(S, sources);
       if (before.pending.length) throw Errors.conflict(`${before.pending.length} migration(s) not applied yet — a draft would repeat them`, { reason: 'MIGRATION_PENDING', pending: before.pending.map((p) => p.file), remedy: 'apply them first (plan → apply)' });
       if (input.write && before.drafts.length) throw Errors.conflict(`an unreviewed draft is waiting: ${before.drafts.map((d) => d.file).join(', ')}`, { reason: 'MIGRATION_DRAFT_WAITING', remedy: 'apply it or delete it, then draft again' });
       const entity = previewCollection(collectionInput(input.collection) as never); // not declared in this server (Q4: an existing key may be drafted)
@@ -237,7 +257,7 @@ export function migrationConsoleActions(o: MigrationConsoleOptions, S: Migration
         await writeAudit(tx(ctx), { tenantId: ctx.tenant.id, actor: ctx.actor.id, action: 'migration.draft', objectType: 'migration', objectId: diff!.table, before: null, after: { files } });
       }
       return { changed: Boolean(text), table: diff!.table, create: diff!.create, statements: diff!.statements, notes: diff!.notes, refusals: diff!.refusals as never,
-        sql: text, code, files, planHash: (await readPlan()).hash };
+        sql: text, code, files, planHash: (await readPlan(S, sources)).hash };
     },
   });
 
@@ -250,13 +270,14 @@ export function migrationConsoleActions(o: MigrationConsoleOptions, S: Migration
       confirmPassword: ConfirmPassword,
     }),
     output: z.object({ applied: z.array(z.string()), promoted: z.string().nullable(), planHash: z.string() }).strict(),
-    expose: { http: { method: 'POST', path: '/api/v1/console/migrations/apply' }, ...NO_AI },
+    expose: { http: { method: 'POST', path: '/api/v1/migrations/apply' }, ...NO_AI },
     errors: [ERROR_CODES.NOT_FOUND, ERROR_CODES.FORBIDDEN, ERROR_CODES.VALIDATION, ERROR_CODES.CONFLICT],
     async handler(ctx, input) {
+      const { o, S } = cur(); const dev = o.profile === 'dev'; const sources = o.sources; // [2026-12-30 06:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — this server's binding
       const me = gate(ctx, 'devtools:write');
       if (!dev) throw devOnly('Áp migration từ console', 'run `bizcity migrate apply` from the deploy job with the migration role');
       await requireStepUp(tx(ctx), me, input.confirmPassword);
-      const p = await readPlan();
+      const p = await readPlan(S, sources);
       if (p.hash !== input.planHash) throw Errors.conflict('Plan đã đổi từ lúc bạn xem (tệp được thêm, xoá hoặc sửa) — xem lại plan rồi áp', { reason: 'MIGRATION_PLAN_STALE', planHash: p.hash, remedy: 'reload the plan, review it, then apply' });
       const refused = p.pending.filter((x) => x.verdict === 'refused');
       if (refused.length) throw Errors.conflict(`Migration xoá dữ liệu chưa được duyệt: ${refused.map((r) => r.file).join(', ')} — không áp tệp nào`, { reason: 'MIGRATION_DESTRUCTIVE_UNREVIEWED', files: refused.map((r) => r.file), remedy: 'add `-- bizcity:destructive-reviewed <reason>` in the file, or change the migration' });
@@ -273,8 +294,13 @@ export function migrationConsoleActions(o: MigrationConsoleOptions, S: Migration
       } else if (input.confirm !== 'apply') throw Errors.validation('type "apply" to confirm');
       const applied = await S.migrate({ migrations: sources });
       await writeAudit(tx(ctx), { tenantId: ctx.tenant.id, actor: ctx.actor.id, action: 'migration.apply', objectType: 'migration', objectId: promoted ?? 'pending', before: null, after: { applied, promoted } });
-      return { applied, promoted, planHash: (await readPlan()).hash };
+      return { applied, promoted, planHash: (await readPlan(S, sources)).hash };
     },
   });
   return [plan, draft, apply] as AnyActionDef[];
 }
+/**
+ * The three console migration actions (`core.migrations.plan`, `draft`, `apply`), one set per process; each server binds its options with `bindMigrationConsole`.
+ * @bizcity-role DAT GRD RNT
+ */
+export const MIGRATION_CONSOLE_ACTIONS: readonly AnyActionDef[] = buildActions();

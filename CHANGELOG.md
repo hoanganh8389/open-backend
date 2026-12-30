@@ -14,6 +14,9 @@
   - Binary files are skipped (NUL byte, or image / archive / font extension), and so is the explicit `EXCLUDE` list, which is empty today.
   - Cause: on #1245 a merge left markers in CHANGELOG.md, they were committed, and the gate still said ĐẠT.
 
+<!-- [2026-12-30 06:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry (L-300) -->
+- **Fix (#1244): a second console server in one process failed to start, and the OpenAPI document named the console (L-300).** The three `core.migrations.*` actions are now built once per process (`MIGRATION_CONSOLE_ACTIONS`); each server binds its own profile, migrations and `collectionsDir` per request (`bindMigrationConsole`, an AsyncLocalStorage scope like `bindFileList`), so two servers never share configuration. The routes moved to `/api/v1/migrations/plan | draft | apply`.
+
 <!-- [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH -->
 - **One release name: open-backend.** `bizcity upgrade plan / apply` now moves release pins from the `open-silk` address to `open-backend` when the target is 0.9.18 or later, also when the pin already has the target version. Before, it kept the old address; the packages point at each other under `open-backend`, so pnpm installed the core twice (found in open-kiot). Template pins, package `repository` fields and template links use the new address. Targets before 0.9.18 keep their address. Upgrade: nothing to do; an app on 0.9.18 with `open-silk` pins can run `upgrade plan --to 0.9.18` again.
 
@@ -78,7 +81,7 @@
 
 <!-- [2026-12-30 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 -->
 - **Console collection draft: the server side (LF-09 G7–G10, owner approved Q1–Q6 on 2026-12-30).**
-  - Three core actions, mounted by `createServer` when the console is on, users only (no API key, MCP or AI): `core.migrations.plan` (GET `/api/v1/console/migrations/plan`), `core.migrations.draft` and `core.migrations.apply` (POST). They call the same functions as `bizcity migrate plan | draft | apply`.
+  - Three core actions, mounted by `createServer` when the console is on, users only (no API key, MCP or AI): `core.migrations.plan` (GET `/api/v1/migrations/plan`), `core.migrations.draft` and `core.migrations.apply` (POST). They call the same functions as `bizcity migrate plan | draft | apply`.
   - Without `devtools:read` the routes answer 404; draft and apply need `devtools:write` and step-up.
   - Writing files and apply exist only in the `dev` profile (`MIGRATION_CONSOLE_DEV_ONLY` otherwise). In dev a draft writes `NNNN_draft_<table>.sql.draft` and, with the new `createServer({ collectionsDir })`, `<table>.collection.mjs`.
   - Apply carries the plan fingerprint; a file added, removed or edited since the plan was shown gives `CONFLICT` `MIGRATION_PLAN_STALE`. A DROP without the `destructive-reviewed` marker still stops apply.
