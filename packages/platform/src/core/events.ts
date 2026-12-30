@@ -397,7 +397,8 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
       const msg = `Tiến trình dừng giữa chừng: đã nhận ${started - 1}/${max} lượt mà không chốt (crash)`;
       span.setAttributes({ 'bizcity.delivery.result': 'dead', 'bizcity.delivery.attempt': started - 1 });
       deliveryLog?.error({ evt: DELIVERY_EVT.dead, job: 'outbox', fn: d.consumer, module: def.module, attempt: started - 1, maxAttempts: max, eventId: d.event_id, eventType: d.type, tenant: d.tenant_id, traceId: traceIdOf(d.trace_parent), reason: 'crash' }, `Subscriber ${d.consumer}: ${msg} (dead): xem /api/v1/system/events`);
-      await db.updateTable('event_deliveries').set({ status: 'dead', attempts: started - 1, last_error: msg, ...release })
+      // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — a dead delivery records WHEN it died (done_at), read by core.events.dead; replay already clears done_at
+      await db.updateTable('event_deliveries').set({ status: 'dead', attempts: started - 1, last_error: msg, done_at: new Date(), ...release })
         .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('lease_token', '=', token).where('status', '=', 'pending').execute();
       out.dead += 1;
       metrics.outboxAttempts.inc({ consumer: d.consumer, result: 'dead' });
@@ -475,7 +476,8 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
         }, dead ? `Subscriber ${d.consumer} lỗi, hết ${n}/${max} lượt thử (dead): xem /api/v1/system/events` : `Subscriber ${d.consumer} lỗi, lần ${n}/${max} — sẽ thử lại`);
       }
       await db.updateTable('event_deliveries')
-        .set({ attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)), ...release })
+        // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — dead ⇒ done_at = when it died (core.events.dead "deadAt")
+        .set({ ...(dead ? { done_at: new Date() } : {}), attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)), ...release })
         .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('status', '=', 'pending').where('lease_token', '=', token).execute();
       if (dead) out.dead += 1; else out.failed += 1;
       metrics.outboxAttempts.inc({ consumer: d.consumer, result: dead ? 'dead' : 'retry' });

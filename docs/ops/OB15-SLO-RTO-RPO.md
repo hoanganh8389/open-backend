@@ -75,6 +75,21 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-resto
 - **What could:** only faster data loading. That means faster hardware (a quiet linux-ref rerun would show how much the shared machine costs), splitting the two big tables so they load in parallel, or a physical method (base backup + WAL, or a replica). The last two change the backup format or add physical backup, so they are the owner's call and are not done here.
 - **Preconditions** (in the record): its own container `ob-l4-drill-pg`. The container was paused 11:18–11:32 PM (+07:00) during the export at OB-L0's request, so the export time is dropped (`exportMs: null`). Every restore ran after the resume, while the other lanes were running again on the same CPU and disk.
 
+### Reusing one seeded source (OB-L4 OB15-SEED)
+
+<!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — OB-L0: seed the 1 GB source once, reuse it for each run -->
+```bash
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measure.mjs --size 1024 --seed-only --keep-src ob15_src_1g
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-measure.mjs --size 1024 --runs 3 --src ob15_src_1g
+TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-restore-phases.mjs --size 1024 --src ob15_src_1g
+```
+
+- `--seed-only --keep-src <db>` creates a new database of that name (it refuses one that already exists, and `oc_t_` names), runs the core migrations, seeds it to the target size, prints its identity and stops. The database is kept.
+- `--src <db>` uses that database as the source. It is checked first: the seed version, the target size and a checksum of the seeded rows must match what was written when it was seeded, or the run stops ("seeded rows changed", "seeded for 1 MB, not 2 MB"). The source is never dropped.
+- Every run still exports from the source and restores into its own fresh target; only the seeding is shared.
+- The record carries `seed` (database, size, row counts, seed version, target size, seed time, checksum) and `seedReused`. Without the two flags nothing changes: the tool seeds a throwaway database and drops it, as before.
+- `ob15-seed-reuse.test.mjs` checks that a kept seed and a reused seed give the same checksum as a fresh seed of the same size.
+
 ## What the numbers do not say
 
 - The small drill uses the sample app (a few hundred kB dump). The size drill covers one larger size; restore time for other sizes is not measured.
