@@ -5,6 +5,18 @@
 <!-- [2026-12-31 04:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE -->
 - **Five new import cycles cut (kiem-lean-code, L-322).** Each shared piece moved one layer down, with the old export names kept: `AuthzTraceStep` to `authz/types.ts`; `migrationChecksum` to `db/migration-checksum.ts`; `parseRuleConditions` to `authz/conditions.ts`; the seat filters take a narrow `SeatCallContext` instead of importing `ActionContext`; the app manifest registry to `core/app-registry.ts` so `auth.ts` no longer imports `apps.ts`. Circular edges in platform + web-shell: 25 → 18 (the five targets plus `apps → auth`, `apps → peer-delivery`, `authz/store → authz/legacy`); the existing auth/authz cycle is now reported through `authz/legacy → auth`. No behaviour change. Test: `packages/platform/test/lean-cycles.test.mjs`.
 
+<!-- [2026-12-31 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 -->
+- **be-mat không còn báo ĐỔI giả khi chỉ đổi thứ tự in (L-326).** `tools/lib/type-order.mjs` đưa chữ ký về dạng chuẩn: sắp thành viên union và thành viên kiểu đối tượng, giữ nguyên tuple, tham số, đối số generic và thứ tự overload. `be-mat --check` so dạng chuẩn khi vân tay khác; sổ bề mặt không phải ghi lại.
+
+<!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
+- **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
+
+<!-- [2026-12-31 04:33 AM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 close-out -->
+- **LF-09 closed on the board.** All four parts of M2B (collection draft from the console, safe migration plan, SDK read, MCP read) are merged (#1188, #1198, #1203, #1207, #1210, #1244, #1252, #1277), and the five LF-09 test files pass 82/82 under the runtime role. The rubric marks LF-09 `merged`; its dependency LF-08 (candidate integration, signing, approval to publish) stays open, so this is merged, not released.
+
+<!-- [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 -->
+- **The brand spelling "OpenSilk" is gone from user-facing text too (L-325 follow-up).** `tools/kiem-ten-cu.mjs` now also blocks "OpenSilk" and "Open Silk" (case-sensitive; the lowercase `opensilk` command, package names and topic stay), allowing the API name `OpenSilkFooter` and "formerly OpenSilk". Fixed what it found: the template owner metadata ("Open Backend core (lane I/T)", digests and reuse receipts re-recorded), template READMEs, the minimal-app page title and header, the lint debt-book note of six templates, the web-shell README, and the trust mockup. The connection-settings hint in web-shell now goes through the i18n key `sync.peer.firstPacketHint` ("ứng dụng Open Backend"), which pays off one entry of the i18n debt book (654 → 653).
+
 <!-- [2026-12-31 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME -->
 - **The old repo name is gone from user-facing text (L-325).** `bizcity doctor` now says "no open-backend checkout (formerly open-silk; …)"; CLI help and errors say `--core <open-backend>` and `dev link-core ../open-backend`; the template apps, their READMEs, `.env.example` and CI sample name open-backend; the console trust layer reads "Technical · Open Backend". Stable identifiers are unchanged (`OPENSILK_*`, `opensilk:*`, `opensilk.lock.json`, Silk IDs `hoanganh8389/open-silk:…`, failure ids `open-silk:L-…`). A script that matched the old doctor text "no open-silk checkout" must match "no open-backend checkout". New gate check `tools/kiem-ten-cu.mjs` fails on a new user-facing "open-silk".
 

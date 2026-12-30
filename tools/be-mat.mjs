@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanImports } from './lib/import-scan.mjs';
+import { canonSig } from './lib/type-order.mjs';
 
 const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(CORE, 'docs/trust/be-mat-cong-khai.json');
@@ -93,7 +94,8 @@ export function compare(snapshot, now, used) {
   const lost = [], changed = [];
   for (const e of snapshot.entries) {
     const s = now.get(e.key);
-    if (s == null) lost.push(e.key); else if (fp(s) !== e.fp) changed.push({ key: e.key, was: e.sig, now: s });
+    // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 — so DẠNG CHUẨN (canonSig: union + thành viên đối tượng sắp lại; tuple, tham số, overload giữ nguyên) ⇒ dời kiểu sang tệp khác không còn báo ĐỔI giả.
+    if (s == null) lost.push(e.key); else if (fp(s) !== e.fp && (e.sig == null || canonSig(s) !== canonSig(e.sig))) changed.push({ key: e.key, was: e.sig, now: s });
   }
   const known = new Set(snapshot.entries.map((e) => e.key));
   // [2026-12-05 03:24 PM Johnny Chu - Chu Hoàng Anh] TE-1 đợt 10 — app import tên lõi KHÔNG CÒN và chưa từng vào bề mặt ⇒ việc tương thích của app (T04), báo riêng, không làm T01 trượt;
