@@ -959,9 +959,9 @@
       ]
     },
     "packages/cli/test/doctor.test.mjs": {
-      "sha": "93ad9c0aa0d25ec6174f569b71dcdbbd442f8bf9dc3f052d71c82f47da567f51",
+      "sha": "1fb9923888ebd9acf9da68c346b35b41335673fe4de09ca65f2dc8bc873fa1d3",
       "exit": 0,
-      "ms": 82449,
+      "ms": 104594,
       "tests": [
         {
           "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
@@ -976,8 +976,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:06.639Z"
+      "commit": "c12e60090154b2ea3dfa0794853a968753a16ef5",
+      "at": "2026-12-30T21:22:48.736Z"
     },
     "packages/cli/test/module-new.test.mjs": {
       "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
@@ -3693,6 +3693,23 @@
       ],
       "commit": "2df80ade86c514ab6345b93b7a1124f4d0edf3c3",
       "at": "2026-12-30T20:55:25.445Z"
+    },
+    "packages/server/test/lf11-pg-frozen.test.mjs": {
+      "sha": "3add6b8538686f8887d7b06d5eaa9dffb1ed58a5619664b102075a89bf38ef8a",
+      "exit": 0,
+      "ms": 21878,
+      "tests": [
+        {
+          "name": "LF-11 fault: the PostgreSQL server freezes (no answer, sockets open) — readiness and requests answer in bounded time, the app recovers when it thaws",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 unit: withDbTimeout rejects in time and hands back a late result; DB_TIMEOUT maps to NOT_READY; env defaults are stated",
+          "status": "pass"
+        }
+      ],
+      "commit": "62459c855f3b03c3f133fd84d5c9e816cc6df579",
+      "at": "2026-12-30T21:31:12.567Z"
     }
   }
 }

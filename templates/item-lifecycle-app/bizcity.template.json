@@ -46,5 +46,5 @@
     "test/*.test.mjs"
   ],
   "deploy": "local-dev",
-  "digest": "sha256:724b0a992227f342d8ef95ca85d6a1c8e65d61dce9df4f4fbff5b6a433b82972"
+  "digest": "sha256:ab26c99e03b4161c60d5666fa67eb43a4fd9f345aa64cc53be9cbb4fcb59f939"
 }

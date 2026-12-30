@@ -149,7 +149,7 @@ test('doctor: sổ lỗi (chặn ⇒ fail · không đọc được ⇒ warn, kh
   assert.equal(garbage.status, 0, 'warn không chặn');
   assert.equal(check(garbage, 'ledger').status, 'warn'); assert.match(check(garbage, 'ledger').message, /NOT a pass/);
   const noCore = cli(['doctor'], { DB_SET_ROLE: ROLE, OPENSILK_CORE_DIR: path.join(tmpdir(), 'khong-co-open-silk') });
-  assert.equal(check(noCore, 'ledger').status, 'warn'); assert.match(check(noCore, 'ledger').message, /no open-silk checkout/);
+  assert.equal(check(noCore, 'ledger').status, 'warn'); assert.match(check(noCore, 'ledger').message, /no open-backend checkout \(formerly open-silk;/);
 
   // bản mã thật: cùng kết luận + cùng thông điệp với check ledger của doctor personal-assets (hợp đồng nhấc nguyên, FL-03b)
   const real = cli(['doctor'], { DB_SET_ROLE: ROLE, OPENSILK_CORE_DIR: REPO });

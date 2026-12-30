@@ -17,6 +17,7 @@
  * Trần pool và tự đóng pool rảnh (D039-7) làm ở B2c.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { runtimePoolTimeouts } from './timeouts.js';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
@@ -247,7 +248,8 @@ let activeAt = 0;
 
 function ensurePool(site: SiteRecord): void {
   if (!listSiteIds().includes(site.id)) {
-    const p = new pg.Pool({ connectionString: siteConnectionString(site), max: SITE_POOL_MAX, idleTimeoutMillis: POOL_IDLE_MS });
+    // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — same connect / statement limits as the default pool (L-324)
+    const p = new pg.Pool({ connectionString: siteConnectionString(site), max: SITE_POOL_MAX, idleTimeoutMillis: POOL_IDLE_MS, ...runtimePoolTimeouts() });
     // [2026-11-22 12:06 PM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B6a: kết nối rảnh bị ngắt (khôi phục site, quản trị pg_terminate_backend) → pool phát 'error'; không bắt thì sập cả tiến trình API. Pool tự bỏ kết nối hỏng, lần mượn sau mở kết nối mới.
     p.on('error', () => undefined);
     registerSitePool(site.id, p);

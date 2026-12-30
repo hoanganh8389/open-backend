@@ -200,7 +200,7 @@ const PIN_RULES = [
 ];
 function softwareRuntime(pins, installed) {
   const core = pins.filter((p) => p.core);
-  if (!core.length) return { state: 'BLOCKED', summary: 'no @bizcity/* core package pinned in any workspace — not an OpenSilk app', findings: [] };
+  if (!core.length) return { state: 'BLOCKED', summary: 'no @bizcity/* core package pinned in any workspace — not an Open Backend app', findings: [] };
   const findings = PIN_RULES.flatMap((rule) => rule(core, installed));
   const versions = uniqSorted(core.filter((p) => p.version).map((p) => p.version));
   const notInstalled = installed.filter((x) => !x.installed).map((x) => x.name);
@@ -211,7 +211,7 @@ function softwareRuntime(pins, installed) {
 
 function blockFindings(files, blocks, ref) {
   const out = [];
-  if (!files.length) out.push(finding('UIU_AGENTS_MISSING', 'no AGENTS.md or CLAUDE.md — agents get no OpenSilk guidance'));
+  if (!files.length) out.push(finding('UIU_AGENTS_MISSING', 'no AGENTS.md or CLAUDE.md — agents get no Open Backend guidance'));
   else if (!Object.values(blocks).some((b) => b.present)) out.push(finding('UIU_BLOCK_MISSING', `no ${BLOCK_OPEN} … ${BLOCK_CLOSE} block in ${files.join(', ')} — adopt it after review with bizcity-platform tools/agents-block.mjs --write`));
   out.push(...Object.entries(blocks).filter(([, b]) => b.broken).map(([f, b]) => finding('UIU_BLOCK_BROKEN', `${f}: ${b.broken}`)));
   if (ref?.error) out.push(finding('UIU_PLATFORM_UNREADABLE', ref.error));
@@ -278,7 +278,7 @@ function trust(dir, pj) {
   const hooks = ['.githooks', '.husky'].filter(has).flatMap(hookFiles).sort();
   const cfg = { lint: has('bizcity.lint.json'), codeQuality: has('bizcity.code-quality.json'), testScript: typeof pj.scripts?.test === 'string', hooks };
   const findings = [
-    ...(cfg.lint ? [] : [finding('UIU_LINT_MISSING', 'no bizcity.lint.json — OpenSilk Lint (advisory) is not configured')]),
+    ...(cfg.lint ? [] : [finding('UIU_LINT_MISSING', 'no bizcity.lint.json — Open Backend Lint (advisory) is not configured')]),
     ...(cfg.testScript ? [] : [finding('UIU_TEST_MISSING', 'package.json has no "test" script')]),
   ];
   const summary = `lint ${tick(cfg.lint)} · code-quality ${tick(cfg.codeQuality)} · test script ${tick(cfg.testScript)} · hooks ${hooks.join(', ') || 'none'}; checks not run (SKIP)`;
@@ -319,9 +319,10 @@ export const sourceProblem = (r) => (!OFFICIAL_REPOS.includes(r.repo) ? `source 
 export function releaseProvenance(release, coreDir) {
   if (!release || release.errors.length) return null;
   const tag = `v${release.version}`; const base = { tag, sourceCommit: release.commit };
-  if (!coreDir) return { ...base, state: 'UNKNOWN', reason: 'no open-silk checkout given (--core <dir> or OPENSILK_CORE_DIR) to match the release source commit with its tag' };
+  // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — user-facing text names open-backend (formerly open-silk); OPENSILK_* and other stable ids unchanged
+  if (!coreDir) return { ...base, state: 'UNKNOWN', reason: 'no open-backend checkout given (--core <dir> or OPENSILK_CORE_DIR) to match the release source commit with its tag' };
   const tagCommit = git(coreDir, ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`])?.trim();
-  if (!tagCommit) return { ...base, state: 'UNKNOWN', reason: `tag ${tag} not found in the open-silk checkout — git fetch --tags` };
+  if (!tagCommit) return { ...base, state: 'UNKNOWN', reason: `tag ${tag} not found in the open-backend checkout — git fetch --tags` };
   const problem = tagCommit === release.commit ? sourceProblem(release) : `tag ${tag} is ${tagCommit.slice(0, 8)}, the release says it was built from ${String(release.commit).slice(0, 8)}`;
   return { ...base, tagCommit, state: problem ? 'MISMATCH' : 'MATCHED', ...(problem ? { reason: problem } : {}) };
 }

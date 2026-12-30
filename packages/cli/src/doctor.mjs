@@ -34,7 +34,8 @@ export function explainDbError(e, url) {
 /** Một thao tác ⇒ biên nhận của tools/kiem-loi-da-gap.mjs trong bản mã open-silk. Bất kỳ trục trặc nào ⇒ 'unavailable' (không bao giờ là pass). */
 export function ledgerOperation(coreDir, op) {
   const unavailable = (why) => ({ operation: op, search_status: 'unavailable', matched_cases: [], unresolved_blockers: [], gate: { blocked: false }, why });
-  if (!coreDir) return unavailable('no open-silk checkout (pass --core <dir> or set OPENSILK_CORE_DIR)');
+  // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — user-facing text names open-backend (formerly open-silk); OPENSILK_* and other stable ids unchanged
+  if (!coreDir) return unavailable('no open-backend checkout (formerly open-silk; pass --core <dir> or set OPENSILK_CORE_DIR)');
   try {
     const r = spawnSync(process.execPath, [path.join(coreDir, 'tools', 'kiem-loi-da-gap.mjs'), '--thao-tac', op], { cwd: coreDir, encoding: 'utf8', timeout: 30_000 });
     if (r.error || !r.stdout) return unavailable(r.error?.message ?? 'no output');
@@ -174,7 +175,7 @@ export const CHECKS = [
   { id: 'ledger', title: 'Known failures for the risky operations (Failure Ledger)', run: async (ctx) => {
     const out = LEDGER_OPS.map((op) => ledgerOperation(ctx.coreDir, op));
     const off = out.filter((r) => r.search_status === 'unavailable');
-    if (off.length) return { status: 'warn', message: `failure ledger unavailable (${off.map((r) => r.operation).join(', ')}: ${off[0].why}) — degraded, this is NOT a pass`, remedy: 'pass --core <open-silk checkout> or set OPENSILK_CORE_DIR so that tools/kiem-loi-da-gap.mjs and docs/trust/fl-nang-luc.json are readable' };
+    if (off.length) return { status: 'warn', message: `failure ledger unavailable (${off.map((r) => r.operation).join(', ')}: ${off[0].why}) — degraded, this is NOT a pass`, remedy: 'pass --core <open-backend checkout> or set OPENSILK_CORE_DIR so that tools/kiem-loi-da-gap.mjs and docs/trust/fl-nang-luc.json are readable' };
     const blocked = out.filter((r) => r.gate?.blocked);
     if (blocked.length) return { status: 'fail', message: blocked.map((r) => `${r.operation}: ${r.unresolved_blockers.map((b) => `${b.failureId} ${b.text}`).join('; ')}`).join(' · '),
       remedy: 'a lesson relevant to a risky operation has stale or missing evidence and this cannot be waived — re-run the evidence (node tools/trust-scoreboard.mjs --run) or name the full test path in docs/LOI-DA-GAP.md, then re-run doctor' };

@@ -28,7 +28,7 @@ async function evidenceApi(root) {
     const entry = existsSync(pkg) ? json(pkg, '@bizcity/testing package.json').exports?.['./evidence']?.import : null;
     if (entry && existsSync(path.join(dir, entry))) return import(pathToFileURL(path.join(dir, entry)).href);
   }
-  return fail('PHASE_BOARD_EVIDENCE', '@bizcity/testing is not installed here, so the ledger cannot be verified', 'install @bizcity/testing (and build it in the open-silk repository), or use --report', true);
+  return fail('PHASE_BOARD_EVIDENCE', '@bizcity/testing is not installed here, so the ledger cannot be verified', 'install @bizcity/testing (and build it in the open-backend repository), or use --report', true);
 }
 /** Các lượt bizcity-test dùng được: cây sạch, bằng chứng còn nguyên cả cha lẫn con; mới nhất trước. Lượt bị loại được đếm kèm lý do. */
 function ledgerRuns(E, ledger) {
