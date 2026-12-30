@@ -46,7 +46,7 @@ async function dev() {
     console.log(`${exists ? '·' : '✓'} database ${dbName} ${exists ? 'already exists' : 'created'} (${ms()} ms)`);
   }
   const { buildApp } = await import('./app.mjs');
-  const built = await buildApp({ web: true }).catch((e) => die(5, `start failed — ${e.code ?? ''} ${e.message}`, e.code === '3D000' ? 'database missing: run again with --create-db' : 'check DATABASE_URL and that the core is built (pnpm run build in the open-silk folder)'));
+  const built = await buildApp({ web: true }).catch((e) => die(5, `start failed — ${e.code ?? ''} ${e.message}`, e.code === '3D000' ? 'database missing: run again with --create-db' : 'check DATABASE_URL and that the core is built (pnpm run build in the open-backend folder)'));
   const port = Number(opt.port ?? 8150);
   // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the core's server starts (listen + instance state) and answers readiness
   await built.server.start({ host: '127.0.0.1', port }).catch((e) => die(4, `port ${port}: ${e.code ?? e.message}`, 'free the port or pass --port <n>'));

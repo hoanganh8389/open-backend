@@ -3,7 +3,7 @@
 //   climbs out of its own folder with "../../packages/…" any more, so the folder can be copied anywhere as a template and still run.
 /**
  * Where the core is (first match wins):
- *   1. OPENSILK_CORE=<folder of an open-silk checkout>   (an app created outside the repo)
+ *   1. OPENSILK_CORE=<folder of an open-backend checkout>   (an app created outside the repo)
  *   2. the nearest parent folder holding packages/platform/package.json   (an app inside the repo, e.g. examples/<name>)
  * Not found ⇒ a clear error with the remedy, before anything else loads.
  *
@@ -21,17 +21,17 @@ function findCore() {
   const env = process.env.OPENSILK_CORE?.trim();
   if (env) {
     const dir = path.resolve(env);
-    if (!marker(dir)) throw new Error(`OPENSILK_CORE=${env} is not an open-silk checkout (no packages/platform/package.json). Point it at the folder you cloned open-silk into.`);
+    if (!marker(dir)) throw new Error(`OPENSILK_CORE=${env} is not an open-backend checkout (no packages/platform/package.json). Point it at the folder you cloned open-backend into.`);
     return dir;
   }
   for (let dir = path.dirname(fileURLToPath(import.meta.url)); ; dir = path.dirname(dir)) {
     if (marker(dir)) return dir;
     if (path.dirname(dir) === dir) break;
   }
-  throw new Error('OpenSilk core not found: this app is not inside an open-silk checkout. Set OPENSILK_CORE=<folder of your open-silk clone> (built with pnpm install && pnpm run build).');
+  throw new Error('Open Backend core not found: this app is not inside an open-backend checkout. Set OPENSILK_CORE=<folder of your open-backend clone> (built with pnpm install && pnpm run build).');
 }
 
-/** Folder of the open-silk checkout this app runs on. Not found ⇒ one line with the remedy (no stack trace), exit code 2. */
+/** Folder of the open-backend checkout this app runs on. Not found ⇒ one line with the remedy (no stack trace), exit code 2. */
 export const coreRoot = (() => {
   try { return findCore(); } catch (e) { process.stderr.write(`✗ ${e.message}\n`); process.exit(2); }
 })();

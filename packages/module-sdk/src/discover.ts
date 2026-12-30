@@ -109,7 +109,8 @@ const keyOfId = (id: string): string => id.slice(id.indexOf('.') + 1);
  */
 export function inspectModuleDir(dirIn: string, ctx: InspectContext = {}): InspectReport {
   const errors: string[] = []; const warnings: string[] = [];
-  const notChecked = ['bản lõi tương thích: kiểm khi nạp mã (defineModule, requires.core) sau khi cài', 'requires.capabilities: open-silk chưa có bảng năng lực'];
+  // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — user-facing text names open-backend (formerly open-silk); OPENSILK_* and other stable ids unchanged
+  const notChecked = ['bản lõi tương thích: kiểm khi nạp mã (defineModule, requires.core) sau khi cài', 'requires.capabilities: open-backend chưa có bảng năng lực'];
   const dir = path.resolve(dirIn);
   const out = (extra: Partial<InspectReport> = {}): InspectReport => ({ ok: errors.length === 0, dir, errors, warnings, notChecked, ...extra });
 
