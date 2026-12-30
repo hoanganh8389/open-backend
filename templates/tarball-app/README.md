@@ -18,7 +18,7 @@ migrations/           the app's own SQL migrations, numbered from 0100 (the runn
 <!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the quick start a new developer follows; packages/cli/scripts/measure-quickstart.mjs runs exactly this block (timed) and checks it against what `bizcity init` prints -->
 ## Quick start: `bizcity init`, no core checkout
 
-From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.17` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
+From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.18` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
 
 <!-- bizcity:quickstart:start -->
 ```bash
@@ -26,7 +26,7 @@ From nothing to a signed-in owner and a first record, on one host with PostgreSQ
 export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
 
 # 2. Create the app with the CLI of the release: this folder, core pinned to the same release, .env with fresh secrets (mode 600)
-npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp
+npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
 cd myapp
 
 # 3. Install the core from the release tarballs
@@ -53,7 +53,8 @@ curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new acc
 <!-- bizcity:quickstart:end -->
 
 <!-- [2026-12-29 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 — the same steps 3–5 as package.json scripts -->
-Short form of steps 3–5 (release after 0.9.17): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
+<!-- [2026-12-30 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — the quick start pins the published 0.9.18; `npm run setup` (#1215) is not in 0.9.18, so the short form is for the release after it -->
+Short form of steps 3–5 (release after 0.9.18; 0.9.18 itself does not have `setup`): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
 
 The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
 

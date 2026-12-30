@@ -7,7 +7,9 @@
 //   Không in khoá. Thay thế duy nhất so với README (ghi vào bằng chứng): URL bản phát hành ⇒ tarball vừa đóng (cùng tệp dong-goi tạo; bản chưa đăng).
 //
 //   node packages/cli/scripts/measure-quickstart.mjs --admin-url <postgres url có quyền CREATE DATABASE> [--runs 3] [--modes cold,warm]
-//        [--rel <thư mục gói đã đóng>] [--out docs/receipts/OB09-R2-quickstart]
+//        [--rel <thư mục gói đã đóng> | --release <vX.Y.Z>] [--out docs/receipts/OB09-R2-quickstart]
+// [2026-12-30 07:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — --release vX.Y.Z (OB-L0 2026-12-30): đo trên bản ĐÃ PHÁT HÀNH, không thay gì: mọi dòng README chạy nguyên văn (CLI + lõi tải từ
+//   GitHub Release); trước các lượt, tệp của release được tải về và kiểm sha256 = digest của release + SHA256SUMS (không tính giờ), ghi ở rep.artifact.
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -53,13 +55,15 @@ const scrub = (s, secrets) => { let t = String(s ?? ''); for (const x of secrets
 export const portFree = (p) => new Promise((ok) => { const s = createServer(); s.once('error', () => ok(false)); s.listen(p, '127.0.0.1', () => s.close(() => ok(true))); });
 
 function args(argv) {
-  const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null };
+  const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null, release: null };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i], v = argv[i + 1];
-    if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else throw new Error(`unknown flag ${a}`);
+    if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or OB09_ADMIN_URL / TEST_DATABASE_URL): a Postgres URL allowed to CREATE DATABASE');
   if (!(o.runs >= 1)) throw new Error('--runs must be ≥ 1');
+  if (o.rel && o.release) throw new Error('--rel and --release cannot be used together');
+  if (o.release && !/^v\d+\.\d+\.\d+$/.test(o.release)) throw new Error(`--release ${o.release}: a published tag vX.Y.Z`);
   return o;
 }
 
@@ -67,6 +71,23 @@ export async function freshDb(adminUrl, name) {
   const c = new pg.Client({ connectionString: adminUrl }); await c.connect();
   try { await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await c.query(`CREATE DATABASE ${name}`); } finally { await c.end(); }
   const u = new URL(adminUrl); u.pathname = `/${name}`; return u.toString();
+}
+
+// [2026-12-30 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — tải tệp của một GitHub Release đã phát hành, kiểm từng tệp: sha256 = digest của release = dòng SHA256SUMS
+export async function fetchRelease(tag, dir, repo = 'hoanganh8389/open-backend') {
+  const { createHash } = await import('node:crypto');
+  const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, { headers: { 'user-agent': 'open-backend-measure', accept: 'application/vnd.github+json' } });
+  const rel = await r.json();
+  if (r.status !== 200 || rel.draft || !rel.published_at) throw new Error(`${repo}@${tag}: not a published release (HTTP ${r.status})`);
+  mkdirSync(dir, { recursive: true });
+  const files = {};
+  for (const a of rel.assets) { const d = await fetch(a.browser_download_url); files[a.name] = { buf: Buffer.from(await d.arrayBuffer()), digest: String(a.digest ?? '').replace(/^sha256:/, '') }; writeFileSync(path.join(dir, a.name), files[a.name].buf); }
+  const sums = Object.fromEntries((files.SHA256SUMS?.buf.toString('utf8') ?? '').trim().split('\n').map((l) => { const [h, f] = l.trim().split(/\s+\*?/); return [f, h]; }));
+  const assets = Object.entries(files).filter(([n]) => n !== 'SHA256SUMS').map(([name, x]) => ({ name, sha256: createHash('sha256').update(x.buf).digest('hex'), releaseDigest: x.digest, sums: sums[name] ?? null }));
+  const listed = assets.filter((a) => a.sums !== null);
+  const bad = listed.filter((a) => a.sha256 !== a.releaseDigest || a.sha256 !== a.sums);
+  if (!listed.some((a) => a.name.startsWith('bizcity-cli-')) || bad.length) throw new Error(`${tag}: assets do not match the release digest / SHA256SUMS: ${bad.map((a) => a.name).join(', ') || 'CLI tarball not listed'}`);
+  return { source: 'github-release', repo, tag, publishedAt: rel.published_at, assets: listed };
 }
 
 /** Một lượt: chạy khối README từ đầu tới cuối. Trả { ok, steps: {step: ms}, failed?, error? } — không ném. */
@@ -84,8 +105,9 @@ export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }
       if (c.kind === 'export') { env[c.name] = c.name === 'DATABASE_URL' ? dbUrl : c.value; continue; }
       if (c.kind === 'cd') { cwd = path.join(cwd, c.dir); continue; }
       if (c.kind === 'run') {
-        let argv = c.argv.map((a) => a.replace(/^https:\/\/github\.com\/hoanganh8389\/open-backend\/releases\/download\/v[^/]+\/(bizcity-[a-z-]+-)[^/]+?\.tgz$/, (_m, f) => path.join(rel, `${f}${VER}.tgz`)));
-        if (c.step === 'init') argv = [...argv, '--core-from', rel]; // the only substitution: core from the packed folder (not yet a published release)
+        // [2026-12-30 07:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — rel = null (--release): no substitution, the line runs as written against the published release
+        let argv = !rel ? c.argv : c.argv.map((a) => a.replace(/^https:\/\/github\.com\/hoanganh8389\/open-backend\/releases\/download\/v[^/]+\/(bizcity-[a-z-]+-)[^/]+?\.tgz$/, (_m, f) => path.join(rel, `${f}${VER}.tgz`)));
+        if (c.step === 'init' && rel) argv = [...argv, '--core-from', rel]; // the only substitution: core from the packed folder (not yet a published release)
         const [exe, ...rest] = argv;
         const res = await timed(c.step, () => run(exe === 'node' ? process.execPath : WIN ? `${exe}.cmd` : exe, rest, { cwd, env, encoding: 'utf8', shell: WIN && exe !== 'node', maxBuffer: 1 << 26, timeout: 900_000 }).catch((e) => { e.failed = true; return e; }));
         if (res.failed) throw Object.assign(new Error(`${line} exited ${res.code}`), { out: `${res.stdout ?? ''}${res.stderr ?? ''}` });
@@ -176,13 +198,19 @@ export const PRECONDITIONS = [
   'Time to first backend = init + install + migrate + install-modules + bootstrap + start-ready; time to first authenticated CRUD = that + first-crud. Measured only: no target is set (owner decision pending, FR07).',
 ];
 
+// [2026-12-30 07:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — the same list for a run against a published release; only the line about where the core comes from differs
+export const PRECONDITIONS_RELEASE = PRECONDITIONS.map((p) => (p.startsWith('The core comes from') ? 'The CLI and the core come from the published GitHub Release named in `artifact` (downloaded by the README commands themselves; the assets were also downloaded once before the runs and checked against the release digest and SHA256SUMS, not counted); the app is built in a temporary folder outside the repository and never reads a core checkout.' : p));
+/** The preconditions a record must state: packed tarballs, or a published release (`artifact`). */
+export const preconditionsFor = (rep) => (rep?.artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS);
+
 /** Lỗi của một bản ghi đo (rỗng = đạt): đúng khuôn, đo đúng khối README hiện tại, mỗi chế độ có lượt đạt, lượt hỏng có bước + lỗi, số tổng hợp khớp các lượt, mốc và điều kiện được nêu. */
 export function checkRecord(rep, commands) {
   const out = [];
   if (rep?.schema !== 'ob09-r2-quickstart@2') return [`schema ${rep?.schema}: need ob09-r2-quickstart@2`];
   if (JSON.stringify(rep.commands) !== JSON.stringify(commands)) out.push('the record measured another quick start block than the README has now: rerun the measurement');
   if (rep.source?.dirty !== false) out.push('measured from a dirty working tree');
-  if (JSON.stringify(rep.preconditions) !== JSON.stringify(PRECONDITIONS)) out.push('preconditions missing or not the stated list');
+  if (JSON.stringify(rep.preconditions) !== JSON.stringify(preconditionsFor(rep))) out.push('preconditions missing or not the stated list');
+  if (rep.artifact && !(rep.artifact.source === 'github-release' && /^v\d+\.\d+\.\d+$/.test(rep.artifact.tag) && rep.artifact.tag === `v${rep.version}` && rep.artifact.assets?.length && rep.artifact.assets.every((a) => /^[0-9a-f]{64}$/.test(a.sha256) && a.sha256 === a.releaseDigest && a.sha256 === a.sums))) out.push('artifact: not a published release whose every asset matches its digest and SHA256SUMS');
   for (const k of ['os', 'cpu', 'node', 'npm', 'postgres']) if (!rep.machine?.[k]) out.push(`machine.${k} missing`);
   if (!rep.modes || !Object.keys(rep.modes).length) out.push('no measured mode');
   for (const [mode, m] of Object.entries(rep.modes ?? {})) {
@@ -202,7 +230,7 @@ function markdown(rep) {
   const L = [];
   L.push('# OB09-R2 — quick start from release artifacts, measured', '');
   L.push(`<!-- generated by packages/cli/scripts/measure-quickstart.mjs on ${rep.generatedAt}; do not edit by hand, rerun the script -->`, '');
-  L.push(`The exact \`bizcity:quickstart\` block of [templates/tarball-app/README.md](../../templates/tarball-app/README.md), run line by line in a temporary folder outside the repository on a new empty PostgreSQL database each run. Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`${rep.source.dirty ? ', working tree had uncommitted changes' : ''}). Seconds, wall clock.`, '');
+  L.push(`The exact \`bizcity:quickstart\` block of [templates/tarball-app/README.md](../../templates/tarball-app/README.md), run line by line in a temporary folder outside the repository on a new empty PostgreSQL database each run. ${rep.artifact ? `Core and CLI from the published GitHub Release ${rep.artifact.tag} (${rep.artifact.assets.length} assets checked against the release digest and SHA256SUMS), measured from source \`${rep.source.commit.slice(0, 12)}\`.` : `Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`${rep.source.dirty ? ', working tree had uncommitted changes' : ''}).`} Seconds, wall clock.`, '');
   L.push(`Substitution: ${rep.substitution}`, '');
   L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}${rep.machine.superuserLogin ? ' (the login role is a superuser, so the server reports READY DEGRADED)' : ''}. Packing: ${rep.packSeconds == null ? 'reused folder (not timed)' : `${rep.packSeconds} s (not part of the newcomer path)`}.`, '');
   L.push('Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), ''); // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
@@ -227,15 +255,16 @@ async function main() {
   const port = commands.map(classify).find((c) => c.kind === 'curl').port;
   const home = mkdtempSync(path.join(os.tmpdir(), 'ob09r2-'));
   const relOk = path.relative(REPO, home); if (!(relOk.startsWith('..') || path.isAbsolute(relOk))) throw new Error('temp folder inside the repository');
-  let rel = o.rel, packSeconds = null;
-  if (!rel) {
+  let rel = o.rel, packSeconds = null, artifact = null;
+  if (o.release) artifact = await fetchRelease(o.release, path.join(home, 'release'));
+  else if (!rel) {
     rel = path.join(home, 'rel');
     const t = performance.now();
     await run(process.execPath, ['tools/dong-goi.mjs', VER, rel, '--goc', `file:${rel.split(path.sep).join('/')}/`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 });
     packSeconds = r1(performance.now() - t);
   }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
-  const rep = { schema: 'ob09-r2-quickstart@2', preconditions: PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, substitution: 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
+  const rep = { schema: 'ob09-r2-quickstart@2', preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, ...(artifact ? { artifact } : {}), substitution: artifact ? `none: every line ran as written against the published GitHub Release ${artifact.tag}; before the runs its assets were downloaded once and checked against the release digest and SHA256SUMS (not counted).` : 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
   const tag = (s) => s.replace(/[^a-z0-9_]/g, '');
   const warmCache = path.join(home, 'cache-warm');
   for (const mode of o.modes) {

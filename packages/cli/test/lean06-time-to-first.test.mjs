@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkRecord, milestones, summary, quickstartCommands, PRECONDITIONS, FIRST_BACKEND_STEPS } from '../scripts/measure-quickstart.mjs';
+import { checkRecord, milestones, summary, quickstartCommands, preconditionsFor, FIRST_BACKEND_STEPS } from '../scripts/measure-quickstart.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const rec = JSON.parse(readFileSync(path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart.json'), 'utf8'));
@@ -22,7 +22,7 @@ test('LEAN-06 bản ghi đã cam kết: đúng khối README hiện tại, lư�
   const md = readFileSync(path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart.md'), 'utf8');
   assert.match(md, /Time to first backend \(ready\): median [0-9.]+ s/);
   assert.match(md, /Time to first authenticated CRUD: median [0-9.]+ s/);
-  for (const p of PRECONDITIONS) assert.ok(md.includes(p), `md nêu điều kiện: ${p.slice(0, 40)}`);
+  for (const p of preconditionsFor(rec)) assert.ok(md.includes(p), `md nêu điều kiện: ${p.slice(0, 40)}`);
 });
 
 test('LEAN-06 mốc = cộng các bước đã đo; backend đầu tiên dừng ở start-ready', () => {
