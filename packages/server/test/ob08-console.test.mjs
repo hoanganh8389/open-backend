@@ -955,3 +955,50 @@ test('p2 cancel on a real server: Run now gives an event id, the console cancels
   const reader = await login(s.app, who.reader);
   assert.equal((await post(reader, '/api/v1/jobs/obc.digest/cancel', req.input, `ob08-cancel-r-${Date.now()}`)).statusCode, 403, 'the server refuses a reader');
 });
+
+// [2026-12-31 02:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users page is in the menu only for users:write; its routes keep the list query and the opened user
+test('model LF-04: Users in the menu only with users:write; #/users routes', () => {
+  assert.equal(M.navVisible('users', ['users:write']), true);
+  assert.equal(M.navVisible('users', ['users:*']), true);
+  assert.equal(M.navVisible('users', ['documents:read', 'devtools:read']), false, 'no users:write ⇒ hidden');
+  assert.equal(M.navVisible('users', []), false);
+  assert.equal(M.navVisible('collections', []), true, 'other pages unchanged');
+  assert.deepEqual(M.parseRoute('#/users'), { page: 'users', q: '' });
+  assert.deepEqual(M.parseRoute('#/users?q=ann&sort=email'), { page: 'users', q: 'ann', search: '?q=ann&sort=email' });
+  assert.deepEqual(M.parseRoute('#/users/42'), { page: 'users', q: '', id: '42' });
+  assert.deepEqual(M.parseRoute('#/users/abc'), { page: 'users', q: '' }, 'not an id ⇒ the list');
+  for (const h of ['#/users', '#/users?q=ann&sort=email', '#/users/42']) assert.equal(M.routeHash(M.parseRoute(h)), h);
+});
+
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — L-312 guard on the source: the full menu, written out here; Roles visibility and route; step-up around a call
+test('model ROLES: NAV has every group and item (L-312); Roles needs users:write; #/roles keeps its query', () => {
+  assert.deepEqual(M.NAV, [
+    ['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]],
+    ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+    ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]],
+    ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]],
+  ]);
+  for (const [g, items] of M.NAV) { assert.notEqual(M.tr('en', g), g, `${g} has a label`); for (const [, k] of items) assert.notEqual(M.tr('en', k), k, `${k} has a label`); }
+  assert.equal(M.navVisible('roles', ['users:write']), true);
+  assert.equal(M.navVisible('roles', ['documents:read']), false);
+  assert.deepEqual(M.parseRoute('#/roles'), { page: 'roles', q: '' });
+  assert.deepEqual(M.parseRoute('#/roles?role=r-support&view=diff'), { page: 'roles', q: '', search: '?role=r-support&view=diff' });
+  for (const h of ['#/roles', '#/roles?role=r-support&view=diff']) assert.equal(M.routeHash(M.parseRoute(h)), h);
+});
+
+test('model ROLES: callWithStepUp — no step-up passes through; step-up asks, steps up, sends the same call again; a wrong password asks again; cancel throws the first error', async () => {
+  const stepUp = Object.assign(new Error('step up'), { code: 'FORBIDDEN', details: { reason: 'AUTH_STEP_UP_REQUIRED' } });
+  const mk = (good) => { const log = []; let up = false;
+    const call = async (id, input) => { log.push([id, input]); if (id === 'core.auth.step-up') { if (input.password !== good) throw stepUp; up = true; return { ok: true }; } if (!up) throw stepUp; return { saved: input.v }; };
+    return { call, log }; };
+  { const log = []; const out = await M.callWithStepUp(async (id, i) => { log.push(id); return { ok: i.v }; }, 'core.roles.update', { v: 1 }, () => { throw new Error('not asked'); });
+    assert.deepEqual(out, { ok: 1 }); assert.deepEqual(log, ['core.roles.update']); }
+  { const x = mk('pw'); const asks = [];
+    const out = await M.callWithStepUp(x.call, 'core.roles.update', { v: 2 }, async (o) => { asks.push(o.wrong); return asks.length === 1 ? 'bad' : 'pw'; });
+    assert.deepEqual(out, { saved: 2 }); assert.deepEqual(asks, [false, true], 'a wrong password asks again, marked wrong');
+    assert.deepEqual(x.log.map(([id]) => id), ['core.roles.update', 'core.auth.step-up', 'core.auth.step-up', 'core.roles.update']); }
+  { const x = mk('pw'); await assert.rejects(M.callWithStepUp(x.call, 'core.roles.update', { v: 3 }, async () => null), (e) => e === stepUp, 'cancel throws the first error');
+    assert.deepEqual(x.log.map(([id]) => id), ['core.roles.update']); }
+  { const other = Object.assign(new Error('x'), { code: 'CONFLICT', details: { reason: 'VERSION_STALE' } });
+    await assert.rejects(M.callWithStepUp(async () => { throw other; }, 'core.roles.update', {}, () => { throw new Error('not asked'); }), (e) => e === other); }
+});

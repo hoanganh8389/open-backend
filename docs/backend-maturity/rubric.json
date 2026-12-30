@@ -1220,8 +1220,8 @@
         "dependsOn": [
           "LF-03"
         ],
-        "status": "in-progress",
-        "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 merged (collections, API examples with Copy as curl); users not delivered: the console shows Users as not mounted although core.users.* exists (OB-L1 area, OB-L0 2026-12-31)"
+        "status": "merged",
+        "ref": "#1077 (external JS / HTTP consumer, examples/lean-client); console #1100 (collections, API examples with Copy as curl); users: the web-shell Users screen on core.users.* in the console (#1293 mounts the actions), admin only, step-up where the core asks, no unit scope — packages/server/test/ob08-console-browser.test.mjs \"LF-04 users\""
       },
       {
         "id": "LF-05",
@@ -1318,7 +1318,7 @@
           "LF-10"
         ],
         "status": "in-progress",
-        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default)"
+        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker)"
       },
       {
         "id": "LF-12",

@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { createServer } from 'node:net';
-import { freePort, startOnFreePort, withPortRetry } from './_port-retry.mjs';
+import { createServer, connect } from 'node:net';
+import { freePort, startOnFreePort, startOnPortZero, withPortRetry } from './_port-retry.mjs';
 
 // tiến trình con giả một app: nghe PORT, in READY; cổng bận ⇒ thoát với lỗi EADDRINUSE như app thật
 const APP = "const s=require('node:net').createServer();s.on('error',(e)=>{console.error(e.message);process.exit(1)});s.listen(Number(process.env.PORT),'127.0.0.1',()=>console.log('READY'));";
@@ -71,4 +71,23 @@ test('withPortRetry: retries a taken port on a new one, logs it, keeps the cap',
   assert.equal(logs.filter((l) => l.startsWith(`[port-retry] compose: port ${p} taken, retry 1/4`)).length, 1);
   assert.equal(logs.filter((l) => l.startsWith('[port-retry] busy:')).length, 4, 'four retries, five tries in all');
   assert.equal(capped.value, 'x');
+});
+
+// [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] L-305 cổng 0 — startOnPortZero: app bind PORT=0, cổng đọc từ dòng READY (khuôn #1292)
+const APP0 = (line) => `const s=require('node:net').createServer();s.listen(Number(process.env.PORT),'127.0.0.1',()=>console.log(${line}));`;
+const app0 = (line) => (port) => spawn(process.execPath, ['-e', APP0(line)], { env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+
+test('startOnPortZero: the app binds port 0 and the port is read back from the READY line; the app answers on it', async () => {
+  const s = await startOnPortZero(app0("'READY READY http://127.0.0.1:'+s.address().port"), { label: 't' });
+  try {
+    assert.ok(s.port > 0, s.out());
+    await new Promise((ok, no) => { const c = connect(s.port, '127.0.0.1', () => { c.end(); ok(); }); c.once('error', no); });
+  } finally { await stop(s); }
+});
+
+test('startOnPortZero: a READY line without an address stops the app and throws (no guessed port); an exit before READY returns port null', async () => {
+  await assert.rejects(startOnPortZero(app0("'READY READY'"), { label: 'old' }), /READY line has no address/);
+  const gone = await startOnPortZero(() => spawn(process.execPath, ['-e', 'console.log("REFUSED");process.exit(2)'], { stdio: ['ignore', 'pipe', 'pipe'] }), { label: 'refused' });
+  assert.equal(gone.port, null);
+  assert.equal(await gone.done, 2);
 });

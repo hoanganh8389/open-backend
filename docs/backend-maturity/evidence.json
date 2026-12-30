@@ -1720,9 +1720,9 @@
       "at": "2026-12-28T12:33:00.162Z"
     },
     "packages/cli/test/ob01-r2-init.test.mjs": {
-      "sha": "f239786141f62b66003861cdd2990753021752897fb3a6c2b258be2641f4970e",
+      "sha": "5b237de8cf7a9f7f9dcd253e3ce89b07d89f6fabdad80dcd40f6ba2c01a467fe",
       "exit": 0,
-      "ms": 124462,
+      "ms": 72976,
       "tests": [
         {
           "name": "init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có tệp ⇒ từ chối",
@@ -1733,8 +1733,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c98f2fade3cb8164ef3764bcb0e806e0a999886b",
-      "at": "2026-12-30T16:13:04.683Z"
+      "commit": "ce140efd3c70f902a303d24296dfb1a98af37747",
+      "at": "2026-12-30T19:43:50.112Z"
     },
     "packages/platform/test/ob03-r2a-access.test.mjs": {
       "sha": "4bb2242c105c8d23d7c828dc67e1f58da503f8b8bb559c20d845283a9db061c5",
@@ -1949,9 +1949,9 @@
       "at": "2026-12-28T19:53:44.140Z"
     },
     "packages/cli/test/ob09-r2-quickstart-readme.test.mjs": {
-      "sha": "4864375dbaa5d3ee80cebd9c65f925b88d271256b2a32a34f7bf1d22f925e2d9",
+      "sha": "0ac03562664a38f093e485bb47fbfb3913ac5b3ce60cbcfdf9c76df4ea46e7d6",
       "exit": 0,
-      "ms": 543,
+      "ms": 551,
       "tests": [
         {
           "name": "khối quick start: mọi dòng là bước đo được; curl đúng chuỗi phép đo chạy; init trỏ CLI cùng phiên bản",
@@ -1962,8 +1962,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:07.228Z"
+      "commit": "ce140efd3c70f902a303d24296dfb1a98af37747",
+      "at": "2026-12-30T19:43:50.706Z"
     },
     "packages/cli/test/ob09-r2-receipt.test.mjs": {
       "sha": "0f6959d1295c24fc07e54b91e8056fcd3b0a28c22bd25dd107d652c0d37c582e",
@@ -2065,9 +2065,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "718fbf2bce05eb26dca36dc970337d80efa6f1dc21eaab5ff3dc691b3416b8ff",
+      "sha": "41812a7988257ba6c652df9a1537174da6eba2888dbc6a2878a03e842bdfcdb7",
       "exit": 0,
-      "ms": 23245,
+      "ms": 30885,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2188,10 +2188,22 @@
         {
           "name": "p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused",
           "status": "pass"
+        },
+        {
+          "name": "model LF-04: Users in the menu only with users:write; \\#/users routes",
+          "status": "pass"
+        },
+        {
+          "name": "model ROLES: NAV has every group and item (L-312); Roles needs users:write; \\#/roles keeps its query",
+          "status": "pass"
+        },
+        {
+          "name": "model ROLES: callWithStepUp — no step-up passes through; step-up asks, steps up, sends the same call again; a wrong password asks again; cancel throws the first error",
+          "status": "pass"
         }
       ],
-      "commit": "645958829aa8f910a96f0fb0ccf4419707530b12",
-      "at": "2026-12-30T18:39:03.122Z"
+      "commit": "cebccae11a93686794ebb58d7ccb6b5bd4d5e4c3",
+      "at": "2026-12-30T19:25:11.093Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2443,17 +2455,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "fd3e8d809a5cb87d8cc555900bc025987c9c036b9cfed80cd28b5df878f91b53",
+      "sha": "2e578c61d94dbafb4f68f78e4fff9700e759657bf36b6de8856ff59b48afc666",
       "exit": 0,
-      "ms": 261820,
+      "ms": 119224,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "98fff2779cf2bef04827347cc49f9e989dc25666",
-      "at": "2026-12-30T17:27:25.634Z"
+      "commit": "b05b13eb013e272f482dfe94bf6ca82a69ef5b55",
+      "at": "2026-12-30T19:23:00.482Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -2927,17 +2939,17 @@
       "at": "2026-12-29T15:58:01.618Z"
     },
     "packages/server/test/fr04-artifact-collection.test.mjs": {
-      "sha": "01a138c6bc1ec55acca6b0791ee510cf5490a8d874984e03cdc034e71f7047b7",
+      "sha": "39ea4a5e03c51773e8ef59a534a9a706a7931875810894acbb3d0af925084623",
       "exit": 0,
-      "ms": 67881,
+      "ms": 67199,
       "tests": [
         {
           "name": "FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệu che, sai kiểu không ghi",
           "status": "pass"
         }
       ],
-      "commit": "7ac2695390468bc004381090c4dfe08a9ed1b1bc",
-      "at": "2026-12-30T16:43:03.697Z"
+      "commit": "b05b13eb013e272f482dfe94bf6ca82a69ef5b55",
+      "at": "2026-12-30T19:21:01.207Z"
     },
     "packages/server/test/ob08-files-list.test.mjs": {
       "sha": "7157b44c9ec0b3053ef074c897094108d27c72f2ce59f8be4fb40084f837d394",
@@ -2965,9 +2977,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "7d8a8196659c6f9d2b9b862507baaf8df1f12280795e5d59927d4cd0b6d58a47",
+      "sha": "49b9e8076196628c74c27cd15c3e831b602a8da52ebf0bb41442975af5cfc8b2",
       "exit": 0,
-      "ms": 89685,
+      "ms": 87133,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3114,6 +3126,42 @@
           "status": "pass"
         },
         {
+          "name": "LF-04 users: the menu has Users and the screen lists the tenant's users from core.users.list (no \"not on this instance\")",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: empty, error with code and request id, no permission — on the real list read",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: one user's page from core.users.get, back to the list",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: lock asks for a reason and, when the core says so, the admin's password (step-up); the row turns locked; unlock needs a reason only",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: create with a temporary password — step-up asked, the password shown once, the new user listed; no unit scope offered",
+          "status": "pass"
+        },
+        {
+          "name": "L-312 guard: the built console menu has every group and every item, in order",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: the menu has Roles and the screen lists the roles from core.roles.list with the matrix of one role (no \"not on this instance\")",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: empty, error with code and request id, no permission — on the real list read",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: a change that opens a high-risk permission — the core asks for step-up, the console asks for the password (wrong one said), then the same save goes through",
+          "status": "pass"
+        },
+        {
           "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
           "status": "pass"
         },
@@ -3206,8 +3254,8 @@
           "status": "pass"
         }
       ],
-      "commit": "fda8b7c5f07319cbbe1f698f8362bc2deb48a96e",
-      "at": "2026-12-30T18:18:20.800Z"
+      "commit": "cebccae11a93686794ebb58d7ccb6b5bd4d5e4c3",
+      "at": "2026-12-30T19:26:38.271Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",

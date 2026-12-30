@@ -9,6 +9,33 @@
   - compose stopgap: a raw `pg_dump` / `pg_restore` in the `db` container, stated as a known gap (no manifest, no sha256, no reconciliation).
   New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
 
+<!-- [2026-12-31 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER -->
+- **Fix (release-blocking, from #1269): the quick start no longer comes up `READY DEGRADED` / 503 when `DATABASE_URL` is exported** (OB-L3 J01 --local, L-313). `--env-file` never overrides the environment, so an owner `DATABASE_URL` exported in step 1 won over the runtime login in `.env.run`, and with no `DB_SET_ROLE` the server ran as the owner (readiness `role` fail).
+  - `bizcity init`: `.env.run` keeps `DB_SET_ROLE` = the runtime role next to the runtime login (SET ROLE to itself: no change, readiness stays pass). Ships in the next release.
+  - Template README quick start: `DATABASE_URL` on the `init` line only (nothing exported), `unset DATABASE_URL` before the server starts; proven on v0.9.18 (OB09-R2 and LEAN-10 re-measured).
+  - `measure-quickstart` / `measure-footprint` are strict: the start must be `READY READY` with health/ready state READY. `--accept-pre-fix-role-warn` covers only a published release up to v0.9.18 (no runtime login yet) and only `role` warn.
+  - New test `packages/cli/test/qs-exported-owner.test.mjs`: exports the owner URL, runs the README block on the core packed from this tree, needs READY READY.
+
+
+
+<!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
+- **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.
+<!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles -->
+- **The console has a Roles screen.** `#/roles` mounts the web-shell Roles screen on `core.roles.*`:
+  - list of roles, the permission matrix of one role, rule changes with a reason;
+  - when a change opens a high-risk permission the core asks for step-up; the console asks for the admin's password in a sheet (a wrong password is said) and sends the same save again;
+  - only people with `users:write` see it; tenant-wide scope only.
+  - Guard for L-312: a unit test and a browser test check that the console menu has every group and item, in order.
+<!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users -->
+- **The console has a Users screen (LF-04 done).** `#/users` mounts the core's web-shell Users screen on `core.users.*`, which `createServer({ auth: true })` mounts (#1293):
+  - list, one user's page, create with a temporary password, invite, lock and unlock with a reason;
+  - the admin's password is asked when the core requires step-up (create, lock, reset password);
+  - only people with `users:write` see it in the menu, and the core refuses everyone else;
+  - no unit scope: roles are given for the whole tenant only.
+  - Fix (L-312): since #1277 the console menu had lost its Access group (Users, Roles, Rules), which had slipped into a line comment.
+<!-- [2026-12-31 02:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 -->
+- **J01 names the failing readiness check.** On a 503, `/api/v1/system/health/ready` carries its checks in `error.details`, not in `data`, so the start-ready step printed `checks {}`. It now prints the state, every check, the reason and the error code from the 503 body (on main: `role: fail`).
+
 <!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
 - **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
 
@@ -18,6 +45,9 @@
   - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.
   - `packages/server/test/lf11-host-profile.test.mjs`: the Lean template's runtime image runs as a non-root user; only the app publishes a port, bound to 127.0.0.1 by default; no privileged service, host network or Docker socket.
   - The matrix rows in `docs/ops/LF-11-M4-ONE-HOST.md` are updated: app kill is covered; other faults and security stay partial, with the remaining gaps named.
+
+<!-- [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 -->
+- **Tests: template apps start on port 0 and read the port from the READY line (L-305).** Since #1292 the templates print `READY <state> http://127.0.0.1:<port>`. The new helper `startOnPortZero` starts the app with `PORT=0` and reads the bound port from that line, so a test no longer picks a port that another process can take first. If the READY line carries no address, the helper stops the app and reports it; it never guesses a port. Switched: at01, fr04, ob01-r2-init, and wsf-1 for its current-core app (its 0.9.8 start keeps the old helper). These keep the retrying `startOnFreePort`: at23 and at35 (their fixture app prints no address), at31 and at33 (they run cores older than #1292), and ob15 (docker publishes the port).
 <!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
 - **J08 (backup and restore) has a consumer and a record on v0.9.18.**
   - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.

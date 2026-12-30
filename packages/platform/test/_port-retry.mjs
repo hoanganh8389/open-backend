@@ -47,3 +47,20 @@ export async function withPortRetry(attempt, { tries = 5, label = 'app', port: f
     return { port, value };
   }
 }
+
+// [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] L-305 cổng 0 — mẫu nay in `READY <state> http://127.0.0.1:<port>` (#1292): app tự bind PORT=0 và báo cổng thật ⇒
+//   không còn khoảng hở "chọn cổng rồi trả lại", không cần thử lại. Dùng cho app mẫu chạy lõi hiện tại (lõi cũ hơn #1292 không in địa chỉ ⇒ dùng startOnFreePort).
+//   spawnAt(0) ⇒ ChildProcess. Dòng READY / NOT READY có mà KHÔNG có địa chỉ ⇒ dừng app và ném lỗi (không đoán cổng). App thoát trước dòng READY ⇒ port null, test tự khẳng định.
+const ADDR = /^(?:NOT )?READY .*?http:\/\/[^\s:]+:(\d+)/m;
+export async function startOnPortZero(spawnAt, { ready = /^(?:NOT )?READY /m, label = 'app', timeoutMs = 60_000 } = {}) {
+  const child = spawnAt(0);
+  let out = '';
+  child.stdout?.on('data', (b) => { out += b; }); child.stderr?.on('data', (b) => { out += b; });
+  const done = new Promise((ok) => child.once('exit', (code) => ok(code)));
+  const t0 = Date.now();
+  while (!ready.test(out) && child.exitCode === null && child.signalCode === null && Date.now() - t0 < timeoutMs) await new Promise((ok) => setTimeout(ok, 50));
+  const seen = ready.test(out);
+  const port = seen ? Number(ADDR.exec(out)?.[1] ?? 0) || null : null;
+  if (seen && !port) { child.kill(); await done; throw new Error(`${label}: the READY line has no address (core older than the READY-port line?) — use startOnFreePort:\n${out.slice(-600)}`); }
+  return { child, port, out: () => out, done };
+}
