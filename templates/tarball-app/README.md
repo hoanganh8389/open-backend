@@ -18,7 +18,7 @@ migrations/           the app's own SQL migrations, numbered from 0100 (the runn
 <!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the quick start a new developer follows; packages/cli/scripts/measure-quickstart.mjs runs exactly this block (timed) and checks it against what `bizcity init` prints -->
 ## Quick start: `bizcity init`, no core checkout
 
-From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.17` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
+From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.18` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
 
 <!-- bizcity:quickstart:start -->
 ```bash
@@ -26,7 +26,7 @@ From nothing to a signed-in owner and a first record, on one host with PostgreSQ
 export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
 
 # 2. Create the app with the CLI of the release: this folder, core pinned to the same release, .env with fresh secrets (mode 600)
-npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp
+npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
 cd myapp
 
 # 3. Install the core from the release tarballs
@@ -53,7 +53,7 @@ curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new acc
 <!-- bizcity:quickstart:end -->
 
 <!-- [2026-12-29 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 — the same steps 3–5 as package.json scripts -->
-Short form of steps 3–5 (release after 0.9.17): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
+Short form of steps 3–5 (release after 0.9.18): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
 
 The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
 
@@ -116,7 +116,7 @@ What you should see, and what it means:
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
 
 <!-- [2026-12-29 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — one database, many tenants; limited users from the command line (OB-L0 2026-12-29 Q1–Q3) -->
-### More tenants and limited users (core newer than 0.9.17)
+### More tenants and limited users (core newer than 0.9.18)
 
 One database holds many tenants: row-level security keeps each tenant's rows apart. Both commands run with the migration role at deploy time, stop with `UAR_SCHEMA_PENDING` while a migration is not applied, and write one audit row each. Neither is an action, an HTTP route or an MCP tool.
 
@@ -157,7 +157,7 @@ On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `
 ### Open the console
 
 <!-- [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: admin only, hidden for everyone else -->
-With the server up, open `http://127.0.0.1:4100/signin/` and sign in as the owner; the owner is taken to `/console/`. Core newer than 0.9.17. Only a role with `devtools:read` gets the console (in this template: the owner). For anyone else `/console/` answers the same 404 as a server without a console, and the sign-in page shows nothing more. You can see:
+With the server up, open `http://127.0.0.1:4100/signin/` and sign in as the owner; the owner is taken to `/console/`. Core newer than 0.9.18. Only a role with `devtools:read` gets the console (in this template: the owner). For anyone else `/console/` answers the same 404 as a server without a console, and the sign-in page shows nothing more. You can see:
 
 - **Collections**: every `defineEntity` you may read. **Records** opens the list, form and detail of a collection that has a `defineScreen`; `hello.note` has one.
 - **Schema** and **Rules** of each collection, read only. The schema is code plus a migration, so it is not edited in the browser.

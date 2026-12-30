@@ -69,17 +69,32 @@ export const isHighPermission = (p: string): boolean => (CORE_PERMISSION_META as
 /** Mọi khoá quyền đang biết: Core + module đã đăng ký. */
 const knownPermissions = (): string[] => [...(PERMISSIONS as readonly string[]), ...listModulePermissions().map((p) => p.key)];
 
-/** Người thao tác phải tự có mọi quyền trong danh sách (chống leo thang, R-USER-4). */
+// [2026-12-30 09:19 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029) — quyền users:grant-any: phân quyền nghiệp vụ mình không có; ba chốt giữ lại: không trao tiếp chính quyền này, không đụng vai / người quản trị, không mở quyền cho mình
+/** Lets its holder hand out business permissions they do not hold. Only administrator roles may hand out this permission itself. */
+const GRANT_ANY: Permission = 'users:grant-any';
+const isAdmin = (auth: AuthContext): boolean => [auth.role, ...(auth.roles ?? [])].some((r) => r !== null && ADMIN_ROLES.has(r));
+/** Nothing is out of reach: an administrator, or someone who already holds every known permission (unchanged from before users:grant-any). */
+const unlimited = (auth: AuthContext): boolean => isAdmin(auth) || knownPermissions().every((p) => auth.permissions.has(p as Permission));
+/** What the caller may not hand out: what they do not hold; with GRANT_ANY only GRANT_ANY itself, unless they are an administrator. */
+function lacking(auth: AuthContext, permissions: Iterable<string>): string[] {
+  const all = [...permissions];
+  if (auth.permissions.has(GRANT_ANY)) return unlimited(auth) ? [] : all.filter((p) => p === GRANT_ANY);
+  return all.filter((p) => !auth.permissions.has(p as Permission));
+}
+/** An administrator role, or a person holding one, is out of reach of a delegated grantor even where its permission list looks harmless. */
+function assertNotAdmin(auth: AuthContext, admin: boolean, what: string): void {
+  if (admin && auth.permissions.has(GRANT_ANY) && !unlimited(auth)) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', `${what} thuộc nhóm quản trị — chỉ người quản trị đơn vị làm được`);
+}
+/** Người thao tác phải tự có mọi quyền trong danh sách, hoặc giữ users:grant-any (chống leo thang, R-USER-4). */
 function assertHolds(auth: AuthContext, permissions: Iterable<string>, what: string): void {
-  const missing = [...permissions].filter((p) => !auth.permissions.has(p as Permission));
+  const missing = lacking(auth, permissions);
   if (missing.length) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', `${what} có quyền bạn không có (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}) — không làm được`, { missing: missing.slice(0, 20) });
 }
 
 // [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — đường khôi phục: người quản trị gỡ được luật Cấm đang chặn chính mình; so với quyền TRƯỚC khi trừ Cấm. Người khác vẫn phải tự có quyền đó
 /** For removing a deny only: an administrator is judged by what they hold without the tenant's denies, everyone else by what they hold now. */
 function beforeDeny(auth: AuthContext): AuthContext {
-  const admin = [auth.role, ...(auth.roles ?? [])].some((r) => r !== null && ADMIN_ROLES.has(r));
-  return admin ? { ...auth, permissions: new Set<Permission>([...auth.permissions, ...deniedFrom(auth.permissions)]) } : auth;
+  return isAdmin(auth) ? { ...auth, permissions: new Set<Permission>([...auth.permissions, ...deniedFrom(auth.permissions)]) } : auth;
 }
 
 /* ── vai: hệ thống (sổ code) hoặc riêng của đơn vị (tenant_roles) ── */
@@ -137,6 +152,19 @@ async function grantsOf(tx: Db, tenantId: string, r: Resolved, known?: Held): Pr
 async function userPermissions(tx: Db, primaryRole: string, userId: string): Promise<Set<string>> {
   const extra = await loadExtraAuthz(userId, tx);
   return effectivePermissionsWithTenantRoles([...new Set([primaryRole, ...extra.roles])], extra) as Set<string>;
+}
+// [2026-12-30 09:19 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029)
+/** The caller may act on this person: they hold no more than the caller may hand out, and are not an administrator for a delegated grantor. */
+async function assertMayManage(tx: Db, auth: AuthContext, target: TargetUser, what: string): Promise<void> {
+  const held = await sql<{ role: string }>`SELECT role FROM user_role_assignments WHERE tenant_id = ${auth.tenantId} AND user_id = ${target.id} AND role IS NOT NULL AND revoked_at IS NULL`.execute(tx);
+  assertNotAdmin(auth, [target.role, ...held.rows.map((r) => r.role)].some((r) => ADMIN_ROLES.has(r)), what);
+  assertHolds(auth, await userPermissions(tx, target.role, target.id), what);
+}
+/** A delegated grantor may not open, in a role assigned to them (any scope, now or later), a permission they do not hold: that would raise their own rights. */
+async function assertNotOwnRole(tx: Db, auth: AuthContext & { userId: string }, role: TenantRoleRow, opens: readonly string[]): Promise<void> {
+  if (!auth.permissions.has(GRANT_ANY) || opens.every((p) => auth.permissions.has(p as Permission))) return;
+  const mine = await sql`SELECT 1 FROM user_role_assignments WHERE tenant_id = ${auth.tenantId} AND user_id = ${auth.userId} AND tenant_role_id = ${role.id}::bigint AND revoked_at IS NULL LIMIT 1`.execute(tx);
+  if (mine.rows.length) throw forbid('AUTHZ_SELF_ASSIGN', `Vai ${role.code} đang gán cho chính bạn — không tự mở thêm quyền mình không có, nhờ một quản trị khác`);
 }
 
 interface TargetUser { id: string; role: string; is_active: boolean; full_name: string }
@@ -430,7 +458,7 @@ export const rolesReleasePermissionAction = defineAction({
     const tx = ctx.data.tx as unknown as Db;
     const { permission } = input;
     if (!isKnownPermission(permission)) throw Errors.validation(`Quyền ${permission} không có trong sổ quyền`, { reason: 'AUTHZ_PERM_UNKNOWN', permission });
-    assertHolds(me, [permission], `Mở ${permission}`);
+    if (!me.permissions.has(permission as Permission)) throw forbid('AUTHZ_ROLE_EXCEEDS_GRANTOR', `Mở ${permission} có quyền bạn không có — không làm được`, { missing: [permission] }); // AUTHZ-A7 — mở cho mọi vai mặc định: vẫn phải tự có
     if (!(await heldPermissions(tx, ctx.tenant.id)).has(permission)) return { permission, released: false };
     await assertApprovalCap(tx, ctx.tenant.id, me.userId, [permission], null, `Mở ${permission}`);
     if (isHighPermission(permission)) await stepUp(tx, me, input.confirmPassword);
@@ -550,7 +578,7 @@ const Reason = z.string().trim().min(3).max(500);
  */
 export const rolesCreateAction = defineAction({
   id: 'core.roles.create', title: 'Tạo vai', tags: ['roles'],
-  description: 'Tạo vai riêng của đơn vị `r-<slug>`: loại job · privilege · restriction, vai gốc (không phải vai quản trị), luật Cho / Cấm ban đầu. Không cấp được quyền mình không có.',
+  description: 'Tạo vai riêng của đơn vị `r-<slug>`: loại job · privilege · restriction, vai gốc (không phải vai quản trị), luật Cho / Cấm ban đầu. Không cấp được quyền mình không có, trừ người giữ users:grant-any.',
   permission: 'users:write', effect: 'write', idempotency: 'required', sideEffects: ['settings'],
   input: z.object({
     code: z.string().regex(TENANT_ROLE_CODE_RE).describe('Mã vai riêng r-<slug>, chữ thường không dấu, ≤ 40 ký tự'),
@@ -622,6 +650,7 @@ export const rolesUpdateAction = defineAction({
     if (input.version !== undefined && input.version !== Number(role.version)) throw Errors.conflict(`Vai đã đổi (phiên bản ${role.version}, bạn gửi ${input.version}) — tải lại rồi sửa`, { reason: 'VERSION_STALE', version: Number(role.version) });
     if (input.label === undefined && !input.addRules?.length && !input.removeRules?.length) throw Errors.validation('Không có gì để sửa (label, addRules hoặc removeRules)');
     const removed: string[] = [];
+    const opens: string[] = []; // AUTHZ-A7 — mọi quyền lần sửa này mở ra
     const opensHigh: string[] = []; // [2026-12-29 10:44 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a — quyền cao mà lần sửa này mở ra (kể cả quyền kéo theo)
     for (const rm of input.removeRules ?? []) {
       const rule = (await sql<{ id: string; permission: string; effect: string; removed_at: Date | null }>`SELECT id::text, permission, effect, removed_at FROM tenant_role_rules
@@ -631,11 +660,14 @@ export const rolesUpdateAction = defineAction({
       // Gỡ Cho = thu bớt; gỡ Cấm = mở lại quyền ⇒ người gỡ phải tự có các quyền mẫu Cấm đang chặn (không dùng gỡ Cấm để cấp cái mình không có).
       if (rule.effect === 'deny') assertHolds(beforeDeny(me), knownPermissions().filter((p) => matchPattern(rule.permission, p)), `Gỡ luật Cấm ${rule.permission}`);
       if (rule.effect === 'deny') await assertApprovalCap(tx, tenantId, me.userId, knownPermissions().filter((p) => matchPattern(rule.permission, p)), null, `Gỡ luật Cấm ${rule.permission}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
+      if (rule.effect === 'deny') opens.push(...knownPermissions().filter((p) => matchPattern(rule.permission, p)));
       if (rule.effect === 'deny') opensHigh.push(...knownPermissions().filter((p) => matchPattern(rule.permission, p) && isHighPermission(p)));
       await sql`UPDATE tenant_role_rules SET removed_by = ${me.actor}, removed_at = now(), remove_reason = ${rm.reason} WHERE tenant_id = ${tenantId} AND id = ${rm.ruleId}`.execute(tx);
       removed.push(rm.ruleId);
     }
     for (const r of input.addRules ?? []) checkRule(me, role.kind, r);
+    for (const r of input.addRules ?? []) if (r.effect === 'allow') opens.push(...withImplied(new Set([r.permission as Permission])));
+    await assertNotOwnRole(tx, me, role, opens);
     for (const r of input.addRules ?? []) if (r.effect === 'allow') opensHigh.push(...[...withImplied(new Set([r.permission as Permission]))].filter(isHighPermission));
     // [2026-12-29 10:44 AM Johnny Chu - Chu Hoàng Anh] OB03-R3a — trước đây chỉ gán vai đòi xác thực lại; thêm quyền cao vào vai đã có người giữ đi vòng qua bước đó
     if (opensHigh.length) await stepUp(tx, me, undefined, 'Lần sửa này mở quyền rủi ro cao — nhập lại mật khẩu (POST /api/v1/auth/step-up, còn hiệu lực 10 phút) rồi lưu lại'); // đầu vào giữ nguyên (api-surface): xác thực lại qua core.auth.step-up
@@ -700,6 +732,7 @@ export const rolesRestoreAction = defineAction({
     if (!role.is_active) {
       const g = await grantsOf(tx, tenantId, { type: 'tenant', key: role.code, row: role });
       assertHolds(me, g.grants, `Vai ${role.code}`);
+      await assertNotOwnRole(tx, me, role, [...g.grants]);
       await assertApprovalCap(tx, tenantId, me.userId, g.grants, null, `Vai ${role.code}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
       await sql`UPDATE tenant_roles SET is_active = true, version = version + 1, updated_by = ${me.actor}, updated_at = now() WHERE tenant_id = ${tenantId} AND id = ${role.id}`.execute(tx);
       forgetAllRoles(ctx);
@@ -771,7 +804,8 @@ export const rolesAssignAction = defineAction({
     // Chống leo thang: người gán giữ mọi quyền vai cấp, và mọi quyền người được gán đang có (R-USER-34).
     const g = await grantsOf(tx, tenantId, r);
     assertHolds(me, g.grants, `Vai ${r.key}`);
-    assertHolds(me, await userPermissions(tx, target.role, target.id), 'Người được gán');
+    assertNotAdmin(me, r.type === 'system' && r.admin, `Vai ${r.key}`);
+    await assertMayManage(tx, me, target, 'Người được gán');
     await assertApprovalCap(tx, tenantId, me.userId, g.grants, input.amountMax ?? null, `Vai ${r.key}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
     const roleCol = r.type === 'system' ? r.key : null;
     const tenantRoleId = r.type === 'tenant' ? r.row.id : null;
@@ -842,7 +876,8 @@ export const rolesRevokeAction = defineAction({
       : { type: 'tenant', key: row.code!, row: (await findTenantRole(tx, tenantId, row.code!))! };
     // Vai hệ thống đã gỡ khỏi sổ (app bỏ vai): không còn cấp gì ⇒ thu hồi không cần giữ quyền của nó.
     if (r) assertHolds(me, (await grantsOf(tx, tenantId, r)).grants, `Vai ${r.key}`);
-    assertHolds(me, await userPermissions(tx, target.role, target.id), 'Người bị thu hồi');
+    if (r) assertNotAdmin(me, r.type === 'system' && r.admin, `Vai ${r.key}`);
+    await assertMayManage(tx, me, target, 'Người bị thu hồi');
     if (row.role && ADMIN_ROLES.has(row.role) && row.scope_type === 'tenant' && row.purpose === 'operate' && !(await otherAdminsExist(tx, tenantId, row.id))) {
       throw Errors.conflict('Đây là người quản trị cuối cùng của đơn vị — gán quản trị cho người khác trước khi thu hồi', { reason: 'AUTHZ_LAST_OWNER' });
     }

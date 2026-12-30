@@ -28,6 +28,8 @@ export const CORE_PERMISSION_META: Record<CorePermission, CoreMeta> = {
   'reports:read': { label: 'Xem báo cáo', risk: 'low', resource: 'report', operation: 'read', scopeKinds: ['branch', 'warehouse'] },
   'settings:write': { label: 'Cấu hình đơn vị', risk: 'high', resource: 'settings', operation: 'configure', aliases: ['tgs:CH10'] },
   'users:write': { label: 'Quản trị người dùng, khoá API', risk: 'high', resource: 'user', operation: 'manage', aliases: ['tgs:HT4', 'tgs:HT14'] },
+  // [2026-12-30 09:19 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 (ADR-0029)
+  'users:grant-any': { label: 'Cấp cho người khác quyền mà mình không có', risk: 'high', resource: 'user', operation: 'manage' },
   'conformance:read': { label: 'Xem Kiểm chuẩn', risk: 'low', resource: 'conformance', operation: 'read' },
   'conformance:run': { label: 'Chạy Kiểm chuẩn', risk: 'low', resource: 'conformance', operation: 'run' },
   'conformance:approve': { label: 'Duyệt / thu hồi rulepack', risk: 'high', resource: 'rulepack', operation: 'approve' },

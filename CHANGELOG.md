@@ -14,6 +14,32 @@
   - Tests: `packages/server/test/rtlogin-runtime-login.test.mjs` (real PostgreSQL, CREATEROLE owner), `packages/cli/test/rtlogin-init.test.mjs`, and `ob01-r2-init.test.mjs` (`READY READY`, role = pass).
   - Template README: the DEGRADED stopgap now says it applies up to 0.9.18.
 
+<!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 -->
+- **LF-12 round 2 record (owner decision 2026-12-30, option b).** The task was changed after the first baseline (two servers, a store with an atomic `setIfAbsent`, 12 private hidden checks including H11 and H12, frozen and hashed before the first run). Arm A, 5 context-free agent runs without Silk: 5/5 pass all 12 checks, so no Silk rule was drafted and arm B was not run; the failure loop is still not shown. Recorded in `docs/receipts/external/lf12-record-payment-once/round-2/` and checked by `lf12-paired-runs.test.mjs`.
+
+<!-- [2026-12-30 09:22 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 -->
+- **New core permission `users:grant-any` (ADR-0029).** With `users:write`, its holder can create, change, assign and revoke tenant roles that contain permissions they do not hold. Meant for a system administrator who sets up access but does no business work. High-risk; an upgrade gives it only to administrator roles.
+  - Its holder cannot hand it on, cannot touch administrators or other holders, and cannot open a permission for themselves.
+  - Without it nothing changes: `AUTHZ_ROLE_EXCEEDS_GRANTOR` as before.
+
+<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 -->
+- **The quick start of `templates/tarball-app` installs the 0.9.18 CLI** (it still named 0.9.17). The README also said that `npm run setup`, more tenants from the command line and the console sign-in page come with a core newer than 0.9.17; the published 0.9.18 does not have them, so it now says newer than 0.9.18. Documentation only.
+
+<!-- [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 -->
+- **A module typed as `ModuleDef` is accepted again by `createServer` and `installModules` under `tsc --strict` (L-304).** L-297 let `degradation` in the module SDK take the `string` a JSON import gives, but the install plan's `PlanManifestFields` still listed only the three modes, so the two types no longer matched. The plan now takes the same type.
+  - A value outside `block | hide | readonly` does not count as a declared degradation: the missing capability, port or read view is an error, as if nothing were declared. `defineModule` already refuses such a manifest, so only a manifest passed without it is affected.
+  - New export: `degradationMode` (`core/module-plan`). Tests: `l255-server-module-kieu.test.mjs` (was red), `cer-a2-plan-checks.test.mjs` (+1).
+
+<!-- [2026-12-30 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG -->
+- **Browser tests can no longer hang a run (L-302).** The CDP test driver (`packages/server/test/fixtures/cdp.mjs`) had waits with no limit; one stuck reply held a full-suite run for 10+ hours with msedge left behind.
+  - Every CDP call now has a deadline (20 s) and fails when the socket closes; `until` stops at its own deadline; the DevTools port and socket must open in time.
+  - `close()` kills the browser's whole process tree (`taskkill /T` on Windows, the process group elsewhere); browsers are also killed when the test process exits.
+  - `guardFile(ms)` ends a test file that runs past its limit. `ob08-console-browser`: 90 s per test, 120 s per hook, 8 min per file.
+  - `cdp-hang.test.mjs` proves it on a real browser: a CDP answer that never comes fails the test in time, a test that waits forever is ended by the guard, and no msedge is left in either case.
+
+<!-- [2026-12-30 08:25 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-303 -->
+- **`ba-ban-cai.test.mjs` no longer loses its ports under load (L-303).** The test picked a free port, released it, then handed it to the child process; another process could take it first (EADDRINUSE, whole file red). Each child now binds port 0 and reports it, behind a TCP front the parent holds for the whole run, so C keeps its address across a restart. `BA_CHIEM_CONG=1` grabs a free port before every start to prove it.
+
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
 - **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).
 

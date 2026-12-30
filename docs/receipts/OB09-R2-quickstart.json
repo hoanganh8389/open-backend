@@ -8,16 +8,16 @@
     "Port 4100 on 127.0.0.1 is free; runs are sequential on one machine; other load on the machine or the PostgreSQL server is not controlled.",
     "Time to first backend = init + install + migrate + install-modules + bootstrap + start-ready; time to first authenticated CRUD = that + first-crud. Measured only: no target is set (owner decision pending, FR07)."
   ],
-  "generatedAt": "2026-12-29T04:57:24.935Z",
-  "version": "0.9.17",
+  "generatedAt": "2026-12-30T13:42:52.954Z",
+  "version": "0.9.18",
   "source": {
-    "commit": "31d58cf2d4b6aa3bdb24169f7a396e2733c4d683",
+    "commit": "440279b880834cb2d2d56d3f214e14ac1f9f9942",
     "dirty": false
   },
   "readme": "templates/tarball-app/README.md#bizcity:quickstart",
   "commands": [
     "export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp",
-    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp",
+    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp",
     "cd myapp",
     "npm install",
     "node --env-file=.env ops.mjs migrate",
@@ -39,10 +39,10 @@
     "memGb": 64,
     "node": "v24.15.0",
     "npm": "11.12.1",
-    "postgres": "16.15",
+    "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
     "superuserLogin": true
   },
-  "packSeconds": 68.1,
+  "packSeconds": 48.6,
   "modes": {
     "cold": {
       "note": "A new empty npm cache folder each run (`npm_config_cache`): every registry package is downloaded.",
@@ -50,41 +50,41 @@
         {
           "ok": true,
           "steps": {
-            "init": 43.8,
-            "install": 29.3,
-            "migrate": 11.7,
-            "install-modules": 6.9,
-            "bootstrap": 9.9,
-            "start-ready": 9.3,
-            "first-crud": 0.9
+            "init": 25.9,
+            "install": 23.7,
+            "migrate": 4.4,
+            "install-modules": 3.2,
+            "bootstrap": 3.6,
+            "start-ready": 5.1,
+            "first-crud": 0.8
           },
-          "total": 111.8
+          "total": 66.8
         },
         {
           "ok": true,
           "steps": {
-            "init": 38.4,
-            "install": 34.3,
-            "migrate": 8,
-            "install-modules": 4.5,
-            "bootstrap": 5.5,
-            "start-ready": 7,
-            "first-crud": 1.1
+            "init": 26.4,
+            "install": 23.9,
+            "migrate": 3.5,
+            "install-modules": 2.7,
+            "bootstrap": 2.9,
+            "start-ready": 3.6,
+            "first-crud": 0.5
           },
-          "total": 99
+          "total": 63.5
         },
         {
           "ok": true,
           "steps": {
-            "init": 28.2,
-            "install": 29.4,
-            "migrate": 8.3,
-            "install-modules": 4.5,
-            "bootstrap": 4.6,
-            "start-ready": 5.5,
-            "first-crud": 0.9
+            "init": 25.2,
+            "install": 26.2,
+            "migrate": 5.6,
+            "install-modules": 2.9,
+            "bootstrap": 3.1,
+            "start-ready": 4.4,
+            "first-crud": 0.7
           },
-          "total": 81.4
+          "total": 68.1
         }
       ],
       "summary": {
@@ -92,33 +92,33 @@
         "passed": 3,
         "failed": 0,
         "median": {
-          "init": 38.4,
-          "install": 29.4,
-          "migrate": 8.3,
-          "install-modules": 4.5,
-          "bootstrap": 5.5,
-          "start-ready": 7,
-          "first-crud": 0.9,
-          "total": 99
+          "init": 25.9,
+          "install": 23.9,
+          "migrate": 4.4,
+          "install-modules": 2.9,
+          "bootstrap": 3.1,
+          "start-ready": 4.4,
+          "first-crud": 0.7,
+          "total": 66.8
         },
         "max": {
-          "init": 43.8,
-          "install": 34.3,
-          "migrate": 11.7,
-          "install-modules": 6.9,
-          "bootstrap": 9.9,
-          "start-ready": 9.3,
-          "first-crud": 1.1,
-          "total": 111.8
+          "init": 26.4,
+          "install": 26.2,
+          "migrate": 5.6,
+          "install-modules": 3.2,
+          "bootstrap": 3.6,
+          "start-ready": 5.1,
+          "first-crud": 0.8,
+          "total": 68.1
         },
         "milestones": {
           "firstBackendS": {
-            "median": 97.7,
-            "max": 110.9
+            "median": 65.9,
+            "max": 67.4
           },
           "firstCrudS": {
-            "median": 98.8,
-            "max": 111.8
+            "median": 66.7,
+            "max": 68.1
           }
         }
       }
@@ -129,41 +129,41 @@
         {
           "ok": true,
           "steps": {
-            "init": 5,
-            "install": 25.7,
-            "migrate": 11.5,
-            "install-modules": 2.9,
-            "bootstrap": 3.6,
-            "start-ready": 5,
-            "first-crud": 0.9
+            "init": 4.4,
+            "install": 24.6,
+            "migrate": 4.2,
+            "install-modules": 2.5,
+            "bootstrap": 3.4,
+            "start-ready": 4.1,
+            "first-crud": 0.6
           },
-          "total": 54.6
+          "total": 43.7
         },
         {
           "ok": true,
           "steps": {
-            "init": 6.6,
-            "install": 29.1,
-            "migrate": 10.6,
-            "install-modules": 5.3,
-            "bootstrap": 4.5,
-            "start-ready": 5.9,
-            "first-crud": 0.9
+            "init": 4.2,
+            "install": 23.3,
+            "migrate": 3.7,
+            "install-modules": 2.7,
+            "bootstrap": 3.3,
+            "start-ready": 3.7,
+            "first-crud": 0.6
           },
-          "total": 62.9
+          "total": 41.6
         },
         {
           "ok": true,
           "steps": {
-            "init": 6.6,
-            "install": 31,
-            "migrate": 8.6,
-            "install-modules": 3.6,
-            "bootstrap": 5,
-            "start-ready": 7.1,
-            "first-crud": 1
+            "init": 4.2,
+            "install": 22.7,
+            "migrate": 3.4,
+            "install-modules": 2.8,
+            "bootstrap": 3,
+            "start-ready": 3.7,
+            "first-crud": 0.5
           },
-          "total": 63
+          "total": 40.4
         }
       ],
       "summary": {
@@ -171,33 +171,33 @@
         "passed": 3,
         "failed": 0,
         "median": {
-          "init": 6.6,
-          "install": 29.1,
-          "migrate": 10.6,
-          "install-modules": 3.6,
-          "bootstrap": 4.5,
-          "start-ready": 5.9,
-          "first-crud": 0.9,
-          "total": 62.9
+          "init": 4.2,
+          "install": 23.3,
+          "migrate": 3.7,
+          "install-modules": 2.7,
+          "bootstrap": 3.3,
+          "start-ready": 3.7,
+          "first-crud": 0.6,
+          "total": 41.6
         },
         "max": {
-          "init": 6.6,
-          "install": 31,
-          "migrate": 11.5,
-          "install-modules": 5.3,
-          "bootstrap": 5,
-          "start-ready": 7.1,
-          "first-crud": 1,
-          "total": 63
+          "init": 4.4,
+          "install": 24.6,
+          "migrate": 4.2,
+          "install-modules": 2.8,
+          "bootstrap": 3.4,
+          "start-ready": 4.1,
+          "first-crud": 0.6,
+          "total": 43.7
         },
         "milestones": {
           "firstBackendS": {
-            "median": 61.9,
-            "max": 62
+            "median": 40.9,
+            "max": 43.2
           },
           "firstCrudS": {
-            "median": 62.9,
-            "max": 62.9
+            "median": 41.5,
+            "max": 43.8
           }
         }
       }
@@ -205,6 +205,6 @@
   },
   "warmPrime": {
     "ok": true,
-    "total": 83.2
+    "total": 66.5
   }
 }
