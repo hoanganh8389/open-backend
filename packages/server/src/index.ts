@@ -586,7 +586,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   }
 
   // [2026-12-05 11:30 PM Johnny Chu - Chu Hoàng Anh] UAR-02c — sau extend: chụp registry; lock có `registry` mà lệch ⇒ production dừng, dev cảnh báo.
-  const registryDigest = core.registrySnapshot().digest;
+  // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the lock digest and the findings cover the actions mounted on THIS server, not every createServer in the process
+  const servedActions = core.mountedActions(app);
+  const registryDigest = core.registrySnapshot(servedActions ? { actions: servedActions } : {}).digest;
   if (opts.lock?.registry && opts.lock.registry !== registryDigest) {
     const d = `registry ${opts.lock.registry.slice(0, 19)}… locked, ${registryDigest.slice(0, 19)}… running (actions / entities / permissions changed)`;
     if (profile === 'production') {
@@ -598,7 +600,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   // [2026-12-06 08:15 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — bước 7 (docs/uar/20 §6): trùng khoá registry. Phần lớn registry đã NÉM lúc đăng ký (khác đối tượng
   //   cùng khoá); cổng và phép kiểm thì thay. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
   //   Phát hiện khác của facade (UAR_REGISTRY_FOREIGN / UNMOUNTED) chỉ cảnh báo.
-  registryFindings = core.checkRegistry();
+  registryFindings = core.checkRegistry(servedActions ? { actions: servedActions } : {});
   // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
   const unguarded = registryFindings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
   if (unguarded.length) {
@@ -924,7 +926,7 @@ async function loadCore() {
     Fastify, validatorCompiler: zp.validatorCompiler, serializerCompiler: zp.serializerCompiler, sql: kysely.sql,
     db: client.db, closeDb: client.closeDb, pendingMigrations: migrate.pendingMigrations, registerMigrationSources: migrate.registerMigrationSources, PLATFORM_MIGRATIONS_DIR: paths.PLATFORM_MIGRATIONS_DIR,
     registerRequestContext: rc.registerRequestContext, registerErrorHandler: http.registerErrorHandler, ok: http.ok, authPlugin: auth.authPlugin,
-    mountActions: actions.mountActions, aboutMetaAction: about.aboutMetaAction, screensMetaAction: screen.screensMetaAction, menuMetaAction: screen.menuMetaAction,
+    mountActions: actions.mountActions, mountedActions: actions.mountedActions, aboutMetaAction: about.aboutMetaAction, screensMetaAction: screen.screensMetaAction, menuMetaAction: screen.menuMetaAction,
     entitiesMetaAction: entity.entitiesMetaAction, registrySnapshot: ri.registrySnapshot, checkRegistry: ri.checkRegistry, registryMetaAction: ri.registryMetaAction, planModules: plan.planModules, registerModules: life.registerModules, MODULE_ACTIONS: life.MODULE_ACTIONS, REPAIR_ACTIONS: rep.REPAIR_ACTIONS, INSPECTOR_ACTIONS: insp.INSPECTOR_ACTIONS,
     moduleHealth: life.moduleHealth, setModuleLoadReport: life.setModuleLoadReport, readRegistry: reg.readRegistry, markModulesUnloaded: reg.markModulesUnloaded, decideLoad: reg.decideLoad, hashModuleDir: reg.hashModuleDir, moduleDirEscapes: reg.moduleDirEscapes, BUILD_VERSION: version.BUILD_VERSION,
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,

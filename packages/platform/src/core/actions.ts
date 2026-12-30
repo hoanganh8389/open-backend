@@ -27,6 +27,7 @@
  * (voucherService…). Không đưa vào SDK — packages/module-sdk/API.md §5.
  */
 import { createHash } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { userMetaFor, type UserMetaApi } from './user-meta.js'; // [2026-12-01 10:55 PM Johnny Chu - Chu Hoàng Anh] S003-2 — ctx.userMeta
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql, type Transaction } from 'kysely';
@@ -507,7 +508,7 @@ export function defineAction<I extends z.ZodObject, O extends z.ZodTypeAny>(def:
 }
 
 /**
- * Mọi action đã gắn route (cho /system/capabilities, MCP 2.12).
+ * Every action registered in the process, across all servers. For one server use `mountedActions(app)` or, inside a request, `servingActions()` (L-316).
  * @bizcity-role RNT
  */
 export function listActions(): AnyActionDef[] {
@@ -515,14 +516,34 @@ export function listActions(): AnyActionDef[] {
 }
 
 // [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3)
-const MOUNTED = 'bizcityMountedActions';
+// [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — keyed by the app's HTTP server, which every encapsulated context of one Fastify instance shares: actions mounted in a child
+//   plugin belong to the same server as the root (a decorator set on a child was invisible to the root and to its siblings).
+const MOUNTED = new WeakMap<object, Set<AnyActionDef>>();
+const mountedSet = (app: FastifyInstance): Set<AnyActionDef> | undefined => MOUNTED.get(app.server);
 /**
- * Actions mounted on this Fastify app (or an ancestor) with `mountActions`; `undefined` when nothing was mounted there. Scope for MCP (no fallback: fail closed).
+ * Actions mounted with `mountActions` on this Fastify instance (any of its contexts); `undefined` when nothing was mounted there. Scope for MCP (no fallback: fail closed).
  * @bizcity-role RNT GRD
  */
 export function mountedActions(app: FastifyInstance): AnyActionDef[] | undefined {
-  const s = (app as unknown as Record<string, Set<AnyActionDef> | undefined>)[MOUNTED];
+  const s = mountedSet(app);
   return s ? [...s] : undefined;
+}
+// [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the actions of the server that is running the current action (HTTP route or MCP tool): callAction and the registry index read them
+const serving = new AsyncLocalStorage<ReadonlySet<AnyActionDef>>();
+/**
+ * Actions of the server running the current request (set by the routes of `mountActions` and by MCP); `undefined` outside a request (boot, CLI, jobs).
+ * @bizcity-role RNT
+ */
+export function servingActions(): AnyActionDef[] | undefined {
+  const s = serving.getStore();
+  return s ? [...s] : undefined;
+}
+/**
+ * Run `fn` with `defs` as the serving server's actions (see `servingActions`).
+ * @bizcity-role RNT
+ */
+export function runWithActions<T>(defs: Iterable<AnyActionDef>, fn: () => T): T {
+  return serving.run(defs instanceof Set ? defs : new Set(defs), fn);
 }
 /**
  * Actions of this app for documentation: `mountedActions(app)`, or every registered action when nothing was mounted on it (behaviour before 2026-12-31).
@@ -889,7 +910,10 @@ async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(
  * @bizcity-role RNT
  */
 export async function callAction<T = unknown>(id: string, input: unknown, auth: AuthContext): Promise<T> {
-  const def = findAction(id); // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action
+  const found = findAction(id); // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action
+  // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — inside a request only the serving server's actions answer; an action another createServer mounted is NOT_FOUND here
+  const pool = serving.getStore();
+  const def = found && (!pool || pool.has(found)) ? found : undefined;
   if (!def) throw Errors.notFound(`action ${id} (module cung cấp chưa bật)`);
   if (def.effect !== 'read') throw Errors.validation(`callAction chỉ gọi action đọc; ${id} là action ghi`);
   return (await runAction(def, input, { auth, requestId: currentRequest()?.requestId ?? `call:${id}` })).data as T;
@@ -926,8 +950,10 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
   registerActions(defs);
   // [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3) — remember WHICH app mounted the action (the registry above is one per process; two createServer in one process must not see each other's actions
   //   through MCP / OpenAPI). An instance decorator: child contexts registered later inherit it.
-  if (!app.hasDecorator(MOUNTED)) app.decorate(MOUNTED, new Set<AnyActionDef>());
-  for (const def of defs) (app as unknown as Record<string, Set<AnyActionDef>>)[MOUNTED]!.add(def);
+  let mine = mountedSet(app);
+  if (!mine) MOUNTED.set(app.server, (mine = new Set<AnyActionDef>()));
+  for (const def of defs) mine.add(def);
+  const pool = mine;
   for (const def of defs) {
     const http = def.expose.http;
     if (!http) continue;
@@ -976,7 +1002,7 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
         const seat = req.headers[WORKSPACE_SEAT_HEADER]; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
         const machine = req.headers[WORKSPACE_MACHINE_HEADER]; // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29
         const sitting = req.headers[WORKSPACE_SITTING_SEAT_HEADER]; // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29
-        const res = await runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) });
+        const res = await serving.run(pool, () => runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
         return reply.status(res.status).send(ok(res.data, res.meta));
       }),
     });
