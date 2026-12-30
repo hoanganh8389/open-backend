@@ -213,6 +213,20 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
   - **Known debt, not fixed in #1307 (L-316, next PR).** `callAction`, `/system/capabilities`, the registry index and
     `registrySnapshot().digest` (the module lock) still read the process-wide registry. Until it lands, do not rely on them to tell two
     servers of one process apart; one server per process avoids it.
+  <!-- [2026-12-31 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server -->
+- **The rest of the per-server scope (L-316).**
+  - Inside a request (an HTTP route of `mountActions`, or an MCP tool), `callAction(id)` only reaches actions mounted on the serving server. A
+    call to an action that only another `createServer` mounted answers `NOT_FOUND`. Outside a request (jobs, CLI, boot) it behaves as before.
+  - `core.meta.registry` lists the serving server's actions, and `createServer` computes the lock digest (`server.status().registry`) and the
+    registry findings over the actions mounted on its own app.
+  - The per-app record is now kept per HTTP server, so actions mounted inside a child plugin context (for example in `extend`) belong to the
+    server: MCP lists them and the digest covers them. Before, they were recorded only on the child context.
+  - `/system/capabilities` was listed as debt by mistake: the core has no such route.
+  - New exports: `servingActions()` (the serving server's actions inside a request, else `undefined`) and `runWithActions(defs, fn)`.
+    `registrySnapshot`, `describeRegistry` and `checkRegistry` take an optional `actions` list.
+  - **What to do:** nothing for one server per process: every action is mounted on that server, so the digest is unchanged and an existing
+    `bizcity.lock.json` does not drift. Still open (L-318): the digest's non-action entries (entities, screens, permissions, roles, hooks,
+    jobs, ports) come from process-wide registries. Two servers with different modules in one process still share those.
   - Test: `packages/platform/test/l315-registry-per-server.test.mjs` (three Fastify apps in one process, Postgres as `oc_app`).
 
 ## New and off by default

@@ -11,7 +11,7 @@ import { listEntities } from '../entity/entity.js';
 import { listScreens } from '../entity/screen.js';
 import { listCaches } from '../cache/cache.js';
 import { diagnosticOverrides, listDiagnostics } from '../system/diagnostics.js';
-import { listActions, defineAction } from './actions.js';
+import { listActions, defineAction, servingActions, type AnyActionDef } from './actions.js';
 import { listModulePermissions } from './auth.js';
 import { listAxes } from './axes.js';
 import { listDocumentTypes } from './document-spine.js';
@@ -60,13 +60,21 @@ export interface RegistryDescriptor {
 }
 
 const ownerOf = (key: string): string => key.split('.')[0] ?? key;
+// [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the action part of the index belongs to one server: `actions` given (createServer passes the actions mounted on its app), else the
+//   actions of the server running the current request (core.meta.registry), else every registered action (boot / CLI / one server per process).
+/**
+ * Scope of a registry read: which kinds, and which server's actions (`actions`; default: the serving server's, else all registered).
+ * @bizcity-role TRS
+ */
+export interface RegistryScope { kinds?: readonly RegistryKind[]; actions?: readonly AnyActionDef[] }
+const actionsIn = (opts: Pick<RegistryScope, 'actions'>): readonly AnyActionDef[] => opts.actions ?? servingActions() ?? listActions();
 const sortStr = (a: string[]): string[] => [...new Set(a)].sort();
 
 /**
  * Mô tả mọi mục của các registry đang nạp trong tiến trình (thứ tự ổn định: kind theo REGISTRY_KINDS, rồi key).
  * @bizcity-role TRS
  */
-export function describeRegistry(opts: { kinds?: readonly RegistryKind[] } = {}): RegistryDescriptor[] {
+export function describeRegistry(opts: RegistryScope = {}): RegistryDescriptor[] {
   const mods = new Map(registeredModules().map((m) => [m.manifest.key, m]));
   const core = BUILD_VERSION.kernel;
   const d = (kind: RegistryKind, key: string, extra: Partial<RegistryDescriptor> = {}): RegistryDescriptor => {
@@ -84,7 +92,7 @@ export function describeRegistry(opts: { kinds?: readonly RegistryKind[] } = {})
   add('module', () => [...mods.values()].map((m) => d('module', m.manifest.key, {
     ownerModule: m.manifest.key, dependencies: sortStr(Object.keys(m.requires?.modules ?? {})), lifecycleScope: 'tenant',
   })));
-  add('action', () => listActions().map((a) => d('action', a.id, {
+  add('action', () => actionsIn(opts).map((a) => d('action', a.id, {
     visibility: a.expose?.http || a.expose?.mcp ? 'public' : 'internal',
     requiredPermissions: a.permission === 'public' ? [] : [String(a.permission)],
   })));
@@ -133,7 +141,7 @@ export interface RegistrySnapshot { schema: 'bizcity_registry_snapshot@1'; diges
  * Ảnh chụp registry: đưa vào artifact / lockfile (`registry` = digest), so hai bản bằng diffRegistry.
  * @bizcity-role TRS
  */
-export function registrySnapshot(opts: { kinds?: readonly RegistryKind[] } = {}): RegistrySnapshot {
+export function registrySnapshot(opts: RegistryScope = {}): RegistrySnapshot {
   const items = describeRegistry(opts);
   const counts: Record<string, number> = {};
   for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
@@ -160,15 +168,16 @@ export function diffRegistry(a: RegistrySnapshot, b: RegistrySnapshot): { added:
  * Trả danh sách phát hiện (rỗng = sạch); Runner quyết định chặn hay cảnh báo.
  * @bizcity-role TRS GRD
  */
-export function checkRegistry(): string[] {
+export function checkRegistry(opts: Pick<RegistryScope, 'actions'> = {}): string[] {
   const out: string[] = [];
+  const acts = actionsIn(opts); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
   const mods = new Map(registeredModules().map((m) => [m.manifest.key, m as { actions?: readonly { id: string }[] }]));
-  for (const a of listActions()) {
+  for (const a of acts) {
     const m = mods.get(ownerOf(a.id));
     if (m && m.actions && !m.actions.some((x) => x.id === a.id)) out.push(`UAR_REGISTRY_FOREIGN action ${a.id}: prefix of module "${ownerOf(a.id)}" but not declared by it`);
   }
   for (const [key, m] of mods) for (const x of m.actions ?? []) {
-    if (!listActions().some((a) => a.id === x.id)) out.push(`UAR_REGISTRY_UNMOUNTED action ${x.id}: declared by module "${key}" but not registered`);
+    if (!acts.some((a) => a.id === x.id)) out.push(`UAR_REGISTRY_UNMOUNTED action ${x.id}: declared by module "${key}" but not registered`);
   }
   // [2026-12-06 08:10 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — hai registry còn THAY (không ném) khi trùng khoá: cổng (providePort) và phép kiểm (registerDiagnostics).
   //   Thay mà không khai lý do (replaces) ⇒ UAR_REGISTRY_COLLISION. Các registry khác ném ngay lúc đăng ký (khác đối tượng cùng khoá).
