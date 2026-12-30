@@ -23,7 +23,7 @@
         { "id": "tampered-refused", "what": "check a tarball with one changed byte against the manifest", "expect": "refused before install; nothing installed", "negative": true },
         { "id": "init", "what": "run `bizcity init` from the verified CLI in a new folder outside every repository, with DATABASE_URL set to an empty PostgreSQL database", "expect": "app folder with .env / .env.run; no secret printed; no core checkout read" },
         { "id": "install", "what": "install the app's dependencies (core from the verified tarballs)", "expect": "exit 0" },
-        { "id": "setup", "what": "migrate, install the modules, bootstrap the first tenant and owner", "expect": "exit 0; owner sign-in written to .owner-signin.txt (mode 600)" },
+        { "id": "ops-migrate-install-bootstrap", "what": "run the three deploy commands `bizcity init` of the target release prints, in order: `node --env-file=.env ops.mjs migrate`, `node --env-file=.env ops.mjs install`, `node --env-file=.env ops.mjs bootstrap` (not `npm run setup`, which the target release does not have)", "expect": "each exits 0; owner sign-in written to .owner-signin.txt (mode 600)" },
         { "id": "start-ready", "what": "start the server as the runtime role; GET /api/v1/system/health/ready", "expect": "READY line and 200; the long-running services are the app and PostgreSQL only" }
       ]
     },
