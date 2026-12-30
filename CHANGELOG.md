@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:20 AM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG -->
+- **Test: a signed-in non-admin never gets the console (at01, J02 negative).** On the packed template app, a viewer (documents:read) signs in and changes the temporary password. Then:
+  - `POST /api/v1/signin/next` answers `next: null` and only clears the console pass;
+  - `/console/`, `/console/app.mjs` and `/console/web-shell/components.js` answer 404 with the viewer's token, and with a forged pass;
+  - the inspector (`/api/v1/system/inspect/traces`) is refused.
+  - Template and dependencies are unchanged: the console, with web-shell, ships inside `@bizcity/server` (prepack), and `main.mjs` already sets `console: true`. J02 on v0.9.18 fails because that release predates the console.
 <!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
 - **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.
   - The page lists pending files with their verdict and the waiting drafts, the same scan as `bizcity migrate plan`.
