@@ -130,7 +130,8 @@ export interface ModuleLifecycle {
 export interface PlanManifestFields {
   requires?: { capabilities?: readonly string[] };
   ports?: { provides?: readonly { name: string; version: string }[]; requires?: readonly { name: string; version: string }[] };
-  degradation?: Readonly<Record<string, 'block' | 'hide' | 'readonly'>>;
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 — như module-sdk (L-297): manifest đọc từ JSON cho kiểu string; chế độ lạ không phải suy giảm (degradationMode)
+  degradation?: Readonly<Record<string, 'block' | 'hide' | 'readonly' | (string & {})>>;
   libraries?: readonly { id: string; required?: boolean; version?: string; contentHash?: string }[];
   data?: { reads?: readonly string[] };
 }
@@ -155,6 +156,16 @@ export interface PlanHost {
  */
 export interface DegradedModule { key: string; reasons: { need: string; mode: 'block' | 'hide' | 'readonly'; why: string }[] }
 
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] L-304 — một chỗ đọc chế độ: chữ ngoài ba chế độ ⇒ coi như không khai, thiếu thì là LỖI (đóng), không phải suy giảm
+/**
+ * The declared degradation mode for a missing need, or `undefined` when none is declared or the value is not a known mode (the missing need is then an error).
+ * @bizcity-role RNT GRD
+ */
+export function degradationMode(m: PlannableModule, need: string): 'block' | 'hide' | 'readonly' | undefined {
+  const mode = m.manifest.degradation?.[need];
+  return (['block', 'hide', 'readonly'] as const).find((x) => x === mode);
+}
+
 /** Tên đã được cấp (cổng / năng lực) có phủ `need` không: trùng tên, hoặc là tiền tố theo dấu chấm (`ledger` phủ `ledger.submit`). */
 const covers = (have: ReadonlySet<string>, need: string): boolean => {
   if (have.has(need)) return true;
@@ -170,7 +181,6 @@ const covers = (have: ReadonlySet<string>, need: string): boolean => {
  */
 export function requirementProblems(m: PlannableModule, host: PlanHost, others: readonly PlannableModule[] = []): { errors: string[]; degraded: DegradedModule['reasons'] } {
   const key = m.manifest.key; const errors: string[] = []; const degraded: DegradedModule['reasons'] = [];
-  const deg = m.manifest.degradation ?? {};
   const provided = new Map<string, string>();
   for (const o of others) if (o !== m) for (const p of o.manifest.ports?.provides ?? []) provided.set(p.name, p.version);
   const hostPorts = host.ports ? new Set(host.ports) : undefined;
@@ -180,7 +190,7 @@ export function requirementProblems(m: PlannableModule, host: PlanHost, others: 
   const missing = (need: string, why: string): void => {
     if (seenNeed.has(need)) return;
     seenNeed.add(need);
-    const mode = deg[need];
+    const mode = degradationMode(m, need);
     if (mode) degraded.push({ need, mode, why });
     else errors.push(`${key}: ${why} (CAPABILITY_MISSING)`);
   };
