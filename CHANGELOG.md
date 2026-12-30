@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) -->
+- **Tarball app: a program calls it with a scoped API key, and the guide is copy-tested (FR05 / J04).** `templates/tarball-app/roles.mjs` registers the API key scope `hello:write` (`documents:read` + `documents:write`, what the sample collection `hello.note` needs) through the new additive export `registerApiScopes` of `@bizcity/server` (feature check: older cores ignore it). The template README gains "Call it from a program with a scoped API key": the owner creates the key, the program creates and lists notes with `x-api-key` only, and the key-management route answers 403. `packages/server/test/fr05-api-key-guide.test.mjs` installs the template from the freshly packed core outside the repo, starts it in production as the runtime role and runs that README block as written (curl + node); without the scope registration the block fails.
+
 <!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
 - **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
 
