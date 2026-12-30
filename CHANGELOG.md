@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:54 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 J01 README -->
+- **Template README: DEGRADED with `role: warn` is expected on the Lean preview path, and the README now says why.**
+  - `migrate` creates the runtime role, so the login role needs `CREATEROLE`. The readiness check counts that login as privileged, because `RESET ROLE` can go back up from the runtime role.
+  - The old sentence ("a non-superuser owner role gives a clean READY") did not hold. The real J01 run on v0.9.18 showed DEGRADED.
+  - Separate migrate and start logins are proposed and wait for the owner. Docs only, no code.
+
 <!-- [2026-12-29 11:05 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 -->
 - **A hand-mounted route that forgets its permission is now reported, with the file, the line and the fix.** Actions check their own permission; a route mounted by hand does not, so any signed-in caller of any role could use it and nothing said so.
   - `checkRegistry()` (and `core.meta.registry`) returns `UAR_ROUTE_UNGUARDED <method> <path> at <file>:<line>: …` for each `/api/v1/*` or `/mcp` route that is not public and carries none of the core's guards (`requirePermission`, `requireScope`, `requireUser`, `requireAuthenticated`, `requireInstallation`), and `UAR_SCREEN_UNGUARDED` for a screen without a read permission.
