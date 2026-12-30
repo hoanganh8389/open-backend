@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW -->
+- **While a migration is pending, admins can still sign in and apply it from the console (L-309).** The UAR_SCHEMA_PENDING write hold (#1279) now lets these exact POST routes through:
+  - sign-in and session: `/api/v1/auth/login`, `refresh`, `logout`, `change-password`, `/api/v1/signin/next`, `/api/v1/signin/end`;
+  - the console's migration writes: `/api/v1/migrations/draft` and `/api/v1/migrations/apply`.
+  - Each route keeps all of its own checks. Every other write still answers 503 `UAR_SCHEMA_PENDING`.
+  - The console browser test, red on main since #1279, passes again: its pending migration is now added just before the m tests.
 <!-- [2026-12-31 12:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 + J02 console -->
 - **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
 

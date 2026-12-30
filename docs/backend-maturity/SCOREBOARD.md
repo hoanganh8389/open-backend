@@ -154,7 +154,7 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 29 ca: 29 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-files-list.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 57 ca: 57 qua · 0 trượt · 0 bỏ qua |
+| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 58 ca: 58 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |

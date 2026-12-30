@@ -33,8 +33,7 @@ before(async () => {
   const F = await import('./fixtures/console-fixture.mjs');
   const who = await F.seedConsoleApp(url);
   dbUrl = url; owner = who.owner;
-  // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — one pending app migration, so the plan screen has a row from the start
-  writeFileSync(path.join(migDir, '0001_obc_g7.sql'), 'CREATE TABLE IF NOT EXISTS obc_g7 (id int);\n');
+  // [2026-12-31 12:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — no pending migration here: since L-307 a pending one holds every other write, so the m tests add it themselves, after the other writes
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
   await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
   await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
@@ -78,8 +77,6 @@ const SCREENS = [
     empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No domain event yet' },
   // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — m2 plan (m4 states)
   // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
-  { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
-    empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
   // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list
@@ -97,7 +94,8 @@ async function open(s, stage, handler) {
   return off;
 }
 
-for (const s of SCREENS) {
+// [2026-12-31 12:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — the four states of one screen, as a function: SCREENS here, the Migrations screen (M2) later with its pending file
+function p7Tests(s) {
   test(`p7 ${s.frame}: loading, then ready from the real server`, { skip, timeout: TEST_MS }, async () => {
     const held = [];
     const off = await open(s, 'Request', (p, api) => { held.push(api); });
@@ -134,6 +132,7 @@ for (const s of SCREENS) {
     } finally { await off(); }
   });
 }
+for (const s of SCREENS) p7Tests(s);
 
 // [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2 in the browser: Run now names the event; "Cancel this run…" opens the cancel sheet with it; the button stays off until ticked; a mistake is said in the sheet
 const btn = (scope, label) => `[...document.querySelectorAll('${scope} button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
@@ -243,6 +242,51 @@ test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab
   await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('Type: core.jobs.run')} && ${main('td[data-l="From module"]')}`, 'F5 keeps the filter');
   await b.js(`(location.hash = '#/api', true)`);
 });
+
+// ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
+//   a row opens below with its changes (never in the list), Clear filters
+test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
+  // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — count list rows only (the opened record has its own tables)
+  const rows = `document.querySelectorAll('.oc-main table.oc-evlist tbody tr').length`;
+  const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
+  const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
+  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/logs?tab=evidence', true)`);
+  await b.until(`${text('obc.g7.probe')} && ${rows} === 50`, 'first page of 50');
+  assert.ok(!(await b.js(text('g7-after-value'))), 'the written value is not in the list');
+  await b.js(`(${btn('.oc-main', 'Load 50 more')}.click(), true)`);
+  await b.until(`${rows} > 50`, 'the next page appended');
+  // a filter replaces the history entry and lives in the URL
+  const h0 = await b.js('history.length');
+  await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
+  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main table.oc-evlist tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
+  assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
+  assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
+  assert.equal(await b.js(`document.querySelector('.oc-evf [name=ok]').value`), 'false');
+  // "From" after "To" is said in place, nothing is listed
+  await setVal('from', '2026-12-31T00:00'); await setVal('to', '2026-12-30T00:00'); await apply();
+  await b.until(text('"From" must be before "To".'), 'from/to said in place');
+  await setVal('from', ''); await setVal('to', ''); await apply();
+  await b.until(`!location.hash.includes('from=') && ${rows} === 2`, 'back to the refused rows');
+  // open a row: the URL keeps the filters, the record shows its changes with the hash check
+  await b.js(`(document.querySelector('.oc-main a.oc-evopen').click(), true)`);
+  await b.until(`/ev=\\d+/.test(location.hash) && location.hash.includes('ok=false') && ${text('g7-after-value')} && ${text('Changes')}`, 'the record opened below the list');
+  assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-sel')`), 'the opened row is marked');
+  // clear filters keeps the opened record, lists everything again
+  await b.js(`(${btn('.oc-evf', 'Clear filters')}.click(), true)`);
+  await b.until(`!location.hash.includes('ok=') && !location.hash.includes('action=') && /ev=\\d+/.test(location.hash) && ${rows} === 50`, 'filters cleared');
+});
+
+// [2026-12-31 12:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — the Migrations screen and the m1–m5 flows run after every other write: from here one app migration is pending (L-307 holds other writes;
+//   login and core.migrations.* still pass). M2 is checked for its four states here, and at phone width with the rest.
+const M2 = { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
+    empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' };
+test('m2 setup: one pending app migration, so the plan has a row', { skip }, () => {
+  writeFileSync(path.join(migDir, '0001_obc_g7.sql'), 'CREATE TABLE IF NOT EXISTS obc_g7 (id int);\n');
+});
+p7Tests(M2);
 
 // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — the flows of m1–m5 on the real server (dev profile): typed confirmation + step-up (the server's 403 answered once, then the password goes inline),
 //   a stale plan (a file added while the sheet is open), a new collection end to end (draft → files written → promoted → applied), the field errors, production and read-only, Q4 from Schema
@@ -359,42 +403,6 @@ test('m5 phone: the draft sheet from the bottom; each field a labelled card; inp
   } finally { await b.viewport(1400, 900); }
 });
 
-// ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
-// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
-//   a row opens below with its changes (never in the list), Clear filters
-test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
-  // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — count list rows only (the opened record has its own tables)
-  const rows = `document.querySelectorAll('.oc-main table.oc-evlist tbody tr').length`;
-  const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
-  const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
-  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/logs?tab=evidence', true)`);
-  await b.until(`${text('obc.g7.probe')} && ${rows} === 50`, 'first page of 50');
-  assert.ok(!(await b.js(text('g7-after-value'))), 'the written value is not in the list');
-  await b.js(`(${btn('.oc-main', 'Load 50 more')}.click(), true)`);
-  await b.until(`${rows} > 50`, 'the next page appended');
-  // a filter replaces the history entry and lives in the URL
-  const h0 = await b.js('history.length');
-  await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
-  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main table.oc-evlist tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
-  assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
-  assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
-  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
-  assert.equal(await b.js(`document.querySelector('.oc-evf [name=ok]').value`), 'false');
-  // "From" after "To" is said in place, nothing is listed
-  await setVal('from', '2026-12-31T00:00'); await setVal('to', '2026-12-30T00:00'); await apply();
-  await b.until(text('"From" must be before "To".'), 'from/to said in place');
-  await setVal('from', ''); await setVal('to', ''); await apply();
-  await b.until(`!location.hash.includes('from=') && ${rows} === 2`, 'back to the refused rows');
-  // open a row: the URL keeps the filters, the record shows its changes with the hash check
-  await b.js(`(document.querySelector('.oc-main a.oc-evopen').click(), true)`);
-  await b.until(`/ev=\\d+/.test(location.hash) && location.hash.includes('ok=false') && ${text('g7-after-value')} && ${text('Changes')}`, 'the record opened below the list');
-  assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-sel')`), 'the opened row is marked');
-  // clear filters keeps the opened record, lists everything again
-  await b.js(`(${btn('.oc-evf', 'Clear filters')}.click(), true)`);
-  await b.until(`!location.hash.includes('ok=') && !location.hash.includes('action=') && /ev=\\d+/.test(location.hash) && ${rows} === 50`, 'filters cleared');
-});
-
 const layout = `(() => {
   const css = (el, p, pseudo) => getComputedStyle(el, pseudo ?? null)[p];
   const body = document.querySelector('.oc-body');
@@ -407,7 +415,7 @@ const layout = `(() => {
     minBtn: btns.length ? Math.min(...btns.map((x) => x.getBoundingClientRect().height)) : null, btns: btns.length };
 })()`;
 
-for (const s of SCREENS) {
+for (const s of [...SCREENS, M2]) {
   test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip, timeout: TEST_MS }, async () => {
     await b.viewport(1400, 900);
     await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`); await b.until(s.ready, `${s.frame} desktop`);
