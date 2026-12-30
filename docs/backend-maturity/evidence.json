@@ -1718,9 +1718,9 @@
       "at": "2026-12-28T12:33:00.162Z"
     },
     "packages/cli/test/ob01-r2-init.test.mjs": {
-      "sha": "03ca3f6e4e82941870d66ae42d16b403c33ebe3d2957dca17c778817cdd74147",
+      "sha": "e3f6b3cfd90d950992bdafb8686241820d8074d0955a75a145a407b53bbbcff7",
       "exit": 0,
-      "ms": 67945,
+      "ms": 423417,
       "tests": [
         {
           "name": "init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có tệp ⇒ từ chối",
@@ -1731,8 +1731,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:52:26.715Z"
+      "commit": "d97212a1c025c1c6383ec7eb83426933cb3d9604",
+      "at": "2026-12-30T15:30:00.352Z"
     },
     "packages/platform/test/ob03-r2a-access.test.mjs": {
       "sha": "4bb2242c105c8d23d7c828dc67e1f58da503f8b8bb559c20d845283a9db061c5",
