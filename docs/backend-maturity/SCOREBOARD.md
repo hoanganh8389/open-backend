@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38.8 / 100 · stage M1 · checks 93/95 PASS**
+**Verified score 40 / 100 · stage M1 · checks 95/95 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -20,7 +20,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB05 Schema / migrations | 7 | C2 | 2.8 | OB-L1 | OB-L1 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB06 REST / OpenAPI | 8 | C2 | 3.2 | OB-L2 | OB-L2 | 60 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB07 Client SDK (JS/TS) | 6 | C2 | 2.4 | OB-L2 | OB-L2 | 15 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB08 Admin console | 6 | C1 | 1.2 | OB-L4 | OB-L4 | 25 % | 2 check(s) not PASS |
+| OB08 Admin console | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 25 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB09 CLI / install / quickstart | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 35 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB10 Realtime (SSE) | 5 | C2 | 2 | OB-L3 | OB-L3 | 10 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB11 Files | 5 | C2 | 2 | OB-L3 | OB-L3 | 35 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
@@ -152,9 +152,9 @@ Routing lane is a proposal; the owner assigns the DRI and work is claimed in `do
 | OB08 | `packages/web-shell/test/nguoi-dung.test.mjs` | PASS | 9 ca: 9 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/vai-quyen.test.mjs` | PASS | 7 ca: 7 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/web-shell/test/cai-dat.test.mjs` | PASS | 6 ca: 6 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console.test.mjs` | UNKNOWN | bằng chứng cũ: tệp test đã đổi sau lần đo |
+| OB08 | `packages/server/test/ob08-console.test.mjs` | PASS | 31 ca: 31 qua · 0 trượt · 0 bỏ qua |
 | OB08 | `packages/server/test/ob08-files-list.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
-| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | UNKNOWN | bằng chứng cũ: tệp test đã đổi sau lần đo |
+| OB08 | `packages/server/test/ob08-console-browser.test.mjs` | PASS | 64 ca: 64 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/template.test.mjs` | PASS | 4 ca: 4 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/doctor.test.mjs` | PASS | 3 ca: 3 qua · 0 trượt · 0 bỏ qua |
 | OB09 | `packages/cli/test/module-new.test.mjs` | PASS | 5 ca: 5 qua · 0 trượt · 0 bỏ qua |

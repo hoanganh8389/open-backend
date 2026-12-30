@@ -2065,9 +2065,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "718fbf2bce05eb26dca36dc970337d80efa6f1dc21eaab5ff3dc691b3416b8ff",
+      "sha": "0297e4d290480e45d64c2e19229efccc65308e8e811813d37c6c7080c6824344",
       "exit": 0,
-      "ms": 23245,
+      "ms": 31595,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2188,10 +2188,14 @@
         {
           "name": "p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused",
           "status": "pass"
+        },
+        {
+          "name": "model LF-04: Users in the menu only with users:write; \\#/users routes",
+          "status": "pass"
         }
       ],
-      "commit": "645958829aa8f910a96f0fb0ccf4419707530b12",
-      "at": "2026-12-30T18:39:03.122Z"
+      "commit": "c0e807199b299c98e297407e1fbb99d4568724e2",
+      "at": "2026-12-30T19:07:29.127Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2965,9 +2969,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "7d8a8196659c6f9d2b9b862507baaf8df1f12280795e5d59927d4cd0b6d58a47",
+      "sha": "8190665bcdeeb6a89a4fdc60e22aad088d08ad7a9749e7af35f0b58101f7fc98",
       "exit": 0,
-      "ms": 89685,
+      "ms": 86183,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3114,6 +3118,26 @@
           "status": "pass"
         },
         {
+          "name": "LF-04 users: the menu has Users and the screen lists the tenant's users from core.users.list (no \"not on this instance\")",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: empty, error with code and request id, no permission — on the real list read",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: one user's page from core.users.get, back to the list",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: lock asks for a reason and, when the core says so, the admin's password (step-up); the row turns locked; unlock needs a reason only",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: create with a temporary password — step-up asked, the password shown once, the new user listed; no unit scope offered",
+          "status": "pass"
+        },
+        {
           "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
           "status": "pass"
         },
@@ -3206,8 +3230,8 @@
           "status": "pass"
         }
       ],
-      "commit": "fda8b7c5f07319cbbe1f698f8362bc2deb48a96e",
-      "at": "2026-12-30T18:18:20.800Z"
+      "commit": "c0e807199b299c98e297407e1fbb99d4568724e2",
+      "at": "2026-12-30T19:08:55.358Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",

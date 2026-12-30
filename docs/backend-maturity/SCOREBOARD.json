@@ -3,11 +3,11 @@
   "profile": "LEAN_SELFHOSTED",
   "commit": "84d964c58c0fe181f425883650031cd5bd63a3da",
   "measuredAt": "2026-12-28T11:20:24.736Z",
-  "score": 38.8,
+  "score": 40,
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 93,
+  "checksPass": 95,
   "checksTotal": 95,
   "pillars": [
     {
@@ -377,9 +377,9 @@
       "weight": 6,
       "lane": "OB-L4",
       "owner": "OB-L4",
-      "level": 1,
-      "points": 1.2,
-      "why": "2 check(s) not PASS",
+      "level": 2,
+      "points": 2.4,
+      "why": "checks PASS, M2/M3 requirements present; C3 needs an external consumer",
       "estimatePct": 25,
       "checks": [
         {
@@ -408,8 +408,9 @@
         },
         {
           "file": "packages/server/test/ob08-console.test.mjs",
-          "status": "UNKNOWN",
-          "reason": "bằng chứng cũ: tệp test đã đổi sau lần đo"
+          "status": "PASS",
+          "reason": "31 ca: 31 qua · 0 trượt · 0 bỏ qua",
+          "tests": 31
         },
         {
           "file": "packages/server/test/ob08-files-list.test.mjs",
@@ -419,8 +420,9 @@
         },
         {
           "file": "packages/server/test/ob08-console-browser.test.mjs",
-          "status": "UNKNOWN",
-          "reason": "bằng chứng cũ: tệp test đã đổi sau lần đo"
+          "status": "PASS",
+          "reason": "64 ca: 64 qua · 0 trượt · 0 bỏ qua",
+          "tests": 64
         }
       ]
     },
@@ -934,8 +936,8 @@
     },
     {
       "id": "G08",
-      "status": "NOT_RUN",
-      "why": "a check is skipped, stale or not run",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
       "source": "checks"
     },
     {
