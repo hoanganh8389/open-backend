@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:33 AM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 close-out -->
+- **LF-09 closed on the board.** All four parts of M2B (collection draft from the console, safe migration plan, SDK read, MCP read) are merged (#1188, #1198, #1203, #1207, #1210, #1244, #1252, #1277), and the five LF-09 test files pass 82/82 under the runtime role. The rubric marks LF-09 `merged`; its dependency LF-08 (candidate integration, signing, approval to publish) stays open, so this is merged, not released.
+
 <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 -->
 - **Database time limits (L-324).** When PostgreSQL stops answering without closing its connections, requests and `/system/health/ready` now answer 503 `NOT_READY` with reason `DB_TIMEOUT` instead of waiting forever. New env limits, 0 = off: `DB_CONNECT_TIMEOUT_MS` (5000; pool wait plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` (60000; `statement_timeout` of runtime connections), `DB_QUERY_TIMEOUT_MS` (0, opt-in), `DB_READY_TIMEOUT_MS` (5000). SQLSTATE 57014 also maps to `DB_TIMEOUT`. LF-11 slice 7: `lf11-pg-frozen.test.mjs` (OB15 check). Upgrade note: SQL over 60 s in a handler needs `timeoutMs` or a higher limit.
 <!-- [2026-12-31 04:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 READINESS-LOCAL -->
