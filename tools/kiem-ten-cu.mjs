@@ -15,10 +15,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// [2026-12-31 04:37 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 — the brand spelling too (OB-L0): "OpenSilk" / "Open Silk" in user-facing text; allowed: the API name OpenSilkFooter and "formerly OpenSilk"
 const OLD = /open-silk/i;
+const BRAND = /OpenSilk|Open Silk/; // case-sensitive: the lowercase opensilk command, package names and topic are stable ids
 const CODE = /\.(m?js|cjs|tsx?)$/;
 /** Stable identifiers removed from a line before it is judged. */
-const STABLE = [/OPENSILK_\w+/g, /opensilk:[\w.-]+/gi, /opensilk\.lock\.json/g, /hoanganh8389\/open-silk:/g, /\bopen-silk:L-\d+/g, /formerly `?open-silk`?/gi];
+const STABLE = [/OPENSILK_\w+/g, /opensilk:[\w.-]+/gi, /opensilk\.lock\.json/g, /hoanganh8389\/open-silk:/g, /\bopen-silk:L-\d+/g, /formerly `?open-silk`?/gi, /formerly (OpenSilk|Open Silk)/g, /\bOpenSilkFooter\b/g, /\bopenSilk(Label)?\b/g];
 /** file ⇒ [substring of the line, reason]: a stable identifier kept on purpose. */
 export const ALLOW = {
   'packages/cli/src/upgrade.mjs': [["'hoanganh8389/open-silk', 'hoanganh8389/open-backend'", 'OFFICIAL_REPOS: releases up to 0.9.17 name the old repo in their manifest'],
@@ -55,7 +57,7 @@ export function oldNameLines(file, text) {
     }
     if (md) line = line.replace(/<!--.*?-->/g, '');
     for (const re of STABLE) line = line.replace(re, '');
-    if (!OLD.test(line)) return;
+    if (!OLD.test(line) && !BRAND.test(line)) return;
     if (allow.some(([s]) => raw.includes(s))) return;
     out.push({ line: i + 1, text: raw.trim().slice(0, 200) });
   });
@@ -85,6 +87,11 @@ function selfTest() {
     ['templates/x/README.md', 'Clone open-silk first.', 1],
     ['templates/x/README.md', '<!-- stamp: open-silk --> text', 0],
     ['templates/x/.env.example', '# folder of your open-silk clone', 1],
+    ['templates/x/web/main.mjs', "h('span', null, 'OpenSilk · dev')", 1],
+    ['templates/x/web/main.mjs', "import { OpenSilkFooter } from '@bizcity/web-shell/footer.js';", 0],
+    ['packages/x/README.md', 'Part of Open Backend (formerly OpenSilk).', 0],
+    ['packages/x/README.md', 'The Open Silk footer.', 1],
+    ['templates/x/README.md', 'Ask your agent to use `opensilk-init` and add the topic `opensilk`.', 0],
     ['packages/cli/src/upgrade.mjs', "export const OFFICIAL_REPOS = Object.freeze(['hoanganh8389/open-silk', 'hoanganh8389/open-backend']);", 0],
   ];
   const bad = cases.filter(([f, t, n]) => oldNameLines(f, t).length !== n);
@@ -100,6 +107,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const hits = scan(ri >= 0 ? path.resolve(argv[ri + 1]) : ROOT);
   if (argv.includes('--json')) console.log(JSON.stringify(hits, null, 2));
   else for (const h of hits) console.log(`${h.file}:${h.line}: ${h.text}`);
-  console.log(`kiem-ten-cu: ${hits.length} chỗ người dùng còn thấy tên cũ "open-silk" — ${hits.length ? 'KHÔNG ĐẠT: đổi thành open-backend (thêm "formerly open-silk" khi có ích); định danh ổn định thì thêm vào ALLOW kèm lý do' : 'ĐẠT'}`);
+  console.log(`kiem-ten-cu: ${hits.length} chỗ người dùng còn thấy tên cũ (open-silk, OpenSilk, Open Silk) — ${hits.length ? 'KHÔNG ĐẠT: đổi thành open-backend / Open Backend (thêm "formerly …" khi có ích); định danh ổn định thì thêm vào ALLOW kèm lý do' : 'ĐẠT'}`);
   process.exit(hits.length ? 1 : 0);
 }
