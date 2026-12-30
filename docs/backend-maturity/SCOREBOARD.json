@@ -955,26 +955,46 @@
     {
       "id": "G19",
       "status": "NOT_RUN",
-      "why": "no source yet",
-      "source": "none"
+      "why": "<candidate>.json: no candidate commit declared",
+      "source": "receipt"
     },
     {
       "id": "G22",
       "status": "NOT_RUN",
-      "why": "no source yet",
-      "source": "none"
+      "why": "<candidate>.review.json: no candidate commit declared",
+      "source": "receipt"
     },
     {
       "id": "G23",
       "status": "NOT_RUN",
-      "why": "no source yet",
-      "source": "none"
+      "why": "no candidate commit declared",
+      "source": "approval"
     },
     {
       "id": "G24",
       "status": "NOT_RUN",
-      "why": "no source yet",
-      "source": "none"
+      "why": "evidence is fresh for the candidate: NOT_RUN (<candidate>.json: no candidate commit declared); README steps are tested: NOT_RUN (OB09-R2-quickstart.json: no target release; LF-05-run3.json: no target release); preview limits are stated: NOT_RUN (no limits list declared)",
+      "source": "parts",
+      "parts": [
+        {
+          "claim": "evidence is fresh for the candidate",
+          "status": "NOT_RUN",
+          "why": "<candidate>.json: no candidate commit declared",
+          "source": "receipt"
+        },
+        {
+          "claim": "README steps are tested",
+          "status": "NOT_RUN",
+          "why": "OB09-R2-quickstart.json: no target release; LF-05-run3.json: no target release",
+          "source": "receipt"
+        },
+        {
+          "claim": "preview limits are stated",
+          "status": "NOT_RUN",
+          "why": "no limits list declared",
+          "source": "readme-section"
+        }
+      ]
     }
   ],
   "m2a": {
@@ -1028,7 +1048,7 @@
         "id": "FR08",
         "status": "NOT_RUN",
         "why": "G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
-        "scorable": false
+        "scorable": true
       },
       {
         "id": "FR09",
@@ -1040,7 +1060,7 @@
         "id": "FR10",
         "status": "NOT_RUN",
         "why": "G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
-        "scorable": false
+        "scorable": true
       }
     ],
     "journeys": {

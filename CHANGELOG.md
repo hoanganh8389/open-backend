@@ -9,6 +9,17 @@
   - **Placeholder guard (owner via OB-L0).** `@bizcity/platform/config/env` refuses to start with `NODE_ENV=production` (setup and app in the image) while `JWT_SECRET`, `APP_RUNTIME_PASSWORD`, `BIZCITY_SECRETS_KEY` or the password inside `DATABASE_URL` / `CONTROL_DATABASE_URL` (the template's `POSTGRES_PASSWORD`) still starts with `replace-with`; the message names the variables, never the values. Other environments get one warning line. New additive export `placeholderSecrets`. Before, none of the template placeholders were caught. Test: `packages/platform/test/rtlogin-placeholder.test.mjs` (6 of 8 red on main).
   - Tests: `packages/cli/test/rtlogin-compose.test.mjs` (`docker compose config` for both cases + the start command run by sh), `packages/server/test/rtlogin-compose.test.mjs` (real compose run: older .env ⇒ role warn, then the switch ⇒ role pass, sessions under the runtime role only).
 
+<!-- [2026-12-30 11:19 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources -->
+- **FR08 and FR10 are now scorable (still NOT_RUN).** G22 reads a `candidate-review@1` receipt (`docs/receipts/candidate/<sha12>.review.json`, reviewer lane R or the owner, Trust / UAR / T09 and the connected apps checked, all on the candidate commit); G23 reads the owner's approval in `gGates.candidate.approved` for that commit; G24 adds "README steps tested" (G15's release-receipt rule on `gGates.candidate.tag`) and "preview limits stated" (a README section matching a declared list). No record exists yet, so all three stay NOT_RUN.
+
+<!-- [2026-12-30 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH -->
+- **The RTO drill keeps a crashed step instead of losing the run (L-306).** OB-L2's 1 GB j4 run died in a `check` step with 0xC0000409 (Windows Node ending with a pg pool open) and wrote no record.
+  - The step process (`lean05-probe.mjs`) writes its answer synchronously, closes every pool it opened, and ends by itself; a forced exit names what stayed open.
+  - `ob15-measure`: a step that dies is one failed attempt in `failedRuns` (attempt, step, exit code, message); the drill continues to its good runs, at most runs + 2 attempts.
+  - With `--write`, an incomplete record goes to `….incomplete.json` next to the record. `ob15-step-crash.test.mjs` covers a leaked pool and a planted crash.
+<!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 -->
+- **Candidate receipt: a status source for G19 and the freshness part of G24.** `tools/candidate-receipt.mjs --commit <sha>` runs build, `kiem:truoc-merge` and the full suite one file at a time on a named clean commit, with a per-file limit (the whole process tree is killed) and a per-test limit, so one hang is recorded as a timeout and the run goes on (L-302). It writes `candidate-suite@1` (results, every skip with its reason, durations, the commit) to `docs/receipts/candidate/<sha12>.json`. G19 is PASS only when build, gate and every file pass on the declared candidate (`gGates.candidate`, chosen by lane R or the owner only) and every skip has a reason; another commit is NOT_RUN (stale). G24 is now three parts and is the worst part, so a fresh receipt alone never makes it PASS. No candidate is declared yet, so both stay NOT_RUN.
+
 <!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN -->
 - **Separate migrate and runtime logins (owner / 2026-12-30 / source=decision, option 3).** A new app now reaches `READY` with `"role":"pass"` instead of `DEGRADED`.
   - `bizcity init` generates a second password, `APP_RUNTIME_PASSWORD`, in `.env`. With `DATABASE_URL` set, it writes the runtime login into `.env.run` as `DATABASE_URL` (user `APP_RUNTIME_ROLE`, that password, same host and database) instead of `DB_SET_ROLE`. The password is never printed.
@@ -37,6 +48,9 @@
     - OB09-R2: cold median 54.1 s, warm median 27.2 s, 6/6 passed. No step needs #1215.
     - LEAN-10: 5/5 installs passed (app RSS ~127 MB, node_modules 47.9 MB, database 11.8 MB). PS-01 5/5 with 0 errors, p95 40.7–48.9 ms.
   - The 0.9.17 measurements stay as history in `docs/receipts/OB09-R2-quickstart-0.9.17.*` and `LEAN-10-footprint-0.9.17.*`; tests check that they are still there.
+
+<!-- [2026-12-30 10:44 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 -->
+- **Tests that start a real app no longer lose their port under load (L-305, cli slice).** They picked a free port, released it and let the app bind it later, so another process could take it first (EADDRINUSE, file red). A shared helper `packages/platform/test/_port-retry.mjs` (`startOnFreePort`) retries on a new port when the app exits with EADDRINUSE before READY, at most 5 tries. Each retry prints a `[port-retry]` line. Used by `at23-repair`, `at35-cli` and `ob01-r2-init` (which rewrites `PORT` in the app's `.env` when it changes port). `PORT_RETRY_CHIEM=1` takes the first port to prove it. Server and personal-assets follow in their own PRs.
 
 <!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source -->
 - **G01 is judged on the published release.** Its source is now the J01 journey record pinned to `journeys.json › target.tag` (new `journey` source kind). The source-tree tests (release-signature, lean01-pinned-artifact) stay as supporting checks: they can make G01 FAIL, never PASS on their own. On v0.9.18 G01 is PASS (J01 record valid), so FR01 still passes and readiness stays 20. Test: `packages/platform/test/backend-maturity.test.mjs`.

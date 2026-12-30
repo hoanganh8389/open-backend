@@ -16,6 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseTap, sha256, checkResult } from './trust-scoreboard.mjs';
 // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — FR gates read journey-evidence@1 records (tools/journey-evidence.mjs)
 import { FILES as JFILES, frGateStatus, journeyStatus, loadRecords } from './journey-evidence.mjs';
+// [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipt (full suite + pre-merge gate on the candidate commit): G19 status and G24 freshness
+import { candidateStatus, candidateFresh } from './candidate-receipt.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const DIR = 'docs/backend-maturity';
@@ -25,11 +27,18 @@ const STAGES = ['M0', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const UPTO_C2 = new Set(['M2', 'M3']);
 const WP_STATUS = ['planned', 'in-progress', 'merged', 'verified', 'blocked'];
 // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G01–G24 status sources: 'lean' = status of a LEAN gate, 'checks' = own check files (same evidence rule), 'none' = no source yet (never PASS)
-const G_SOURCES = ['lean', 'checks', 'receipt', 'journey', 'none'];
+const G_SOURCES = ['lean', 'checks', 'receipt', 'journey', 'approval', 'readme-section', 'none'];
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — 'approval' = the owner's recorded approval of the declared candidate (G23); 'readme-section' = a README section whose bullets match a declared list (G24 limits)
 // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — 'journey': status from a journey-evidence@1 record pinned to journeys.json › target.tag (published release);
 //   its listed checks are supporting only: a FAIL makes the gate FAIL, but source-tree checks alone never make it PASS
 // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — 'receipt': status from receipts measured on the pinned published release (journeys.json › target.tag), never from source-tree checks
-const RECEIPT_TYPES = ['ob09-r2-quickstart', 'lf05-run'];
+const RECEIPT_TYPES = ['ob09-r2-quickstart', 'lf05-run', 'candidate-suite', 'candidate-fresh', 'candidate-review'];
+// [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts live in a folder, one file per candidate commit (<dir>/<sha12>.json); the candidate is declared in rubric.gGates.candidate
+//   and only lane R or the owner choose a release candidate (OB-L0 2026-12-30)
+const CANDIDATE_RECEIPTS = ['candidate-suite', 'candidate-fresh', 'candidate-review'];
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — candidate-review@1 (G22): <dir>/<sha12>.review.json, written by lane R or the owner; areas every review must cover
+const REVIEW_AREAS = ['trust', 'uar', 't09'];
+const CANDIDATE_BY = ['owner', 'lane R'];
 const G_ID = /^G(0[1-9]|1\d|2[0-4])$/;
 
 /** Rubric errors (empty = valid). `exists(file)` tells whether a repo path exists. */
@@ -73,17 +82,43 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     if (gIds.has(g.id)) bad.push(`${g.id}: duplicate G gate`);
     gIds.add(g.id);
     if (!g.claim) bad.push(`${g.id}: no claim`);
-    const k = g.source?.kind;
-    if (!G_SOURCES.includes(k)) bad.push(`${g.id}: unknown source kind ${k}`);
-    if (k === 'lean' && !leanIds.has(g.source.ref)) bad.push(`${g.id}: source LEAN gate ${g.source.ref} unknown`);
-    if (k === 'checks' && !(g.source.checks ?? []).length) bad.push(`${g.id}: source 'checks' lists no check`);
-    if (k === 'receipt' && !(g.source.receipts ?? []).length) bad.push(`${g.id}: source 'receipt' lists no receipt`);
-    for (const x of g.source?.receipts ?? []) { if (!RECEIPT_TYPES.includes(x.type)) bad.push(`${g.id}: unknown receipt type ${x.type}`); if (!exists(x.file)) bad.push(`${g.id}: path not found ${x.file}`); }
-    if (k !== 'receipt' && (g.source?.receipts ?? []).length) bad.push(`${g.id}: only a 'receipt' source lists receipts`);
-    if (k !== 'checks' && k !== 'journey' && (g.source?.checks ?? []).length) bad.push(`${g.id}: only a 'checks' or 'journey' source lists checks`);
-    if (k === 'journey' && !/^J\d{2}$/.test(g.source.journey ?? '')) bad.push(`${g.id}: source 'journey' needs a journey id`);
-    for (const c of g.source?.checks ?? []) if (!exists(c)) bad.push(`${g.id}: path not found ${c}`);
+    // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a G gate has ONE source, or a list of parts (each a claim + one source; the gate is the worst part)
+    if (g.parts !== undefined) {
+      if (g.source !== undefined) bad.push(`${g.id}: a gate has a source or parts, not both`);
+      if (!Array.isArray(g.parts) || g.parts.length < 2) bad.push(`${g.id}: parts needs at least two parts`);
+      for (const [i, p] of (Array.isArray(g.parts) ? g.parts : []).entries()) { if (!p.claim) bad.push(`${g.id} part ${i + 1}: no claim`); checkSource(`${g.id} part ${i + 1}`, p.source); }
+    } else checkSource(g.id, g.source);
   }
+  function checkSource(id, src) {
+    const k = src?.kind;
+    if (!G_SOURCES.includes(k)) bad.push(`${id}: unknown source kind ${k}`);
+    if (k === 'lean' && !leanIds.has(src.ref)) bad.push(`${id}: source LEAN gate ${src.ref} unknown`);
+    if (k === 'checks' && !(src.checks ?? []).length) bad.push(`${id}: source 'checks' lists no check`);
+    if (k === 'receipt' && !(src.receipts ?? []).length) bad.push(`${id}: source 'receipt' lists no receipt`);
+    // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — a release receipt may be judged on the candidate's tag instead of the journeys target; a README section names its file and heading
+    if (src?.on !== undefined && !(k === 'receipt' && src.on === 'candidate-tag')) bad.push(`${id}: 'on' is only 'candidate-tag' on a 'receipt' source`);
+    if (k === 'readme-section') {
+      if (!src.file || !exists(src.file)) bad.push(`${id}: path not found ${src.file}`);
+      if (typeof src.heading !== 'string' || !src.heading) bad.push(`${id}: source 'readme-section' needs a heading`);
+      if (src.items !== undefined && !(Array.isArray(src.items) && src.items.length && src.items.every((x) => typeof x === 'string' && x))) bad.push(`${id}: readme-section items is a non-empty list of strings`);
+    }
+    for (const x of src?.receipts ?? []) {
+      if (!RECEIPT_TYPES.includes(x.type)) bad.push(`${id}: unknown receipt type ${x.type}`);
+      else if (CANDIDATE_RECEIPTS.includes(x.type)) { if (typeof x.dir !== 'string' || !x.dir || x.file !== undefined) bad.push(`${id}: a ${x.type} receipt names a folder (dir), one file per candidate commit`); }
+      else if (!exists(x.file)) bad.push(`${id}: path not found ${x.file}`);
+    }
+    if (k !== 'receipt' && (src?.receipts ?? []).length) bad.push(`${id}: only a 'receipt' source lists receipts`);
+    if (k !== 'checks' && k !== 'journey' && (src?.checks ?? []).length) bad.push(`${id}: only a 'checks' or 'journey' source lists checks`);
+    if (k === 'journey' && !/^J\d{2}$/.test(src.journey ?? '')) bad.push(`${id}: source 'journey' needs a journey id`);
+    for (const c of src?.checks ?? []) if (!exists(c)) bad.push(`${id}: path not found ${c}`);
+  }
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the release candidate: a full commit, a date, chosen by lane R or the owner only
+  const cand = r.gGates?.candidate;
+  // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — the candidate may name its published tag; only the owner's approval counts (G23), and it names the commit it approved
+  if (cand?.tag !== undefined && !/^v\d+\.\d+\.\d+(-[\w.]+)?$/.test(cand.tag)) bad.push('gGates.candidate.tag is a release tag like v0.9.19');
+  const apv = cand?.approved;
+  if (apv !== undefined && !(apv && apv.by === 'owner' && /^\d{4}-\d{2}-\d{2}$/.test(apv.at ?? '') && apv.source && /^[0-9a-f]{40}$/.test(apv.commit ?? ''))) bad.push('gGates.candidate.approved needs { by: owner, at: YYYY-MM-DD, source, commit: 40 hex } (only the owner approves a release candidate)');
+  if (cand !== undefined && !(cand && /^[0-9a-f]{40}$/.test(cand.commit ?? '') && /^\d{4}-\d{2}-\d{2}$/.test(cand.at ?? '') && CANDIDATE_BY.includes(cand.by))) bad.push(`gGates.candidate needs { commit: 40 hex, at: YYYY-MM-DD, by: ${CANDIDATE_BY.join(' | ')} } (only lane R or the owner choose a release candidate)`);
   const lfIds = new Set((r.workPackages?.items ?? []).map((w) => w.id));
   for (const w of r.workPackages?.items ?? []) {
     if (!WP_STATUS.includes(w.status)) bad.push(`${w.id}: unknown status ${w.status}`);
@@ -128,8 +163,16 @@ export function gateStatus(g, evidence, current) {
 // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — one receipt against the target tag (e.g. 'v0.9.18'). PASS only when the receipt says it ran on that published release
 //   (`release` = tag) and every run is ok; a receipt from the source tree / packed tarball is NOT_RUN; a `notMeasurable` record for the
 //   target version is FAIL (the README path cannot run on that release); a run that failed on the release is FAIL.
-/** Status of one receipt: { status, why }. rec = parsed JSON or null. */
-export function receiptStatus(type, rec, tag) {
+/** Status of one receipt: { status, why }. rec = parsed JSON or null. candidate = the declared candidate commit (candidate receipts only). */
+export function receiptStatus(type, rec, tag, candidate) {
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts are judged against the candidate commit, not the published tag
+  if (type === 'candidate-suite') return candidateStatus(rec, candidate);
+  if (type === 'candidate-review') return reviewStatus(rec, candidate);
+  if (type === 'candidate-fresh') {
+    if (!candidate) return { status: 'NOT_RUN', why: 'no candidate commit declared' };
+    if (!rec) return { status: 'NOT_RUN', why: 'no candidate receipt' };
+    return candidateFresh(rec, candidate) ? { status: 'PASS', why: `receipt measured on the candidate ${candidate.slice(0, 12)}` } : { status: 'NOT_RUN', why: `stale: receipt for ${String(rec.commit ?? '?').slice(0, 12)}, candidate ${candidate.slice(0, 12)}` };
+  }
   if (!tag) return { status: 'NOT_RUN', why: 'no target release' };
   if (!rec) return { status: 'NOT_RUN', why: 'receipt not found' };
   const ver = tag.replace(/^v/, '');
@@ -141,8 +184,62 @@ export function receiptStatus(type, rec, tag) {
   return { status: 'PASS', why: `${runs.length} run(s) ok on ${tag}` };
 }
 
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — G22: a candidate-review@1 receipt by lane R or the owner on the candidate commit; every area and every checked app must pass
+/** G22 review status: { status, why }. Pure. */
+export function reviewStatus(rec, candidate) {
+  if (!candidate) return { status: 'NOT_RUN', why: 'no candidate commit declared' };
+  if (!rec) return { status: 'NOT_RUN', why: 'no candidate review' };
+  if (rec.schema !== 'candidate-review@1') return { status: 'NOT_RUN', why: 'not a candidate-review@1 receipt' };
+  if (rec.commit !== candidate) return { status: 'NOT_RUN', why: `stale: review of ${String(rec.commit ?? '?').slice(0, 12)}, candidate ${candidate.slice(0, 12)}` };
+  if (!CANDIDATE_BY.includes(rec.reviewer)) return { status: 'NOT_RUN', why: `reviewer ${rec.reviewer ?? '?'} is not lane R or the owner` };
+  const missing = REVIEW_AREAS.filter((a) => !['pass', 'fail'].includes(rec.areas?.[a]?.result));
+  if (missing.length) return { status: 'NOT_RUN', why: `area(s) not reviewed: ${missing.join(', ')}` };
+  if (!Array.isArray(rec.appsChecked)) return { status: 'NOT_RUN', why: 'connected apps checked: not recorded' };
+  const failA = REVIEW_AREAS.filter((a) => rec.areas[a].result === 'fail'); const failApps = rec.appsChecked.filter((x) => x?.result !== 'pass').map((x) => x?.app ?? '?');
+  if (failA.length || failApps.length) return { status: 'FAIL', why: `failed: ${[...failA, ...failApps.map((x) => `app ${x}`)].join(', ')}` };
+  return { status: 'PASS', why: `${REVIEW_AREAS.join(', ')} pass, ${rec.appsChecked.length} app(s) checked, by ${rec.reviewer}` };
+}
+
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — G23: the owner's approval recorded on gGates.candidate, for that commit
+/** G23 approval status: { status, why }. cand = rubric.gGates.candidate. Pure. */
+export function approvalStatus(cand) {
+  if (!cand?.commit) return { status: 'NOT_RUN', why: 'no candidate commit declared' };
+  const a = cand.approved;
+  if (!a) return { status: 'NOT_RUN', why: 'no owner approval recorded' };
+  if (a.by !== 'owner') return { status: 'NOT_RUN', why: `approval by ${a.by ?? '?'} does not count (owner only)` };
+  if (a.commit !== cand.commit) return { status: 'NOT_RUN', why: `stale: approval of ${String(a.commit ?? '?').slice(0, 12)}, candidate ${cand.commit.slice(0, 12)}` };
+  return { status: 'PASS', why: `approved by the owner on ${a.at} (source=${a.source})` };
+}
+
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — G24 limits: the bullets of one README section equal the declared list (order free); no list declared = NOT_RUN
+/** Bullets of the section under `## <heading>` (up to the next `## `), or null when the heading is absent. Pure. */
+export function sectionBullets(md, heading) {
+  const lines = String(md ?? '').split(/\r?\n/); const i = lines.findIndex((l) => l.trim() === `## ${heading}`);
+  if (i < 0) return null;
+  const out = [];
+  for (const l of lines.slice(i + 1)) { if (/^#{1,2} /.test(l)) break; const m = /^[-*] (.+)$/.exec(l.trim()); if (m) out.push(m[1].trim()); }
+  return out;
+}
+/** readme-section status: { status, why }. Pure. */
+export function readmeSectionStatus(src, md) {
+  if (!src.items) return { status: 'NOT_RUN', why: 'no limits list declared' };
+  if (md == null) return { status: 'NOT_RUN', why: `${src.file} not read` };
+  const got = sectionBullets(md, src.heading);
+  if (!got) return { status: 'FAIL', why: `${src.file} has no "## ${src.heading}" section` };
+  const miss = src.items.filter((x) => !got.includes(x)); const extra = got.filter((x) => !src.items.includes(x));
+  if (miss.length || extra.length) return { status: 'FAIL', why: `section differs from the declared list: missing ${miss.length}, extra ${extra.length}` };
+  return { status: 'PASS', why: `${got.length} limit(s) stated as declared` };
+}
+
 /** Status of one G gate: { status, why, source }. leanStatus: LEAN id ⇒ status. ctx: { tag, readReceipt(file) } for 'receipt' sources, { journeys } for 'journey' sources. */
 export function gGateStatus(g, leanStatus, evidence, current, ctx = {}) {
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a gate made of parts is the worst of its parts (FAIL > NOT_RUN > PASS); a part with no source is NOT_RUN
+  if (Array.isArray(g.parts)) {
+    const ps = g.parts.map((p) => ({ claim: p.claim, ...gGateStatus({ id: g.id, source: p.source }, leanStatus, evidence, current, ctx) }));
+    const why = ps.map((p) => `${p.claim}: ${p.status} (${p.why})`).join('; ');
+    const status = ps.some((p) => p.status === 'FAIL') ? 'FAIL' : ps.every((p) => p.status === 'PASS') ? 'PASS' : 'NOT_RUN';
+    return { status, why, source: 'parts', parts: ps.map((p) => ({ claim: p.claim, status: p.status, why: p.why, source: p.source })) };
+  }
   const k = g.source?.kind;
   if (k === 'journey') {
     const j = (ctx.journeys ?? {})[g.source.journey] ?? { status: 'NOT_RUN', why: 'journey status not read' };
@@ -152,12 +249,18 @@ export function gGateStatus(g, leanStatus, evidence, current, ctx = {}) {
     return { status: j.status === 'PASS' ? 'PASS' : 'NOT_RUN', why, source: k };
   }
   if (k === 'receipt') {
-    const parts = g.source.receipts.map((x) => ({ file: x.file, ...receiptStatus(x.type, ctx.readReceipt ? ctx.readReceipt(x.file) : null, ctx.tag) }));
+    // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — candidate-review files end in .review.json; 'on: candidate-tag' judges release receipts on the candidate's tag
+    const ext = (x) => (x.type === 'candidate-review' ? '.review.json' : '.json');
+    const fileOf = (x) => (CANDIDATE_RECEIPTS.includes(x.type) ? (ctx.candidate ? `${x.dir}/${ctx.candidate.slice(0, 12)}${ext(x)}` : null) : x.file);
+    const tag = g.source.on === 'candidate-tag' ? ctx.candidateTag : ctx.tag;
+    const parts = g.source.receipts.map((x) => { const file = fileOf(x); return { file: file ?? `${x.dir}/<candidate>${ext(x)}`, ...receiptStatus(x.type, file && ctx.readReceipt ? ctx.readReceipt(file) : null, tag, ctx.candidate) }; });
     const why = parts.map((p) => `${p.file.split('/').pop()}: ${p.why}`).join('; ');
     if (parts.some((p) => p.status === 'FAIL')) return { status: 'FAIL', why, source: k };
     if (parts.every((p) => p.status === 'PASS')) return { status: 'PASS', why, source: k };
     return { status: 'NOT_RUN', why, source: k };
   }
+  if (k === 'approval') return { ...approvalStatus(ctx.candidateInfo), source: k };
+  if (k === 'readme-section') return { ...readmeSectionStatus(g.source, ctx.readText ? ctx.readText(g.source.file) : null), source: k };
   if (k === 'lean') { const st = leanStatus[g.source.ref] ?? 'NOT_RUN'; return { status: st, why: `from ${g.source.ref} (${st})`, source: k }; }
   if (k === 'checks') { const s = gateStatus({ checks: g.source.checks }, evidence, current); return { status: s.status, why: s.why, source: k }; }
   return { status: 'NOT_RUN', why: 'no source yet', source: 'none' };
@@ -167,7 +270,9 @@ export function gGateStatus(g, leanStatus, evidence, current, ctx = {}) {
 export function frScorable(fr, r) {
   const lean = new Set((r.gates ?? []).map((g) => g.id));
   const g = new Map((r.gGates?.gates ?? []).map((x) => [x.id, x]));
-  const missing = (fr.mapsTo ?? []).filter((m) => !lean.has(m) && !(g.get(m) && g.get(m).source?.kind !== 'none'));
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a gate made of parts has a source only when every part has one
+  const sourced = (x) => (Array.isArray(x.parts) ? x.parts.every((p) => p.source?.kind && p.source.kind !== 'none') : x.source?.kind !== 'none');
+  const missing = (fr.mapsTo ?? []).filter((m) => !lean.has(m) && !(g.get(m) && sourced(g.get(m))));
   return { scorable: missing.length === 0, missing };
 }
 
@@ -199,7 +304,9 @@ export function board(r, evidence, current, ctx = {}) {
   const gates = (r.gates ?? []).map((g) => { const s = gateStatus(g, evidence, current); return { id: g.id, status: s.status, why: s.why, checks: s.checks.map((c) => c.file) }; });
   // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates carry their own status too (not part of score / stage)
   const leanSt = Object.fromEntries(gates.map((g) => [g.id, g.status]));
-  const gGates = (r.gGates?.gates ?? []).map((g) => { const s = gGateStatus(g, leanSt, evidence, current, ctx); return { id: g.id, status: s.status, why: s.why, source: s.source }; });
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the candidate commit comes from the rubric unless the caller passes one
+  const gctx = { ...ctx, candidate: ctx.candidate ?? r.gGates?.candidate?.commit, candidateInfo: ctx.candidateInfo ?? r.gGates?.candidate, candidateTag: ctx.candidateTag ?? r.gGates?.candidate?.tag };
+  const gGates = (r.gGates?.gates ?? []).map((g) => { const s = gGateStatus(g, leanSt, evidence, current, gctx); return { id: g.id, status: s.status, why: s.why, source: s.source, ...(s.parts ? { parts: s.parts } : {}) }; });
   return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates, gGates };
 }
 
@@ -217,12 +324,17 @@ export function renderGGates(r, b) {
   L.push(`> **${G.label}.** ${G.note}`, '');
   L.push(gGatesApproved(r) ? `Approved: ${G.approved.by} / ${G.approved.at} / source=${G.approved.source}.` : 'Approval: none recorded (`gGates.approved` = { by, at, source }). Until then a FR PASS that rests on a G gate is PASS_DRAFT and gives no readiness credit.', '');
   for (const d of G.decisions ?? []) L.push(`- Decision: ${d.by} / ${d.at} / source=${d.source} — ${d.text}`);
-  L.push('', 'A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board\'s evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `journey` = a journey record pinned to the published release (supporting checks can make it FAIL, never PASS); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. No gate is ever typed PASS.', '');
+  // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the declared release candidate (or none)
+  L.push('', G.candidate ? `Release candidate: \`${G.candidate.commit}\` (${G.candidate.by} / ${G.candidate.at}).` : 'Release candidate: none declared (`gGates.candidate` = { commit, at, by: owner | lane R }). Until then G19 and the freshness part of G24 are NOT_RUN.');
+  L.push('', 'A G gate takes its status only from its source: `lean` = the status of that LEAN gate on the board; `checks` = its own test files under the board\'s evidence rule (PASS only when every file passes on current evidence; skip, stale or never run = NOT_RUN); `journey` = a journey record pinned to the published release (supporting checks can make it FAIL, never PASS); `receipt` = receipts measured on the pinned published release (a source-tree receipt is NOT_RUN, `notMeasurable` for that release is FAIL); `none` = no source yet, always NOT_RUN. A candidate receipt (`tools/candidate-receipt.mjs`: full suite + pre-merge gate on the candidate commit) counts only for the declared candidate; another commit is NOT_RUN (stale). `approval` = the owner\'s approval recorded for the declared candidate commit (another author or commit is NOT_RUN); `readme-section` = the README section\'s bullets equal a declared list (no list = NOT_RUN). A candidate review (`candidate-review@1`, by lane R or the owner) counts only when every area and every checked app pass on the candidate commit. A gate with parts is the worst of its parts. No gate is ever typed PASS.', '');
   L.push('| Gate | Claim | Used by | Source | Evidence / test | Status | Why |', '|---|---|---|---|---|---|---|');
   for (const g of G.gates) {
     const s = st.get(g.id) ?? { status: 'NOT_RUN', why: '' };
-    const ev = g.source.kind === 'lean' ? g.source.ref : g.source.kind === 'journey' ? [`journey ${g.source.journey} on the target release`, ...(g.source.checks ?? []).map((c) => `supporting: \`${c}\``)].join('<br>') : g.source.kind === 'receipt' ? g.source.receipts.map((x) => `\`${x.file}\` (${x.type}, on the target release)`).join('<br>') : g.source.kind === 'checks' ? g.source.checks.map((c) => `\`${c}\``).join('<br>') : `no source yet${g.source.note ? ` — ${g.source.note}` : ''}`;
-    L.push(`| ${g.id} | ${g.claim} | ${(used.get(g.id) ?? []).join(', ') || '—'} | ${g.source.kind} | ${ev} | ${s.status} | ${s.why} |`);
+    // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — a gate with parts lists each part (claim · source · evidence); candidate receipts name their folder
+    // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — evidence text for approval / readme-section sources and candidate-tag receipts
+    const evOf = (src) => src.kind === 'approval' ? 'the owner\'s approval recorded in `gGates.candidate.approved` for the candidate commit' : src.kind === 'readme-section' ? `\`${src.file}\` section "${src.heading}" matches ${src.items ? `the declared list (${src.items.length})` : 'a declared list (none declared yet)'}` : src.kind === 'receipt' && src.on === 'candidate-tag' ? src.receipts.map((x) => `\`${x.file}\` (${x.type}, on the candidate's release tag)`).join('<br>') : src.kind === 'lean' ? src.ref : src.kind === 'journey' ? [`journey ${src.journey} on the target release`, ...(src.checks ?? []).map((c) => `supporting: \`${c}\``)].join('<br>') : src.kind === 'receipt' ? src.receipts.map((x) => CANDIDATE_RECEIPTS.includes(x.type) ? `\`${x.dir}/<candidate sha12>${x.type === 'candidate-review' ? '.review' : ''}.json\` (${x.type}, on the candidate commit)` : `\`${x.file}\` (${x.type}, on the target release)`).join('<br>') : src.kind === 'checks' ? src.checks.map((c) => `\`${c}\``).join('<br>') : `no source yet${src.note ? ` — ${src.note}` : ''}`;
+    const ev = Array.isArray(g.parts) ? g.parts.map((p, i) => `${i + 1}. ${p.claim} — ${p.source.kind}: ${evOf(p.source)}`).join('<br>') : evOf(g.source);
+    L.push(`| ${g.id} | ${g.claim} | ${(used.get(g.id) ?? []).join(', ') || '—'} | ${Array.isArray(g.parts) ? 'parts' : g.source.kind} | ${ev} | ${s.status} | ${s.why} |`);
   }
   const undef = Array.from({ length: 24 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`).filter((id) => !G.gates.some((g) => g.id === id));
   L.push('', `Not drafted (no FR01–FR10 gate needs them): ${undef.join(', ') || 'none'}.`, '');
@@ -345,9 +457,11 @@ if (isMain) {
   }
   // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — receipts and the target tag for 'receipt' G sources
   const readReceipt = (f) => { try { return JSON.parse(readFileSync(path.join(ROOT, f), 'utf8')); } catch { return null; } };
+  // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — README sections for 'readme-section' sources
+  const readText = (f) => { try { return readFileSync(path.join(ROOT, f), 'utf8'); } catch { return null; } };
   // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — journey statuses before the board, for 'journey' G sources
   const journeysForG = journeyStatus(read(JFILES.defs), loadRecords(ROOT).records);
-  const b = board(rubric, evidence, current, { tag: read(JFILES.defs).target?.tag, readReceipt, journeys: journeysForG });
+  const b = board(rubric, evidence, current, { tag: read(JFILES.defs).target?.tag, readReceipt, readText, journeys: journeysForG });
   // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 — journey records feed the M2A gates
   const jdefs = read(JFILES.defs);
   const journeys = journeyStatus(jdefs, loadRecords(ROOT).records);

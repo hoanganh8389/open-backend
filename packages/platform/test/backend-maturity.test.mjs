@@ -199,6 +199,120 @@ test('committed G15 on v0.9.18: never PASS (the README path needs the setup scri
   if (tag === 'v0.9.18') assert.notEqual(sb.gGates.find((g) => g.id === 'G15').status, 'PASS');
 });
 
+// [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts: G19 reads candidate-suite@1 against gGates.candidate (failing test ⇒ FAIL, other
+//   commit ⇒ NOT_RUN stale, no candidate ⇒ NOT_RUN); G24 is three parts and the worst part wins (fresh receipt alone never makes it PASS); only lane R or the owner
+//   declare a candidate; a gate with parts is scorable only when every part has a source.
+test('G19 / G24: candidate receipt status, parts, candidate.by rule, scorable, G-GATES.md', () => {
+  const C1 = 'c'.repeat(40); const C2 = 'd'.repeat(40);
+  const row = (o = {}) => ({ file: 'x.test.mjs', status: 'pass', ms: 1, tests: 1, pass: 1, fail: 0, cancelled: 0, skipped: 0, todo: 0, skips: [], failures: [], ...o });
+  const rcpt = (o = {}) => ({ schema: 'candidate-suite@1', commit: C1, clean: true, partial: false, build: { ok: true }, gate: { ok: true }, suite: { files: [row()] }, ...o });
+  const G19 = { id: 'G19', claim: 'c', source: { kind: 'receipt', receipts: [{ type: 'candidate-suite', dir: 'docs/receipts/candidate' }] } };
+  const G24 = { id: 'G24', claim: 'c', parts: [{ claim: 'fresh', source: { kind: 'receipt', receipts: [{ type: 'candidate-fresh', dir: 'docs/receipts/candidate' }] } }, { claim: 'readme', source: { kind: 'none' } }, { claim: 'limits', source: { kind: 'checks', checks: ['t.test.mjs'] } }] };
+  const files = {}; const ctx = (candidate) => ({ candidate, readReceipt: (f) => files[f] ?? null });
+  const st = (g, c) => B.gGateStatus(g, {}, ev([{ name: 'a', status: 'pass' }]), same, ctx(c));
+  assert.equal(st(G19, undefined).status, 'NOT_RUN', 'no candidate declared');
+  assert.equal(st(G19, C1).status, 'NOT_RUN', 'no receipt for the candidate');
+  files[`docs/receipts/candidate/${C1.slice(0, 12)}.json`] = rcpt();
+  assert.equal(st(G19, C1).status, 'PASS');
+  files[`docs/receipts/candidate/${C1.slice(0, 12)}.json`] = rcpt({ suite: { files: [row(), row({ status: 'fail', fail: 1, failures: ['planted'] })] } });
+  assert.equal(st(G19, C1).status, 'FAIL', 'a planted failing test');
+  files[`docs/receipts/candidate/${C2.slice(0, 12)}.json`] = rcpt();
+  const stale = st(G19, C2);
+  assert.equal(stale.status, 'NOT_RUN', 'receipt of another commit filed under the candidate'); assert.match(stale.why, /stale/);
+  files[`docs/receipts/candidate/${C1.slice(0, 12)}.json`] = rcpt();
+  const g24 = st(G24, C1);
+  assert.equal(g24.status, 'NOT_RUN', 'a fresh receipt alone does not make G24 PASS'); assert.equal(g24.source, 'parts');
+  assert.deepEqual(g24.parts.map((p) => p.status), ['PASS', 'NOT_RUN', 'PASS']);
+  assert.equal(st(G24, C2).parts[0].status, 'NOT_RUN', 'freshness: stale receipt');
+  assert.equal(B.gGateStatus(G24, {}, ev([{ name: 'a', status: 'fail' }], 'h1', 1), same, ctx(C1)).status, 'FAIL', 'any FAIL part ⇒ FAIL');
+  const base = { version: 'v', profile: 'P', pillars: [pillar({ owner: 'o' })], deferred: [], blockers: [], gates: [], releaseGates: { gates: [{ id: 'FR08', lane: 'OB-L0', what: 'w', mapsTo: ['G19', 'G24'], journey: [] }] },
+    gGates: { label: 'l', note: 'n', gates: [G19, G24] } };
+  assert.deepEqual(B.validateRubric(base, () => true), []);
+  const v = (gg) => B.validateRubric({ ...base, gGates: { ...base.gGates, ...gg } }, () => true).join();
+  for (const by of ['owner', 'lane R']) assert.equal(v({ candidate: { commit: C1, at: '2026-12-30', by } }), '');
+  for (const bad of [{ commit: C1, at: '2026-12-30', by: 'OB-L3' }, { commit: 'abc', at: '2026-12-30', by: 'owner' }, { commit: C1, by: 'owner' }]) assert.match(v({ candidate: bad }), /only lane R or the owner/);
+  assert.match(v({ gates: [{ ...G24, source: { kind: 'none' } }] }), /source or parts, not both/);
+  assert.match(v({ gates: [{ id: 'G24', claim: 'c', parts: [G24.parts[0]] }] }), /at least two parts/);
+  assert.match(v({ gates: [{ ...G19, source: { kind: 'receipt', receipts: [{ type: 'candidate-suite', file: 'x.json' }] } }] }), /names a folder/);
+  assert.deepEqual(B.frScorable(base.releaseGates.gates[0], base), { scorable: false, missing: ['G24'] }, 'G24 has a part with no source');
+  const b = B.board({ ...base, gGates: { ...base.gGates, candidate: { commit: C1, at: '2026-12-30', by: 'owner' } } }, ev([{ name: 'a', status: 'pass' }]), same, { readReceipt: (f) => files[f] ?? null });
+  assert.deepEqual(b.gGates.map(({ id, status }) => [id, status]), [['G19', 'PASS'], ['G24', 'NOT_RUN']], 'candidate taken from the rubric');
+  const doc = B.renderGGates({ ...base, gGates: { ...base.gGates, candidate: { commit: C1, at: '2026-12-30', by: 'owner' } } }, b);
+  assert.match(doc, /Release candidate: `c{40}` \(owner \/ 2026-12-30\)/);
+  assert.match(doc, /\| G24 \| c \| FR08 \| parts \| 1\. fresh — receipt: `docs\/receipts\/candidate\/<candidate sha12>\.json` \(candidate-fresh, on the candidate commit\)<br>2\. readme — none: no source yet/);
+  assert.match(B.renderGGates(base, B.board(base, ev([{ name: 'a', status: 'pass' }]), same)), /Release candidate: none declared/);
+});
+
+// [2026-12-30 11:19 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — G22 review receipt, G23 owner approval, G24 README-steps-on-candidate-tag and
+//   preview-limits parts: a missing record, the wrong commit and the wrong reviewer / approver give NOT_RUN; a failed area / app or a section mismatch gives FAIL;
+//   FR08 / FR10 become scorable and the committed rubric keeps them NOT_RUN (no record is written by the tool).
+test('FR08 / FR10 sources: G22 review, G23 approval, G24 candidate-tag + preview limits', () => {
+  const C1 = 'c'.repeat(40); const C2 = 'd'.repeat(40);
+  const rv = (o = {}) => ({ schema: 'candidate-review@1', commit: C1, reviewer: 'lane R', at: '2026-12-30', areas: { trust: { result: 'pass' }, uar: { result: 'pass' }, t09: { result: 'pass' } }, appsChecked: [{ app: 'open-ketoan', result: 'pass' }], ...o });
+  assert.equal(B.reviewStatus(rv(), undefined).status, 'NOT_RUN', 'no candidate');
+  assert.equal(B.reviewStatus(null, C1).status, 'NOT_RUN', 'missing record');
+  assert.match(B.reviewStatus(rv(), C2).why, /stale/, 'wrong commit');
+  assert.equal(B.reviewStatus(rv(), C2).status, 'NOT_RUN');
+  assert.equal(B.reviewStatus(rv({ reviewer: 'OB-L3' }), C1).status, 'NOT_RUN', 'wrong reviewer');
+  assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'pass' } } }), C1).status, 'NOT_RUN', 'T09 not reviewed');
+  assert.equal(B.reviewStatus(rv({ appsChecked: undefined }), C1).status, 'NOT_RUN', 'apps not recorded');
+  assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'fail' }, t09: { result: 'pass' } } }), C1).status, 'FAIL', 'an area fails');
+  assert.equal(B.reviewStatus(rv({ appsChecked: [{ app: 'open-kiot', result: 'fail' }] }), C1).status, 'FAIL', 'an app fails');
+  assert.equal(B.reviewStatus(rv({ reviewer: 'owner' }), C1).status, 'PASS');
+  const G22 = { id: 'G22', claim: 'c', source: { kind: 'receipt', receipts: [{ type: 'candidate-review', dir: 'docs/receipts/candidate' }] } };
+  const files = { [`docs/receipts/candidate/${C1.slice(0, 12)}.json`]: { schema: 'candidate-suite@1' } };
+  const ctx = (o) => ({ readReceipt: (f) => files[f] ?? null, ...o });
+  assert.equal(B.gGateStatus(G22, {}, null, same, ctx({ candidate: C1 })).status, 'NOT_RUN', 'the suite receipt is not a review');
+  files[`docs/receipts/candidate/${C1.slice(0, 12)}.review.json`] = rv();
+  assert.equal(B.gGateStatus(G22, {}, null, same, ctx({ candidate: C1 })).status, 'PASS', 'read from <sha12>.review.json');
+  // G23
+  const G23 = { id: 'G23', claim: 'c', source: { kind: 'approval' } };
+  const ap = { by: 'owner', at: '2026-12-30', source: 'chat', commit: C1 };
+  assert.equal(B.approvalStatus(undefined).status, 'NOT_RUN', 'no candidate');
+  assert.equal(B.approvalStatus({ commit: C1 }).status, 'NOT_RUN', 'missing approval');
+  assert.equal(B.approvalStatus({ commit: C1, approved: { ...ap, by: 'lane R' } }).status, 'NOT_RUN', 'wrong approver');
+  assert.match(B.approvalStatus({ commit: C2, approved: ap }).why, /stale/, 'approval of another commit');
+  assert.equal(B.gGateStatus(G23, {}, null, same, { candidateInfo: { commit: C1, approved: ap } }).status, 'PASS');
+  // G24 part 2: release receipt on the candidate's tag
+  const G15r = [{ type: 'ob09-r2-quickstart', file: 'q.json' }];
+  const P2 = { id: 'G24', source: { kind: 'receipt', on: 'candidate-tag', receipts: G15r } };
+  const q = { release: 'v0.9.19', modes: { a: { runs: [{ ok: true }] } } };
+  const rq = (rec) => ({ readReceipt: () => rec });
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq(q), tag: 'v0.9.19' }).status, 'NOT_RUN', 'no candidate tag: the target tag is not used');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq(null), candidateTag: 'v0.9.19' }).status, 'NOT_RUN', 'missing receipt');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq({ ...q, release: 'v0.9.18' }), candidateTag: 'v0.9.19' }).status, 'NOT_RUN', 'receipt of another release');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq({ ...q, modes: { a: { runs: [{ ok: false }] } } }), candidateTag: 'v0.9.19' }).status, 'FAIL');
+  assert.equal(B.gGateStatus(P2, {}, null, same, { ...rq(q), candidateTag: 'v0.9.19' }).status, 'PASS');
+  // G24 part 3: README preview limits
+  const md = '# x\n\n## Preview limits\n\n- no SLA\n- single node\n\n## Next\n- other\n';
+  const P3 = { id: 'G24', source: { kind: 'readme-section', file: 'README.md', heading: 'Preview limits', items: ['single node', 'no SLA'] } };
+  const rs = (src, m) => B.gGateStatus(src, {}, null, same, { readText: () => m }).status;
+  assert.deepEqual(B.sectionBullets(md, 'Preview limits'), ['no SLA', 'single node']);
+  assert.equal(rs({ ...P3, source: { ...P3.source, items: undefined } }, md), 'NOT_RUN', 'no declared list');
+  assert.equal(rs(P3, null), 'NOT_RUN', 'README not read');
+  assert.equal(rs(P3, '# x\n'), 'FAIL', 'section missing');
+  assert.equal(rs({ ...P3, source: { ...P3.source, items: ['no SLA'] } }, md), 'FAIL', 'extra limit in README');
+  assert.equal(rs({ ...P3, source: { ...P3.source, items: ['no SLA', 'single node', 'beta API'] } }, md), 'FAIL', 'declared limit missing');
+  assert.equal(rs(P3, md), 'PASS');
+  // validator
+  const base = { pillars: [pillar()], gates: [], gGates: { label: 'l', note: 'n', gates: [G22, G23, { id: 'G24', claim: 'c', parts: [{ claim: 'a', source: P2.source }, { claim: 'b', source: P3.source }] }] } };
+  const v = (gg, ex = () => true) => B.validateRubric({ ...base, gGates: { ...base.gGates, ...gg } }, ex).join();
+  assert.equal(v({}), '');
+  assert.equal(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', tag: 'v0.9.19', approved: ap } }), '');
+  assert.match(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', approved: { ...ap, by: 'lane R' } } }), /approved needs/, 'only the owner approves');
+  assert.match(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', approved: { ...ap, commit: undefined } } }), /approved needs/, 'approval names its commit');
+  assert.match(v({ candidate: { commit: C1, at: '2026-12-30', by: 'lane R', tag: '0.9.19' } }), /release tag/);
+  assert.match(v({ gates: [{ ...G23, source: { kind: 'checks', checks: ['t.test.mjs'], on: 'candidate-tag' } }] }), /'on' is only/);
+  assert.match(v({ gates: [{ id: 'G24', claim: 'c', source: { kind: 'readme-section', file: 'README.md', heading: 'Preview limits', items: [] } }] }), /non-empty list/);
+  assert.match(v({ gates: [{ id: 'G24', claim: 'c', source: { kind: 'readme-section', file: 'gone.md', heading: 'h' } }] }, (f) => f !== 'gone.md'), /path not found gone.md/);
+  // committed rubric: FR08 / FR10 scorable, still NOT_RUN
+  const r = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/rubric.json'), 'utf8'));
+  for (const id of ['FR08', 'FR10']) assert.deepEqual(B.frScorable(r.releaseGates.gates.find((x) => x.id === id), r), { scorable: true, missing: [] }, id);
+  const sb = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/SCOREBOARD.json'), 'utf8'));
+  const gs = Object.fromEntries((sb.gGates ?? []).map((x) => [x.id, x.status]));
+  for (const id of ['G22', 'G23', 'G24']) assert.equal(gs[id], 'NOT_RUN', `${id} has no record yet`);
+});
+
 // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source (OB-L0) — G01 is decided by the J01 record on the published release;
 //   source-tree checks are supporting only: they can make it FAIL, never PASS on their own
 test('G01 journey source: source-tree checks alone NOT_RUN; a supporting FAIL fails; the release record passes', () => {
