@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:23 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 -->
+- **Typed action calls from TypeScript (OB07-R2).** New `bizcity client types --url <server> | --from <openapi.json> [--out actions.ts]` writes one `Actions` type (input and output per action id) from the app's own OpenAPI document; no new dependency, types only (no URL, token or key in the file). `createClient<Actions>()` from `@bizcity/web-shell/api-client` then rejects an unknown action id, an unknown or missing field and a wrong field type at compile time; `createClient()` without a type argument works as before. The tarball template README has a **Typed calls from TypeScript** block, run by the test on the packed app. Not typed yet: list rows (the core publishes them as open records) and columns built with `z.custom` stay `unknown`.
+
 <!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
 - **Upgrade notes: users and roles.** `docs/UPGRADING-AFTER-0.9.18.md` §15 and checklist item 8: `createServer({ auth: true })` mounts user administration and roles (#1293), with what needs `users:read` / `users:write` and a fresh password, `userAdmin: false`, the console Users and Roles screens (#1298, #1300), and units not resolved yet (fail closed). The page lists the coming security entry for the per-process action registry (OB-L1) as not yet written.
 

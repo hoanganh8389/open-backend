@@ -153,6 +153,30 @@ The same steps run as a script in the open-backend repository, `examples/lean-cl
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
+<!-- [2026-12-31 03:15 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 — typed calls; packages/server/test/ob07-r2-client-types.test.mjs runs this command against the template and type-checks a consumer -->
+#### Typed calls from TypeScript (release after 0.9.18)
+
+Write the types of your app's actions once from its OpenAPI document, then give them to the client: TypeScript then rejects an unknown action id, a missing or misspelt input field, and a wrong use of the output, before the program runs.
+
+<!-- bizcity:client-types -->
+```bash
+# a session token (or BIZCITY_API_KEY) that can call the actions your program uses: the document lists only what its reader may call
+export BIZCITY_TOKEN=<accessToken>
+npx bizcity client types --url http://127.0.0.1:4100 --out actions.ts
+unset BIZCITY_TOKEN
+```
+
+```ts
+import { createClient } from '@bizcity/web-shell/api-client';
+import type { Actions } from './actions.js';
+
+const api = createClient<Actions>({ base: 'http://127.0.0.1:4100' });
+const note = await api.call('hello.note.create', { title: 'Hi' });   // { titel: 'Hi' } or 'hello.notes.create' does not compile
+const page = await api.list('hello.note.list', { limit: 20 });       // page.items: rows of hello.note
+```
+
+The file holds types only (`Actions`: action id ⇒ `{ input; output }`), never the URL, the token or a key; commit it, and run the command again after the actions change. `--from openapi.json` reads a saved document instead. Without the type argument the client is untyped, as above.
+
 <!-- [2026-12-31 12:30 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — a program with a scoped API key, no password and no admin secret; the block below is run as is by the open-backend test fr05-api-key-guide -->
 ### Call it from a program with a scoped API key
 

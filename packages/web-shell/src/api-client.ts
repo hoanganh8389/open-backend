@@ -148,10 +148,37 @@ export interface ApiClient {
   listAll<T = Record<string, unknown>>(actionId: string, input?: Record<string, unknown>): AsyncGenerator<T, void, undefined>;
 }
 
+// [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 — typed calls: `bizcity client types` writes `Actions` (id ⇒ { input; output }) from the app's
+//   OpenAPI; `createClient<Actions>()` checks the id, the input and the output at compile time. Same runtime; without a type argument nothing changes.
+/**
+ * Shape of an action map written by `bizcity client types`: action id ⇒ its input and output types.
+ * @bizcity-role CTR
+ */
+export type ActionMapOf<A> = { [K in keyof A]: { input: unknown; output: unknown } };
+/** Row type of a list action's output (`{ data: Row[]; meta }`); other shapes ⇒ a plain record. */
+type RowOf<O> = O extends { data?: ReadonlyArray<infer R> | null } ? R : Record<string, unknown>;
+/** Arguments of `call`: the input may be left out only when every field of it is optional. */
+type CallArgs<I> = {} extends I ? [input?: I, opts?: { idempotencyKey?: string }] : [input: I, opts?: { idempotencyKey?: string }];
+/**
+ * Client returned by `createClient<Actions>()`: `call`, `list` and `listAll` take only ids of `A`, check the input and return the output type.
+ * @bizcity-role CTR INT
+ */
+export interface TypedApiClient<A extends ActionMapOf<A>> extends Omit<ApiClient, 'call' | 'list' | 'listAll'> {
+  /** Call an action by id with its typed input; returns its typed output. Writes carry `idempotencyKey` (given or fresh). */
+  call<K extends keyof A & string>(actionId: K, ...args: CallArgs<A[K]['input']>): Promise<A[K]['output']>;
+  /** One page of a list action; `limit`, `cursor` and filters in `input`. */
+  list<K extends keyof A & string>(actionId: K, input?: Partial<A[K]['input']> & { limit?: number; cursor?: string }): Promise<ListPage<RowOf<A[K]['output']>>>;
+  /** Every row of a list action, page after page. */
+  listAll<K extends keyof A & string>(actionId: K, input?: Partial<A[K]['input']> & { limit?: number }): AsyncGenerator<RowOf<A[K]['output']>, void, undefined>;
+}
+
 /**
  * Create an API client of an Open Backend app (login, call actions by id with Idempotency-Key, cursor paging, typed errors).
+ * With a type argument (`createClient<Actions>()`, types from `bizcity client types`) calls are checked at compile time.
  * @bizcity-role INT RNT
  */
+export function createClient(o?: ClientOptions): ApiClient;
+export function createClient<A extends ActionMapOf<A>>(o?: ClientOptions): TypedApiClient<A>;
 export function createClient(o: ClientOptions = {}): ApiClient {
   const base = (o.base ?? '').replace(/\/+$/, '');
   const f = o.fetch ?? globalThis.fetch.bind(globalThis);

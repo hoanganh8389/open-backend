@@ -40,6 +40,7 @@ import { applyReceipt, applyReceipts, ledgerRegression, planReceipts, toolReceip
 import { migrateDraft, renderMigrateDraft } from './migrate-draft.mjs';
 // [2026-12-28 08:21 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB01R2 — init <dir>: app mới từ mẫu tarball-app đi kèm gói, không cần checkout lõi
 import { INIT_USAGE, initApp, renderInit } from './init.mjs';
+import { actionTypesFromOpenApi } from './client-types.mjs';
 import { checkMigrationMeta, CORE_MIGRATION_DIRS, latestRelease, migrationRange, renderMigrationMeta, stableTags, writeMigrationMeta } from './migration-meta.mjs';
 
 export const EXIT = Object.freeze({ OK: 0, FAILED: 1, USAGE: 2 });
@@ -59,7 +60,7 @@ export const REPAIR_ACTIONS = Object.freeze({
   'repair apply': { action: 'core.repair.apply', method: 'POST', path: '/api/v1/system/repair/apply' },
 });
 const READY_PATH = '/api/v1/system/health/ready';
-const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'migrate draft', 'init', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
+const CORE_COMMANDS = ['uif check', 'doctor', 'status', 'module list', 'module enable', 'module disable', 'module install', 'module uninstall', 'owner create', 'migrate plan', 'migrate apply', 'migrate meta', 'migrate draft', 'init', 'instance export', 'instance restore', 'instance backup', 'instance check', 'instance verify', 'module new', 'module check', 'module pack', 'module verify', 'dev link-core', 'template list', 'template check', 'template digest', 'template create', 'repair list', 'repair plan', 'repair apply', 'upgrade plan', 'upgrade apply', 'upgrade rollback', 'tool list', 'tool run', 'client types', 'release check', 'phase close-check', 'phase scoreboard', 'version', 'help'];
 const VALUE_FLAGS = new Set(['--jobs', '--dir', '--keep', '--prefix', '--admin-url', '--app', '--url', '--key', '--token', '--reason', '--by', '--policy', '--core', '--limit', '--label', '--id', '--owner', '--into', '--template', '--to', '--param', '--recipe', '--out', '--platform', '--release', '--plan', '--level', '--budget', '--ref', '--base', '--head', '--changed', '--kind', '--apps', '--cohort', '--evidence', '--release-report', '--receipt', '--tool-receipt', '--app-ledger', '--apply-receipt', '--from', '--since', '--core-from', '--runtime-role', '--port',
   // [2026-12-16 01:36 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b — cờ có giá trị của tool run intake.start / intake.report
   // [2026-12-16 02:39 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-AT-20 — cờ của tool run silk.new (--rule lặp được)
@@ -182,6 +183,13 @@ Upgrade (PHASE-009, ADR-0019 — development work trees only; never installs, co
                                            edited plan, then rewrites only the @bizcity/* pins. Journal in the git folder; a second apply
                                            changes nothing; an interrupted apply finishes on the next run. Then run the install yourself.
   upgrade rollback --plan <file>           restore the files that apply changed, only while they are unchanged since; never other edits.
+
+Typed client (OB07-R2):
+  client types (--from <openapi.json> | --url <base>) [--out <file.ts>]
+                                           TypeScript types of the app's actions (Actions: id ⇒ { input; output }) for
+                                           createClient<Actions>() of @bizcity/web-shell/api-client. --url reads GET <base>/api/v1/openapi.json
+                                           with --token / BIZCITY_TOKEN or --key / BIZCITY_API_KEY (the document lists what that reader may call).
+                                           The file holds types only: no URL, token or key. Without --out it prints the file.
 
 Pinned Platform tooling (PHASE-009, ADR-0019 D9 — Silk / Neuralese / Library at the commit this CLI's release pins):
   tool list [--platform <dir>]             the allowed operations, the pinned commit and where the tool was found (cache, checkout) or why not
@@ -724,6 +732,7 @@ const RENDER = {
   'migrate meta': (data) => renderMigrationMeta(data),
   'migrate draft': (data) => renderMigrateDraft(data),
   'init': (data) => renderInit(data),
+  'client types': (data) => (data.out ? `wrote ${data.out}: ${data.actions.length} action(s)` : data.text.trimEnd()),
   'phase close-check': (data) => renderClosure(data),
   'phase scoreboard': (data) => (data.schema ? renderScoreboard(data) : renderBoard(data)),
   'tool run': (data) => renderTool(data),
@@ -818,6 +827,26 @@ const LOCAL_HANDLERS = {
   'phase close-check': (rest, flags, env, cwd) => phaseCloseCmd(rest, flags, env, cwd),
   'phase scoreboard': (rest, flags, env, cwd) => phaseScoreboardCmd(rest, flags, env, cwd),
   'tool run': (rest, flags, env, cwd) => toolRunCmd(rest, flags, env, cwd),
+  // [2026-12-31 03:09 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 — the app's OpenAPI (a file, or a running app) ⇒ types-only TS; the reader's token is sent, never written
+  'client types': async (rest, flags, env, cwd) => {
+    if (rest.length || (flags.from && flags.url) || !(flags.from || flags.url || env.BIZCITY_SERVER)) throw usage('client types needs --from <openapi.json> or --url <base> (or BIZCITY_SERVER)', 'bizcity client types --url http://127.0.0.1:4100 --out src/actions.ts');
+    let openapi;
+    if (flags.from) {
+      const file = path.resolve(cwd, flags.from);
+      if (!existsSync(file)) throw new CliError('CLI_FILE_NOT_FOUND', `no file ${flags.from}`, { remedy: 'save the document with curl <base>/api/v1/openapi.json, or pass --url <base>' });
+      try { openapi = JSON.parse(readFileSync(file, 'utf8')); } catch { throw new CliError('CLI_OPENAPI_INVALID', `${flags.from} is not JSON`, { remedy: 'pass the OpenAPI document the app serves at /api/v1/openapi.json' }); }
+    } else {
+      const { status, json } = await http(remoteTarget(flags, env), 'GET', '/api/v1/openapi.json');
+      if (status !== 200) throw apiError(status, json);
+      openapi = json;
+    }
+    let r; try { r = actionTypesFromOpenApi(openapi, { cliVersion: CLI_VERSION }); } catch (e) { throw new CliError(e.code ?? 'CLI_OPENAPI_INVALID', e.message, { remedy: e.remedy }); }
+    if (!r.actions.length) throw new CliError('CLI_NO_ACTIONS', 'the document lists no action', { remedy: 'the document lists what its reader may call: pass --token / --key of a user who can call the actions your program uses (and check the app mounts openApi: true)' });
+    if (!flags.out) return { text: r.text, actions: r.actions };
+    const out = path.resolve(cwd, flags.out);
+    writeFileSync(out, r.text);
+    return { out: path.relative(cwd, out) || out, actions: r.actions };
+  },
 };
 
 /** Chạy một lệnh; trả mã thoát. `io.stdout / io.stderr` nhận chuỗi. */
