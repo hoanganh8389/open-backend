@@ -24,7 +24,7 @@ pnpm install
 export DATABASE_URL=postgres://owner:pass@localhost:5432/myapp JWT_SECRET=<at least 16 random characters> NODE_ENV=production
 node ops.mjs migrate
 node ops.mjs install
-node main.mjs            # prints READY; GET /api/v1/workspace answers 401 until someone signs in
+node main.mjs            # prints READY <state> <address>; GET /api/v1/workspace answers 401 until someone signs in
 ```
 
 ## Check it

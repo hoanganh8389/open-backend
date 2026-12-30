@@ -204,6 +204,8 @@ export interface ServerStatus {
   egress?: EgressMode;
   // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — set while a migration is not applied: readiness is 503 and every write is refused until the migrate operation runs
   notReady?: 'UAR_SCHEMA_PENDING';
+  // [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT — the address the server is really bound to, set by start() (PORT=0 ⇒ the port the OS picked): http://host:port, IPv6 in brackets
+  url?: string;
 }
 
 /**
@@ -261,6 +263,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const root = opts.root ?? process.env.OPENSILK_ROOT ?? undefined; // UAR-AT-05
   let state: InstanceState = 'CREATED';
   let startedAt: string | null = null;
+  let boundUrl: string | null = null;
   const move = (ev: InstanceEvent): void => {
     const next = decideInstance(state, ev);
     if (!next) throw new UarError('UAR_STATE', `invalid transition ${state} --${ev}-->`);
@@ -582,13 +585,16 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         if (opts.events) stopEvents = core.startEventRuntime(app.log as never);
       } catch (e) { await stopEvents?.().catch(() => {}); stopEvents = null; move('start_failed'); throw e; }
       startedAt = new Date().toISOString();
+      // [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT — read the bound address back from the socket, not from the options (port 0 asks the OS for a free port)
+      const a = app.server.address();
+      boundUrl = a && typeof a === 'object' ? `http://${a.family === 'IPv6' || a.family === (6 as never) ? `[${a.address}]` : a.address}:${a.port}` : null;
       move('started');
       const r = await readiness();
       if (!r.ok || Object.values(r.checks).some((v) => v.startsWith('warn'))) move('degrade');
       // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
       if (schemaHold) { if (loggerOpt) app.log.warn({ notReady: 'UAR_SCHEMA_PENDING' }, schemaHold); else process.emitWarning(schemaHold, 'BizcitySchema'); }
     },
-    status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}) }),
+    status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}), ...(boundUrl ? { url: boundUrl } : {}) }),
     readiness,
     async close() {
       if (closed) return;
