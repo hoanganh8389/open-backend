@@ -746,8 +746,9 @@ function EvidenceList({ route }) {
       empty: { title: Object.keys(f).length ? t('evl.emptyOne') : t('evl.empty'), desc: t('evl.emptyHint') } }, (d) => {
       const rows = evidenceListRows([...d.data.items, ...more.items]);
       const open = (id) => go({ ...base, ...f, ev: id });
+      // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — the list table is marked oc-evlist so the opened record's tables below are not counted as list rows
       return h('div', { className: 'oc-card' },
-        h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['seq', 'at', 'actor', 'action', 'object', 'result'].map((k) => h('th', { key: k }, t(`evl.h.${k}`))), h('th', null))),
+        h('table', { className: 'oc-tb oc-cards oc-evlist' }, h('thead', null, h('tr', null, ['seq', 'at', 'actor', 'action', 'object', 'result'].map((k) => h('th', { key: k }, t(`evl.h.${k}`))), h('th', null))),
           h('tbody', null, rows.map((r) => h('tr', { key: r.key, className: route.ev === r.id ? 'oc-sel' : undefined },
             h('td', { 'data-l': t('evl.h.seq') }, mono(r.seq)),
             h('td', { 'data-l': t('evl.h.at') }, when(r.at, locale)),

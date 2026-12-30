@@ -237,7 +237,8 @@ test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab
 // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
 //   a row opens below with its changes (never in the list), Clear filters
 test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
-  const rows = `document.querySelectorAll('.oc-main tbody tr').length`;
+  // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — count list rows only (the opened record has its own tables)
+  const rows = `document.querySelectorAll('.oc-main table.oc-evlist tbody tr').length`;
   const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
   const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
@@ -249,7 +250,7 @@ test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, ope
   // a filter replaces the history entry and lives in the URL
   const h0 = await b.js('history.length');
   await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
-  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
+  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main table.oc-evlist tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
   assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
   assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
   await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
