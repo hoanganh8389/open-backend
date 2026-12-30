@@ -2,16 +2,16 @@
   "schema": "lean10-footprint@1",
   "preconditions": [
     "A PostgreSQL server is already running and reachable with a role allowed to CREATE DATABASE; every install and every workload run gets a new empty database. PostgreSQL itself (one of the two services) is not measured here.",
-    "Node.js and npm are already installed (versions in machine). The core comes from release tarballs packed from the current source before the runs; each install is a new folder outside the repository that never reads a core checkout.",
+    "Node.js and npm are already installed (versions in machine). The core and CLI come from the published GitHub Release named in artifact, downloaded once and checked against the release digest and SHA256SUMS before the runs; every quick start line runs as written; each install is a new folder outside the repository that never reads a core checkout.",
     "Installs share one npm cache filled by an uncounted priming install, so network speed does not change the footprint. Port 4100 on 127.0.0.1 is free; runs are sequential on one machine.",
     "Install footprint: resident memory of the app process (Windows working set, elsewhere ps rss), read about 2 s after the quick start first authenticated CRUD; node_modules size of the app folder; database size (pg_database_size) at that moment.",
     "Workload: the owner-approved PS-01 load (Q-STAB-2 A, 2026-12-18): seed_rows through the core import path, then rounds × concurrency on the golden module through runAction in one load process (no HTTP). Recorded: latency p50 / p95 / p99, error count, load-process RSS before and after the measured rounds, database size after.",
     "Measured only: no footprint target is set. PS-01 latency limits count only on the linux-ref profile; on any other profile the numbers are published and not counted against any target. Other load on the machine is not controlled; other sessions on the shared PostgreSQL are sampled every 10 s during the runs and reported (concurrentDbActivity)."
   ],
-  "generatedAt": "2026-12-30T13:50:58.359Z",
+  "generatedAt": "2026-12-30T14:25:50.360Z",
   "version": "0.9.18",
   "source": {
-    "commit": "440279b880834cb2d2d56d3f214e14ac1f9f9942",
+    "commit": "356ac89fa22a8f39bee799137c43073a91383489",
     "dirty": false
   },
   "commands": [
@@ -30,6 +30,75 @@
     "curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\" -H \"idempotency-key: first-note-0001\" -H \"content-type: application/json\" -d '{\"title\":\"first note\"}'",
     "curl http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\""
   ],
+  "release": "v0.9.18",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.18",
+    "publishedAt": "2026-12-30T01:36:58Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.18.tgz",
+        "sha256": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "releaseDigest": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "sums": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9"
+      },
+      {
+        "name": "bizcity-cli-0.9.18.tgz",
+        "sha256": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "releaseDigest": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "sums": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b"
+      },
+      {
+        "name": "bizcity-contracts-0.9.18.tgz",
+        "sha256": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "releaseDigest": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "sums": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.18.tgz",
+        "sha256": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "releaseDigest": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "sums": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0"
+      },
+      {
+        "name": "bizcity-platform-0.9.18.tgz",
+        "sha256": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "releaseDigest": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "sums": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c"
+      },
+      {
+        "name": "bizcity-server-0.9.18.tgz",
+        "sha256": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "releaseDigest": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "sums": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e"
+      },
+      {
+        "name": "bizcity-testing-0.9.18.tgz",
+        "sha256": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "releaseDigest": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "sums": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.18.tgz",
+        "sha256": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "releaseDigest": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "sums": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "releaseDigest": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "sums": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "releaseDigest": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "sums": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7"
+      }
+    ]
+  },
   "machine": {
     "profile": "windows-dev",
     "os": "Windows_NT 10.0.26300 x64",
@@ -38,7 +107,7 @@
     "memGb": 64,
     "node": "v24.15.0",
     "npm": "11.12.1",
-    "postgres": "16.15 (Debian 16.15-1.pgdg13+2)",
+    "postgres": "16.15",
     "superuserLogin": true
   },
   "countsAgainstTarget": false,
@@ -56,46 +125,46 @@
     "runs": [
       {
         "ok": true,
-        "totalS": 42,
+        "totalS": 45.6,
         "footprint": {
-          "appRssMb": 134.7,
-          "nodeModulesMb": 50.3,
+          "appRssMb": 128.1,
+          "nodeModulesMb": 47.9,
           "dbMb": 11.8
         }
       },
       {
         "ok": true,
-        "totalS": 41.1,
+        "totalS": 31.2,
         "footprint": {
-          "appRssMb": 140.2,
-          "nodeModulesMb": 50.3,
-          "dbMb": 11.9
+          "appRssMb": 127.1,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
         }
       },
       {
         "ok": true,
-        "totalS": 36.6,
+        "totalS": 27.4,
         "footprint": {
-          "appRssMb": 135.2,
-          "nodeModulesMb": 50.3,
-          "dbMb": 11.9
+          "appRssMb": 127.1,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
         }
       },
       {
         "ok": true,
-        "totalS": 34.1,
+        "totalS": 32.4,
         "footprint": {
-          "appRssMb": 134.7,
-          "nodeModulesMb": 50.3,
-          "dbMb": 11.9
+          "appRssMb": 127.7,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
         }
       },
       {
         "ok": true,
-        "totalS": 36.7,
+        "totalS": 30.2,
         "footprint": {
-          "appRssMb": 135.1,
-          "nodeModulesMb": 50.3,
+          "appRssMb": 126.7,
+          "nodeModulesMb": 47.9,
           "dbMb": 11.8
         }
       }
@@ -105,23 +174,240 @@
       "passed": 5,
       "failed": 0,
       "appRssMb": {
-        "median": 135.1,
-        "max": 140.2
+        "median": 127.1,
+        "max": 128.1
       },
       "nodeModulesMb": {
-        "median": 50.3,
-        "max": 50.3
+        "median": 47.9,
+        "max": 47.9
       },
       "dbMb": {
-        "median": 11.9,
-        "max": 11.9
+        "median": 11.8,
+        "max": 11.8
       }
     }
   },
   "concurrentDbActivity": {
-    "samples": 31,
-    "busySamples": 0,
-    "databases": []
+    "samples": 25,
+    "busySamples": 1,
+    "databases": [
+      "ob_l2"
+    ]
+  },
+  "conditions": {
+    "quiet": false,
+    "reason": "host CPU 70-88% from sessions outside the window (editors, agents, other repos' tests); OB-L0 rule 2026-12-30: measure and mark not quiet; lane R and our lanes paused, ob-baseline-pg had no other session",
+    "before": [
+      "2026-12-30T14:25:43.658Z: host CPU load 42% (Win32_Processor), 3 node.exe processes on the host (other sessions' tools, editors, agents)",
+      "measuring PostgreSQL ob-baseline-pg (postgres 16, container on the same host): 0 other client session(s)",
+      "containers running (42): cake-api-1, cake-db-1, cake-web-1, chi-btnet-local-cron-1, chi-btnet-local-db-1, chi-btnet-local-wp-1, erp-backup-1, erp-db-1, fb017-local-cell-1, fb017-local-mockhub-1, fb017-wp-db-1, fb017-wp-wp-1, hub-ketoan-api-1, hub-ketoan-db-1, hub-ketoan-web-1, hub-local-hubdb-1, hub-local-wp-1, ketoan-db-1, ketoan-grafana-1, ketoan-node-exporter-1, ketoan-postgres-exporter-1, ketoan-web-1, kiot-db-1, kiot-local-db-1, kiot-r0-db-1, lane1-sd-pg, local-pgadmin, local-postgres, ob-baseline-pg, ob-ga-pg, ob-l2-rto-linux, ob-l4-drill-pg, ob-r18-pg, ob-r18-pg2, ok-b7-api-1, ok-b7-db-1, ok-b7-web-1, okt-thu-api-1, okt-thu-db-1, okt-thu-web-1, okt-wp-wp-1, okt-wp-wpdb-1",
+      "top container CPU: ob-baseline-pg 11.27%, okt-wp-wpdb-1 6.31%, ob-r18-pg2 6.28%, ok-b7-db-1 5.68%, ob-r18-pg 5.45%, okt-thu-api-1 4.80%, kiot-db-1 4.61%, kiot-r0-db-1 4.09%",
+      "stopped for the window by OB-L0: ketoan-cadvisor-1, ketoan-prometheus-1, ketoan-alertmanager-1, erp-odoo-1, ketoan-api-1; other lanes holding DB gates"
+    ],
+    "watch": [
+      "ob-r18-pg",
+      "ob-r18-pg2",
+      "ob-baseline-pg"
+    ],
+    "samples": [
+      {
+        "at": "2026-12-30T14:26:20.504Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 8.59,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 8.09,
+            "mem": "1.35GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 14.79,
+            "mem": "2.274GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:26:50.505Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 15.51,
+            "mem": "1.495GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 14.94,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 55.08,
+            "mem": "2.275GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:27:20.513Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 14.34,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 12.61,
+            "mem": "1.352GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 19.36,
+            "mem": "2.274GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:27:50.530Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 6.61,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.48,
+            "mem": "1.35GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 9.63,
+            "mem": "2.273GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:28:20.538Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 4.53,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 5.44,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 8.27,
+            "mem": "2.273GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:28:50.549Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 5.97,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 5.52,
+            "mem": "1.35GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 9.73,
+            "mem": "2.272GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:29:20.560Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 5.33,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.74,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 16.32,
+            "mem": "2.281GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T14:29:50.572Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 5.51,
+            "mem": "1.493GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.78,
+            "mem": "1.351GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 10.33,
+            "mem": "2.275GiB / 31.21GiB"
+          }
+        ]
+      }
+    ],
+    "after": {
+      "at": "2026-12-30T14:31:23.503Z",
+      "stats": [
+        {
+          "name": "ob-r18-pg",
+          "cpuPct": 4.53,
+          "mem": "1.492GiB / 31.21GiB"
+        },
+        {
+          "name": "ob-r18-pg2",
+          "cpuPct": 4.4,
+          "mem": "1.349GiB / 31.21GiB"
+        },
+        {
+          "name": "ob-baseline-pg",
+          "cpuPct": 11.02,
+          "mem": "2.281GiB / 31.21GiB"
+        }
+      ]
+    },
+    "summary": {
+      "ob-r18-pg": {
+        "samples": 8,
+        "medianCpuPct": 6.61,
+        "maxCpuPct": 15.51
+      },
+      "ob-r18-pg2": {
+        "samples": 8,
+        "medianCpuPct": 6.78,
+        "maxCpuPct": 14.94
+      },
+      "ob-baseline-pg": {
+        "samples": 8,
+        "medianCpuPct": 14.79,
+        "maxCpuPct": 55.08
+      }
+    }
   },
   "workload": {
     "name": "PS-01",
@@ -137,13 +423,13 @@
         "data": {
           "n": 1000,
           "errors": 0,
-          "p50Ms": 30.6,
-          "p95Ms": 50.8,
-          "p99Ms": 75.1,
-          "rssBeforeMb": 129.8,
-          "rssAfterMb": 221.5,
-          "heapBeforeMb": 25.3,
-          "heapAfterMb": 26,
+          "p50Ms": 32.3,
+          "p95Ms": 44.1,
+          "p99Ms": 65.8,
+          "rssBeforeMb": 113.4,
+          "rssAfterMb": 197.9,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.7,
           "dbMb": 17.9,
           "rounds": 1000,
           "concurrency": 4,
@@ -155,13 +441,13 @@
         "data": {
           "n": 1000,
           "errors": 0,
-          "p50Ms": 31.4,
-          "p95Ms": 70.5,
-          "p99Ms": 110.4,
-          "rssBeforeMb": 130.1,
-          "rssAfterMb": 215.3,
-          "heapBeforeMb": 25.3,
-          "heapAfterMb": 26,
+          "p50Ms": 34.1,
+          "p95Ms": 45.7,
+          "p99Ms": 55.1,
+          "rssBeforeMb": 116.1,
+          "rssAfterMb": 216.4,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.8,
           "dbMb": 17.9,
           "rounds": 1000,
           "concurrency": 4,
@@ -173,13 +459,31 @@
         "data": {
           "n": 1000,
           "errors": 0,
-          "p50Ms": 27.9,
-          "p95Ms": 71.9,
-          "p99Ms": 106.4,
-          "rssBeforeMb": 128.8,
+          "p50Ms": 34.7,
+          "p95Ms": 48.9,
+          "p99Ms": 71.5,
+          "rssBeforeMb": 116.6,
+          "rssAfterMb": 216.8,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.8,
+          "dbMb": 17.9,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 30.1,
+          "p95Ms": 40.7,
+          "p99Ms": 46.3,
+          "rssBeforeMb": 116.5,
           "rssAfterMb": 209.7,
-          "heapBeforeMb": 25.3,
-          "heapAfterMb": 25,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.7,
           "dbMb": 17.9,
           "rounds": 1000,
           "concurrency": 4,
@@ -191,31 +495,13 @@
         "data": {
           "n": 1000,
           "errors": 0,
-          "p50Ms": 28.4,
-          "p95Ms": 41.9,
-          "p99Ms": 68.5,
-          "rssBeforeMb": 129.4,
-          "rssAfterMb": 208.4,
-          "heapBeforeMb": 25.3,
-          "heapAfterMb": 25,
-          "dbMb": 17.9,
-          "rounds": 1000,
-          "concurrency": 4,
-          "seedRows": 10000
-        }
-      },
-      {
-        "ok": true,
-        "data": {
-          "n": 1000,
-          "errors": 0,
-          "p50Ms": 24.3,
-          "p95Ms": 34,
-          "p99Ms": 44.9,
-          "rssBeforeMb": 129.1,
-          "rssAfterMb": 208.5,
-          "heapBeforeMb": 25.3,
-          "heapAfterMb": 25,
+          "p50Ms": 31,
+          "p95Ms": 45.6,
+          "p99Ms": 55.7,
+          "rssBeforeMb": 116.6,
+          "rssAfterMb": 222.1,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.8,
           "dbMb": 17.9,
           "rounds": 1000,
           "concurrency": 4,
@@ -228,28 +514,28 @@
       "passed": 5,
       "failed": 0,
       "p50Ms": {
-        "median": 28.4,
-        "max": 31.4
+        "median": 32.3,
+        "max": 34.7
       },
       "p95Ms": {
-        "median": 50.8,
-        "max": 71.9
+        "median": 45.6,
+        "max": 48.9
       },
       "p99Ms": {
-        "median": 75.1,
-        "max": 110.4
+        "median": 55.7,
+        "max": 71.5
       },
       "errors": {
         "median": 0,
         "max": 0
       },
       "rssBeforeMb": {
-        "median": 129.4,
-        "max": 130.1
+        "median": 116.5,
+        "max": 116.6
       },
       "rssAfterMb": {
-        "median": 209.7,
-        "max": 221.5
+        "median": 216.4,
+        "max": 222.1
       },
       "dbMb": {
         "median": 17.9,
