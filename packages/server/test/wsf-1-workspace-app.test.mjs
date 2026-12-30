@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer as netServer } from 'node:net';
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
+import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -40,10 +41,9 @@ const app = async (dir, spec) => {
 const sqlOn = async (url, text, args) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(text, args)).rows; } finally { await c.end(); } };
 /** Start in production, wait for READY, call `use`, stop. */
 const started = async (dir, url, use) => {
-  const port = await new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
-  const child = spawn(process.execPath, ['main.mjs'], { cwd: dir, env: { ...env(url), PORT: String(port) } }), done = new Promise((ok) => { child.on('exit', ok); }); let out = '';
-  child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
-  try { for (let i = 0; i < 300 && !/READY/.test(out) && child.exitCode === null; i += 1) await new Promise((ok) => { setTimeout(ok, 100); }); assert.match(out, /READY/, out.slice(-1500)); await use(`http://127.0.0.1:${port}/api/v1`); } finally { child.kill(); await done; }
+  const st = await startOnFreePort((p) => spawn(process.execPath, ['main.mjs'], { cwd: dir, env: { ...env(url), PORT: String(p) } }), { label: 'wsf-1 app' });
+  const { port, child, done } = st; let out = st.out(); child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
+  try { assert.match(out, /READY/, out.slice(-1500)); await use(`http://127.0.0.1:${port}/api/v1`); } finally { child.kill(); await done; }
 };
 /** The server's own readiness. Not its 'role' check: the test database is opened by its owner, which that check rightly refuses. */
 const ready = async (b) => { const r = await fetch(`${b}/system/health/ready`), h = await r.json(), c = (h.data ?? h.error?.details).checks; for (const k of ['database', 'schema', 'modules']) assert.equal(c[k], 'pass', JSON.stringify(h)); };

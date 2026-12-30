@@ -13,6 +13,9 @@
   - Existing collections: Schema › **Change fields…** opens the same sheet on that collection.
   - Production: the page shows `bizcity migrate apply` instead of Apply. Read-only people see the buttons locked with the reason.
   - All of this is checked in the real-browser test against the dev server.
+<!-- [2026-12-30 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 -->
+- **J02, J05 and J06 recorded on v0.9.18: all three FAIL, with the cause.** The journey consumer gains J02, J05 and J06 (`tools/journey-consumer.mjs`), and `tools/journey-run.mjs --record` limits what `--write` writes. J02: the temporary-password limits, password change, sign-in and logout revocation pass; `/console/` is 404 in the app 0.9.18 creates. J05: the app has no user, role or unit routes and no protected field, so no scoped user or record can be made. J06: restart keeps the data, `bizcity doctor` has no ✗ line and `npm run up` refuses a pending migration (UAR_SCHEMA_PENDING, nothing applied); it fails because no J03 record and no J05 denial exist to re-check. FR03 and FR06 now read FAIL instead of NOT_RUN.
+
 <!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 -->
 - **Console Logs › Evidence lists the records (OB08-R3 p4b, G7).** Uses `core.evidence.list` (#1254, `devtools:read`), which the app mounts with `EVIDENCE_ACTIONS`.
   - `#/logs?tab=evidence&action=&actor=&ok=&from=&to=`: filters live in the URL; a change replaces the history entry and F5 keeps it. 50 per page with "Load 50 more", newest first.
@@ -35,6 +38,9 @@
   - The step process (`lean05-probe.mjs`) writes its answer synchronously, closes every pool it opened, and ends by itself; a forced exit names what stayed open.
   - `ob15-measure`: a step that dies is one failed attempt in `failedRuns` (attempt, step, exit code, message); the drill continues to its good runs, at most runs + 2 attempts.
   - With `--write`, an incomplete record goes to `….incomplete.json` next to the record. `ob15-step-crash.test.mjs` covers a leaked pool and a planted crash.
+
+<!-- [2026-12-30 11:17 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 lát server -->
+- **Server tests that start a real app retry when their port was taken (L-305, server slice).** `at01-tarball-app`, `at31-version-matrix`, `at33-tarball-app-upgrade`, `fr04-artifact-collection` and `wsf-1-workspace-app` use `startOnFreePort`. `ob15-compose` uses the new `withPortRetry`: when `docker compose up` reports the published port as taken, it rewrites `APP_PORT` in the app's `.env` and runs `up` again. At most 5 tries, each logged as `[port-retry]`.
 <!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 -->
 - **Candidate receipt: a status source for G19 and the freshness part of G24.** `tools/candidate-receipt.mjs --commit <sha>` runs build, `kiem:truoc-merge` and the full suite one file at a time on a named clean commit, with a per-file limit (the whole process tree is killed) and a per-test limit, so one hang is recorded as a timeout and the run goes on (L-302). It writes `candidate-suite@1` (results, every skip with its reason, durations, the commit) to `docs/receipts/candidate/<sha12>.json`. G19 is PASS only when build, gate and every file pass on the declared candidate (`gGates.candidate`, chosen by lane R or the owner only) and every skip has a reason; another commit is NOT_RUN (stale). G24 is now three parts and is the worst part, so a fresh receipt alone never makes it PASS. No candidate is declared yet, so both stay NOT_RUN.
 
