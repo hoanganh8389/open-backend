@@ -100,14 +100,15 @@ export async function opsActions() {
 // [2026-12-30 06:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b data: dead deliveries written straight into the core tables of a TEST database (the owner connection),
 //   as the dispatcher leaves them (status dead, attempts, last error, done_at = when it died); `deadAt: null` = a row that died before the core recorded it
 /** Writes `n` dead deliveries of `consumer` in tenant `tenantCode`; returns their event ids, newest last. */
-export async function seedDead(url, { tenantCode = 'main', consumer, type = 'obc.note.created', n = 1, error = 'boom', deadAt = 'now' }) {
+// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — `subject` names the events (default obc.note:<n>), so a test can wait for one it just wrote
+export async function seedDead(url, { tenantCode = 'main', consumer, type = 'obc.note.created', n = 1, error = 'boom', deadAt = 'now', subject = 'obc.note' }) {
   const c = new pg.Client({ connectionString: url }); await c.connect();
   try {
     const t = (await c.query('SELECT id FROM tenants WHERE code = $1', [tenantCode])).rows[0].id;
     const ids = [];
     for (let i = 0; i < n; i += 1) {
       const id = (await c.query(`INSERT INTO event_outbox (id, tenant_id, type, subject, source_module, actor_kind, actor_id, data)
-        VALUES (gen_random_uuid(), $1, $2, $3, 'obc', 'system', 'test', '{"secret":"payload-not-shown"}') RETURNING id::text`, [t, type, `obc.note:${i + 1}`])).rows[0].id;
+        VALUES (gen_random_uuid(), $1, $2, $3, 'obc', 'system', 'test', '{"secret":"payload-not-shown"}') RETURNING id::text`, [t, type, `${subject}:${i + 1}`])).rows[0].id;
       await c.query(`INSERT INTO event_deliveries (tenant_id, consumer, event_id, status, attempts, last_error, done_at) VALUES ($1, $2, $3, 'dead', 5, $4, ${deadAt === null ? 'NULL' : 'now()'})`, [t, consumer, id, error]);
       ids.push(id);
     }
