@@ -72,7 +72,8 @@ export function checkRecord(rec, defs, stage = 'M2A') {
   if (JSON.stringify(steps.map((s) => s.id)) !== JSON.stringify(j.steps.map((s) => s.id))) out.push(`steps ${steps.map((s) => s.id).join(',')} are not the journey's ${j.steps.map((s) => s.id).join(',')}`);
   for (const s of steps) if (s.status !== 'pass') out.push(`step ${s.id}: ${s.status ?? 'no status'}`);
   const neg = j.steps.filter((s) => s.negative).map((s) => s.id);
-  for (const id of neg) { const s = steps.find((x) => x.id === id); if (s && !s.refused) out.push(`negative step ${id}: not shown as refused`); }
+  // [2026-12-30 06:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner — a negative step that failed or was blocked already fails as a step; only a "pass" must show the refusal (so an honest FAIL record stays FAIL, not NOT_RUN)
+  for (const id of neg) { const s = steps.find((x) => x.id === id); if (s && s.status === 'pass' && !s.refused) out.push(`negative step ${id}: not shown as refused`); }
   return out;
 }
 

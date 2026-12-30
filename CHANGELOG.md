@@ -8,6 +8,13 @@
   - The old sentence ("a non-superuser owner role gives a clean READY") did not hold. The real J01 run on v0.9.18 showed DEGRADED.
   - Separate migrate and start logins are proposed and wait for the owner. Docs only, no code.
 
+<!-- [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner -->
+- **LF-06: journey runner, and the first real journey records on v0.9.18.**
+  - `tools/journey-run.mjs` + `tools/journey-consumer.mjs`: fresh PostgreSQL container, consumer container with nothing mounted, each journey its own process, release assets checked against the release digest, `SHA256SUMS` and the signed manifest (published CLI `checkRelease` + `ssh-keygen` signature), install from those tarballs, never PASS on a step without checks.
+  - Records in `docs/receipts/journeys/`: **J01 PASS** (its step `ops-migrate-install-bootstrap` runs the three `node --env-file=.env ops.mjs migrate | install | bootstrap` commands that 0.9.18's `bizcity init` prints — 0.9.18 has no `npm run setup`, so this says nothing about the README three-command path; state DEGRADED: the login role needs CREATEROLE for migrate, so the role check warns), **J04 FAIL** (0.9.18's app does not mount `/api/v1/api-keys` → 404, and its README documents no scoped credential), **J07 PASS** (`trust.effect-uniqueness` R01 reused with a digest-checked reference).
+  - Board: FR09 PASS, FR04 / FR05 / FR07 FAIL (J04), others NOT_RUN; M2A readiness 10/100.
+  - `checkRecord`: a negative step must show the refusal only when it passed, so an honest FAIL stays FAIL.
+
 <!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
 - **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).
 

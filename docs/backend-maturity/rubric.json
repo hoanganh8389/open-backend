@@ -1009,7 +1009,7 @@
           "LF-05"
         ],
         "status": "in-progress",
-        "ref": "#1041 (board); journey-evidence@1 kind + J01–J08 draft (OB-L2, awaiting owner review): no journey record yet"
+        "ref": "#1041 (board); #1241 journey-evidence@1 + J01–J08 draft (OB-L2, awaiting owner review); runner tools/journey-run.mjs on v0.9.18: J01 PASS, J04 FAIL (no scoped-credential route or guide in 0.9.18), J07 PASS"
       },
       {
         "id": "LF-07",
