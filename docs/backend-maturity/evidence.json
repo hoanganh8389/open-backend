@@ -3625,7 +3625,7 @@
           "status": "pass"
         },
         {
-          "name": "L-315: SQLSTATE 53100 maps to NOT_READY for traces, and DB_DISK_FULL is a catalogued reason (no Docker needed)",
+          "name": "L-317: SQLSTATE 53100 maps to NOT_READY for traces, and DB_DISK_FULL is a catalogued reason (no Docker needed)",
           "status": "pass"
         },
         {

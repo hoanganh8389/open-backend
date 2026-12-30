@@ -39,8 +39,8 @@ test('LF-11 disk-full guard: the test acts only on the container it created', ()
   assert.equal(ownCt(NAME), NAME);
 });
 
-// [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — L-315 without Docker: the trace code and the reason catalog agree with core/http.ts
-test('L-315: SQLSTATE 53100 maps to NOT_READY for traces, and DB_DISK_FULL is a catalogued reason (no Docker needed)', async () => {
+// [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — L-317 without Docker: the trace code and the reason catalog agree with core/http.ts
+test('L-317: SQLSTATE 53100 maps to NOT_READY for traces, and DB_DISK_FULL is a catalogued reason (no Docker needed)', async () => {
   const E = await import('../../platform/dist/core/errors.js');
   const C = await import('../../contracts/dist/index.js');
   assert.equal(E.errorCodeOf(Object.assign(new Error('could not extend file: No space left on device'), { code: '53100' })), 'NOT_READY');

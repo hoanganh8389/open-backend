@@ -561,7 +561,7 @@
     },
     {
       "date": "2026-12-31",
-      "reason": "LF-11 slice 5 / L-315 (OB-L4, OB-L0 2026-12-31): ERROR_REASONS thêm DB_DISK_FULL (SQLSTATE 53100 ⇒ 503 NOT_READY) — chỉ cộng thêm một khoá vào kiểu remedies, client cũ không đổi; chỉ ghi lại mục này",
+      "reason": "LF-11 slice 5 / L-317 (OB-L4, OB-L0 2026-12-31): ERROR_REASONS thêm DB_DISK_FULL (SQLSTATE 53100 ⇒ 503 NOT_READY) — chỉ cộng thêm một khoá vào kiểu remedies, client cũ không đổi; chỉ ghi lại mục này",
       "them": 0,
       "doi": 1,
       "doiVD": [

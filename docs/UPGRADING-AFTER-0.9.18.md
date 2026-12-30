@@ -195,6 +195,13 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
 - An app that manages users itself passes `userAdmin: false`. An app action with the same id as a core one is kept instead of the core's.
 - Guide: [docs/guides/USERS-ROLES.md](guides/USERS-ROLES.md).
 
+## Security fixes
+
+<!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
+- **MCP is scoped to the server that mounted the action (L-315).** In a process that runs two `createServer` instances, one server's `/mcp` could list and run MCP tools that only the other server mounted. Each server now lists and runs only the actions it mounted itself.
+  - If you call `mountMcpRoutes(app)` on a Fastify app where nothing was mounted with `mountActions`, `/mcp` now offers no tool and logs `MCP_NO_MOUNTED_ACTIONS`. Mount your actions with `mountActions(app, …)` first; `createServer` already does this.
+  - A host with one server per process sees no change.
+
 ## New and off by default
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy

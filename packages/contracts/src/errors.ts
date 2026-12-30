@@ -112,7 +112,7 @@ export const ERROR_REASONS = {
   DB_IN_USE: 'Xoá một mã còn dữ liệu khác trỏ tới',
   DB_REFERENCE_MISSING: 'Tham chiếu tới mã chưa khai báo',
   // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — vai chạy không có quyền trên bảng nào (sau khôi phục, chưa migrate apply với APP_RUNTIME_ROLE)
-  // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — PostgreSQL hết chỗ đĩa (SQLSTATE 53100): trước đây ra 500 INTERNAL_ERROR không lý do (L-315)
+  // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — PostgreSQL hết chỗ đĩa (SQLSTATE 53100): trước đây ra 500 INTERNAL_ERROR không lý do (L-317)
   DB_DISK_FULL: 'Đĩa của CSDL đã đầy (SQLSTATE 53100): giải phóng hoặc mở rộng đĩa của PostgreSQL rồi thử lại; đọc vẫn chạy',
   RUNTIME_ROLE_NO_GRANTS: 'Vai chạy của app chưa có quyền trên bảng nào (sau khôi phục): chạy bizcity migrate apply với APP_RUNTIME_ROLE',
   // [2026-11-09 10:44 PM Johnny Chu - Chu Hoàng Anh] PHASE-022 — S022-21 (BIZCITY-ERRORS 1.6.0 §4c, chủ dự án duyệt): mã chi tiết theo vùng; nối chỗ ném ở PR của chủ tệp
