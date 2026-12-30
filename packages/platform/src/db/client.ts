@@ -60,10 +60,9 @@ registerSitePool(DEFAULT_SITE_ID, pool);
 
 /**
  * Cô lập đơn vị ở tầng CSDL (RLS, migration 0041, PHASE-007): mỗi lần mượn kết nối, đặt bizcity.tenant_id = đơn vị của yêu cầu
- * đang chạy (core/request-context.ts), hoặc rỗng khi không có (migration, seed, dispatcher, đăng nhập). Ghi nhớ giá trị theo kết
- * nối nên chỉ tốn thêm một câu khi đơn vị đổi. Đặt ngoài giao dịch (set_config(..., false)) nên giữ qua BEGIN / ROLLBACK.
+ * đang chạy (core/request-context.ts), hoặc rỗng khi không có (migration, seed, dispatcher, đăng nhập). Mỗi lần mượn đều ghi lại từ đầu
+ * (một câu, cả bizcity.tenant_scope = rỗng) — không tin trạng thái kết nối để lại (H0, L-318). Đặt ngoài giao dịch (set_config(..., false)) nên giữ qua BEGIN / ROLLBACK.
  */
-const tenantOf = new WeakMap<pg.PoolClient, string>();
 const tenantPool = {
   async connect(): Promise<pg.PoolClient> {
     // Site trước, đơn vị sau (ADR-0036): pool chọn database của site; RLS bên trong database đó chọn đơn vị như trước.
@@ -71,19 +70,16 @@ const tenantPool = {
     const want = currentRequest()?.tenantId ?? '';
     // [2026-11-21 Nguyễn Văn Thủy] kèm chi nhánh đang làm việc của yêu cầu (sổ chứng từ chung ghi nơi lập, 0177) (đóng góp)
     const wb = currentRequest()?.workBranch ?? '';
-    const key = `${want}|${wb}`;
-    const fresh = !tenantOf.has(client);
-    if (fresh || tenantOf.get(client) !== key) {
-      try {
-        // DB_SET_ROLE (test / CI): chuyển sang vai trò không superuser một lần mỗi kết nối — superuser luôn vượt RLS.
-        // set_config('role', …) tương đương SET ROLE nhưng nhận tham số (không ghép chuỗi vào SQL — R-SEC).
-        if (fresh && env.DB_SET_ROLE) await client.query(`SELECT set_config('role', $1, false)`, [env.DB_SET_ROLE]);
-        await client.query(`SELECT set_config('bizcity.tenant_id', $1, false), set_config('bizcity.chi_nhanh_lam_viec', $2, false)`, [want, wb]);
-      } catch (err) {
-        client.release(err as Error);
-        throw err;
-      }
-      tenantOf.set(client, key);
+    // [2026-12-31 03:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-318) — every checkout writes the RLS state from scratch, in one statement:
+    //   bizcity.tenant_scope back to '' and bizcity.tenant_id / branch to this request's values (and the role again when DB_SET_ROLE is set).
+    //   Before: tenant_scope was never reset and tenant_id only when the cached key changed, so a session-level set_config left by one request
+    //   (an injection, a module's own SQL) reached the next request on the same connection — other tenants included. No cache now: the session is not trusted.
+    try {
+      if (env.DB_SET_ROLE) await client.query(`SELECT set_config('role', $3, false), set_config('bizcity.tenant_scope', '', false), set_config('bizcity.tenant_id', $1, false), set_config('bizcity.chi_nhanh_lam_viec', $2, false)`, [want, wb, env.DB_SET_ROLE]);
+      else await client.query(`SELECT set_config('bizcity.tenant_scope', '', false), set_config('bizcity.tenant_id', $1, false), set_config('bizcity.chi_nhanh_lam_viec', $2, false)`, [want, wb]);
+    } catch (err) {
+      client.release(err as Error);
+      throw err;
     }
     return client;
   },

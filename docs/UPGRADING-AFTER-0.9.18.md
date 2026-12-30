@@ -215,6 +215,14 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
     servers of one process apart; one server per process avoids it.
   - Test: `packages/platform/test/l315-registry-per-server.test.mjs` (three Fastify apps in one process, Postgres as `oc_app`).
 
+<!-- [2026-12-31 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-318) -->
+- **Every pool checkout writes the RLS state from scratch (L-318).**
+  - *What was exposed:* the checkout of `db` never reset `bizcity.tenant_scope`, and it re-set `bizcity.tenant_id` only when its cached key changed. A session-level `set_config(…, false)` left on a pooled connection therefore survived into the next request on that connection. That request could belong to another tenant, so it would see every tenant (`tenant_scope = 'all'`) or the wrong one. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. No core code path did it.
+  - *Now:* one statement per checkout sets `tenant_scope` to `''`, sets `tenant_id` and the working branch to this request's values, and sets the role again when `DB_SET_ROLE` is set. `withSystemScope` and migrations are unchanged.
+  - *Cost:* one more database round trip on checkouts that used to hit the cache, about +1 ms per checkout on a Windows host talking to Docker (median of 2000 checkouts). Nothing to change in your app.
+  - The wider question, whether the runtime role should be able to open system scope at all, is waiting on the owner (draft #1314).
+  - Test: `packages/platform/test/pool-state-reset.test.mjs`.
+
 ## New and off by default
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy

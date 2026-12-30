@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0) -->
+- **Security: every pool checkout writes the RLS state from scratch (L-318).** A session-level `set_config` left on a pooled connection no longer carries into the next request. Before, `bizcity.tenant_scope` was never reset on checkout, and `bizcity.tenant_id` was re-set only when the cached key changed. One statement per checkout now sets the scope to `''`, sets the tenant and branch, and sets the role again when `DB_SET_ROLE` is set. This costs about one more database round trip on checkouts that used to hit the cache. `withSystemScope` and migrations are unchanged.
+
 <!-- [2026-12-31 03:17 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE -->
 - **J08 follows the "Back up and restore" section of the app's README as written.** The consumer runs the marked blocks in order:
   - `pg-client-debian`: install the PostgreSQL 16 client;
