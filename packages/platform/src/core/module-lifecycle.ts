@@ -19,6 +19,9 @@ import { dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type
 import { registerModuleLibraryDecls } from './libraries/context.js';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { withSystemScope } from './security/system-scope.js';
+import { listModulePermissions } from './auth.js';
+import { mergeSeenPermissions } from './security/held-permissions.js';
+import { forgetAllRoles } from './security/role-assignments.js';
 import { disabledModules, forgetTenantModules, gateModule, hashModuleDir, moduleDirEscapes, resetGatedModules } from './module-registry.js';
 
 /**
@@ -109,7 +112,7 @@ export interface ModuleSource { kind: 'artifact'; file: string; sha256: string; 
  * `blocked`: module không cài vì module nó cần (requires.modules) vừa lỗi ở lượt này — `by` là các module đó. Mỗi module bị chặn vẫn có một dòng `errors` mở đầu bằng `<khoá>: `.
  * @bizcity-role CTR RNT
  */
-export interface InstallReport { /** UAR-AT-35: chỉ có khi `dryRun` — bước sẽ làm cho từng module. */ planned?: { key: string; step: InstallStep }[]; /** CER-A2: module cài nhưng chạy thiếu phần đã khai `degradation` (chỉ khi có `host`). */ degraded?: DegradedModule[]; order: string[]; installed: string[]; /** UAR-AT-15: dòng đã gỡ được cài lại. */ reinstalled?: string[]; upgraded: { key: string; from: string; to: string }[]; unchanged: string[]; errors: string[]; blocked: { key: string; by: string[] }[] }
+export interface InstallReport { /** AUTHZ-A4: permissions seen for the first time in this run, by module. They stay ungranted (except to administrators) in tenants that already exist. */ newPermissions?: { key: string; permissions: string[] }[]; /** UAR-AT-35: chỉ có khi `dryRun` — bước sẽ làm cho từng module. */ planned?: { key: string; step: InstallStep }[]; /** CER-A2: module cài nhưng chạy thiếu phần đã khai `degradation` (chỉ khi có `host`). */ degraded?: DegradedModule[]; order: string[]; installed: string[]; /** UAR-AT-15: dòng đã gỡ được cài lại. */ reinstalled?: string[]; upgraded: { key: string; from: string; to: string }[]; unchanged: string[]; errors: string[]; blocked: { key: string; by: string[] }[] }
 
 // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 (R-PLAT-6) — luật chọn bước cài là hàm thuần có vector (test module-lifecycle-uar); trước đây rải if trong vòng lặp.
 /**
@@ -164,9 +167,17 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
     if (esc.length) { fail(key, `mã module thoát khỏi thư mục được băm — ${esc.join("; ")} (UAR_MODULE_ESCAPE). Chép tệp vào thư mục module thay vì symlink.`); continue; }
     const hash = m.dir ? hashModuleDir(m.dir) : opts.hashOf?.(m);
     if (!hash || !/^sha256:[0-9a-f]{64}$/.test(hash)) { fail(key, 'thiếu băm thư mục mã (khai `dir` hoặc truyền hashOf) — không ghi băm giả'); continue; }
-    const row = await db.selectFrom('module_registry').select(['version', 'build_hash', 'status']).where('key', '=', key).executeTakeFirst();
+    const row = await db.selectFrom('module_registry').selectAll().where('key', '=', key).executeTakeFirst(); // selectAll: a plan (dryRun, doctor) also runs on a database without 0040
     const step = decideInstall(row, ver, hash, policy);
     if (step === 'immutable') { fail(key, `cùng phiên bản ${ver} nhưng mã đã đổi (băm khác bản đã cài) — production không nhận; nâng phiên bản module (MODULE_IMMUTABLE)`); continue; }
+    // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới so với lần cài trước: ghi cùng dòng sổ, nêu trong báo cáo (cả khi chỉ lập kế hoạch)
+    const before = (row as { permissions_seen?: Record<string, string | null> | null } | undefined)?.permissions_seen ?? null;
+    const { seen, added } = mergeSeenPermissions(before, declaredPermissions(m), !row, (await sql<{ t: string }>`SELECT clock_timestamp()::text AS t`.execute(db)).rows[0]!.t);
+    if (added.length) {
+      (rep.newPermissions ??= []).push({ key, permissions: added });
+      if (row) log(`${key}: new permissions, not granted to any role except administrators until released: ${added.join(', ')}`);
+    }
+    const seenJson = JSON.stringify(seen);
     if (opts.dryRun) { (rep.planned ??= []).push({ key, step }); continue; } // [2026-12-08 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-35 — dừng trước migration / hook / sổ
     if (m.migrations) {
       // [2026-11-29 04:22 PM Johnny Chu - Chu Hoàng Anh] S005-ML-2 (G-3, PHASE-004 · 40) — đi ĐƯỜNG CÓ SẴN của lõi (db/module-db.ts, ADR-0011 D4): schema mod_<khoá>,
@@ -185,28 +196,38 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
     try {
       if (step === 'install') {
         await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
-        await db.insertInto('module_registry').values({ key, kind: 'module', version: ver, build_hash: hash, history: JSON.stringify([{ at, by: opts.by, action: 'install', to: ver, ...srcOf }]) }).execute();
+        await sql`INSERT INTO module_registry (key, kind, version, build_hash, permissions_seen, history)
+          VALUES (${key}, 'module', ${ver}, ${hash}, ${seenJson}::jsonb, ${JSON.stringify([{ at, by: opts.by, action: 'install', to: ver, ...srcOf }])}::jsonb)`.execute(db);
         rep.installed.push(key);
       } else if (step === 'reinstall') {
         // [2026-12-07 03:10 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 — cài lại module đã gỡ: hook trước, sổ sau (như install)
         await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
-        await sql`UPDATE module_registry SET status = 'active', version = ${ver}, build_hash = ${hash}, updated_at = now(),
+        await sql`UPDATE module_registry SET status = 'active', version = ${ver}, build_hash = ${hash}, permissions_seen = ${seenJson}::jsonb, updated_at = now(),
           history = history || ${JSON.stringify([{ at, by: opts.by, action: 'reinstall', from: row!.version, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
         rep.reinstalled!.push(key);
       } else if (step === 'upgrade') {
         const from = row!.version;
         await m.lifecycle?.onUpgrade?.(ctxOf(m, db, log), { from, to: ver });
-        await sql`UPDATE module_registry SET version = ${ver}, build_hash = ${hash}, updated_at = now(),
+        await sql`UPDATE module_registry SET version = ${ver}, build_hash = ${hash}, permissions_seen = ${seenJson}::jsonb, updated_at = now(),
           history = history || ${JSON.stringify([{ at, by: opts.by, action: 'upgrade', from, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
         rep.upgraded.push({ key, from, to: ver });
       } else {
         if (step === 'rehash') await sql`UPDATE module_registry SET build_hash = ${hash}, updated_at = now(),
           history = history || ${JSON.stringify([{ at, by: opts.by, action: 'rehash' }])}::jsonb WHERE key = ${key}`.execute(db);
+        if (!before || Object.keys(seen).length !== Object.keys(before).length) await sql`UPDATE module_registry SET permissions_seen = ${seenJson}::jsonb WHERE key = ${key}`.execute(db);
         rep.unchanged.push(key);
       }
+      if (added.length) forgetAllRoles();
     } catch (e) { fail(key, `hook vòng đời lỗi — sổ chưa ghi, lần cài sau chạy lại hook: ${msgOf(e)}`); }
   }
   return rep;
+}
+
+// [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền module khai trong manifest, cộng quyền nó tự đăng ký khi nạp (catalog, sync)
+function declaredPermissions(m: LifecycleModule): { key: string; aliases?: string[] }[] {
+  const own = (m.manifest as { permissions?: { key: string; aliases?: string[] }[] }).permissions;
+  const all = [...(Array.isArray(own) ? own : []), ...listModulePermissions().filter((p) => p.module === m.manifest.key)];
+  return [...new Map(all.map((p) => [p.key, p])).values()];
 }
 
 // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — khung nhìn đọc của module: `reads` (mã) ∪ `data.reads` (manifest), chỉ dạng bizcity_read.<tên>; trả module ⇒ các khung nhìn không có trên CSDL đích (chỉ đọc catalog)

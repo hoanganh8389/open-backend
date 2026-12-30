@@ -15,7 +15,7 @@
 import type { FastifyInstance } from 'fastify';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { UarError } from './errors.js';
+import { UarError, type UarCode } from './errors.js';
 import { computeLock, verifyLock, type AppLock } from './lock.js';
 import { genReqId, registerObservability } from './observability.js';
 import type { AppLoop } from './lease.js';
@@ -103,6 +103,9 @@ export interface CreateServerOptions {
   //   INSPECTOR tắt ⇒ lõi trả enabled:false). Không gắn `core.inspect.sample` (action ghi — công cụ vận hành). Thiếu ⇒ open-cake trên Runner hỏng test Bàn soi.
   /** Gắn action đọc của Bàn soi (`core.inspect.traces / trace / caches / links / pack`). Mặc định `true`; `false` khi app tự gắn route cùng đường dẫn (vd `mountCoreReads` cũ của open-cake). */
   inspectorActions?: boolean;
+  // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — báo trước, chặn sau: mặc định chỉ cảnh báo
+  /** Hand-mounted `/api/v1/*` routes without a permission guard: `warn` (default) logs each one with its source line; `refuse` does not start. */
+  unguardedRoutes?: 'warn' | 'refuse';
   // [2026-12-21 07:48 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — off by default: an app gains no route it did not ask for
   /** Mount the workspace actions (`core.workspace.*`, `core.duty.*` under `/api/v1/workspace`). Default `false`. */
   workspace?: boolean;
@@ -112,6 +115,10 @@ export interface CreateServerOptions {
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. With `true` the server also registers the daily session cleanup schedule `core.auth-cleanup` (once per process; an app that registers `AUTH_JOBS` itself is not registered twice). */
   auth?: boolean;
+  // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — J04 (OB-L2) FAIL on 0.9.18: an app with auth had no way to create a key. With auth on, the core's key actions are mounted by default
+  //   (they need users:write, are closed to keys / MCP / AI, and a key never exceeds its creator's rights); `apiKeys: false` turns them off
+  /** With `auth: true`, mount the core API key actions (`API_KEY_ACTIONS`: `GET` / `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id`; `users:write`, not for keys / MCP / AI). Default `true` when `auth` is on; `false` leaves them out. */
+  apiKeys?: boolean;
   // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
   /**
    * Addresses of the reverse proxies in front of the app: exact IPs, or IPv4 CIDR ranges of at least /8. Requests arriving from them take the client address (`req.ip`)
@@ -356,19 +363,24 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
     await app.register(authPlugin);
     // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
+    // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — bind THIS server's profile / migrations / collectionsDir before the console migration actions are mounted
+    if (opts.console) (await import('@bizcity/platform/core/migration-console')).bindMigrationConsole(app as never,
+      { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
+      { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
     const actions = [aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
       ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read')),
       ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — key management with sign-in (opt out: apiKeys: false); an app that mounts its own copy keeps it
+      ...(opts.auth === true && opts.apiKeys !== false ? (await import('@bizcity/platform/core/api-key-actions')).API_KEY_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
       ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
       // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
-      ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).migrationConsoleActions(
-        { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
-        { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate }).filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
+      ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-30 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — console on ⇒ the core's READ event inspection set (core.events.dead, core.events.recent; reports:read, no MCP / assistant),
       //   mounted on purpose (OB-L3 #1242 / #1243); EVENTS_ACTIONS (status / replay) stays the app's choice; an app action with the same id wins
       ...(opts.console ? (await import('@bizcity/platform/core/events-actions')).EVENTS_READ_ACTIONS.filter((a) => !own.has(a.id)) : []),
@@ -509,6 +521,17 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   //   cùng khoá); cổng và phép kiểm thì thay. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
   //   Phát hiện khác của facade (UAR_REGISTRY_FOREIGN / UNMOUNTED) chỉ cảnh báo.
   registryFindings = core.checkRegistry();
+  // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
+  const unguarded = registryFindings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
+  if (unguarded.length) {
+    if (opts.unguardedRoutes === 'refuse') {
+      await app.close().catch(() => {}); await closeDb().catch(() => {});
+      // The code is not in the `UarCode` union yet: widening a public type is a breaking change for the API gate, so it joins the union at the next minor.
+      throw new UarError('UAR_ROUTE_UNGUARDED' as UarCode, 'routes or screens without a permission', unguarded, "Declare the permission at the source line shown, or set unguardedRoutes: 'warn' while you fix them.");
+    }
+    for (const f of unguarded) if (loggerOpt) app.log.warn({ registry: f.split(' ')[0] }, f); else process.emitWarning(f, 'BizcityRegistry');
+    registryFindings = registryFindings.filter((f) => !unguarded.includes(f));
+  }
   const collisions = registryFindings.filter((f) => f.startsWith('UAR_REGISTRY_COLLISION'));
   if (collisions.length && profile === 'production') {
     await app.close().catch(() => {}); await closeDb().catch(() => {});

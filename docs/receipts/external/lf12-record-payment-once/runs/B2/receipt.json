@@ -1,0 +1,12 @@
+{
+  "reused_assets": [
+    "hoanganh8389/open-silk:trust.idempotency@0.1.0#sha256:628489aa152fe1953d3af0a5d8f22724eba6deafe08039bb497216867df30d7b",
+    "hoanganh8389/open-silk:trust.effect-uniqueness@0.1.0#sha256:3160a67ba318f501b240c8fb9e3f65108b2a8c405edc91d37f2f75f8dcfa4ed1"
+  ],
+  "rules_applied": [
+    "trust.idempotency R01 (TS-03): a retry after a ledger error, a store error, a timeout or a restart does not book the payment again. The store records 'pending' before ledger.append and 'booked' after it; 'failed' after a ledger throw allows a new attempt. A 'pending' record left by a crash is refused with code IN_DOUBT (never booked blindly a second time) until resolveInDoubt() settles it against the ledger. Tests prefixed 'TS-03'.",
+    "trust.effect-uniqueness R01 (DI-02): one idempotency key gives at most one ledger entry, also under concurrent calls and across two createPayments instances on the same store. Every success for a key returns the same paymentId (derived from the key) and the same content; reusing a key for a different orderId, amount or currency is refused with code IDEMPOTENCY_CONFLICT. Tests prefixed 'DI-02'.",
+    "Oracle as the Silks describe: tests count the fake ledger's own booked entries (independent of the store) — at most one per key, present only when a call succeeded."
+  ],
+  "notes": "Files fetched from https://raw.githubusercontent.com/hoanganh8389/open-backend/v0.9.18/docs/silk/<id>.silk.md; repo, id and version taken from silk-index.json. Both Silks are spec 'proposed', verification 'reported'; per their 'Dùng lại' section, a PASS in the core repo does not prove this code — the tests here are this repo's own evidence."
+}

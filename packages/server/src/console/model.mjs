@@ -147,7 +147,14 @@ export const MSG = {
     'log.trace': 'Trace {t}', 'log.close': 'Close', 'log.status': 'Status', 'log.action': 'Action', 'log.spans': 'Spans', 'log.events': 'Events', 'log.audit': 'Evidence',
     'log.none': '—', 'log.pack': 'Download trace pack', 'log.packHint': 'core.inspect.pack: one JSON file to reproduce the request, without customer data.',
     'log.inBar': 'Open in the inspector bar', 'log.gone': 'This request is no longer kept (older than the inspector keeps, or another tenant).',
-    'ev.find': 'Evidence id', 'ev.open': 'Open', 'ev.hint': 'Look up one record by id: GET /api/v1/evidence/:id (core.evidence.get, hash checked). There is no list of evidence or of the run logs through the API (G7).',
+    // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list (core.evidence.list)
+    'ev.find': 'Evidence id', 'ev.open': 'Open', 'ev.hint': 'Look up one record by id: GET /api/v1/evidence/:id (core.evidence.get, hash checked).',
+    'evl.hint': 'Evidence records, newest first: GET /api/v1/evidence (core.evidence.list, devtools:read). The list leaves out the changes; open a row to see them with the hash check (core.evidence.get). Server logs and the run log stay off the API.',
+    'evl.action': 'Action', 'evl.actor': 'Who', 'evl.ok': 'Result', 'evl.from': 'From', 'evl.to': 'To', 'evl.any': 'any', 'evl.okTrue': 'ok', 'evl.okFalse': 'refused',
+    'evl.apply': 'Apply', 'evl.clear': 'Clear filters', 'evl.fromTo': '"From" must be before "To".', 'evl.actorHint': 'e.g. user:4 or apikey:2',
+    'evl.h.seq': '#', 'evl.h.at': 'When', 'evl.h.actor': 'Who', 'evl.h.action': 'Action', 'evl.h.object': 'Object', 'evl.h.result': 'Result',
+    'evl.open': 'Open', 'evl.more': 'Load 50 more', 'evl.end': 'No more records.', 'evl.empty': 'No evidence yet', 'evl.emptyOne': 'No evidence matches these filters',
+    'evl.emptyHint': 'Each write the server accepts or refuses is recorded here with who did it.', 'evl.listDenied': 'The list needs devtools:read; open by id still works.',
     'ev.badId': 'An evidence id is a whole number.', 'ev.h.at': 'At', 'ev.h.actor': 'Who', 'ev.h.action': 'Action', 'ev.h.object': 'Object', 'ev.h.request': 'Request', 'ev.h.result': 'Result', 'ev.h.chain': 'Chain', 'ev.h.changes': 'Changes',
     'ev.valid': 'hash checked · linked', 'ev.broken': 'hash does not match', 'ev.unlinked': 'hash ok · not linked to the row before', 'ev.legacy': 'before the hash chain',
     'live.on': 'Live', 'live.new': 'Live · {n} new', 'live.connecting': 'Connecting…', 'live.reconnecting': 'Reconnecting…', 'live.off': 'Live off',
@@ -320,7 +327,14 @@ export const MSG = {
     'log.trace': 'Trace {t}', 'log.close': 'Đóng', 'log.status': 'Mã trả về', 'log.action': 'Action', 'log.spans': 'Span', 'log.events': 'Sự kiện', 'log.audit': 'Bằng chứng',
     'log.none': '—', 'log.pack': 'Tải gói truy vết', 'log.packHint': 'core.inspect.pack: một tệp JSON tái hiện yêu cầu, không dữ liệu khách.',
     'log.inBar': 'Mở trong thanh Bàn soi', 'log.gone': 'Yêu cầu này không còn được giữ (quá hạn giữ của Bàn soi, hoặc thuộc đơn vị khác).',
-    'ev.find': 'Mã bằng chứng', 'ev.open': 'Mở', 'ev.hint': 'Tra một bản ghi theo mã: GET /api/v1/evidence/:id (core.evidence.get, có kiểm băm). API không có danh sách bằng chứng hay log chạy (G7).',
+    // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7
+    'ev.find': 'Mã bằng chứng', 'ev.open': 'Mở', 'ev.hint': 'Tra một bản ghi theo mã: GET /api/v1/evidence/:id (core.evidence.get, có kiểm băm).',
+    'evl.hint': 'Các bản ghi bằng chứng, mới trước: GET /api/v1/evidence (core.evidence.list, devtools:read). Danh sách không có phần thay đổi; mở một dòng để xem kèm kiểm băm (core.evidence.get). Log máy chủ và log chạy không đi qua API.',
+    'evl.action': 'Action', 'evl.actor': 'Ai', 'evl.ok': 'Kết quả', 'evl.from': 'Từ', 'evl.to': 'Đến', 'evl.any': 'mọi', 'evl.okTrue': 'thành công', 'evl.okFalse': 'bị từ chối',
+    'evl.apply': 'Lọc', 'evl.clear': 'Bỏ lọc', 'evl.fromTo': '"Từ" phải trước "Đến".', 'evl.actorHint': 'ví dụ user:4 hoặc apikey:2',
+    'evl.h.seq': '#', 'evl.h.at': 'Lúc', 'evl.h.actor': 'Ai', 'evl.h.action': 'Action', 'evl.h.object': 'Đối tượng', 'evl.h.result': 'Kết quả',
+    'evl.open': 'Mở', 'evl.more': 'Tải thêm 50', 'evl.end': 'Hết bản ghi.', 'evl.empty': 'Chưa có bằng chứng', 'evl.emptyOne': 'Không có bằng chứng khớp bộ lọc',
+    'evl.emptyHint': 'Mỗi lệnh ghi máy chủ nhận hay từ chối đều được ghi ở đây cùng người làm.', 'evl.listDenied': 'Danh sách cần devtools:read; mở theo mã vẫn dùng được.',
     'ev.badId': 'Mã bằng chứng là một số nguyên.', 'ev.h.at': 'Lúc', 'ev.h.actor': 'Ai', 'ev.h.action': 'Action', 'ev.h.object': 'Đối tượng', 'ev.h.request': 'Yêu cầu', 'ev.h.result': 'Kết quả', 'ev.h.chain': 'Chuỗi', 'ev.h.changes': 'Thay đổi',
     'ev.valid': 'băm đúng · nối đúng', 'ev.broken': 'băm không khớp', 'ev.unlinked': 'băm đúng · không nối với dòng trước', 'ev.legacy': 'trước khi có chuỗi băm',
     'live.on': 'Trực tiếp', 'live.new': 'Trực tiếp · {n} mới', 'live.connecting': 'Đang nối…', 'live.reconnecting': 'Đang nối lại…', 'live.off': 'Tắt trực tiếp',
@@ -404,7 +418,9 @@ export function parseRoute(hash) {
   if (parts[0] === 'logs') {
     const u = new URLSearchParams(query); const tab = u.get('tab') === 'evidence' ? 'evidence' : 'requests';
     const trace = /^[0-9a-f]{32}$/.test(u.get('trace') ?? '') ? u.get('trace') : null; const ev = /^\d{1,19}$/.test(u.get('ev') ?? '') ? u.get('ev') : null;
-    return { page: 'logs', q, tab, ...(tab === 'requests' && trace ? { trace } : {}), ...(tab === 'evidence' && ev ? { ev } : {}) };
+    // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the list filters live in the URL too (action, actor, ok, from, to as typed in the date-time boxes)
+    const fl = tab === 'evidence' ? evidenceFiltersOf(u) : {};
+    return { page: 'logs', q, tab, ...(tab === 'requests' && trace ? { trace } : {}), ...(tab === 'evidence' && ev ? { ev } : {}), ...fl };
   }
   // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: the picked target and record live in the URL
   if (parts[0] === 'files') {
@@ -428,7 +444,11 @@ export function parseRoute(hash) {
 /** Route ⇒ hash (inverse of parseRoute). */
 export function routeHash(r) {
   const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
-  if (r.page === 'logs') { const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace); if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`; }
+  if (r.page === 'logs') {
+    const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace);
+    if (r.tab === 'evidence') for (const k of EV_FILTERS) if (r[k]) u.set(k, r[k]); // // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7
+    if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`;
+  }
   if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
   // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
   if (r.page === 'migrations' && r.collection) return `#/migrations?${new URLSearchParams({ collection: r.collection })}`; // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
@@ -1010,6 +1030,44 @@ export function evidenceVerdict(locale, ev) {
   if (!v.hashValid) return { text: tr(locale, 'ev.broken'), tone: 'danger' };
   if (v.linked === false) return { text: tr(locale, 'ev.unlinked'), tone: 'warning' };
   return { text: tr(locale, 'ev.valid'), tone: 'success' };
+}
+
+// [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list: filters (URL ⇄ call input) and rows. The server checks everything again (core.evidence.list).
+const EV_FILTERS = ['action', 'actor', 'ok', 'from', 'to'];
+const EV_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/;
+function evidenceFiltersOf(u) {
+  const out = {};
+  const action = (u.get('action') ?? '').trim(); if (action && action.length <= 120) out.action = action;
+  const actor = (u.get('actor') ?? '').trim(); if (actor && actor.length <= 200) out.actor = actor;
+  const ok = u.get('ok'); if (ok === 'true' || ok === 'false') out.ok = ok;
+  for (const k of ['from', 'to']) { const v = u.get(k) ?? ''; if (EV_TIME.test(v)) out[k] = v; }
+  return out;
+}
+/** The filters of a route, only those set. */
+export function evidenceFilters(route) {
+  return Object.fromEntries(EV_FILTERS.filter((k) => route?.[k]).map((k) => [k, route[k]]));
+}
+/** core.evidence.list input from the route's filters: times typed in the browser's zone become ISO instants. `{ input }` or `{ error }` (from not before to). */
+export function evidenceListInput(locale, route, cursor) {
+  const f = evidenceFilters(route);
+  const iso = (v) => new Date(v.length === 10 ? `${v}T00:00` : v).toISOString();
+  const input = { ...(f.action ? { action: f.action } : {}), ...(f.actor ? { actor: f.actor } : {}), ...(f.ok ? { ok: f.ok } : {}),
+    ...(f.from ? { from: iso(f.from) } : {}), ...(f.to ? { to: iso(f.to) } : {}), ...(cursor ? { cursor } : {}) };
+  if (input.from && input.to && Date.parse(input.from) >= Date.parse(input.to)) return { error: tr(locale, 'evl.fromTo') };
+  return { input };
+}
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — the actor of an evidence record as written: `actor.id` already carries its kind (`user:4`), so it is not prefixed twice
+/** Who did it: `user:4`, `apikey:2 via app:x`. */
+export function actorText(a) {
+  if (!a) return '—';
+  const id = String(a.id ?? '');
+  return `${id.startsWith(`${a.kind}:`) || !a.kind ? id : `${a.kind}:${id}`}${a.via ? ` via ${a.via}` : ''}`;
+}
+/** Rows of core.evidence.list for the table. */
+export function evidenceListRows(items) {
+  return (items ?? []).map((x) => ({ key: x.id, id: x.id, seq: x.chain?.seq ?? x.id, at: x.at,
+    actor: actorText(x.actor), action: x.action,
+    object: `${x.object.type}${x.object.id ? ` ${x.object.id}` : ''}`, ok: x.result.ok, code: x.result.ok ? 'ok' : (x.result.code ?? 'error') }));
 }
 
 /** Root status and the action blocks of one trace (core.inspect.trace), for the detail card. */

@@ -106,13 +106,15 @@ Menu console thêm một mục **Migrations** dưới Data (cạnh Collections, 
 
 ## 7. Hợp đồng máy chủ (cho màn, OB-L4)
 
+<!-- [2026-12-30 06:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry (L-300) --> Đường dẫn là `/api/v1/migrations/*` (không có `/console/`: tài liệu OpenAPI không được nêu tên console). Mỗi máy chủ đọc hồ sơ, nguồn migration và `collectionsDir` của chính nó (gắn theo yêu cầu); nhiều máy chủ trong một tiến trình không dùng lẫn của nhau.
+
 Ba action của lõi (`@bizcity/platform/core/migration-console`), `createServer` gắn khi `console` bật. Chỉ người dùng đăng nhập (không khoá API, không MCP, không AI). Người không có `devtools:read` nhận **404** ở cả ba (như console).
 
 | Action | Route | Quyền | Vào | Ra |
 |---|---|---|---|---|
-| `core.migrations.plan` | `GET /api/v1/console/migrations/plan` | `devtools:read` | — | `profile`, `applyAvailable` (= dev), `writeFilesAvailable` (= dev), `planHash`, `pending[]` {`file`, `source`, `verdict` `pending`/`refused`/`reviewed`/`legacy`, `reason?`, `statements[]` {`line`, `kind`, `text`}}, `drafts[]` {`file`, `source`, `sql`}, `blocked` (có `refused`), `command` (`bizcity migrate apply`) |
-| `core.migrations.draft` | `POST /api/v1/console/migrations/draft` | `devtools:write` + step-up | `collection` (spec bên dưới), `write?`, `into?` (tên nguồn migration khi app có nhiều nguồn), `confirmPassword?` | `changed`, `table`, `create`, `statements[]`, `notes[]`, `refusals[]` {`entity`, `table`, `kind`, `column?`, `reason`}, `sql` (văn bản `.sql.draft`, null khi không đổi), `code` (mã `defineCollection`), `files` {`draft`, `collection`} (null khi không ghi), `planHash` |
-| `core.migrations.apply` | `POST /api/v1/console/migrations/apply` | `devtools:write` + step-up, chỉ `dev` | `planHash` (đã hiện ở m2), `promote?` (một `.sql.draft` đang chờ), `confirm` (tên bảng của bản nháp, hoặc `apply` khi không promote), `confirmPassword?` | `applied[]`, `promoted`, `planHash` (plan mới) |
+| `core.migrations.plan` | `GET /api/v1/migrations/plan` | `devtools:read` | — | `profile`, `applyAvailable` (= dev), `writeFilesAvailable` (= dev), `planHash`, `pending[]` {`file`, `source`, `verdict` `pending`/`refused`/`reviewed`/`legacy`, `reason?`, `statements[]` {`line`, `kind`, `text`}}, `drafts[]` {`file`, `source`, `sql`}, `blocked` (có `refused`), `command` (`bizcity migrate apply`) |
+| `core.migrations.draft` | `POST /api/v1/migrations/draft` | `devtools:write` + step-up | `collection` (spec bên dưới), `write?`, `into?` (tên nguồn migration khi app có nhiều nguồn), `confirmPassword?` | `changed`, `table`, `create`, `statements[]`, `notes[]`, `refusals[]` {`entity`, `table`, `kind`, `column?`, `reason`}, `sql` (văn bản `.sql.draft`, null khi không đổi), `code` (mã `defineCollection`), `files` {`draft`, `collection`} (null khi không ghi), `planHash` |
+| `core.migrations.apply` | `POST /api/v1/migrations/apply` | `devtools:write` + step-up, chỉ `dev` | `planHash` (đã hiện ở m2), `promote?` (một `.sql.draft` đang chờ), `confirm` (tên bảng của bản nháp, hoặc `apply` khi không promote), `confirmPassword?` | `applied[]`, `promoted`, `planHash` (plan mới) |
 
 Spec collection (JSON của form m1): `key` (`<module>.<collection>`), `label`, `table?` (mặc định suy từ key: `hello.note` ⇒ `hello_note`), `lifecycle?` (`archive`), `fields[]` {`name`, `kind` `text`/`code`/`number`/`money`/`bool`/`enum`/`date`/`ref`, `label`, `optional?`, `search?`, `default?`, `values?` (enum), `to?` (ref), `scale?`}, `permissions` {`read`, `write?`}. Đọc = list + view; ghi = create + update (+ archive khi có `lifecycle`). Spec sai ⇒ `VALIDATION_ERROR` 400 kèm đường dẫn trường. Một key đã có trong app vẫn dựng nháp được (Q4); bản nháp không khai collection vào máy chủ đang chạy.
 

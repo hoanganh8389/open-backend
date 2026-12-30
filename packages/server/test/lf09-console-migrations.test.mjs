@@ -42,16 +42,18 @@ test('spec ⇒ defineCollection input; bad specs refused; plan fingerprint chang
 test('production profile: no file writes, no apply — refused before any password or database work', async () => {
   const S = { pendingMigrationReview: async () => { throw new Error('not reached'); }, draftEntityMigration: async () => { throw new Error('not reached'); },
     renderMigrationDraft: async () => null, migrate: async () => { throw new Error('not reached'); } };
-  const acts = MC.migrationConsoleActions({ profile: 'production', sources: [] }, S);
+  const acts = MC.MIGRATION_CONSOLE_ACTIONS;
+  const P = { profile: 'production', sources: [] };
   const by = Object.fromEntries(acts.map((a) => [a.id, a]));
   assert.deepEqual(Object.keys(by).sort(), ['core.migrations.apply', 'core.migrations.draft', 'core.migrations.plan']);
   for (const a of acts) assert.deepEqual([a.permission, a.expose.mcp, a.expose.ai], ['core:signed-in', false, 'deny'], `${a.id}: users only, no API key, no AI`);
   const ctx = { legacyAuth: { kind: 'user', actor: 'user:1', permissions: new Set(['devtools:read', 'devtools:write']) }, data: { tx: null } };
   for (const [id, input] of [['core.migrations.apply', { planHash: `sha256:${'0'.repeat(64)}`, confirm: 'apply' }], ['core.migrations.draft', { collection: SPEC, write: true }]]) {
-    await assert.rejects(by[id].handler(ctx, input), (e) => e.httpStatus === 403 && e.details?.reason === 'MIGRATION_CONSOLE_DEV_ONLY', id);
+    await assert.rejects(MC.withMigrationConsole(P, S, () => by[id].handler(ctx, input)), (e) => e.httpStatus === 403 && e.details?.reason === 'MIGRATION_CONSOLE_DEV_ONLY', id);
   }
   const noRead = { ...ctx, legacyAuth: { ...ctx.legacyAuth, permissions: new Set() } };
-  await assert.rejects(by['core.migrations.plan'].handler(noRead, {}), (e) => e.httpStatus === 404, 'no devtools:read ⇒ the route does not exist');
+  await assert.rejects(MC.withMigrationConsole(P, S, () => by['core.migrations.plan'].handler(noRead, {})), (e) => e.httpStatus === 404, 'no devtools:read ⇒ the route does not exist');
+  await assert.rejects(by['core.migrations.plan'].handler(ctx, {}), (e) => e.httpStatus === 404, 'no server binding ⇒ 404, like no console');
 });
 
 // ---- real Fastify + Postgres (oc_app) -------------------------------------------------------------------------------------------
@@ -81,7 +83,7 @@ test('real path: 404 / FORBIDDEN / step-up; draft = CLI draft; dev files; stale 
     const j = r.json();
     return { status: r.statusCode, data: j.data, error: j.error };
   };
-  const PLAN = '/api/v1/console/migrations/plan', DRAFT = '/api/v1/console/migrations/draft', APPLY = '/api/v1/console/migrations/apply';
+  const PLAN = '/api/v1/migrations/plan', DRAFT = '/api/v1/migrations/draft', APPLY = '/api/v1/migrations/apply';
 
   // Q3: who sees what
   const reader = await login(who.reader);
@@ -176,4 +178,31 @@ test('real path: 404 / FORBIDDEN / step-up; draft = CLI draft; dev files; stale 
   const add = await call(owner, 'POST', DRAFT, { collection: { ...SPEC, fields: [SPEC.fields[0], { name: 'body', kind: 'text', label: 'Body', optional: true }] } });
   assert.deepEqual([add.data.create, add.data.refusals], [false, []]);
   assert.match(add.data.statements.join('\n'), /ADD COLUMN/);
+
+  // [2026-12-30 06:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — two more servers in the SAME process start (one set of actions, no "Trùng mã action"),
+  //   each reads its own options per request: another collectionsDir writes there, a production server refuses apply while the dev one still offers it
+  const col2 = mkdtempSync(path.join(os.tmpdir(), 'lf09c-col2-'));
+  tmp.push(col2);
+  const s2 = await F.consoleServer({ migrations: [{ name: 'lf9c', dir: mig }], collectionsDir: col2 });
+  handles.push(s2);
+  const s3 = await F.consoleServer({ profile: 'production', migrations: [{ name: 'lf9c', dir: mig }], collectionsDir: col });
+  handles.push(s3);
+  const on = (srv) => async (method, url, payload) => {
+    const r = await srv.app.inject({ method, url, headers: { ...owner, ...(method === 'GET' ? {} : { 'idempotency-key': `lf09c2-${(n += 1)}-${Date.now()}` }) }, ...(payload ? { payload } : {}) });
+    const j = r.json(); return { status: r.statusCode, data: j.data, error: j.error };
+  };
+  const other = { ...SPEC, key: 'lf9c.other', fields: [SPEC.fields[0]] };
+  const w2 = await on(s2)('POST', DRAFT, { collection: other, write: true });
+  assert.equal(w2.status, 200, JSON.stringify(w2.error));
+  assert.deepEqual([existsSync(path.join(col2, 'lf9c_other.collection.mjs')), existsSync(path.join(col, 'lf9c_other.collection.mjs'))], [true, false], 'server 2 writes into its own collectionsDir');
+  rmSync(path.join(mig, w2.data.files.draft));
+  const p3 = await on(s3)('GET', PLAN);
+  assert.equal(p3.status, 200, JSON.stringify(p3.error));
+  assert.deepEqual([p3.data.profile, p3.data.applyAvailable, p3.data.writeFilesAvailable], ['production', false, false]);
+  const a3 = await on(s3)('POST', APPLY, { planHash: p3.data.planHash, confirm: 'apply' });
+  assert.deepEqual([a3.status, a3.error?.details?.reason], [403, 'MIGRATION_CONSOLE_DEV_ONLY']);
+  const w3 = await on(s3)('POST', DRAFT, { collection: other, write: true });
+  assert.equal(w3.error?.details?.reason, 'MIGRATION_CONSOLE_DEV_ONLY');
+  const p1 = await call(owner, 'GET', PLAN);
+  assert.deepEqual([p1.data.profile, p1.data.applyAvailable], ['dev', true], 'the first server keeps its own profile');
 });

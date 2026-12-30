@@ -9,7 +9,7 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { defineAction, type AnyActionDef } from './actions.js';
 import { Errors } from './errors.js';
-import { idSchema } from './http.js';
+import { idSchema, queryBool } from './http.js';
 import { addDays, SEAL_MAX_DAYS, verifySeals, vnToday } from './evidence-export.js';
 
 const evidenceSchema = z.object({
@@ -29,6 +29,24 @@ const evidenceSchema = z.object({
   verify: z.object({ hashValid: z.boolean().nullable(), linked: z.boolean().nullable() }).describe('null = dòng trước khi có chuỗi băm'),
 });
 
+// [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 — one row ⇒ evidence object, shared by core.evidence.get and core.evidence.list (same fields, same verify)
+type EvidenceRow = { id: string; created_at: Date; actor: string; actor_kind: string; actor_via: string | null; on_behalf_of: string | null; action: string; module_id: string | null; subject: string | null; object_type: string; object_id: string | null; request_id: string | null; idempotency_key: string | null; input_hash: string | null; result_ok: boolean; result_code: string | null; before_data: unknown; after_data: unknown; chain_seq: string | null; prev_hash: string | null; hash: string | null; recomputed: string; prev_actual: string | null; };
+function evidenceOf(x: EvidenceRow): z.infer<typeof evidenceSchema> {
+  const chained = x.chain_seq != null;
+  return {
+    id: String(x.id), at: new Date(x.created_at).toISOString(),
+    actor: { kind: x.actor_kind, id: x.actor, via: x.actor_via, onBehalfOf: x.on_behalf_of },
+    action: x.action, module: x.module_id, subject: x.subject, object: { type: x.object_type, id: x.object_id },
+    requestId: x.request_id, idempotencyKey: x.idempotency_key, inputHash: x.input_hash,
+    result: { ok: x.result_ok, code: x.result_code },
+    changes: { before: x.before_data, after: x.after_data },
+    chain: { seq: x.chain_seq == null ? null : String(x.chain_seq), prevHash: x.prev_hash, hash: x.hash },
+    verify: chained
+      ? { hashValid: x.recomputed === x.hash, linked: String(x.chain_seq) === '1' ? x.prev_hash === null : x.prev_hash === x.prev_actual }
+      : { hashValid: null, linked: null },
+  };
+}
+
 /**
  * Action `core.evidence.get`: return one evidence record with `verify.hashValid` (recomputed hash matches) and `verify.linked` (prev_hash chains to the prior row).
  * @bizcity-role TRS
@@ -40,30 +58,62 @@ export const evidenceGetAction = defineAction({
   input: z.object({ id: idSchema }), output: evidenceSchema,
   expose: { http: { method: 'GET', path: '/api/v1/evidence/:id' }, mcp: true, ai: 'read' },
   handler: async (ctx, input) => {
-    const res = await sql<{
-      id: string; created_at: Date; actor: string; actor_kind: string; actor_via: string | null; on_behalf_of: string | null; action: string; module_id: string | null;
-      subject: string | null; object_type: string; object_id: string | null; request_id: string | null; idempotency_key: string | null; input_hash: string | null;
-      result_ok: boolean; result_code: string | null; before_data: unknown; after_data: unknown; chain_seq: string | null; prev_hash: string | null; hash: string | null;
-      recomputed: string; prev_actual: string | null;
-    }>`
+    const res = await sql<EvidenceRow>`
       SELECT a.*, audit_log_hash(a) AS recomputed,
              (SELECT p.hash FROM audit_logs p WHERE p.tenant_id = a.tenant_id AND p.chain_seq = a.chain_seq - 1) AS prev_actual
         FROM audit_logs a WHERE a.tenant_id = ${ctx.tenant.id} AND a.id = ${input.id}`.execute(ctx.data.tx);
     const x = res.rows[0];
     if (!x) throw Errors.notFound('bản ghi bằng chứng');
-    const chained = x.chain_seq != null;
-    return {
-      id: String(x.id), at: new Date(x.created_at).toISOString(),
-      actor: { kind: x.actor_kind, id: x.actor, via: x.actor_via, onBehalfOf: x.on_behalf_of },
-      action: x.action, module: x.module_id, subject: x.subject, object: { type: x.object_type, id: x.object_id },
-      requestId: x.request_id, idempotencyKey: x.idempotency_key, inputHash: x.input_hash,
-      result: { ok: x.result_ok, code: x.result_code },
-      changes: { before: x.before_data, after: x.after_data },
-      chain: { seq: x.chain_seq == null ? null : String(x.chain_seq), prevHash: x.prev_hash, hash: x.hash },
-      verify: chained
-        ? { hashValid: x.recomputed === x.hash, linked: String(x.chain_seq) === '1' ? x.prev_hash === null : x.prev_hash === x.prev_actual }
-        : { hashValid: null, linked: null },
-    };
+    return evidenceOf(x);
+  },
+});
+
+// [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 — core.evidence.list (chủ duyệt G7 "chỉ danh sách bằng chứng" 2026-12-30): danh sách bằng chứng của đơn vị cho console,
+//   lọc action / actor / ok / from / to, trang theo số thứ tự chuỗi (chain_seq, mới → cũ). Cùng các trường đã che của core.evidence.get, KHÔNG có changes
+//   (before / after). Quyền devtools:read: không khoá API, không MCP, không AI. Log máy chủ và JSONL lượt chạy không đi qua API.
+const listItemSchema = evidenceSchema.omit({ changes: true });
+const isoTime = z.string().max(40).refine((s) => /^\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(s) && !Number.isNaN(Date.parse(s)), 'ISO 8601 date or date-time');
+
+/**
+ * Action `core.evidence.list`: the tenant's evidence records newest first, filtered by action / actor / result / time, paged by chain sequence;
+ * same fields as `core.evidence.get` without `changes`. For the console (devtools:read); server logs and run logs are not exposed.
+ * @bizcity-role TRS
+ */
+export const evidenceListAction = defineAction({
+  id: 'core.evidence.list', title: 'Danh sách bằng chứng của đơn vị (console)', tags: ['Bằng chứng'],
+  description: 'Mới → cũ theo chain_seq. Lọc: action (đúng tên), actor (đúng mã người gọi), ok, from (≥) / to (<) theo thời điểm ghi. cursor = chain.seq của dòng cuối trang trước. Không trả before / after — mở một dòng bằng core.evidence.get.',
+  permission: 'devtools:read', effect: 'read', idempotency: 'none',
+  input: z.object({
+    action: z.string().trim().min(1).max(120).optional(),
+    actor: z.string().trim().min(1).max(200).optional(),
+    ok: queryBool,
+    from: isoTime.optional(),
+    to: isoTime.optional(),
+    cursor: z.string().regex(/^\d{1,19}$/, 'cursor = chain.seq của trang trước').optional(),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+  }),
+  output: z.object({ items: z.array(listItemSchema), nextCursor: z.string().nullable() }),
+  expose: { http: { method: 'GET', path: '/api/v1/evidence' }, mcp: false, ai: 'deny' },
+  handler: async (ctx, input) => {
+    if (input.from && input.to && Date.parse(input.from) >= Date.parse(input.to)) throw Errors.validation('from phải trước to');
+    const limit = input.limit ?? 50;
+    const conds = [sql`a.tenant_id = ${ctx.tenant.id}`, sql`a.chain_seq IS NOT NULL`];
+    if (input.action) conds.push(sql`a.action = ${input.action}`);
+    if (input.actor) conds.push(sql`a.actor = ${input.actor}`);
+    if (input.ok !== undefined) conds.push(sql`a.result_ok = ${input.ok}`);
+    if (input.from) conds.push(sql`a.created_at >= ${new Date(input.from)}`);
+    if (input.to) conds.push(sql`a.created_at < ${new Date(input.to)}`);
+    if (input.cursor) conds.push(sql`a.chain_seq < ${input.cursor}`);
+    const res = await sql<EvidenceRow>`
+      SELECT a.id, a.created_at, a.actor, a.actor_kind, a.actor_via, a.on_behalf_of, a.action, a.module_id, a.subject, a.object_type, a.object_id,
+             a.request_id, a.idempotency_key, a.input_hash, a.result_ok, a.result_code, a.chain_seq, a.prev_hash, a.hash,
+             audit_log_hash(a) AS recomputed,
+             (SELECT p.hash FROM audit_logs p WHERE p.tenant_id = a.tenant_id AND p.chain_seq = a.chain_seq - 1) AS prev_actual
+        FROM audit_logs a WHERE ${sql.join(conds, sql` AND `)}
+       ORDER BY a.chain_seq DESC LIMIT ${limit + 1}`.execute(ctx.data.tx);
+    const rows = res.rows.slice(0, limit);
+    const items = rows.map((x) => { const { changes: _c, ...rest } = evidenceOf(x); return rest; });
+    return { items, nextCursor: res.rows.length > limit ? String(rows[rows.length - 1]!.chain_seq) : null };
   },
 });
 
@@ -105,4 +155,5 @@ export const evidenceVerifyAction = defineAction({
  * verify trước get: đường tĩnh /verify phải gắn trước /:id.
  * @bizcity-role TRS RNT
  */
-export const EVIDENCE_ACTIONS: readonly AnyActionDef[] = [evidenceVerifyAction, evidenceGetAction] as AnyActionDef[];
+// [2026-12-30 06:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 — list mounted with the others (GET /api/v1/evidence, no clash with /verify or /:id)
+export const EVIDENCE_ACTIONS: readonly AnyActionDef[] = [evidenceVerifyAction, evidenceListAction, evidenceGetAction] as AnyActionDef[];

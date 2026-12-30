@@ -354,3 +354,17 @@ test('UIU-09b: upgrade apply --receipt twice ⇒ APPLIED then ALREADY_APPLIED (0
   const inside = cli(['upgrade', 'apply', '--plan', plan, ...inputs, '--receipt', path.join(app, 'r.json')], app);
   assert.equal(inside.status, 2, inside.out); assert.match(inside.out, /inside the app folder/);
 });
+
+// [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH — one release name: pins follow the packages to open-backend from 0.9.18, never before
+test('TEN-PHAT-HANH: from 0.9.18 release pins move to the open-backend address; older targets keep theirs', () => {
+  const pinsTo = (from, to) => {
+    const c = cli(['upgrade', 'plan', '--to', to], makeApp({ apiVersion: from })).res.data.dimensions.compatibility;
+    return c.changes.filter((x) => x.name === '@bizcity/server').map((x) => x.spec);
+  };
+  const NEW = (v) => REL('server', v).replace('/open-silk/', '/open-backend/');
+  assert.deepEqual(pinsTo('0.9.17', '0.9.18'), [NEW('0.9.18')]);
+  assert.deepEqual(pinsTo('0.9.18', '0.9.18'), [NEW('0.9.18')], 'same version, old address');
+  assert.deepEqual(pinsTo('0.9.17', '0.10.0'), [NEW('0.10.0')]);
+  assert.deepEqual(pinsTo('0.9.16', '0.9.17'), [REL('server', '0.9.17')]);
+  assert.deepEqual(pinsTo('0.9.17', '0.9.17'), []);
+});

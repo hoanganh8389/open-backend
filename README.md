@@ -286,6 +286,8 @@ node tools/opensilk-template.mjs create my-business --template minimal-app --to 
 
 Then in `../my-business`: copy `.env.example` to `.env`, set `OPENSILK_CORE` and `DATABASE_URL`, run `node run.mjs dev --create-db` and open the URL it prints (default `http://127.0.0.1:8150/`). Step by step, with tests: [Run a real local app, step by step](#run-a-real-local-app-step-by-step). This is the checkout-based development template; a one-command runner from a release (UAR `validate / plan / build / start`) is planned.
 
+<!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys --> A program that calls your app (a script, an integration) gets a scoped API key instead of a password: create it with `POST /api/v1/api-keys`, call with the `x-api-key` header; calls outside its scopes are refused and the key never appears in logs. See [API keys](docs/guides/API-KEYS.md).
+
 ### For people — give AI your business document
 
 You do not need to start by learning a framework. Describe the work you want to manage: the people, data, daily workflows, approvals, reports and outcomes. Tell your coding agent:

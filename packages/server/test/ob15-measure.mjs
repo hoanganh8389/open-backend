@@ -8,6 +8,12 @@
 //   node packages/server/test/ob15-measure.mjs --runs 3            measure, print the record
 //   node packages/server/test/ob15-measure.mjs --runs 3 --write    … and write docs/ops/ob15-slo-evidence.json
 //   Needs TEST_DATABASE_URL, TEST_PG_CONTAINER (pg_dump / pg_restore), a clean `pnpm run build`.
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — seed once, measure many times (size drill, OB-L2 rerun on linux-ref):
+//   node packages/server/test/ob15-measure.mjs --size 1024 --seed-only --keep-src ob15_seed_1024   seed once into ob15_seed_1024 and keep it (prints the seed's identity)
+//   node packages/server/test/ob15-measure.mjs --size 1024 --src ob15_seed_1024 --runs 3 --write    measure against that seed; it is never dropped
+//   Each run still restores into its own fresh target. The record carries data.seed (database, size, row counts, seed version, checksum) and data.seedReused.
+//   Without --keep-src / --src nothing changes: a fresh seed, dropped at the end.
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, statSync } from 'node:fs';
@@ -197,6 +203,7 @@ export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
 export const sizeEvidence = (mb, jobs = 1) => path.join(ROOT, `docs/ops/ob15-rto-size-${mb}mb${jobs > 1 ? `-j${jobs}` : ''}.json`);
 const SIZE_STATS = ['backupMs', 'restoreMs', 'migrateMs', 'firstReadyMs', 'rtoMs', 'dumpBytes'];
 const CALIBRATE = 100_000;
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — the seed's version: changes whenever the seed SQL or its batch sizes change, so a kept seed made by older code is refused
 const BATCH = 50_000;
 const SEED_SQL = `WITH g AS MATERIALIZED (
     SELECT n, (SELECT jsonb_agg(jsonb_build_object('sku', 'SKU-' || ((n * 7 + i) % 5000), 'qty', (n + i) % 17 + 1, 'price', ((n * i) % 997) * 1000, 'note', md5((n * 31 + i)::text))) FROM generate_series(1, 8) i) AS lines
@@ -205,6 +212,8 @@ const SEED_SQL = `WITH g AS MATERIALIZED (
     SELECT $1, 'ob15.sale:OB15-' || n, 'ob15', 'ob15.sale', 'OB15-' || n, date '2026-01-01' + (n % 365)::int, 'Đơn bán ' || n || ' ' || md5(n::text), (n * 1000) % 99999999, 'approved', 'approved', jsonb_build_object('lines', lines), 'ob15-size-seed' FROM g RETURNING 1)
   INSERT INTO document_versions (tenant_id, doc_ref, version, snapshot, content_hash, created_by)
   SELECT $1, 'ob15.sale:OB15-' || n, 1, jsonb_build_object('doc_no', 'OB15-' || n, 'lines', lines), md5(lines::text), 'ob15-size-seed' FROM g`;
+
+export const SEED_VERSION = `ob15-size-seed@1:${createHash('sha256').update(`${SEED_SQL}|${CALIBRATE}|${BATCH}`).digest('hex').slice(0, 12)}`;
 
 /** Compressed custom-format dump size of a database, measured in the test container (nothing kept). */
 function dumpSize(url) {
@@ -216,7 +225,8 @@ function dumpSize(url) {
 }
 
 /** Grow tenant "main" of `url` to about `mb` MB of dump. Returns what was written. */
-export async function seedSize(url, mb, log = () => {}) {
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — `calibrate` (default 100 000) only for the reuse test, which needs a small seed
+export async function seedSize(url, mb, log = () => {}, { calibrate = CALIBRATE } = {}) {
   const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
   const c = new pg.Client({ connectionString: url }); await c.connect();
   const t0 = performance.now();
@@ -224,15 +234,95 @@ export async function seedSize(url, mb, log = () => {}) {
     const tenant = (await c.query("SELECT id FROM tenants WHERE code = 'main'")).rows[0].id;
     const seed = async (from, to) => { for (let a = from; a <= to; a += BATCH) await c.query(SEED_SQL, [tenant, a, Math.min(to, a + BATCH - 1)]); };
     const base = dumpSize(url);
-    await seed(1, CALIBRATE);
-    const perDoc = (dumpSize(url) - base) / CALIBRATE;
-    const docs = Math.max(CALIBRATE, Math.round((mb * 2 ** 20 - base) / perDoc));
+    await seed(1, calibrate);
+    const perDoc = (dumpSize(url) - base) / calibrate;
+    const docs = Math.max(calibrate, Math.round((mb * 2 ** 20 - base) / perDoc));
     log(`size seed: ${Math.round(perDoc)} B of dump per document ⇒ ${docs} documents for ${mb} MB`);
-    for (let a = CALIBRATE + 1; a <= docs; a += 10 * BATCH) { await seed(a, Math.min(docs, a + 10 * BATCH - 1)); log(`  seeded ${Math.min(docs, a + 10 * BATCH - 1)} / ${docs}`); }
+    for (let a = calibrate + 1; a <= docs; a += 10 * BATCH) { await seed(a, Math.min(docs, a + 10 * BATCH - 1)); log(`  seeded ${Math.min(docs, a + 10 * BATCH - 1)} / ${docs}`); }
     await c.query('ANALYZE business_documents; ANALYZE document_versions');
     const dbBytes = Number((await c.query('SELECT pg_database_size(current_database()) b')).rows[0].b);
     return { tables: { business_documents: docs, document_versions: docs }, linesPerDocument: 8, perDocDumpBytes: Math.round(perDoc), seedMs: Math.round(performance.now() - t0), dbBytes };
   } finally { await c.end(); }
+}
+
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — what a seed is: database, size on disk, row counts, the seed version and a checksum of the seeded rows (the measured runs write only test notes, never these rows).
+const pgOf = () => createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
+const urlOf = (base, db) => Object.assign(new URL(base), { pathname: `/${db}` }).toString();
+const DB_RE = /^[a-z][a-z0-9_]{2,62}$/;
+/** Identity of a seeded database (reads only). */
+export async function seedIdentity(url) {
+  const c = new (pgOf().Client)({ connectionString: url }); await c.connect();
+  try {
+    const one = async (sql) => (await c.query(sql)).rows[0];
+    const docs = await one("SELECT count(*)::bigint AS n, coalesce(sum(hashtextextended(doc_ref || '|' || title || '|' || meta::text, 0)), 0)::text AS h FROM business_documents WHERE created_by = 'ob15-size-seed'");
+    const vers = await one("SELECT count(*)::bigint AS n, coalesce(sum(hashtextextended(doc_ref || '|' || snapshot::text || '|' || content_hash, 0)), 0)::text AS h FROM document_versions WHERE created_by = 'ob15-size-seed'");
+    const tenants = await one('SELECT count(*)::int AS n FROM tenants');
+    const db = await one('SELECT current_database() AS name, pg_database_size(current_database())::bigint AS bytes');
+    const meta = await one("SELECT shobj_description(oid, 'pg_database') AS m FROM pg_database WHERE datname = current_database()");
+    let m = null; try { m = JSON.parse(meta?.m ?? 'null'); } catch { m = null; }
+    return { database: db.name, dbBytes: Number(db.bytes), rows: { business_documents: Number(docs.n), document_versions: Number(vers.n), tenants: tenants.n },
+      seedVersion: m?.seedVersion ?? SEED_VERSION, targetDumpMB: m?.mb ?? null, seededAt: m?.seededAt ?? null,
+      checksum: createHash('sha256').update(`${docs.n}:${docs.h}|${vers.n}:${vers.h}`).digest('hex').slice(0, 32) };
+  } finally { await c.end(); }
+}
+
+/**
+ * The source database of a size or phases drill.
+ *   default: a fresh seed in a test database, dropped by the caller at the end (keep = false);
+ *   keepSrc: seed into that name (it must not exist) and keep it; the seed's version, size and seed data go into the database's comment;
+ *   src: reuse that seed: it must carry this code's seed version and the same target size; never dropped.
+ */
+export async function prepareSource({ mb, logical, keepSrc = null, src = null, calibrate, log = () => {} }) {
+  const base = process.env.TEST_DATABASE_URL;
+  if (!base) throw new Error('TEST_DATABASE_URL is not set');
+  const pg = pgOf();
+  const admin = async (sql, args) => { const c = new pg.Client({ connectionString: base }); await c.connect(); try { return await c.query(sql, args); } finally { await c.end(); } };
+  if (keepSrc && src) throw new Error('--keep-src and --src cannot be used together');
+  if (src) {
+    if (!DB_RE.test(src)) throw new Error(`--src ${src}: not a database name`);
+    const row = (await admin("SELECT shobj_description(oid, 'pg_database') AS m FROM pg_database WHERE datname = $1", [src])).rows[0];
+    if (!row) throw new Error(`--src ${src}: no such database (seed it first with --seed-only --keep-src ${src})`);
+    let m = null; try { m = JSON.parse(row.m ?? 'null'); } catch { m = null; }
+    if (!m?.seedVersion) throw new Error(`--src ${src}: not made by --keep-src (no seed record in its comment)`);
+    if (m.seedVersion !== SEED_VERSION) throw new Error(`--src ${src}: seed version ${m.seedVersion} ≠ this code's ${SEED_VERSION}; seed again`);
+    if (m.mb !== mb) throw new Error(`--src ${src}: seeded for ${m.mb} MB, not ${mb} MB`);
+    const url = urlOf(base, src);
+    const identity = await seedIdentity(url);
+    if (identity.checksum !== m.checksum) throw new Error(`--src ${src}: the seeded rows changed since the seed (checksum ${identity.checksum} ≠ ${m.checksum}); seed again`);
+    log(`reusing seed ${src}: ${JSON.stringify(identity)}`);
+    return { url, name: src, data: m.data, identity, reused: true, keep: true };
+  }
+  let url; let name;
+  if (keepSrc) {
+    if (!DB_RE.test(keepSrc) || keepSrc.startsWith('oc_t_')) throw new Error(`--keep-src ${keepSrc}: use a plain name ([a-z][a-z0-9_]{2,62}), not oc_t_… (the test sweep drops those)`);
+    if ((await admin('SELECT 1 FROM pg_database WHERE datname = $1', [keepSrc])).rows.length) throw new Error(`--keep-src ${keepSrc}: the database already exists; drop it first or reuse it with --src`);
+    const { taoCsdl } = await import('../../platform/test/_csdl.mjs');
+    const c = new pg.Client({ connectionString: base }); await c.connect();
+    try {
+      await taoCsdl(c, keepSrc);
+      await c.query("DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'oc_app') THEN CREATE ROLE oc_app NOLOGIN; END IF; END $$").catch((e) => { if (e.code !== '23505' && e.code !== '42710') throw e; });
+    } finally { await c.end(); }
+    name = keepSrc; url = urlOf(base, keepSrc);
+    // [2026-12-30 05:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — the same start as csdlMoi: core migrations, then the runtime role's data grants
+    const { runMigrations } = await import('../../platform/dist/db/migrate.js');
+    const { PLATFORM_MIGRATIONS_DIR } = await import('../../platform/dist/db/paths.js');
+    await runMigrations(() => {}, { connectionString: url, sources: [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }] });
+    const g = new pg.Client({ connectionString: url }); await g.connect();
+    try { await g.query('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO oc_app; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO oc_app; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO oc_app'); } finally { await g.end(); }
+  } else {
+    const { csdlMoi } = await import('../../platform/test/_csdl.mjs');
+    url = await csdlMoi(logical); name = decodeURIComponent(new URL(url).pathname.slice(1));
+  }
+  step(url, { op: 'seed' });
+  const data = await seedSize(url, mb, log, calibrate ? { calibrate } : {});
+  const identity = await seedIdentity(url);
+  if (keepSrc) {
+    const rec = { seedVersion: SEED_VERSION, mb, seededAt: new Date().toISOString(), checksum: identity.checksum, data };
+    await admin(`COMMENT ON DATABASE ${keepSrc} IS '${JSON.stringify(rec).replace(/'/g, "''")}'`);
+    Object.assign(identity, { seededAt: rec.seededAt, targetDumpMB: mb });
+  }
+  log(`seed done: ${JSON.stringify(identity)}`);
+  return { url, name, data, identity, reused: false, keep: !!keepSrc };
 }
 
 /** Problems of a size record; [] = consistent. */
@@ -272,26 +362,24 @@ export function preconditionsOf(base, { dedicated = false, notes = [] } = {}) {
   return { pgContainer: process.env.TEST_PG_CONTAINER || 'oc-test-pg', pgHost: u.hostname, pgPort: Number(u.port || 5432), dedicatedPg: !!dedicated, notes: [...notes] };
 }
 
-export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, preconditions, log = () => {} }) {
+// [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — keepSrc / src: see prepareSource; the record names the seed it ran on (data.seed) and whether it was reused
+export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, preconditions, keepSrc = null, src: srcDb = null, calibrate, log = () => {} }) {
   const base = process.env.TEST_DATABASE_URL;
   if (!base) throw new Error('TEST_DATABASE_URL is not set');
   setStepTimeout(4 * 3_600_000);
-  const { csdlMoi } = await import('../../platform/test/_csdl.mjs');
   const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
   const admin = async (sql) => { const c = new pg.Client({ connectionString: base }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
-  const src = await csdlMoi(`oc_t_ob15_size${mb}`);
-  const srcName = decodeURIComponent(new URL(src).pathname.slice(1));
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ob15-size-'));
   const list = [];
+  let source = null;
   let data;
   try {
-    step(src, { op: 'seed' });
-    data = await seedSize(src, mb, log);
-    log(`size seed done: ${JSON.stringify(data)}`);
-    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src, i, dir, admin, jobs }); list.push(r); log(`size run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
+    source = await prepareSource({ mb, logical: `oc_t_ob15_size${mb}`, keepSrc, src: srcDb, calibrate, log });
+    data = { ...source.data, seed: source.identity, seedReused: source.reused };
+    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src: source.url, i, dir, admin, jobs }); list.push(r); log(`size run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
   } finally {
     rmSync(dir, { recursive: true, force: true });
-    await admin(`DROP DATABASE IF EXISTS ${srcName} WITH (FORCE)`).catch((e) => log(`could not drop ${srcName}: ${e.message}`));
+    if (source && !source.keep) await admin(`DROP DATABASE IF EXISTS ${source.name} WITH (FORCE)`).catch((e) => log(`could not drop ${source.name}: ${e.message}`));
   }
   const git = (a) => spawnSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' }).stdout.trim();
   return {
@@ -320,7 +408,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // [2026-12-29 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — --dedicated-pg: the container is this run's own; --precondition "…" (repeatable): what else shared the machine
     const notes = process.argv.flatMap((a, i) => (a === '--precondition' && process.argv[i + 1] ? [process.argv[i + 1]] : []));
     const preconditions = preconditionsOf(process.env.TEST_DATABASE_URL ?? 'postgres://x@127.0.0.1:5432/x', { dedicated: process.argv.includes('--dedicated-pg'), notes });
-    const ev = await measureSize({ mb, runs, jobs, preconditions, log: (s) => console.error(s) });
+    // [2026-12-30 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED — --seed-only --keep-src <db>: seed once and keep it; --src <db>: measure against that kept seed
+    const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] ?? null : null; };
+    const keepSrc = arg('--keep-src'); const srcDb = arg('--src');
+    if (process.argv.includes('--seed-only')) {
+      if (!keepSrc) { console.error('--seed-only needs --keep-src <database>'); process.exit(2); }
+      setStepTimeout(4 * 3_600_000);
+      const s = await prepareSource({ mb, keepSrc, log: (x) => console.error(x) });
+      console.log(JSON.stringify({ seed: s.identity, data: s.data }, null, 1));
+      process.exit(0);
+    }
+    const ev = await measureSize({ mb, runs, jobs, preconditions, keepSrc, src: srcDb, log: (s) => console.error(s) });
     const bad = validateSizeEvidence(ev, mb, jobs);
     console.log(JSON.stringify({ data: ev.data, stats: ev.stats }, null, 1));
     if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }

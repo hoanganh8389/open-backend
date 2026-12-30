@@ -11,6 +11,7 @@
 //   node tools/kiem-truoc-merge.mjs --danh-sach <json>   thay danh sách (chỉ để test): [{ ten, tep, doi?, nhom?, muc?, canNen? }]
 //
 //   Mức: "chan" = chặn merge · "bao" = chạy và in kết quả, không chặn (chủ / điều phối chưa cho chặn — ghi lý do ở cột ghiChu).
+//   Máy kiểm cần CSDL (canCsdl) chạy khi có TEST_DATABASE_URL; không có ⇒ SKIP kèm lý do; máy kiểm thoát 3 (còn test bị bỏ qua) ⇒ SKIP (SKIP ≠ ĐẠT).
 //   Máy kiểm cần bizcity-platform (canNen) chạy khi có BIZCITY_PLATFORM_DIR hoặc ../bizcity-platform; không có ⇒ SKIP (SKIP ≠ ĐẠT).
 //   Thoát: 0 ĐẠT · 1 KHÔNG ĐẠT · 2 tham số sai.
 //
@@ -31,12 +32,18 @@ const T = (f) => path.join(ROOT, 'tools', f);
 
 /** Danh sách mặc định. Thứ tự in = thứ tự ở đây. */
 export const DANH_SACH = [
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-301 (bắt rẻ của L-300) (2): có TEST_DATABASE_URL ⇒ chạy ob08-console + lf09 trên Postgres thật (hai server trong một tiến trình); chặn.
+  //   Không có ⇒ SKIP kèm lý do, không bao giờ ĐẠT. Đứng ĐẦU danh sách: chậm nhất (~20 s), chạy song song với các máy kiểm khác thay vì chạy sau cùng
+  { ten: 'kiem-console-csdl', tep: T('kiem-console-csdl.mjs'), nhom: 'sau', canCsdl: true, ghiChu: 'chạy trên Postgres thử (TEST_DATABASE_URL); thiếu ⇒ SKIP' },
   { ten: 'kiem-mau-ghim --self-test', tep: T('kiem-mau-ghim.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-mau-ghim --check', tep: T('kiem-mau-ghim.mjs'), doi: ['--check'] },
   { ten: 'kiem-khung', tep: T('kiem-khung.mjs') },
   { ten: 'kiem-tien --check', tep: T('kiem-tien.mjs'), doi: ['--check'] },
   { ten: 'kiem-dem --check', tep: T('kiem-dem.mjs'), doi: ['--check'] },
   { ten: 'kiem-dau', tep: T('kiem-dau.mjs') },
+  // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — dấu xung đột merge (`<<<<<<<` / `>>>>>>>` / `|||||||` đầu dòng) trong tệp chữ được git theo dõi; chặn.
+  //   #1245: một lần merge main để sót dấu trong CHANGELOG.md, đã commit + push mà cổng vẫn ĐẠT
+  { ten: 'kiem-dau-xung-dot', tep: T('kiem-dau-xung-dot.mjs') },
   { ten: 'kiem-lien-ket', tep: T('kiem-lien-ket.mjs') },
   { ten: 'kiem-bao-mat --check', tep: T('kiem-bao-mat.mjs'), doi: ['--check'] },
   { ten: 'kiem-ranh-gioi --check', tep: T('kiem-ranh-gioi.mjs'), doi: ['--check'] },
@@ -52,6 +59,9 @@ export const DANH_SACH = [
   { ten: 'bien-nhan-tai-dung --check', tep: T('bien-nhan-tai-dung.mjs'), doi: ['--check'] },
   // [2026-12-30 12:30 AM Johnny Chu - Chu Hoàng Anh] OB-L1 — khuôn trong repo (templates/*, examples/*) khớp digest ghi trong manifest (TPL-4); chặn. #1193 đổi
   //   minimal-app + personal-assets mà không chạy `digest --write`: khuon-mau.test.mjs bắt được nhưng chỉ chạy trong bộ test đầy đủ, cổng không có máy kiểm này (~2 s)
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-301 (bắt rẻ của L-300) (1): mảng actions của createServer chỉ trải hằng, không gọi factory `*Actions(` (#1244 làm main đỏ); không cần CSDL; chặn
+  { ten: 'kiem-action-mot-lan --self-test', tep: T('kiem-action-mot-lan.mjs'), doi: ['--self-test'] },
+  { ten: 'kiem-action-mot-lan', tep: T('kiem-action-mot-lan.mjs') },
   { ten: 'opensilk-template list', tep: T('opensilk-template.mjs'), doi: ['list'] },
   { ten: 'kiem-chu-thanh-phan --strict', tep: T('kiem-chu-thanh-phan.mjs'), doi: ['--strict'], muc: 'bao', ghiChu: 'chủ chưa cho chặn (ADR-0025 Q-0025-2)' },
   // [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n CHẶN (OB-L0, sau #1146 trả 2 phát hiện); thiếu bộ kiểm ⇒ SKIP, không bao giờ ĐẠT
@@ -108,9 +118,11 @@ async function main() {
     while (i < ds.length) {
       const k = i++;
       const m = ds[k];
+      if (m.canCsdl && !process.env.TEST_DATABASE_URL) { kq[k] = { m, trang: 'SKIP', lyDo: 'không có TEST_DATABASE_URL — chưa chạy test CSDL' }; continue; }
       if (m.canNen && !coNen) { kq[k] = { m, trang: 'SKIP', lyDo: 'không thấy bizcity-platform (BIZCITY_PLATFORM_DIR)' }; continue; }
       const r = await chay(m, env);
       // Máy kiểm của bizcity-platform thoát 2 = không thấy bộ kiểm (bản sao cũ / thiếu công cụ) ⇒ chưa đo, SKIP (≠ ĐẠT).
+      if (m.canCsdl && r.ma === 3) { kq[k] = { m, r, trang: 'SKIP', lyDo: r.chu.trim().split(/\r?\n/).pop().slice(0, 200) }; continue; }
       if (m.canNen && r.ma === 2) { kq[k] = { m, r, trang: 'SKIP', lyDo: 'thoát 2: bizcity-platform thiếu bộ kiểm' }; continue; }
       // [2026-12-29 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — bộ phân tích chưa cài (vd `depcruise: missing`) ⇒ chưa đo: SKIP, không ĐẠT, không KHÔNG ĐẠT.
       if (m.canNen && /: missing\b/.test(r.chu)) { kq[k] = { m, r, trang: 'SKIP', lyDo: 'bộ phân tích chưa cài — (cd tools/lean-code && npm ci)' }; continue; }

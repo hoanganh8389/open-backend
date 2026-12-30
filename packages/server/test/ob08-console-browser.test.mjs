@@ -9,13 +9,17 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { csdlMoi, skip as noDb } from '../../platform/test/_csdl.mjs';
-import { findBrowser, launch } from './fixtures/cdp.mjs';
+import { findBrowser, launch, guardFile } from './fixtures/cdp.mjs';
 import { mkdtempSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const BIN = findBrowser();
 const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
+// [2026-12-30 08:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — every wait has a limit (OB-L0 2026-12-30: this file held a full-suite run with --test-timeout=0 for 10+ hours after
+//   "p2 cancel", msedge alive): each CDP call ≤ 20 s (fixtures/cdp.mjs), each test ≤ TEST_MS, the hooks ≤ HOOK_MS, the whole file ≤ FILE_MS (then the browser is killed, exit 1)
+const TEST_MS = 90_000; const HOOK_MS = 120_000; const FILE_MS = 8 * 60_000;
+if (!skip) guardFile(FILE_MS, 'ob08-console-browser.test.mjs');
 
 let server = null; let b = null; let origin = ''; let dbUrl = ''; let owner = null; // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — the app's migration folder, the collections folder (dev) and the owner's password (step-up)
 const migDir = mkdtempSync(path.join(tmpdir(), 'ob08-mig-')); const colDir = mkdtempSync(path.join(tmpdir(), 'ob08-col-')); // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — the test writes a new event while the Recent tab polls
@@ -34,6 +38,9 @@ before(async () => {
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
   await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
   await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — evidence for p4b: 52 accepted rows (more than one page of 50) and 2 refused ones; their "after" value must only show when a row is opened
+  await F.seedEvidence(url, { action: 'obc.g7.probe', n: 52, after: { note: 'g7-after-value' } });
+  await F.seedEvidence(url, { action: 'obc.g7.refused', actor: 'apikey:2', n: 2, ok: false, code: 'FORBIDDEN', after: { note: 'g7-after-value' } });
   server = await F.consoleServer({ actions: await F.opsActions(), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }] },
     migrations: [{ name: 'app', dir: migDir }], collectionsDir: colDir }); // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
   await server.start({ port: 0, host: '127.0.0.1' });
@@ -49,8 +56,11 @@ before(async () => {
   await b.until(`!!document.querySelector('.oc-nav')`, 'console after sign-in');
   // one real request for p4 to list, then let the routes of the caller load once (the client caches them)
   await b.js(`(location.hash = '#/collections', true)`); await b.until(text('obc.note'), 'collections');
-});
-after(async () => { await b?.close(); await server?.close().catch(() => {}); });
+}, { timeout: HOOK_MS });
+// [2026-12-30 08:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — the browser is killed first and always (even when a test failed or timed out); the server gets 15 s to close
+after(async () => {
+  try { await b?.close(); } finally { await Promise.race([server?.close().catch(() => {}), new Promise((r) => setTimeout(r, 15000).unref())]); }
+}, { timeout: HOOK_MS });
 
 // Each ops screen, the read request it makes on opening, what "ready" looks like, how the real answer is emptied and what the empty state then says.
 const SCREENS = [
@@ -72,6 +82,9 @@ const SCREENS = [
     empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
+  // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list
+  { frame: 'p4b Evidence', hash: '#/logs?tab=evidence', url: '*/api/v1/evidence', perm: 'devtools:read', ready: text('obc.g7.probe'),
+    empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No evidence yet' },
   { frame: 'p5 Playground', hash: '#/playground', url: '*/api/v1/openapi.json*', perm: null, ready: text('operations in your OpenAPI document'),
     empty: (d) => ({ ...d, paths: {} }), emptyText: 'Your OpenAPI document lists no operation.' },
 ];
@@ -85,7 +98,7 @@ async function open(s, stage, handler) {
 }
 
 for (const s of SCREENS) {
-  test(`p7 ${s.frame}: loading, then ready from the real server`, { skip }, async () => {
+  test(`p7 ${s.frame}: loading, then ready from the real server`, { skip, timeout: TEST_MS }, async () => {
     const held = [];
     const off = await open(s, 'Request', (p, api) => { held.push(api); });
     await b.until(`${main('.bz-state[aria-busy=true]')}`, `${s.frame} loading`);
@@ -97,14 +110,14 @@ for (const s of SCREENS) {
     await b.until(s.ready, `${s.frame} ready`);
   });
 
-  test(`p7 ${s.frame}: empty — the screen's own empty text`, { skip }, async () => {
+  test(`p7 ${s.frame}: empty — the screen's own empty text`, { skip, timeout: TEST_MS }, async () => {
     const off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, real.data !== undefined ? { ...real, data: s.empty(real.data) } : s.empty(real)); });
     try {
       await b.until(`${main('.bz-state-empty')} && ${text(s.emptyText)}`, `${s.frame} empty`);
     } finally { await off(); }
   });
 
-  test(`p7 ${s.frame}: error with code and request id, Retry loads it again`, { skip }, async () => {
+  test(`p7 ${s.frame}: error with code and request id, Retry loads it again`, { skip, timeout: TEST_MS }, async () => {
     const off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-ob08-p7' } }));
     try {
       await b.until(`${main('.bz-state-error')} && ${text('INTERNAL_ERROR')} && ${text('req-ob08-p7')}`, `${s.frame} error`);
@@ -113,7 +126,7 @@ for (const s of SCREENS) {
     await b.until(s.ready, `${s.frame} ready after Retry`);
   });
 
-  test(`p7 ${s.frame}: no permission — the server's 403 shows the denied state`, { skip }, async () => {
+  test(`p7 ${s.frame}: no permission — the server's 403 shows the denied state`, { skip, timeout: TEST_MS }, async () => {
     const off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-ob08-p7-403' } }));
     try {
       await b.until(`${main('.bz-state-denied')}${s.perm ? ` && ${text(s.perm)}` : ''}`, `${s.frame} denied`);
@@ -124,7 +137,7 @@ for (const s of SCREENS) {
 
 // [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2 in the browser: Run now names the event; "Cancel this run…" opens the cancel sheet with it; the button stays off until ticked; a mistake is said in the sheet
 const btn = (scope, label) => `[...document.querySelectorAll('${scope} button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
-test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting', { skip }, async () => {
+test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting', { skip, timeout: TEST_MS }, async () => {
   await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');
   // [2026-12-30 06:57 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — wait for the obc.digest ROW (its text alone can show before the table is drawn)
   const digestRow = `[...document.querySelectorAll('.oc-main tbody tr')].find((r) => r.innerText.includes('obc.digest'))`;
@@ -153,7 +166,7 @@ test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; 
   await b.until(`[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('obc.digest'))?.innerText.includes('Cancel a run')`, 'a waiting run ⇒ Cancel a run…');
 });
 
-test('p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)', { skip }, async () => {
+test('p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)', { skip, timeout: TEST_MS }, async () => {
   const READS = ['documents:read', 'reports:read', 'devtools:read'];
   const off = await b.intercept('*/api/v1/auth/me*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, permissions: READS } }); });
   try {
@@ -175,7 +188,7 @@ test('p7 no write permission: Run now, Replay and sampling are locked with the r
 
 // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — the "dead N" badge on Jobs opens the Dead tab filtered to that job; F5 keeps the filter; Details shows the whole error and no payload;
 //   "Replay this receiver…" opens the receivers' Replay sheet for it; the filter chip clears to every receiver
-test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details, Replay this receiver, clear the filter', { skip }, async () => {
+test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details, Replay this receiver, clear the filter', { skip, timeout: TEST_MS }, async () => {
   await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Export notes'), 'jobs');
   const link = `document.querySelector('.oc-main a.oc-dead[href="#/events?tab=dead&consumer=obc.export"]')`;
   await b.until(`!!${link} && ${link}.innerText.trim() === '2'`, 'the badge of obc.export is a link with its dead count');
@@ -197,7 +210,8 @@ test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details
 
 // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c: page one is read again every 5 s (counted on the wire), a new event shows up without reload; Pause stops it, Resume starts it;
 //   a hidden tab stops it; an error stops it and shows code + request id, Retry starts it again; a type link filters (URL, F5)
-test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL', { skip }, async () => {
+// [2026-12-30 08:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — G6 under the same per-test limit as the rest of the file
+test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL', { skip, timeout: TEST_MS }, async () => {
   const F = await import('./fixtures/console-fixture.mjs');
   await b.js(`(location.hash = '#/events?tab=recent', true)`); await b.until(`${main('td[data-l="From module"]')} && document.querySelector('[data-poll]')?.dataset.poll === 'live'`, 'recent, live');
   let n = 0; let off = await b.intercept('*/api/v1/system/events/recent*', 'Request', (p, api) => { n += 1; return api.continue(); });
@@ -237,7 +251,8 @@ const setVal = (sel, v) => b.js(`(() => { const el = document.querySelector(${JS
 const dlg = (s2) => `(document.querySelector('[role=dialog]')?.innerText ?? '').includes(${JSON.stringify(s2)})`;
 const openMig = async () => { await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('0001_obc_g7.sql'), 'plan'); };
 
-test('m3 apply pending: typed confirmation; the server asks for the password (step-up) and the same call goes again with confirmPassword; applied', { skip }, async () => {
+// [2026-12-30 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — the m1–m5 tests under the same per-test limit (TEST_MS) as the rest of the file
+test('m3 apply pending: typed confirmation; the server asks for the password (step-up) and the same call goes again with confirmPassword; applied', { skip, timeout: TEST_MS }, async () => {
   await openMig();
   await b.js(`(${btn('.oc-main', 'Apply…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=confirm]')`, 'apply sheet');
   assert.equal(await b.js(`${btn('[role=dialog]', 'Apply apply')}.disabled`), true, 'off until "apply" is typed');
@@ -259,7 +274,7 @@ test('m3 apply pending: typed confirmation; the server asks for the password (st
   await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]') && ${text('Nothing to change')}`, 'plan empty after apply');
 });
 
-test('m3 stale plan: a file added while the sheet is open ⇒ MIGRATION_PLAN_STALE from the real server, nothing applied; Back to plan shows it; apply again', { skip }, async () => {
+test('m3 stale plan: a file added while the sheet is open ⇒ MIGRATION_PLAN_STALE from the real server, nothing applied; Back to plan shows it; apply again', { skip, timeout: TEST_MS }, async () => {
   writeFileSync(path.join(migDir, '0002_obc_g7b.sql'), 'ALTER TABLE obc_g7 ADD COLUMN IF NOT EXISTS b int;\n');
   await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('0002_obc_g7b.sql'), 'plan with 0002');
   await b.js(`(${btn('.oc-main', 'Apply…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=confirm]')`, 'apply sheet');
@@ -275,7 +290,7 @@ test('m3 stale plan: a file added while the sheet is open ⇒ MIGRATION_PLAN_STA
   await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]')`, 'closed');
 });
 
-test('m1 → m3 new collection: field errors under their fields; the draft SQL and the server code; typed table name; files written, promoted, applied', { skip }, async () => {
+test('m1 → m3 new collection: field errors under their fields; the draft SQL and the server code; typed table name; files written, promoted, applied', { skip, timeout: TEST_MS }, async () => {
   await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('Nothing to change'), 'empty plan');
   await b.js(`(${btn('.oc-main', 'New collection…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=key]')`, 'define step');
   await b.js(`(${btn('[role=dialog]', 'Build draft →')}.click(), true)`);
@@ -301,7 +316,7 @@ test('m1 → m3 new collection: field errors under their fields; the draft SQL a
   await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]') && ${text('Nothing to change')}`, 'nothing pending');
 });
 
-test('m4 production and read-only: Apply becomes the command; without devtools:write New collection and Apply are locked with the reason', { skip }, async () => {
+test('m4 production and read-only: Apply becomes the command; without devtools:write New collection and Apply are locked with the reason', { skip, timeout: TEST_MS }, async () => {
   writeFileSync(path.join(migDir, '0099_obc_g7z.sql'), 'ALTER TABLE obc_g7 ADD COLUMN IF NOT EXISTS z int;\n');
   // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
   let off = await b.intercept('*/api/v1/migrations/plan*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, profile: 'production', applyAvailable: false, writeFilesAvailable: false } }); });
@@ -317,7 +332,7 @@ test('m4 production and read-only: Apply becomes the command; without devtools:w
   } finally { await off(); await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'real permissions'); }
 });
 
-test('Q4 change fields from Schema: the sheet opens on the collection (key read-only, fields filled); the URL names it; closing returns to Migrations', { skip }, async () => {
+test('Q4 change fields from Schema: the sheet opens on the collection (key read-only, fields filled); the URL names it; closing returns to Migrations', { skip, timeout: TEST_MS }, async () => {
   await b.js(`(location.hash = '#/c/obc.note/schema', true)`); await b.until(`!!${btn('.oc-main', 'Change fields…')}`, 'schema with Change fields');
   await b.js(`(${btn('.oc-main', 'Change fields…')}.click(), true)`);
   await b.until(`location.hash === '#/migrations?collection=obc.note' && document.querySelector('[role=dialog] input[name=key]')?.value === 'obc.note'`, 'sheet on obc.note');
@@ -326,7 +341,7 @@ test('Q4 change fields from Schema: the sheet opens on the collection (key read-
   await b.js(`(${btn('[role=dialog]', 'Cancel')}.click(), true)`); await b.until(`location.hash === '#/migrations' && !document.querySelector('[role=dialog]')`, 'back to Migrations');
 });
 
-test('m5 phone: the draft sheet from the bottom; each field a labelled card; inputs and buttons at least 44 px', { skip }, async () => {
+test('m5 phone: the draft sheet from the bottom; each field a labelled card; inputs and buttons at least 44 px', { skip, timeout: TEST_MS }, async () => {
   try {
     await b.viewport(390, 844, true);
     await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('0099_obc_g7z.sql'), 'plan');
@@ -345,6 +360,40 @@ test('m5 phone: the draft sheet from the bottom; each field a labelled card; inp
 });
 
 // ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
+//   a row opens below with its changes (never in the list), Clear filters
+test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
+  const rows = `document.querySelectorAll('.oc-main tbody tr').length`;
+  const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
+  const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
+  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/logs?tab=evidence', true)`);
+  await b.until(`${text('obc.g7.probe')} && ${rows} === 50`, 'first page of 50');
+  assert.ok(!(await b.js(text('g7-after-value'))), 'the written value is not in the list');
+  await b.js(`(${btn('.oc-main', 'Load 50 more')}.click(), true)`);
+  await b.until(`${rows} > 50`, 'the next page appended');
+  // a filter replaces the history entry and lives in the URL
+  const h0 = await b.js('history.length');
+  await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
+  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
+  assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
+  assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
+  assert.equal(await b.js(`document.querySelector('.oc-evf [name=ok]').value`), 'false');
+  // "From" after "To" is said in place, nothing is listed
+  await setVal('from', '2026-12-31T00:00'); await setVal('to', '2026-12-30T00:00'); await apply();
+  await b.until(text('"From" must be before "To".'), 'from/to said in place');
+  await setVal('from', ''); await setVal('to', ''); await apply();
+  await b.until(`!location.hash.includes('from=') && ${rows} === 2`, 'back to the refused rows');
+  // open a row: the URL keeps the filters, the record shows its changes with the hash check
+  await b.js(`(document.querySelector('.oc-main a.oc-evopen').click(), true)`);
+  await b.until(`/ev=\\d+/.test(location.hash) && location.hash.includes('ok=false') && ${text('g7-after-value')} && ${text('Changes')}`, 'the record opened below the list');
+  assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-sel')`), 'the opened row is marked');
+  // clear filters keeps the opened record, lists everything again
+  await b.js(`(${btn('.oc-evf', 'Clear filters')}.click(), true)`);
+  await b.until(`!location.hash.includes('ok=') && !location.hash.includes('action=') && /ev=\\d+/.test(location.hash) && ${rows} === 50`, 'filters cleared');
+});
+
 const layout = `(() => {
   const css = (el, p, pseudo) => getComputedStyle(el, pseudo ?? null)[p];
   const body = document.querySelector('.oc-body');
@@ -358,7 +407,7 @@ const layout = `(() => {
 })()`;
 
 for (const s of SCREENS) {
-  test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip }, async () => {
+  test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip, timeout: TEST_MS }, async () => {
     await b.viewport(1400, 900);
     await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`); await b.until(s.ready, `${s.frame} desktop`);
     const d = await b.js(layout);
@@ -382,7 +431,7 @@ for (const s of SCREENS) {
   });
 }
 
-test('p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)', { skip }, async () => {
+test('p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)', { skip, timeout: TEST_MS }, async () => {
   try {
     await b.viewport(390, 844, true);
     await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');

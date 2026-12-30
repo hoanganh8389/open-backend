@@ -493,6 +493,27 @@ test('p3b on a real server: the console mounts core.events.dead; the owner reads
 });
 
 // [2026-12-30 07:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: the route, rows (each event once across the polled page and older pages), the poll line
+// [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the evidence filters round-trip through the URL (bad values dropped), become the list input with ISO instants
+//   (from not before to ⇒ said, no call), the actor is shown as written, list rows carry no changes
+test('model p4b: evidence filters in the URL, the list input, from/to, actor text, rows', () => {
+  const r = M.parseRoute('#/logs?tab=evidence&action=obc.note.create&actor=user%3A4&ok=false&from=2026-12-30T07%3A00&to=2026-12-31&ev=12');
+  assert.deepEqual(r, { page: 'logs', q: '', tab: 'evidence', ev: '12', action: 'obc.note.create', actor: 'user:4', ok: 'false', from: '2026-12-30T07:00', to: '2026-12-31' });
+  assert.equal(M.parseRoute(M.routeHash(r)).ev, '12'); assert.deepEqual(M.parseRoute(M.routeHash(r)), r, 'round trip');
+  assert.deepEqual(M.parseRoute('#/logs?tab=evidence&ok=maybe&from=yesterday&action='), { page: 'logs', q: '', tab: 'evidence' }, 'bad values dropped');
+  assert.deepEqual(M.parseRoute('#/logs?ok=false&action=x'), { page: 'logs', q: '', tab: 'requests' }, 'filters belong to the evidence tab only');
+  const q = M.evidenceListInput('en', r, '40');
+  assert.deepEqual(Object.keys(q.input), ['action', 'actor', 'ok', 'from', 'to', 'cursor']);
+  assert.equal(q.input.from, new Date('2026-12-30T07:00').toISOString(), 'a typed time is the browser\'s local time, sent as an instant');
+  assert.equal(q.input.to, new Date('2026-12-31T00:00').toISOString(), 'a date alone is its midnight');
+  assert.deepEqual(M.evidenceListInput('en', { from: '2026-12-31T00:00', to: '2026-12-30T00:00' }), { error: '"From" must be before "To".' });
+  assert.deepEqual(M.evidenceListInput('vi', { from: '2026-12-30T00:00', to: '2026-12-30T00:00' }), { error: '"Từ" phải trước "Đến".' });
+  assert.deepEqual(M.evidenceListInput('en', {}), { input: {} });
+  assert.equal(M.actorText({ kind: 'user', id: 'user:4' }), 'user:4');
+  assert.equal(M.actorText({ kind: 'apikey', id: '2', via: 'app:x' }), 'apikey:2 via app:x');
+  const rows = M.evidenceListRows([{ id: '9', at: '2026-12-30T00:00:00.000Z', actor: { kind: 'user', id: 'user:4', via: null }, action: 'a.b', object: { type: 'obc_note', id: '7' }, result: { ok: false, code: 'FORBIDDEN' }, chain: { seq: '5' } }]);
+  assert.deepEqual(rows, [{ key: '9', id: '9', seq: '5', at: '2026-12-30T00:00:00.000Z', actor: 'user:4', action: 'a.b', object: 'obc_note 7', ok: false, code: 'FORBIDDEN' }]);
+});
+
 test('model p3c: the Recent tab and its type filter live in the URL; rows dedupe the polled page and older pages; the poll line', () => {
   assert.deepEqual(M.parseRoute('#/events?tab=recent&type=obc.note.created'), { page: 'events', q: '', tab: 'recent', type: 'obc.note.created' });
   for (const hsh of ['#/events?tab=recent', '#/events?tab=recent&type=core.jobs.run']) assert.equal(M.routeHash(M.parseRoute(hsh)), hsh, `F5 lands on ${hsh}`);

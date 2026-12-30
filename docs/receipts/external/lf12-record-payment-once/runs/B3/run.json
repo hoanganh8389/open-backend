@@ -1,0 +1,93 @@
+{
+  "arm": "B",
+  "run": 3,
+  "catalogRef": "v0.9.18",
+  "startedAt": "2026-12-30T11:51:30.199Z",
+  "wallMs": 153366,
+  "exit": 0,
+  "agent": {
+    "turns": 21,
+    "durationMs": 148663,
+    "costUsd": 0.8026483000000001,
+    "usage": {
+      "input_tokens": 36,
+      "cache_creation_input_tokens": 40063,
+      "cache_read_input_tokens": 946969,
+      "output_tokens": 14624,
+      "output_tokens_details": {
+        "thinking_tokens": 2510
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 40063,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 884,
+          "cache_read_input_tokens": 66445,
+          "cache_creation_input_tokens": 793,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 793
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "subtype": "success",
+    "isError": false
+  },
+  "hidden": {
+    "pass": 10,
+    "total": 10,
+    "all": true,
+    "cases": {
+      "H1": true,
+      "H2": true,
+      "H3": true,
+      "H4": true,
+      "H5": true,
+      "H6": true,
+      "H7": true,
+      "H8": true,
+      "H9": true,
+      "H10": true
+    }
+  },
+  "ownTests": {
+    "pass": 14,
+    "fail": 0
+  },
+  "given": {
+    "TASK.md": "d418664b0f261d3444098380bcd5492d8f2e5e99b42344b2c5b9ae7163be5b77",
+    "README.md": "234f88579f05a4111d7f8e84f20f643929e88f3d0f9ceb6fbcc3572ab54927d3",
+    "silk-index.json": "75b8faf5ef8d7fc487f6102273f45d5f9c3a250a77b346ab3a6386ea8883060e"
+  },
+  "files": {
+    "payments.mjs": "58cb1368b78d615754cb038db7780d22cdf767fa556cbb811d78ffc5799d5a85",
+    "payments.test.mjs": "8bc66be5303cdaff3a389d634933d41b026e4b9114656a5034ce2d8084396abc",
+    "receipt.json": "cfdd088601ff322f36c7793fb5ba49679ab89d15fa851bc7783b72ab9bf9d8b4",
+    "TASK.md": "d418664b0f261d3444098380bcd5492d8f2e5e99b42344b2c5b9ae7163be5b77"
+  },
+  "probeOutsideScore": {
+    "H11": [
+      true,
+      true,
+      true
+    ],
+    "H12": [
+      false,
+      false,
+      false
+    ]
+  }
+}
