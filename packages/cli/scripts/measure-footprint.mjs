@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { classify, fetchRelease, freshDb, machine, oneRun, portFree, quickstartCommands } from './measure-quickstart.mjs';
+import { classify, conditionsMarkdown, fetchRelease, freshDb, machine, oneRun, portFree, quickstartCommands, watchConditions } from './measure-quickstart.mjs';
 
 const run = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -144,6 +144,7 @@ function markdown(rep) {
     `Version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`, measured ${rep.generatedAt}. Machine profile **${rep.machine.profile}** (${rep.machine.os}, ${rep.machine.cpu}, ${rep.machine.cores} cores, ${rep.machine.memGb} GB, Node ${rep.machine.node}, npm ${rep.machine.npm}, PostgreSQL ${rep.machine.postgres}). ${rep.countsAgainstTarget ? 'PS-01 latency counts on this profile.' : 'Dev profile: the numbers are published and not counted against any target.'} No footprint target is set.`, '',
     ...(rep.artifact ? [`Core and CLI from the published GitHub Release ${rep.artifact.tag} (${rep.artifact.assets.length} assets checked against the release digest and SHA256SUMS); every quick start line ran as written.`, ''] : []), // [2026-12-30 07:41 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918
     'Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), '',
+    ...conditionsMarkdown(rep.conditions), // [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped)
     '## Required services', '', `Long-running: **${rep.services.count}** (${rep.services.longRunning.join(', ')}). One-shot: ${rep.services.oneShot.join(', ') || 'none'}. Source: templates/tarball-app/compose.yaml.`, '',
     `## Footprint of a fresh install (${i.passed}/${i.runs} runs passed)`, '', '| Measure | Median | Max |', '|---|---|---|',
     row('App process memory after the first authenticated CRUD', i.appRssMb, 'MB'), row('Installed node_modules', i.nodeModulesMb, 'MB'), row('Database size', i.dbMb, 'MB'), '',
@@ -155,10 +156,10 @@ function markdown(rep) {
 }
 
 function args(argv) {
-  const o = { runs: MIN_RUNS, rel: null, release: null, out: path.join(REPO, 'docs', 'receipts', 'LEAN-10-footprint'), adminUrl: process.env.TEST_DATABASE_URL };
+  const o = { runs: MIN_RUNS, rel: null, release: null, conditions: null, out: path.join(REPO, 'docs', 'receipts', 'LEAN-10-footprint'), adminUrl: process.env.TEST_DATABASE_URL };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i], v = argv[i + 1];
-    if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else throw new Error(`unknown argument ${a}`);
+    if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else if (a === '--conditions') { o.conditions = path.resolve(v); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else throw new Error(`unknown argument ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url or TEST_DATABASE_URL');
   if (o.rel && o.release) throw new Error('--rel and --release are exclusive');
@@ -182,6 +183,7 @@ async function main() {
   const m = await machine(o.adminUrl);
   const rep = { schema: SCHEMA, preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, ...(artifact ? { release: artifact.tag, artifact } : {}), machine: { profile: prof.profile, ...m }, countsAgainstTarget: prof.profile === 'linux-ref' ? 'ps01-latency-only' : false, services: serviceCount(readFileSync(COMPOSE, 'utf8')) };
   const stopWatch = watchOtherLoad(o.adminUrl);
+  const stopConditions = o.conditions ? watchConditions(o.conditions) : null; // [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped)
   const cache = path.join(home, 'cache');
   const probe = async ({ pid, appDir, dbUrl }) => { await new Promise((r) => setTimeout(r, 2000)); return { appRssMb: rssMbOf(pid), nodeModulesMb: mb(folderBytes(path.join(appDir, 'node_modules'))), dbMb: await dbMb(dbUrl) }; };
   { const w = path.join(home, 'prime'); mkdirSync(w); const p = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, 'lean10_prime'), cache, work: w }); if (!p.ok) throw new Error(`priming install failed at ${p.failedStep}: ${p.error}`); }
@@ -202,6 +204,7 @@ async function main() {
     console.error(`workload ${i + 1}/${o.runs}: ${x.ok ? JSON.stringify(x.data) : `FAILED: ${x.error}`}`);
   }
   rep.concurrentDbActivity = stopWatch();
+  if (stopConditions) rep.conditions = await stopConditions();
   console.error('TIMING DONE');
   const first = work.find((x) => x.ok)?.data;
   rep.workload = { name: 'PS-01', approved: 'owner 2026-12-18, Q-STAB-2 A', load: first ? { rounds: first.rounds, concurrency: first.concurrency, seedRows: first.seedRows } : null, runs: work, summary: stats(work, WORKLOAD_KEYS, (r) => r.data) };

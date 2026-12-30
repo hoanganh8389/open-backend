@@ -54,11 +54,49 @@ const r1 = (ms) => (ms == null ? null : Math.round(ms / 100) / 10);
 const scrub = (s, secrets) => { let t = String(s ?? ''); for (const x of secrets) if (x) t = t.split(x).join('<redacted>'); return t.replace(/postgres(ql)?:\/\/[^\s"']+/g, 'postgres://<redacted>').split(os.homedir()).join('~').slice(-1500); };
 export const portFree = (p) => new Promise((ok) => { const s = createServer(); s.once('error', () => ok(false)); s.listen(p, '127.0.0.1', () => s.close(() => ok(true))); });
 
+// [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped)
+//   --conditions <file.json> { quiet: boolean, reason?: string, before: string[], watch: string[] }: what was running before the runs (written by the
+//   operator), plus `docker stats` of the `watch` containers sampled every 30 s during the runs (async: never blocks the timed steps) and once after.
+//   The record and its markdown say "quiet" or "not quiet"; a not-quiet record is published as it is, never presented as quiet.
+const execAsync = promisify(execFile);
+async function dockerStats(names) {
+  if (!names.length) return [];
+  try {
+    const r = await execAsync('docker', ['stats', '--no-stream', '--format', '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}', ...names], { encoding: 'utf8', timeout: 20_000 });
+    return r.stdout.trim().split('\n').filter(Boolean).map((l) => { const [name, cpu, mem] = l.split('\t'); return { name, cpuPct: Number.parseFloat(cpu), mem }; });
+  } catch (e) { return [{ error: String(e.message ?? e).slice(0, 200) }]; }
+}
+export function watchConditions(file) {
+  const c = JSON.parse(readFileSync(file, 'utf8'));
+  if (typeof c.quiet !== 'boolean' || !Array.isArray(c.before) || !Array.isArray(c.watch ?? [])) throw new Error(`--conditions ${file}: need { quiet: boolean, before: string[], watch: string[] }`);
+  const watch = c.watch ?? [];
+  const samples = [];
+  let busy = false;
+  const t = setInterval(async () => { if (busy) return; busy = true; try { samples.push({ at: new Date().toISOString(), stats: await dockerStats(watch) }); } finally { busy = false; } }, 30_000);
+  t.unref?.();
+  return async () => {
+    clearInterval(t);
+    const after = { at: new Date().toISOString(), stats: await dockerStats(watch) };
+    const summary = Object.fromEntries(watch.map((n) => { const xs = samples.flatMap((x) => x.stats).filter((x) => x.name === n && Number.isFinite(x.cpuPct)).map((x) => x.cpuPct).sort((a, b) => a - b); return [n, xs.length ? { samples: xs.length, medianCpuPct: xs[xs.length >> 1], maxCpuPct: xs.at(-1) } : { samples: 0 }]; }));
+    return { quiet: c.quiet, ...(c.reason ? { reason: c.reason } : {}), before: c.before, watch, samples, after, summary };
+  };
+}
+export function conditionsMarkdown(cd) {
+  if (!cd) return [];
+  const L = [`Conditions: **${cd.quiet ? 'quiet' : 'not quiet'}**${cd.reason ? ` — ${cd.reason}` : ''}.`, ''];
+  if (cd.before.length) L.push('Before the runs:', '', ...cd.before.map((x) => `- ${x}`), '');
+  for (const [n, x] of Object.entries(cd.summary ?? {})) L.push(`- \`${n}\` during the runs: ${x.samples ? `${x.samples} samples, CPU median ${x.medianCpuPct}% · max ${x.maxCpuPct}%` : 'no sample'}`);
+  const af = (cd.after?.stats ?? []).filter((x) => x.name).map((x) => `\`${x.name}\` ${x.cpuPct}%`);
+  if (af.length) L.push(`- after the runs (${cd.after.at}): ${af.join(', ')}`);
+  L.push('');
+  return L;
+}
+
 function args(argv) {
-  const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null, release: null };
+  const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null, release: null, conditions: null };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i], v = argv[i + 1];
-    if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else throw new Error(`unknown flag ${a}`);
+    if (a === '--conditions') { o.conditions = path.resolve(v); i++; } else if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else if (a === '--release') { o.release = v; i++; } else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or OB09_ADMIN_URL / TEST_DATABASE_URL): a Postgres URL allowed to CREATE DATABASE');
   if (!(o.runs >= 1)) throw new Error('--runs must be ≥ 1');
@@ -235,7 +273,8 @@ function markdown(rep) {
   L.push(`The exact \`bizcity:quickstart\` block of [templates/tarball-app/README.md](../../templates/tarball-app/README.md), run line by line in a temporary folder outside the repository on a new empty PostgreSQL database each run. ${rep.artifact ? `Core and CLI from the published GitHub Release ${rep.artifact.tag} (${rep.artifact.assets.length} assets checked against the release digest and SHA256SUMS), measured from source \`${rep.source.commit.slice(0, 12)}\`.` : `Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`${rep.source.dirty ? ', working tree had uncommitted changes' : ''}).`} Seconds, wall clock.`, '');
   L.push(`Substitution: ${rep.substitution}`, '');
   L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}${rep.machine.superuserLogin ? ' (the login role is a superuser, so the server reports READY DEGRADED)' : ''}. Packing: ${rep.packSeconds == null ? 'reused folder (not timed)' : `${rep.packSeconds} s (not part of the newcomer path)`}.`, '');
-  L.push('Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), ''); // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
+  L.push('Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), '');
+  L.push(...conditionsMarkdown(rep.conditions)); // [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped) // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
   for (const [mode, m] of Object.entries(rep.modes)) {
     L.push(`## ${mode} npm cache — ${m.summary.passed}/${m.summary.runs} runs passed`, '', `${m.note}`, '');
     L.push(`| Step | ${m.runs.map((_, i) => `run ${i + 1}`).join(' | ')} | median | max |`, `|---|${m.runs.map(() => '---:').join('|')}|---:|---:|`);
@@ -267,6 +306,7 @@ async function main() {
   }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
   const rep = { schema: 'ob09-r2-quickstart@2', preconditions: artifact ? PRECONDITIONS_RELEASE : PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, ...(artifact ? { release: artifact.tag, artifact } : {}), substitution: artifact ? `none: every line ran as written against the published GitHub Release ${artifact.tag}; before the runs its assets were downloaded once and checked against the release digest and SHA256SUMS (not counted).` : 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
+  const stopConditions = o.conditions ? watchConditions(o.conditions) : null; // [2026-12-30 09:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 (OB-L0 2026-12-30: measure under the not-quiet rule when other load cannot be stopped)
   const tag = (s) => s.replace(/[^a-z0-9_]/g, '');
   const warmCache = path.join(home, 'cache-warm');
   for (const mode of o.modes) {
@@ -288,6 +328,7 @@ async function main() {
     }
     rep.modes[mode] = { note: mode === 'cold' ? 'A new empty npm cache folder each run (`npm_config_cache`): every registry package is downloaded.' : 'One npm cache folder shared by the runs, filled by one uncounted priming run first.', runs, summary: summary(runs) };
   }
+  if (stopConditions) rep.conditions = await stopConditions();
   mkdirSync(path.dirname(o.out), { recursive: true });
   writeFileSync(`${o.out}.json`, `${JSON.stringify(rep, null, 2)}\n`);
   writeFileSync(`${o.out}.md`, markdown(rep));
