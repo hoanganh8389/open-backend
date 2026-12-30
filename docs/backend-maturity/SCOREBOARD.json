@@ -894,8 +894,8 @@
   "gGates": [
     {
       "id": "G01",
-      "status": "NOT_RUN",
-      "why": "a check is skipped, stale or not run",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
       "source": "checks"
     },
     {
@@ -906,14 +906,14 @@
     },
     {
       "id": "G03",
-      "status": "NOT_RUN",
-      "why": "a check is skipped, stale or not run",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
       "source": "checks"
     },
     {
       "id": "G04",
-      "status": "NOT_RUN",
-      "why": "a check is skipped, stale or not run",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
       "source": "checks"
     },
     {
@@ -924,8 +924,8 @@
     },
     {
       "id": "G06",
-      "status": "NOT_RUN",
-      "why": "a check is skipped, stale or not run",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
       "source": "checks"
     },
     {
@@ -942,14 +942,14 @@
     },
     {
       "id": "G09",
-      "status": "NOT_RUN",
-      "why": "a check is skipped, stale or not run",
+      "status": "PASS",
+      "why": "every listed check PASS on current evidence",
       "source": "checks"
     },
     {
       "id": "G15",
       "status": "FAIL",
-      "why": "OB09-R2-quickstart.json: measured on the source tree (0.9.17), not on the published v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
+      "why": "OB09-R2-quickstart.json: measured on the source tree (0.9.18), not on the published v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
       "source": "receipt"
     },
     {
@@ -978,14 +978,14 @@
     }
   ],
   "m2a": {
-    "readiness": 10,
-    "pass": 1,
+    "readiness": 20,
+    "pass": 2,
     "required": 10,
     "gates": [
       {
         "id": "FR01",
-        "status": "NOT_RUN",
-        "why": "G01: NOT_RUN",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
@@ -997,7 +997,7 @@
       {
         "id": "FR03",
         "status": "NOT_RUN",
-        "why": "J02: no record; J05: no record; G03: NOT_RUN; G04: NOT_RUN",
+        "why": "J02: no record; J05: no record",
         "scorable": true
       },
       {
@@ -1015,7 +1015,7 @@
       {
         "id": "FR06",
         "status": "NOT_RUN",
-        "why": "J06: no record; G01: NOT_RUN",
+        "why": "J06: no record",
         "scorable": true
       },
       {
