@@ -1,8 +1,8 @@
 {
   "_note": "Bề mặt công khai của lõi (TE0-6) — hạt giống từ import THẬT của app (tools/be-mat.mjs --ghi). Lane T duyệt; đổi chữ ký có chủ ý = ghi lại với --ly-do (ghi vào changelog). Mục sig null = app import tên không còn ở lõi.",
   "apps": {
-    "open-cake": "3b254a02f8",
-    "open-ketoan": "a004ffe66b"
+    "open-cake": "8147c655d0",
+    "open-ketoan": "95e4108c8c"
   },
   "changelog": [
     {
@@ -527,6 +527,14 @@
       "mat": [],
       "goi": "server",
       "nguon": {}
+    },
+    {
+      "date": "2026-12-30",
+      "reason": "PHÁT HÀNH 0.9.18 (2026-12-30 08:59 AM): gộp bản phát hành về main, khai các tên open-ketoan đang dùng; giữ nguyên 30 tên app không còn nhập trực tiếp (chỉ thêm, không thu hẹp bề mặt)",
+      "them": 27,
+      "doi": 0,
+      "doiVD": [],
+      "mat": []
     }
   ],
   "entries": [
@@ -835,6 +843,7 @@
     {
       "key": "platform/core/actions#listActions",
       "usedBy": [
+        "examples",
         "open-ketoan"
       ],
       "sig": "(): AnyActionDef[]",
@@ -1358,6 +1367,14 @@
       "fp": "65033aab1abb"
     },
     {
+      "key": "platform/core/authz/engine#explain",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(input: AuthorizeInput): AuthzExplained",
+      "fp": "95092b559393"
+    },
+    {
       "key": "platform/core/authz/engine#matchPattern",
       "usedBy": [
         "open-ketoan"
@@ -1502,6 +1519,14 @@
       "fp": "b32ca6f90804"
     },
     {
+      "key": "platform/core/authz/scope#explainDocument",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(auth: AuthContext, permission: `${string}:${string}`, resource: AuthzResourceContext, opts?: { purpose?: \"approve\" | \"operate\" | \"report\" | \"export\"; userId?: string; conn?: Db; }): Promise<ScopedDecision>",
+      "fp": "ef9f130b9b35"
+    },
+    {
       "key": "platform/core/authz/scope#LanGanChiNhanh",
       "usedBy": [
         "open-ketoan"
@@ -1516,6 +1541,14 @@
       ],
       "sig": "(conn: Db, tenantId: string, userId?: string): Promise<LanGanChiNhanh[]>",
       "fp": "62b716d271ea"
+    },
+    {
+      "key": "platform/core/authz/scope#permissionCatalog",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(): Promise<Map<string, CatalogEntry>>",
+      "fp": "81fd5256a90b"
     },
     {
       "key": "platform/core/authz/scope#requireScope",
@@ -1582,6 +1615,14 @@
       "fp": "df91087b8140"
     },
     {
+      "key": "platform/core/authz/store#loadAuthzSnapshots",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(conn: Db, tenantId: string, userIds: readonly string[], ask?: <T>(fn: () => Promise<T>) => Promise<T>): Promise<Map<string, AuthzSnapshot>>",
+      "fp": "a836bd53d834"
+    },
+    {
       "key": "platform/core/authz/store#TENANT_ROLE_PREFIX",
       "usedBy": [
         "open-ketoan"
@@ -1612,6 +1653,14 @@
       ],
       "sig": "{ amountMax?: number; id: string; principalId: string; principalKind: \"user\" | \"apikey\" | \"agent\"; purposes: (\"approve\" | \"operate\" | \"report\" | \"export\")[]; revokedAt?: string; roleId: string; scopes: AuthzScope[]; validFrom?: string; validTo?: string }",
       "fp": "91aec097f917"
+    },
+    {
+      "key": "platform/core/authz/types#AuthzRecord",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "{ allowed: boolean; assignment?: { id: string; role: string; scopes: AuthzScope[]; validFrom?: string; validTo?: string; amountMax?: number; }; at: string; authzVersion: number; decisionId: string; permission: string; principal: string; purpose: \"approve\" | \"operate\" | \"report\" | \"export\"; reasonCode: string; trace: AuthzTraceStep[] }",
+      "fp": "2beac54cd05a"
     },
     {
       "key": "platform/core/authz/types#AuthzResourceContext",
@@ -1688,7 +1737,8 @@
     {
       "key": "platform/core/document-spine#documentSpine",
       "usedBy": [
-        "open-cake"
+        "open-cake",
+        "open-ketoan"
       ],
       "sig": "{ create(tx: Db, tenantId: string, type: string, input: DocumentHeaderInput, actor: string, opts?: { baseCurrency?: string; }): Promise<DocumentHeader>; get(tx: Db, tenantId: string, docRef: string): Promise<DocumentHeader>; update(tx: Db, tenantId: string, docRef: string, patch: DocumentHeaderInput, actor: string, opts?: { baseCurrency?: string; }): Promise<DocumentHeader>; transition(tx: Db, tenantId: string, docRef: string, verb: string, who: WorkflowActor, input?: { reason?: string; }): Promise<DocumentHeader & { ledger: boolean; }>; mirror(tx: Db, tenantId: string, type: string, input: MirrorInput, actor: string, opts?: { reason?: string; baseCurrency?: string; }): Promise<DocumentHeader>; note(tx: Db, tenantId: string, docRef: string, body: string, actor: string): Promise<void>; archive(tx: Db, tenantId: string, docRef: string, actor: string, reason: string): Promise<void>; restore(tx: Db, tenantId: string, docRef: string, actor: string): Promise<void>; activities(tx: Db, tenantId: string, docRef: string): Promise<{ kind: \"system\" | \"create\" | \"transition\" | \"note\" | \"meta\" | \"archive\" | \"restore\"; from: string; to: string; reason: string; body: string; data: Record<string, unknown>; actor: string; at: string; }[]>; }",
       "fp": "23963d0fcc80"
@@ -1729,6 +1779,7 @@
     {
       "key": "platform/core/errors#Errors",
       "usedBy": [
+        "examples",
         "open-ketoan"
       ],
       "sig": "{ validation: (message: string, details?: unknown) => AppError; unauthorized: (message?: string) => AppError; forbidden: (message?: string) => AppError; notFound: (what: string) => AppError; conflict: (message: string, details?: unknown) => AppError; periodLocked: (message?: string, details?: unknown) => AppError; posting: (message: string, details?: unknown) => AppError; unbalanced: (message?: string, details?: unknown) => AppError; notReady: (message: string, details?: unknown) => AppError; idempotencyConflict: (message?: string) => AppError; capabilityMissing: (capability: string) => AppError; moduleDisabled: (moduleKey: string) => AppError; rateLimited: (message?: string) => AppError; }",
@@ -2138,9 +2189,18 @@
       "fp": "1bd63e2fca09"
     },
     {
+      "key": "platform/core/jobs#defineSchedule",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(def: ScheduleDef): SubscriberDef",
+      "fp": "5f471eb7f538"
+    },
+    {
       "key": "platform/core/jobs#registerJobs",
       "usedBy": [
-        "examples"
+        "examples",
+        "open-ketoan"
       ],
       "sig": "(items: readonly (SubscriberDef | JobHandle<unknown>)[]): void",
       "fp": "aea879f4312e"
@@ -3003,6 +3063,7 @@
     {
       "key": "platform/core/ports#providePort",
       "usedBy": [
+        "examples",
         "open-ketoan"
       ],
       "sig": "<T>(key: PortKey<T>, make: (c: PortCall) => T, opts?: { replaces?: string; }): void",
@@ -3099,6 +3160,7 @@
     {
       "key": "platform/core/request-context#withRequestContext",
       "usedBy": [
+        "examples",
         "open-cake",
         "open-ketoan"
       ],
@@ -4187,7 +4249,7 @@
     {
       "key": "platform/db/runtime-role#ensureRuntimeRole",
       "usedBy": [
-        "open-cake"
+        "examples"
       ],
       "sig": "(connectionString: string, role: string, log?: (msg: string) => void): Promise<{ role: string; created: boolean; granted: boolean; }>",
       "fp": "0106751ca13f"
@@ -4771,6 +4833,14 @@
       "fp": "77ad8fefd48f"
     },
     {
+      "key": "platform/entity/collab#notifyMentions",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(tx: unknown, tenantId: string, ref: string, body: string, author: string, label: string): Promise<number>",
+      "fp": "dc4b2cc26021"
+    },
+    {
       "key": "platform/entity/collab#refTasksAction",
       "usedBy": [
         "examples"
@@ -4781,7 +4851,8 @@
     {
       "key": "platform/entity/collab#taskCompleteAction",
       "usedBy": [
-        "examples"
+        "examples",
+        "open-ketoan"
       ],
       "sig": "ActionDef<ZodObject<{ id: ZodString; cancel: ZodDefault<ZodBoolean>; }, $strip>, ZodObject<{ id: ZodString; ref: ZodString; title: ZodString; assignee: ZodNullable<ZodString>; seat: ZodNullable<ZodObject<{ role: ZodString; scope: ZodObject<{ type: ZodEnum<{ tenant: \"tenant\"; org_unit: \"org_unit\"; branch: \"branch\"; warehouse: \"warehouse\"; }>; id: ZodOptional<ZodString>; }, $strip>; }, $strip>>; due: ZodNullable<ZodString>; dueAt: ZodNullable<ZodString>; status: ZodString; createdBy: ZodString; overdue: ZodBoolean; escalation: ZodNullable<ZodObject<{ role: ZodString; at: ZodNullable<ZodString>; level: ZodNullable<ZodString>; }, $strip>>; }, $strip>>",
       "fp": "99b9005262a7"
@@ -4789,15 +4860,25 @@
     {
       "key": "platform/entity/collab#taskCreateAction",
       "usedBy": [
-        "examples"
+        "examples",
+        "open-ketoan"
       ],
       "sig": "ActionDef<ZodObject<{ ref: ZodString; title: ZodString; assignee: ZodOptional<ZodString>; seat: ZodOptional<ZodObject<{ role: ZodString; scope: ZodObject<{ type: ZodEnum<{ tenant: \"tenant\"; org_unit: \"org_unit\"; branch: \"branch\"; warehouse: \"warehouse\"; }>; id: ZodOptional<ZodString>; }, $strip>; }, $strip>>; escalateTo: ZodOptional<ZodObject<{ role: ZodString; }, $strip>>; due: ZodOptional<ZodString>; dueAt: ZodOptional<ZodString>; }, $strip>, ZodObject<{ id: ZodString; ref: ZodString; title: ZodString; assignee: ZodNullable<ZodString>; seat: ZodNullable<ZodObject<{ role: ZodString; scope: ZodObject<{ type: ZodEnum<{ tenant: \"tenant\"; org_unit: \"org_unit\"; branch: \"branch\"; warehouse: \"warehouse\"; }>; id: ZodOptional<ZodString>; }, $strip>; }, $strip>>; due: ZodNullable<ZodString>; dueAt: ZodNullable<ZodString>; status: ZodString; createdBy: ZodString; overdue: ZodBoolean; escalation: ZodNullable<ZodObject<{ role: ZodString; at: ZodNullable<ZodString>; level: ZodNullable<ZodString>; }, $strip>>; }, $strip>>",
       "fp": "057d3dbe21cb"
     },
     {
+      "key": "platform/entity/entity#actorNames",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(tx: unknown, tenantId: string, actors: readonly string[]): Promise<Map<string, string>>",
+      "fp": "154c10b74fe8"
+    },
+    {
       "key": "platform/entity/entity#defineEntity",
       "usedBy": [
-        "examples"
+        "examples",
+        "open-ketoan"
       ],
       "sig": "(input: EntityInput): EntityDef",
       "fp": "6a8a09e78a63"
@@ -4805,10 +4886,19 @@
     {
       "key": "platform/entity/entity#field",
       "usedBy": [
-        "examples"
+        "examples",
+        "open-ketoan"
       ],
       "sig": "{ text: (label: string, o?: Opts) => FieldDef; code: (label: string, o?: Opts) => FieldDef; number: (label: string, o?: Opts) => FieldDef; money: (label: string, o?: Opts) => FieldDef; bool: (label: string, o?: Opts) => FieldDef; enum: (label: string, values: readonly string[], o?: Opts) => FieldDef; date: (label: string, o?: Opts) => FieldDef; ref: (label: string, to: string, o?: Opts) => FieldDef; }",
       "fp": "f745187489f9"
+    },
+    {
+      "key": "platform/entity/entity#getEntity",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(key: string): EntityDef",
+      "fp": "dfb6318073dc"
     },
     {
       "key": "platform/entity/import-jobs#IMPORT_ACTIONS",
@@ -4849,6 +4939,14 @@
       ],
       "sig": "ActionDef<ZodObject<{ key: ZodOptional<ZodString>; }, $strip>, ZodObject<{ screens: ZodArray<ZodRecord<ZodString, ZodUnknown>>; disabled: ZodOptional<ZodArray<ZodObject<{ key: ZodString; module: ZodString; }, $strip>>>; }, $strip>>",
       "fp": "47d978db5959"
+    },
+    {
+      "key": "platform/entity/task-seat#seatsHeld",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "<T extends SeatColumns>(tx: unknown, tenantId: string, userId: string, seats: readonly T[]): Promise<T[]>",
+      "fp": "b672d3281ab6"
     },
     {
       "key": "platform/entity/workspace-duty#reevaluateDuties",
@@ -5213,6 +5311,46 @@
       "fp": "003721e17544"
     },
     {
+      "key": "web-shell/filter-kit#DateInput",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(p: DateInputProps): Element",
+      "fp": "22248e3fb34a"
+    },
+    {
+      "key": "web-shell/filter-kit#DateInputProps",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "{ about?: string; accept?: string; accessKey?: string; alt?: string; aria-activedescendant?: string; aria-atomic?: Booleanish; aria-autocomplete?: \"inline\" | \"none\" | \"list\" | \"both\"; aria-braillelabel?: string; aria-brailleroledescription?: string; aria-busy?: Booleanish; aria-checked?: boolean | \"true\" | \"false\" | \"mixed\"; aria-colcount?: number; aria-colindex?: number; aria-colindextext?: string; aria-colspan?: number; aria-controls?: string; aria-current?: boolean | \"true\" | \"false\" | \"page\" | \"date\" | \"step\" | \"location\" | \"time\"; aria-describedby?: string; aria-description?: string; aria-details?: string; aria-disabled?: Booleanish; aria-dropeffect?: \"none\" | \"link\" | \"copy\" | \"execute\" | \"move\" | \"popup\"; aria-errormessage?: string; aria-expanded?: Booleanish; aria-flowto?: string; aria-grabbed?: Booleanish; aria-haspopup?: boolean | \"true\" | \"false\" | \"dialog\" | \"grid\" | \"listbox\" | \"menu\" | \"tree\"; aria-hidden?: Booleanish; aria-invalid?: boolean | \"true\" | \"false\" | \"grammar\" | \"spelling\"; aria-keyshortcuts?: string; aria-label?: string; aria-labelledby?: string; aria-level?: number; aria-live?: \"off\" | \"assertive\" | \"polite\"; aria-modal?: Booleanish; aria-multiline?: Booleanish; aria-multiselectable?: Booleanish; aria-orientation?: \"horizontal\" | \"vertical\"; aria-owns?: string; aria-placeholder?: string; aria-posinset?: number; aria-pressed?: boolean | \"true\" | \"false\" | \"mixed\"; aria-readonly?: Booleanish; aria-relevant?: \"all\" | \"text\" | \"additions\" | \"additions removals\" | \"additions text\" | \"removals\" | \"removals additions\" | \"removals text\" | \"text additions\" | \"text removals\"; aria-required?: Booleanish; aria-roledescription?: string; aria-rowcount?: number; aria-rowindex?: number; aria-rowindextext?: string; aria-rowspan?: number; aria-selected?: Booleanish; aria-setsize?: number; aria-sort?: \"none\" | \"ascending\" | \"descending\" | \"other\"; aria-valuemax?: number; aria-valuemin?: number; aria-valuenow?: number; aria-valuetext?: string; autoCapitalize?: (string & {}) | \"off\" | \"on\" | \"none\" | \"sentences\" | \"words\" | \"characters\"; autoComplete?: HTMLInputAutoCompleteAttribute; autoCorrect?: string; autoFocus?: boolean; autoSave?: string; capture?: boolean | \"user\" | \"environment\"; checked?: boolean; children?: ReactNode; className?: string; color?: string; content?: string; contentEditable?: Booleanish | \"inherit\" | \"plaintext-only\"; contextMenu?: string; dangerouslySetInnerHTML?: { __html: string | TrustedHTML; }; datatype?: string; defaultChecked?: boolean; dir?: string; disabled?: boolean; draggable?: Booleanish; enterKeyHint?: \"done\" | \"search\" | \"enter\" | \"go\" | \"next\" | \"previous\" | \"send\"; form?: string; formAction?: string; formEncType?: string; formMethod?: string; formNoValidate?: boolean; formTarget?: string; height?: string | number; hidden?: boolean; id?: string; inlist?: any; inputClassName?: string; inputMode?: \"email\" | \"none\" | \"search\" | \"text\" | \"tel\" | \"url\" | \"numeric\" | \"decimal\"; is?: string; itemID?: string; itemProp?: string; itemRef?: string; itemScope?: boolean; itemType?: string; lang?: string; list?: string; max?: string | number; maxLength?: number; min?: string | number; minLength?: number; multiple?: boolean; name?: string; nonce?: string; onAbort?: ReactEventHandler<HTMLInputElement>; onAbortCapture?: ReactEventHandler<HTMLInputElement>; onAnimationEnd?: AnimationEventHandler<HTMLInputElement>; onAnimationEndCapture?: AnimationEventHandler<HTMLInputElement>; onAnimationIteration?: AnimationEventHandler<HTMLInputElement>; onAnimationIterationCapture?: AnimationEventHandler<HTMLInputElement>; onAnimationStart?: AnimationEventHandler<HTMLInputElement>; onAnimationStartCapture?: AnimationEventHandler<HTMLInputElement>; onAuxClick?: MouseEventHandler<HTMLInputElement>; onAuxClickCapture?: MouseEventHandler<HTMLInputElement>; onBeforeInput?: FormEventHandler<HTMLInputElement>; onBeforeInputCapture?: FormEventHandler<HTMLInputElement>; onBlur?: FocusEventHandler<HTMLInputElement>; onBlurCapture?: FocusEventHandler<HTMLInputElement>; onCanPlay?: ReactEventHandler<HTMLInputElement>; onCanPlayCapture?: ReactEventHandler<HTMLInputElement>; onCanPlayThrough?: ReactEventHandler<HTMLInputElement>; onCanPlayThroughCapture?: ReactEventHandler<HTMLInputElement>; onChange?: (e: DateChangeEvent) => void; onChangeCapture?: FormEventHandler<HTMLInputElement>; onClick?: MouseEventHandler<HTMLInputElement>; onClickCapture?: MouseEventHandler<HTMLInputElement>; onCompositionEnd?: CompositionEventHandler<HTMLInputElement>; onCompositionEndCapture?: CompositionEventHandler<HTMLInputElement>; onCompositionStart?: CompositionEventHandler<HTMLInputElement>; onCompositionStartCapture?: CompositionEventHandler<HTMLInputElement>; onCompositionUpdate?: CompositionEventHandler<HTMLInputElement>; onCompositionUpdateCapture?: CompositionEventHandler<HTMLInputElement>; onContextMenu?: MouseEventHandler<HTMLInputElement>; onContextMenuCapture?: MouseEventHandler<HTMLInputElement>; onCopy?: ClipboardEventHandler<HTMLInputElement>; onCopyCapture?: ClipboardEventHandler<HTMLInputElement>; onCut?: ClipboardEventHandler<HTMLInputElement>; onCutCapture?: ClipboardEventHandler<HTMLInputElement>; onDoubleClick?: MouseEventHandler<HTMLInputElement>; onDoubleClickCapture?: MouseEventHandler<HTMLInputElement>; onDrag?: DragEventHandler<HTMLInputElement>; onDragCapture?: DragEventHandler<HTMLInputElement>; onDragEnd?: DragEventHandler<HTMLInputElement>; onDragEndCapture?: DragEventHandler<HTMLInputElement>; onDragEnter?: DragEventHandler<HTMLInputElement>; onDragEnterCapture?: DragEventHandler<HTMLInputElement>; onDragExit?: DragEventHandler<HTMLInputElement>; onDragExitCapture?: DragEventHandler<HTMLInputElement>; onDragLeave?: DragEventHandler<HTMLInputElement>; onDragLeaveCapture?: DragEventHandler<HTMLInputElement>; onDragOver?: DragEventHandler<HTMLInputElement>; onDragOverCapture?: DragEventHandler<HTMLInputElement>; onDragStart?: DragEventHandler<HTMLInputElement>; onDragStartCapture?: DragEventHandler<HTMLInputElement>; onDrop?: DragEventHandler<HTMLInputElement>; onDropCapture?: DragEventHandler<HTMLInputElement>; onDurationChange?: ReactEventHandler<HTMLInputElement>; onDurationChangeCapture?: ReactEventHandler<HTMLInputElement>; onEmptied?: ReactEventHandler<HTMLInputElement>; onEmptiedCapture?: ReactEventHandler<HTMLInputElement>; onEncrypted?: ReactEventHandler<HTMLInputElement>; onEncryptedCapture?: ReactEventHandler<HTMLInputElement>; onEnded?: ReactEventHandler<HTMLInputElement>; onEndedCapture?: ReactEventHandler<HTMLInputElement>; onError?: ReactEventHandler<HTMLInputElement>; onErrorCapture?: ReactEventHandler<HTMLInputElement>; onFocus?: FocusEventHandler<HTMLInputElement>; onFocusCapture?: FocusEventHandler<HTMLInputElement>; onGotPointerCapture?: PointerEventHandler<HTMLInputElement>; onGotPointerCaptureCapture?: PointerEventHandler<HTMLInputElement>; onInput?: FormEventHandler<HTMLInputElement>; onInputCapture?: FormEventHandler<HTMLInputElement>; onInvalid?: FormEventHandler<HTMLInputElement>; onInvalidCapture?: FormEventHandler<HTMLInputElement>; onKeyDown?: KeyboardEventHandler<HTMLInputElement>; onKeyDownCapture?: KeyboardEventHandler<HTMLInputElement>; onKeyPress?: KeyboardEventHandler<HTMLInputElement>; onKeyPressCapture?: KeyboardEventHandler<HTMLInputElement>; onKeyUp?: KeyboardEventHandler<HTMLInputElement>; onKeyUpCapture?: KeyboardEventHandler<HTMLInputElement>; onLoad?: ReactEventHandler<HTMLInputElement>; onLoadCapture?: ReactEventHandler<HTMLInputElement>; onLoadStart?: ReactEventHandler<HTMLInputElement>; onLoadStartCapture?: ReactEventHandler<HTMLInputElement>; onLoadedData?: ReactEventHandler<HTMLInputElement>; onLoadedDataCapture?: ReactEventHandler<HTMLInputElement>; onLoadedMetadata?: ReactEventHandler<HTMLInputElement>; onLoadedMetadataCapture?: ReactEventHandler<HTMLInputElement>; onLostPointerCapture?: PointerEventHandler<HTMLInputElement>; onLostPointerCaptureCapture?: PointerEventHandler<HTMLInputElement>; onMouseDown?: MouseEventHandler<HTMLInputElement>; onMouseDownCapture?: MouseEventHandler<HTMLInputElement>; onMouseEnter?: MouseEventHandler<HTMLInputElement>; onMouseLeave?: MouseEventHandler<HTMLInputElement>; onMouseMove?: MouseEventHandler<HTMLInputElement>; onMouseMoveCapture?: MouseEventHandler<HTMLInputElement>; onMouseOut?: MouseEventHandler<HTMLInputElement>; onMouseOutCapture?: MouseEventHandler<HTMLInputElement>; onMouseOver?: MouseEventHandler<HTMLInputElement>; onMouseOverCapture?: MouseEventHandler<HTMLInputElement>; onMouseUp?: MouseEventHandler<HTMLInputElement>; onMouseUpCapture?: MouseEventHandler<HTMLInputElement>; onPaste?: ClipboardEventHandler<HTMLInputElement>; onPasteCapture?: ClipboardEventHandler<HTMLInputElement>; onPause?: ReactEventHandler<HTMLInputElement>; onPauseCapture?: ReactEventHandler<HTMLInputElement>; onPlay?: ReactEventHandler<HTMLInputElement>; onPlayCapture?: ReactEventHandler<HTMLInputElement>; onPlaying?: ReactEventHandler<HTMLInputElement>; onPlayingCapture?: ReactEventHandler<HTMLInputElement>; onPointerCancel?: PointerEventHandler<HTMLInputElement>; onPointerCancelCapture?: PointerEventHandler<HTMLInputElement>; onPointerDown?: PointerEventHandler<HTMLInputElement>; onPointerDownCapture?: PointerEventHandler<HTMLInputElement>; onPointerEnter?: PointerEventHandler<HTMLInputElement>; onPointerLeave?: PointerEventHandler<HTMLInputElement>; onPointerMove?: PointerEventHandler<HTMLInputElement>; onPointerMoveCapture?: PointerEventHandler<HTMLInputElement>; onPointerOut?: PointerEventHandler<HTMLInputElement>; onPointerOutCapture?: PointerEventHandler<HTMLInputElement>; onPointerOver?: PointerEventHandler<HTMLInputElement>; onPointerOverCapture?: PointerEventHandler<HTMLInputElement>; onPointerUp?: PointerEventHandler<HTMLInputElement>; onPointerUpCapture?: PointerEventHandler<HTMLInputElement>; onProgress?: ReactEventHandler<HTMLInputElement>; onProgressCapture?: ReactEventHandler<HTMLInputElement>; onRateChange?: ReactEventHandler<HTMLInputElement>; onRateChangeCapture?: ReactEventHandler<HTMLInputElement>; onReset?: FormEventHandler<HTMLInputElement>; onResetCapture?: FormEventHandler<HTMLInputElement>; onResize?: ReactEventHandler<HTMLInputElement>; onResizeCapture?: ReactEventHandler<HTMLInputElement>; onScroll?: UIEventHandler<HTMLInputElement>; onScrollCapture?: UIEventHandler<HTMLInputElement>; onSeeked?: ReactEventHandler<HTMLInputElement>; onSeekedCapture?: ReactEventHandler<HTMLInputElement>; onSeeking?: ReactEventHandler<HTMLInputElement>; onSeekingCapture?: ReactEventHandler<HTMLInputElement>; onSelect?: ReactEventHandler<HTMLInputElement>; onSelectCapture?: ReactEventHandler<HTMLInputElement>; onStalled?: ReactEventHandler<HTMLInputElement>; onStalledCapture?: ReactEventHandler<HTMLInputElement>; onSubmit?: FormEventHandler<HTMLInputElement>; onSubmitCapture?: FormEventHandler<HTMLInputElement>; onSuspend?: ReactEventHandler<HTMLInputElement>; onSuspendCapture?: ReactEventHandler<HTMLInputElement>; onTimeUpdate?: ReactEventHandler<HTMLInputElement>; onTimeUpdateCapture?: ReactEventHandler<HTMLInputElement>; onTouchCancel?: TouchEventHandler<HTMLInputElement>; onTouchCancelCapture?: TouchEventHandler<HTMLInputElement>; onTouchEnd?: TouchEventHandler<HTMLInputElement>; onTouchEndCapture?: TouchEventHandler<HTMLInputElement>; onTouchMove?: TouchEventHandler<HTMLInputElement>; onTouchMoveCapture?: TouchEventHandler<HTMLInputElement>; onTouchStart?: TouchEventHandler<HTMLInputElement>; onTouchStartCapture?: TouchEventHandler<HTMLInputElement>; onTransitionEnd?: TransitionEventHandler<HTMLInputElement>; onTransitionEndCapture?: TransitionEventHandler<HTMLInputElement>; onValueChange?: (value: string) => void; onVolumeChange?: ReactEventHandler<HTMLInputElement>; onVolumeChangeCapture?: ReactEventHandler<HTMLInputElement>; onWaiting?: ReactEventHandler<HTMLInputElement>; onWaitingCapture?: ReactEventHandler<HTMLInputElement>; onWheel?: WheelEventHandler<HTMLInputElement>; onWheelCapture?: WheelEventHandler<HTMLInputElement>; pattern?: string; placeholder?: string; prefix?: string; property?: string; radioGroup?: string; readOnly?: boolean; rel?: string; required?: boolean; resource?: string; results?: number; rev?: string; role?: AriaRole; security?: string; size?: number; slot?: string; spellCheck?: Booleanish; src?: string; step?: string | number; style?: CSSProperties; suppressContentEditableWarning?: boolean; suppressHydrationWarning?: boolean; tabIndex?: number; title?: string; today?: string; translate?: \"yes\" | \"no\"; typeof?: string; unselectable?: \"off\" | \"on\"; value?: string; vocab?: string; width?: string | number }",
+      "fp": "97e45e04c1cb"
+    },
+    {
+      "key": "web-shell/filter-kit#DateTimeInput",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(p: DateInputProps): Element",
+      "fp": "22248e3fb34a"
+    },
+    {
+      "key": "web-shell/filter-kit#FILTER_KIT_CSS",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "\"\\n.bz-date{display:inline-flex;align-items:center;position:relative;max-width:100%;vertical-align:middle}\\n:where(.bz-date input){height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit;font-variant-numeric:tabular-nums;min-width:0;width:100%}\\n:where(.bz-date-date){width:9.5em}:where(.bz-date-time){width:5.6em}:where(.bz-date-datetime){width:13em}\\n.bz-date-date input,.bz-date-datetime input{padding-right:26px}\\n.bz-date-btn{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:none;color:var(--muted-foreground);border-radius:var(--radius-sm);cursor:pointer}\\n.bz-date-btn:hover{background:var(--muted);color:var(--foreground)}\\n.bz-date-err input{border-color:var(--destructive);color:var(--destructive)}\\n.bz-cal{position:fixed;z-index:70;width:240px;padding:var(--space-2);background:var(--popover);color:var(--foreground);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);font-size:var(--fs-sm);user-select:none}\\n.bz-cal button{font:inherit;color:inherit;background:none;border:0;border-radius:var(--radius-sm);cursor:pointer}\\n.bz-cal button:disabled{color:var(--subtle-foreground);cursor:not-allowed}\\n.bz-cal-head{display:flex;align-items:center;gap:2px;margin-bottom:var(--space-1)}\\n.bz-cal-head button{width:24px;height:24px}\\n.bz-cal-head button:hover,.bz-cal-grid td button:hover:not(:disabled),.bz-cal-foot button:hover:not(:disabled){background:var(--accent)}\\n.bz-cal-month{flex:1;text-align:center;font-weight:600}\\n.bz-cal-grid{width:100%;border-collapse:collapse;table-layout:fixed}\\n.bz-cal-grid th{font-weight:600;font-size:var(--fs-xs);color:var(--muted-foreground);padding:2px 0;text-align:center}\\n.bz-cal-grid th:last-child{color:var(--destructive)}\\n.bz-cal-grid td{padding:1px;text-align:center}\\n.bz-cal-grid td button{width:100%;height:26px}\\n.bz-cal-out{color:var(--subtle-foreground)}\\n.bz-cal-today{box-shadow:inset 0 0 0 1px var(--primary);font-weight:700}\\n.bz-cal-view{background:var(--primary-soft)}\\n.bz-cal-grid td button.bz-cal-sel{background:var(--primary);color:var(--primary-foreground)}\\n.bz-cal-foot{display:flex;justify-content:space-between;margin-top:var(--space-1);padding-top:var(--space-1);border-top:1px solid var(--border)}\\n.bz-cal-foot button{padding:2px var(--space-2);color:var(--primary)}\\n.bz-fpane{display:grid;grid-template-columns:260px minmax(0,1fr);gap:var(--space-4);align-items:start}\\n.bz-fpane-closed{grid-template-columns:minmax(0,1fr)}\\n.bz-fpane-toggle{grid-column:1/-1;justify-self:start}\\n.bz-fpane-panel{position:sticky;top:var(--space-2);display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3);background:var(--card);border:1px solid var(--border);border-radius:var(--radius)}\\n.bz-fpane-fields{display:flex;flex-direction:column;gap:var(--space-3)}\\n.bz-fpane-fields .bz-date,.bz-fpane-fields select,.bz-fpane-fields input{width:100%}\\n.bz-fpane-actions{display:flex;flex-wrap:wrap;gap:var(--space-2)}\\n.bz-fpane-actions .bz-btn-primary{flex:1}\\n.bz-fpane-side{display:flex;flex-direction:column;gap:var(--space-2)}\\n.bz-fpane-main{min-width:0}\\n.bz-fold{border:1px solid var(--border);border-radius:var(--radius-sm)}\\n.bz-fold-row{display:flex;align-items:center;gap:var(--space-2);width:100%;padding:var(--space-2);border:0;background:none;color:var(--foreground);font:inherit;text-align:left;cursor:pointer}\\n.bz-fold-label{font-weight:600}\\n.bz-fold-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground);font-size:var(--fs-sm)}\\n.bz-fold-body{padding:0 var(--space-2) var(--space-2)}\\n.bz-period{height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit}\\n@media (max-width:900px){.bz-fpane{grid-template-columns:minmax(0,1fr)}.bz-fpane-panel{position:static}}\\n@media print{.bz-fpane{grid-template-columns:minmax(0,1fr)}.bz-fpane-panel,.bz-fpane-toggle,.bz-date-btn,.bz-cal{display:none}}\\n\"",
+      "fp": "4ed7c4fffcd8"
+    },
+    {
+      "key": "web-shell/filter-kit#TimeInput",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(p: DateInputProps): Element",
+      "fp": "22248e3fb34a"
+    },
+    {
       "key": "web-shell/footer#OpenSilkFooter",
       "usedBy": [
         "examples",
@@ -5238,6 +5376,22 @@
       "fp": "c3925c325517"
     },
     {
+      "key": "web-shell/form-kit#Field",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "({ label, children, full, hint, tip, error, name, required, htmlFor }: { label: string; children?: ReactNode; full?: boolean; hint?: string; tip?: string; error?: string; name?: string; required?: boolean; htmlFor?: string; }): Element",
+      "fp": "57c95ade22c0"
+    },
+    {
+      "key": "web-shell/form-kit#FORM_KIT_CSS",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "\"\\n.bz-field-full{grid-column:1/-1}\\n.bz-mark{display:inline-flex;margin-left:var(--space-1);vertical-align:middle;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;font-size:10px;font-weight:700;line-height:1;cursor:help;flex:none}\\n.bz-mark-help{border:1px solid var(--border-strong);color:var(--muted-foreground)}\\n.bz-mark-warn{background:var(--destructive);color:var(--primary-foreground)}\\n:where(.bz-num-input){height:var(--control-sm);padding:0 var(--space-2);border:1px solid var(--input);border-radius:var(--radius-sm);background:var(--card);color:var(--foreground);font:inherit;min-width:0;text-align:right;font-variant-numeric:tabular-nums}\\n.bz-num-step{display:inline-flex;align-items:stretch;min-width:0}\\n.bz-num-step .bz-num-input{flex:1;border-top-right-radius:0;border-bottom-right-radius:0}\\n.bz-num-step-btns{display:flex;flex-direction:column}\\n.bz-num-step-btns button{flex:1;padding:0 var(--space-1);border:1px solid var(--input);border-left:0;background:var(--muted);color:var(--muted-foreground);font-size:8px;line-height:1;cursor:pointer}\\n.bz-num-step-btns button:first-child{border-top-right-radius:var(--radius-sm);border-bottom:0}\\n.bz-num-step-btns button:last-child{border-bottom-right-radius:var(--radius-sm)}\\n.bz-modal-mask{position:fixed;inset:0;z-index:60;background:var(--overlay);display:flex;align-items:center;justify-content:center;padding:var(--space-4)}\\n.bz-modal-min{display:none}\\n.bz-modal{background:var(--card);color:var(--foreground);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow);display:grid;grid-template-rows:auto 1fr auto auto;width:min(880px,100%);max-height:calc(100vh - 2*var(--space-4))}\\n.bz-modal-wide{width:min(1280px,100%)}\\n.bz-modal-small{width:min(680px,100%)}\\n.bz-modal-voucher{width:100%;height:100%;max-height:none}\\n.bz-modal-head{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-bottom:1px solid var(--border);font-weight:600}\\n.bz-modal-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\\n.bz-modal-title-wrap{white-space:normal;overflow-wrap:anywhere}\\n.bz-modal-total{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}\\n.bz-modal-total small{font-size:var(--fs-xs);font-weight:400;color:var(--muted-foreground)}\\n.bz-modal-total b{font-size:var(--fs-2xl);color:var(--primary);font-variant-numeric:tabular-nums}\\n.bz-modal-help,.bz-modal-x{height:var(--control-sm);padding:0 var(--space-2);border:0;background:none;color:var(--muted-foreground);font:inherit;cursor:pointer;border-radius:var(--radius-sm)}\\n.bz-modal-help:hover,.bz-modal-x:hover{background:var(--muted);color:var(--foreground)}\\n.bz-modal-body{overflow:auto;padding:var(--space-4);display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-3);align-content:start}\\n.bz-modal-body>:not(.bz-field){grid-column:1/-1}\\n.bz-modal-locked .bz-modal-body input,.bz-modal-locked .bz-modal-body select,.bz-modal-locked .bz-modal-body textarea{background:var(--muted);cursor:default}\\n.bz-modal-keys{padding:var(--space-1) var(--space-4);font-size:var(--fs-xs);color:var(--muted-foreground);border-top:1px solid var(--border)}\\n.bz-modal-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--space-2);padding:var(--space-3) var(--space-4);border-top:1px solid var(--border)}\\n.bz-modal-nudge{margin-right:auto;font-size:var(--fs-sm);color:var(--warning)}\\n.bz-blink{animation:bz-blink .5s ease-in-out 3}\\n@keyframes bz-blink{50%{box-shadow:0 0 0 4px var(--primary-soft)}}\\n@media (max-width:640px){.bz-modal-mask{padding:0}.bz-modal{width:100%;height:100%;max-height:none;border-radius:0}.bz-modal-body{grid-template-columns:1fr}}\\n@media (prefers-reduced-motion:reduce){.bz-blink{animation:none}}\\n@media print{.bz-modal-mask{position:static;background:none;padding:0}.bz-modal{box-shadow:none;border:0}.bz-modal-help,.bz-modal-x,.bz-modal-foot,.bz-modal-keys{display:none}}\\n\"",
+      "fp": "8bd28aaaec8b"
+    },
+    {
       "key": "web-shell/form-kit#isDialogEdit",
       "usedBy": [
         "open-ketoan"
@@ -5254,6 +5408,14 @@
       "fp": "116259a99d70"
     },
     {
+      "key": "web-shell/form-kit#Modal",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(p: ModalProps): Element",
+      "fp": "00ade19243a9"
+    },
+    {
       "key": "web-shell/form-kit#modalCloseAction",
       "usedBy": [
         "open-ketoan"
@@ -5268,6 +5430,70 @@
       ],
       "sig": "(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; inButtonOrText?: boolean; }, locked: boolean): ModalKey",
       "fp": "9b183045f9fa"
+    },
+    {
+      "key": "web-shell/form-kit#Money",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "({ value, blankZero, bold, format }: { value: number; blankZero?: boolean; bold?: boolean; format?: FormatOptions; }): ReactElement<any, string | JSXElementConstructor<any>>",
+      "fp": "b412af665172"
+    },
+    {
+      "key": "web-shell/form-kit#NumInput",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "({ value, onChange, decimals, allowNegative, blankZero, step, className, format, ...rest }: { value: number; onChange: (v: number) => void; decimals?: number; allowNegative?: boolean; blankZero?: boolean; step?: number; format?: FormatOptions; } & Omit<InputHTMLAttributes<HTMLInputElement>, \"value\" | \"onChange\">): Element",
+      "fp": "b22b43f4bdb1"
+    },
+    {
+      "key": "web-shell/form-kit#numStep",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(value: number, delta: number, decimals?: number, allowNegative?: boolean): number",
+      "fp": "a6849020bacc"
+    },
+    {
+      "key": "web-shell/form-kit#numText",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(value: number, decimals?: number, blankZero?: boolean, format?: FormatOptions): string",
+      "fp": "efa08b8f5669"
+    },
+    {
+      "key": "web-shell/form-kit#numTyped",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(raw: string, decimals?: number, allowNegative?: boolean, format?: FormatOptions): { text: string; value: number; }",
+      "fp": "3da85539bf4c"
+    },
+    {
+      "key": "web-shell/form-kit#openNextInEdit",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(now?: number): void",
+      "fp": "4267bceb046c"
+    },
+    {
+      "key": "web-shell/form-kit#useViewAgain",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(): ViewAgain",
+      "fp": "56c24ac51cf3"
+    },
+    {
+      "key": "web-shell/form-kit#ViewAgain",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "type = readonly [number, () => void]",
+      "fp": "9f0b1ea35bb0"
     },
     {
       "key": "web-shell/format#intlLocale",
@@ -5396,6 +5622,14 @@
       ],
       "sig": "type = (key: string, params?: Record<string, string | number>) => string",
       "fp": "120657730259"
+    },
+    {
+      "key": "web-shell/i18n#useFormat",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "(own?: FormatOptions): FormatOptions",
+      "fp": "1e93c603dc59"
     },
     {
       "key": "web-shell/i18n#useLocale",

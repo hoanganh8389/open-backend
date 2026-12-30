@@ -17,9 +17,10 @@ import { ScreenStyles } from '@bizcity/web-shell/screen-css';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
 import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
-  opsAvailability, notMountedLock, jobRows, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
+  opsAvailability, notMountedLock, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
+  sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
   accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
@@ -344,16 +345,31 @@ function Jobs() {
   const [sheet, setSheet] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
-  const open = (r) => { setSheet({ id: r.id, label: r.label, key: newKey(), confirmed: false }); setErr(null); };
+  // [2026-12-30 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — one sheet state for both writes: { kind: 'run' | 'cancel', … }; Run now leaves a line with the event id and "Cancel this run…"
+  const [done, setDone] = useState(null);
+  const open = (r) => { setSheet({ kind: 'run', id: r.id, label: r.label, key: newKey(), confirmed: false }); setErr(null); };
+  const openCancel = (r, eventId = '') => { setSheet({ kind: 'cancel', id: r.id, label: r.label, eventId, slot: '', key: newKey(), confirmed: false }); setErr(null); };
   const save = async () => {
     const req = runRequest(sheet);
     if (!req) return;
     setBusy(true); setErr(null);
-    try { await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setSheet(null); reload(); }
+    try { const out = await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setDone({ id: sheet.id, label: sheet.label, eventId: out?.eventId ?? null, cancelled: false }); setSheet(null); reload(); }
     catch (e) { setErr(toUiError(e)?.message ?? String(e)); } finally { setBusy(false); }
   };
+  const cancelCheck = sheet?.kind === 'cancel' ? cancelRequest(locale, sheet) : { error: null, request: null };
+  const saveCancel = async () => {
+    const req = cancelCheck.request;
+    if (!req) return;
+    setBusy(true); setErr(null);
+    try { const out = await client.call(req.action, req.input, { idempotencyKey: req.idempotencyKey }); setDone({ id: sheet.id, label: sheet.label, eventId: out?.eventId ?? null, cancelled: true }); setSheet(null); reload(); }
+    catch (e) { setErr(cancelError(locale, e)); } finally { setBusy(false); }
+  };
+  const setC = (k) => (e) => setSheet({ ...sheet, [k]: e.target.value });
   return h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, t('job.title'))), h('p', { className: 'oc-hint' }, t('job.hint')),
+    done ? h('p', { className: 'oc-hint oc-acts', role: 'status' }, done.cancelled ? t('job.cancelled', { e: done.eventId, j: done.label }) : t('job.ran', { e: done.eventId, j: done.label }),
+      !done.cancelled && done.eventId && load.status === 'done' && load.data.routes?.['core.jobs.cancel'] && can(perms, 'settings:write')
+        ? h(Btn, { size: 'sm', tone: 'danger', onClick: () => openCancel(done, done.eventId) }, t('job.cancelThis')) : null) : null,
     h(OpsGate, { load, reload, readId: 'core.jobs.list', perm: 'documents:read', isEmpty: (d) => d.items.length === 0, empty: { title: t('job.empty'), desc: t('job.emptyHint') } }, (d) => h('div', { className: 'oc-card' },
       h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['job', 'kind', 'every', 'pending', 'retry', 'dead', 'last', 'error'].map((k) => h('th', { key: k }, t(`job.h.${k}`))), h('th', null))),
         h('tbody', null, jobRows(locale, d.data.items, perms, d.routes).map((r) => h('tr', { key: r.id },
@@ -367,12 +383,21 @@ function Jobs() {
           h('td', { 'data-l': t('job.h.error') }, r.lastError ? small(r.lastError) : '—'),
           h('td', { className: 'oc-acts' }, !r.run ? h('span', { className: 'oc-hint', title: t('job.byEnqueue') }, '—')
             : r.run.lock ? h(Locked, { label: t('job.run'), why: r.run.lock.why, how: r.run.lock.how })
-              : h(Btn, { size: 'sm', tone: 'primary', onClick: () => open(r) }, t('job.run'))))))))),
-    h(Sheet, { open: !!sheet, title: sheet ? t('job.runSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
+              : h(Btn, { size: 'sm', tone: 'primary', onClick: () => open(r) }, t('job.run')),
+            !r.cancel ? null : r.cancel.lock ? h(Locked, { label: t('job.cancel'), why: r.cancel.lock.why, how: r.cancel.lock.how })
+              : h(Btn, { size: 'sm', tone: 'danger', onClick: () => openCancel(r) }, t('job.cancel'))))))))),
+    h(Sheet, { open: sheet?.kind === 'cancel', title: sheet?.kind === 'cancel' ? t('job.cancelSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err ?? cancelCheck.error,
+      footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
+        h(Btn, { tone: 'danger', busy, disabled: !cancelCheck.request, onClick: saveCancel }, t('job.cancelDo'))) },
+      sheet?.kind === 'cancel' ? h(React.Fragment, null, h('p', null, t('job.cancelBody')), h('p', { className: 'oc-hint' }, t('job.whichHint')),
+        h('label', { className: 'oc-field' }, t('job.byEvent'), h('input', { value: sheet.eventId, onChange: setC('eventId'), spellCheck: false })),
+        h('label', { className: 'oc-field' }, t('job.bySlot'), h('input', { value: sheet.slot, onChange: setC('slot'), placeholder: 'YYYY-MM-DDTHH:MM' })),
+        h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null),
+    h(Sheet, { open: sheet?.kind === 'run', title: sheet?.kind === 'run' ? t('job.runSheet', { j: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
       footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')),
         h(Btn, { tone: 'primary', busy, disabled: !runRequest(sheet), onClick: save }, t('job.run').replace('…', ''))) },
-      sheet ? h('p', null, t('job.runBody', { j: sheet.id })) : null,
-      sheet ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
+      sheet?.kind === 'run' ? h('p', null, t('job.runBody', { j: sheet.id })) : null,
+      sheet?.kind === 'run' ? h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) }) : null));
 }
 
 // [2026-12-29 12:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the signed-in person's notification stream, read with fetch + Bearer (EventSource cannot send one), resumed with
@@ -578,7 +603,11 @@ function EvidenceTab({ route }) {
 const authHeader = () => (client.token() ? { authorization: `Bearer ${client.token()}` } : {});
 async function loadOpenApi() {
   const r = await fetch('/api/v1/openapi.json', { headers: { accept: 'application/json', ...authHeader() }, credentials: 'same-origin' });
-  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status, code: r.status === 401 ? 'UNAUTHORIZED' : r.status === 403 ? 'FORBIDDEN' : 'HTTP_ERROR' });
+  // [2026-12-30 01:31 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 p7 — a refused or failed document keeps the server's own code, message and request id (p7 "error with code"); found by the browser test
+  if (!r.ok) {
+    const e = (await r.json().catch(() => null))?.error ?? {};
+    throw Object.assign(new Error(e.message ?? `HTTP ${r.status}`), { status: r.status, requestId: e.requestId, code: e.code ?? (r.status === 401 ? 'UNAUTHORIZED' : r.status === 403 ? 'FORBIDDEN' : 'HTTP_ERROR') });
+  }
   return r.json();
 }
 
@@ -679,6 +708,91 @@ function OpForm({ op, me }) {
 }
 
 // ---- API page and screens this instance does not mount ------------------------------------------------------------------------
+// [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: targets + list through core.files.targets / core.files.list (documents:read); upload = the existing multipart route,
+//   signed link = core.files.link (read), revoke = the existing route behind a confirmation. Buttons a person may not use are locked with the reason.
+async function fileHttp(method, path, body) {
+  const r = await fetch(path, { method, credentials: 'same-origin', headers: { accept: 'application/json', ...(body instanceof FormData ? {} : { 'content-type': 'application/json' }), ...authHeader() },
+    body: body instanceof FormData ? body : JSON.stringify(body) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || j?.ok === false) throw Object.assign(new Error(j?.error?.message ?? `HTTP ${r.status}`), { status: r.status, code: j?.error?.code ?? 'HTTP_ERROR', details: j?.error?.details ?? {} });
+  return j?.data ?? j;
+}
+
+function Files({ route }) {
+  const { t, locale } = useCtx();
+  const fmt = (n) => num(n, { locale: intlLocale(locale) });
+  const [load, reload] = useOps('core.files.targets', 'documents:read');
+  const [form, setForm] = useState({ target: route.target ?? '', id: route.id ?? '' });
+  const [formErr, setFormErr] = useState(null);
+  useEffect(() => { setForm({ target: route.target ?? '', id: route.id ?? '' }); }, [route.target, route.id]);
+  const [list, reloadList] = useLoad(async () => (route.target && route.id ? call('core.files.list', { target: route.target, id: route.id }) : null), [route.target, route.id]);
+  const [sheet, setSheet] = useState(null); // { kind: 'upload' | 'link' | 'revoke', … }
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const close = () => { setSheet(null); setErr(null); };
+  const open = (e, targets) => {
+    e.preventDefault();
+    const o = filesOpen(locale, form.target || targets[0]?.key, form.id);
+    setFormErr(o.error ?? null); if (o.route) go(o.route);
+  };
+  const run = async (fn) => { setBusy(true); setErr(null); try { await fn(); } catch (e) { setErr(uploadError(locale, e, fmt)); } finally { setBusy(false); } };
+  const doUpload = () => run(async () => {
+    const fd = new FormData(); fd.set('target', route.target); fd.set('id', route.id); fd.set('file', sheet.file, sheet.file.name);
+    await fileHttp('POST', '/api/v1/files/upload', fd); close(); reloadList(); reload();
+  });
+  const doLink = () => run(async () => { const req = linkRequest(sheet); setSheet({ ...sheet, link: await call(req.action, req.input) }); });
+  const doRevoke = () => run(async () => { const req = revokeRequest(sheet); await fileHttp(req.method, req.path, req.body); close(); });
+  if (load.status === 'done' && load.data.gate === 'absent') return h('div', { className: 'oc-page' }, h('div', { className: 'oc-h' }, h('h1', null, t('fil.title'))), h(State, { kind: 'empty', title: t('na.title'), desc: t('fil.absent') }));
+  return h('div', { className: 'oc-page' },
+    h('div', { className: 'oc-h' }, h('h1', null, t('fil.title')), load.status === 'done' && load.data.data ? h(Chip, null, t('fil.quota', { u: sizeText(load.data.data.usedBytes, fmt), q: sizeText(load.data.data.quotaBytes, fmt) })) : null),
+    h('p', { className: 'oc-hint' }, t('fil.hint')),
+    h(OpsGate, { load, reload, readId: 'core.files.targets', perm: 'documents:read', isEmpty: (d) => d.targets.length === 0, empty: { title: t('fil.noTargets'), desc: t('fil.noTargetsHint') } }, (d) => {
+      const targets = d.data.targets;
+      const tg = targets.find((x) => x.key === route.target) ?? null;
+      const upLock = tg && !tg.canUpload ? { why: t('fil.readOnly', { p: tg.permission }), how: t('lock.permHow') } : null;
+      return h(React.Fragment, null,
+        h('form', { className: 'oc-acts oc-files-pick', onSubmit: (e) => open(e, targets) },
+          h('label', { className: 'oc-field' }, t('fil.target'), h('select', { value: form.target || targets[0].key, onChange: (e) => setForm({ ...form, target: e.target.value }) },
+            targets.map((x) => h('option', { key: x.key, value: x.key }, `${x.key} · ${x.docType}`)))),
+          h('label', { className: 'oc-field' }, t('fil.record'), h('input', { value: form.id, onChange: (e) => setForm({ ...form, id: e.target.value }) })),
+          h(Btn, { tone: 'primary', type: 'submit' }, t('fil.open'))),
+        formErr ? h('p', { className: 'oc-err', role: 'alert' }, formErr) : null,
+        !route.target || !route.id ? h(State, { kind: 'empty', title: t('fil.pick'), desc: t('fil.pickHint') })
+          : h('div', { className: 'oc-card' },
+            h('div', { className: 'oc-h' }, h('h3', null, t('fil.of', { d: `${tg?.docType ?? route.target}:${route.id}` })),
+              upLock ? h(Locked, { label: t('fil.upload'), why: upLock.why, how: upLock.how }) : h(Btn, { tone: 'primary', disabled: !tg, onClick: () => { setSheet({ kind: 'upload', file: null }); setErr(null); } }, t('fil.upload'))),
+            h(Block, { load: list, reload: reloadList, perm: 'documents:read', isEmpty: (x) => !x || x.items.length === 0, empty: { title: t('fil.empty'), desc: tg?.canUpload ? t('fil.emptyHint') : undefined } }, (x) => h(React.Fragment, null,
+              h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['file', 'type', 'size', 'added'].map((k) => h('th', { key: k }, t(`fil.h.${k}`))), h('th', null))),
+                h('tbody', null, x.items.map((f) => h('tr', { key: f.id },
+                  h('td', { 'data-l': t('fil.h.file') }, h('b', null, f.fileName), small(mono(`${f.kind} ${f.id}`))),
+                  h('td', { 'data-l': t('fil.h.type') }, mono(f.contentType)),
+                  h('td', { 'data-l': t('fil.h.size') }, mono(sizeText(f.sizeBytes, fmt))),
+                  h('td', { 'data-l': t('fil.h.added') }, when(f.createdAt, locale)),
+                  h('td', { className: 'oc-acts' },
+                    h(Btn, { size: 'sm', onClick: () => { setSheet({ kind: 'link', attachmentId: f.id, fileName: f.fileName, ttlSec: 300, inline: false, link: null }); setErr(null); } }, t('fil.link')),
+                    upLock ? h(Locked, { label: t('fil.revoke'), why: upLock.why, how: upLock.how })
+                      : h(Btn, { size: 'sm', tone: 'danger', onClick: () => { setSheet({ kind: 'revoke', attachmentId: f.id, fileName: f.fileName, confirmed: false }); setErr(null); } }, t('fil.revoke'))))))),
+              x.truncated ? h('p', { className: 'oc-hint' }, t('fil.truncated')) : null))),
+        h(Sheet, { open: sheet?.kind === 'upload', title: t('fil.uploadSheet', { d: `${tg?.docType ?? ''}:${route.id ?? ''}` }), onClose: close, busy, error: err,
+          footer: h(React.Fragment, null, h(Btn, { onClick: close, disabled: busy }, t('cancel')), h(Btn, { tone: 'primary', busy, disabled: !sheet?.file, onClick: doUpload }, t('fil.send'))) },
+          tg ? h('p', { className: 'oc-hint' }, t('fil.uploadHint', { m: sizeText(tg.maxBytes, fmt), a: tg.allow.join(', ') })) : null,
+          h('label', { className: 'oc-field' }, t('fil.file'), h('input', { type: 'file', onChange: (e) => setSheet({ ...sheet, file: e.target.files?.[0] ?? null }) }))),
+        h(Sheet, { open: sheet?.kind === 'link', title: sheet?.kind === 'link' ? t('fil.linkSheet', { f: sheet.fileName }) : '', onClose: close, busy, error: err,
+          footer: h(React.Fragment, null, h(Btn, { onClick: close, disabled: busy }, t('cancel')), h(Btn, { tone: 'primary', busy, disabled: !linkRequest(sheet), onClick: doLink }, t('fil.get'))) },
+          sheet?.kind === 'link' ? h(React.Fragment, null,
+            h('label', { className: 'oc-field' }, t('fil.ttl'), h('select', { value: sheet.ttlSec, onChange: (e) => setSheet({ ...sheet, ttlSec: Number(e.target.value), link: null }) },
+              LINK_TTLS.map((s2) => h('option', { key: s2, value: s2 }, t(`fil.s${s2}`))))),
+            h('label', { className: 'oc-check' }, h('input', { type: 'checkbox', checked: sheet.inline, onChange: (e) => setSheet({ ...sheet, inline: e.target.checked, link: null }) }), ' ', t('fil.inline')),
+            sheet.link ? h('div', { className: 'oc-card' }, h('p', null, t('fil.linkReady', { t: when(sheet.link.expiresAt, locale) })),
+              h('div', { className: 'oc-acts' }, h('a', { href: sheet.link.url, className: 'mono' }, sheet.link.url.slice(0, 48) + '…'),
+                h(Btn, { size: 'sm', onClick: () => navigator.clipboard?.writeText(new URL(sheet.link.url, location.href).href).catch(() => {}) }, t('fil.copy')))) : null,
+            h('p', { className: 'oc-hint' }, t('fil.linkHint'))) : null),
+        h(Sheet, { open: sheet?.kind === 'revoke', title: sheet?.kind === 'revoke' ? t('fil.revokeSheet', { f: sheet.fileName }) : '', onClose: close, busy, error: err,
+          footer: h(React.Fragment, null, h(Btn, { onClick: close, disabled: busy }, t('cancel')), h(Btn, { tone: 'danger', busy, disabled: !revokeRequest(sheet), onClick: doRevoke }, t('fil.revoke').replace('…', ''))) },
+          sheet?.kind === 'revoke' ? h(React.Fragment, null, h('p', null, t('fil.revokeBody')), h(Confirm, { checked: sheet.confirmed, onChange: (v) => setSheet({ ...sheet, confirmed: v }) })) : null));
+    }));
+}
+
 function Api() {
   const { t } = useCtx();
   const [load, reload] = useLoad(() => client.routes(), []);
@@ -694,14 +808,15 @@ function NotMounted({ actions }) {
 // ---- shell with the menu of the mockup (o1 sign-in is the neutral sign-in page, signin.mjs) -----------------------------------------------------------
 const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules']]], ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
   // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
-  ['nav.operate', [['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
+  // [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files first in Operate (mockup order)
+  ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
   ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
-    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
+    : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
       : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },

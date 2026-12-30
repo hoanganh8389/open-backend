@@ -3,7 +3,8 @@
 // [2026-11-06 10:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-028 — W3 đợt 2 (ADR-0027 Phụ lục A, W3 đợt 2 mục 4): requireScope — quyền theo chi nhánh / kho cho tài nguyên có vị trí; thư viện, chưa gắn vào route nghiệp vụ (W5)
 /**
  * QUYỀN THEO PHẠM VI. Có hai đường cho phép, theo thứ tự:
- *   1. quyền TOÀN ĐƠN VỊ (đường auth.ts: vai trò chính + bổ sung + vai trò đơn vị, đã trừ Cấm) → được, bất kể tài nguyên ở đâu;
+ *   1. quyền TOÀN ĐƠN VỊ (đường auth.ts: vai trò chính + bổ sung + vai trò đơn vị, đã trừ Cấm) → được, trừ nơi có luật Cấm đặt theo chi nhánh / kho / đơn vị
+ *      hoặc theo mục đích khác (`bizcity.authz.placed_deny` = on; mặc định shadow: chỉ ghi lệch, xem PLACED_DENY_KEY);
  *   2. lần gán có phạm vi chi nhánh / kho (user_role_assignments.scope_type) chứa vị trí của tài nguyên → bộ tính `authorize`.
  * Vị trí của tài nguyên do MÁY CHỦ nạp từ bản ghi (resolver), không từ thân yêu cầu (AUTHZ-11). Tài nguyên không có vị trí thì đường 2
  * ĐÓNG (từ chối): bộ tính coi "không vị trí" là mọi phạm vi đều chứa, ở đây không được hiểu như vậy. Khoá API / app: chỉ đường 1.
@@ -26,6 +27,8 @@ import { assignmentInWindow } from '../security/assignment-window.js';
 import { apiKeyLegacy } from './legacy.js';
 import { withKnownTenant } from '../security/tenant-bind.js';
 import { AUTHZ_REASONS } from './types.js';
+import { getSetting, registerCoreSetting } from '../settings.js';
+import { noteScopedDeny } from './shadow.js';
 import type { AuthzAssignment, AuthzDecision, AuthzPurpose, AuthzRecord, AuthzResourceContext, AuthzScopeResult } from './types.js';
 
 /**
@@ -64,12 +67,51 @@ async function catalog(): Promise<Map<string, CatalogEntry>> {
 const located = (r: AuthzResourceContext): boolean => !!(r.branchId || r.warehouseId || r.orgPath);
 const userIdOf = (auth: AuthContext): string | null => (auth.kind === 'user' ? auth.actor.slice('user:'.length) : null);
 
+// [2026-12-29 09:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 — quyền toàn đơn vị không được che luật Cấm đặt theo nơi (chủ chốt 2026-12-29: Cấm thắng). So ngầm trước, bật theo đơn vị.
+/**
+ * Settings key for denies placed at a branch, warehouse or unit (or for another purpose) when the caller holds the permission tenant-wide:
+ * `on` refuses, `shadow` (default) keeps the old answer and records the difference, `off` skips the check.
+ * @bizcity-role GRD
+ */
+export const PLACED_DENY_KEY = 'bizcity.authz.placed_deny';
+registerCoreSetting({ owner: 'core', scopes: ['tenant'], storage: 'setting_values', class: 'B', permission: 'users:write', key: PLACED_DENY_KEY, default: '"shadow"', valueType: 'enum(off|shadow|on)', label: 'Luật Cấm đặt theo nơi chặn cả người có quyền toàn đơn vị (off · shadow chỉ ghi lệch · on)' });
+async function placedDenyMode(conn: Db, tenantId: string): Promise<'on' | 'shadow' | 'off'> {
+  const v = (await getSetting(conn, tenantId, PLACED_DENY_KEY)).value;
+  return v === 'on' || v === 'off' ? v : 'shadow';
+}
+/** Live denies that the flat permission set never subtracts: placed ones and those of another purpose. One query; most people have none. */
+async function hasPlacedDeny(conn: Db, tenantId: string, userId: string): Promise<boolean> {
+  return withKnownTenant(conn, tenantId, async () => (await sql<{ x: boolean }>`
+    SELECT EXISTS (SELECT 1 FROM user_role_assignments a
+        JOIN tenant_roles r ON r.id = a.tenant_role_id AND r.tenant_id = a.tenant_id AND r.is_active
+        JOIN tenant_role_rules u ON u.tenant_role_id = r.id AND u.tenant_id = a.tenant_id AND u.effect = 'deny' AND u.removed_at IS NULL
+       WHERE a.tenant_id = ${tenantId} AND a.user_id = ${userId} AND a.revoked_at IS NULL AND ${assignmentInWindow}
+         AND (a.scope_type <> 'tenant' OR a.purpose <> 'operate')) AS x`.execute(conn)).rows[0]?.x === true);
+}
+/** The decision of a tenant-wide holder against placed denies: the engine's refusal, or null when nothing denies this resource. */
+async function placedDeny(auth: AuthContext, permission: Permission, resource: AuthzResourceContext, purpose: AuthzPurpose, conn: Db): Promise<AuthzDecision | null> {
+  const userId = userIdOf(auth);
+  if (!userId || !auth.roles) return null; // API keys and external sessions have no assignments of their own here
+  if (!(await hasPlacedDeny(conn, auth.tenantId, userId))) return null;
+  const mode = await placedDenyMode(conn, auth.tenantId);
+  if (mode === 'off') return null;
+  const snap = await loadAuthzSnapshot(conn, auth.tenantId, userId);
+  const d = authorize({ principal: { kind: 'user', id: userId }, permission, purpose, resource, now: new Date(), authzVersion: snap.authzVersion, catalog: await catalog(), assignments: snap.assignments, roles: snap.roles });
+  if (d.reasonCode !== AUTHZ_REASONS.DENIED_BY_RULE) return null;
+  if (mode === 'on') return d;
+  noteScopedDeny({ tenantId: auth.tenantId, userId, permission, engineReason: d.reasonCode });
+  return null;
+}
+
 /**
  * Người này làm được `permission` trên tài nguyên ở vị trí `resource` không? Không ném; ném là việc của requireScope.
  * @bizcity-role GRD
  */
 export async function authorizeScoped(auth: AuthContext, permission: Permission, resource: AuthzResourceContext, purpose: AuthzPurpose = 'operate', conn: Db = db): Promise<ScopedDecision> {
-  if (auth.permissions.has(permission)) return { allowed: true, via: 'tenant', reasonCode: SCOPE_REASONS.TENANT };
+  if (auth.permissions.has(permission)) {
+    const denied = await placedDeny(auth, permission, resource, purpose, conn);
+    return denied ? { allowed: false, via: 'none', reasonCode: denied.reasonCode, decision: denied } : { allowed: true, via: 'tenant', reasonCode: SCOPE_REASONS.TENANT };
+  }
   const userId = userIdOf(auth);
   if (!userId) return { allowed: false, via: 'none', reasonCode: SCOPE_REASONS.NOT_USER };
   if (!located(resource)) return { allowed: false, via: 'none', reasonCode: SCOPE_REASONS.NO_LOCATION };
@@ -152,17 +194,23 @@ export async function requireDocument(auth: AuthContext, permission: Permission,
 
 /**
  * preHandler: cho qua khi `authorizeScoped` cho phép MỌI vị trí resolver trả về, ngược lại FORBIDDEN. `resolve` nạp vị trí ở máy chủ
- * (từ bản ghi, hoặc tra chi nhánh thật của đơn vị — không tin thẳng thân yêu cầu). Có quyền toàn đơn vị thì qua NGAY, không gọi resolver
- * (route nóng như cửa nạp không tốn thêm truy vấn). Chỉ dùng cho route có tài nguyên theo chi nhánh / kho.
+ * (từ bản ghi, hoặc tra chi nhánh thật của đơn vị — không tin thẳng thân yêu cầu). Có quyền toàn đơn vị và không có luật Cấm theo nơi thì qua, không gọi resolver
+ * (route nóng như cửa nạp tốn thêm một câu EXISTS). Chỉ dùng cho route có tài nguyên theo chi nhánh / kho.
  * @bizcity-role GRD
  */
 export function requireScope(permission: Permission, resolve: ScopeResolver, opts: { purpose?: AuthzPurpose } = {}) {
   return async (req: FastifyRequest, _reply: FastifyReply): Promise<void> => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
-    if (auth.permissions.has(permission)) return;
+    const holds = auth.permissions.has(permission);
+    // Tenant-wide holder with no placed deny: no resolver, no snapshot (hot intake route).
+    if (holds) {
+      const userId = userIdOf(auth);
+      if (!userId || !auth.roles || !(await hasPlacedDeny(db, auth.tenantId, userId))) return;
+    }
     const got = await resolve(req);
     const resources = Array.isArray(got) ? got : [got];
+    if (!resources.length && holds) return;
     if (!resources.length) throw Errors.forbidden(`Không có quyền ${permission} (${SCOPE_REASONS.NO_LOCATION})`);
     for (const r of resources) {
       const d = await authorizeScoped(auth, permission, r, opts.purpose ?? 'operate');
@@ -172,6 +220,7 @@ export function requireScope(permission: Permission, resolve: ScopeResolver, opt
 }
 
 // [2026-12-21 11:15 PM Johnny Chu - Chu Hoàng Anh] L-227 (owner decision 2026-12-21) — a deny at one place removes that place only; "cannot tell" is an error, never an empty list
+const allExcept = (permission: string) => Errors.validation(`allowedScope: người này xem được toàn đơn vị trừ một số nơi bị cấm (${permission}) — dùng workspaceWhere, kết quả này không diễn đạt được phần loại trừ`);
 const cannotTell = () => Errors.notReady('Chưa đọc được cây đơn vị / kho nên chưa xác định được phạm vi dữ liệu — thử lại sau', { reason: WORKSPACE_REASONS.SCOPE_SOURCE_UNAVAILABLE });
 /**
  * Places a report or export may cover for one permission: the whole tenant for a tenant-wide holder, otherwise the places of the assignments that allow it.
@@ -182,9 +231,11 @@ const cannotTell = () => Errors.notReady('Chưa đọc được cây đơn vị 
  * @bizcity-role GRD
  */
 export async function allowedScope(auth: AuthContext, permission: Permission, purpose: AuthzPurpose = 'report', conn: Db = db): Promise<AuthzScopeResult> {
-  if (auth.permissions.has(permission)) return { all: true };
   const none: AuthzScopeResult = { all: false, branchIds: [], warehouseIds: [], orgPaths: [] };
   const userId = userIdOf(auth);
+  const holds = auth.permissions.has(permission);
+  const mode = holds && userId && auth.roles && (await hasPlacedDeny(conn, auth.tenantId, userId)) ? await placedDenyMode(conn, auth.tenantId) : 'off';
+  if (holds && mode === 'off') return { all: true };
   if (!userId) return none;
   const ask = async <T>(fn: () => Promise<T>): Promise<T> => { try { return await fn(); } catch { throw cannotTell(); } };
   const snap = await loadAuthzSnapshot(conn, auth.tenantId, userId, ask);
@@ -192,6 +243,12 @@ export async function allowedScope(auth: AuthContext, permission: Permission, pu
   // Ask the engine what each assignment says about this permission, as if it held everywhere: no second copy of the rule matching.
   const anywhere = (a: AuthzAssignment) => ({ ...base, assignments: [{ ...a, scopes: [{ kind: 'all' as const }] }] });
   const denying = snap.assignments.filter((a) => explain(anywhere(a)).reasonCode === AUTHZ_REASONS.DENIED_BY_RULE);
+  if (holds) {
+    if (!denying.length) return { all: true };
+    if (mode === 'shadow') { noteScopedDeny({ tenantId: auth.tenantId, userId, permission, engineReason: AUTHZ_REASONS.DENIED_BY_RULE }); return { all: true }; }
+    if (denying.some((a) => a.scopes.some((s) => s.kind === 'all'))) return none;
+    throw allExcept(permission);
+  }
   const granting = snap.assignments.filter((a) => !denying.includes(a) && scopeOf(anywhere(a)).all);
   if (!granting.length || denying.some((a) => a.scopes.some((s) => s.kind === 'all'))) return none;
 
@@ -199,7 +256,7 @@ export async function allowedScope(auth: AuthContext, permission: Permission, pu
   if (denying.some((a) => !a.scopes.length)) throw cannotTell(); // a deny whose place cannot be found must not disappear
   if (granting.some((a) => a.scopes.some((s) => s.kind === 'all'))) {
     if (!denying.length) return { all: true };
-    throw Errors.validation(`allowedScope: người này xem được toàn đơn vị trừ một số nơi bị cấm (${permission}) — dùng workspaceWhere, kết quả này không diễn đạt được phần loại trừ`);
+    throw allExcept(permission);
   }
   if (granting.some((a) => !a.scopes.length) && !md()) throw cannotTell(); // no source at all; a unit that no longer exists simply grants nothing
   const own = scopeOf({ ...base, assignments: granting });

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as netServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -78,6 +78,12 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.equal(early.status, 1, early.stdout + early.stderr);
   assert.match(early.stderr, /^UAR_SCHEMA_PENDING: \d+ migration\(s\) not applied/m, early.stderr.slice(-800));
   assert.ok(!existsSync(path.join(app, '.owner-signin.txt')), 'chưa migrate ⇒ không có tệp đăng nhập');
+  // [2026-12-29 11:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — tenant add / user add cũng dừng khi còn migration chưa áp, không ghi gì
+  for (const args of [['tenant', 'add', 'ops-b'], ['user', 'add', 'main', 'viewer@main.local', '--role', 'viewer']]) {
+    const e = op(args);
+    assert.equal(e.status, 1, e.stdout + e.stderr);
+    assert.match(e.stderr, /^UAR_SCHEMA_PENDING: \d+ migration\(s\) not applied/m, e.stderr.slice(-800));
+  }
 
   const mig = op(['migrate']);
   assert.equal(mig.status, 0, mig.stdout + mig.stderr);
@@ -134,6 +140,31 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.match(b2.stdout, /^OWNER exists for tenant main/m);
   assert.equal(readFileSync(path.join(app, '.owner-signin.txt'), 'utf8'), signin, 'lần hai không ghi lại tệp');
   assert.match(readFileSync(path.join(app, '.gitignore'), 'utf8'), /^\.owner-signin\.txt$/m, 'tệp đăng nhập nằm ngoài git');
+  // [2026-12-29 11:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — một CSDL nhiều đơn vị (OB-L0 2026-12-29 Q1–Q3): tenant add ⇒ đơn vị thứ hai + chủ của nó; lần hai ⇒ từ chối; user add ⇒ viewer (documents:read);
+  //   owner / admin ⇒ từ chối; mật khẩu chỉ nằm trong tệp riêng (0600 nơi hệ điều hành hỗ trợ), không in ra màn hình; tệp nằm ngoài git
+  const t1 = op(['tenant', 'add', 'ops-b', '--name', 'Tenant B'], { DB_SET_ROLE: RT });
+  assert.equal(t1.status, 0, t1.stdout + t1.stderr);
+  assert.match(t1.stdout, /^TENANT ops-b added; OWNER owner@ops-b\.local — password in \.owner-signin-ops-b\.txt/m, t1.stdout);
+  const tFile = path.join(app, '.owner-signin-ops-b.txt');
+  const tSign = readFileSync(tFile, 'utf8');
+  assert.match(tSign, /^tenant=ops-b$/m); assert.match(tSign, /^must_change_password=true$/m);
+  assert.ok(!(t1.stdout + t1.stderr).includes(/^password=(.*)$/m.exec(tSign)[1]), 'mật khẩu chủ B không in ra màn hình');
+  if (!win) assert.equal(statSync(tFile).mode & 0o777, 0o600);
+  const t2 = op(['tenant', 'add', 'ops-b'], { DB_SET_ROLE: RT });
+  assert.equal(t2.status, 1, t2.stdout + t2.stderr);
+  assert.match(t2.stderr, /^CONFLICT: /m, t2.stderr);
+  const u1 = op(['user', 'add', 'main', 'viewer@main.local', '--role', 'viewer'], { DB_SET_ROLE: RT });
+  assert.equal(u1.status, 0, u1.stdout + u1.stderr);
+  assert.match(u1.stdout, /^USER viewer@main\.local \(viewer\) added to tenant main/m, u1.stdout);
+  const uSign = readFileSync(path.join(app, '.user-signin-main-viewer@main.local.txt'), 'utf8');
+  assert.ok(!(u1.stdout + u1.stderr).includes(/^password=(.*)$/m.exec(uSign)[1]), 'mật khẩu viewer không in ra màn hình');
+  for (const role of ['owner', 'admin']) {
+    const no = op(['user', 'add', 'main', `${role}2@main.local`, '--role', role], { DB_SET_ROLE: RT });
+    assert.equal(no.status, 1, no.stdout + no.stderr);
+    assert.match(no.stderr, /^VALIDATION_ERROR: /m, no.stderr);
+  }
+  const gi = readFileSync(path.join(app, '.gitignore'), 'utf8');
+  assert.match(gi, /^\.owner-signin-\*\.txt$/m); assert.match(gi, /^\.user-signin-\*\.txt$/m);
   const doc = spawnSync('pnpm', ['run', '--silent', 'doctor', '--json'], { cwd: app, env: { ...env, DB_SET_ROLE: RT }, encoding: 'utf8', timeout: 300_000, shell: win });
   const rep = JSON.parse(doc.stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? 'null');
   assert.equal(doc.status, 0, `doctor: ${(doc.stdout + doc.stderr).slice(-1500)}`);

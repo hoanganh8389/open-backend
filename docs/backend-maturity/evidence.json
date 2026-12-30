@@ -463,9 +463,9 @@
       ]
     },
     "packages/platform/test/migrate.test.mjs": {
-      "sha": "dda5e028fd0ba6e1fc381f35b776ac8050b697f595d6617c0fcc1eff3004c3f9",
+      "sha": "e10135370f00910616088824a5382fb7a9c7485264e020152defda81c01297bd",
       "exit": 0,
-      "ms": 27879,
+      "ms": 14156,
       "tests": [
         {
           "name": "gộp nhiều nguồn theo tên, bỏ tệp không phải NNNN_*.sql",
@@ -515,7 +515,9 @@
           "name": "TE-AT-23: tệp đã áp bị sửa ⇒ dừng TRƯỚC khi áp tệp mới, nêu tên tệp; chấp nhận có lý do; dòng cũ ghi lần đầu; MIGRATION_CHECKSUM thấy đúng tệp",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "1adccabf693e977534dc939b49edd749ebbe67ba",
+      "at": "2026-12-29T19:23:15.898Z"
     },
     "packages/platform/test/schema-snapshot.test.mjs": {
       "sha": "95e21155c96b75b36f836be91470d3677e0b84d3233b7247489b010264149322",
@@ -2051,9 +2053,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "4ae50898c88f815e6a1a88bf5fbd4cbd2928d1b57185d7b4dc458f19f118dca0",
+      "sha": "280c862d895869518a1a01bbe962064789e46e9e7751d7e197a0870c56df3974",
       "exit": 0,
-      "ms": 41786,
+      "ms": 29504,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2134,10 +2136,22 @@
         {
           "name": "p4 on a real server: the owner reads recent requests, one trace, its links and pack, and the evidence of a write; sampling is refused outside sampled mode; a reader is refused",
           "status": "pass"
+        },
+        {
+          "name": "model p1: route with target + record, the record form, sizes, upload refusals, link request, revoke only after confirmation",
+          "status": "pass"
+        },
+        {
+          "name": "model p2 cancel: lock with the reason, one of event id / cron slot, nothing sent until ticked, the refusals in words",
+          "status": "pass"
+        },
+        {
+          "name": "p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused",
+          "status": "pass"
         }
       ],
-      "commit": "79b27aa0e19960dc016853b438ebd52a40b9006f",
-      "at": "2026-12-29T13:50:08.403Z"
+      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
+      "at": "2026-12-29T18:52:42.076Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2389,17 +2403,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "6bcfe25d842940699412fbc1b9b07fb5d05de255c365bd53864cfb52f2d08479",
+      "sha": "c6133ffdddc947ca797e38224f3b2d3ca6c0caff3eedce548f9adab8907bb9db",
       "exit": 0,
-      "ms": 151872,
+      "ms": 106014,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
-      "at": "2026-12-29T04:17:14.765Z"
+      "commit": "3b22d96d58a12c8b34132de686751f7fcee9b63d",
+      "at": "2026-12-29T17:35:11.654Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -2867,6 +2881,165 @@
       ],
       "commit": "f75ae4e0db9fd6b322e4627c6512fac3d8155e7d",
       "at": "2026-12-29T15:58:01.618Z"
+    },
+    "packages/server/test/fr04-artifact-collection.test.mjs": {
+      "sha": "02f87edb2c16de3d97c9ce8f7c46c6b964ffb03dfec6bb2dc1b550089ee76b6e",
+      "exit": 0,
+      "ms": 67610,
+      "tests": [
+        {
+          "name": "FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệu che, sai kiểu không ghi",
+          "status": "pass"
+        }
+      ],
+      "commit": "627df1a676e83b33c82655d1971672b0f0374af8",
+      "at": "2026-12-29T17:49:28.261Z"
+    },
+    "packages/server/test/ob08-files-list.test.mjs": {
+      "sha": "7157b44c9ec0b3053ef074c897094108d27c72f2ce59f8be4fb40084f837d394",
+      "exit": 0,
+      "ms": 7076,
+      "tests": [
+        {
+          "name": "files off: neither core.files.targets nor core.files.list is mounted",
+          "status": "pass"
+        },
+        {
+          "name": "files on: targets + list scoped by tenant and permission; personal files hidden; owner is the positive control",
+          "status": "pass"
+        },
+        {
+          "name": "two servers in one process: each sees only its own targets and default quota, and refuses the other one's target",
+          "status": "pass"
+        },
+        {
+          "name": "one upload configuration: every listed target is the one upload accepts, an undeclared one is refused by both, the shown quota is the enforced one",
+          "status": "pass"
+        }
+      ],
+      "commit": "1e66dfab1a7124d4e2330c109a54327159654878",
+      "at": "2026-12-29T18:22:59.295Z"
+    },
+    "packages/server/test/ob08-console-browser.test.mjs": {
+      "sha": "5ba0f4026d9e3ee5ffde0d0bcca2ebf380447fac14c07a4a7b2ba9b6a383a680",
+      "exit": 0,
+      "ms": 18250,
+      "tests": [
+        {
+          "name": "p7 p1 Files: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p1 Files: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p1 Files: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p1 Files: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting",
+          "status": "pass"
+        },
+        {
+          "name": "p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p2 Jobs: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p3 Events: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p5 Playground: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)",
+          "status": "pass"
+        }
+      ],
+      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
+      "at": "2026-12-29T18:53:00.390Z"
     }
   }
 }
