@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE -->
+- **kiem-lean-code measured for real (L-320).** The analyzers pinned in `tools/lean-code` were installed and run: full scan of main is **KHÔNG ĐẠT** (279 new, 96 worse findings since the 2026-12-10 ledger), hidden until now because the gate reported SKIP when the analyzers were not installed. `packages/cli/src/client-types.mjs` (OB07-R2) is split into small functions with the same output, so it adds no debt (`--changed` ĐẠT). The rest is listed for the owner (LOI-DA-GAP L-320).
+
 <!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
 - **OpenAPI types collection fields and list rows (OB07-R2b).** A `defineEntity` collection now publishes each output field with its JSON type (string / number / boolean, enum values, `null` only when optional without a default or masked to `null`), and its list rows as `id` + the listed columns with their types (derived keys stay open). MCP `outputSchema` gets the same shapes. Documentation only: responses and output checks are unchanged. `bizcity client types` therefore gives `hello.note` `title: string`, `body: string` and typed list rows. New optional `ListColumn.nullable`. See UPGRADING §16.
 
