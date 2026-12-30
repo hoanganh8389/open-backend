@@ -22,7 +22,8 @@
 <!-- [2026-12-31 12:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) -->
 - **Tarball app: a program calls it with a scoped API key, and the guide is copy-tested (FR05 / J04).** `templates/tarball-app/roles.mjs` registers the API key scope `hello:write` (`documents:read` + `documents:write`, what the sample collection `hello.note` needs) through the new additive export `registerApiScopes` of `@bizcity/server` (feature check: older cores ignore it). The template README gains "Call it from a program with a scoped API key": the owner creates the key, the program creates and lists notes with `x-api-key` only, and the key-management route answers 403. `packages/server/test/fr05-api-key-guide.test.mjs` installs the template from the freshly packed core outside the repo, starts it in production as the runtime role and runs that README block as written (curl + node); without the scope registration the block fails.
 
-
+<!-- [2026-12-31 01:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT -->
+- **The templates' READY line says the address the app is bound to.** `server.status().url` is the address read back from the socket after `start()`, so `PORT=0` works and the OS-picked port shows up. All three templates print `READY <state> http://127.0.0.1:<port>`: READY is still first and the state second, so existing readers still match. With a migration pending, the line is `NOT READY UAR_SCHEMA_PENDING (<state>) <address>` and names both ways out: run the migrate operation, or sign in as an admin and apply it from the console (development only, through the sign-in path #1287 lets past the hold).
 
 <!-- [2026-12-31 12:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW -->
 - **While a migration is pending, admins can still sign in and apply it from the console (L-309).** The UAR_SCHEMA_PENDING write hold (#1279) now lets these exact POST routes through:

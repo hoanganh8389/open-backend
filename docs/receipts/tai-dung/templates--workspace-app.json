@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/workspace-app",
-    "commit": "7e77cf0b9952ff6a00026b0a257ae1d3a6030128",
+    "commit": "fb90750d5e90272d92a0ee8084d865000ebd9a5d",
     "tree": {
       "files": 15,
-      "sha256": "0faeff2a00d8114c83e8d17d457ba00d4bb0b22acfe5fadcdf9c9cf941b9c4d7"
+      "sha256": "cb3f581ed1702b623859922e26e6b86e4ee40d3b59f45c4e9d7d5d077d649740"
     }
   },
   "reused": {

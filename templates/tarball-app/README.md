@@ -37,7 +37,7 @@ node --env-file=.env ops.mjs migrate
 node --env-file=.env ops.mjs install
 node --env-file=.env ops.mjs bootstrap
 
-# 5. Start as the runtime role (DB_SET_ROLE from .env.run); prints READY <state>. Leave it running; use a second terminal below
+# 5. Start as the runtime role (DB_SET_ROLE from .env.run); prints READY <state> <address> (PORT=0 picks a free port; the line says which). Leave it running; use a second terminal below
 node --env-file=.env --env-file=.env.run main.mjs
 
 # 6. Ready, then sign in as the owner (tenant, email and temporary password are in .owner-signin.txt) and change the password
@@ -90,7 +90,7 @@ pnpm run bootstrap
 
 # 6. Start: bootstrap again (stops if a migration is not applied), doctor (stops on a ✗ line), then the server
 export DB_SET_ROLE=myapp_runtime
-pnpm run up           # prints READY <state>
+pnpm run up           # prints READY <state> <address>
 curl http://127.0.0.1:4100/api/v1/system/health/ready
 curl http://127.0.0.1:4100/api/v1/hello/ping
 curl http://127.0.0.1:4100/api/v1/openapi.json   # OpenAPI 3.1 of what you may call (core 0.9.18 or newer)
