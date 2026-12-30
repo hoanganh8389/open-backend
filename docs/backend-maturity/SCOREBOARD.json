@@ -409,8 +409,8 @@
         {
           "file": "packages/server/test/ob08-console.test.mjs",
           "status": "PASS",
-          "reason": "31 ca: 31 qua · 0 trượt · 0 bỏ qua",
-          "tests": 31
+          "reason": "33 ca: 33 qua · 0 trượt · 0 bỏ qua",
+          "tests": 33
         },
         {
           "file": "packages/server/test/ob08-files-list.test.mjs",
@@ -421,8 +421,8 @@
         {
           "file": "packages/server/test/ob08-console-browser.test.mjs",
           "status": "PASS",
-          "reason": "64 ca: 64 qua · 0 trượt · 0 bỏ qua",
-          "tests": 64
+          "reason": "68 ca: 68 qua · 0 trượt · 0 bỏ qua",
+          "tests": 68
         }
       ]
     },

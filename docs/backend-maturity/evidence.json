@@ -2065,9 +2065,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "0297e4d290480e45d64c2e19229efccc65308e8e811813d37c6c7080c6824344",
+      "sha": "41812a7988257ba6c652df9a1537174da6eba2888dbc6a2878a03e842bdfcdb7",
       "exit": 0,
-      "ms": 31595,
+      "ms": 30885,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2192,10 +2192,18 @@
         {
           "name": "model LF-04: Users in the menu only with users:write; \\#/users routes",
           "status": "pass"
+        },
+        {
+          "name": "model ROLES: NAV has every group and item (L-312); Roles needs users:write; \\#/roles keeps its query",
+          "status": "pass"
+        },
+        {
+          "name": "model ROLES: callWithStepUp — no step-up passes through; step-up asks, steps up, sends the same call again; a wrong password asks again; cancel throws the first error",
+          "status": "pass"
         }
       ],
-      "commit": "c0e807199b299c98e297407e1fbb99d4568724e2",
-      "at": "2026-12-30T19:07:29.127Z"
+      "commit": "cebccae11a93686794ebb58d7ccb6b5bd4d5e4c3",
+      "at": "2026-12-30T19:25:11.093Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2969,9 +2977,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "8190665bcdeeb6a89a4fdc60e22aad088d08ad7a9749e7af35f0b58101f7fc98",
+      "sha": "49b9e8076196628c74c27cd15c3e831b602a8da52ebf0bb41442975af5cfc8b2",
       "exit": 0,
-      "ms": 86183,
+      "ms": 87133,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3138,6 +3146,22 @@
           "status": "pass"
         },
         {
+          "name": "L-312 guard: the built console menu has every group and every item, in order",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: the menu has Roles and the screen lists the roles from core.roles.list with the matrix of one role (no \"not on this instance\")",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: empty, error with code and request id, no permission — on the real list read",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: a change that opens a high-risk permission — the core asks for step-up, the console asks for the password (wrong one said), then the same save goes through",
+          "status": "pass"
+        },
+        {
           "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
           "status": "pass"
         },
@@ -3230,8 +3254,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c0e807199b299c98e297407e1fbb99d4568724e2",
-      "at": "2026-12-30T19:08:55.358Z"
+      "commit": "cebccae11a93686794ebb58d7ccb6b5bd4d5e4c3",
+      "at": "2026-12-30T19:26:38.271Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",
