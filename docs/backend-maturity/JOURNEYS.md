@@ -14,7 +14,7 @@ Decisions:
 - owner · 2026-12-30 · decision: An FR gate passes only when every journey it lists has a valid current record AND every gate in its mapsTo passes.
 - owner · 2026-12-30 · decision: Q2 B: OB-L2 drafts J01–J08 from FR01–FR10 and the existing evidence; the draft is labelled as awaiting the owner's review.
 
-A record is `journey-evidence@1` in `docs/receipts/journeys/`, checked by `tools/journey-evidence.mjs`: every asset's sha256 equals the release digest, clean named commit, the journey's step list in order with its hash, every step passing, every negative step shown refused. An FR gate passes only when every journey it lists has a valid record and every gate in its mapsTo passes; G01–G24 have no status source in this repository yet, so a gate that maps to one stays NOT_RUN.
+A record is `journey-evidence@1` in `docs/receipts/journeys/`, checked by `tools/journey-evidence.mjs`: every asset's sha256 equals the release digest, clean named commit, the journey's step list in order with its hash, every step passing, every negative step shown refused. An FR gate passes only when every journey it lists has a valid record and every gate in its mapsTo passes; A G01–G24 id takes its status from the source in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source, or not drafted, stays NOT_RUN.
 
 ## J01 — Install and start from the published release
 

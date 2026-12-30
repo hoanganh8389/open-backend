@@ -7,7 +7,8 @@
 //   - ran exactly the journey's current step list, in order, every step passing, with at least one refused negative case — a skipped or missing step is never a pass;
 //   - names the step-list hash, so a changed journey makes its old records stale.
 //   An FR gate is PASS only when every journey it lists has such a record AND every gate in its mapsTo is PASS; any FAIL = FAIL; everything else NOT_RUN.
-//   A G01–G24 id has no status source in this repository yet, so a gate that maps to one stays NOT_RUN and says why (never assumed PASS).
+//   A G01–G24 id takes its status from its source in rubric.gGates (G-GATES.md, OB-L1 draft); with no source it stays NOT_RUN and says why (never assumed PASS).
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gate statuses now come from rubric.gGates through backend-maturity statusMap
 //
 //   node tools/journey-evidence.mjs            print the status of every journey and FR gate
 //   node tools/journey-evidence.mjs --write    regenerate docs/backend-maturity/JOURNEYS.md
@@ -120,7 +121,7 @@ export function renderDoc(defs) {
   L.push(`Target artifact: the published GitHub Release **${defs.target.repo}@${defs.target.tag}** — ${defs.target.note}`, '');
   L.push(`Consumer: M2A accepts ${defs.consumers.M2A.join(' / ')}; M2B accepts ${defs.consumers.M2B.join(' / ')}. Always outside every repository and without a core checkout.`, '');
   L.push('Decisions:', '', ...defs.decisions.map((d) => `- ${d.by} · ${d.at} · ${d.source}: ${d.text}`), '');
-  L.push(`A record is \`${SCHEMA}\` in \`${FILES.records}/\`, checked by \`tools/journey-evidence.mjs\`: every asset's sha256 equals the release digest, clean named commit, the journey's step list in order with its hash, every step passing, every negative step shown refused. An FR gate passes only when every journey it lists has a valid record and every gate in its mapsTo passes; G01–G24 have no status source in this repository yet, so a gate that maps to one stays NOT_RUN.`, '');
+  L.push(`A record is \`${SCHEMA}\` in \`${FILES.records}/\`, checked by \`tools/journey-evidence.mjs\`: every asset's sha256 equals the release digest, clean named commit, the journey's step list in order with its hash, every step passing, every negative step shown refused. An FR gate passes only when every journey it lists has a valid record and every gate in its mapsTo passes; A G01–G24 id takes its status from the source in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source, or not drafted, stays NOT_RUN.`, '');
   for (const j of defs.journeys) {
     L.push(`## ${j.id} — ${j.title}`, '', `Gates: ${j.gates.length ? j.gates.join(', ') : '— (' + (j.note ?? 'none') + ')'} · step-list hash \`${stepsHash(j).slice(0, 12)}\``, '');
     L.push('| Step | What | Expected | Negative |', '|---|---|---|---|');
