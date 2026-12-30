@@ -2935,9 +2935,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "fcd2effedb411608311d5cb6628a7dfbaddf92731505610f480efd62ccee52fd",
+      "sha": "f36740fc615187f727dda58dffd0bf47c7cca58adcad0247a9ff4ebce0295ac6",
       "exit": 0,
-      "ms": 24670,
+      "ms": 24804,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3076,8 +3076,8 @@
           "status": "pass"
         }
       ],
-      "commit": "5b5d5be73ff352b83a9757bc3c02dacbde9be6f5",
-      "at": "2026-12-30T12:49:58.917Z"
+      "commit": "92a03988187fd29522037c4ee528247624058920",
+      "at": "2026-12-30T13:20:30.423Z"
     }
   }
 }
