@@ -534,9 +534,10 @@ function RecentList({ route }) {
   };
   const ps = pollState(paused, !!failed, hidden);
   const fe = failed ? toUiError(failed) : null;
+  // [2026-12-30 08:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — "updated at" goes through the shared web-shell dateTime formatter (R-STD-I18N-10)
   const bar = h('div', { className: 'oc-acts oc-poll', style: { marginBottom: 8 } },
     type ? h(Chip, { on: true, onClick: () => go({ page: 'events', tab: 'recent' }) }, t('recent.filter', { t: type }), ' ×') : h('span', { className: 'oc-hint' }, t('recent.all')),
-    ready ? h('span', { className: 'oc-hint', role: 'status', 'data-poll': ps }, t(`recent.${ps}`), at ? ` · ${t('recent.updated', { t: at.toLocaleTimeString(intlLocale(locale)) })}` : '') : null,
+    ready ? h('span', { className: 'oc-hint', role: 'status', 'data-poll': ps }, t(`recent.${ps}`), at ? ` · ${t('recent.updated', { t: dateTime(at, { locale: intlLocale(locale) }) })}` : '') : null,
     ready && !failed ? h(Btn, { tone: paused ? 'primary' : undefined, onClick: () => setPaused(!paused), 'aria-pressed': paused }, paused ? t('recent.resume') : t('recent.pause')) : null);
   return h(React.Fragment, null, h('p', { className: 'oc-hint' }, t('recent.hint')), bar,
     failed ? h(State, { kind: 'error', error: fe ?? undefined, action: h(Btn, { onClick: () => { setFailed(null); setTick((n) => n + 1); } }, t('st.retry')) }) : null,
