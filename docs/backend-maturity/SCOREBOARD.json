@@ -898,45 +898,89 @@
     "gates": [
       {
         "id": "FR01",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J01: no record; G01: no status source in this repository"
       },
       {
         "id": "FR02",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J01: no record; G15: no status source in this repository"
       },
       {
         "id": "FR03",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J02: no record; J05: no record; G03: no status source in this repository; G04: no status source in this repository"
       },
       {
         "id": "FR04",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J03: no record; J04: no record; J05: no record; G02: no status source in this repository; G04: no status source in this repository; G05: no status source in this repository; G06: no status source in this repository; G07: no status source in this repository"
       },
       {
         "id": "FR05",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J02: no record; J04: no record; G08: no status source in this repository; G09: no status source in this repository"
       },
       {
         "id": "FR06",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J06: no record; G01: no status source in this repository; G05: no status source in this repository; G07: no status source in this repository"
       },
       {
         "id": "FR07",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J01: no record; J04: no record"
       },
       {
         "id": "FR08",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "G19: no status source in this repository; G22: no status source in this repository; G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey"
       },
       {
         "id": "FR09",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "J07: no record"
       },
       {
         "id": "FR10",
-        "status": "NOT_RUN"
+        "status": "NOT_RUN",
+        "why": "G23: no status source in this repository; G24: no status source in this repository; journey: the gate lists no journey"
       }
-    ]
+    ],
+    "journeys": {
+      "J01": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J02": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J03": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J04": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J05": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J06": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J07": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      },
+      "J08": {
+        "status": "NOT_RUN",
+        "why": "no record"
+      }
+    }
   },
   "workPackages": [
     {
@@ -972,7 +1016,7 @@
     {
       "id": "LF-06",
       "status": "in-progress",
-      "ref": "#1041 (board)"
+      "ref": "#1041 (board); journey-evidence@1 kind + J01–J08 draft (OB-L2, awaiting owner review): no journey record yet"
     },
     {
       "id": "LF-07",
