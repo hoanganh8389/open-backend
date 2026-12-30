@@ -44,6 +44,9 @@ export const DANH_SACH = [
   // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — dấu xung đột merge (`<<<<<<<` / `>>>>>>>` / `|||||||` đầu dòng) trong tệp chữ được git theo dõi; chặn.
   //   #1245: một lần merge main để sót dấu trong CHANGELOG.md, đã commit + push mà cổng vẫn ĐẠT
   { ten: 'kiem-dau-xung-dot', tep: T('kiem-dau-xung-dot.mjs') },
+  // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — chữ người dùng thấy (CLI, khuôn app, gợi ý lỗi, console) không còn tên cũ open-silk; định danh ổn định được phép; chặn
+  { ten: 'kiem-ten-cu --self-test', tep: T('kiem-ten-cu.mjs'), doi: ['--self-test'] },
+  { ten: 'kiem-ten-cu', tep: T('kiem-ten-cu.mjs') },
   { ten: 'kiem-lien-ket', tep: T('kiem-lien-ket.mjs') },
   { ten: 'kiem-bao-mat --check', tep: T('kiem-bao-mat.mjs'), doi: ['--check'] },
   { ten: 'kiem-ranh-gioi --check', tep: T('kiem-ranh-gioi.mjs'), doi: ['--check'] },

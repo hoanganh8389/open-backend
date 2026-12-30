@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME -->
+- **The old repo name is gone from user-facing text (L-323).** `bizcity doctor` now says "no open-backend checkout (formerly open-silk; …)"; CLI help and errors say `--core <open-backend>` and `dev link-core ../open-backend`; the template apps, their READMEs, `.env.example` and CI sample name open-backend; the console trust layer reads "Technical · Open Backend". Stable identifiers are unchanged (`OPENSILK_*`, `opensilk:*`, `opensilk.lock.json`, Silk IDs `hoanganh8389/open-silk:…`, failure ids `open-silk:L-…`). A script that matched the old doctor text "no open-silk checkout" must match "no open-backend checkout". New gate check `tools/kiem-ten-cu.mjs` fails on a new user-facing "open-silk".
+
 <!-- [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET -->
 - **Journeys J05 / J06 (L-321).** J05 `protected-field-refused` now follows the app README: a second user with a read-only role sees `hello.note.secret` masked in get and list and gets 403 on a write, while the owner reads it. The three org-unit steps are recorded as `skip` with their reason (waiting on the owner's choice), never pass. J06 `stop-start` signs that user in again after the restart and re-checks the same denials instead of only counting them. `journey-run` accepts `skip` only with a reason and no checks, and a record with a skipped step never passes.
 
