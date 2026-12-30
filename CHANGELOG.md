@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 -->
+- **Console ops mockup: frames p2b, p3b, p3c, p4b and p8b, and the plan for G5, G6 and G7** (docs only, no code).
+  - The owner approved G5, G6 and G7 on 2026-12-30:
+    - `core.events.dead` with `reports:read`;
+    - `core.events.recent`, polled every 5 s with a pause button, with `reports:read`;
+    - `core.evidence.list` with `devtools:read`; server logs stay off the API.
+  - p2b gives the shipped cancel-a-run sheet (#1233) a mockup.
+  - The new frames show the screens built from those contracts, each with the four states and a phone layout. The plan is in `docs/ui/CONSOLE-OPS.md` §6.
+
 <!-- [2026-12-30 02:20 AM Johnny Chu - Chu Hoàng Anh] OB-L2 runner-pg churn -->
 - **`runner-pg` now proves its isolation while other databases come and go.** The three runner cases (1 / 2 / 4 workers, two concurrent runs, batch timeout) run with a loop that keeps creating and dropping foreign databases named like other test files' (`oc_t_console_<hash>_p<pid>_…`, `oc_t_console_browser_…_r000000b1`), and check "no orphan of this run, decoys kept" (L-293, #1230) while those databases still exist. The whole-server before / after check that the full suite on 65ffdd85 ran (before #1230) goes red 3/3 under the same loop; the current check is green 4/4.
 

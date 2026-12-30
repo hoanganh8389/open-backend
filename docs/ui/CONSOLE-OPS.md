@@ -36,9 +36,13 @@ Ghi chú:
 - **Luồng SSE.** `EventSource` không gửi được header Bearer, nên console đọc luồng bằng `fetch` + stream. Nối lại bằng `Last-Event-ID`; gặp `event: reset` thì tải lại danh sách.
 - **Bàn soi ở bản thật.** Chế độ `sampled` không giữ câu SQL, chỉ giữ dấu vân, bảng và thời gian. Lõi chỉ thu khi có cờ lấy mẫu (`core.inspect.sample`, quyền `devtools:write`), và server không tự gắn action đó.
 
-## 3. Chỗ thiếu API (đề xuất, chưa làm)
+## 3. Chỗ thiếu API
 
 - **G4 — ĐÃ LÀM** <!-- [2026-12-30 12:55 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 --> (OB-L0 2026-12-30: thêm, chỉ HTTP, chỉ gắn khi `createServer({ files })`): `core.files.targets` + `core.files.list`, quyền `documents:read` + đích phải "dùng được" (có quyền của đích hoặc một quyền cùng nhóm; đích hoàn toàn ngoài quyền thì không hiện / 403) + kiểm bản ghi có thật của lõi (#1195) + `authorize` của đích ⇒ bản ghi của đơn vị khác 404; tệp riêng của người khác không bao giờ hiện. Ghi chú cũ: **không có API lõi liệt kê tệp hay đích tải lên.** Thiếu danh sách đính kèm của một bản ghi (hoặc của đơn vị, kèm dung lượng đã dùng / hạn mức) và danh sách đích tải lên app đã khai (key, quyền, giới hạn, kiểu nhận). Tới lúc đó, p1 chỉ mở được từ màn của bản ghi có sẵn danh sách tệp.
+- **G5, G6, G7: chủ đã duyệt** <!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 --> (chủ / 2026-12-30 / source=decision, qua OB-L0). Chi tiết và kế hoạch màn ở §6:
+  - **G5:** `core.events.dead`, quyền `reports:read`. OB-L3 làm action.
+  - **G6:** phương án B, `core.events.recent`. Console hỏi lại mỗi 5 s, có nút Tạm dừng. Quyền `reports:read`. OB-L3 làm.
+  - **G7:** chỉ danh sách bằng chứng, `core.evidence.list`, quyền `devtools:read`. OB-L1 làm. Log máy chủ và run-log JSONL không đưa lên API.
 - **G5 — dead letter chỉ có số đếm.** `core.events.status` và `core.jobs.list` trả số dead, không trả từng dòng (sự kiện nào, lỗi gì, lúc nào). Thiếu một action đọc dòng dead theo nơi nhận (có trang), và có thể thêm phát lại theo id dòng thay vì theo khung thời gian.
 - **G6 — không có luồng sự kiện miền trực tiếp.** Luồng SSE hiện có là chuông thông báo của người dùng, không phải đuôi `domain_events`. p3 chỉ hiện "Live" cho chuông.
 - **G7 — không duyệt được nhật ký.** Bằng chứng chỉ mở được theo id. Nhật ký vận hành JSONL (run-log) và log máy chủ không có API đọc. p4 dùng Bàn soi cho các yêu cầu gần đây.
@@ -78,3 +82,48 @@ Chủ duyệt các đề xuất dưới đây đúng như viết.
 - luồng SSE bằng fetch có Bearer và `Last-Event-ID`;
 - test Fastify + Postgres thật cho từng màn: chủ thấy, người không có quyền bị máy chủ từ chối;
 - ảnh trình duyệt cạnh khung mockup.
+
+## 6. Kế hoạch màn G5 · G6 · G7 và khung p2b (chủ duyệt 2026-12-30) <!-- [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 G6 G7 -->
+
+Khung mockup mới trong `docs/ui/mockup-src/console-ops.html`, ảnh ở `docs/ui/mockup-shots/ops-<khung>.png`:
+
+- **p2b** (khung cho màn đã ra ở #1233): huỷ một lượt chờ, có hộp xác nhận. Nút có trên hàng có lượt chờ, và hiện sau Chạy ngay.
+- **p3b** (G5): danh sách lượt giao dead.
+- **p3c** (G6): sự kiện gần đây, hỏi lại mỗi 5 s, có Tạm dừng.
+- **p4b** (G7): danh sách bằng chứng có bộ lọc.
+- **p8b**: các màn trên ở cỡ điện thoại.
+
+Bốn trạng thái của p7 vẫn áp cho mọi tab mới.
+
+| Màn | URL | Đọc (hợp đồng đã duyệt) | Hiện gì | Ghi |
+|---|---|---|---|---|
+| p3b Sự kiện › Dead | `#/events?tab=dead&consumer=<nơi nhận>` | `core.events.dead` (`reports:read`), lọc theo nơi nhận, 50 dòng một trang, có con trỏ | Mỗi dòng: lúc dead, nơi nhận, loại sự kiện + mã, subject, số lần thử, lỗi cuối (hiện tối đa 200 ký tự). Bấm một dòng mở bảng chi tiết. Không hiện payload. | Không ghi gì. "Phát lại khung này…" mở sheet Replay có sẵn ở tab Nơi nhận. |
+| Huy hiệu Dead | Jobs, và tab Nơi nhận của Events | dùng lại số đếm hiện có | Số dead lớn hơn 0 thành liên kết tới `#/events?tab=dead&consumer=<mã việc hoặc nơi nhận>`, vì việc nền cũng là một nơi nhận. | — |
+| p3c Sự kiện › Gần đây | `#/events?tab=recent&type=<loại>` | `core.events.recent` (`reports:read`), chỉ metadata, gọi lại với `after=<mã mới nhất>` | Mới nhất ở trên: lúc, loại, subject, nguồn, tình trạng từng nơi nhận (nơi nhận dead dẫn sang tab Dead). Hỏi lại mỗi 5 s. Ngừng khi tab ẩn, khi bấm "Tạm dừng" (thành "Đã dừng — Tiếp tục"), và khi gặp lỗi (bấm Thử lại để chạy tiếp). | — |
+| p4b Nhật ký › Bằng chứng | `#/logs?tab=evidence&action=&actor=&ok=&from=&to=&ev=` | `core.evidence.list` (`devtools:read`), có con trỏ; mở một dòng vẫn dùng `core.evidence.get` | Mỗi dòng: #, lúc, ai, action, đối tượng, kết quả. Bộ lọc nằm trong URL. Ô "mở theo mã" giữ nguyên. | — |
+
+Mỗi tab mới:
+
+- Có đủ **bốn trạng thái**: đang tải, rỗng (câu riêng của tab), lỗi kèm mã và request id cùng nút Thử lại, không có quyền (403).
+- App chưa gắn action thì tab nói cách gắn, theo khuôn `notMountedLock`.
+- **Điện thoại (p8b):** bảng thành thẻ có nhãn, nút cao ít nhất 44 px, "Tạm dừng" là nút lớn, sheet mở từ đáy.
+
+**Kiểm tra:** thêm vào chính `packages/server/test/ob08-console-browser.test.mjs`:
+
+- p7 cho từng tab: giữ yêu cầu đọc, làm rỗng, trả 500, trả 403;
+- p8 cho từng tab: kiểm bố cục ở 390 px, đối chiếu với 1400 px;
+- G5: bấm huy hiệu Dead trên Jobs mở danh sách đã lọc;
+- G6: nhịp 5 s đếm theo số yêu cầu thật trong một khoảng; Tạm dừng thì không còn yêu cầu, Tiếp tục thì chạy lại;
+- G7: đổi bộ lọc thì URL đổi, F5 thì vẫn đúng chỗ.
+
+Thêm một test trên Fastify + Postgres thật cho từng action: người có quyền đọc được, người thiếu quyền bị máy chủ từ chối, đơn vị khác không thấy.
+
+**Thứ tự:** mỗi màn làm ngay khi OB-L0 báo action của nó đã merge; một màn một PR; chấm lại điểm sau mỗi PR.
+
+**Checklist C:**
+
+- [x] p2b — mockup của màn đã ra (#1233);
+- [ ] p3b + huy hiệu Dead (G5) — chờ `core.events.dead` (OB-L3);
+- [ ] p3c (G6) — chờ `core.events.recent` (OB-L3);
+- [ ] p4b (G7) — chờ `core.evidence.list` (OB-L1);
+- [ ] p8b cho từng màn trên, trong cùng test trình duyệt.
