@@ -90,6 +90,15 @@ TEST_DATABASE_URL=… TEST_PG_CONTAINER=… node packages/server/test/ob15-resto
 - The record carries `seed` (database, size, row counts, seed version, target size, seed time, checksum) and `seedReused`. Without the two flags nothing changes: the tool seeds a throwaway database and drops it, as before.
 - `ob15-seed-reuse.test.mjs` checks that a kept seed and a reused seed give the same checksum as a fresh seed of the same size.
 
+### When a step crashes (OB-L4 OB15-CRASH)
+
+<!-- [2026-12-30 11:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — OB-L0 2026-12-30: a crash of one step (OB-L2 j4, `check`, 0xC0000409) lost the whole run -->
+- Each step runs in its own process (`fixtures/lean05-probe.mjs`). It writes its answer synchronously, then closes every pg pool it opened (the core's too) and ends by itself. If something still holds it after 5 s, the forced exit names what was open on stderr.
+- A step that dies without an answer is one **failed attempt**, kept in the record's `failedRuns` with the attempt number, the step, the exit code (or signal) and the message. The drill goes on until it has the runs it asked for, at most runs + 2 attempts.
+- An answer that arrived before a crash still counts; the run notes `exitAfterAnswer`.
+- With `--write`, a record that did not reach its good runs is written next to the record as `….incomplete.json` with its problems, never over the record.
+- `ob15-step-crash.test.mjs` plants a step that leaves a pool open and a step that crashes, and checks both.
+
 ## What the numbers do not say
 
 - The small drill uses the sample app (a few hundred kB dump). The size drill covers one larger size; restore time for other sizes is not measured.

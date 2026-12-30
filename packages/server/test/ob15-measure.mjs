@@ -49,6 +49,7 @@ export function validateEvidence(ev, latency = approvedLatency()) {
   if (ev?.schema !== 'ob15-ops-slo@1') return ['schema is not ob15-ops-slo@1'];
   for (const k of ['profile', 'os', 'cpu', 'cores', 'memGiB', 'node', 'postgres']) if (ev.machine?.[k] == null || ev.machine[k] === '') bad.push(`machine.${k} missing`);
   if (!/^[0-9a-f]{40}$/.test(ev.commit ?? '')) bad.push('commit missing');
+  bad.push(...failedRunProblems(ev.failedRuns)); // [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH
   const runs = { rto: ev.runs?.rto ?? [], latency: ev.runs?.latency ?? [] };
   for (const [k, list] of Object.entries(runs)) if (list.length < MIN_RUNS) bad.push(`runs.${k}: ${list.length} < ${MIN_RUNS}`);
   runs.rto.forEach((r, i) => {
@@ -89,17 +90,46 @@ export function validateEvidence(ev, latency = approvedLatency()) {
 // [2026-12-29 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-SIZE — a 1 GB restore outlives the 5-minute step limit of the small drill: the size drill raises it
 let stepTimeout = 300_000;
 export const setStepTimeout = (ms) => { stepTimeout = ms; };
+// [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — a step that dies says which step and with what exit code (StepError), so the run is recorded as failed instead of ending the whole measurement;
+//   an answer that arrived before a crash still counts (the crash code is kept as a note). plantCrash: TEST ONLY, the n-th call of one step dies without an answer.
+export class StepError extends Error {
+  constructor(op, exit, signal, message) { super(`${op}: ${message} (exit ${exit ?? signal ?? '?'})`); this.name = 'StepError'; this.op = op; this.exit = exit; this.signal = signal; }
+}
+let plant = null;
+export const plantCrash = (p) => { plant = p ? { ...p, seen: 0 } : null; };
 export const step = (url, arg, role) => {
   const env = { ...process.env, DATABASE_URL: url, NODE_ENV: 'test', OTEL_SDK_DISABLED: 'true' };
-  delete env.DB_SET_ROLE; delete env.APP_RUNTIME_ROLE;
+  delete env.DB_SET_ROLE; delete env.APP_RUNTIME_ROLE; delete env.OB15_PROBE_CRASH;
   if (role) env.DB_SET_ROLE = role;
+  if (plant && plant.op === arg.op && ++plant.seen === plant.nth) env.OB15_PROBE_CRASH = String(plant.exit ?? 99);
   const t = performance.now();
   const r = spawnSync(process.execPath, [PROBE, JSON.stringify(arg)], { env, encoding: 'utf8', timeout: stepTimeout });
   const wall = Math.round(performance.now() - t);
-  let o; try { o = JSON.parse(r.stdout); } catch { throw new Error(`${arg.op}: no JSON (exit ${r.status}): ${(r.stderr || r.stdout).slice(-600)}`); }
-  if (!o.ok) throw new Error(`${arg.op}: ${JSON.stringify(o.error)}`);
-  return { ...o.data, wall };
+  const exit = r.status; const signal = r.signal ?? (r.error ? r.error.code : null);
+  let o; try { o = JSON.parse(r.stdout); } catch { throw new StepError(arg.op, exit, signal, `no answer: ${(r.stderr || r.stdout || '').slice(-400)}`); }
+  if (!o.ok) throw new StepError(arg.op, exit, signal, JSON.stringify(o.error));
+  return { ...o.data, wall, ...(exit !== 0 ? { exitAfterAnswer: exit ?? signal } : {}) };
 };
+
+// [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — run `fn(attempt)` until `runs` runs succeed, at most `runs + extra` attempts. A failed attempt is kept (attempt, step, exit, signal, message), never dropped.
+export async function rtoRuns({ runs, extra = 2, fn, log = () => {} }) {
+  const ok = []; const failed = [];
+  for (let a = 0; ok.length < runs && a < runs + extra; a++) {
+    try { const r = await fn(a); ok.push(r); log(`run ${ok.length}/${runs} (attempt ${a + 1}): ${JSON.stringify(r)}`); }
+    catch (e) {
+      const f = { attempt: a + 1, step: e.op ?? null, exit: e.exit ?? null, signal: e.signal ?? null, message: String(e.message).slice(0, 400) };
+      failed.push(f); log(`attempt ${a + 1} FAILED: ${JSON.stringify(f)}`);
+    }
+  }
+  return { runs: ok, failedRuns: failed };
+}
+/** Problems of a record's failed attempts: each names its attempt, its step (or null when the run failed outside a step) and an exit code or signal. */
+export function failedRunProblems(list) {
+  if (list === undefined) return [];
+  if (!Array.isArray(list)) return ['failedRuns must be a list'];
+  return list.flatMap((f, i) => (Number.isInteger(f?.attempt) && f.attempt >= 1 && (f.step === null || typeof f.step === 'string') && typeof f.message === 'string' && (f.exit !== undefined || f.signal !== undefined)
+    ? [] : [`failedRuns[${i}]: needs attempt, step, exit / signal and message`]));
+}
 
 /** One RTO / RPO run: snapshot point, export, a later write, restore into an empty database, migrate, first ready, then what the restore holds. */
 // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — `jobs` > 1 ⇒ the restore step runs pg_restore --jobs; the run records the flags that ran
@@ -175,9 +205,11 @@ export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
   const src = await csdlMoi('oc_t_ob15_src');
   step(src, { op: 'seed' });
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ob15-'));
-  const rto = []; const latency = [];
+  const rto = []; const latency = []; const failedRto = [];
   try {
-    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src, i, dir, admin }); rto.push(r); log(`rto run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
+    // [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — attempts until `runs` good runs; failed attempts kept in failedRuns
+    const out = await rtoRuns({ runs, fn: (i) => rtoRun({ base, src, i, dir, admin }), log: (x) => log(`rto ${x}`) });
+    rto.push(...out.runs); failedRto.push(...out.failedRuns);
     for (let i = 0; i < runs; i++) { const r = latencyRun(20261218 + i); latency.push(r); log(`latency run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   const machine = await machineProfile(base);
@@ -187,7 +219,7 @@ export async function measure({ runs = MIN_RUNS, log = () => {} } = {}) {
   return {
     schema: 'ob15-ops-slo@1', measuredAt: new Date().toISOString(), commit: git(['rev-parse', 'HEAD']), dirty: git(['status', '--porcelain', '--', 'packages']) !== '', machine,
     data: { app: 'console-fixture sample app (2 tenants, a few notes)', dumpBytes: stats(rto.map((r) => r.dumpBytes)), latencyLoad: `PS-01 approved load: ${lat.rounds} rounds × ${lat.concurrency} workers, ${lat.seedRows} seed rows` },
-    runs: { rto, latency }, stats: st,
+    runs: { rto, latency }, ...(failedRto.length ? { failedRuns: failedRto } : {}), stats: st,
     targets: {
       latency: { by: lat.by, date: lat.date, decision: lat.decision, p95MsMax: lat.p95MsMax, p99MsMax: lat.p99MsMax, errorRateMax: lat.errorRateMax, countsOn: lat.countsOn, approved: true, source: 'docs/trust/stability-properties.json PS-01 approved_budget', counts: machine.profile === lat.countsOn, metOnThisMachine: st.p95.max <= lat.p95MsMax && st.p99.max <= lat.p99MsMax && st.errors.max / lat.rounds <= lat.errorRateMax },
       ...approvedTargets(st),
@@ -337,6 +369,7 @@ export function validateSizeEvidence(ev, mb, jobs = 1) {
   if (ev.targetDumpMB !== mb) bad.push(`targetDumpMB ${ev.targetDumpMB} ≠ ${mb}`);
   for (const k of ['profile', 'os', 'cpu', 'cores', 'memGiB', 'node', 'postgres']) if (ev.machine?.[k] == null || ev.machine[k] === '') bad.push(`machine.${k} missing`);
   if (!/^[0-9a-f]{40}$/.test(ev.commit ?? '')) bad.push('commit missing');
+  bad.push(...failedRunProblems(ev.failedRuns)); // [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH
   const runs = ev.runs ?? [];
   if (runs.length < MIN_RUNS) bad.push(`runs: ${runs.length} < ${MIN_RUNS}`);
   runs.forEach((r, i) => {
@@ -370,13 +403,15 @@ export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, preconditions
   const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
   const admin = async (sql) => { const c = new pg.Client({ connectionString: base }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ob15-size-'));
-  const list = [];
+  const list = []; const failed = [];
   let source = null;
   let data;
   try {
     source = await prepareSource({ mb, logical: `oc_t_ob15_size${mb}`, keepSrc, src: srcDb, calibrate, log });
     data = { ...source.data, seed: source.identity, seedReused: source.reused };
-    for (let i = 0; i < runs; i++) { const r = await rtoRun({ base, src: source.url, i, dir, admin, jobs }); list.push(r); log(`size run ${i + 1}/${runs}: ${JSON.stringify(r)}`); }
+    // [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — attempts until `runs` good runs; failed attempts kept in failedRuns
+    const out = await rtoRuns({ runs, fn: (i) => rtoRun({ base, src: source.url, i, dir, admin, jobs }), log: (x) => log(`size ${x}`) });
+    list.push(...out.runs); failed.push(...out.failedRuns);
   } finally {
     rmSync(dir, { recursive: true, force: true });
     if (source && !source.keep) await admin(`DROP DATABASE IF EXISTS ${source.name} WITH (FORCE)`).catch((e) => log(`could not drop ${source.name}: ${e.message}`));
@@ -387,7 +422,7 @@ export async function measureSize({ mb, runs = MIN_RUNS, jobs = 1, preconditions
     machine: await machineProfile(base),
     ...(preconditions ? { preconditions } : {}),
     data: { ...data, how: 'bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant "main" of the sample app' },
-    runs: list, stats: Object.fromEntries(SIZE_STATS.map((k) => [k, stats(list.map((r) => r[k]))])),
+    runs: list, ...(failed.length ? { failedRuns: failed } : {}), stats: Object.fromEntries(SIZE_STATS.map((k) => [k, stats(list.map((r) => r[k]))])),
     get rtoVsApproved() { return rtoVsApproved(this.stats); },
     note: 'RTO = restore + migrate (grants) + first ready, separate processes; the dump file is copied into the PostgreSQL container and back (docker cp) as part of export / restore',
   };
@@ -421,15 +456,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const ev = await measureSize({ mb, runs, jobs, preconditions, keepSrc, src: srcDb, log: (s) => console.error(s) });
     const bad = validateSizeEvidence(ev, mb, jobs);
     console.log(JSON.stringify({ data: ev.data, stats: ev.stats }, null, 1));
-    if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }
-    else if (process.argv.includes('--write')) { writeFileSync(sizeEvidence(mb, jobs), `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, sizeEvidence(mb, jobs))}`); }
+    if (bad.length) {
+      console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1;
+      // [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH — a run that could not reach its good runs is still written, next to the record, never over it
+      if (process.argv.includes('--write')) { const p = sizeEvidence(mb, jobs).replace(/\.json$/, '.incomplete.json'); writeFileSync(p, `${JSON.stringify({ ...ev, problems: bad }, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, p)}`); }
+    } else if (process.argv.includes('--write')) { writeFileSync(sizeEvidence(mb, jobs), `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, sizeEvidence(mb, jobs))}`); }
     await (await import('../../platform/dist/db/client.js')).db.destroy().catch(() => {});
     process.exit(process.exitCode ?? 0);
   }
   const ev = await measure({ runs, log: (s) => console.error(s) });
   const bad = validateEvidence(ev);
   console.log(JSON.stringify(ev.stats, null, 1));
-  if (bad.length) { console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1; }
-  else if (process.argv.includes('--write')) { writeFileSync(EVIDENCE, `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, EVIDENCE)}`); }
+  if (bad.length) {
+    console.error(`record not consistent:\n  ${bad.join('\n  ')}`); process.exitCode = 1;
+    if (process.argv.includes('--write')) { const p = EVIDENCE.replace(/\.json$/, '.incomplete.json'); writeFileSync(p, `${JSON.stringify({ ...ev, problems: bad }, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, p)}`); } // [2026-12-30 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-CRASH
+  } else if (process.argv.includes('--write')) { writeFileSync(EVIDENCE, `${JSON.stringify(ev, null, 2)}\n`); console.error(`wrote ${path.relative(ROOT, EVIDENCE)}`); }
   await (await import('../../platform/dist/db/client.js')).db.destroy().catch(() => {});
 }
