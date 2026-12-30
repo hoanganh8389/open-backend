@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-SEED -->
+- **The OB15 size drills can seed the source once and reuse it.** `ob15-measure.mjs` and `ob15-restore-phases.mjs` take `--seed-only --keep-src <db>` (seed a named database to the target size, keep it) and `--src <db>` (use it as the source after checking seed version, size and a checksum of the seeded rows). Each run still restores into its own fresh target. The record now carries `seed` (database, size, row counts, seed version, checksum) and `seedReused`. Without the flags nothing changes. `ob15-seed-reuse.test.mjs` checks that fresh, kept and reused seeds give the same checksum, and the refusals (name exists, wrong size, missing database, `oc_t_` name, changed rows).
+
 <!-- [2026-12-30 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 -->
 - **Console collection draft: the server side (LF-09 G7–G10, owner approved Q1–Q6 on 2026-12-30).**
   - Three core actions, mounted by `createServer` when the console is on, users only (no API key, MCP or AI): `core.migrations.plan` (GET `/api/v1/console/migrations/plan`), `core.migrations.draft` and `core.migrations.apply` (POST). They call the same functions as `bizcity migrate plan | draft | apply`.
