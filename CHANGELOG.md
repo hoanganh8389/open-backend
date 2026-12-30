@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:17 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE -->
+- **J08 follows the "Back up and restore" section of the app's README as written.** The consumer runs the marked blocks in order:
+  - `pg-client-debian`: install the PostgreSQL 16 client;
+  - `backup-guide`: backup, then check, then verify;
+  - a changed dump must fail `check` and `restore`;
+  - `restore-guide`: restore into a new database, then migrate. It then starts the app as the runtime login on that database.
+
+  It records the last line that ran, never a value from `.env`. The runner passes `BACKUP_ADMIN_URL`. A README without these blocks (0.9.18) keeps the earlier direct path.
+
 <!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 -->
 - **A full database disk answers 503 `NOT_READY` / `DB_DISK_FULL`, not 500 (L-317).** A write refused with SQLSTATE 53100 now carries a reason and a remedy and is retryable. Reads and readiness keep working. LF-11 slice 5 (`lf11-disk-full.test.mjs`) proves it on the test's own PostgreSQL container with PGDATA on a size-limited tmpfs: the fill, the refusal, writes resuming once space is freed, nothing committed lost. It is an OB15 board check; without Docker it is SKIP.
 <!-- [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->

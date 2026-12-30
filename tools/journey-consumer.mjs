@@ -533,55 +533,116 @@ const tablesIn = async (url) => {
   const c = new pg.Client({ connectionString: url }); await c.connect();
   try { return (await c.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')")).rows[0].n; } finally { await c.end(); }
 };
+// [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE — a marked block of the app README (`<!-- bizcity:<name> -->` then a bash fence), or null
+const readmeBlock = (name) => {
+  const f = path.join(state.appDir, 'README.md');
+  if (!existsSync(f)) return null;
+  return new RegExp(`<!-- bizcity:${name} -->\\s*\`\`\`bash\\n([\\s\\S]*?)\`\`\``).exec(readFileSync(f, 'utf8'))?.[1] ?? null;
+};
+// Run a README block as written, in the app folder, one bash; stop at the first failing line. Before each command line it prints a marker (the line
+//   itself, from the README — never a value), so the record says which line ran last. No xtrace: `. ./.env` would print the secrets. Root with no
+//   sudo (the node image): sudo runs the command itself.
+const runBlock = (text) => {
+  const cmds = text.split('\n'); const asRoot = process.getuid?.() === 0 && sh('sh', ['-c', 'command -v sudo']).status !== 0;
+  const body = cmds.map((l) => (l.trim() && !l.trim().startsWith('#') ? `echo "@@J08@@ ${Buffer.from(l.trim()).toString('base64')}"\n${l}` : l)).join('\n');
+  const r = sh('bash', ['-eo', 'pipefail', '-c', `${asRoot ? 'sudo() { "$@"; }\n' : ''}${body}`], { cwd: state.appDir, env: startEnv().env });
+  const done = r.out.split('\n').filter((l) => l.startsWith('@@J08@@ ')).map((l) => Buffer.from(l.slice(8), 'base64').toString());
+  return { status: r.status, out: r.out.split('\n').filter((l) => !l.startsWith('@@J08@@ ')).join('\n'), done, last: done.at(-1) ?? '', asRoot };
+};
+const newestDump = () => { const d = path.join(state.appDir, 'backups'); if (!existsSync(d)) return null; const fs1 = readdirSync(d).filter((n) => n.endsWith('.dump')).map((n) => path.join(d, n)); fs1.sort((x, y) => statSync(y).mtimeMs - statSync(x).mtimeMs); return fs1[0] ?? null; };
+const appEnvFile = (name) => { const f = path.join(state.appDir, name); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => /^[A-Z_][A-Z0-9_]*=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]) : []; };
 async function j08(J) {
   const ctx = {};
+  // [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE — follow the "Back up and restore" section of the README the app was created with,
+  //   block by block as written (#1306): install the PostgreSQL 16 client (bizcity:pg-client-debian), backup + check + verify (bizcity:backup-guide),
+  //   a changed dump refused, restore into a new database then migrate (bizcity:restore-guide). A README without those blocks (0.9.18) keeps the
+  //   earlier path: `bizcity instance backup` / `restore` straight, which needs pg_dump the image does not have.
+  const guide = { client: readmeBlock('pg-client-debian'), backup: readmeBlock('backup-guide'), restore: readmeBlock('restore-guide') };
+  const guided = Boolean(guide.backup && guide.restore);
   await J.step('backup', [], async () => {
     if (!state.serverPid) throw new Error('no running app from J01');
     ctx.before = await notesOn(await ownerSession());
     const help = sh(bizcityBin(), ['--help'], { cwd: state.appDir, env: appEnv() });
     const listed = /instance backup/.test(help.out);
-    const r = sh(bizcityBin(), ['instance', 'backup'], { cwd: state.appDir, env: appEnv() });
-    const named = /→ (\S+?\.dump)\b/.exec(r.out)?.[1];
-    const file = named ? path.resolve(state.appDir, named) : null;
-    const actual = file && existsSync(file) ? sha256(readFileSync(file)) : null;
+    if (!guided) {
+      const r = sh(bizcityBin(), ['instance', 'backup'], { cwd: state.appDir, env: appEnv() });
+      const named = /→ (\S+?\.dump)\b/.exec(r.out)?.[1];
+      const file = named ? path.resolve(state.appDir, named) : null;
+      const actual = file && existsSync(file) ? sha256(readFileSync(file)) : null;
+      const man = file && existsSync(`${file}.manifest.json`) ? JSON.parse(readFileSync(`${file}.manifest.json`, 'utf8')) : null;
+      if (actual) { ctx.file = file; state.j08 = { sha256: actual }; saveState(); }
+      return {
+        checks: { listedInHelp: listed, backedUp: r.status === 0 && Boolean(actual), sha256Recorded: Boolean(actual) && man?.dump?.sha256 === actual },
+        detail: `the app README has no backup guide: ran \`bizcity instance backup\` straight; \`bizcity --help\` lists instance backup: ${listed}; exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-3).join(' / '), 300)}; ${ctx.before.length} hello.note record(s) before; manifest sha256 ${man?.dump?.sha256?.slice(0, 12) ?? '-'}, file ${actual?.slice(0, 12) ?? '-'}`,
+      };
+    }
+    const client = guide.client ? runBlock(guide.client) : { status: null, out: '', last: '' };
+    const pgDump = sh('pg_dump', ['--version']).out.trim();
+    const b = runBlock(guide.backup);
+    const file = newestDump();
+    const actual = file ? sha256(readFileSync(file)) : null;
     const man = file && existsSync(`${file}.manifest.json`) ? JSON.parse(readFileSync(`${file}.manifest.json`, 'utf8')) : null;
     if (actual) { ctx.file = file; state.j08 = { sha256: actual }; saveState(); }
+    const ran = (cmd) => b.done.some((l) => l.startsWith(cmd));
     return {
-      checks: { listedInHelp: listed, backedUp: r.status === 0 && Boolean(actual), sha256Recorded: Boolean(actual) && man?.dump?.sha256 === actual },
-      detail: `\`bizcity --help\` lists instance backup: ${listed}; \`bizcity instance backup\` exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-3).join(' / '), 300)}; ${ctx.before.length} hello.note record(s) before; manifest sha256 ${man?.dump?.sha256?.slice(0, 12) ?? '-'}, file ${actual?.slice(0, 12) ?? '-'}`,
+      checks: { listedInHelp: listed, clientInstalled: client.status === 0 && /\b16\./.test(pgDump), backedUp: ran('npx bizcity instance check') && Boolean(actual), sha256Recorded: Boolean(actual) && man?.dump?.sha256 === actual,
+        checked: ran('npx bizcity instance verify'), verified: b.status === 0 }, // set -e: a later line ran ⇒ the earlier one passed
+      detail: `followed the README: pg-client-debian exit ${client.status}${client.status ? ` at \`${client.last}\`: ${tail(client.out, 200)}` : ''}${client.asRoot ? ' (root, no sudo: sudo runs the command itself)' : ''}; ${pgDump || 'no pg_dump'}; backup-guide exit ${b.status}${b.status ? ` at \`${b.last}\`: ${tail(b.out, 300)}` : ''}; ran ${b.done.length} line(s); ${ctx.before.length} hello.note record(s) before; dump ${file ? path.relative(state.appDir, file) : '-'}, manifest sha256 ${man?.dump?.sha256?.slice(0, 12) ?? '-'}, file ${actual?.slice(0, 12) ?? '-'}`,
     };
   });
   await J.step('restore', ['backup'], async () => {
-    const target = process.env.J08_RESTORE_DATABASE_URL;
-    if (!target) throw new Error('the runner made no empty database to restore into');
-    const emptyBefore = (await tablesIn(target)) === 0;
+    const denials = state.j05Denials ?? [];
+    if (!guided) {
+      const target = process.env.J08_RESTORE_DATABASE_URL;
+      if (!target) throw new Error('the runner made no empty database to restore into');
+      const emptyBefore = (await tablesIn(target)) === 0;
+      const stopped = await stopApp();
+      const r = sh(bizcityBin(), ['instance', 'restore', ctx.file], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
+      const st = r.status === 0 ? await startApp('up', { DATABASE_URL: target }) : { ready: '', exit: null, log: '' };
+      if (st.pid) { state.serverPid = st.pid; saveState(); }
+      const after = st.ready ? await notesOn(await ownerSession()) : [];
+      if (st.pid) await stopApp();
+      const home = await startApp('up'); state.serverPid = home.pid; saveState();
+      return {
+        checks: { emptyBefore, stopped, restored: r.status === 0, readyOnRestored: Boolean(st.ready), recordsSame: ctx.before.length > 0 && JSON.stringify(ctx.before) === JSON.stringify(after), j03RecordPresent: Boolean(state.j03?.id) && after.includes(`${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
+        detail: `the app README has no restore guide: \`bizcity instance restore\` into an empty database exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; \`npm run up\` on it: ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 160)}`}; ${ctx.before.length} record(s) before, ${after.length} after; back on its own database: ${home.ready ? 'READY' : `no READY (exit ${home.exit})`}`,
+      };
+    }
+    if (!ctx.file) throw new Error('backup made no dump to restore');
     const stopped = await stopApp();
-    const r = sh(bizcityBin(), ['instance', 'restore', ctx.file], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
-    const st = r.status === 0 ? await startApp('up', { DATABASE_URL: target }) : { ready: '', exit: null, log: '' };
+    const r = runBlock(guide.restore);
+    // "Point DATABASE_URL (and .env.run) at the restored database and start the app": the runtime login of .env.run, on the database the block made
+    const dbName = /CREATE DATABASE (\w+)/.exec(guide.restore)?.[1];
+    const run = Object.fromEntries(appEnvFile('.env.run'));
+    const restoredRun = dbName && run.DATABASE_URL ? (() => { const u = new URL(run.DATABASE_URL); u.pathname = `/${dbName}`; return u.href; })() : null;
+    const st = r.status === 0 && restoredRun ? await startApp('main', { DATABASE_URL: restoredRun }) : { ready: '', exit: null, log: '' };
     if (st.pid) { state.serverPid = st.pid; saveState(); }
     const after = st.ready ? await notesOn(await ownerSession()) : [];
-    const denials = state.j05Denials ?? [];
-    // back on the app's own database for anything that runs after J08
     if (st.pid) await stopApp();
-    const home = await startApp('up'); state.serverPid = home.pid; saveState();
+    const home = await startApp('main'); state.serverPid = home.pid; saveState();
+    const ran = (cmd) => r.done.some((l) => l.startsWith(cmd));
     return {
-      checks: { emptyBefore, stopped, restored: r.status === 0, readyOnRestored: Boolean(st.ready), recordsSame: ctx.before.length > 0 && JSON.stringify(ctx.before) === JSON.stringify(after), j03RecordPresent: Boolean(state.j03?.id) && after.includes(`${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
-      detail: `\`bizcity instance restore\` into an empty database exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; \`npm run up\` on it: ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 160)}`}; ${ctx.before.length} record(s) before, ${after.length} after, same ${JSON.stringify(ctx.before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? (after.includes(`${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing') : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check; back on its own database: ${home.ready ? 'READY' : `no READY (exit ${home.exit})`}`,
+      checks: { stopped, restored: ran('DATABASE_URL="$RESTORED_URL" node ops.mjs migrate'), migrated: r.status === 0, readyOnRestored: Boolean(st.ready),
+        recordsSame: ctx.before.length > 0 && JSON.stringify(ctx.before) === JSON.stringify(after), j03RecordPresent: Boolean(state.j03?.id) && after.includes(`${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
+      detail: `followed the README: restore-guide exit ${r.status}${r.status ? ` at \`${r.last}\`: ${tail(r.out, 300)}` : ''}; ran ${r.done.length} line(s); started as the runtime login on ${dbName ?? '-'} (.env.run pointed at it): ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 160)}`}; ${ctx.before.length} record(s) before, ${after.length} after, same ${JSON.stringify(ctx.before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? (after.includes(`${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing') : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check; back on its own database: ${home.ready ? 'READY' : `no READY (exit ${home.exit})`}`,
     };
   });
   await J.step('foreign-backup-refused', ['backup'], async () => {
     const target = process.env.J08_FOREIGN_DATABASE_URL;
     if (!target) throw new Error('the runner made no second empty database');
+    if (!ctx.file) throw new Error('backup made no dump to change');
     const bad = ctx.file.replace(/\.dump$/, '-changed.dump');
     const buf = readFileSync(ctx.file); buf[buf.length >> 1] ^= 0xff; writeFileSync(bad, buf);
     writeFileSync(`${bad}.manifest.json`, readFileSync(`${ctx.file}.manifest.json`));
+    // the README: "A dump changed after it was written fails check, verify and restore" — check needs no database, restore must leave the target empty
+    const ck = guided ? sh(bizcityBin(), ['instance', 'check', bad], { cwd: state.appDir, env: appEnv() }) : null;
     const r = sh(bizcityBin(), ['instance', 'restore', bad], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
     const tables = await tablesIn(target);
-    const refused = r.status !== 0 && tables === 0;
+    const refused = r.status !== 0 && tables === 0 && (!ck || ck.status !== 0);
     return {
       refused,
-      checks: { refused: r.status !== 0, saysWhy: /sha256|mismatch|does not match|checksum/i.test(r.out), nothingWritten: tables === 0 },
-      detail: `a copy of the dump with one byte changed and the original manifest: \`bizcity instance restore\` exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; tables in the target afterwards: ${tables}`,
+      checks: { ...(ck ? { checkRefused: ck.status !== 0 } : {}), refused: r.status !== 0, saysWhy: /sha256|mismatch|does not match|checksum/i.test(r.out), nothingWritten: tables === 0 },
+      detail: `a copy of the dump with one byte changed and the original manifest: ${ck ? `\`bizcity instance check\` exit ${ck.status}: ${tail(ck.out.trim().split('\n').slice(-1).join(''), 160)}; ` : ''}\`bizcity instance restore\` exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; tables in the target afterwards: ${tables}`,
     };
   });
 }

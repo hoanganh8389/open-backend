@@ -33,6 +33,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L3 | J08 làm đúng mục Back up and restore của README app (cài client 16, backup / check / verify, dump đổi bị từ chối, restore rồi migrate) | tools/journey-consumer.mjs, tools/journey-run.mjs | `feat/j08-follow-backup-guide` · #1312 | xong trong #1312 | 2026-12-31 |
 | OB-L2 | Ghi chú nâng cấp: hoàn thiện mục bảo mật L-315 từ #1307 và dòng CHANGELOG của nó, kèm nợ L-316 (OB-L0 giao 2026-12-31) <!-- [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES --> | `docs/UPGRADING-AFTER-0.9.18.md` | docs/ob-l2-upgrading-l315 | xong (PR này) | 2026-12-31 |
 | OB-L3 | READY-REASONS: health/ready nêu mã lý do của kiểm tra không pass (`reasons`, cộng thêm, chỉ mã) + J01 khởi động theo README của bản đang thử (unset DATABASE_URL trên main) | packages/server/src/index.ts, packages/server/test/at17-db-roles.test.mjs, packages/server/test/fixtures/at17-role.mjs, tools/journey-consumer.mjs | `fix/j01-follow-readme-reasons` · #1310 | xong trong #1310 | 2026-12-31 |
 | OB-L2 | Ghi chú nâng cấp sau 0.9.18: mục người dùng và vai trò từ #1293, #1298, #1300 (OB-L0 giao 2026-12-31); mục bảo mật sổ hành động dùng chung theo tiến trình chờ PR của OB-L1 <!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES --> | `docs/UPGRADING-AFTER-0.9.18.md` | docs/ob-l2-upgrading-users-roles | xong (PR này) | 2026-12-31 |
