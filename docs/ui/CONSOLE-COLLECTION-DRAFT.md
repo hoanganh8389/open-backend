@@ -1,8 +1,9 @@
 # Open Backend console: tạo / sửa collection từ màn quản trị (LF-09, lát cuối)
 
 <!-- [2026-12-29 10:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 — tài liệu giao diện trước: mockup m1…m5 CHỜ DUYỆT; chưa có mã màn, chưa có route -->
+<!-- [2026-12-30 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 — chủ DUYỆT mockup m1…m5 và Q1…Q6 theo đề xuất (owner / 2026-12-30 / source=decision: "đồng ý các đề xuất và tiếp tục") -->
 
-**Mockup (CHỜ DUYỆT):** [`mockup-src/console-collection-draft.html`](mockup-src/console-collection-draft.html). Mở `#m1` … `#m5` để xem từng khung.
+**Mockup (chủ DUYỆT 2026-12-30, owner / 2026-12-30 / source=decision):** [`mockup-src/console-collection-draft.html`](mockup-src/console-collection-draft.html). Mở `#m1` … `#m5` để xem từng khung.
 
 Ảnh:
 - [m1 khai báo collection](mockup-shots/m1-collection-dinh-nghia.png)
@@ -18,7 +19,7 @@ msedge --headless=new --window-size=1400,900 --screenshot=<ảnh> "file:///…/d
 ```
 
 **Người đọc:**
-- chủ: duyệt mockup và Q1…Q6;
+- chủ: đã duyệt mockup và Q1…Q6 (2026-12-30);
 - điều phối (OB-L0);
 - lane OB-L4: chủ console;
 - lane OB-L1: chủ bản nháp migration, `migrate plan` và cách ly đơn vị.
@@ -57,7 +58,16 @@ Menu console thêm một mục **Migrations** dưới Data (cạnh Collections, 
 - **G9 — collection là mã.** Sau khi áp bảng, collection chỉ có action list / get / create / update / archive khi khai báo nằm trong tệp entities của app và app khởi động lại. Màn không tự làm collection "sống" được nếu không ghi tệp mã (Q2).
 - **G10 — `MIGRATION_PLAN_STALE` chưa có.** Kết quả "plan đã đổi" ở m3 cần một dấu của plan (băm danh sách tệp chờ) gửi kèm apply; máy chủ so lại trước khi chạy. Mã lỗi này là đề xuất, chưa có trong lõi.
 
-## 5. Câu hỏi cho chủ (kèm đề xuất)
+## 5. Quyết định (chủ duyệt 2026-12-30, cả sáu câu theo đề xuất; owner / 2026-12-30 / source=decision)
+
+- **Q1 — (b):** apply chỉ ở hồ sơ `dev`, có step-up; ở `prod` màn hiện lệnh `bizcity migrate apply` thay cho nút.
+- **Q2 — đề xuất:** ở `dev` máy chủ ghi hai tệp (khai báo vào tệp entities, `NNNN_draft_<bảng>.sql.draft` vào thư mục migration); ở `prod` chỉ sao chép / tải về.
+- **Q3 — đề xuất:** xem màn + plan cần `devtools:read`; dựng bản nháp + apply cần `devtools:write` + step-up. Không thêm quyền mới.
+- **Q4 — có:** sửa collection có sẵn từ màn ở hồ sơ `dev` (thêm / nới; bỏ / đổi tên trường vẫn bị từ chối). **Đảo quyết định Q4 của console 2026-12-28** ("không sửa schema trên màn ở bước này") cho hồ sơ `dev`; ghi lại ở [CONSOLE.md](CONSOLE.md) §5.
+- **Q5 — đề xuất:** dấu `destructive-reviewed` chỉ viết trong tệp; không có nút trên màn.
+- **Q6 — đề xuất:** OB-L1 làm máy chủ (G7, G8, G10; G9 theo Q2), OB-L4 làm màn.
+
+### Câu hỏi đã gửi (giữ để đối chiếu)
 
 - **Q1 — Apply chạy ở đâu:**
   - (a) không bao giờ từ trình duyệt: màn dừng ở plan, hiện lệnh `bizcity migrate apply` (giữ đúng quy tắc của console "migrate là bước triển khai");
