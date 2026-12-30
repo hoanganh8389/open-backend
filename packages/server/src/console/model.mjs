@@ -85,7 +85,8 @@ export const MSG = {
     'dead.replay': 'Replay this receiver…', 'dead.open': 'Show the {n} dead deliveries of {c}', 'close': 'Close',
     // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
 // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — collection draft (docs/ui/CONSOLE-COLLECTION-DRAFT.md, owner approved 2026-12-30)
-    'nav.migrations': 'Migrations', 'mig.title': 'Migrations', 'mig.hint': 'Pending migration files and waiting drafts, with the verdict apply would act on. Same scan as bizcity migrate plan. Source: GET /api/v1/console/migrations/plan (core.migrations.plan).',
+    // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — mig.hint names the route /api/v1/migrations/plan (moved out of /console/ by #1252)
+    'nav.migrations': 'Migrations', 'mig.title': 'Migrations', 'mig.hint': 'Pending migration files and waiting drafts, with the verdict apply would act on. Same scan as bizcity migrate plan. Source: GET /api/v1/migrations/plan (core.migrations.plan).',
     'mig.new': 'New collection…', 'mig.apply': 'Apply…', 'mig.change': 'Change fields…',
     'mig.h.file': 'File', 'mig.h.verdict': 'Verdict', 'mig.h.statements': 'Statement', 'mig.h.todo': 'What to do',
     'mig.v.pending': 'pending', 'mig.v.refused': 'refused', 'mig.v.reviewed': 'reviewed', 'mig.v.legacy': 'legacy',
@@ -258,7 +259,8 @@ export const MSG = {
     'dead.replay': 'Phát lại nơi nhận này…', 'dead.open': 'Xem {n} lượt hết lượt của {c}', 'close': 'Đóng',
     // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
 // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
-    'nav.migrations': 'Migration', 'mig.title': 'Migration', 'mig.hint': 'Tệp migration chờ áp và bản nháp đang chờ, kèm nhận định apply sẽ dùng. Cùng bản quét với bizcity migrate plan. Nguồn: GET /api/v1/console/migrations/plan (core.migrations.plan).',
+    // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — mig.hint names the route /api/v1/migrations/plan (moved out of /console/ by #1252)
+    'nav.migrations': 'Migration', 'mig.title': 'Migration', 'mig.hint': 'Tệp migration chờ áp và bản nháp đang chờ, kèm nhận định apply sẽ dùng. Cùng bản quét với bizcity migrate plan. Nguồn: GET /api/v1/migrations/plan (core.migrations.plan).',
     'mig.new': 'Collection mới…', 'mig.apply': 'Áp…', 'mig.change': 'Đổi trường…',
     'mig.h.file': 'Tệp', 'mig.h.verdict': 'Nhận định', 'mig.h.statements': 'Câu lệnh', 'mig.h.todo': 'Cần làm',
     'mig.v.pending': 'chờ', 'mig.v.refused': 'từ chối', 'mig.v.reviewed': 'đã duyệt', 'mig.v.legacy': 'cũ',

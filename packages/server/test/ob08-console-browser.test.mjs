@@ -67,7 +67,8 @@ const SCREENS = [
   { frame: 'p3c Recent', hash: '#/events?tab=recent', url: '*/api/v1/system/events/recent*', perm: 'reports:read', ready: main('td[data-l="From module"]'),
     empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No domain event yet' },
   // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — m2 plan (m4 states)
-  { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/console/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
+  { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
     empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
@@ -242,7 +243,8 @@ test('m3 apply pending: typed confirmation; the server asks for the password (st
   assert.equal(await b.js(`${btn('[role=dialog]', 'Apply apply')}.disabled`), true, 'off until "apply" is typed');
   await setVal('[role=dialog] input[name=confirm]', 'apply');
   const bodies = []; let first = true;
-  const off = await b.intercept('*/api/v1/console/migrations/apply*', 'Request', (p, api) => { bodies.push(JSON.parse(p.request.postData ?? '{}'));
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
+  const off = await b.intercept('*/api/v1/migrations/apply*', 'Request', (p, api) => { bodies.push(JSON.parse(p.request.postData ?? '{}'));
     if (first) { first = false; return api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Sign in again', requestId: 'req-m3-stepup', details: { reason: 'AUTH_STEP_UP_REQUIRED' } } }); } return api.continue(); });
   try {
     await b.js(`(${btn('[role=dialog]', 'Apply apply')}.click(), true)`);
@@ -301,7 +303,8 @@ test('m1 → m3 new collection: field errors under their fields; the draft SQL a
 
 test('m4 production and read-only: Apply becomes the command; without devtools:write New collection and Apply are locked with the reason', { skip }, async () => {
   writeFileSync(path.join(migDir, '0099_obc_g7z.sql'), 'ALTER TABLE obc_g7 ADD COLUMN IF NOT EXISTS z int;\n');
-  let off = await b.intercept('*/api/v1/console/migrations/plan*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, profile: 'production', applyAvailable: false, writeFilesAvailable: false } }); });
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
+  let off = await b.intercept('*/api/v1/migrations/plan*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, profile: 'production', applyAvailable: false, writeFilesAvailable: false } }); });
   try {
     await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(`${text('0099_obc_g7z.sql')} && ${text('bizcity migrate apply')}`, 'production: the command');
     assert.equal(await b.js(`!!${btn('.oc-main', 'Apply…')}`), false, 'no Apply button in production');
