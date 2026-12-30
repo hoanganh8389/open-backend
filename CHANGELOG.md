@@ -11,6 +11,13 @@
   - The "dead N" count on Jobs and on Receivers is a link to that list (a job is a receiver too).
   - Four states and the phone layout are checked in the real-browser test.
 
+
+<!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys -->
+- **`createServer({ auth: true })` mounts the API key actions (J04).** `GET` / `POST /api/v1/api-keys` and `DELETE /api/v1/api-keys/:id` (`core.api-key.*`, `users:write`, closed to keys, MCP and AI) were never mounted by the server, so an app built from the template could not create a key: on 0.9.18 the path was missing from OpenAPI and `POST` answered 404 (OB-L2 journey J04 FAIL).
+  - Default on with `auth`; `apiKeys: false` leaves them out. An app that mounts its own copy keeps it. The tarball template (`auth: true`) gets them without a change.
+  - New guide `docs/guides/API-KEYS.md` (linked from both READMEs): create a scoped key, call with `x-api-key`, out of scope is refused, the key never in logs.
+  - Test `packages/server/test/j04-api-keys.test.mjs`: key CRUD within scope, out of scope FORBIDDEN, no key manages keys, revoke ⇒ 401, the raw key in no response after creation, no table and no log line.
+
 <!-- [2026-12-30 06:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 OB08-R3 G7 -->
 - **`core.evidence.list`: the tenant's evidence as a list, for the console logs tab (G7, owner approved "evidence list only" on 2026-12-30).**
   - `GET /api/v1/evidence?action=&actor=&ok=&from=&to=&cursor=&limit=`, permission `devtools:read`, not an MCP tool, not for AI. Part of `EVIDENCE_ACTIONS`.

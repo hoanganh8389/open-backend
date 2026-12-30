@@ -286,6 +286,8 @@ node tools/opensilk-template.mjs create my-business --template minimal-app --to 
 
 Rồi vào `../my-business`: chép `.env.example` thành `.env`, đặt `OPENSILK_CORE` và `DATABASE_URL`, chạy `node run.mjs dev --create-db` và mở URL nó in ra (mặc định `http://127.0.0.1:8150/`). Từng bước kèm kiểm thử: [Chạy một app thật ở máy local, từng bước](#chạy-một-app-thật-ở-máy-local-từng-bước). Đây là template phát triển dùng checkout lõi; bộ chạy một lệnh từ bản phát hành (UAR `validate / plan / build / start`) là phần dự kiến.
 
+<!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys --> Một chương trình gọi app của bạn (script, tích hợp) dùng khoá API có phạm vi thay cho mật khẩu: tạo bằng `POST /api/v1/api-keys`, gọi kèm header `x-api-key`; lời gọi ngoài phạm vi bị từ chối và khoá không bao giờ hiện trong log. Xem [API keys](docs/guides/API-KEYS.md).
+
 ### Dành cho người dùng — đưa tài liệu nghiệp vụ cho AI
 
 Không cần học framework trước. Hãy mô tả công việc bạn muốn quản lý: con người, dữ liệu, quy trình hằng ngày, phê duyệt, báo cáo và kết quả mong muốn. Gửi cho coding agent yêu cầu sau:
