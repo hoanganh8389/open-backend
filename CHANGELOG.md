@@ -2,6 +2,14 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 -->
+- **Console Logs › Evidence lists the records (OB08-R3 p4b, G7).** Uses `core.evidence.list` (#1254, `devtools:read`), which the app mounts with `EVIDENCE_ACTIONS`.
+  - `#/logs?tab=evidence&action=&actor=&ok=&from=&to=`: filters live in the URL; a change replaces the history entry and F5 keeps it. 50 per page with "Load 50 more", newest first.
+  - "From" after "To" is said in place. Times typed in the browser's zone are sent as instants.
+  - A row opens below with its changes and the hash check (`core.evidence.get`); the list never shows the changes. Open by id still works.
+  - The actor shows as written (`user:4`, not `user:user:4`), also in the opened record.
+  - Four states and the phone layout are checked in the real-browser test.
+
 <!-- [2026-12-30 07:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 -->
 - **Console Events has a Recent tab (OB08-R3 p3c, G6).** `#/events?tab=recent&type=<event type>` lists the tenant's newest domain events (`core.events.recent`). Each row shows the time, type, subject, source module, actor and delivery counts; a dead count links to the Dead tab. The payload is never shown.
   - Page one is read again every 5 s.
