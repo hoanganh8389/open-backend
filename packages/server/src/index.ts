@@ -22,7 +22,7 @@ import { genReqId, registerObservability } from './observability.js';
 import type { AppLoop } from './lease.js';
 import type { InstallOptions, InstallReport, UninstallReport } from '@bizcity/platform/core/module-lifecycle';
 import type { ModuleMigrations, PlanHost } from '@bizcity/platform/core/module-plan';
-// [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — readinessEvent: probes drive READY ⇄ DEGRADED (L-326)
+// [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — readinessEvent: probes drive READY ⇄ DEGRADED (L-329)
 import { acceptsTraffic, decideInstance, readinessEvent, type InstanceEvent, type InstanceState } from './state.js';
 import { egressConfig, installEgressGuard, type EgressConfig, type EgressMode } from '@bizcity/platform/core/egress';
 import type { ConsoleOptions } from './console.js';
@@ -505,7 +505,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   }
   let registryFindings: string[] = []; // UAR-AT-08 — điền ở bước 7 (sau extend)
   // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the time limit (DB_READY_TIMEOUT_MS, L-324) lives in readyWithin() at module level; was 11 lines inside createServer (kiem-lean-code, no behaviour change)
-  // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — every probe (start, /ready, server.readiness()) moves READY ⇄ DEGRADED by its result (L-326); start() no longer does it on its own
+  // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — every probe (start, /ready, server.readiness()) moves READY ⇄ DEGRADED by its result (L-329); start() no longer does it on its own
   const boundedReadiness = (): Promise<{ ok: boolean; checks: Record<string, string> }> => readyWithin(readiness).then((r) => { lastChecks = r.checks; const ev = readinessEvent(state, r.ok && !Object.values(r.checks).some((v) => v.startsWith('warn'))); if (ev) move(ev); return r; });
   async function readiness(): Promise<{ ok: boolean; checks: Record<string, string> }> {
     const checks: Record<string, string> = {};
