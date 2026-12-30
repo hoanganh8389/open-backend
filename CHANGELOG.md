@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 -->
+- **Console collection draft: the server side (LF-09 G7–G10, owner approved Q1–Q6 on 2026-12-30).**
+  - Three core actions, mounted by `createServer` when the console is on, users only (no API key, MCP or AI): `core.migrations.plan` (GET `/api/v1/console/migrations/plan`), `core.migrations.draft` and `core.migrations.apply` (POST). They call the same functions as `bizcity migrate plan | draft | apply`.
+  - Without `devtools:read` the routes answer 404; draft and apply need `devtools:write` and step-up.
+  - Writing files and apply exist only in the `dev` profile (`MIGRATION_CONSOLE_DEV_ONLY` otherwise). In dev a draft writes `NNNN_draft_<table>.sql.draft` and, with the new `createServer({ collectionsDir })`, `<table>.collection.mjs`.
+  - Apply carries the plan fingerprint; a file added, removed or edited since the plan was shown gives `CONFLICT` `MIGRATION_PLAN_STALE`. A DROP without the `destructive-reviewed` marker still stops apply.
+  - New export `previewCollection` builds a collection like `defineCollection` without declaring it, so a draft leaves no phantom collection in the running server and an existing key can be drafted (Q4).
+  - The contract for the screen is in `docs/ui/CONSOLE-COLLECTION-DRAFT.md` §7.
+
 <!-- [2026-12-30 06:24 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G6 (owner 2026-12-30, option B) -->
 - **`core.events.recent`: the tenant's newest events.** New read action `GET /api/v1/system/events/recent?type=&cursor=` (`reports:read`, not for MCP or the assistant) in `EVENTS_READ_ACTIONS`: event id, type, subject, source module, actor, when it occurred and its pending / done / dead / skipped delivery counts, 50 per page, newest first, never the payload. A paged read, not a stream.
 

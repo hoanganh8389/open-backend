@@ -402,7 +402,15 @@ export function defineEntity(input: EntityInput): EntityDef { return buildEntity
  */
 export function defineCollection(input: EntityAccessInput): EntityDef { return buildEntity(input); }
 
-function buildEntity(input: AnyEntityInput): EntityDef {
+// [2026-12-30 06:01 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7 — the console draft builds a collection to diff it, without declaring it in this running server (no phantom entity, and a draft of an existing key — Q4 — is allowed)
+/**
+ * Build a collection exactly like `defineCollection` (same checks, same generated definition) WITHOUT registering it: for drafting a migration of a
+ * declaration that is not loaded (the console collection draft). The result is not served and not listed.
+ * @bizcity-role CTR DAT
+ */
+export function previewCollection(input: EntityAccessInput): EntityDef { return buildEntity(input, true); }
+
+function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   const bad: string[] = [];
   // [2026-12-29 02:00 AM Johnny Chu - Chu Hoàng Anh] OB03-R2a — một nguồn quyền: access (theo thao tác) HOẶC permissions (cũ); thao tác không nêu ⇒ null ⇒ không sinh
   const { acc, perms } = accessOf(input, bad);
@@ -453,7 +461,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
     if (!input.replica || !AXIS_KEY_RE.test(input.replica.axis)) bad.push('lớp replica cần replica: { axis } (mã trục chữ thường, số, _)');
     for (const n of names) if ((REPLICA_SYSTEM_COLUMNS as readonly string[]).includes(n)) bad.push(`trường "${n}" trùng cột đồng bộ của bảng bản sao`);
   } else if (input.replica) bad.push(`replica chỉ dùng cho class 'replica' (đang là ${input.class})`);
-  if (registry.has(input.key)) bad.push(`thực thể ${input.key} đã khai`);
+  if (!preview && registry.has(input.key)) bad.push(`thực thể ${input.key} đã khai`);
   // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — place phải là trường đã khai; createdAt là định danh cột
   for (const [k, f] of Object.entries(input.access?.place ?? {})) if (f !== undefined && !names.includes(f)) bad.push(`access.place.${k}: "${f}" không phải trường đã khai`);
   if (input.access?.createdAt !== undefined && !COL_RE.test(input.access.createdAt)) bad.push(`access.createdAt: "${input.access.createdAt}" không phải định danh cột`);
@@ -872,6 +880,7 @@ function buildEntity(input: AnyEntityInput): EntityDef {
   }
 
   const def: EntityDef = { ...input, permissions: perms, access: acc, schemas: { create, patch, output }, listDef: listed.def, actions, ...(importer ? { importer } : {}) };
+  if (preview) return def; // [2026-12-30 06:01 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7 — preview: not declared
   registry.set(input.key, def);
   // [2026-12-29 10:34 AM Johnny Chu - Chu Hoàng Anh] OB03-R3 G4 — nhớ access ĐÃ KHAI (năm quyền + place + docDate) cho core.meta.entities; thực thể khai permissions cũ không có
   if (input.access) declaredAccess.set(def, { ...acc, ...(input.access.place ? { place: { ...input.access.place } } : {}), ...(input.access.docDate ? { docDate: input.access.docDate } : {}) });
