@@ -2063,9 +2063,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "e45bd9b244aef26f53aed8b6b1ff412dd867c5c9efaed08a8411e514e394257b",
+      "sha": "a6cb270e1a9089b5417a05d251e1782210bbe3466571c777de8db4666961921f",
       "exit": 0,
-      "ms": 30912,
+      "ms": 28798,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2144,6 +2144,10 @@
           "status": "pass"
         },
         {
+          "name": "model m1–m5: the migrations route, form ⇒ spec with field errors, the code preview is the server text, outcomes and plan rows",
+          "status": "pass"
+        },
+        {
           "name": "model p3 Live: SSE parser across chunks, the chip state from every frame, back-off",
           "status": "pass"
         },
@@ -2180,8 +2184,8 @@
           "status": "pass"
         }
       ],
-      "commit": "9ca3276e7b6786ebc453c8a4410ea38bc213432f",
-      "at": "2026-12-30T16:32:20.438Z"
+      "commit": "ed27cb92cd71225e01c7088ee5f0601dfd548dfe",
+      "at": "2026-12-30T16:47:32.818Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2955,9 +2959,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "d659e962de25fa989d2ba9f11debeff400252dc7a3d18eff3d0f74d4d3f7e00e",
+      "sha": "3034821c1c5a47a31901cb02e7ad87eaed00f82e1e0b33b35541d070f39cd082",
       "exit": 0,
-      "ms": 78724,
+      "ms": 80718,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3040,6 +3044,22 @@
           "status": "pass"
         },
         {
+          "name": "p7 m2 Migrations: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
           "name": "p7 p4 Logs: loading, then ready from the real server",
           "status": "pass"
         },
@@ -3104,6 +3124,30 @@
           "status": "pass"
         },
         {
+          "name": "m3 apply pending: typed confirmation; the server asks for the password (step-up) and the same call goes again with confirmPassword; applied",
+          "status": "pass"
+        },
+        {
+          "name": "m3 stale plan: a file added while the sheet is open ⇒ MIGRATION_PLAN_STALE from the real server, nothing applied; Back to plan shows it; apply again",
+          "status": "pass"
+        },
+        {
+          "name": "m1 → m3 new collection: field errors under their fields; the draft SQL and the server code; typed table name; files written, promoted, applied",
+          "status": "pass"
+        },
+        {
+          "name": "m4 production and read-only: Apply becomes the command; without devtools:write New collection and Apply are locked with the reason",
+          "status": "pass"
+        },
+        {
+          "name": "Q4 change fields from Schema: the sheet opens on the collection (key read-only, fields filled); the URL names it; closing returns to Migrations",
+          "status": "pass"
+        },
+        {
+          "name": "m5 phone: the draft sheet from the bottom; each field a labelled card; inputs and buttons at least 44 px",
+          "status": "pass"
+        },
+        {
           "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
           "status": "pass"
         },
@@ -3128,6 +3172,10 @@
           "status": "pass"
         },
         {
+          "name": "p8 m2 Migrations: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
           "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3144,8 +3192,8 @@
           "status": "pass"
         }
       ],
-      "commit": "9ca3276e7b6786ebc453c8a4410ea38bc213432f",
-      "at": "2026-12-30T16:33:39.215Z"
+      "commit": "ed27cb92cd71225e01c7088ee5f0601dfd548dfe",
+      "at": "2026-12-30T16:48:53.594Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",
