@@ -10,13 +10,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { base, csdlTrong, skip, tenCsdl, HAU_TO } from './_csdl.mjs';
+import { base, csdlTrong, skip, tenCsdlRieng, HAU_TO } from './_csdl.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CORE = path.join(here, '../db/migrations');
 const SERVER = new URL('../../server/dist/index.js', import.meta.url).href;
 const CU = '0018';
-const NGUON = tenCsdl('oc_t_at28_cu');
+// [2026-12-30 12:12 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: CSDL do csdlMoi / csdlTrong tạo nay riêng tiến trình ⇒ tên thật lấy bằng tenCsdlRieng
+const NGUON = tenCsdlRieng('oc_t_at28_cu');
 const url = await csdlTrong('oc_t_at28_cu');
 process.env.NODE_ENV = 'test'; process.env.OTEL_SDK_DISABLED = 'true';
 if (url) process.env.DATABASE_URL = url;

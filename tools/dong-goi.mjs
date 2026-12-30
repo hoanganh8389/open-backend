@@ -12,7 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // [2026-11-27 11:31 PM Johnny Chu - Chu Hoàng Anh] C2 — dời từ bizcity-platform sang open-core; Release ở repo open-core
-const REPO = 'hoanganh8389/open-silk'; // [2026-11-29 09:38 PM Johnny Chu - Chu Hoàng Anh] BRAND — repo đổi tên open-core → open-silk (tên cũ GitHub tự chuyển hướng)
+// [2026-12-28 09:56 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.9.18 (nợ D2) — repo đổi tên open-silk → open-backend; upgrade.mjs › OFFICIAL_REPOS nhận cả hai tên
+const REPO = 'hoanganh8389/open-backend'; // [2026-11-29 09:38 PM Johnny Chu - Chu Hoàng Anh] BRAND — repo đổi tên open-core → open-silk (tên cũ GitHub tự chuyển hướng)
 // [2026-11-29 09:44 PM Johnny Chu - Chu Hoàng Anh] S004 cổng ② — `--goc <tiền tố>`: phụ thuộc @bizcity/* giữa các gói trỏ `<tiền tố><tệp>` thay URL Release
 //   (ma trận làn tgz: `file:<thư mục ra>/` — không thì gói lồng tải bản Release CŨ về, hai bản lõi trong một app).
 const gi = process.argv.indexOf('--goc'); const GOC = gi > 0 ? process.argv[gi + 1] : null;

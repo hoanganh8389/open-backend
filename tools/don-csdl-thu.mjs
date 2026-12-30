@@ -34,7 +34,8 @@ export function worktrees(root = ROOT) {
  */
 export function xepLoai(rows, { song, giu = new Set(), chi = null, cuHonGio = 24, now = new Date() }) {
   return rows.filter((r) => /^oc_t_[a-z0-9_]+$/.test(r.name)).map((r) => {
-    const hauTo = /_([0-9a-f]{6})$/.exec(r.name)?.[1] ?? '';
+    // [2026-12-30 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: tên riêng tiến trình `…_<6 hex>_p<pid>_<4 hex>` cũng thuộc hậu tố worktree của nó
+    const hauTo = /_([0-9a-f]{6})(?:_p\d+_[0-9a-f]{4})?$/.exec(r.name)?.[1] ?? '';
     const tuoiGio = r.created ? (now - r.created) / 3_600_000 : null;
     let vi = null;
     if (chi !== null && hauTo !== chi) vi = 'ngoài hậu tố được chọn';

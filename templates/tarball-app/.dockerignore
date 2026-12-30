@@ -7,3 +7,6 @@ data
 .owner-signin.txt
 .git
 test
+# [2026-12-29 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — one-time sign-in files of tenant add / user add
+.owner-signin-*.txt
+.user-signin-*.txt
