@@ -5,6 +5,15 @@
 <!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 -->
 - **Candidate receipt: a status source for G19 and the freshness part of G24.** `tools/candidate-receipt.mjs --commit <sha>` runs build, `kiem:truoc-merge` and the full suite one file at a time on a named clean commit, with a per-file limit (the whole process tree is killed) and a per-test limit, so one hang is recorded as a timeout and the run goes on (L-302). It writes `candidate-suite@1` (results, every skip with its reason, durations, the commit) to `docs/receipts/candidate/<sha12>.json`. G19 is PASS only when build, gate and every file pass on the declared candidate (`gGates.candidate`, chosen by lane R or the owner only) and every skip has a reason; another commit is NOT_RUN (stale). G24 is now three parts and is the worst part, so a fresh receipt alone never makes it PASS. No candidate is declared yet, so both stay NOT_RUN.
 
+<!-- [2026-12-30 09:32 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 -->
+- **OB09-R2 and LEAN-10 re-measured on the published v0.9.18; the template README quick start pins v0.9.18.**
+  - `measure-quickstart.mjs` and `measure-footprint.mjs` get `--release vX.Y.Z`. They download the GitHub Release assets and check each against the release digest and SHA256SUMS. Every quick-start line then runs as written (nothing packed from source, no substitution). The record carries `artifact` and a top-level `release`, which G15 reads.
+  - `--conditions <file>` records what was running before and alongside the runs: `docker stats` of named containers every 30 s, plus a snapshot after. The record and its markdown say quiet or not quiet.
+  - Results (2026-12-30, OB-L0 measuring window, **not quiet**: host CPU 70–88% from sessions outside the window):
+    - OB09-R2: cold median 54.1 s, warm median 27.2 s, 6/6 passed. No step needs #1215.
+    - LEAN-10: 5/5 installs passed (app RSS ~127 MB, node_modules 47.9 MB, database 11.8 MB). PS-01 5/5 with 0 errors, p95 40.7–48.9 ms.
+  - The 0.9.17 measurements stay as history in `docs/receipts/OB09-R2-quickstart-0.9.17.*` and `LEAN-10-footprint-0.9.17.*`; tests check that they are still there.
+
 <!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source -->
 - **G01 is judged on the published release.** Its source is now the J01 journey record pinned to `journeys.json › target.tag` (new `journey` source kind). The source-tree tests (release-signature, lean01-pinned-artifact) stay as supporting checks: they can make G01 FAIL, never PASS on their own. On v0.9.18 G01 is PASS (J01 record valid), so FR01 still passes and readiness stays 20. Test: `packages/platform/test/backend-maturity.test.mjs`.
 

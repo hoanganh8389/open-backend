@@ -370,7 +370,7 @@
           "stage": "M2",
           "what": "init → start → first authenticated CRUD from a release artifact, measured",
           "status": "present",
-          "ref": "templates/tarball-app/README.md quick start = what `bizcity init` prints; measured from the packed release, cold + warm npm cache, N = 3 each (#1097, d6ae56e2; docs/receipts/OB09-R2-quickstart.json, checked by packages/cli/test/ob09-r2-receipt.test.mjs)"
+          "ref": "templates/tarball-app/README.md quick start = what `bizcity init` prints; measured against the published GitHub Release v0.9.18 (assets checked against the release digest and SHA256SUMS), cold + warm npm cache, N = 3 each, 6/6 passed, recorded as not quiet (2026-12-30; docs/receipts/OB09-R2-quickstart.json, checked by packages/cli/test/ob09-r2-receipt.test.mjs; the 0.9.17 measurement of #1097 stays in docs/receipts/OB09-R2-quickstart-0.9.17.json)"
         }
       ],
       "checks": [

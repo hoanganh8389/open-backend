@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkRecord, INSTALL_KEYS, MIN_RUNS, PRECONDITIONS, SCHEMA, serviceCount, stat, stats } from '../scripts/measure-footprint.mjs';
+import { checkRecord, INSTALL_KEYS, MIN_RUNS, PRECONDITIONS, preconditionsFor, SCHEMA, serviceCount, stat, stats } from '../scripts/measure-footprint.mjs';
 import { quickstartCommands } from '../scripts/measure-quickstart.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -24,7 +24,7 @@ test('the committed LEAN-10 record passes its check; its commit exists; the mark
   const md = read('docs/receipts/LEAN-10-footprint.md');
   assert.match(md, new RegExp(`App process memory after the first authenticated CRUD \\| ${R.installs.summary.appRssMb.median} MB`));
   assert.match(md, new RegExp(`Latency p95 \\| ${R.workload.summary.p95Ms.median} ms`));
-  for (const p of PRECONDITIONS) assert.ok(md.includes(p), 'precondition in markdown');
+  for (const p of preconditionsFor(R)) assert.ok(md.includes(p), 'precondition in markdown');
   if (R.machine.profile !== 'linux-ref') assert.match(md, /not counted against any target/);
 });
 
@@ -51,4 +51,15 @@ test('the check refuses a record that is old, incomplete, edited or no longer ma
   bad((r) => { delete r.concurrentDbActivity; }, /concurrentDbActivity/);
   assert.equal(SCHEMA, 'lean10-footprint@1');
   assert.deepEqual(serviceCount(ctx().composeText).longRunning, ['app', 'db']);
+});
+
+// [2026-12-30 07:42 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2-0918 — the 0.9.17 record stays as history; the current record is
+//   measured on the published GitHub Release that the template README pins (not on tarballs packed from source).
+test('LEAN-10: the 0.9.17 record stays as history, the current one measures the published release the README pins', () => {
+  assert.equal(JSON.parse(read('docs/receipts/LEAN-10-footprint-0.9.17.json')).version, '0.9.17');
+  const pin = /releases\/download\/(v\d+\.\d+\.\d+)\//.exec(read('templates/tarball-app/README.md'))?.[1];
+  assert.equal(R.artifact?.source, 'github-release');
+  assert.equal(R.artifact.tag, pin);
+  assert.equal(R.release, pin, 'G15 (#1260): top-level release = target tag');
+  assert.equal(R.version, pin.slice(1));
 });
