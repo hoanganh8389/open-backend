@@ -113,7 +113,7 @@ export interface CreateServerOptions {
   /** Mount the OpenAPI document of the registered actions: `GET /api/v1/meta/openapi` (envelope) and `GET /api/v1/openapi.json` (raw), filtered by what the caller may call. Default `false`. */
   openapi?: boolean;
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
-  /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
+  /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. With `true` the server also registers the daily session cleanup schedule `core.auth-cleanup` (once per process; an app that registers `AUTH_JOBS` itself is not registered twice). */
   auth?: boolean;
   // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
   /**
@@ -141,6 +141,13 @@ export interface CreateServerOptions {
 }
 
 // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — the three opt-in M3 services of createServer (files, streams, notifications), each made of core pieces only
+// [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG — register core.auth-cleanup once per process; skip when a subscriber with that id is already there (the same object, or the app's own)
+async function registerAuthCleanup(): Promise<void> {
+  const { AUTH_JOBS, authCleanupSchedule } = await import('@bizcity/platform/core/auth-actions');
+  const { listSubscribers } = await import('@bizcity/platform/core/events');
+  if (listSubscribers().some((x) => x.id === authCleanupSchedule.id)) return;
+  (await import('@bizcity/platform/core/jobs')).registerJobs(AUTH_JOBS);
+}
 async function notificationActions(own: Set<string>): Promise<unknown[]> {
   const n = await import('@bizcity/platform/core/notify-rules');
   return [n.notifyMineAction, n.notifyReadAction, n.notifyPrefsAction, n.notifyPrefsSetAction].filter((a) => !own.has(a.id));
@@ -368,6 +375,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — resolved once here, then the same value goes to bindFileList (now) and mountFileUploads (below)
     const fileCfg = opts.files ? await fileConfigOf(opts.files) : null;
     if (fileCfg) (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, fileCfg);
+    // [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG (owner 2026-12-30) — auth on ⇒ register the core session cleanup (core.auth-cleanup) so expired sessions
+    //   are pruned and "Run now" queues without the app calling registerJobs(AUTH_JOBS) (L-294). Same object already registered ⇒ no-op; an app subscriber with the same id wins
+    if (opts.auth === true) await registerAuthCleanup();
     mountActions(app, actions as never);
     // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
     if (fileCfg) await mountFiles(app, fileCfg);
