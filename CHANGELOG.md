@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
+- **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-313).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
+
 <!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles -->
 - **The console has a Roles screen.** `#/roles` mounts the web-shell Roles screen on `core.roles.*`:
   - list of roles, the permission matrix of one role, rule changes with a reason;
