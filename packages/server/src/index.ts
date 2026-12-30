@@ -239,6 +239,21 @@ const SCHEMA_RECHECK_MS = 5000;
 const SCHEMA_HOLD_ALLOW = new Set(['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout', '/api/v1/auth/change-password',
   '/api/v1/signin/next', '/api/v1/signin/end', '/api/v1/migrations/draft', '/api/v1/migrations/apply']);
 
+// [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — readiness time limit (L-324): over DB_READY_TIMEOUT_MS ⇒ database: fail DB_TIMEOUT; the checks still running finish in the background.
+async function readyWithin(run: () => Promise<{ ok: boolean; checks: Record<string, string> }>): Promise<{ ok: boolean; checks: Record<string, string> }> {
+  const [{ env: penv }, { withDbTimeout }] = await Promise.all([import('@bizcity/platform/config/env'), import('@bizcity/platform/db/timeouts')]);
+  try {
+    return await withDbTimeout(run(), penv.DB_READY_TIMEOUT_MS, 'readiness');
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'BIZCITY_DB_TIMEOUT') throw e;
+    return { ok: false, checks: { database: `fail: DB_TIMEOUT readiness did not finish in ${penv.DB_READY_TIMEOUT_MS} ms — the database is not answering` } };
+  }
+}
+// [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the readiness database check's label: a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT (L-324), anything else as its code or message
+function dbFailLabel(e: unknown): string {
+  const code = (e as { code?: string }).code;
+  return code === 'BIZCITY_DB_TIMEOUT' ? `fail: DB_TIMEOUT ${(e as Error).message}` : `fail: ${code ?? (e as Error).message}`;
+}
 const resolveProfile = (p?: 'production' | 'dev'): 'production' | 'dev' => p ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
 
 /**
@@ -488,20 +503,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     try { holdFor(await pendingMigrations(undefined, { sources })); } catch { schemaCheckedAt = Date.now(); /* keep the hold; readiness reports the error */ }
   }
   let registryFindings: string[] = []; // UAR-AT-08 — điền ở bước 7 (sau extend)
-  // [2026-12-31 04:08 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: readiness has a time limit (DB_READY_TIMEOUT_MS, default 5000). A frozen database made the probe itself hang
-  //   (orchestrators then saw a timeout, not a 503 with a reason). Over the limit ⇒ database: fail DB_TIMEOUT; the checks still running finish in the background.
+  // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the time limit (DB_READY_TIMEOUT_MS, L-324) lives in readyWithin() at module level; was 11 lines inside createServer (kiem-lean-code, no behaviour change)
+  const boundedReadiness = (): Promise<{ ok: boolean; checks: Record<string, string> }> => readyWithin(readiness).then((r) => { lastChecks = r.checks; return r; });
   async function readiness(): Promise<{ ok: boolean; checks: Record<string, string> }> {
-    const [{ env: penv }, { withDbTimeout }] = await Promise.all([import('@bizcity/platform/config/env'), import('@bizcity/platform/db/timeouts')]);
-    try {
-      return await withDbTimeout(readinessChecks(), penv.DB_READY_TIMEOUT_MS, 'readiness');
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'BIZCITY_DB_TIMEOUT') throw e;
-      const checks = { database: `fail: DB_TIMEOUT readiness did not finish in ${penv.DB_READY_TIMEOUT_MS} ms — the database is not answering` };
-      lastChecks = checks;
-      return { ok: false, checks };
-    }
-  }
-  async function readinessChecks(): Promise<{ ok: boolean; checks: Record<string, string> }> {
     const checks: Record<string, string> = {};
     try {
       const r = (await sql<{ rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean; role: string }>`SELECT r.rolsuper, r.rolbypassrls, r.rolcreaterole, current_user AS role
@@ -529,8 +533,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         ].filter(Boolean);
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
-    // [2026-12-31 04:11 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT, same as the readiness limit (L-324)
-    } catch (e) { checks.database = (e as { code?: string }).code === 'BIZCITY_DB_TIMEOUT' ? `fail: DB_TIMEOUT ${(e as Error).message}` : `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — label from dbFailLabel() (checkout past DB_CONNECT_TIMEOUT_MS ⇒ DB_TIMEOUT, L-324); was an inline ternary
+    } catch (e) { checks.database = dbFailLabel(e); }
     // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
     //   with the fix, instead of every request answering a misleading error
     if (checks.database === 'pass') {
@@ -587,7 +591,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   app.get('/api/v1/system/health', { config: { public: true } }, async () => core.ok({ status: 'up', state, time: new Date().toISOString(), kernel: core.BUILD_VERSION.kernel, ...info() }));
   app.get('/api/v1/system/health/ready', { config: { public: true } }, async () => {
     if (!acceptsTraffic(state)) throw core.Errors.notReady(`instance is not accepting traffic (${state})`, { state });
-    const r = await readiness();
+    const r = await boundedReadiness();
     const checks = Object.fromEntries(Object.entries(r.checks).map(([k, v]) => [k, v.split(':')[0]]));
     // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — a check that is not pass carries its reason code(s) under reasons (additive): a "warn" alone left the next
     //   diagnosis to a guess (J01 --local: role warn). The code is the first word of each issue (after "warn:" / "fail:" or "; "). Codes only (UAR_ROLE_PRIVILEGED …), never the message text: the route is public and the text names roles / tables.
@@ -653,13 +657,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       const a = app.server.address();
       boundUrl = a && typeof a === 'object' ? `http://${a.family === 'IPv6' || a.family === (6 as never) ? `[${a.address}]` : a.address}:${a.port}` : null;
       move('started');
-      const r = await readiness();
+      const r = await boundedReadiness();
       if (!r.ok || Object.values(r.checks).some((v) => v.startsWith('warn'))) move('degrade');
       // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
       if (schemaHold) { if (loggerOpt) app.log.warn({ notReady: 'UAR_SCHEMA_PENDING' }, schemaHold); else process.emitWarning(schemaHold, 'BizcitySchema'); }
     },
     status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}), ...(boundUrl ? { url: boundUrl } : {}) }),
-    readiness,
+    // [2026-12-31 04:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — server.readiness() stays the bounded one (DB_READY_TIMEOUT_MS, L-324)
+    readiness: boundedReadiness,
     async close() {
       if (closed) return;
       closed = true;
