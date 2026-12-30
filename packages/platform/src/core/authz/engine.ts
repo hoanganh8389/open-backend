@@ -15,6 +15,7 @@
  *   6  không luật allow đạt → AUTHZ-CONDITION (kèm điều kiện trượt) hoặc AUTHZ-NO-ALLOW / AUTHZ-NOT-GRANTED-YET
  */
 import { randomUUID } from 'node:crypto';
+import { ADMIN_RECOVERY_PERMISSIONS, ADMIN_ROLES } from '../roles.js';
 import {
   AUTHZ_REASONS, type AuthzAssignment, type AuthzCatalogEntry, type AuthzConditionKey, type AuthzConditions, type AuthzDecision,
   type AuthzMatch, type AuthzPrincipalKind, type AuthzPurpose, type AuthzResourceContext, type AuthzRole, type AuthzRule, type AuthzScope,
@@ -218,7 +219,10 @@ export function explain(input: AuthorizeInput): AuthzExplained {
   const match = (h: Hit): AuthzMatch => ({ assignmentId: h.a.id, roleId: h.role.id, ruleId: h.rule.id });
 
   const deny = hits.find((h) => h.rule.effect === 'deny');
-  if (deny) {
+  // [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — quyền khôi phục của vai quản trị giữ ở cả đơn vị: luật Cấm không gỡ (cùng luật với auth.ts › subtractDenied)
+  const kept = deny && hits.some((h) => h.rule.effect === 'allow' && h.role.kind === 'system' && ADMIN_ROLES.has(h.role.code) && ADMIN_RECOVERY_PERMISSIONS.has(entry.key) && h.a.scopes.some((s) => s.kind === 'all'));
+  if (deny && kept) trace.push({ ok: true, step: 'deny', detail: `luật Cấm ${deny.rule.pattern} không gỡ quyền khôi phục của vai quản trị` });
+  if (deny && !kept) {
     trace.push({ ok: false, step: 'deny', detail: `luật Cấm ${deny.rule.pattern} của vai trò ${deny.role.code}` });
     return done(false, AUTHZ_REASONS.DENIED_BY_RULE, { matched: [match(deny)] });
   }

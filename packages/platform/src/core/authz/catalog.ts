@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { AuthzCatalogEntry, AuthzConditions, AuthzPermissionDef, AuthzPermissionStatus } from './types.js';
-import { PERMISSIONS, impliersOf, listModulePermissions, type CorePermission } from '../auth.js';
+import { PERMISSIONS, impliersOf, listModulePermissions, permissionRegistryRevision, type CorePermission } from '../auth.js';
 
 type CoreMeta = Omit<AuthzPermissionDef, 'key' | 'label' | 'module'> & { label: string; defaults?: AuthzConditions };
 
@@ -129,4 +129,16 @@ export function diffCatalog(prev: ReadonlyMap<string, AuthzCatalogEntry>, next: 
     changed: [...b.values()].filter((e) => a.has(e.key) && a.get(e.key)!.hash !== e.hash)
       .map((e) => ({ key: e.key, riskRaised: a.get(e.key)!.risk !== 'high' && e.risk === 'high' })).sort((x, y) => x.key.localeCompare(y.key)),
   };
+}
+
+// [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — một bản nhớ dùng chung cho scope.ts, shadow.ts, approval-cap.ts; khoá theo số bản của sổ quyền, không theo số lượng quyền
+let live: { revision: number; map: Map<string, CatalogEntry> } | null = null; // kiem-dem: miễn — danh mục tính từ quyền khai trong mã, không đọc dữ liệu
+/**
+ * Catalog of the permissions the running code declares, rebuilt when a permission is registered again.
+ * @bizcity-role GRD
+ */
+export function codeCatalog(): Map<string, CatalogEntry> {
+  const revision = permissionRegistryRevision();
+  if (live?.revision !== revision) live = { revision, map: buildCatalog(codePermissions()) };
+  return live.map;
 }

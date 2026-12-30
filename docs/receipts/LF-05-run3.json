@@ -1,0 +1,190 @@
+{
+  "schema": "lf05-run3@1",
+  "generatedAt": "2026-12-29T16:24:07.368Z",
+  "version": "0.9.17",
+  "source": {
+    "commit": "e6972d3215e03835da4896cf804c46c5cbcc60fe",
+    "dirty": false
+  },
+  "commands": [
+    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init my-app && cd my-app",
+    "npm install && npm run setup",
+    "npm start"
+  ],
+  "substitution": "the CLI release URL is replaced by the tarball just packed, with `--core-from <packed folder>` added to `bizcity init`; `npm start` runs as the command of the app's `start` script (what npm runs) so the server can be stopped cleanly; READY is followed by `GET /api/v1/system/health/ready`.",
+  "machine": {
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGb": 64,
+    "node": "v24.15.0",
+    "npm": "11.12.1",
+    "postgres": "16.15",
+    "superuserLogin": true
+  },
+  "modes": {
+    "cold": {
+      "note": "A new empty npm cache folder each run: every registry package is downloaded.",
+      "runs": [
+        {
+          "ok": true,
+          "steps": {
+            "init": 21.4,
+            "install": 19.3,
+            "setup": 10.9,
+            "start-ready": 2.8
+          },
+          "total": 54.4
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 17.3,
+            "install": 16.7,
+            "setup": 11.1,
+            "start-ready": 2.7
+          },
+          "total": 47.8
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 17.9,
+            "install": 17.8,
+            "setup": 14.2,
+            "start-ready": 3.5
+          },
+          "total": 53.5
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 19.6,
+            "install": 15.5,
+            "setup": 11.3,
+            "start-ready": 2.7
+          },
+          "total": 49.2
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 18.8,
+            "install": 15.9,
+            "setup": 10.5,
+            "start-ready": 2.8
+          },
+          "total": 48
+        }
+      ],
+      "summary": {
+        "runs": 5,
+        "passed": 5,
+        "failed": 0,
+        "median": {
+          "init": 18.8,
+          "install": 16.7,
+          "setup": 11.1,
+          "start-ready": 2.8,
+          "total": 49.2
+        },
+        "max": {
+          "init": 21.4,
+          "install": 19.3,
+          "setup": 14.2,
+          "start-ready": 3.5,
+          "total": 54.4
+        }
+      }
+    },
+    "warm": {
+      "note": "One npm cache folder shared by the runs, filled by one uncounted priming run first.",
+      "runs": [
+        {
+          "ok": true,
+          "steps": {
+            "init": 3.3,
+            "install": 13.9,
+            "setup": 9.7,
+            "start-ready": 2.1
+          },
+          "total": 29
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 3,
+            "install": 13.5,
+            "setup": 9.4,
+            "start-ready": 2.2
+          },
+          "total": 28.1
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 3,
+            "install": 13.9,
+            "setup": 9.5,
+            "start-ready": 2.1
+          },
+          "total": 28.5
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 2.6,
+            "install": 13.9,
+            "setup": 8.9,
+            "start-ready": 2.6
+          },
+          "total": 28.1
+        },
+        {
+          "ok": true,
+          "steps": {
+            "init": 2.5,
+            "install": 13.4,
+            "setup": 9,
+            "start-ready": 2.4
+          },
+          "total": 27.3
+        }
+      ],
+      "summary": {
+        "runs": 5,
+        "passed": 5,
+        "failed": 0,
+        "median": {
+          "init": 3,
+          "install": 13.9,
+          "setup": 9.4,
+          "start-ready": 2.2,
+          "total": 28.1
+        },
+        "max": {
+          "init": 3.3,
+          "install": 13.9,
+          "setup": 9.7,
+          "start-ready": 2.6,
+          "total": 29
+        }
+      }
+    }
+  },
+  "observedBefore": [
+    "OB-L0 asked OB-L1, OB-L3 and OB-L4 to pause; all three confirmed; OB-L4's own container (ob-l4-drill-pg) is paused.",
+    "pg_stat_activity on the measuring server: no client session besides the check itself.",
+    "Node processes of other sessions still existed (a lane R dong-goi packing, kiem-truoc-merge, kiem-uif and template tests from another session's scratchpad, OB-L4's ob15 restore script waiting on its paused container); a 5 s CPU sample showed them idle apart from one at 1.7 CPU-s.",
+    "Machine CPU load before the runs: 36-65 % (OneDrive sync, Docker Desktop, VS Code); not controlled."
+  ],
+  "warmPrime": {
+    "ok": true,
+    "total": 50.3
+  },
+  "otherLoad": {
+    "samples": 45,
+    "busySamples": 0,
+    "databases": []
+  }
+}
