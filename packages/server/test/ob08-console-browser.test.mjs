@@ -9,10 +9,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { csdlMoi, skip as noDb } from '../../platform/test/_csdl.mjs';
-import { findBrowser, launch } from './fixtures/cdp.mjs';
+import { findBrowser, launch, guardFile } from './fixtures/cdp.mjs';
 
 const BIN = findBrowser();
 const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
+// [2026-12-30 08:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — every wait has a limit (OB-L0 2026-12-30: this file held a full-suite run with --test-timeout=0 for 10+ hours after
+//   "p2 cancel", msedge alive): each CDP call ≤ 20 s (fixtures/cdp.mjs), each test ≤ TEST_MS, the hooks ≤ HOOK_MS, the whole file ≤ FILE_MS (then the browser is killed, exit 1)
+const TEST_MS = 90_000; const HOOK_MS = 120_000; const FILE_MS = 8 * 60_000;
+if (!skip) guardFile(FILE_MS, 'ob08-console-browser.test.mjs');
 
 let server = null; let b = null; let origin = ''; let dbUrl = ''; // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — the test writes a new event while the Recent tab polls
 const text = (s) => `document.body.innerText.includes(${JSON.stringify(s)})`;
@@ -42,8 +46,11 @@ before(async () => {
   await b.until(`!!document.querySelector('.oc-nav')`, 'console after sign-in');
   // one real request for p4 to list, then let the routes of the caller load once (the client caches them)
   await b.js(`(location.hash = '#/collections', true)`); await b.until(text('obc.note'), 'collections');
-});
-after(async () => { await b?.close(); await server?.close().catch(() => {}); });
+}, { timeout: HOOK_MS });
+// [2026-12-30 08:14 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — the browser is killed first and always (even when a test failed or timed out); the server gets 15 s to close
+after(async () => {
+  try { await b?.close(); } finally { await Promise.race([server?.close().catch(() => {}), new Promise((r) => setTimeout(r, 15000).unref())]); }
+}, { timeout: HOOK_MS });
 
 // Each ops screen, the read request it makes on opening, what "ready" looks like, how the real answer is emptied and what the empty state then says.
 const SCREENS = [
@@ -74,7 +81,7 @@ async function open(s, stage, handler) {
 }
 
 for (const s of SCREENS) {
-  test(`p7 ${s.frame}: loading, then ready from the real server`, { skip }, async () => {
+  test(`p7 ${s.frame}: loading, then ready from the real server`, { skip, timeout: TEST_MS }, async () => {
     const held = [];
     const off = await open(s, 'Request', (p, api) => { held.push(api); });
     await b.until(`${main('.bz-state[aria-busy=true]')}`, `${s.frame} loading`);
@@ -86,14 +93,14 @@ for (const s of SCREENS) {
     await b.until(s.ready, `${s.frame} ready`);
   });
 
-  test(`p7 ${s.frame}: empty — the screen's own empty text`, { skip }, async () => {
+  test(`p7 ${s.frame}: empty — the screen's own empty text`, { skip, timeout: TEST_MS }, async () => {
     const off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, real.data !== undefined ? { ...real, data: s.empty(real.data) } : s.empty(real)); });
     try {
       await b.until(`${main('.bz-state-empty')} && ${text(s.emptyText)}`, `${s.frame} empty`);
     } finally { await off(); }
   });
 
-  test(`p7 ${s.frame}: error with code and request id, Retry loads it again`, { skip }, async () => {
+  test(`p7 ${s.frame}: error with code and request id, Retry loads it again`, { skip, timeout: TEST_MS }, async () => {
     const off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-ob08-p7' } }));
     try {
       await b.until(`${main('.bz-state-error')} && ${text('INTERNAL_ERROR')} && ${text('req-ob08-p7')}`, `${s.frame} error`);
@@ -102,7 +109,7 @@ for (const s of SCREENS) {
     await b.until(s.ready, `${s.frame} ready after Retry`);
   });
 
-  test(`p7 ${s.frame}: no permission — the server's 403 shows the denied state`, { skip }, async () => {
+  test(`p7 ${s.frame}: no permission — the server's 403 shows the denied state`, { skip, timeout: TEST_MS }, async () => {
     const off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-ob08-p7-403' } }));
     try {
       await b.until(`${main('.bz-state-denied')}${s.perm ? ` && ${text(s.perm)}` : ''}`, `${s.frame} denied`);
@@ -113,7 +120,7 @@ for (const s of SCREENS) {
 
 // [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2 in the browser: Run now names the event; "Cancel this run…" opens the cancel sheet with it; the button stays off until ticked; a mistake is said in the sheet
 const btn = (scope, label) => `[...document.querySelectorAll('${scope} button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
-test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting', { skip }, async () => {
+test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting', { skip, timeout: TEST_MS }, async () => {
   await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');
   // [2026-12-30 06:57 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — wait for the obc.digest ROW (its text alone can show before the table is drawn)
   const digestRow = `[...document.querySelectorAll('.oc-main tbody tr')].find((r) => r.innerText.includes('obc.digest'))`;
@@ -142,7 +149,7 @@ test('p2 cancel: Run now, then cancel that waiting run behind the confirmation; 
   await b.until(`[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('obc.digest'))?.innerText.includes('Cancel a run')`, 'a waiting run ⇒ Cancel a run…');
 });
 
-test('p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)', { skip }, async () => {
+test('p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)', { skip, timeout: TEST_MS }, async () => {
   const READS = ['documents:read', 'reports:read', 'devtools:read'];
   const off = await b.intercept('*/api/v1/auth/me*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, permissions: READS } }); });
   try {
@@ -164,7 +171,7 @@ test('p7 no write permission: Run now, Replay and sampling are locked with the r
 
 // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — the "dead N" badge on Jobs opens the Dead tab filtered to that job; F5 keeps the filter; Details shows the whole error and no payload;
 //   "Replay this receiver…" opens the receivers' Replay sheet for it; the filter chip clears to every receiver
-test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details, Replay this receiver, clear the filter', { skip }, async () => {
+test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details, Replay this receiver, clear the filter', { skip, timeout: TEST_MS }, async () => {
   await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Export notes'), 'jobs');
   const link = `document.querySelector('.oc-main a.oc-dead[href="#/events?tab=dead&consumer=obc.export"]')`;
   await b.until(`!!${link} && ${link}.innerText.trim() === '2'`, 'the badge of obc.export is a link with its dead count');
@@ -186,7 +193,8 @@ test('G5 dead badge: Jobs → Dead tab filtered to the job, F5 keeps it, Details
 
 // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c: page one is read again every 5 s (counted on the wire), a new event shows up without reload; Pause stops it, Resume starts it;
 //   a hidden tab stops it; an error stops it and shows code + request id, Retry starts it again; a type link filters (URL, F5)
-test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL', { skip }, async () => {
+// [2026-12-30 08:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — G6 under the same per-test limit as the rest of the file
+test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL', { skip, timeout: TEST_MS }, async () => {
   const F = await import('./fixtures/console-fixture.mjs');
   await b.js(`(location.hash = '#/events?tab=recent', true)`); await b.until(`${main('td[data-l="From module"]')} && document.querySelector('[data-poll]')?.dataset.poll === 'live'`, 'recent, live');
   let n = 0; let off = await b.intercept('*/api/v1/system/events/recent*', 'Request', (p, api) => { n += 1; return api.continue(); });
@@ -233,7 +241,7 @@ const layout = `(() => {
 })()`;
 
 for (const s of SCREENS) {
-  test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip }, async () => {
+  test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip, timeout: TEST_MS }, async () => {
     await b.viewport(1400, 900);
     await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`); await b.until(s.ready, `${s.frame} desktop`);
     const d = await b.js(layout);
@@ -257,7 +265,7 @@ for (const s of SCREENS) {
   });
 }
 
-test('p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)', { skip }, async () => {
+test('p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)', { skip, timeout: TEST_MS }, async () => {
   try {
     await b.viewport(390, 844, true);
     await b.js(`(location.hash = '#/jobs', true)`); await b.until(text('Daily digest'), 'jobs');

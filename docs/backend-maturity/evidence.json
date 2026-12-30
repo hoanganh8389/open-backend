@@ -2059,9 +2059,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "e827752c82e3f33ca6f19ab5dff3862d11bc564a9d4a6ddab2e975522ede21a2",
+      "sha": "dd47bce86ec59f6e54fe18dc7d4e1c8936ee4b10d0ede749bb485441cb4d84d4",
       "exit": 0,
-      "ms": 42152,
+      "ms": 46756,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2128,14 +2128,6 @@
           "status": "pass"
         },
         {
-          "name": "model p3c: the Recent tab and its type filter live in the URL; rows dedupe the polled page and older pages; the poll line",
-          "status": "pass"
-        },
-        {
-          "name": "p3c on a real server: the owner reads recent events with delivery counts, by type and page by page; never the payload; a reader and another tenant see none",
-          "status": "pass"
-        },
-        {
           "name": "model p3 Live: SSE parser across chunks, the chip state from every frame, back-off",
           "status": "pass"
         },
@@ -2172,8 +2164,8 @@
           "status": "pass"
         }
       ],
-      "commit": "cc57b2886e6dcff8abc7d26a35049ec5712ee312",
-      "at": "2026-12-30T13:01:33.877Z"
+      "commit": "5b5d5be73ff352b83a9757bc3c02dacbde9be6f5",
+      "at": "2026-12-30T12:49:34.182Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2943,9 +2935,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "31d07c04249f6e421d914b26e8d3c024a018932a42743bafe8432b5d6722e16f",
+      "sha": "f36740fc615187f727dda58dffd0bf47c7cca58adcad0247a9ff4ebce0295ac6",
       "exit": 0,
-      "ms": 76882,
+      "ms": 24804,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3012,22 +3004,6 @@
           "status": "pass"
         },
         {
-          "name": "p7 p3c Recent: loading, then ready from the real server",
-          "status": "pass"
-        },
-        {
-          "name": "p7 p3c Recent: empty — the screen's own empty text",
-          "status": "pass"
-        },
-        {
-          "name": "p7 p3c Recent: error with code and request id, Retry loads it again",
-          "status": "pass"
-        },
-        {
-          "name": "p7 p3c Recent: no permission — the server's 403 shows the denied state",
-          "status": "pass"
-        },
-        {
           "name": "p7 p4 Logs: loading, then ready from the real server",
           "status": "pass"
         },
@@ -3072,10 +3048,6 @@
           "status": "pass"
         },
         {
-          "name": "G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab and an error stop it; the type filter lives in the URL",
-          "status": "pass"
-        },
-        {
           "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3092,10 +3064,6 @@
           "status": "pass"
         },
         {
-          "name": "p8 p3c Recent: phone width collapses as the mockup shows; desktop keeps the table",
-          "status": "pass"
-        },
-        {
           "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3108,8 +3076,8 @@
           "status": "pass"
         }
       ],
-      "commit": "cc57b2886e6dcff8abc7d26a35049ec5712ee312",
-      "at": "2026-12-30T13:02:50.821Z"
+      "commit": "92a03988187fd29522037c4ee528247624058920",
+      "at": "2026-12-30T13:20:30.423Z"
     }
   }
 }
