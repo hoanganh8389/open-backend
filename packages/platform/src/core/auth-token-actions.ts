@@ -29,7 +29,8 @@ import { env } from '../config/env.js';
 import { db, type Db } from '../db/client.js';
 import { defineAction, requestHash, redactSecrets, type ActionContext, type AnyActionDef } from './actions.js';
 import { writeEvidence } from './audit.js';
-import { isHighRiskPermission, rolePermissions } from './auth.js';
+import { isHighRiskPermission, roleDefaults, rolePermissions } from './auth.js';
+import { heldPermissions } from './security/held-permissions.js';
 import { AppError, Errors } from './errors.js';
 import { emitEvent } from './events.js';
 import { defineMessages, LOCALE_KEY, resolveLocale, t } from './i18n.js';
@@ -554,7 +555,7 @@ export const usersInviteAction = defineAction({
     const email = P.normEmail(input.email);
     if (!emailOk(email)) throw Errors.validation('Email không hợp lệ');
     if (!isKnownRole(input.role)) throw Errors.validation(`Vai "${input.role}" không có trong sổ vai`);
-    const over = [...rolePermissions(input.role)].filter((p) => !ctx.can(p));
+    const over = [...roleDefaults(input.role, await heldPermissions(tx, tenantId))].filter((p) => !ctx.can(p)); // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
     if (over.length) throw new AppError(ERROR_CODES.FORBIDDEN, 'Không mời được với vai có quyền bạn không có', 403, { reason: 'AUTHZ_ROLE_EXCEEDS_GRANTOR', permissions: over.slice(0, 20) });
     await assertApprovalCap(ctx.data.tx as unknown as Db, ctx.tenant.id, ctx.actor.id.slice(ctx.actor.id.indexOf(':') + 1), rolePermissions(input.role), null, `Vai ${input.role}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
     const mailer = currentMailer();
