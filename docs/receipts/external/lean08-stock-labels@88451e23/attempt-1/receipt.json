@@ -1,0 +1,24 @@
+{
+  "reused_assets": [],
+  "reason": "A Silk fits this work: hoanganh8389/open-silk:platform.i18n-locale-invariants@0.1.0 (path docs/silk/platform.i18n-locale-invariants.silk.md, pinned tag v0.9.17). Its rules were read through a web fetch and are applied below, but the direct download of the raw file was blocked by the environment's permission settings, so the exact bytes were never saved and their sha256 could not be computed. The asset is not listed in reused_assets rather than recording an unverified hash. To complete the receipt: download the file from https://raw.githubusercontent.com/hoanganh8389/open-backend/v0.9.17/docs/silk/platform.i18n-locale-invariants.silk.md, run sha256 on it, and add \"hoanganh8389/open-silk:platform.i18n-locale-invariants@0.1.0#sha256:<hash>\".",
+  "matched_silk": {
+    "repo": "hoanganh8389/open-silk",
+    "id": "platform.i18n-locale-invariants",
+    "version": "0.1.0",
+    "path": "docs/silk/platform.i18n-locale-invariants.silk.md",
+    "sha256": null
+  },
+  "rules_applied": [
+    "R01: Vietnamese is the source and is required; a translation with an unknown key or different {params} is refused by defineMessages() at declaration (labels.mjs defineMessages; tests 'R01: ...')",
+    "R02: missing translation falls back to Vietnamese, then to the key itself; the screen is never blank (labels.mjs t; test 'R02: ...')",
+    "R03: with no locale or an unsupported one, the language is Vietnamese (labels.mjs resolveLocale; test 'R03/R04: ...')",
+    "R04 (partial): requested locale is used first, then Vietnamese; person/workspace/browser preferences are out of scope for this standalone module",
+    "R06: number params are inserted as given, not re-formatted in English style, since number inputs read Vietnamese format only (labels.mjs interpolate; test 'R06: ...')",
+    "Warning on displayed-text conditions: logic uses stable keys (receipt.*), never translated text; vi and en share one key set (test 'keys are language-independent')"
+  ],
+  "rules_not_applicable": [
+    "R05: server decimal formatting of amounts; this module formats no amounts",
+    "R07: persisting the bizcity.ui.locale setting; this module stores nothing",
+    "Reuse note 'declare a catalog and call the core t()': the task requires a standalone module with no dependencies, so a minimal t() is implemented here; in an Open Backend app, use the core's defineMessages/t() instead of this copy"
+  ]
+}

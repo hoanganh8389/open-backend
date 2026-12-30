@@ -22,9 +22,12 @@ function fake(name, body) {
 }
 const run = (args, env) => spawnSync(process.execPath, [WRAP, ...args], { encoding: 'utf8', env: { ...process.env, CI: '', ...env } });
 
-test('pnpm test chạy Lint: test:chuoi có bước kiem-lint --in-test', () => {
+test('pnpm test chạy Lint: test:chuoi có bước kiem-lint --in-test', async () => {
   const chuoi = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts['test:chuoi'];
-  assert.match(chuoi, /node tools\/kiem-lint\.mjs --in-test &&/);
+  // [2026-12-29 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — chuỗi gọi cổng chung tools/kiem-truoc-merge.mjs; bước Lint nằm trong danh sách của cổng.
+  assert.match(chuoi, /node tools\/kiem-truoc-merge\.mjs --nhom truoc &&/);
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  assert.ok(DANH_SACH.some((m) => m.tep.endsWith('kiem-lint.mjs') && (m.doi ?? []).includes('--in-test') && (m.muc ?? 'chan') === 'chan' && (m.nhom ?? 'truoc') === 'truoc'));
 });
 
 test('thiếu bizcity-platform trên máy dev: SKIP, in rõ không phải đạt', () => {

@@ -129,7 +129,15 @@ export function registerErrorHandler(app: FastifyInstance): void {
     // [2026-11-10 10:50 AM Johnny Chu - Chu Hoàng Anh] PHASE-022 — S022-17 (RV-R1-06): lỗi từ trigger CSDL mang step = db-trigger và phương án khắc phục (BIZCITY-ERRORS-v1 §4b mục 4)
     const dbStep = { context: { step: 'db-trigger' } };
     if (trigger) return send(trigger.code, err.message, withRemedy(trigger.code, { ...(trigger.reason ? withReason(trigger.reason) : {}), ...dbStep }, trigger.reason));
-    if (pgCode === '23514' || pgCode === '42501') return send(ERROR_CODES.POSTING_FAILED, err.message, withRemedy(ERROR_CODES.POSTING_FAILED, dbStep));
+    // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — 42501 and the runtime role may read NO table (after instance restore, before
+    //   `migrate apply` with APP_RUNTIME_ROLE): NOT_READY 503 naming the fix, not POSTING_FAILED. Only when the probe (same role, same pool) confirms it; a 42501
+    //   on a role that holds grants keeps POSTING_FAILED. No data in the answer, no other role tried.
+    if (pgCode === '42501') {
+      return import('../db/runtime-grants.js').then(async (g) => (await g.runtimeRoleHasNoGrants()
+        ? send(ERROR_CODES.NOT_READY, 'The app database role has no grants on this database', { reason: 'RUNTIME_ROLE_NO_GRANTS', remedy: g.RUNTIME_ROLE_NO_GRANTS_REMEDY, context: { step: 'db-grants' } })
+        : send(ERROR_CODES.POSTING_FAILED, err.message, withRemedy(ERROR_CODES.POSTING_FAILED, dbStep))));
+    }
+    if (pgCode === '23514') return send(ERROR_CODES.POSTING_FAILED, err.message, withRemedy(ERROR_CODES.POSTING_FAILED, dbStep));
     if (pgCode === '23505') return send(ERROR_CODES.CONFLICT, 'Dữ liệu bị trùng (mã đã tồn tại)', withReason('DB_UNIQUE_VIOLATION'));
     if (pgCode === '23503' && /update or delete/i.test(err.message)) {
       // Xoá một mã còn dữ liệu khác trỏ tới.

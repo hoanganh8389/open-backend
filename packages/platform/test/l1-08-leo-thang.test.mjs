@@ -5,10 +5,11 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 03:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 oc_app — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_l108');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
-  try { await c0.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c0.end(); }
+  try { await c0.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c0.end(); }
 }
 const { runAction } = await import('../dist/core/actions.js');
 const C = await import('../dist/entity/collab.js');

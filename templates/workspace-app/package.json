@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Reference app of the Workspace Framework: two stores, one module, seats, desks, tasks and day closing on the released core.",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "migrate": "node ops.mjs migrate",
     "install-modules": "node ops.mjs install",

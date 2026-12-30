@@ -1,6 +1,9 @@
 {
   "name": "@bizcity/testing",
   "version": "0.9.18",
+  "engines": {
+    "node": ">=22.12"
+  },
   "license": "GPL-2.0-or-later",
   "private": true,
   "description": "Open Backend test kit for apps on the Universal App Runner: freshDb (one clean database per test file, core + app migrations, non-privileged app role), addTenant, testServer. devDependencies only (ADR-0012 D1, S005-ML-4).",
@@ -44,7 +47,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/hoanganh8389/open-backend.git",
+    "url": "https://github.com/hoanganh8389/open-silk.git",
     "directory": "packages/testing"
   },
   "files": [

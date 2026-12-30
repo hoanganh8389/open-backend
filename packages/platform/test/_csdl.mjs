@@ -5,7 +5,7 @@
 //                  TEST_DATABASE_URL=postgres://octest:octest@127.0.0.1:55499/postgres pnpm test
 import pg from 'pg';
 // [2026-11-29 04:34 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-TEST — tên CSDL thử có hậu tố theo worktree: nhiều lane dùng chung một máy Postgres thử; tên cố định ⇒ DROP DATABASE … WITH (FORCE) của lane này cắt kết nối test của lane kia (tệp hỏng lúc nạp, chập chờn)
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +24,54 @@ export const skip = !base && 'không có TEST_DATABASE_URL';
 export const HAU_TO = (process.env.TEST_DB_SUFFIX ?? createHash('sha256').update(fileURLToPath(new URL('../../..', import.meta.url)).toLowerCase()).digest('hex').slice(0, 6)).replace(/[^a-z0-9_]/g, '');
 /** Tên CSDL thử thật của tên logic `name` (vd 'oc_t_entity' ⇒ 'oc_t_entity_1a2b3c'). */
 export const tenCsdl = (name) => (HAU_TO ? `${name}_${HAU_TO}` : name);
+
+// [2026-12-30 12:12 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: CSDL thử RIÊNG TỪNG TIẾN TRÌNH. Tên chỉ theo worktree ⇒ hai bản của cùng một tệp test chạy cùng lúc (hai cổng trên
+//   một máy, hay chạy tay trong lúc cổng chạy) dùng chung một CSDL: bản sau DROP … WITH (FORCE) / CREATE ⇒ bản trước đỏ ("duplicate key … pg_database_datname_index",
+//   kết nối bị cắt). Nay csdlMoi / csdlTrong tạo `<tên>_<hậu tố worktree>_p<pid>_<4 hex>` (đọc được trong pg_stat_activity), xoá khi tiến trình kết thúc
+//   (beforeExit), và lần tạo đầu của tiến trình quét bỏ CSDL `…_<hậu tố worktree>_p<pid>_…` của tiến trình đã chết (không phiên nối, không FORCE).
+//   Tên logic và hậu tố worktree của vai / dump / khoá module giữ nguyên (không đổi nghĩa test).
+/** Hậu tố riêng của tiến trình này: `p<pid>_<4 hex>` (4 hex ngẫu nhiên: pid có thể được dùng lại). */
+export const HAU_TO_TIEN_TRINH = `p${process.pid}_${randomBytes(2).toString('hex')}`;
+/** Tên CSDL thật mà csdlMoi / csdlTrong tạo cho tên logic `name` trong tiến trình này (cố định trong tiến trình ⇒ biết trước được, vd đặt env trước khi tạo). */
+export const tenCsdlRieng = (name) => `${tenCsdl(name)}_${HAU_TO_TIEN_TRINH}`;
+/** pid ghi trong tên một CSDL riêng tiến trình của worktree `hauTo`, hoặc null. Thuần. */
+export function pidCuaCsdl(name, hauTo = HAU_TO) {
+  const m = new RegExp(`^oc_t_[a-z0-9_]+${hauTo ? `_${hauTo}` : ''}_p(\\d+)_[0-9a-f]{4}$`).exec(name);
+  return m ? Number(m[1]) : null;
+}
+/** Tiến trình `pid` còn sống trên máy này không (EPERM = có, của người khác). */
+export function conSong(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } }
+const daTao = new Set();
+let daQuet = false;
+let daHenXoa = false;
+/** Lần đầu trong tiến trình: xoá CSDL riêng của tiến trình ĐÃ CHẾT (cùng worktree); mỗi lần: xoá tên cũ chỉ theo worktree (trước L-292). Chỉ khi không ai nối — không FORCE. */
+async function quetCu(admin, logical) {
+  await admin.query(`DROP DATABASE IF EXISTS ${tenCsdl(logical)}`).catch(() => {}); // bản khác đang nối ⇒ Postgres từ chối ⇒ giữ
+  if (daQuet) return;
+  daQuet = true;
+  const { rows } = await admin.query(String.raw`SELECT d.datname AS name, (SELECT count(*)::int FROM pg_stat_activity a WHERE a.datname = d.datname) AS conns FROM pg_database d WHERE d.datname LIKE 'oc\_t\_%'`);
+  for (const r of rows) {
+    const pid = pidCuaCsdl(r.name);
+    if (pid === null || pid === process.pid || r.conns > 0 || conSong(pid)) continue;
+    await admin.query(`DROP DATABASE IF EXISTS ${r.name}`).catch(() => {});
+  }
+}
+/** Ghi nhận CSDL vừa tạo; lần đầu hẹn xoá mọi CSDL đã tạo khi tiến trình kết thúc (beforeExit; chết bất thường ⇒ lần chạy sau quét). */
+function henXoa(name) {
+  daTao.add(name);
+  if (daHenXoa) return;
+  daHenXoa = true;
+  let dangXoa = false;
+  process.on('beforeExit', async () => {
+    if (dangXoa || !daTao.size) return;
+    dangXoa = true;
+    const admin = new pg.Client({ connectionString: base });
+    try {
+      await admin.connect();
+      for (const n of daTao) await admin.query(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`).catch(() => {});
+    } catch { /* máy thử không nối được: lần sau quét */ } finally { daTao.clear(); await admin.end().catch(() => {}); }
+  });
+}
 
 // [2026-11-30 11:36 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-TEST — CREATE DATABASE sao từ template1; phiên KHÁC đang ở template1 (lane khác cùng lúc CREATE DATABASE
 //   trên máy thử dùng chung) ⇒ Postgres từ chối 55006 "source database template1 is being accessed by other users" ⇒ csdlMoi ném ở cấp tệp ⇒ cả tệp
@@ -45,26 +93,54 @@ export async function taoCsdl(admin, name, { tries = 40, nghi = (n) => Math.min(
 /** Tạo CSDL TRỐNG `name` của worktree này (xoá nếu còn), không áp migration. Trả URL; không có máy chủ thử ⇒ undefined. */
 export async function csdlTrong(logical) {
   if (!base) return undefined;
-  const name = tenCsdl(logical);
+  const name = tenCsdlRieng(logical); // [2026-12-30 12:12 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: riêng tiến trình
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
-  try { await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await taoCsdl(admin, name); } finally { await admin.end(); }
+  try { await quetCu(admin, logical); await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await taoCsdl(admin, name); henXoa(name); } finally { await admin.end(); }
   const u = new URL(base); u.pathname = `/${name}`;
   return u.toString();
+}
+
+// [2026-12-29 10:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — test lõi chạy dưới VAI ỨNG DỤNG theo mặc định (RLS thật, như bản cài thật): chủ CSDL / superuser vượt RLS nên lỗi thiếu gắn đơn vị
+//   không lộ ra. Test thật sự cần vai chủ phải KHAI: process.env.BIZCITY_TEST_VAI = 'chu' trước csdlMoi (và không đặt DB_SET_ROLE).
+/** Giá trị BIZCITY_TEST_VAI cho test cần chạy bằng vai chủ CSDL (vượt RLS). */
+export const VAI_CHU = 'chu';
+/** Đặt vai chạy cho test: mặc định DB_SET_ROLE=oc_app; BIZCITY_TEST_VAI='chu' ⇒ không đặt (vai chủ). Khai mâu thuẫn / giá trị lạ ⇒ ném. Trả vai (null = chủ). */
+export function datVaiChay(e = process.env) {
+  const khai = e.BIZCITY_TEST_VAI;
+  if (khai === VAI_CHU) {
+    if (e.DB_SET_ROLE) throw new Error(`BIZCITY_TEST_VAI=chu nhưng DB_SET_ROLE=${e.DB_SET_ROLE}: khai mâu thuẫn — test cần vai chủ thì bỏ DB_SET_ROLE.`);
+    return null;
+  }
+  if (khai !== undefined && khai !== '') throw new Error(`BIZCITY_TEST_VAI='${khai}' không hợp lệ: chỉ nhận '${VAI_CHU}' (chạy bằng vai chủ CSDL); bỏ trống = vai ứng dụng oc_app.`);
+  if (!e.DB_SET_ROLE) e.DB_SET_ROLE = 'oc_app';
+  return e.DB_SET_ROLE;
+}
+/** Cổng: cấu hình lõi đã nạp phải chạy đúng vai đã khai. Không vai mà không khai 'chu' ⇒ test lặng lẽ vượt RLS ⇒ ném. */
+export function kiemVaiDaNap(daNap, e = process.env) {
+  if (e.BIZCITY_TEST_VAI === VAI_CHU) {
+    if (daNap) throw new Error(`BIZCITY_TEST_VAI=chu nhưng cấu hình lõi đã nạp DB_SET_ROLE=${daNap}.`);
+    return;
+  }
+  if (!daNap) throw new Error(`Test chạy bằng vai CHỦ CSDL (không DB_SET_ROLE, vượt RLS) mà không khai. Test cần vai chủ: đặt process.env.BIZCITY_TEST_VAI = 'chu' trước csdlMoi; còn lại để csdlMoi đặt DB_SET_ROLE=oc_app.`);
+  if (daNap !== e.DB_SET_ROLE) throw new Error(`Cấu hình lõi đã nạp DB_SET_ROLE=${daNap}, khác vai khai lúc csdlMoi (${e.DB_SET_ROLE}).`);
 }
 
 let envChecked = false; // TEST-ENV-ORDER: chỉ kiểm ở lần csdlMoi đầu của tiến trình
 /** Tạo CSDL mới `name` (xoá nếu còn từ lần trước), áp migration lõi, đặt DATABASE_URL. Trả URL; không có máy chủ thử ⇒ undefined. */
 export async function csdlMoi(logical) {
-  const name = tenCsdl(logical);
+  const name = tenCsdlRieng(logical); // [2026-12-30 12:12 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-292: riêng tiến trình
   process.env.NODE_ENV = 'test';
   process.env.OTEL_SDK_DISABLED = 'true';
+  datVaiChay(); // [2026-12-29 10:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — vai mặc định oc_app TRƯỚC khi mã dist đọc cấu hình
   if (!base) { process.env.DATABASE_URL ??= 'postgres://x@localhost/x'; return undefined; }
   const admin = new pg.Client({ connectionString: base });
   await admin.connect();
   try {
+    await quetCu(admin, logical);
     await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await taoCsdl(admin, name);
+    henXoa(name);
     // Vai ứng dụng (không phải chủ bảng) để RLS có hiệu lực. Lõi không cấp quyền cho vai của app (R-PLAT-1) — app tự cấp; ở đây làm thay app.
     // [2026-11-30 05:46 PM Johnny Chu - Chu Hoàng Anh] HOTFIX-TEST — vai là của cả MÁY CHỦ: hai lane bắt đầu một tệp test cùng lúc đều qua IF NOT EXISTS rồi một bên
     //   lỗi trùng vai (23505 / 42710) ⇒ tệp hỏng lúc nạp, không có dòng lỗi (chập chờn). Trùng = đã có ⇒ bỏ qua.
@@ -84,6 +160,7 @@ export async function csdlMoi(logical) {
       throw new Error(`csdlMoi('${logical}'): cấu hình lõi đã nạp TRƯỚC khi dựng CSDL thử — env.DATABASE_URL = ${env.DATABASE_URL.replace(/\/\/([^:@/]*):[^@/]*@/, '//$1:***@')}, không phải ${name}. `
         + 'Truy vấn qua `db` sẽ đi vào CSDL đó (có thể là CSDL dev / bản cài thật). Sửa: gọi csdlMoi(...) TRƯỚC mọi import ../dist/… trong tệp test.');
     }
+    kiemVaiDaNap(env.DB_SET_ROLE); // [2026-12-29 10:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — cổng vai chạy: không lặng lẽ chạy bằng vai chủ
   }
   const { runMigrations } = await import('../dist/db/migrate.js');
   const { PLATFORM_MIGRATIONS_DIR } = await import('../dist/db/paths.js');
@@ -108,3 +185,11 @@ export const nguoi = (tenantId, id, ...perms) => ({ tenantId, actor: `user:${id}
 
 /** Mã lỗi của một lời gọi (OK nếu không lỗi). */
 export async function ma(p) { try { await p; return 'OK'; } catch (e) { return e?.code ?? (e?.issues ? 'ZOD' : e?.message); } }
+
+// [2026-12-29 04:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gọi lõi trực tiếp (ngoài runAction) trong MỘT giao dịch gắn đơn vị `tenantId`, như runAction gắn đơn vị của auth
+//   (core/actions.ts:585, SI-01) và dispatcher gắn đơn vị của sự kiện. Dưới DB_SET_ROLE=oc_app RLS đóng khi chưa gắn đơn vị (0039) — không bao giờ mở phạm vi hệ thống.
+/** Chạy `fn(trx)` trong giao dịch của `db` với RLS gắn vào `tenantId`. */
+export async function trongDonVi(db, tenantId, fn) {
+  const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
+  return db.transaction().execute((trx) => withKnownTenant(trx, String(tenantId), () => fn(trx)));
+}

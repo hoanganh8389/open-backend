@@ -1,0 +1,5 @@
+{
+  "schema": "bizcity_reuse_debt@1",
+  "note": "[2026-12-29 11:49 AM Johnny Chu - Chu Hoàng Anh] LEAN-07 — sổ nợ của app TRONG repo: phát hiện đã biết, có lý do. Nợ chỉ giảm: tools/bien-nhan-tai-dung.mjs --check KHÔNG ĐẠT khi có phát hiện mới ngoài sổ hoặc một dòng không còn xảy ra. [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a/b — 6 dòng cũ (minimal-app, personal-assets) đã xoá: hai mẫu chạy trên createServer (quyết định (a), chủ dự án 2026-12-29, source=decision); route trong extend là dùng lõi (quyết định (b)).",
+  "items": []
+}

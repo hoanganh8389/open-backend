@@ -1,13 +1,16 @@
 // [2026-11-29 12:55 AM Johnny Chu - Chu Hoàng Anh] S004-W2-9 (ADR-0001 D5, B-15) — phạm vi vai đi qua cổng MASTERDATA:
 //   (1) có nhà cấp (bản của open-ketoan trong khu cách ly) ⇒ lần gán chi nhánh / kho / nút ra ĐÚNG như câu SQL cũ đọc branches / warehouses;
 //   (2) chưa có nhà cấp ⇒ ĐÓNG: không ra phạm vi nào, lần gán org_unit không có scope (không còn path '' lọt vào orgPaths).
-import { test, before, after } from 'node:test';
+import { test as nodeTest, before, after } from 'node:test';
+import pg from 'pg';
 import assert from 'node:assert/strict';
 import { sql } from 'kysely';
 import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_masterdata');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 const { lanGanTheoChiNhanh } = await import('../dist/core/authz/scope.js');
 const { loadAuthzSnapshot } = await import('../dist/core/authz/store.js');
 const { providePort, clearPorts } = await import('../dist/core/ports.js');
@@ -34,15 +37,21 @@ before(async () => {
   if (!url) return;
   t = await themDonVi(url, 'md-1');
   // bảng của open-ketoan (bản thu gọn, đúng cột dùng): cây đơn vị theo unit_path (0174), kho thuộc chi nhánh
-  await sql`CREATE TABLE branches (id bigint PRIMARY KEY, tenant_id bigint NOT NULL, code text NOT NULL, unit_path text NOT NULL)`.execute(db);
-  await sql`CREATE TABLE warehouses (id bigint PRIMARY KEY, tenant_id bigint NOT NULL, branch_id bigint NOT NULL)`.execute(db);
+  // [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng của app tạo bằng kết nối chủ (như migration của app), cấp cho vai ứng dụng; dữ liệu gieo trong đơn vị t
+  const c0 = new pg.Client({ connectionString: url }); await c0.connect();
+  try { await c0.query('CREATE TABLE branches (id bigint PRIMARY KEY, tenant_id bigint NOT NULL, code text NOT NULL, unit_path text NOT NULL); CREATE TABLE warehouses (id bigint PRIMARY KEY, tenant_id bigint NOT NULL, branch_id bigint NOT NULL); GRANT SELECT, INSERT ON branches, warehouses TO oc_app'); } finally { await c0.end(); }
+  await withKnownTenant(db, t, async () => {
   await sql.raw(`INSERT INTO branches VALUES (1, ${t}, 'MIEN-BAC', '1'), (2, ${t}, 'CN-HN', '1/2'), (3, ${t}, 'CH-HN-1', '1/2/3'), (4, ${t}, 'CN-HCM', '4'), (12, ${t}, 'CN-LA', '12')`).execute(db);
   await sql.raw(`INSERT INTO warehouses VALUES (10, ${t}, 3)`).execute(db);
   u = (await sql`INSERT INTO users (tenant_id, email, full_name, password_hash, role) VALUES (${t}, 'md@x.vn', 'MD', 'x', 'viewer') RETURNING id::text`.execute(db)).rows[0].id;
   const gan = (type, id, purpose = 'operate') => sql`INSERT INTO user_role_assignments (tenant_id, user_id, role, scope_type, scope_id, purpose, reason, granted_by) VALUES (${t}, ${u}, 'viewer', ${type}, ${id}, ${purpose}, 'thử cổng', 'test')`.execute(db);
   await gan('branch', 4); await gan('warehouse', 10); await gan('org_unit', 2, 'report'); await gan('org_unit', 99, 'approve'); // 99: nút không có
+  });
 });
 after(async () => { clearPorts(); await db.destroy(); });
+
+// [2026-12-29 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mỗi test là một yêu cầu của đơn vị t (core/authz chạy trong yêu cầu đã gắn đơn vị)
+const test = (name, opts, fn) => nodeTest(name, opts, () => withKnownTenant(db, t, fn));
 
 /** Câu SQL lõi dùng TRƯỚC S004-W2-9 (đọc thẳng branches / warehouses) — mốc để so. */
 const cauCu = async () => (await sql`

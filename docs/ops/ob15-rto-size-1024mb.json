@@ -1,0 +1,112 @@
+{
+  "schema": "ob15-ops-rto-size@1",
+  "targetDumpMB": 1024,
+  "measuredAt": "2026-12-29T03:46:01.518Z",
+  "commit": "f4b72818b396b64295b696e6553d1d5bb1be1981",
+  "dirty": false,
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGiB": 64,
+    "node": "v24.15.0",
+    "postgres": "16.15",
+    "pgTools": "docker exec ob-baseline-pg (pg_dump / pg_restore)"
+  },
+  "data": {
+    "tables": {
+      "business_documents": 2028122,
+      "document_versions": 2028122
+    },
+    "linesPerDocument": 8,
+    "perDocDumpBytes": 529,
+    "seedMs": 17090182,
+    "dbBytes": 5814262807,
+    "how": "bulk INSERT … SELECT generate_series as the login role into business_documents + document_versions (real core tables) of tenant \"main\" of the sample app"
+  },
+  "runs": [
+    {
+      "backupMs": 211516,
+      "restoreMs": 666276,
+      "migrateMs": 3025,
+      "firstReadyMs": 5521,
+      "rtoMs": 674822,
+      "ready": true,
+      "dumpBytes": 1074199213,
+      "restoredRows": 4056300,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    },
+    {
+      "backupMs": 189579,
+      "restoreMs": 688159,
+      "migrateMs": 1482,
+      "firstReadyMs": 2563,
+      "rtoMs": 692204,
+      "ready": true,
+      "dumpBytes": 1074200608,
+      "restoredRows": 4056319,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    },
+    {
+      "backupMs": 229015,
+      "restoreMs": 1118305,
+      "migrateMs": 3460,
+      "firstReadyMs": 4989,
+      "rtoMs": 1126754,
+      "ready": true,
+      "dumpBytes": 1074201982,
+      "restoredRows": 4056338,
+      "restorePoint": {
+        "beforeKept": true,
+        "afterLost": true
+      }
+    }
+  ],
+  "stats": {
+    "backupMs": {
+      "n": 3,
+      "median": 211516,
+      "max": 229015
+    },
+    "restoreMs": {
+      "n": 3,
+      "median": 688159,
+      "max": 1118305
+    },
+    "migrateMs": {
+      "n": 3,
+      "median": 3025,
+      "max": 3460
+    },
+    "firstReadyMs": {
+      "n": 3,
+      "median": 4989,
+      "max": 5521
+    },
+    "rtoMs": {
+      "n": 3,
+      "median": 692204,
+      "max": 1126754
+    },
+    "dumpBytes": {
+      "n": 3,
+      "median": 1074200608,
+      "max": 1074201982
+    }
+  },
+  "note": "RTO = restore + migrate (grants) + first ready, separate processes; the dump file is copied into the PostgreSQL container and back (docker cp) as part of export / restore",
+  "rtoVsApproved": {
+    "limitMs": 300000,
+    "approvedFor": "restore start → first ready, for the database size of the small drill; larger sizes: size-scaled drill (docs/ops/ob15-rto-size-1024mb.json)",
+    "medianMet": false,
+    "maxMet": false
+  }
+}

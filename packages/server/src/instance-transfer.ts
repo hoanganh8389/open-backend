@@ -59,7 +59,8 @@ export interface InstancePgTools {
    * the older rule: the export fails with `UAR_STATE` if anything changed during the dump.
    */
   dumpAt?(connectionString: string, file: string, snapshot: string): Promise<void>;
-  restore(connectionString: string, file: string): Promise<void>;
+  // [2026-12-29 11:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — `jobs` > 1 ⇒ pg_restore --jobs (parallel data load + index builds from the custom-format file); a tool set may ignore it
+  restore(connectionString: string, file: string, opts?: { jobs?: number }): Promise<void>;
 }
 
 // [2026-12-11 05:43 PM Johnny Chu - Chu Hoàng Anh] T09-NO — chạy công cụ + tham số kết nối dùng chung với sao lưu site (@bizcity/platform/db/pg-tools), không chép lại
@@ -83,9 +84,11 @@ export const localInstancePgTools: InstancePgTools = {
     const r = await run('pg_dump', ['--format=custom', `--file=${file}`, `--snapshot=${snapshot}`, ...c.args, c.db], c.env);
     if (r.code !== 0) throw toolFail('pg_dump', r);
   },
-  async restore(url, file) {
+  async restore(url, file, opts) {
     const c = conn(url);
-    const r = await run('pg_restore', ['--exit-on-error', '--no-owner', '--no-acl', `--dbname=${c.db}`, ...c.args, file], c.env);
+    // [2026-12-29 11:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — parallel restore: pg_restore reads the custom-format dump with N connections (same file, same checks after)
+    const jobs = opts?.jobs && opts.jobs > 1 ? [`--jobs=${opts.jobs}`] : [];
+    const r = await run('pg_restore', ['--exit-on-error', '--no-owner', '--no-acl', ...jobs, `--dbname=${c.db}`, ...c.args, file], c.env);
     if (r.code !== 0) throw toolFail('pg_restore', r);
   },
 };
@@ -212,6 +215,9 @@ export interface RestoreInstanceOptions {
   tools?: InstancePgTools;
   /** Cho phép khôi phục sang bộ phát hành khác (nâng cấp: khôi phục rồi `migrate apply`). Mặc định false. */
   allowOtherArtifact?: boolean;
+  // [2026-12-29 11:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J
+  /** Parallel restore: pg_restore connections (1–16, default 1). More is faster on a large dump when the database server has the cores; the checks after are the same. */
+  jobs?: number;
 }
 
 /**
@@ -278,8 +284,11 @@ export async function restoreInstanceFrom(opts: RestoreInstanceOptions): Promise
     throw new UarError('UAR_ARTIFACT_MISMATCH', 'this export was made by a different release artifact', diff,
       'Deploy the same artifact as the source first (AT-32), or restore with --allow-other-artifact and then run migrate apply.');
   }
+  // [2026-12-29 11:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — jobs checked before anything is touched
+  const jobs = opts.jobs ?? 1;
+  if (!Number.isInteger(jobs) || jobs < 1 || jobs > 16) throw new UarError('UAR_STATE', `jobs must be a whole number from 1 to 16, got ${String(opts.jobs)}`, [], 'Pass --jobs 1…16 (about the number of cores of the database server).');
   await assertEmptyTarget();
-  await tools.restore(process.env.DATABASE_URL!, opts.file);
+  await tools.restore(process.env.DATABASE_URL!, opts.file, jobs > 1 ? { jobs } : undefined);
   const got = await withClient(measure);
   const mismatch = restoredMismatch(manifest, got);
   if (mismatch.length) {

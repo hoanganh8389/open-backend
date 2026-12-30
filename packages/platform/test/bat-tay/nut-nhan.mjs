@@ -11,6 +11,7 @@ const P = await import('../../dist/core/peer-delivery.js');
 const { handover, HANDOVER_EVENTS } = await import('../../dist/core/handover.js');
 const { registerErrorHandler } = await import('../../dist/core/http.js');
 const { db } = await import('../../dist/db/client.js');
+const { withKnownTenant } = await import('../../dist/core/security/tenant-bind.js'); // [2026-12-29 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — thao tác của người ở K chạy trong đơn vị của họ, như runAction
 
 const KEY = process.env.SYNC_KEY;
 const A = process.env.PEER_A;
@@ -26,12 +27,12 @@ await S.mountSyncInbound(app);
 app.post('/_dieu-khien/consent', async (req) => {
   const { axis, pin } = req.body;
   const t = await tenantId();
-  return db.transaction().execute((trx) => handover.consent(trx, t, axis, { instance: ME, pin, actor: 'user:k' }));
+  return db.transaction().execute((trx) => withKnownTenant(trx, t, () => handover.consent(trx, t, axis, { instance: ME, pin, actor: 'user:k' })));
 });
 app.post('/_dieu-khien/decline', async (req) => {
   const { axis, reason } = req.body;
   const t = await tenantId();
-  return db.transaction().execute((trx) => handover.decline(trx, t, axis, { instance: ME, reason, actor: 'user:k' }));
+  return db.transaction().execute((trx) => withKnownTenant(trx, t, () => handover.decline(trx, t, axis, { instance: ME, reason, actor: 'user:k' })));
 });
 await app.listen({ port: Number(process.env.PORT ?? 0), host: '127.0.0.1' });
 

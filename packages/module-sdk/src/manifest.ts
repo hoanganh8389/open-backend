@@ -25,7 +25,7 @@ export interface ModuleManifestLike {
   /** 1.x — ports the module provides / requires, with version (exact for provides, range for requires). */
   ports?: ModulePorts;
   /** 1.x — a requirement (capability or port) the module can run without, and how the missing part behaves. */
-  // [2026-12-29 11:03 AM Johnny Chu - Chu Hoàng Anh] L-271 — import JSON cho kiểu string, không phải chữ cố định: kiểu nhận string, `degradation` được manifestFieldErrors kiểm lúc nạp
+  // [2026-12-29 11:03 AM Johnny Chu - Chu Hoàng Anh] L-297 — import JSON cho kiểu string, không phải chữ cố định: kiểu nhận string, `degradation` được manifestFieldErrors kiểm lúc nạp
   degradation?: Record<string, DegradationMode | (string & {})>;
   /** Shared libraries the module uses (1.5); 1.x adds an optional pin: `version` + `contentHash`. */
   libraries?: ModuleLibraryDecl[];

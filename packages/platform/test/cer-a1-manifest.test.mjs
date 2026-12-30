@@ -97,8 +97,8 @@ test('ModuleDef.dir: đường dẫn hoặc URL file: ⇒ đường dẫn; khôn
   assert.equal('dir' in S.defineModule({ manifest: base() }), false);
 });
 
-// [2026-12-29 11:03 AM Johnny Chu - Chu Hoàng Anh] L-271 — module thật import bizcity.module.json: TypeScript mở chữ cố định thành string; kiểu manifest phải nhận, không thì typecheck của app đỏ khi nâng lõi
-test('L-271 — tsc nhận manifest import từ JSON có libraries[].at và degradation', { timeout: 120_000 }, async () => {
+// [2026-12-29 11:03 AM Johnny Chu - Chu Hoàng Anh] L-297 — module thật import bizcity.module.json: TypeScript mở chữ cố định thành string; kiểu manifest phải nhận, không thì typecheck của app đỏ khi nâng lõi
+test('L-297 — tsc nhận manifest import từ JSON có libraries[].at và degradation', { timeout: 120_000 }, async () => {
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { spawnSync } = await import('node:child_process');
   const { createRequire } = await import('node:module');

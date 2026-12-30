@@ -7,10 +7,13 @@
 //   DAU-2.tuong-lai giờ trong dấu muộn hơn giờ commit đã thêm dòng đó (phần chưa commit: muộn hơn đồng hồ) ⇒ lỗi
 //   Giờ dấu là giờ dự án (mặc định +07:00; đổi bằng --tz +HH:MM), so cùng phút: dấu 10:05 với commit 10:05:40 là đạt.
 //   Miễn có lý do trên cùng dòng: `kiem-dau: bỏ qua — <lý do>` (vd ví dụ khuôn trong tài liệu).
+// [2026-12-29 12:12 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — ghi luật bản ghim vào phần hướng dẫn của công cụ
+//   Miễn bản ghim NGUYÊN VĂN của kho khác: đặt SOURCE.json cạnh các tệp, có `"verbatim": true` (+ repo, commit, path, why) ⇒ mọi tệp CÙNG thư mục không bị xét
+//   (dấu của tác giả gốc giữ nguyên để dấu vân / băm khớp). Không đệ quy xuống thư mục con; SOURCE.json tự nó vẫn bị xét. Ví dụ: packages/platform/test/fixtures/lean04-open-ketoan-b871c79/.
 //   node tools/kiem-dau.mjs                     base = origin/main; không có ref ⇒ SKIP (không phải ĐẠT)
 //   node tools/kiem-dau.mjs --base <ref>        khoảng khác;  --khong-chua-commit  bỏ phần chưa commit;  --goc <thư mục>  repo khác (test)
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +24,20 @@ const base = opt('--base', 'origin/main');
 const tz = opt('--tz', '+07:00');
 const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8', maxBuffer: 512 << 20 });
 const MIEN_TEP = new Set(['tools/kiem-dau.mjs', 'packages/platform/test/kiem-dau.test.mjs']);
+// [2026-12-29 11:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — miễn bản ghim NGUYÊN VĂN của kho khác: tệp cạnh SOURCE.json có "verbatim": true (vd 12 migration open-ketoan:
+//   dấu vân phải khớp nên không sửa được dấu cũ của tác giả gốc). Chỉ tệp cùng thư mục với SOURCE.json, không đệ quy; SOURCE.json tự nó vẫn bị xét.
+const banGhim = new Map();
+/** Tệp thuộc bản ghim nguyên văn: SOURCE.json cùng thư mục khai "verbatim": true. */
+function nguyenVan(tep) {
+  const dir = path.posix.dirname(tep);
+  if (!banGhim.has(dir)) {
+    const f = path.join(root, dir, 'SOURCE.json');
+    let v = false;
+    try { v = existsSync(f) && JSON.parse(readFileSync(f, 'utf8')).verbatim === true; } catch { v = false; } // nuot-loi: SOURCE.json hỏng ⇒ không miễn
+    banGhim.set(dir, v);
+  }
+  return banGhim.get(dir) && path.posix.basename(tep) !== 'SOURCE.json';
+}
 // Ứng viên: [ngày …chữ…] — có chữ sau ngày (bỏ qua ["2026-12-01"] của dữ liệu)
 const UNG_VIEN = /\[(\d{4}-\d{2}-\d{2})( [^\]\n]*?[A-Za-zÀ-ỹ][^\]\n]*?)\]([^\n]*)/g;
 const KHUON = /^ (0[1-9]|1[0-2]):([0-5]\d) (AM|PM) (\S[^\]]*)$/;
@@ -34,7 +51,7 @@ export function dauMs(ngay, gio, phut, ap) {
 }
 
 function xet(tep, dong, noiDung, mocMs, nguon, out, cu = new Set()) {
-  if (MIEN_TEP.has(tep) || /kiem-dau: bỏ qua — \S/.test(noiDung)) return;
+  if (MIEN_TEP.has(tep) || nguyenVan(tep) || /kiem-dau: bỏ qua — \S/.test(noiDung)) return;
   for (const m of noiDung.matchAll(UNG_VIEN)) {
     if (cu.has(m[1] + m[2])) continue; // dấu cũ trên dòng được sửa
     const [, ngay, giua, sau] = m;

@@ -15,12 +15,55 @@ modules/hello/        one module: bizcity.module.json + module.mjs (imports only
 migrations/           the app's own SQL migrations, numbered from 0100 (the runner sorts core 00xx and app files together by name)
 ```
 
+<!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the quick start a new developer follows; packages/cli/scripts/measure-quickstart.mjs runs exactly this block (timed) and checks it against what `bizcity init` prints -->
+## Quick start: `bizcity init`, no core checkout
+
+From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.17` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
+
+<!-- bizcity:quickstart:start -->
+```bash
+# 1. The empty database (init copies it into .env; nothing else goes there by hand)
+export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
+
+# 2. Create the app with the CLI of the release: this folder, core pinned to the same release, .env with fresh secrets (mode 600)
+npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init myapp
+cd myapp
+
+# 3. Install the core from the release tarballs
+npm install
+
+# 4. Deploy-time steps, as the login role: migrations (core + app, creates the runtime role), record the modules, first tenant + owner
+node --env-file=.env ops.mjs migrate
+node --env-file=.env ops.mjs install
+node --env-file=.env ops.mjs bootstrap
+
+# 5. Start as the runtime role (DB_SET_ROLE from .env.run); prints READY <state>. Leave it running; use a second terminal below
+node --env-file=.env --env-file=.env.run main.mjs
+
+# 6. Ready, then sign in as the owner (tenant, email and temporary password are in .owner-signin.txt) and change the password
+curl http://127.0.0.1:4100/api/v1/system/health/ready
+curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H "content-type: application/json" -d '{"tenantCode":"main","email":"owner@main.local","password":"<from .owner-signin.txt>"}'
+curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H "authorization: Bearer <accessToken>" -H "content-type: application/json" -d '{"currentPassword":"<from .owner-signin.txt>","newPassword":"<your own>"}'
+curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H "content-type: application/json" -d '{"tenantCode":"main","email":"owner@main.local","password":"<your own>"}'
+
+# 7. First record of the sample collection, then read it back
+curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new accessToken>" -H "idempotency-key: first-note-0001" -H "content-type: application/json" -d '{"title":"first note"}'
+curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new accessToken>"
+```
+<!-- bizcity:quickstart:end -->
+
+<!-- [2026-12-29 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 — the same steps 3–5 as package.json scripts -->
+Short form of steps 3–5 (release after 0.9.17): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
+
+The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
+
 <!-- [2026-12-28 05:07 PM Johnny Chu - Chu Hoàng Anh] LF-01 — one documented path to a running Lean preview on one host; same steps as packages/server AT-01 (last stage) -->
 ## Lean preview: one path, one host, PostgreSQL
 
 <!-- [2026-12-28 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — step 6 also shows the OpenAPI document (main.mjs sets openapi: true) -->
 
-This is the one supported way to get from nothing to a running Open Backend instance on your own machine. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
+<!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the same instance without `bizcity init` -->
+The same instance without the CLI's `init`: you take this folder from the source archive and set the variables yourself. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
 
 You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.18` with the release you want; the folder's `package.json` pins the same version.
 
@@ -70,6 +113,22 @@ What you should see, and what it means:
 - `health/ready` returns `"status":"ready"`. The state is `DEGRADED` with `"role":"warn"` when `DATABASE_URL` logs in as a superuser: `DB_SET_ROLE` drops to the runtime role, but the login role is still privileged. For a clean `READY`, log in as a non-superuser owner role. Without `DB_SET_ROLE` the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
 
+<!-- [2026-12-29 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — one database, many tenants; limited users from the command line (OB-L0 2026-12-29 Q1–Q3) -->
+### More tenants and limited users (core newer than 0.9.17)
+
+One database holds many tenants: row-level security keeps each tenant's rows apart. Both commands run with the migration role at deploy time, stop with `UAR_SCHEMA_PENDING` while a migration is not applied, and write one audit row each. Neither is an action, an HTTP route or an MCP tool.
+
+```bash
+# a second tenant and its owner; the sign-in goes to .owner-signin-shop-b.txt (mode 600 where the OS supports it, git-ignored); the same code again is refused
+node --env-file=.env ops.mjs tenant add shop-b --name "Shop B" --owner-email owner@shop-b.example
+# a user with a limited role (roles.mjs registers viewer = documents:read); the sign-in goes to .user-signin-main-<email>.txt
+node --env-file=.env ops.mjs user add main clerk@main.example --role viewer
+```
+
+- The password is never printed: only the file path is. It is temporary and must be changed at the first sign-in.
+- `user add` refuses `owner`, `admin` and any role holding `users:write` or `roles:write`. The owner invites administrators in the app.
+- Add your own roles in `roles.mjs`. A site per tenant (one WordPress site per tenant, through the site provisioner) stays a separate option and is not what these commands do.
+
 <!-- [2026-12-28 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — external JS / HTTP consumer through the OB07 client -->
 ### Call it from JavaScript
 
@@ -91,6 +150,19 @@ await api.logout();
 The same steps run as a script in the open-backend repository, `examples/lean-client/run.mjs` (`BASE`, `TENANT`, `EMAIL`, `PASSWORD` from the environment), and in its automated test against this template. Core newer than 0.9.18.
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
+
+<!-- [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — the console served by the server (main.mjs sets console: true) -->
+### Open the console
+
+<!-- [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — owner 2026-12-28: admin only, hidden for everyone else -->
+With the server up, open `http://127.0.0.1:4100/signin/` and sign in as the owner; the owner is taken to `/console/`. Core newer than 0.9.17. Only a role with `devtools:read` gets the console (in this template: the owner). For anyone else `/console/` answers the same 404 as a server without a console, and the sign-in page shows nothing more. You can see:
+
+- **Collections**: every `defineEntity` you may read. **Records** opens the list, form and detail of a collection that has a `defineScreen`; `hello.note` has one.
+- **Schema** and **Rules** of each collection, read only. The schema is code plus a migration, so it is not edited in the browser.
+- **Modules**: what the instance runs. An owner can switch a module off or on for the tenant and must give a reason.
+- **Inspector** (Bàn soi) at the bottom: recent requests, their SQL and events. Development runs `INSPECTOR=dev`; in production `main.mjs` sets `INSPECTOR=sampled` (the core refuses `dev` there). Set `INSPECTOR=off` to turn it off.
+
+The console is static files shipped inside `@bizcity/server`. It calls only the public API routes, with the session of the person signed in, and the server checks every call. It has no admin key and no service key. Each screen shows only what that person may see. `createServer({ console: { path: '/admin/' } })` serves it under another path, `signinPath` moves the sign-in page and `permission` picks the permission that opens it; leaving `console` out serves nothing.
 
 ## Start a business repository from it
 
@@ -136,6 +208,33 @@ pnpm exec bizcity module install ./greet-pack   # verified first, unpacked into 
 ```
 
 `allModules()` in `modules.mjs` adds every packed module to the static list, and `main.mjs`, `ops.mjs install` and `bizcity doctor` use it. Before importing a packed module it checks that the folder still has the code digest recorded in the lock. A folder edited after install is not loaded: start prints one line naming the module, and `ops.mjs install` and doctor fail. Commit `module-artifacts.lock.json` and the unpacked folder together. With no lock file the app runs on its static list.
+
+## Run it in containers (Docker Compose)
+
+<!-- [2026-12-28 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2 -->
+`Dockerfile` and `compose.yaml` run the app and PostgreSQL 16 on one host.
+
+```bash
+cp .env.example .env          # then replace every value; .env stays out of git
+docker compose up -d --build  # db → setup (migrate · install · bootstrap, once) → app
+docker compose run --rm setup cat /run/setup/owner-signin.txt   # first owner's one-time sign-in
+curl -s http://127.0.0.1:4100/api/v1/system/health/ready
+```
+
+- **Image.** Two stages. The runtime stage runs as the non-root `node` user and has no pnpm. Secrets are not baked in: `DATABASE_URL` and `JWT_SECRET` come from the environment at run time. `HEALTHCHECK` calls the core readiness route.
+- **setup** is a one-shot service that uses the database owner (migration) role. It applies migrations, records the modules, and creates the first tenant and owner once. It writes the sign-in file to the `setup` volume. Running it again changes nothing.
+- **app** runs with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, the role migrate created. It starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
+- **Data** lives in named volumes: `pgdata` for the database, `appdata` for `DATA_DIR` (run logs and attachments), and `setup` for the sign-in file. `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `pgdata` with `pg_dump` (or `bizcity instance backup`), not by copying the volume while it runs.
+- **Upgrading.** Change the core version in `package.json`, then run `docker compose up -d --build`. setup runs again and applies the new migrations before the app starts.
+- **Limits of this profile.** The database login is the Postgres superuser that the image creates, so the readiness `role` check reports a warning, not a failure. For production, give the app a login role of its own. This profile is one host. It has no replication, and nothing here sets a service objective (see the TODO table in `docs/guides/COMPOSE.md` of Open Backend).
+
+The real-stack test (`ob15-compose.test.mjs` in the server package of the Open Backend repository) checks this profile end to end:
+
+1. Build the image and bring the stack up, then wait for healthy.
+2. Check that the port is bound to 127.0.0.1 only, and that the image runs as a non-root user with no secrets inside.
+3. Sign in as the first owner and change the temporary password.
+4. Create, read, update and archive a note.
+5. Run `down` and then `up`. The note and the new password are still there.
 
 ## Runtime role and idempotency
 

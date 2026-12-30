@@ -15,6 +15,7 @@ const ins = await import('../dist/inspect/collector.js');
 const { inspectTracesAction, inspectTraceAction, INSPECTOR_ACTIONS } = await import('../dist/inspect/actions.js');
 const { defineAction, runAction } = await import('../dist/core/actions.js');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 let t1, t2;
 before(async () => { if (url) { t1 = await themDonVi(url, 'soi-a'); t2 = await themDonVi(url, 'soi-b'); } });
@@ -156,7 +157,8 @@ test('core.inspect.pack: gói đúng schema, có sự kiện, không lộ số �
   assert.ok(p.core.lastMigration, 'có migration cuối');
   assert.ok(p.events.some((e) => e.type === 'thu.soi4.da-ghi'));
   assert.ok(!JSON.stringify(p).includes('0909123456'), 'TP-1: không có nội dung sự kiện');
-  const ev = await sql`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'core.inspect.pack' AND object_id = ${tr.traceId} AND tenant_id = ${t1}::bigint`.execute(db);
+  // [2026-12-29 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: câu kiểm của test đọc audit_logs trong đơn vị (RLS đóng khi chưa gắn), như mã thật đọc trong yêu cầu
+  const ev = await withKnownTenant(db, t1, () => sql`SELECT count(*)::int AS n FROM audit_logs WHERE action = 'core.inspect.pack' AND object_id = ${tr.traceId} AND tenant_id = ${t1}::bigint`.execute(db));
   assert.equal(ev.rows[0].n, 1, 'TP-5: một dòng bằng chứng');
   await assert.rejects(goi(inspectPackAction, { traceId: tr.traceId }, nguoi(t2, 9, 'devtools:read')), (e) => e.code === 'NOT_FOUND');
   await assert.rejects(goi(inspectPackAction, { traceId: tr.traceId }, nguoi(t1, 2, 'documents:read')), (e) => e.code === 'FORBIDDEN');

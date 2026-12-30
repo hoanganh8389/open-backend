@@ -23,8 +23,15 @@ import type { InstallOptions, InstallReport, UninstallReport } from '@bizcity/pl
 import type { ModuleMigrations, PlanHost } from '@bizcity/platform/core/module-plan';
 import { acceptsTraffic, decideInstance, type InstanceEvent, type InstanceState } from './state.js';
 import { egressConfig, installEgressGuard, type EgressConfig, type EgressMode } from '@bizcity/platform/core/egress';
+import type { ConsoleOptions } from './console.js';
 
 export { UarError, type UarCode } from './errors.js';
+export type { ConsoleOptions } from './console.js';
+// [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — the role actions the console mounts: reads only (list, matrix, effective)
+const CONSOLE_ROLE_READS = new Set(['core.roles.list', 'core.roles.matrix', 'core.roles.effective']);
+// [2026-12-29 11:06 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — the rules editor (owner approved 2026-12-29): one role read (rules + version) and ONE write, core.roles.update (users:write;
+//   high-risk changes need step-up, L-270). Create / archive / restore / assign / revoke stay off this path.
+const CONSOLE_ROLE_EDIT = new Set(['core.roles.get', 'core.roles.update']);
 export { computeLock, verifyLock, lockDigest, canonicalJson, type AppLock, type LockInput } from './lock.js';
 // [2026-12-10 11:51 PM Johnny Chu - Chu Hoàng Anh] UAR-06a (AT-32)
 export { INSTANCE_EXPORT_FORMAT, instanceArtifact, localInstancePgTools, type InstanceArtifact, type InstanceExportManifest, type InstancePgTools, type ExportInstanceOptions, type RestoreInstanceOptions, type RestoreInstanceReport } from './instance-transfer.js';
@@ -105,9 +112,51 @@ export interface CreateServerOptions {
   // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — đăng nhập trong cài Lean: gắn AUTH_ACTIONS có sẵn của lõi (không đổi mã auth — OB-L2); tắt mặc định như workspace / openapi
   /** Mount the core sign-in actions (`AUTH_ACTIONS`: `/api/v1/auth/login`, `refresh`, `logout`, `me`, `change-password`, password reset, invites, self-signup — off unless the tenant setting allows it). Default `false`; an app action with the same id wins. */
   auth?: boolean;
+  // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
+  /**
+   * Addresses of the reverse proxies in front of the app: exact IPs, or IPv4 CIDR ranges of at least /8. Requests arriving from them take the client address (`req.ip`)
+   * from `X-Forwarded-For`; everyone else's header is ignored. One list for the whole server, `rateLimit` included.
+   * Defaults to `rateLimit.trustedProxies`, then `BIZCITY_TRUSTED_PROXIES` (comma separated); empty ⇒ off. An invalid entry stops the start.
+   */
+  trustedProxies?: readonly string[];
+  // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console (docs/ui/CONSOLE.md, mockup o1…o8): static files + public API only; off by default like openapi / auth
+  /** Serve the Open Backend console under `/console/` (or `console.path`) with a neutral sign-in page at `/signin/`. Only a signed-in user with `console.permission` (default `devtools:read`, admin roles) gets it; everyone else gets the 404 of "console off". Also mounts the core's role reads (`core.roles.list`, `matrix`, `effective`, `get`; `users:write`) and one role write for the rules editor, `core.roles.update` (`users:write`; a change that opens a high-risk permission needs `core.auth.step-up`); no other role write (create, archive, restore, assign, revoke). Default `false`. Needs `auth: true` and `openapi: true`. */
+  console?: boolean | ConsoleOptions;
+  // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
+  /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
+  rateLimit?: boolean | import('@bizcity/platform/core/rate-limit').RateLimitOptions;
+  // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B (cross-lane exception, OB-L0 2026-12-29) — the M3 services a Lean app used to wire through `extend`; off by default like openapi / auth
+  /** Files (OB11): `POST /api/v1/files/link` (signed download link of an attachment), `GET /api/v1/files/dl`, `POST /api/v1/files/link/revoke` and `POST /api/v1/files/upload` for the declared `uploads` targets (none ⇒ every upload is 404). Default `false`. */
+  files?: boolean | { uploads?: readonly import('@bizcity/platform/core/file-links-upload').FileUploadTarget[]; quotaBytes?: number; linkTtlSec?: number };
+  /** Server-sent event streams (OB10): `GET /api/v1/notifications/stream` and `GET /api/v1/events/stream` (types declared with `defineStreamEvent`). Session only; permission re-checked on every delivery. Default `false`; an object picks one stream with `notifications` / `events: false` and tunes both. */
+  streams?: boolean | ({ notifications?: boolean; events?: boolean } & import('@bizcity/platform/core/events-stream').NotificationStreamOptions);
+  /** In-app notification reads and settings of the signed-in user (OB13): `GET /api/v1/notifications`, `POST /api/v1/notifications/read`, `GET` / `POST /api/v1/notifications/prefs`. Default `false`; an app action with the same id wins. */
+  notifications?: boolean;
   // [2026-12-09 07:46 PM Johnny Chu - Chu Hoàng Anh] S045-13 H1/H2 — chủ dự án chọn: health của lõi theo khuôn BIZCITY-API-v1 (vỏ data / error); app góp trường thông tin bản cài
   /** Trường thêm vào `data` của `/system/health` và `/system/health/ready` (vd phiên bản app, chuẩn, chế độ sổ). Không chạm CSDL; gọi mỗi lần hỏi. */
   healthInfo?: () => Record<string, unknown>;
+}
+
+// [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — the three opt-in M3 services of createServer (files, streams, notifications), each made of core pieces only
+async function notificationActions(own: Set<string>): Promise<unknown[]> {
+  const n = await import('@bizcity/platform/core/notify-rules');
+  return [n.notifyMineAction, n.notifyReadAction, n.notifyPrefsAction, n.notifyPrefsSetAction].filter((a) => !own.has(a.id));
+}
+// [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — one checked upload configuration for the routes and the list actions (OB-L3 nit on #1229)
+async function fileConfigOf(o: NonNullable<CreateServerOptions['files']>) {
+  const cfg = typeof o === 'object' ? o : {};
+  return (await import('@bizcity/platform/core/file-links-upload')).resolveFileUploads({
+    targets: cfg.uploads ?? [], ...(cfg.quotaBytes !== undefined ? { quotaBytes: cfg.quotaBytes } : {}), ...(cfg.linkTtlSec !== undefined ? { linkTtlSec: cfg.linkTtlSec } : {}),
+  });
+}
+async function mountFiles(app: FastifyInstance, fileCfg: import('@bizcity/platform/core/file-links-upload').FileUploadConfig): Promise<void> {
+  await (await import('@bizcity/platform/core/file-links')).mountFileLinks(app as never);
+  await (await import('@bizcity/platform/core/file-links-upload')).mountFileUploads(app as never, fileCfg);
+}
+async function mountStreams(app: FastifyInstance, o: NonNullable<CreateServerOptions['streams']>): Promise<void> {
+  const { notifications = true, events = true, ...tune } = typeof o === 'object' ? o : {};
+  if (notifications) await (await import('@bizcity/platform/core/events-stream')).mountNotificationStreamRoutes(app as never, tune);
+  if (events) await (await import('@bizcity/platform/core/domain-event-stream')).mountDomainEventStreamRoutes(app as never, tune);
 }
 
 /**
@@ -209,6 +258,15 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     registerRequestContext, registerErrorHandler, authPlugin, mountActions, aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction,
     planModules, registerModules, MODULE_ACTIONS, moduleHealth, readRegistry, decideLoad, hashModuleDir, moduleDirEscapes } = core;
 
+  // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — khai sai (tên miền, "*", dải quá rộng) ⇒ không khởi động, không đoán
+  const proxies = (() => {
+    const env = process.env.BIZCITY_TRUSTED_PROXIES?.trim();
+    const rate = typeof opts.rateLimit === 'object' ? opts.rateLimit.trustedProxies : undefined; // một danh sách cho cả req.ip lẫn giới hạn tốc độ (OB15-R2)
+    try { return core.parseTrustedProxies(opts.trustedProxies ?? rate ?? (env ? env.split(',') : [])); } catch (e) {
+      throw new UarError('UAR_CONFIG_MISSING', 'trusted proxies are invalid', [(e as Error).message], 'List the IP address or IPv4 CIDR range of each reverse proxy in trustedProxies / BIZCITY_TRUSTED_PROXIES, or leave it empty.');
+    }
+  })();
+
   // Bước 3 — kế hoạch module (thiếu / sai bản / vòng / trùng) ⇒ dừng, không đoán.
   const mods = [...(opts.modules ?? [])];
   const plan = planModules(mods as never);
@@ -269,16 +327,23 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const loggerOpt = opts.logger === true
     ? (() => { const lo = core.loggerOptions({ service, level: process.env.LOG_LEVEL ?? 'info', dir: process.env.LOG_DIR }); return opts.version && 'base' in lo && lo.base ? { ...lo, base: { ...lo.base, version: opts.version } } : lo; })()
     : (opts.logger ?? false);
-  const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...(opts.observability === false ? {} : { disableRequestLogging: true }) });
+  // [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 — tắt log yêu cầu của Fastify (lõi tự ghi 'xong yêu cầu') qua logController, không qua tuỳ chọn gốc
+  //   disableRequestLogging (Fastify 5.12 cảnh báo FSTDEP023, Fastify 6 bỏ). Hành vi như cũ; Fastify không có LogController (bản cũ hơn) ⇒ quay về tuỳ chọn cũ.
+  const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
+  const quietRequests = opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
+  const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
   if (tracingOff) { if (loggerOpt) app.log.warn({ tracing: 'off' }, tracingOff); else process.emitWarning(tracingOff, 'BizcityTracing'); }
   try {
     app.setValidatorCompiler(validatorCompiler);
     app.setSerializerCompiler(serializerCompiler);
+    core.registerTrustedProxies(app, proxies); // trước mọi chỗ đọc req.ip
     registerRequestContext(app);
     registerErrorHandler(app);
     if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
+    // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 — gắn TRƯỚC authPlugin: kiểm IP của khách chạy trước xác thực, kiểm người gọi / đơn vị chạy sau
+    if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
     await app.register(authPlugin);
     // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
@@ -287,10 +352,28 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
+      //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
+      ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
+      // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
+      ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)
+      ...(opts.files ? (await import('@bizcity/platform/core/file-links-upload')).FILE_LIST_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      ...(opts.notifications ? await notificationActions(own) : []),
       ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
+    // [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) the file targets + default quota of THIS server, bound before the actions (core.files.targets / core.files.list read them per request)
+    // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — resolved once here, then the same value goes to bindFileList (now) and mountFileUploads (below)
+    const fileCfg = opts.files ? await fileConfigOf(opts.files) : null;
+    if (fileCfg) (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, fileCfg);
     mountActions(app, actions as never);
+    // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
+    if (fileCfg) await mountFiles(app, fileCfg);
+    if (opts.streams) await mountStreams(app, opts.streams);
     // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
     if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
+    // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console off ⇒ no route under /console/ at all
+    // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the console pass is signed with a key derived from JWT_SECRET (admin-only console, hidden for others)
+    if (opts.console) (await import('./console.js')).mountConsole(app, opts.console === true ? {} : opts.console, (await import('@bizcity/platform/config/env')).env.JWT_SECRET);
   } catch (e) { await app.close().catch(() => {}); await closeDb().catch(() => {}); throw e; }
 
   const sources = [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])];
@@ -327,6 +410,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
     } catch (e) { checks.database = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
+    //   with the fix, instead of every request answering a misleading error
+    if (checks.database === 'pass') {
+      const g = await import('@bizcity/platform/db/runtime-grants');
+      const s = await g.runtimeGrantState();
+      checks.grants = !s ? 'warn: could not read the runtime role\'s grants'
+        : s.tables > 0 && s.readable === 0 ? `fail: RUNTIME_ROLE_NO_GRANTS ${g.RUNTIME_ROLE_NO_GRANTS_REMEDY}` : 'pass';
+    }
     if (checks.database === 'pass') {
       try {
         const pending = await pendingMigrations(undefined, { sources });
@@ -552,6 +643,32 @@ export async function createFirstOwner(input: import('@bizcity/platform/core/fir
   return run(db, input);
 }
 
+// [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — thêm đơn vị / người dùng quyền hạn chế lúc triển khai (`ops tenant add`, `ops user add`); vai migration, KHÔNG action / HTTP / MCP
+/**
+ * Add one more tenant (migration role, deploy time; the first tenant comes from bootstrap). Refuses an existing code. Writes an audit row.
+ * Add its owner next with `createFirstOwner({ tenantCode })`. Close the pool with closeDatabase().
+ * @bizcity-role GRD DAT
+ */
+export async function addTenant(input: import('@bizcity/platform/core/first-owner').AddTenantInput): Promise<import('@bizcity/platform/core/first-owner').AddTenantResult> {
+  await preflightCore();
+  const [{ db }, { addTenant: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+/**
+ * Add a user with a limited role (registered, not admin, without users:write / roles:write) to a tenant (migration role, deploy time).
+ * Returns a temporary password to write to a private file once; it must be changed at the first sign-in. Writes an audit row.
+ * @bizcity-role GRD DAT
+ */
+export async function addUser(input: import('@bizcity/platform/core/first-owner').AddUserInput): Promise<import('@bizcity/platform/core/first-owner').AddUserResult> {
+  await preflightCore();
+  const [{ db }, { addUser: run }] = await Promise.all([import('@bizcity/platform/db/client'), import('@bizcity/platform/core/first-owner')]);
+  return run(db, input);
+}
+
+// [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — app ngoài monorepo (tarball) đăng ký vai của nó (vd viewer = documents:read) mà không phải import @bizcity/platform
+export { registerRoles, type RoleDef } from '@bizcity/platform/core/roles';
+
 /**
  * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.
  * @bizcity-role RNT
@@ -591,6 +708,23 @@ export async function pendingMigrationFiles(opts: { migrations?: readonly { name
   await preflightCore();
   const [{ pendingMigrations }, { PLATFORM_MIGRATIONS_DIR }] = await Promise.all([import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths')]);
   return pendingMigrations(undefined, { sources: [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])] });
+}
+
+/**
+ * Pending migrations plus every pending file that drops data, with the verdict `migrate apply` will reach (`refused` / `reviewed` / `legacy`), file, line and statement
+ * (`bizcity migrate plan`, `migrate apply --dry-run`). Same scan as the guard in the migration runner; reads the migration ledger only.
+ * [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — người vận hành thấy lần từ chối MIGRATION_DESTRUCTIVE_UNREVIEWED trước khi áp; pendingMigrationFiles giữ nguyên.
+ * @bizcity-role DAT
+ */
+export async function pendingMigrationReview(opts: { migrations?: readonly { name: string; dir: string }[] } = {}): Promise<{ pending: string[]; destructive: import('@bizcity/platform/db/migration-safety').DestructiveFile[] }> {
+  await preflightCore();
+  const [{ pendingMigrations, planMigrations }, { PLATFORM_MIGRATIONS_DIR }, { reviewPendingMigrations }, { readFile }] = await Promise.all([
+    import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths'), import('@bizcity/platform/db/migration-safety'), import('node:fs/promises')]);
+  const sources = [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])];
+  const pending = await pendingMigrations(undefined, { sources });
+  const want = new Set(pending);
+  const files = await Promise.all(planMigrations({ sources }).filter((m) => want.has(m.file)).map(async (m) => ({ file: m.file, source: m.source, sql: await readFile(m.full, 'utf8') })));
+  return { pending, destructive: reviewPendingMigrations(files) };
 }
 
 /**
@@ -638,7 +772,7 @@ export async function planUninstallModules(modules: readonly ServerModule[], key
 }
 
 async function loadCore() {
-  const [{ default: Fastify }, zp, kysely, client, migrate, paths, rc, http, auth, actions, about, screen, entity, plan, life, reg, version, ri, met, tr, err, lg, ev, rep, insp] = await Promise.all([
+  const [{ default: Fastify }, zp, kysely, client, migrate, paths, rc, http, auth, actions, about, screen, entity, plan, life, reg, version, ri, met, tr, err, lg, ev, rep, insp, tp] = await Promise.all([
     import('fastify'), import('fastify-type-provider-zod'), import('kysely'),
     import('@bizcity/platform/db/client'), import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths'),
     import('@bizcity/platform/core/request-context'), import('@bizcity/platform/core/http'), import('@bizcity/platform/core/auth'),
@@ -650,6 +784,7 @@ async function loadCore() {
     import('@bizcity/platform/core/logger'), import('@bizcity/platform/core/events'),
     import('@bizcity/platform/inspect/repair-actions'),
     import('@bizcity/platform/inspect/actions'),
+    import('@bizcity/platform/core/security/trusted-proxy'),
   ]);
   return {
     Fastify, validatorCompiler: zp.validatorCompiler, serializerCompiler: zp.serializerCompiler, sql: kysely.sql,
@@ -661,6 +796,7 @@ async function loadCore() {
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,
     initTracing: tr.initTracing, tracingSdkMissing: tr.tracingSdkMissing, shutdownTracing: tr.shutdownTracing, startServerSpan: tr.startServerSpan, runInScope: tr.runInScope,
     endServerSpan: tr.endServerSpan, currentTraceId: tr.currentTraceId, Errors: err.Errors, loggerOptions: lg.loggerOptions,
+    parseTrustedProxies: tp.parseTrustedProxies, registerTrustedProxies: tp.registerTrustedProxies,
     startEventRuntime: ev.startEventRuntime, registerEventLoop: ev.registerEventLoop,
   };
 }

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as netServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -78,6 +78,12 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.equal(early.status, 1, early.stdout + early.stderr);
   assert.match(early.stderr, /^UAR_SCHEMA_PENDING: \d+ migration\(s\) not applied/m, early.stderr.slice(-800));
   assert.ok(!existsSync(path.join(app, '.owner-signin.txt')), 'chưa migrate ⇒ không có tệp đăng nhập');
+  // [2026-12-29 11:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — tenant add / user add cũng dừng khi còn migration chưa áp, không ghi gì
+  for (const args of [['tenant', 'add', 'ops-b'], ['user', 'add', 'main', 'viewer@main.local', '--role', 'viewer']]) {
+    const e = op(args);
+    assert.equal(e.status, 1, e.stdout + e.stderr);
+    assert.match(e.stderr, /^UAR_SCHEMA_PENDING: \d+ migration\(s\) not applied/m, e.stderr.slice(-800));
+  }
 
   const mig = op(['migrate']);
   assert.equal(mig.status, 0, mig.stdout + mig.stderr);
@@ -134,6 +140,31 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.match(b2.stdout, /^OWNER exists for tenant main/m);
   assert.equal(readFileSync(path.join(app, '.owner-signin.txt'), 'utf8'), signin, 'lần hai không ghi lại tệp');
   assert.match(readFileSync(path.join(app, '.gitignore'), 'utf8'), /^\.owner-signin\.txt$/m, 'tệp đăng nhập nằm ngoài git');
+  // [2026-12-29 11:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — một CSDL nhiều đơn vị (OB-L0 2026-12-29 Q1–Q3): tenant add ⇒ đơn vị thứ hai + chủ của nó; lần hai ⇒ từ chối; user add ⇒ viewer (documents:read);
+  //   owner / admin ⇒ từ chối; mật khẩu chỉ nằm trong tệp riêng (0600 nơi hệ điều hành hỗ trợ), không in ra màn hình; tệp nằm ngoài git
+  const t1 = op(['tenant', 'add', 'ops-b', '--name', 'Tenant B'], { DB_SET_ROLE: RT });
+  assert.equal(t1.status, 0, t1.stdout + t1.stderr);
+  assert.match(t1.stdout, /^TENANT ops-b added; OWNER owner@ops-b\.local — password in \.owner-signin-ops-b\.txt/m, t1.stdout);
+  const tFile = path.join(app, '.owner-signin-ops-b.txt');
+  const tSign = readFileSync(tFile, 'utf8');
+  assert.match(tSign, /^tenant=ops-b$/m); assert.match(tSign, /^must_change_password=true$/m);
+  assert.ok(!(t1.stdout + t1.stderr).includes(/^password=(.*)$/m.exec(tSign)[1]), 'mật khẩu chủ B không in ra màn hình');
+  if (!win) assert.equal(statSync(tFile).mode & 0o777, 0o600);
+  const t2 = op(['tenant', 'add', 'ops-b'], { DB_SET_ROLE: RT });
+  assert.equal(t2.status, 1, t2.stdout + t2.stderr);
+  assert.match(t2.stderr, /^CONFLICT: /m, t2.stderr);
+  const u1 = op(['user', 'add', 'main', 'viewer@main.local', '--role', 'viewer'], { DB_SET_ROLE: RT });
+  assert.equal(u1.status, 0, u1.stdout + u1.stderr);
+  assert.match(u1.stdout, /^USER viewer@main\.local \(viewer\) added to tenant main/m, u1.stdout);
+  const uSign = readFileSync(path.join(app, '.user-signin-main-viewer@main.local.txt'), 'utf8');
+  assert.ok(!(u1.stdout + u1.stderr).includes(/^password=(.*)$/m.exec(uSign)[1]), 'mật khẩu viewer không in ra màn hình');
+  for (const role of ['owner', 'admin']) {
+    const no = op(['user', 'add', 'main', `${role}2@main.local`, '--role', role], { DB_SET_ROLE: RT });
+    assert.equal(no.status, 1, no.stdout + no.stderr);
+    assert.match(no.stderr, /^VALIDATION_ERROR: /m, no.stderr);
+  }
+  const gi = readFileSync(path.join(app, '.gitignore'), 'utf8');
+  assert.match(gi, /^\.owner-signin-\*\.txt$/m); assert.match(gi, /^\.user-signin-\*\.txt$/m);
   const doc = spawnSync('pnpm', ['run', '--silent', 'doctor', '--json'], { cwd: app, env: { ...env, DB_SET_ROLE: RT }, encoding: 'utf8', timeout: 300_000, shell: win });
   const rep = JSON.parse(doc.stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop() ?? 'null');
   assert.equal(doc.status, 0, `doctor: ${(doc.stdout + doc.stderr).slice(-1500)}`);
@@ -193,6 +224,23 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     const oa = await fetch(`http://127.0.0.1:${s2.port}/api/v1/openapi.json`);
     assert.equal(oa.status, 200);
     assert.equal((await oa.json()).openapi, '3.1.0');
+    // [2026-12-28 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — mẫu bật console: trang /console/ phục vụ từ gói @bizcity/server (không CDN), hello.note có màn ⇒ nút Records mở được
+    // [2026-12-28 11:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — chủ 2026-12-28: console chỉ cho vai cao nhất; khách nhận 404 như console tắt, đăng nhập ở /signin/ trung tính
+    const B = `http://127.0.0.1:${s2.port}`;
+    for (const u of ['/console/', '/console/web-shell/components.js']) assert.equal((await fetch(B + u)).status, 404, `khách: ${u} ⇒ 404`);
+    assert.equal((await fetch(`${B}/signin/`)).status, 200, 'trang đăng nhập trung tính');
+    const tk = (await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tenantCode: kv.tenant, email: kv.email, password: newPw }) })).json()).data.accessToken;
+    const nx = await fetch(`${B}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${tk}` } });
+    assert.equal((await nx.json()).data.next, '/console/', 'chủ được đưa vào console');
+    const cookie = nx.headers.getSetCookie().find((c) => c.startsWith('bizcity_console=')).split(';')[0];
+    const page = await fetch(`${B}/console/`, { headers: { cookie } });
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<script type="importmap">/);
+    assert.equal((await fetch(`${B}/console/web-shell/components.js`, { headers: { cookie } })).status, 200, 'web-shell đi trong gói server');
+    const ins = await (await fetch(`${B}/api/v1/system/inspect/traces`, { headers: { authorization: `Bearer ${tk}` } })).json();
+    assert.equal(typeof ins.data?.enabled, 'boolean', 'Bàn soi gắn sẵn cho chủ: ' + JSON.stringify(ins).slice(0, 200));
+    const scr = await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/meta/screens`, { headers: { authorization: `Bearer ${tk}` } })).json();
+    assert.ok(scr.data.screens.some((x) => (x.entity ?? x.key) === 'hello.note'), JSON.stringify(scr).slice(0, 300));
   } finally { s2.child.kill(); await s2.done; }
 
   // [2026-12-28 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-05 (CER-A4) — module đóng gói thả vào app: `bizcity module pack` một module ngoài app ⇒ `bizcity module install <gói>`

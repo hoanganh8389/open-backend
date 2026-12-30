@@ -9,8 +9,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { csdlMoi, themDonVi, nguoi, skip } from './_csdl.mjs';
+import { csdlMoi, themDonVi, nguoi, skip, trongDonVi } from './_csdl.mjs';
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:11 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật), như mọi test lõi
 const url = await csdlMoi('oc_t_ban_sao');
 const FIX = fileURLToPath(new URL('./ban-sao/app-thu.mjs', import.meta.url));
 const TOOL = fileURLToPath(new URL('../../../tools/sinh-ban-sao.mjs', import.meta.url));
@@ -62,7 +63,7 @@ const row = (id, version, data, deleted = false, ref = { code: data?.code ?? 'X'
 const page = (rows, cursor) => ({ data: rows, meta: { cursor, as_of: '2026-12-01T12:00:00.000Z', has_more: false, owner: OWNER } });
 const src = { peer: 'ketoan-1', axis: 'item' };
 const proj = replicaProjector(matHangKeToan);
-const apply = (p, s = src) => db.transaction().execute((trx) => syncReceiver.applyPage(trx, t1, s, p, { onApply: proj }));
+const apply = (p, s = src) => trongDonVi(db, t1, (trx) => syncReceiver.applyPage(trx, t1, s, p, { onApply: proj }));
 const rows = async () => (await c.query('SELECT remote_id, code, name, uom, price::text AS price, active, kind, since::text AS since, deleted, version, owner_epoch, ref_code FROM thu_ban_sao_item WHERE tenant_id = $1 ORDER BY remote_id', [t1])).rows;
 
 test('RLS bật và ép buộc trên bảng sinh ra', { skip }, async () => {
@@ -81,11 +82,11 @@ test('feed đổ vào bảng có kiểu: thêm, sửa, bia mộ giữ dòng; c�
 
 test('dòng sai kiểu ⇒ CẢ TRANG huỷ, con trỏ đứng yên, bảng không đổi', { skip }, async () => {
   const before = await rows();
-  const cur = await db.transaction().execute((trx) => syncReceiver.cursor(trx, t1, src));
+  const cur = await trongDonVi(db, t1, (trx) => syncReceiver.cursor(trx, t1, src));
   const e = await apply(page([row('I3', 30, { code: 'SP-3', name: 'Sữa' }), row('I4', 31, { code: 'SP-4', name: 'Cà phê', price: 'mười nghìn' })], 'c3')).catch((x) => x);
   assert.match(e.message, /I4 từ ketoan-1 sai kiểu ở price/);
   assert.deepEqual(await rows(), before, 'I3 cũng không vào (cả trang huỷ)');
-  assert.equal(await db.transaction().execute((trx) => syncReceiver.cursor(trx, t1, src)), cur);
+  assert.equal(await trongDonVi(db, t1, (trx) => syncReceiver.cursor(trx, t1, src)), cur);
   const k = await apply(page([row('I5', 32, { code: 'SP-5', name: 'Kẹo', kind: 'khac' })], 'c3')).catch((x) => x);
   assert.match(k.message, /sai kiểu ở kind/, 'enum ngoài danh sách');
 });

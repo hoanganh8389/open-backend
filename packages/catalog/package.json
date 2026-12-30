@@ -1,6 +1,9 @@
 {
   "name": "@bizcity/catalog",
   "version": "0.9.18",
+  "engines": {
+    "node": ">=22.12"
+  },
   "license": "GPL-2.0-or-later",
   "private": true,
   "description": "Common Catalog Modules (ADR-0002, PHASE-005 · 35): danh mục TRUNG LẬP NGÀNH dùng chung cho app chạy độc lập — mỗi module con một nguồn migration riêng, bật theo instance và theo đơn vị, ghi qua service của lõi (lớp master) sau cổng chủ dữ liệu. Kế toán không cài gói này.",
@@ -32,7 +35,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/hoanganh8389/open-backend.git",
+    "url": "https://github.com/hoanganh8389/open-silk.git",
     "directory": "packages/catalog"
   },
   "files": [

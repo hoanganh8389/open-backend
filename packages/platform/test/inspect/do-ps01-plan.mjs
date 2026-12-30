@@ -8,7 +8,7 @@ const pg = (await import('pg')).default;
 const { donViTai } = await import('../_stab-load.mjs');
 const db = new URL(url).pathname.slice(1);
 const c = new pg.Client({ connectionString: url }); await c.connect();
-await c.query(readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8'));
+await c.query((readFileSync(new URL('../golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('../golden/test-grant.sql', import.meta.url), 'utf8')));
 for (const s of ["session_preload_libraries = 'auto_explain'", 'auto_explain.log_min_duration = 0', 'auto_explain.log_analyze = on', 'auto_explain.log_buffers = on', 'auto_explain.log_nested_statements = on']) await c.query(`ALTER DATABASE ${db} SET ${s}`);
 await c.end();
 const N = Number(process.argv[2] ?? 10000);

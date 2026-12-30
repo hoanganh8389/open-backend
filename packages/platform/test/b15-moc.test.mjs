@@ -7,7 +7,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { sql } from 'kysely';
-import { csdlMoi, themDonVi, skip } from './_csdl.mjs';
+import pg from 'pg';
+import { csdlMoi, themDonVi, skip, trongDonVi } from './_csdl.mjs';
 
 const root = mkdtempSync(path.join(tmpdir(), 'b15-'));
 mkdirSync(path.join(root, 'docs/contracts'), { recursive: true });
@@ -17,6 +18,7 @@ writeFileSync(path.join(root, 'docs/contracts/bizcity-settings.registry.json'), 
 }));
 process.env.BIZCITY_APP_ROOT = root;
 
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:07 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_b15');
 const S = await import('../dist/core/settings.js');
 const { clearPorts } = await import('../dist/core/ports.js');
@@ -42,15 +44,18 @@ before(async () => {
   if (!url) return;
   t = await themDonVi(url, 'b15-1');
   // bảng của open-ketoan (bản thu gọn): kỳ kế toán + khoá kỳ + bể chờ nạp
-  await sql`CREATE TABLE fiscal_periods (id bigint PRIMARY KEY, tenant_id bigint, year int, month int, start_date date, end_date date)`.execute(db);
-  await sql`CREATE TABLE period_locks (id bigint PRIMARY KEY, tenant_id bigint, period_id bigint, doc_type text, branch_id bigint)`.execute(db);
-  await sql`CREATE TABLE intake_inbox (id bigint PRIMARY KEY, tenant_id bigint, status text)`.execute(db);
-  await sql.raw(`INSERT INTO fiscal_periods VALUES (1, ${t}, 2026, 10, '2026-10-01', '2026-10-31'), (2, ${t}, 2026, 11, '2026-11-01', '2026-11-30');
+  // [2026-12-29 05:07 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng của app tạo bằng kết nối chủ (như migration của app) rồi cấp cho vai ứng dụng
+  const c0 = new pg.Client({ connectionString: url }); await c0.connect();
+  try {
+    await c0.query('CREATE TABLE fiscal_periods (id bigint PRIMARY KEY, tenant_id bigint, year int, month int, start_date date, end_date date); CREATE TABLE period_locks (id bigint PRIMARY KEY, tenant_id bigint, period_id bigint, doc_type text, branch_id bigint); CREATE TABLE intake_inbox (id bigint PRIMARY KEY, tenant_id bigint, status text); GRANT SELECT ON fiscal_periods, period_locks, intake_inbox TO oc_app');
+    await c0.query(`INSERT INTO fiscal_periods VALUES (1, ${t}, 2026, 10, '2026-10-01', '2026-10-31'), (2, ${t}, 2026, 11, '2026-11-01', '2026-11-30');
     INSERT INTO period_locks VALUES (1, ${t}, 1, '*', NULL);
-    INSERT INTO intake_inbox VALUES (1, ${t}, 'open'), (2, ${t}, 'trial'), (3, ${t}, 'done')`).execute(db);
+    INSERT INTO intake_inbox VALUES (1, ${t}, 'open'), (2, ${t}, 'trial'), (3, ${t}, 'done')`);
+  } finally { await c0.end(); }
 });
 after(async () => { S.resetSettingImpactSource(); clearPorts(); await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 05:07 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — mỗi giao dịch là của đơn vị t (core/settings-actions.ts:177 ← core/actions.ts:585 gắn đơn vị trước khi gọi)
+const tx = (fn) => trongDonVi(db, t, fn);
 
 test('chưa đăng ký nguồn: không có kỳ khoá, bể chờ 0 — lõi không đọc fiscal_periods / intake_inbox', { skip }, async () => {
   S.resetSettingImpactSource();

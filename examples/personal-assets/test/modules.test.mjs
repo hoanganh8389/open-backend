@@ -91,10 +91,12 @@ const ensureBuilt = async () => {
   if (!existsSync(lockFile)) spawnSync(process.execPath, [RUN, 'modules', 'install', 'insurance', '--by', 'test reviewer'], { env: process.env });
   A = await import('../app.mjs');
   built = await A.buildPersonalAssetsApp({ seed: true, extraWorkspaces: ['other'] });
+  // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the app runs on the core's createServer: start it (state READY) so the core's readiness route answers
+  await built.server.start({ port: 0 });
   H = (key) => (method, u, body) => built.app.inject({ method, url: u, headers: { 'x-api-key': key, ...(method !== 'GET' ? { 'idempotency-key': `k-${Math.random()}` } : {}) }, ...(body ? { payload: body } : {}) });
   other = H(built.issueKey(A.ownerAuth(built.others.other.tenantId, built.others.other.userId)));
 };
-after(async () => { if (built) { await built.app.close(); await built.db.destroy(); } });
+after(async () => { if (built) await built.server.close(); });
 const P1 = { provider: 'Bảo Việt', policy_no: 'bv-2026-001', asset_name: 'Xe máy', starts_on: '2026-01-01', ends_on: '2026-12-31', premium: '1200000' };
 
 test('DX-AT-10b after restart the module runs on its own schema: screens, menu, CRUD, exact totals, workspace isolation', { skip }, async () => {
@@ -103,7 +105,7 @@ test('DX-AT-10b after restart the module runs on its own schema: screens, menu, 
   assert.deepEqual(built.modules.installReport.installed, ['insurance']);
   const owner = H(built.key);
   const ready = (await built.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' })).json();
-  assert.equal(ready.ok, true); assert.deepEqual(ready.modules, { insurance: 'loaded' });
+  assert.equal(ready.ok, true); assert.deepEqual(ready.data.modules, { insurance: 'loaded' }); // healthInfo of the app, inside the core's envelope
   const menu = (await owner('GET', '/api/v1/meta/menu')).json().data.groups.flatMap((g) => g.items.map((i) => i.label));
   assert.deepEqual(menu, ['Tài sản', 'Bảo hiểm']);
   const c = await owner('POST', '/api/v1/m/insurance/policies', P1);

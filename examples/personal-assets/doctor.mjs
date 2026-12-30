@@ -163,7 +163,8 @@ export const CHECKS = [
     for (const [name, port] of Object.entries(PORTS)) {
       if (await portFree(port)) { out.push(`${port} free`); continue; }
       const ours = await fetch(`http://127.0.0.1:${port}/${name === 'app' ? 'api/v1/system/health/ready' : ''}`, { signal: AbortSignal.timeout(1500) })
-        .then(async (x) => (name === 'app' ? 'checks' in (await x.json()) : (await x.text()).includes('pa-mode'))).catch(() => false);
+        // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the app answers with the core's readiness envelope: data.checks (ready) or error.details.checks (not ready)
+        .then(async (x) => { if (name !== 'app') return (await x.text()).includes('pa-mode'); const j = await x.json(); return 'checks' in (j.data ?? j.error?.details ?? {}); }).catch(() => false);
       if (!ours) return { status: 'warn', message: `port ${port} (${name}) is used by another program`, remedy: `stop it, or pass --port <n> to run.mjs ${name === 'app' ? 'dev' : 'preview'}` };
       out.push(`${port} already serving the ${name === 'app' ? 'app' : 'mockup'}`);
     }

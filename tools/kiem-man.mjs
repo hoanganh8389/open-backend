@@ -57,5 +57,7 @@ if (isMain) {
   }
   const sc = read(path.join(root, 'docs/tools'), /\.selfcheck\.js$/).length;
   console.log(`kiem-man: ${screens} màn · ${sc} self-check · ${found.length} phát hiện · sổ nợ ${debt.length} · mới ${fresh.length} — ${fresh.length ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
+  // [2026-12-29 03:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì thoát khác 0 cả khi thiếu --check (trừ --ghi đã ghi sổ nợ)
+  if (fresh.length && !flag('--ghi')) process.exitCode = 1;
   if (flag('--check') && fresh.length) process.exit(1);
 }

@@ -23,6 +23,7 @@ const S = await import('../dist/core/settings.js');
 const E = await import('../dist/core/errors.js');
 const { ERROR_CODES } = await import('@bizcity/contracts');
 const { db } = await import('../dist/db/client.js');
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 
 let t1, c;
 before(async () => {
@@ -34,13 +35,16 @@ before(async () => {
   await c.query('CREATE TABLE branches (id bigint PRIMARY KEY, tenant_id bigint NOT NULL)');
   await c.query('INSERT INTO don_vi_thu VALUES (5, $1), (6, $1)', [t1]);
   await c.query('INSERT INTO branches VALUES (7, $1)', [t1]);
+  // [2026-12-29 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: bảng của app do test tạo phải cấp cho vai ứng dụng, như migration của app
+  await c.query('GRANT SELECT ON don_vi_thu, branches TO oc_app');
   // [2026-11-29 01:09 AM Johnny Chu - Chu Hoàng Anh] S004-W2-10 — bậc branch: chi nhánh có thật do CHỦ danh mục xác nhận qua cổng MASTERDATA (không còn SQL branches ở lõi)
   const { providePort } = await import('../dist/core/ports.js');
   const { MASTERDATA } = await import('../dist/core/masterdata-port.js');
   providePort(MASTERDATA, () => ({ orgScopes: async (ids) => ({ branch: Object.fromEntries(ids.branch.filter((x) => x === '7').map((x) => [x, { code: 'CN7' }])), warehouse: {}, orgUnit: {} }) }));
 });
 after(async () => { await c?.end(); await db.destroy(); });
-const tx = (fn) => db.transaction().execute(fn);
+// [2026-12-29 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — oc_app: setSetting / getSetting chạy thật trong action / subscriber (đơn vị đã gắn) ⇒ gắn đơn vị như vậy
+const tx = (fn) => withKnownTenant(db, t1, () => db.transaction().execute(fn));
 const who = () => ({ tenantId: t1, actor: 'user:1', can: () => true });
 
 test('migration 0006: ràng buộc bậc chỉ kiểm khuôn tên; vẫn giữ "tenant ⇔ scope_id rỗng"', { skip }, async () => {

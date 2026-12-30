@@ -6,6 +6,7 @@
 //   Đỏ-trước: cùng module, KHÔNG truyền host (hành vi cũ) ⇒ được nhận im lặng — chính là lỗ hổng F3 / F4 / F5; module không khai trường mới chạy như cũ.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import pg from 'pg';
 import { sql } from 'kysely';
 import { csdlMoi, skip } from './_csdl.mjs';
 
@@ -104,8 +105,12 @@ test('installModules + host trên Postgres: F5 khung nhìn bizcity_read.* thiế
   const sg = await L.installModules([reads('doc-cn-sg', { degradation: { 'data.read-views': 'readonly' }, requires: { capabilities: ['data.read-views'] } })], { by: 'test', hashOf: L.hashOfIdentity, connectionString: url, host });
   assert.deepEqual(sg.installed, ['doc-cn-sg']); assert.equal(sg.degraded[0].reasons[0].need, 'data.read-views');
 
-  await sql`CREATE SCHEMA IF NOT EXISTS bizcity_read`.execute(db);
-  await sql`CREATE OR REPLACE VIEW bizcity_read.branches AS SELECT 1 AS id`.execute(db);
+  // [2026-12-29 02:38 AM Johnny Chu - Chu Hoàng Anh] CER-A2 — khung nhìn là dữ liệu gieo của test: tạo bằng kết nối CHỦ (như migration ở production), không bằng `db` (dưới DB_SET_ROLE=oc_app không có quyền CREATE).
+  const owner = new pg.Client({ connectionString: url }); await owner.connect();
+  try {
+    await owner.query('CREATE SCHEMA IF NOT EXISTS bizcity_read');
+    await owner.query('CREATE OR REPLACE VIEW bizcity_read.branches AS SELECT 1 AS id');
+  } finally { await owner.end(); }
   const co = await L.installModules([reads('doc-cn')], { by: 'test', hashOf: L.hashOfIdentity, connectionString: url, host });
   assert.deepEqual(co.errors, []); assert.deepEqual(co.installed, ['doc-cn']); assert.deepEqual(co.degraded, []);
 });

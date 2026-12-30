@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+// [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — đo đường quick start của người mới, từ gói phát hành, không checkout lõi:
+//   đóng gói như tools/dong-goi.mjs (chỉ GỌI công cụ đó, gốc file:), đọc ĐÚNG khối lệnh `bizcity:quickstart` trong templates/tarball-app/README.md, chạy từng
+//   lệnh trong thư mục tạm ngoài kho trên một CSDL rỗng mới, ghi giờ từng bước (init · install · migrate · install-modules · bootstrap · start→ready · first CRUD),
+//   npm cache lạnh (thư mục cache mới mỗi lượt) và ấm (cache đã mồi một lượt không tính), N lượt, trung vị + lớn nhất; kèm máy / node / npm / Postgres.
+//   Đối chiếu README với lời in của init: lệnh init in ra mà README không có ⇒ lượt đó HỎNG (ghi lại, không bỏ qua). Lượt hỏng ghi bước + lỗi, không bịa số.
+//   Không in khoá. Thay thế duy nhất so với README (ghi vào bằng chứng): URL bản phát hành ⇒ tarball vừa đóng (cùng tệp dong-goi tạo; bản chưa đăng).
+//
+//   node packages/cli/scripts/measure-quickstart.mjs --admin-url <postgres url có quyền CREATE DATABASE> [--runs 3] [--modes cold,warm]
+//        [--rel <thư mục gói đã đóng>] [--out docs/receipts/OB09-R2-quickstart]
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+const run = promisify(execFile);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.join(HERE, '..', '..', '..');
+const README = path.join(REPO, 'templates', 'tarball-app', 'README.md');
+const VER = JSON.parse(readFileSync(path.join(REPO, 'packages', 'cli', 'package.json'), 'utf8')).version;
+const WIN = process.platform === 'win32';
+export const STEPS = ['init', 'install', 'migrate', 'install-modules', 'bootstrap', 'start-ready', 'first-crud'];
+export const CURLS = ['GET /api/v1/system/health/ready', 'POST /api/v1/auth/login', 'POST /api/v1/auth/change-password', 'POST /api/v1/auth/login', 'POST /api/v1/hello/notes', 'GET /api/v1/hello/notes'];
+
+/** Lệnh của khối `bizcity:quickstart` (bỏ chú thích, dòng trống). */
+export function quickstartCommands(text) {
+  const m = text.match(/<!-- bizcity:quickstart:start -->\s*```bash\n([\s\S]*?)```\s*<!-- bizcity:quickstart:end -->/);
+  if (!m) throw new Error(`no bizcity:quickstart block in ${README}`);
+  return m[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+}
+
+/** Phân loại một dòng của khối: bước đo + cách chạy. Dòng lạ ⇒ lỗi (README có bước mà phép đo không chạy). */
+export function classify(line) {
+  if (/^export [A-Z_]+=/.test(line)) return { kind: 'export', name: line.slice(7, line.indexOf('=')), value: line.slice(line.indexOf('=') + 1) };
+  if (/^npx .* bizcity init \S+$/.test(line)) return { kind: 'run', step: 'init', argv: line.split(' ') };
+  if (/^cd \S+$/.test(line)) return { kind: 'cd', dir: line.slice(3) };
+  if (line === 'npm install') return { kind: 'run', step: 'install', argv: ['npm', 'install'] };
+  const ops = line.match(/^node --env-file=\.env ops\.mjs (migrate|install|bootstrap)$/);
+  if (ops) return { kind: 'run', step: ops[1] === 'install' ? 'install-modules' : ops[1], argv: line.split(' ') };
+  if (/^node (--env-file=\S+ )+main\.mjs$/.test(line)) return { kind: 'start', step: 'start-ready', argv: line.split(' ') };
+  const c = line.match(/^curl (?:-X (POST) )?(http:\/\/127\.0\.0\.1:(\d+))(\/\S+)/);
+  if (c) return { kind: 'curl', step: line.includes('/system/health/') ? 'start-ready' : 'first-crud', method: c[1] ?? 'GET', path: c[4], port: Number(c[3]), call: `${c[1] ?? 'GET'} ${c[4]}` };
+  throw new Error(`README quick start line the measurement does not know: ${line}`);
+}
+
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+const r1 = (ms) => (ms == null ? null : Math.round(ms / 100) / 10);
+const scrub = (s, secrets) => { let t = String(s ?? ''); for (const x of secrets) if (x) t = t.split(x).join('<redacted>'); return t.replace(/postgres(ql)?:\/\/[^\s"']+/g, 'postgres://<redacted>').split(os.homedir()).join('~').slice(-1500); };
+export const portFree = (p) => new Promise((ok) => { const s = createServer(); s.once('error', () => ok(false)); s.listen(p, '127.0.0.1', () => s.close(() => ok(true))); });
+
+function args(argv) {
+  const o = { runs: 3, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'OB09-R2-quickstart'), adminUrl: process.env.OB09_ADMIN_URL ?? process.env.TEST_DATABASE_URL, rel: null };
+  for (let i = 2; i < argv.length; i++) {
+    const a = argv[i], v = argv[i + 1];
+    if (a === '--runs') { o.runs = Number(v); i++; } else if (a === '--modes') { o.modes = v.split(','); i++; } else if (a === '--out') { o.out = path.resolve(v); i++; } else if (a === '--admin-url') { o.adminUrl = v; i++; } else if (a === '--rel') { o.rel = path.resolve(v); i++; } else throw new Error(`unknown flag ${a}`);
+  }
+  if (!o.adminUrl) throw new Error('need --admin-url (or OB09_ADMIN_URL / TEST_DATABASE_URL): a Postgres URL allowed to CREATE DATABASE');
+  if (!(o.runs >= 1)) throw new Error('--runs must be ≥ 1');
+  return o;
+}
+
+export async function freshDb(adminUrl, name) {
+  const c = new pg.Client({ connectionString: adminUrl }); await c.connect();
+  try { await c.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await c.query(`CREATE DATABASE ${name}`); } finally { await c.end(); }
+  const u = new URL(adminUrl); u.pathname = `/${name}`; return u.toString();
+}
+
+/** Một lượt: chạy khối README từ đầu tới cuối. Trả { ok, steps: {step: ms}, failed?, error? } — không ném. */
+// [2026-12-29 03:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN10 — xuất cho measure-footprint.mjs; probe({ pid, appDir, dbUrl }) chạy SAU bước cuối, khi app còn chạy (không tính giờ) ⇒ r.footprint
+export async function oneRun({ commands, rel, dbUrl, cache, work, probe = null }) {
+  const env = { ...process.env, npm_config_cache: cache, npm_config_update_notifier: 'false', OTEL_SDK_DISABLED: 'true' };
+  for (const k of ['DATABASE_URL', 'JWT_SECRET', 'BIZCITY_SECRETS_KEY', 'DB_SET_ROLE', 'APP_RUNTIME_ROLE', 'PORT', 'NODE_ENV', 'TENANT_CODE', 'TEST_DATABASE_URL', 'OB09_ADMIN_URL', 'npm_config_prefix', 'INIT_CWD']) delete env[k];
+  const steps = Object.fromEntries(STEPS.map((s) => [s, 0]));
+  let cwd = work, server = null, secrets = [], step = 'setup', initNext = [];
+  const tokens = {}; let signin = null; const newPassword = `Qs-${Math.random().toString(36).slice(2)}-Ob9!`;
+  const timed = async (s, fn) => { step = s; const t = performance.now(); try { return await fn(); } finally { steps[s] += performance.now() - t; } };
+  try {
+    for (const line of commands) {
+      const c = classify(line);
+      if (c.kind === 'export') { env[c.name] = c.name === 'DATABASE_URL' ? dbUrl : c.value; continue; }
+      if (c.kind === 'cd') { cwd = path.join(cwd, c.dir); continue; }
+      if (c.kind === 'run') {
+        let argv = c.argv.map((a) => a.replace(/^https:\/\/github\.com\/hoanganh8389\/open-backend\/releases\/download\/v[^/]+\/(bizcity-[a-z-]+-)[^/]+?\.tgz$/, (_m, f) => path.join(rel, `${f}${VER}.tgz`)));
+        if (c.step === 'init') argv = [...argv, '--core-from', rel]; // the only substitution: core from the packed folder (not yet a published release)
+        const [exe, ...rest] = argv;
+        const res = await timed(c.step, () => run(exe === 'node' ? process.execPath : WIN ? `${exe}.cmd` : exe, rest, { cwd, env, encoding: 'utf8', shell: WIN && exe !== 'node', maxBuffer: 1 << 26, timeout: 900_000 }).catch((e) => { e.failed = true; return e; }));
+        if (res.failed) throw Object.assign(new Error(`${line} exited ${res.code}`), { out: `${res.stdout ?? ''}${res.stderr ?? ''}` });
+        if (c.step === 'init') {
+          const app = path.join(cwd, argv[argv.indexOf('init') + 1]);
+          const dotenv = readFileSync(path.join(app, '.env'), 'utf8');
+          secrets = ['JWT_SECRET', 'BIZCITY_SECRETS_KEY'].map((k) => dotenv.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]).filter(Boolean);
+          const out = `${res.stdout}${res.stderr}`;
+          if (secrets.some((s) => out.includes(s))) throw new Error('init printed a secret');
+          initNext = out.split('\n').slice(out.split('\n').findIndex((l) => l.trim() === 'next:') + 1).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && !l.startsWith('cd '));
+          const missing = initNext.filter((l) => !commands.includes(l));
+          if (missing.length) throw new Error(`init prints commands the README quick start does not have: ${missing.join(' | ')}`);
+        }
+        if (c.step === 'bootstrap') signin = Object.fromEntries(readFileSync(path.join(cwd, '.owner-signin.txt'), 'utf8').split(/\r?\n/).filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+        continue;
+      }
+      if (c.kind === 'start') {
+        await timed('start-ready', () => new Promise((ok, no) => {
+          server = spawn(process.execPath, c.argv.slice(1), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+          let log = '';
+          const t = setTimeout(() => no(Object.assign(new Error('no READY line in 120 s'), { out: log })), 120_000);
+          const on = (d) => { log += d; if (/READY /.test(log)) { clearTimeout(t); server.removeAllListeners('exit'); ok(); } };
+          server.stdout.on('data', on); server.stderr.on('data', on);
+          server.on('exit', (code) => { clearTimeout(t); no(Object.assign(new Error(`server exited ${code}`), { out: log })); });
+        }));
+        continue;
+      }
+      // curl: the same request with fetch; placeholders filled from .owner-signin.txt and the previous answers
+      const base = `http://127.0.0.1:${c.port}`;
+      const bodyFor = { 'POST /api/v1/auth/login': () => ({ tenantCode: signin.tenant, email: signin.email, password: tokens.changed ? newPassword : signin.password }), 'POST /api/v1/auth/change-password': () => ({ currentPassword: signin.password, newPassword }), 'POST /api/v1/hello/notes': () => ({ title: 'first note' }) }[c.call];
+      await timed(c.step, async () => {
+        const headers = { ...(bodyFor ? { 'content-type': 'application/json' } : {}), ...(tokens.access && !c.path.startsWith('/api/v1/auth/login') && c.path !== '/api/v1/system/health/ready' ? { authorization: `Bearer ${tokens.access}` } : {}), ...(c.call === 'POST /api/v1/hello/notes' ? { 'idempotency-key': `first-note-${Date.now()}` } : {}) };
+        const res = await fetch(`${base}${c.path}`, { method: c.method, headers, body: bodyFor ? JSON.stringify(bodyFor()) : undefined });
+        const text = await res.text();
+        if (!res.ok) throw Object.assign(new Error(`${c.call} → HTTP ${res.status}`), { out: text });
+        const j = text ? JSON.parse(text) : {};
+        if (c.path === '/api/v1/auth/login') tokens.access = j.data?.accessToken ?? j.accessToken;
+        if (c.path === '/api/v1/auth/change-password') { tokens.changed = true; tokens.access = j.data?.accessToken ?? j.accessToken ?? tokens.access; }
+        if (c.call === 'GET /api/v1/hello/notes' && !text.includes('first note')) throw new Error('the note just created is not in the list');
+      });
+    }
+    step = 'footprint'; const footprint = probe && server ? await probe({ pid: server.pid, appDir: cwd, dbUrl }) : undefined;
+    return { ok: true, steps: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, r1(v)])), total: r1(Object.values(steps).reduce((a, b) => a + b, 0)), ...(footprint ? { footprint } : {}) };
+  } catch (e) {
+    return { ok: false, failedStep: step, error: scrub(e.message, secrets), output: scrub(e.out, secrets), steps: Object.fromEntries(Object.entries(steps).map(([k, v]) => [k, r1(v)])) };
+  } finally {
+    if (server) { server.kill(); await new Promise((ok) => { server.once('exit', ok); setTimeout(ok, 5000); }); }
+  }
+}
+
+export async function machine(adminUrl) {
+  const c = new pg.Client({ connectionString: adminUrl }); await c.connect();
+  let pgVersion, superuser; try { pgVersion = (await c.query('SHOW server_version')).rows[0].server_version; superuser = (await c.query('SELECT rolsuper FROM pg_roles WHERE rolname = current_user')).rows[0]?.rolsuper ?? null; } finally { await c.end(); }
+  const npmV = (await run(WIN ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf8', shell: WIN })).stdout.trim();
+  const cpus = os.cpus();
+  // [2026-12-29 03:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-tien: Math.round ở đây là GB RAM của máy đo, không phải tiền
+  return { os: `${os.type()} ${os.release()} ${os.arch()}`, cpu: cpus[0]?.model?.trim(), cores: cpus.length, memGb: Math.round(os.totalmem() / 2 ** 30), node: process.version, npm: npmV, postgres: pgVersion, superuserLogin: superuser }; // kiem-tien: bỏ qua — làm tròn tổng RAM (GB) để in hồ sơ máy đo, không phải tiền
+}
+
+export function summary(runs) {
+  const ok = runs.filter((r) => r.ok);
+  const by = (k) => ok.map((r) => (k === 'total' ? r.total : r.steps[k]));
+  return { runs: runs.length, passed: ok.length, failed: runs.length - ok.length, median: Object.fromEntries([...STEPS, 'total'].map((k) => [k, ok.length ? r1(median(by(k)) * 1000) : null])), max: Object.fromEntries([...STEPS, 'total'].map((k) => [k, ok.length ? Math.max(...by(k)) : null])), milestones: milestoneStats(ok) };
+}
+
+// [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06: hai mốc người mới quan tâm, cộng từ các bước đã đo (không đo lại): backend đầu tiên = init … start→ready (máy chủ trả ready);
+//   CRUD có xác thực đầu tiên = mốc đó + first-crud (đăng nhập, đổi mật khẩu tạm, đăng nhập lại, tạo + đọc một bản ghi bằng vé). Không có mục tiêu: mục tiêu chờ chủ duyệt (FR07).
+export const FIRST_BACKEND_STEPS = STEPS.slice(0, STEPS.indexOf('start-ready') + 1);
+const sum1 = (xs) => Math.round(xs.reduce((a, b) => a + b, 0) * 10) / 10;
+/** Mốc của một lượt đạt (giây), cộng từ bước. */
+export function milestones(run) {
+  const firstBackendS = sum1(FIRST_BACKEND_STEPS.map((k) => run.steps[k]));
+  return { firstBackendS, firstCrudS: sum1([firstBackendS, run.steps['first-crud']]) };
+}
+function milestoneStats(ok) {
+  const m = ok.map(milestones);
+  const st = (k) => (m.length ? { median: Math.round(median(m.map((x) => x[k])) * 10) / 10, max: Math.max(...m.map((x) => x[k])) } : { median: null, max: null });
+  return { firstBackendS: st('firstBackendS'), firstCrudS: st('firstCrudS') };
+}
+
+// [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06: điều kiện đo, ghi vào bằng chứng ("preconditions stated"); máy / node / npm / Postgres đo được ghi riêng ở machine.
+export const PRECONDITIONS = [
+  'A PostgreSQL server is already running and reachable; the measurement connects with a role allowed to CREATE DATABASE and each run gets a new empty database. Starting PostgreSQL is not counted.',
+  'Node.js and npm are already installed (versions in machine); installing them is not counted.',
+  'The core comes from release tarballs packed from the current source before the runs (packSeconds, not counted); the app is built in a temporary folder outside the repository and never reads a core checkout.',
+  'Network access to the npm registry: cold runs download every registry package into a new empty cache; warm runs share one cache filled by an uncounted priming run.',
+  'Port 4100 on 127.0.0.1 is free; runs are sequential on one machine; other load on the machine or the PostgreSQL server is not controlled.',
+  'Time to first backend = init + install + migrate + install-modules + bootstrap + start-ready; time to first authenticated CRUD = that + first-crud. Measured only: no target is set (owner decision pending, FR07).',
+];
+
+/** Lỗi của một bản ghi đo (rỗng = đạt): đúng khuôn, đo đúng khối README hiện tại, mỗi chế độ có lượt đạt, lượt hỏng có bước + lỗi, số tổng hợp khớp các lượt, mốc và điều kiện được nêu. */
+export function checkRecord(rep, commands) {
+  const out = [];
+  if (rep?.schema !== 'ob09-r2-quickstart@2') return [`schema ${rep?.schema}: need ob09-r2-quickstart@2`];
+  if (JSON.stringify(rep.commands) !== JSON.stringify(commands)) out.push('the record measured another quick start block than the README has now: rerun the measurement');
+  if (rep.source?.dirty !== false) out.push('measured from a dirty working tree');
+  if (JSON.stringify(rep.preconditions) !== JSON.stringify(PRECONDITIONS)) out.push('preconditions missing or not the stated list');
+  for (const k of ['os', 'cpu', 'node', 'npm', 'postgres']) if (!rep.machine?.[k]) out.push(`machine.${k} missing`);
+  if (!rep.modes || !Object.keys(rep.modes).length) out.push('no measured mode');
+  for (const [mode, m] of Object.entries(rep.modes ?? {})) {
+    const ok = m.runs.filter((r) => r.ok);
+    if (!ok.length) out.push(`${mode}: no passing run`);
+    for (const [i, r] of m.runs.entries()) {
+      if (r.ok) { for (const k of STEPS) if (typeof r.steps?.[k] !== 'number') out.push(`${mode} run ${i + 1}: step ${k} not measured`); }
+      else if (!r.failedStep || !r.error) out.push(`${mode} run ${i + 1}: failed run without step and error`);
+    }
+    const want = summary(m.runs);
+    if (JSON.stringify(m.summary) !== JSON.stringify(want)) out.push(`${mode}: summary does not match its runs`);
+  }
+  return out;
+}
+
+function markdown(rep) {
+  const L = [];
+  L.push('# OB09-R2 — quick start from release artifacts, measured', '');
+  L.push(`<!-- generated by packages/cli/scripts/measure-quickstart.mjs on ${rep.generatedAt}; do not edit by hand, rerun the script -->`, '');
+  L.push(`The exact \`bizcity:quickstart\` block of [templates/tarball-app/README.md](../../templates/tarball-app/README.md), run line by line in a temporary folder outside the repository on a new empty PostgreSQL database each run. Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`${rep.source.dirty ? ', working tree had uncommitted changes' : ''}). Seconds, wall clock.`, '');
+  L.push(`Substitution: ${rep.substitution}`, '');
+  L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}${rep.machine.superuserLogin ? ' (the login role is a superuser, so the server reports READY DEGRADED)' : ''}. Packing: ${rep.packSeconds == null ? 'reused folder (not timed)' : `${rep.packSeconds} s (not part of the newcomer path)`}.`, '');
+  L.push('Preconditions:', '', ...rep.preconditions.map((p) => `- ${p}`), ''); // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
+  for (const [mode, m] of Object.entries(rep.modes)) {
+    L.push(`## ${mode} npm cache — ${m.summary.passed}/${m.summary.runs} runs passed`, '', `${m.note}`, '');
+    L.push(`| Step | ${m.runs.map((_, i) => `run ${i + 1}`).join(' | ')} | median | max |`, `|---|${m.runs.map(() => '---:').join('|')}|---:|---:|`);
+    for (const k of [...STEPS, 'total']) L.push(`| ${k} | ${m.runs.map((r) => (r.ok ? (k === 'total' ? r.total : r.steps[k]) : k === r.failedStep ? 'FAILED' : '—')).join(' | ')} | ${m.summary.median[k] ?? '—'} | ${m.summary.max[k] ?? '—'} |`);
+    const ms = m.summary.milestones; // [2026-12-29 11:27 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN06 — LEAN-06
+    L.push('', `Time to first backend (ready): median ${ms.firstBackendS.median ?? '—'} s · max ${ms.firstBackendS.max ?? '—'} s. Time to first authenticated CRUD: median ${ms.firstCrudS.median ?? '—'} s · max ${ms.firstCrudS.max ?? '—'} s.`);
+    for (const [i, r] of m.runs.entries()) if (!r.ok) L.push('', `Run ${i + 1} failed at \`${r.failedStep}\`: ${r.error}`);
+    L.push('');
+  }
+  L.push('Steps: `init` = `npx --yes --package <cli tgz> bizcity init myapp` (fetches the CLI and its core dependencies, then init) · `install` = `npm install` in the app · `migrate` / `install-modules` / `bootstrap` = the three `node --env-file=.env ops.mjs …` lines · `start-ready` = start until `READY` plus `GET health/ready` · `first-crud` = login, change the temporary password, login again, create a `hello.note`, list it.', '');
+  return `${L.join('\n')}\n`;
+}
+
+async function main() {
+  const o = args(process.argv);
+  const commands = quickstartCommands(readFileSync(README, 'utf8'));
+  const calls = commands.map(classify).filter((c) => c.kind === 'curl').map((c) => c.call);
+  if (JSON.stringify(calls) !== JSON.stringify(CURLS)) throw new Error(`README quick start calls ${calls.join(', ')}; the measurement implements ${CURLS.join(', ')}`);
+  const port = commands.map(classify).find((c) => c.kind === 'curl').port;
+  const home = mkdtempSync(path.join(os.tmpdir(), 'ob09r2-'));
+  const relOk = path.relative(REPO, home); if (!(relOk.startsWith('..') || path.isAbsolute(relOk))) throw new Error('temp folder inside the repository');
+  let rel = o.rel, packSeconds = null;
+  if (!rel) {
+    rel = path.join(home, 'rel');
+    const t = performance.now();
+    await run(process.execPath, ['tools/dong-goi.mjs', VER, rel, '--goc', `file:${rel.split(path.sep).join('/')}/`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 });
+    packSeconds = r1(performance.now() - t);
+  }
+  const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
+  const rep = { schema: 'ob09-r2-quickstart@2', preconditions: PRECONDITIONS, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, readme: 'templates/tarball-app/README.md#bizcity:quickstart', commands, substitution: 'the release URL of the CLI tarball in step 2 is replaced by the tarball just packed, and `--core-from <packed folder>` is added to `bizcity init`, so the core packages come from the same packed files instead of a published GitHub Release. Every other line runs as written; `DATABASE_URL` is the new empty database of the run.', machine: await machine(o.adminUrl), packSeconds, modes: {} };
+  const tag = (s) => s.replace(/[^a-z0-9_]/g, '');
+  const warmCache = path.join(home, 'cache-warm');
+  for (const mode of o.modes) {
+    if (!['cold', 'warm'].includes(mode)) throw new Error(`mode ${mode}: cold | warm`);
+    const runs = [];
+    if (mode === 'warm') { // prime once, not counted
+      if (!(await portFree(port))) throw new Error(`port ${port} is busy`);
+      const w = path.join(home, 'warm-prime'); mkdirSync(w);
+      const p = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, tag('ob09r2_q_prime')), cache: warmCache, work: w });
+      rep.warmPrime = p.ok ? { ok: true, total: p.total } : { ok: false, failedStep: p.failedStep, error: p.error };
+    }
+    for (let i = 0; i < o.runs; i++) {
+      if (!(await portFree(port))) { runs.push({ ok: false, failedStep: 'setup', error: `port ${port} is busy`, steps: {} }); continue; }
+      const w = path.join(home, `${mode}-${i + 1}`); mkdirSync(w);
+      const cache = mode === 'cold' ? path.join(home, `cache-cold-${i + 1}`) : warmCache;
+      const r = await oneRun({ commands, rel, dbUrl: await freshDb(o.adminUrl, tag(`ob09r2_q_${mode}_${i + 1}`)), cache, work: w });
+      console.error(`${mode} ${i + 1}/${o.runs}: ${r.ok ? `${r.total} s` : `FAILED at ${r.failedStep}: ${r.error}`}`);
+      runs.push(r);
+    }
+    rep.modes[mode] = { note: mode === 'cold' ? 'A new empty npm cache folder each run (`npm_config_cache`): every registry package is downloaded.' : 'One npm cache folder shared by the runs, filled by one uncounted priming run first.', runs, summary: summary(runs) };
+  }
+  mkdirSync(path.dirname(o.out), { recursive: true });
+  writeFileSync(`${o.out}.json`, `${JSON.stringify(rep, null, 2)}\n`);
+  writeFileSync(`${o.out}.md`, markdown(rep));
+  rmSync(home, { recursive: true, force: true });
+  console.log(`wrote ${o.out}.json and ${o.out}.md`);
+  for (const [m, x] of Object.entries(rep.modes)) console.log(`${m}: ${x.summary.passed}/${x.summary.runs} passed · median total ${x.summary.median.total ?? '—'} s · max ${x.summary.max.total ?? '—'} s`);
+  if (Object.values(rep.modes).some((x) => x.summary.failed)) process.exitCode = 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

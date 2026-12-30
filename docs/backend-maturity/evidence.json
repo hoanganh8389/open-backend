@@ -44,9 +44,9 @@
       ]
     },
     "packages/platform/test/auth-actions.test.mjs": {
-      "sha": "cd01430fff3d16df0f5381d4c7c0075b5d8eb1574245107a9eca8dc5a9f5acc9",
+      "sha": "9f4426030be46679a70b820f69ba3a7a19edd10a444348b13cbf538b99e3b991",
       "exit": 0,
-      "ms": 24613,
+      "ms": 48779,
       "tests": [
         {
           "name": "bộ action: 5 id phiên + 6 id mã một lần, không mở cho trợ lý, gắn HTTP được (input.omit — L-138)",
@@ -89,7 +89,7 @@
           "status": "pass"
         },
         {
-          "name": "làm mới vé: xoay qua cookie; vé truy cập của dòng cũ hết dùng; dùng lại vé đã xoay ⇒ thu hồi CẢ HỌ + bằng chứng",
+          "name": "làm mới vé: xoay qua cookie; vé truy cập của dòng cũ còn dùng; dùng lại vé đã xoay sau khoảng cho phép ⇒ thu hồi CẢ HỌ + bằng chứng",
           "status": "pass"
         },
         {
@@ -115,8 +115,14 @@
         {
           "name": "dọn định kỳ: phiên / mã quá 30 ngày, bộ hãm quá 1 ngày (không còn khoá)",
           "status": "pass"
+        },
+        {
+          "name": "OB-B1: làm mới vé đã hết hạn ⇒ dòng phiên bị đánh dấu expired (RLS đóng khi thiếu đơn vị)",
+          "status": "pass"
         }
-      ]
+      ],
+      "commit": "7f4e71c870bcd18ba816c6d17cec7a929b89691b",
+      "at": "2026-12-29T04:43:50.578Z"
     },
     "packages/platform/test/auth-token-actions.test.mjs": {
       "sha": "77cbb9f50d14aa4b4de768702bd58b8653d86e00250646b443fa3b5b5302f704",
@@ -221,9 +227,9 @@
       ]
     },
     "packages/platform/test/stab-si03-revocation.test.mjs": {
-      "sha": "de9412a9febc582d4b372b9aaa6c16866f064c625e42707222fed912e0d9c6a3",
+      "sha": "3704030579b4a3f39cbf5aabfadad4f5b8133ff8b7402ecfeee2630a84b1351a",
       "exit": 0,
-      "ms": 26010,
+      "ms": 8753,
       "tests": [
         {
           "name": "STAB SI-03 positive: gán owner rồi thu hồi ⇒ yêu cầu kế tiếp không còn owner",
@@ -241,7 +247,9 @@
           "name": "STAB SI-03 known-limit: đường không phiên bản giữ vai cũ trong hạn 15 giây (hạn chưa duyệt)",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:53:01.597Z"
     },
     "packages/platform/test/api-key-resolver.test.mjs": {
       "sha": "e3b232878be72cd112a32bc973bb935b753688481b70fb91466e3892a3adba43",
@@ -259,9 +267,9 @@
       ]
     },
     "packages/platform/test/stab-si01-tenant-isolation.test.mjs": {
-      "sha": "4538aaa8e8c61b572413803e4440edb108150d8377707cef1d17c19b8b1ce50f",
+      "sha": "bb89f57e67fa864adb274bc7482bfa93404705b917b8735377e2b9e6c7e6f356",
       "exit": 0,
-      "ms": 41578,
+      "ms": 9069,
       "tests": [
         {
           "name": "STAB SI-01 positive: cùng đơn vị thì đọc / ghi chú / chuyển trạng thái được (đầu dò không chặn nhầm)",
@@ -279,12 +287,14 @@
           "name": "STAB SI-01 limit: gọi action NGOÀI yêu cầu (việc nền / CLI) ⇒ runAction tự gắn đơn vị của auth, RLS chặn đầu đọc quên lọc như đường yêu cầu",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:32.141Z"
     },
     "packages/platform/test/stab-si02-authorization.test.mjs": {
-      "sha": "9e831b921f0cf05aa59b4d68c4023dbdbea73f8cb8ef64941f14149c2fadb8c3",
+      "sha": "55f12ecea81a87aedec911da1b2fd5ef368bff91d14909b53532be57817a10d8",
       "exit": 0,
-      "ms": 53757,
+      "ms": 9407,
       "tests": [
         {
           "name": "STAB SI-02 positive: chỉ có quyền đọc ⇒ lập phiếu bị FORBIDDEN, không thêm phiếu",
@@ -298,7 +308,9 @@
           "name": "STAB SI-02 negative: đột biến khai nhầm quyền lập phiếu ⇒ thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:41.605Z"
     },
     "packages/platform/test/lint004-tenant-deny.test.mjs": {
       "sha": "11389d45763d94bea8ff359aebb0e983991efa4ee1d3340f539a3795982c2970",
@@ -312,9 +324,9 @@
       ]
     },
     "packages/platform/test/action-negative.test.mjs": {
-      "sha": "e7d0615685f8f71b855489350a5e76d4a1475312dc88fe1f8a8258cbe7747a66",
+      "sha": "6449e800117df4143c018bffbb947d262b420a0ec8656fd744699a944b0a8e88",
       "exit": 0,
-      "ms": 20655,
+      "ms": 5870,
       "tests": [
         {
           "name": "chuyển trạng thái đồng thời: hai lệnh \"gửi\" cùng lúc ⇒ đúng một thắng, một dòng hoạt động",
@@ -344,12 +356,14 @@
           "name": "gọi qua MCP để lách: cùng quyền, cùng khuôn; quyền rủi ro cao trợ lý không làm thay; bằng chứng ghi là AI thay người",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:47.529Z"
     },
     "packages/platform/test/list-action.test.mjs": {
-      "sha": "7c50c8e9c6858ec7441c271c29a126f0edb075ef127a00a9ef0f053cb1b442d5",
+      "sha": "d7bd7e678d549270aee56139a674411b52a4b797fb0cc33d024cb976d45d5b5c",
       "exit": 0,
-      "ms": 17199,
+      "ms": 6247,
       "tests": [
         {
           "name": "ListDef JSON: hợp lệ theo schema bizcity_list@1 của bizcity-platform; khai sai bị chặn ngay lúc khai",
@@ -379,12 +393,14 @@
           "name": "xuất csv: chặn chèn công thức ở ô văn bản; số âm vẫn là số",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "b190c02d0628a4bd7949526c32fae7cf69d639dc",
+      "at": "2026-12-28T20:47:07.034Z"
     },
     "packages/platform/test/search.test.mjs": {
-      "sha": "5c076e8bf3d17d2050cbcabc08a1c2ac4635e42833b6c2dd15a4962a273eb35e",
+      "sha": "5a989fd98208a28cb3fcb5b3fdd99a88cde590c085c235781edc403c8baaf728",
       "exit": 0,
-      "ms": 10684,
+      "ms": 5090,
       "tests": [
         {
           "name": "nguồn: entity có cột search tự là nguồn (dòng chính = name); chứng từ là nguồn; khai sai cột ⇒ lỗi",
@@ -398,12 +414,14 @@
           "name": "tìm: lọc theo nguồn; % _ là chữ, không phải ký tự đại diện; q quá ngắn ⇒ lỗi; nguồn lạ ⇒ VALIDATION_ERROR; không khớp ⇒ không nhóm nào",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:52.673Z"
     },
     "packages/platform/test/stab-ps02-query-budget.test.mjs": {
-      "sha": "1bcfb8dc43ad49145036255a768ab5ba2f31c2fec37163628096d6a7f878d12f",
+      "sha": "fde32598f62c77cc2f982393282928a8dc99724225393050db6f43b030b3226b",
       "exit": 0,
-      "ms": 33170,
+      "ms": 8829,
       "tests": [
         {
           "name": "STAB PS-02 positive: đọc hoạt động với 1 và 25 ghi chú ⇒ cùng số câu, không nhóm n1",
@@ -417,7 +435,9 @@
           "name": "STAB PS-02 negative: đột biến đọc hoạt động kiểu N+1 ⇒ số câu tăng theo N, thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "0e4cabe95b8cd085354f00c0c8975fe86b7a93c4",
+      "at": "2026-12-28T22:02:17.449Z"
     },
     "packages/platform/test/lf03-lean-collection-journey.test.mjs": {
       "sha": "9b04d10109b237ccddc8732be97cbad73abfcf33b37504afe6f55194fca0b6e1",
@@ -443,9 +463,9 @@
       ]
     },
     "packages/platform/test/migrate.test.mjs": {
-      "sha": "dda5e028fd0ba6e1fc381f35b776ac8050b697f595d6617c0fcc1eff3004c3f9",
+      "sha": "e10135370f00910616088824a5382fb7a9c7485264e020152defda81c01297bd",
       "exit": 0,
-      "ms": 27879,
+      "ms": 14156,
       "tests": [
         {
           "name": "gộp nhiều nguồn theo tên, bỏ tệp không phải NNNN_*.sql",
@@ -495,7 +515,9 @@
           "name": "TE-AT-23: tệp đã áp bị sửa ⇒ dừng TRƯỚC khi áp tệp mới, nêu tên tệp; chấp nhận có lý do; dòng cũ ghi lần đầu; MIGRATION_CHECKSUM thấy đúng tệp",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "1adccabf693e977534dc939b49edd749ebbe67ba",
+      "at": "2026-12-29T19:23:15.898Z"
     },
     "packages/platform/test/schema-snapshot.test.mjs": {
       "sha": "95e21155c96b75b36f836be91470d3677e0b84d3233b7247489b010264149322",
@@ -622,9 +644,9 @@
       ]
     },
     "packages/platform/test/stab-di02-idempotency.test.mjs": {
-      "sha": "bfb8cc4ff3bed53eaf83c18e674eada5b0f501f7d06afd4faf888d892680a779",
+      "sha": "a1cb7a10ebde0cbaf26b79cea04519bbd1ba80d2fa3441a92cc01d68b622e616",
       "exit": 0,
-      "ms": 19748,
+      "ms": 5576,
       "tests": [
         {
           "name": "STAB DI-02 positive: gửi lại cùng khoá, cùng người, cùng nội dung ⇒ một phiếu, cùng docRef",
@@ -638,7 +660,9 @@
           "name": "STAB DI-02 negative: đột biến bỏ khoá idempotency ⇒ gửi lại tạo phiếu thứ hai, thuộc tính bắt được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "c365530a45ab1913e9dfb045057235d2e13fb2fa",
+      "at": "2026-12-28T20:33:58.316Z"
     },
     "packages/platform/test/stab-bc01-public-surface.test.mjs": {
       "sha": "255e32af4bf899c8d09dc109b21d9015ef71a625154c70fde9ce54e817c1af1b",
@@ -725,9 +749,9 @@
       ]
     },
     "packages/platform/test/ob07-client-sdk.test.mjs": {
-      "sha": "d9b26c22a4e4d4b0e900a38b0d1498c6840fdf16bb5f380cc70d48c819729ccf",
+      "sha": "b7a37b755d21910eb513758c0008a7ca819be441d050681402516f04c89d6f37",
       "exit": 0,
-      "ms": 18877,
+      "ms": 16449,
       "tests": [
         {
           "name": "routesFromOpenApi: {id} ⇒ :id, đọc không phải ghi; bỏ thao tác không có x-bizcity-action",
@@ -742,7 +766,11 @@
           "status": "pass"
         },
         {
-          "name": "làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; vé làm mới cũ dùng lại bị từ chối",
+          "name": "làm mới phiên: vé hết hạn ⇒ một lần refresh (xoay) rồi gửi lại; đăng xuất rồi thì vé làm mới cũ bị từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "vé làm mới vừa bị máy khách khác đổi: nhận vé truy cập, BỎ vé cũ, hết hạn thì 401; máy khách kia không bị đăng xuất",
           "status": "pass"
         },
         {
@@ -758,13 +786,13 @@
           "status": "pass"
         }
       ],
-      "commit": "8ec42e69b2550a51527d64314a6ec0e186ad782f",
-      "at": "2026-12-28T11:49:02.833Z"
+      "commit": "7f4e71c870bcd18ba816c6d17cec7a929b89691b",
+      "at": "2026-12-29T04:44:07.099Z"
     },
     "packages/web-shell/test/dang-nhap.test.mjs": {
-      "sha": "9af629f30cfdf3c34f00fbf4ad8bd4e8c51c6760e76da075056927110cab1fb8",
+      "sha": "35c401c751d47d1b4119f87307144316581500af9ae77bb0b3ccf295a462cb3e",
       "exit": 0,
-      "ms": 40182,
+      "ms": 12844,
       "tests": [
         {
           "name": "thuần: mã đơn vị theo tên miền thắng ô nhập; rỗng thì không gửi; email bỏ khoảng trắng, mật khẩu giữ nguyên",
@@ -794,7 +822,9 @@
           "name": "qua HTTP: mật khẩu tạm ⇒ ChangePasswordScreen (u9 ④); lõi chặn việc khác tới khi đổi; đổi xong vào được",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:53:14.536Z"
     },
     "packages/web-shell/test/nguoi-dung.test.mjs": {
       "sha": "60ec9e25157bd25280c9ce4ef4807549b61cdb2c2ff845fc290df0e1e7d751e4",
@@ -929,9 +959,9 @@
       ]
     },
     "packages/cli/test/doctor.test.mjs": {
-      "sha": "f4775e046561876e002980e7fe891e49bc84faaa4e9ed5026952168fc80b6667",
+      "sha": "93ad9c0aa0d25ec6174f569b71dcdbbd442f8bf9dc3f052d71c82f47da567f51",
       "exit": 0,
-      "ms": 177378,
+      "ms": 82449,
       "tests": [
         {
           "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
@@ -945,7 +975,9 @@
           "name": "doctor --tim = tools/tim-loi.mjs --json (cùng hàm search); thiếu từ khoá / không có bản mã / --limit sai ⇒ thoát 2",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:06.639Z"
     },
     "packages/cli/test/module-new.test.mjs": {
       "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
@@ -1002,9 +1034,9 @@
       ]
     },
     "packages/platform/test/app-webhook.test.mjs": {
-      "sha": "a442650d54ceaf56f7ade848e44c746eda4bdc5447fb810da6784e7b962f4263",
+      "sha": "df9b5c7d4577f72d2e4fc3c8a09f5f6f5b7491727202148d8001319bbed79a11",
       "exit": 0,
-      "ms": 6834,
+      "ms": 4694,
       "tests": [
         {
           "name": "webhook: thân là phong bì sự kiện 1.3 (có tenantId), header + chữ ký như cũ; 2xx ⇒ xong, không gửi lại",
@@ -1034,12 +1066,14 @@
           "name": "sau chuyển: webhook hết lượt ⇒ dead nhưng KHÔNG chặn sự kiện sau cùng subject (như trước); mọi lỗi vẫn là tạm thời",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:12.429Z"
     },
     "packages/server/test/at25-outbox.test.mjs": {
-      "sha": "18504620cf17c6fabfd839f0c328b3cf1f2af5c51c2d23f7523140bd841fe6d3",
+      "sha": "a63927252c350568cbd70277ce11ee9d0609d35e174098694796be4b714a4deb",
       "exit": 0,
-      "ms": 29752,
+      "ms": 24289,
       "tests": [
         {
           "name": "chuẩn bị: bảng hiệu ứng + đơn vị",
@@ -1061,35 +1095,55 @@
           "name": "AT-25 ca 3b: close() êm khi handler đang chạy ⇒ CHỜ handler xong rồi mới đóng; hiệu ứng commit đúng một lần",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:53:38.919Z"
     },
     "packages/platform/test/ob10-sse.test.mjs": {
-      "sha": "36680a6cb3e1fd32ee39b3516df40fd6116f6c887e24317fb23492b3aaaf0ca0",
+      "sha": "39ab81a65ff210dc6a02e6c0bfd7e38745772d7ac1ed08a3fe068ba842a9252f",
       "exit": 0,
-      "ms": 12195,
+      "ms": 11977,
       "tests": [
         {
-          "name": "đăng ký: chưa đăng nhập 401, khoá API 403, con trỏ sai 400",
+          "name": "đăng ký: chưa đăng nhập 401, khoá API không phải phiên ⇒ từ chối, con trỏ sai 400",
           "status": "pass"
         },
         {
-          "name": "giao: chỉ tin gửi riêng + theo quyền đang có, đúng đơn vị, id tăng dần; nối lại bằng Last-Event-ID không lặp, không sót",
+          "name": "giao: chỉ tin gửi riêng + theo quyền đang có, đúng đơn vị; nối lại bằng Last-Event-ID không lặp, không sót",
           "status": "pass"
         },
         {
-          "name": "mỗi lần giao kiểm lại: người dùng bị cho nghỉ giữa chừng ⇒ end inactive, luồng đóng, không giao tin sau",
+          "name": "quyền tính lại mỗi lần giao: vai bổ sung bị thu hồi giữa luồng ⇒ ngừng giao tin theo quyền đó (luồng vẫn mở, tin riêng vẫn tới)",
+          "status": "pass"
+        },
+        {
+          "name": "phiên bị thu hồi giữa luồng ⇒ end revoked; người bị cho nghỉ ⇒ đóng; không giao tin sau",
+          "status": "pass"
+        },
+        {
+          "name": "vé hết hạn giữa luồng ⇒ end expired",
+          "status": "pass"
+        },
+        {
+          "name": "không hổng: giao dịch ghi xong sau mang id nhỏ hơn ⇒ tin sau bị giữ tới khi tin trước xong, rồi giao đúng thứ tự",
+          "status": "pass"
+        },
+        {
+          "name": "con trỏ của đơn vị khác / quá cửa sổ ⇒ event reset tường minh rồi giao từ hiện tại",
           "status": "pass"
         },
         {
           "name": "hết đời luồng ⇒ end reconnect; quá số luồng một người ⇒ 429; đóng thì trả chỗ",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:24.442Z"
     },
     "packages/platform/test/file-links.test.mjs": {
-      "sha": "29e5d55eca6a1bf9aea44c50ac5509c4d233677b5fea5bb288b7a7439d49cd79",
+      "sha": "eaa6982dac7c1fbd59e08f14928e1d68f040744868705fd1f73692a3fb6ae77a",
       "exit": 0,
-      "ms": 10739,
+      "ms": 5970,
       "tests": [
         {
           "name": "vé (thuần): đúng ⇒ đọc được; sửa một ký tự / sai khuôn ⇒ FILE_LINK_INVALID; quá hạn ⇒ FILE_LINK_EXPIRED; không giải nội dung trước khi chữ ký đúng",
@@ -1111,12 +1165,14 @@
           "name": "quyền: không có documents:read ⇒ FORBIDDEN; trợ lý không xin được; hạn ngoài khung ⇒ lỗi",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "0e4cabe95b8cd085354f00c0c8975fe86b7a93c4",
+      "at": "2026-12-28T22:02:23.473Z"
     },
     "packages/platform/test/import-nen.test.mjs": {
-      "sha": "bef2ad3ea006c4800926530fb488a6fbb23047845637c1d9d47bbaeeca63bb00",
+      "sha": "b0e3de6b1c1a13932a1e43684dea1f6984f0e504dd713d50ea12dea0b2f81775",
       "exit": 0,
-      "ms": 43319,
+      "ms": 12985,
       "tests": [
         {
           "name": "khai báo: import-start có ở thực thể ghi được, input .omit được (gắn HTTP làm vậy — L-138), không mở cho trợ lý / MCP",
@@ -1158,7 +1214,9 @@
           "name": "dọn hằng ngày: việc quá hạn giữ ⇒ xoá dòng (và tệp nếu còn — việc chờ \"Ghi\" bị bỏ quá 7 ngày)",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "b190c02d0628a4bd7949526c32fae7cf69d639dc",
+      "at": "2026-12-28T20:47:20.076Z"
     },
     "packages/platform/test/jobs.test.mjs": {
       "sha": "e4889f625507395521d3351932790c35e0f8579f2d6f8da582ec74ba22e94c74",
@@ -1192,9 +1250,9 @@
       ]
     },
     "packages/platform/test/jobs-run-at.test.mjs": {
-      "sha": "499208b5b5d5a4db0b0bbba3094c1f09126d424c372de9f896529bafefa3ab89",
+      "sha": "8c851a8ff39e03be6d3cc7da27777ae37ecb7a30595088b8f682a2a1d9126b57",
       "exit": 0,
-      "ms": 14774,
+      "ms": 2898,
       "tests": [
         {
           "name": "delayMs: chưa tới giờ ⇒ không chạy; việc thường cùng loại vẫn chạy (không bị chặn); tới giờ ⇒ chạy đúng một lần",
@@ -1212,12 +1270,14 @@
           "name": "kiểm lúc xếp: cả runAt lẫn delayMs, runAt sai, quá 366 ngày, delayMs âm / không nguyên ⇒ lỗi; giao dịch huỷ ⇒ không có việc hẹn",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:27.381Z"
     },
     "packages/platform/test/notify-rules.test.mjs": {
-      "sha": "3d8bb9c0698763ed25493fe48469335f99409919da3fa7ea62ee109c01122cb1",
+      "sha": "50b261faf100856f85d07ecaab5ea265647d0444e17c42fe12177bb4135c2222",
       "exit": 0,
-      "ms": 12299,
+      "ms": 4595,
       "tests": [
         {
           "name": "khai báo sai bị chặn ngay lúc nạp; một subscriber mỗi kênh",
@@ -1235,7 +1295,9 @@
           "name": "chuông: người có quyền thấy thông báo theo quyền, đánh dấu đã đọc; người không có quyền không thấy; khoá API bị chặn; tuỳ chọn",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:38.717Z"
     },
     "packages/platform/test/ob13-notify-outside-tx.test.mjs": {
       "sha": "ce953940a06857b29ab0be13fb4dcdb0c1f6fa0349948866847198db4f52ed6a",
@@ -1257,9 +1319,9 @@
       ]
     },
     "packages/platform/test/s046-luot-b-mcp.test.mjs": {
-      "sha": "1e87f936ff3cac1e8611fb4c053774186ce4a2486149d036294a8f4cd9479128",
+      "sha": "49895c8049e9bf555368545cccd7cd8acbab9d961cc96e99db899116e0e7f505",
       "exit": 0,
-      "ms": 14931,
+      "ms": 5086,
       "tests": [
         {
           "name": "chưa đăng nhập ⇒ 401; initialize trả serverInfo + lời dẫn của app; thông báo không có id ⇒ 202",
@@ -1281,7 +1343,9 @@
           "name": "zodToJson: trường có mặc định không bắt buộc ở phía vào",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "6e714b8fbe400e22b06015c42fa7a22a61dcdac7",
+      "at": "2026-12-28T20:17:14.041Z"
     },
     "packages/platform/test/at20-drill-restore.test.mjs": {
       "sha": "3f48719b48dd613d6b151081a31e53bbf81d9ff87bb439831ac7815569053ec4",
@@ -1495,9 +1559,9 @@
       "at": "2026-12-28T12:28:46.711Z"
     },
     "packages/platform/test/ob12-job-timeout.test.mjs": {
-      "sha": "b6849cd660e53154155947ccf21135ae29b7f6ccff45fea1d0c6f3eea2453147",
+      "sha": "1816a9f01cf36e96662ab8b4643017ba49f35a32eb7019e128c3070daccd385c",
       "exit": 0,
-      "ms": 9606,
+      "ms": 6642,
       "tests": [
         {
           "name": "khai báo: timeoutMs ngoài 1 – 15 phút hoặc không nguyên ⇒ lỗi ngay",
@@ -1516,13 +1580,13 @@
           "status": "pass"
         }
       ],
-      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
-      "at": "2026-12-28T12:29:03.932Z"
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:34.070Z"
     },
     "packages/platform/test/ob-l3-dispatcher-notify.test.mjs": {
-      "sha": "fc4f0e249d0c7721c13d683681b8c607a353b9173158c7f6423b8e8b199aa031",
+      "sha": "dccb31cb54f1861de9ddba6564c6391369924e401fa015c14c53113fbb6cfc17",
       "exit": 0,
-      "ms": 23362,
+      "ms": 34836,
       "tests": [
         {
           "name": "(a) handler luôn ném: mỗi lần đếm một lượt, hết maxAttempts (mặc định 8) ⇒ dead, không gọi nữa, thấy qua core.events.status",
@@ -1541,8 +1605,8 @@
           "status": "pass"
         }
       ],
-      "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
-      "at": "2026-12-28T12:29:27.381Z"
+      "commit": "274dc75fd51040b676df2522be54ef105c2bbd89",
+      "at": "2026-12-29T02:54:13.823Z"
     },
     "packages/platform/test/ob13-r2-bundled-senders.test.mjs": {
       "sha": "9a58b699ac942806f9d2fe1cdb9293963c4ce563e487dd2b69c8406a7d82459d",
@@ -1646,6 +1710,1336 @@
       ],
       "commit": "5eb717f21c8a36a19963b615ae16f576c82abcfb",
       "at": "2026-12-28T12:33:00.162Z"
+    },
+    "packages/cli/test/ob01-r2-init.test.mjs": {
+      "sha": "03ca3f6e4e82941870d66ae42d16b403c33ebe3d2957dca17c778817cdd74147",
+      "exit": 0,
+      "ms": 67945,
+      "tests": [
+        {
+          "name": "init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có tệp ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "init → các lệnh in ra → chủ đăng nhập → tạo + đọc hello.note (Postgres thật, gói đã đóng, ngoài kho)",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:52:26.715Z"
+    },
+    "packages/platform/test/ob03-r2a-access.test.mjs": {
+      "sha": "4bb2242c105c8d23d7c828dc67e1f58da503f8b8bb559c20d845283a9db061c5",
+      "exit": 0,
+      "ms": 4063,
+      "tests": [
+        {
+          "name": "khai access sai bị chặn lúc nạp",
+          "status": "pass"
+        },
+        {
+          "name": "đóng mặc định: chỉ sinh thao tác đã nêu, mỗi action mang quyền của đúng thao tác",
+          "status": "pass"
+        },
+        {
+          "name": "permissions cũ giữ nguyên nghĩa: list = view = read; create = update = delete = write",
+          "status": "pass"
+        },
+        {
+          "name": "cửa runAction đòi đúng quyền của thao tác (CSDL thật, vai oc_app)",
+          "status": "pass"
+        }
+      ],
+      "commit": "bd78bb91ef7b85db8dfe06c9376205591de77995",
+      "at": "2026-12-28T20:40:47.694Z"
+    },
+    "packages/platform/test/ob03-r2a-api.test.mjs": {
+      "sha": "34dee2d5c5f70dc9b3c63d76e8b0e428d6c39e3b083f9926dc1c73e3182f2664",
+      "exit": 0,
+      "ms": 3812,
+      "tests": [
+        {
+          "name": "SDK xuất defineCollection đúng hàm của Platform",
+          "status": "pass"
+        },
+        {
+          "name": "app cũ (permissions read / write) và app mới (access) qua tsc --strict; khai sai kiểu bị bắt",
+          "status": "pass"
+        },
+        {
+          "name": "khai không quyền vẫn bị chặn lúc chạy; permissions cũ chạy như trước (đủ action, entityMeta như cũ)",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:52:43.752Z"
+    },
+    "packages/platform/test/ob-b1-system-scope.test.mjs": {
+      "sha": "7ed673d69a46e76b45e91b6406ef8e443010b7e84a6dde758f33057b8a948509",
+      "exit": 0,
+      "ms": 2830,
+      "tests": [
+        {
+          "name": "yêu cầu của đơn vị A: chỉ dòng của A + dòng hệ thống (tenant_id NULL)",
+          "status": "pass"
+        },
+        {
+          "name": "withSystemScope: thấy mọi đơn vị chỉ bên trong fn; xong (kể cả khi fn ném) giao dịch quay về RLS của đơn vị",
+          "status": "pass"
+        },
+        {
+          "name": "chỉ đúng giá trị all mở phạm vi; ghi cho đơn vị khác bị WITH CHECK chặn ngoài phạm vi hệ thống",
+          "status": "pass"
+        },
+        {
+          "name": "bước 2 (0039) fail-closed: ngoài ngữ cảnh đơn vị chỉ thấy dòng hệ thống, không ghi được dòng của đơn vị nào",
+          "status": "pass"
+        },
+        {
+          "name": "bước 2: hai đơn vị không thấy nhau; withKnownTenant gắn đúng MỘT đơn vị, không đổi đơn vị của ngữ cảnh đã có",
+          "status": "pass"
+        },
+        {
+          "name": "phiên mới (chưa đặt tenant_scope, chưa đặt tenant_id): thiếu đơn vị ⇒ ĐÚNG false (không NULL); dòng hệ thống ⇒ true; đơn vị gắn ⇒ true",
+          "status": "pass"
+        },
+        {
+          "name": "tự kiểm RLS (readiness / doctor): phiên mới ⇒ đạt; thân ra NULL (d43885d5) hoặc mở ⇒ không đạt; trả thân 0039 ⇒ đạt",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:52:46.626Z"
+    },
+    "packages/platform/test/ob-b1-explicit-tenant.test.mjs": {
+      "sha": "59bf1fdc5d364c03591138b01120a90a7d1da53c7c2b433b0758e052fc9d186c",
+      "exit": 0,
+      "ms": 3328,
+      "tests": [
+        {
+          "name": "runDiagnostics ngoài yêu cầu, đơn vị có dòng sai ⇒ warn kèm chỗ sai (không phải empty)",
+          "status": "pass"
+        },
+        {
+          "name": "sendNotification ngoài yêu cầu ⇒ ghi được dòng của đơn vị đã cho",
+          "status": "pass"
+        },
+        {
+          "name": "getSetting ngoài yêu cầu ⇒ giá trị đã lưu, không rơi về mặc định",
+          "status": "pass"
+        },
+        {
+          "name": "resolvePolicy ngoài yêu cầu ⇒ bản đã đăng ký, không undefined",
+          "status": "pass"
+        },
+        {
+          "name": "thư viện ngoài yêu cầu (db gốc): đề xuất, cấu hình, xác nhận thấy dòng của đơn vị",
+          "status": "pass"
+        },
+        {
+          "name": "readSealRows ngoài yêu cầu ⇒ đủ dòng bằng chứng của khoảng (niêm phong không ghi ngày rỗng)",
+          "status": "pass"
+        },
+        {
+          "name": "pruneAuth ngoài yêu cầu ⇒ xoá phiên đã hết hạn quá 30 ngày của đơn vị",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:52:49.999Z"
+    },
+    "packages/platform/test/ob05-r2-migration-draft.test.mjs": {
+      "sha": "16ae4ce20517889713c92d2f8a3eeeda26184e1a6da421b0affb764cc1668715",
+      "exit": 0,
+      "ms": 5290,
+      "tests": [
+        {
+          "name": "chuẩn hoá mặc định: bỏ ép kiểu, ngoặc, nháy quanh số",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL mới ⇒ bản nháp tạo đủ; đọc read only, không đổi schema",
+          "status": "pass"
+        },
+        {
+          "name": "áp bản nháp rồi chạy lại ⇒ không còn khác, không có tệp",
+          "status": "pass"
+        },
+        {
+          "name": "thêm trường ⇒ chỉ ADD COLUMN; trường bắt buộc không mặc định ⇒ thêm nullable + dòng SET NOT NULL để duyệt",
+          "status": "pass"
+        },
+        {
+          "name": "bỏ trường ⇒ từ chối, không có SQL",
+          "status": "pass"
+        },
+        {
+          "name": "thu hẹp / đổi kiểu ⇒ từ chối; nới kiểu ⇒ ALTER TYPE; đổi nullable / mặc định ⇒ ALTER",
+          "status": "pass"
+        },
+        {
+          "name": "bảng có sẵn thiếu RLS / chỉ mục ⇒ bổ sung; lớp không hỗ trợ ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "L-265: không có DATABASE_URL ⇒ NOT_READY MIGRATION_DRAFT_NO_OWNER_URL, không lùi về pool / vai trò ứng dụng",
+          "status": "pass"
+        }
+      ],
+      "commit": "6e714b8fbe400e22b06015c42fa7a22a61dcdac7",
+      "at": "2026-12-28T20:16:52.593Z"
+    },
+    "packages/cli/test/ob05-r2-migrate-draft.test.mjs": {
+      "sha": "a715bc92b8fcdc574ad718c9ae015401e56a9a32392864351f44957fb224b8ca",
+      "exit": 0,
+      "ms": 24469,
+      "tests": [
+        {
+          "name": "migrate draft: chưa áp ⇒ dừng; tạo nháp; nháp chờ duyệt ⇒ dừng; áp rồi chạy lại ⇒ không khác",
+          "status": "pass"
+        },
+        {
+          "name": "migrate draft: thêm trường ⇒ chỉ ADD COLUMN; --dry-run không ghi; bỏ trường ⇒ từ chối, thoát 1, không tệp",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:53:18.656Z"
+    },
+    "packages/platform/test/ob07-r1-packed-client.test.mjs": {
+      "sha": "b6235d56c3e440067b72f599cb91570a2ab023488c1d25f028409d58ef8a1909",
+      "exit": 0,
+      "ms": 12222,
+      "tests": [
+        {
+          "name": "gói phát hành: không import tên gói ngoài dependencies / peerDependencies (không rò workspace)",
+          "status": "pass"
+        },
+        {
+          "name": "ngoài kho: đăng nhập → làm mới → tạo / đọc / sửa / lưu trữ → tự làm mới khi vé hết hạn → đăng xuất (HTTP + Postgres thật)",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:53:30.928Z"
+    },
+    "packages/platform/test/lean03-scoped-external-client.test.mjs": {
+      "sha": "74bef53bd99a5b6eca12b3e3fe552ff1000fdf3049f8a5cfbdbb97aa84e205b8",
+      "exit": 0,
+      "ms": 13162,
+      "tests": [
+        {
+          "name": "gói cài không đọc bí mật quản trị của máy chủ (JWT_SECRET / DATABASE_URL / khoá API)",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-03: khách ngoài kho, vai giới hạn ⇒ CRUD được; quản trị / đơn vị khác / vai chỉ đọc bị chặn; CSDL nguyên vẹn",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:53:44.140Z"
+    },
+    "packages/cli/test/ob09-r2-quickstart-readme.test.mjs": {
+      "sha": "4864375dbaa5d3ee80cebd9c65f925b88d271256b2a32a34f7bf1d22f925e2d9",
+      "exit": 0,
+      "ms": 543,
+      "tests": [
+        {
+          "name": "khối quick start: mọi dòng là bước đo được; curl đúng chuỗi phép đo chạy; init trỏ CLI cùng phiên bản",
+          "status": "pass"
+        },
+        {
+          "name": "lệnh init in ra ⊆ khối README, cùng thứ tự",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:07.228Z"
+    },
+    "packages/cli/test/ob09-r2-receipt.test.mjs": {
+      "sha": "7a7036ea1c4db6a246dc75e27a31bde97397f8bb0830836abb1378371a4a6f0a",
+      "exit": 0,
+      "ms": 637,
+      "tests": [
+        {
+          "name": "biên nhận OB09-R2: khuôn, máy, commit đo có trong kho",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận OB09-R2: câu lệnh = khối quick start hiện tại của README mẫu",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận OB09-R2 (cold): N ≥ 3, mọi lượt qua, đủ bước, trung vị / lớn nhất tính lại đúng",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận OB09-R2 (warm): N ≥ 3, mọi lượt qua, đủ bước, trung vị / lớn nhất tính lại đúng",
+          "status": "pass"
+        }
+      ],
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.342Z"
+    },
+    "packages/platform/test/ob15-rate-limit.test.mjs": {
+      "sha": "c99bd0dc0a821d73cdf01b288f1fcea775cd07fb206315b5fd847a518436e799",
+      "exit": 0,
+      "ms": 4542,
+      "tests": [
+        {
+          "name": "OB15 người gọi quá giới hạn ⇒ 429 RATE_LIMITED + Retry-After + vỏ lỗi chuẩn; cửa sổ mới ⇒ lại được",
+          "status": "pass"
+        },
+        {
+          "name": "OB15 giới hạn theo đơn vị: đơn vị 1 hết hạn mức không chặn đơn vị 2",
+          "status": "pass"
+        },
+        {
+          "name": "OB15 khách theo IP; X-Forwarded-For giả bị bỏ qua khi không có proxy tin cậy, chỉ được tin khi socket là proxy đã khai",
+          "status": "pass"
+        },
+        {
+          "name": "OB15 route miễn: health, config.rateLimit=false, nhóm limits:false; nhóm có hạn mức riêng",
+          "status": "pass"
+        },
+        {
+          "name": "OB15 khoá sai lặp lại ⇒ IP bị hãm (429) cả với khoá sai tiếp theo; người dùng hợp lệ cùng IP vẫn qua",
+          "status": "pass"
+        },
+        {
+          "name": "OB15 không bật ⇒ không giới hạn (hành vi cũ)",
+          "status": "pass"
+        },
+        {
+          "name": "OB15 createServer: tắt mặc định; rateLimit bật ⇒ 429 trên route API, health vẫn trả lời",
+          "status": "pass"
+        }
+      ],
+      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
+      "at": "2026-12-28T19:55:47.201Z"
+    },
+    "packages/platform/test/ob16-silk-ref.test.mjs": {
+      "sha": "d1cb293bcabb52c8d0ad9ad75d3770e7cc28523f2967db2aaf4c128705d414eb",
+      "exit": 0,
+      "ms": 10191,
+      "tests": [
+        {
+          "name": "OB16 tham chiếu đúng của một Silk chuẩn ⇒ ĐẠT; digest = sha256 tệp .silk.md ở bản ghim",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 id bịa / sai digest / sai version / sai dạng ⇒ TỪ CHỐI với mã riêng",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 không chứng minh được ⇒ đóng khi lỗi: ref / commit chưa có, catalog sai khuôn",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 biên nhận qua tiến trình riêng: Silk đúng ⇒ thoát 0; có một Silk bịa ⇒ thoát 1 và không tính; không có Silk ⇒ thoát 1",
+          "status": "pass"
+        },
+        {
+          "name": "L-277: CLI không --at ⇒ chạy ở HEAD (ref / check), không in cách dùng",
+          "status": "pass"
+        },
+        {
+          "name": "L-278: pinned không --at dùng SOURCE.coreRef; --at ghi đè",
+          "status": "pass"
+        }
+      ],
+      "commit": "772be51f1823750573dc4d4bee80a9fb92309042",
+      "at": "2026-12-29T16:10:55.192Z"
+    },
+    "packages/server/test/ob08-console.test.mjs": {
+      "sha": "280c862d895869518a1a01bbe962064789e46e9e7751d7e197a0870c56df3974",
+      "exit": 0,
+      "ms": 29504,
+      "tests": [
+        {
+          "name": "model: route ⇄ hash, the URL is the only source of where the user is",
+          "status": "pass"
+        },
+        {
+          "name": "model: four states of every screen (o7) — loading · empty · error with code · no permission · session ended",
+          "status": "pass"
+        },
+        {
+          "name": "model: locked buttons say why and how; rows of o2 / o4 / o5 / o6",
+          "status": "pass"
+        },
+        {
+          "name": "model: o2 row count from list meta; o5 one column per active role",
+          "status": "pass"
+        },
+        {
+          "name": "console off (default) ⇒ no route under /console/, not even the page",
+          "status": "pass"
+        },
+        {
+          "name": "console on ⇒ fixed files with a strict CSP; no listing, no path escape, no secret in any file",
+          "status": "pass"
+        },
+        {
+          "name": "what the console reads: an owner sees collections, screens, modules, routes; a reader with no permission is refused by the server",
+          "status": "pass"
+        },
+        {
+          "name": "not shown: a guest, a signed-in non-admin, a forged or stale pass get the same 404 as \"console off\" for /console and every console file",
+          "status": "pass"
+        },
+        {
+          "name": "the sign-in page is neutral: it names no console and serves none of the console code",
+          "status": "pass"
+        },
+        {
+          "name": "inspector: the owner reads core.inspect.*; a non-admin and a guest are refused by the server",
+          "status": "pass"
+        },
+        {
+          "name": "production: INSPECTOR=sampled (the template default) boots with the inspector on; INSPECTOR=dev is still refused",
+          "status": "pass"
+        },
+        {
+          "name": "o2 count + o5 roles: list meta.total with count=estimate; roles/effective for the owner only; no role write route",
+          "status": "pass"
+        },
+        {
+          "name": "model p2 / p3: routes, availability, job rows with locked Run now, consumer rows, writes only after confirmation",
+          "status": "pass"
+        },
+        {
+          "name": "p2 / p3 on a real server: the console adds no route; the app mounts the ops actions; the owner reads and writes through them; a reader is refused by the server",
+          "status": "pass"
+        },
+        {
+          "name": "model p3 Live: SSE parser across chunks, the chip state from every frame, back-off",
+          "status": "pass"
+        },
+        {
+          "name": "p3 Live on a real server: the app mounts the stream (extend); the owner gets ready + a notification + end; a reset on an unknown cursor; a guest is refused",
+          "status": "pass"
+        },
+        {
+          "name": "model p5 · p6: route, operations of the document, body template, request, curl with $TOKEN, write only after confirmation with a new key",
+          "status": "pass"
+        },
+        {
+          "name": "p5 · p6 on a real server: the owner's document builds requests that the server answers; a write needs a key; a reader's document leaves writes out and the server refuses them",
+          "status": "pass"
+        },
+        {
+          "name": "model p4: route, rows, mode line, sampling button with reasons, sample write only after confirmation, evidence id and verdict",
+          "status": "pass"
+        },
+        {
+          "name": "p4 on a real server: the owner reads recent requests, one trace, its links and pack, and the evidence of a write; sampling is refused outside sampled mode; a reader is refused",
+          "status": "pass"
+        },
+        {
+          "name": "model p1: route with target + record, the record form, sizes, upload refusals, link request, revoke only after confirmation",
+          "status": "pass"
+        },
+        {
+          "name": "model p2 cancel: lock with the reason, one of event id / cron slot, nothing sent until ticked, the refusals in words",
+          "status": "pass"
+        },
+        {
+          "name": "p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused",
+          "status": "pass"
+        }
+      ],
+      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
+      "at": "2026-12-29T18:52:42.076Z"
+    },
+    "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
+      "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
+      "exit": 0,
+      "ms": 6798,
+      "tests": [
+        {
+          "name": "tác tử dùng khoá API: không tự duyệt được; người dùng (phiên) duyệt ⇒ ghi đúng một lần; dùng lại token ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "tác tử dùng phiên của người dùng: cùng phiên không tự duyệt; người khác không duyệt; chính người đó từ phiên khác duyệt được",
+          "status": "pass"
+        },
+        {
+          "name": "token hết hạn ⇒ không duyệt được; tác tử không dùng dòng duyệt làm token",
+          "status": "pass"
+        }
+      ],
+      "commit": "6e714b8fbe400e22b06015c42fa7a22a61dcdac7",
+      "at": "2026-12-28T20:17:20.930Z"
+    },
+    "packages/server/test/lean05-restart-restore.test.mjs": {
+      "sha": "17642d5c3e4b9d17ee5f45353f68e8f4cfa6815790bab79d51884c7e5a656031",
+      "exit": 0,
+      "ms": 50355,
+      "tests": [
+        {
+          "name": "LEAN-05: restart, backup and restore keep the data and the access rules (server as the runtime role)",
+          "status": "pass"
+        }
+      ],
+      "commit": "ecc66e625bcbf263596fcde196b11e499168efe1",
+      "at": "2026-12-28T20:56:06.316Z"
+    },
+    "packages/platform/test/ob16-external-receipt.test.mjs": {
+      "sha": "5feda82980db6adc0ccb55e1ff9b0c86fd9df2dded3153665b000cba2668b659",
+      "exit": 0,
+      "ms": 1761,
+      "tests": [
+        {
+          "name": "OB16 bản ghim thật: sha256 khớp SOURCE.json, tham chiếu Silk ĐẠT; nguồn ghi đủ repo + commit + PR",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 đỏ trước: lệch một byte ⇒ PIN_HASH_MISMATCH (thoát 1); sửa sha256 ghim ⇒ lệch; thiếu tệp ⇒ PIN_FILE_MISSING",
+          "status": "pass"
+        },
+        {
+          "name": "OB16 bản ghim băm đúng nhưng tham chiếu Silk sai digest (đã sửa cả sha256 ghim) ⇒ vẫn TỪ CHỐI ở bước Silk",
+          "status": "pass"
+        }
+      ],
+      "commit": "4c7ded810f2b48efa489b381b608e1ac1cf4090e",
+      "at": "2026-12-28T20:41:52.473Z"
+    },
+    "packages/platform/test/ob10-domain-stream.test.mjs": {
+      "sha": "96d97b3a522ce49e654327730c8fc6646e439f534aec0809ac213e162deef782",
+      "exit": 0,
+      "ms": 20051,
+      "tests": [
+        {
+          "name": "khai báo: loại sai khuôn / quyền sai khuôn / fields rỗng, trùng, sai khuôn / khai lại khác ⇒ ném; khai lại y hệt được",
+          "status": "pass"
+        },
+        {
+          "name": "đăng ký: 401 chưa đăng nhập; khoá API (dù có quyền) ⇒ 403; loại chưa khai ⇒ 400; không quyền đọc loại nào ⇒ 403; con trỏ sai ⇒ 400",
+          "status": "pass"
+        },
+        {
+          "name": "chỉ khoá trong danh sách trắng ra luồng; loại chưa khai và đơn vị khác không ra; nối lại bằng Last-Event-ID không hổng, không lặp",
+          "status": "pass"
+        },
+        {
+          "name": "quyền tính lại mỗi lần giao: vai bổ sung bị thu hồi giữa luồng ⇒ ngừng giao (luồng vẫn mở)",
+          "status": "pass"
+        }
+      ],
+      "commit": "bc674d3440fbe58a879723d23079a8d09bc13e50",
+      "at": "2026-12-28T20:57:17.982Z"
+    },
+    "packages/platform/test/ob03-r2b-rows.test.mjs": {
+      "sha": "8c2443e3d7b1f479b937b79c610abed71ff71f646ffaf0865c66b3434fccfa1e",
+      "exit": 0,
+      "ms": 5869,
+      "tests": [
+        {
+          "name": "xem: dòng chi nhánh mình ⇒ được; chi nhánh khác (thấy qua RLS) ⇒ FORBIDDEN kèm mã lý do; đơn vị khác ⇒ NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "thêm: nơi lấy từ giá trị đã kiểm; chi nhánh không có quyền ⇒ FORBIDDEN, không ghi",
+          "status": "pass"
+        },
+        {
+          "name": "sửa: kiểm dòng đã lưu; chuyển sang chi nhánh không có quyền ⇒ FORBIDDEN; đơn vị / người lập trong thân yêu cầu bị bỏ qua",
+          "status": "pass"
+        },
+        {
+          "name": "xoá = lưu trữ: chi nhánh khác ⇒ FORBIDDEN; chi nhánh mình ⇒ lưu trữ (không xoá cứng)",
+          "status": "pass"
+        },
+        {
+          "name": "nhập: từng dòng như một lần thêm (một dòng sai nơi ⇒ không ghi dòng nào); nhập nền với place ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "collection khai permissions cũ: không kiểm theo dòng (như trước)",
+          "status": "pass"
+        },
+        {
+          "name": "khai place sai ⇒ chặn lúc nạp",
+          "status": "pass"
+        }
+      ],
+      "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
+      "at": "2026-12-28T21:28:35.220Z"
+    },
+    "packages/platform/test/ob03-r2c-list.test.mjs": {
+      "sha": "70f665027e4e6917ad22986c26ef12eed2a61caef6904ebe51d61b7e9616898c",
+      "exit": 0,
+      "ms": 5830,
+      "tests": [
+        {
+          "name": "danh sách: toàn đơn vị thấy hết; chi nhánh chỉ thấy chi nhánh mình; \"chỉ của mình\" chỉ thấy dòng mình lập; đơn vị khác không thấy",
+          "status": "pass"
+        },
+        {
+          "name": "danh sách khớp get (requireDocument) cho từng người × từng dòng",
+          "status": "pass"
+        },
+        {
+          "name": "xuất ngay và tìm qua cùng lọc; xuất nền có lọc theo dòng ⇒ từ chối",
+          "status": "pass"
+        },
+        {
+          "name": "collection khai permissions cũ: danh sách không lọc theo dòng (như trước)",
+          "status": "pass"
+        },
+        {
+          "name": "creatorLimit: hỏi bộ tính — không điều kiện ⇒ any; creator self ⇒ self; tách nhiệm ⇒ not_self; không luật ⇒ none",
+          "status": "pass"
+        },
+        {
+          "name": "toàn đơn vị không điều kiện: không lọc theo dòng ⇒ xuất nền không bị chặn vì lọc",
+          "status": "pass"
+        }
+      ],
+      "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
+      "at": "2026-12-28T21:28:41.111Z"
+    },
+    "packages/platform/test/ob03-r2-view-window.test.mjs": {
+      "sha": "8ea205c02c881f120722b0359613bdc8381596be28933117cdf12c2f6a29f465",
+      "exit": 0,
+      "ms": 7616,
+      "tests": [
+        {
+          "name": "danh sách == get cho từng người × từng dòng, có cửa sổ xem (biên 30 / 31 ngày, dòng không ngày, hai cửa sổ, cửa sổ + của mình)",
+          "status": "pass"
+        },
+        {
+          "name": "đúng dòng mong đợi theo cửa sổ (không chỉ \"khớp nhau\")",
+          "status": "pass"
+        },
+        {
+          "name": "listLimits: tuổi lớn nhất theo người lập, từ explain",
+          "status": "pass"
+        }
+      ],
+      "commit": "ff02c357e7704295e3f18542bc40ee96a773d9f2",
+      "at": "2026-12-28T21:28:48.783Z"
+    },
+    "packages/server/test/ob15-r2-slo.test.mjs": {
+      "sha": "c22f7d0e861a4df24a91ec8856bbf794179b2f27d148cfeda500a7a599bdc847",
+      "exit": 0,
+      "ms": 467286,
+      "tests": [
+        {
+          "name": "OB15-R2 evidence: RTO / RPO / latency recorded from ≥ 3 measured runs, consistent, targets = the owner's approval",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 negative: the validator refuses fewer runs, edited stats, a missing profile, a self-approved target, another latency SLO",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 size record: RTO on a ~1 GB dump, ≥ 3 runs, consistent (measured off the board)",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 live: one restore drill gives back exactly the export snapshot and is ready after restore + migrate",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 parallel restore: jobs 4 runs pg_restore --jobs=4 and gives back the same snapshot; a bad jobs value is refused before anything is touched",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 size record with jobs: restoreJobs and --jobs in every run, or the record is refused",
+          "status": "pass"
+        },
+        {
+          "name": "OB15-R2 size record preconditions: container, port, dedicated flag and notes, or the record is refused",
+          "status": "pass"
+        }
+      ],
+      "commit": "1232f694f5d089d64a2e066ffc33945acade581d",
+      "at": "2026-12-29T15:42:55.316Z"
+    },
+    "packages/platform/test/ob12-cron.test.mjs": {
+      "sha": "76a05c3df0539f7f5eb872abc4bc0849c72a0ed933103c923784eda61be95775",
+      "exit": 0,
+      "ms": 71841,
+      "tests": [
+        {
+          "name": "phân tích cron: 5 trường, khoảng / bước / danh sách, thứ 7 = Chủ nhật; ngày và thứ cùng giới hạn ⇒ khớp một trong hai; sai khuôn ⇒ ném",
+          "status": "pass"
+        },
+        {
+          "name": "giờ mùa (America/New_York): 02:30 ngày nhảy giờ không tồn tại ⇒ không có lượt; 01:30 ngày lùi giờ xảy ra hai lần ⇒ một lượt",
+          "status": "pass"
+        },
+        {
+          "name": "lượt lỡ (hàm thuần): latest bù đúng lượt gần nhất trong một chu kỳ (≤ 24 giờ) với kind catch-up; skip không bù; đúng giờ là clock",
+          "status": "pass"
+        },
+        {
+          "name": "tick + dispatcher thật: mỗi (đơn vị, slot) một lượt, gắn đúng đơn vị; latest bù sau khi dừng, skip không; tick lặp không chạy lại",
+          "status": "pass"
+        },
+        {
+          "name": "giờ lặp qua tickClock thật: 01:30 New York tick ở cả hai lần (EDT, EST) ⇒ một sự kiện, một lượt chạy",
+          "status": "pass"
+        },
+        {
+          "name": "hai TIẾN TRÌNH cùng tick một thời điểm ⇒ mỗi (đơn vị, slot) đúng một sự kiện",
+          "status": "pass"
+        },
+        {
+          "name": "tạm dừng = tắt module ở đơn vị: lượt có sự kiện nhưng bị bỏ qua (skipped), đơn vị khác vẫn chạy",
+          "status": "pass"
+        },
+        {
+          "name": "core.jobs.cancel: huỷ một lượt chờ theo slot (bằng chứng), lượt đó không chạy; huỷ lại ⇒ CONFLICT có cách sửa; không huỷ được lượt của đơn vị khác",
+          "status": "pass"
+        }
+      ],
+      "commit": "e9f1f644c07862cf2509da2efd5d4684ba668082",
+      "at": "2026-12-29T03:45:37.031Z"
+    },
+    "packages/server/test/at01-tarball-app.test.mjs": {
+      "sha": "c6133ffdddc947ca797e38224f3b2d3ca6c0caff3eedce548f9adab8907bb9db",
+      "exit": 0,
+      "ms": 106014,
+      "tests": [
+        {
+          "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
+          "status": "pass"
+        }
+      ],
+      "commit": "3b22d96d58a12c8b34132de686751f7fcee9b63d",
+      "at": "2026-12-29T17:35:11.654Z"
+    },
+    "packages/platform/test/at33-release-check.test.mjs": {
+      "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
+      "exit": 0,
+      "ms": 105232,
+      "tests": [
+        {
+          "name": "AT-33 ① bộ phát hành tự kiểm ĐẠT; manifest đúng commit, đủ gói, sổ migration lõi, vân API",
+          "status": "pass"
+        },
+        {
+          "name": "AT-33 ② SBOM CycloneDX: gói @bizcity + phụ thuộc chạy thật đúng phiên bản đang cài; đồ thị phụ thuộc",
+          "status": "pass"
+        },
+        {
+          "name": "AT-33 ③ dựng lại được: đóng gói lần hai ⇒ cùng sha256 với gói không trỏ gói khác, cùng SBOM",
+          "status": "pass"
+        },
+        {
+          "name": "AT-33 ④ tệp bị đổi / thiếu / SBOM thiếu phụ thuộc / manifest sửa ⇒ KHÔNG ĐẠT, nêu đúng chỗ; CLI thoát 1, dùng sai thoát 2",
+          "status": "pass"
+        }
+      ],
+      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
+      "at": "2026-12-29T04:19:00.075Z"
+    },
+    "packages/server/test/lean01-pinned-artifact.test.mjs": {
+      "sha": "830cc1d025f5318da61d58491af9589738c04a376f6406fafca9c3294ba6f4c9",
+      "exit": 0,
+      "ms": 433,
+      "tests": [
+        {
+          "name": "LEAN-01 mẫu app khai lõi từ MỘT bản Release đã ghim, thư viện đúng một phiên bản, không trỏ workspace",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-01 kiểm ghim bắt được: dải phiên bản, file:, workspace:, URL nhánh, trộn bản",
+          "status": "pass"
+        }
+      ],
+      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
+      "at": "2026-12-29T04:19:00.584Z"
+    },
+    "packages/server/test/ob03-r3-rules-editor.test.mjs": {
+      "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
+      "exit": 0,
+      "ms": 12887,
+      "tests": [
+        {
+          "name": "model: rows from access (G4), legacy collections have none; columns are active roles, system roles locked",
+          "status": "pass"
+        },
+        {
+          "name": "model: a cell says why it may not be marked; marks toggle; one role per plan with a reason",
+          "status": "pass"
+        },
+        {
+          "name": "model: outcomes of a save; step-up then the same save again (AUTH_STEP_UP_REQUIRED)",
+          "status": "pass"
+        },
+        {
+          "name": "real path: high-risk grant asks for the password, step-up, then saved; stale version refused; a reader refused; only get + update mounted",
+          "status": "pass"
+        }
+      ],
+      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
+      "at": "2026-12-29T04:16:16.056Z"
+    },
+    "packages/platform/test/lean09-runtime-denial.test.mjs": {
+      "sha": "30b7b2f10549c92ac2a3bc6a90419a3f8c049a29228038b6c06326c66983f869",
+      "exit": 0,
+      "ms": 29977,
+      "tests": [
+        {
+          "name": "ma trận LEAN-09: đủ sáu lớp; mọi ô trỏ test cũ còn tồn tại đúng tên",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 khách: không phiên ⇒ 401 ở collection, lưu trữ, sự kiện, MCP",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 collection + REST: vai giới hạn ⇒ 403 ở list / get / tạo / sửa / lưu trữ; CSDL nguyên vẹn; chủ cùng đường ⇒ được",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 bản ghi: bản ghi của đơn vị khác ⇒ 404 cả với người có đủ quyền; danh sách không lộ",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 lưu trữ: không quyền ⇒ không xin được đường dẫn, không tải lên được; tệp đơn vị khác ⇒ 404; chủ ⇒ tải được",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 sự kiện: luồng sự kiện miền không quyền ⇒ 403; luồng thông báo không giao tin theo quyền người thiếu quyền",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-09 MCP: công cụ không quyền không có trong tools/list; gọi thẳng ⇒ NOT_FOUND, không chạy; chủ thấy và đọc được",
+          "status": "pass"
+        }
+      ],
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:55:20.120Z"
+    },
+    "packages/platform/test/lean04-destructive-migration.test.mjs": {
+      "sha": "4511c14068295de16147327042ab51b60522f74c028f831407641b853a2a5c8f",
+      "exit": 0,
+      "ms": 7535,
+      "tests": [
+        {
+          "name": "nhận ra lệnh xoá dữ liệu: DROP TABLE / SCHEMA, TRUNCATE, ALTER TABLE … DROP [COLUMN] (cả nhiều hành động), trong khối DO",
+          "status": "pass"
+        },
+        {
+          "name": "không nhầm: bỏ chính sách / chỉ mục / trigger / ràng buộc / mặc định / NOT NULL, REVOKE TRUNCATE, trigger BEFORE TRUNCATE, chuỗi, chú thích, bảng TEMP cùng tệp",
+          "status": "pass"
+        },
+        {
+          "name": "SQL động: chuỗi literal sau EXECUTE có lệnh xoá dữ liệu ⇒ bị tính (dòng của EXECUTE); EXECUTE FUNCTION / chuỗi bỏ policy, ràng buộc ⇒ không",
+          "status": "pass"
+        },
+        {
+          "name": "dấu duyệt: có lý do ≥ 10 ký tự ⇒ reviewed (kèm lý do); thiếu / quá ngắn ⇒ unreviewed; tệp sạch ⇒ clean",
+          "status": "pass"
+        },
+        {
+          "name": "danh sách 12 tệp open-ketoan (chủ 2026-12-29, phương án b): đúng dấu vân ⇒ legacy; sửa một ký tự ⇒ hết miễn; danh sách đóng băng",
+          "status": "pass"
+        },
+        {
+          "name": "bộ migration của lõi không có tệp nào bị chặn",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL thật: DROP TABLE / DROP COLUMN / TRUNCATE chưa duyệt ⇒ MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp tệp nào; có dấu ⇒ áp, lý do vào nhật ký",
+          "status": "pass"
+        },
+        {
+          "name": "CSDL thật: migration module cũng qua cổng (MIGRATION_DESTRUCTIVE_UNREVIEWED, không áp)",
+          "status": "pass"
+        }
+      ],
+      "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
+      "at": "2026-12-29T07:54:50.250Z"
+    },
+    "packages/cli/test/lean06-time-to-first.test.mjs": {
+      "sha": "051e9779b0a5d2b4849f2d70eb3c7c6b4f6edc42dffa21d7bc5339eba407797a",
+      "exit": 0,
+      "ms": 557,
+      "tests": [
+        {
+          "name": "LEAN-06 bản ghi đã cam kết: đúng khối README hiện tại, lượt đạt mỗi chế độ, số khớp lượt, có mốc + điều kiện",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-06 mốc = cộng các bước đã đo; backend đầu tiên dừng ở start-ready",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-06 checkRecord bắt được: khối README khác, thiếu điều kiện, lượt hỏng không nêu lỗi, tổng hợp lệch, cây bẩn, khuôn cũ",
+          "status": "pass"
+        }
+      ],
+      "commit": "9726e841fc0b66c27eb8dfaf95415ff94bcda852",
+      "at": "2026-12-29T05:11:18.972Z"
+    },
+    "packages/platform/test/lean07-reuse-receipts.test.mjs": {
+      "sha": "801610de8f5623b6aa33c456ed20eaf5e3207a68647891c77ac54291165a98e6",
+      "exit": 0,
+      "ms": 20769,
+      "tests": [
+        {
+          "name": "repo mẫu sạch: không lỗi, biên nhận ghi chỗ dùng lại",
+          "status": "pass"
+        },
+        {
+          "name": "UAR + Action: máy chủ Fastify cài thêm và route tự đăng ký bị bắt, chỉ đúng tệp:dòng",
+          "status": "pass"
+        },
+        {
+          "name": "Action: cùng route trong extend của createServer KHÔNG bị bắt; trên Fastify / express tự dựng thì bị bắt",
+          "status": "pass"
+        },
+        {
+          "name": "vẫn bắt bản chép tệp lõi (①) cùng với ④",
+          "status": "pass"
+        },
+        {
+          "name": "Entity: ghi SQL thẳng vào bảng của defineEntity ngoài đường action bị bắt; trong handler action thì không",
+          "status": "pass"
+        },
+        {
+          "name": "View: bộ vẽ bảng / biểu mẫu riêng từ siêu dữ liệu trường bị bắt; dùng ScreenRenderer thì không",
+          "status": "pass"
+        },
+        {
+          "name": "Trust: bảng audit riêng và định dạng biên nhận riêng bị bắt; bizcity_verification_run@1 thì không",
+          "status": "pass"
+        },
+        {
+          "name": "tệp test / vendor không tính (Fastify trong test là khung thử, không phải máy chủ của app)",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận: mọi app trong repo có biên nhận đúng nội dung; app ngoài ghim commit + băm cây",
+          "status": "pass"
+        },
+        {
+          "name": "biên nhận: đổi một tệp của app ⇒ biên nhận cũ; phát hiện mới ngoài sổ nợ ⇒ KHÔNG ĐẠT",
+          "status": "pass"
+        }
+      ],
+      "commit": "3f2b6589f4a92671950723d48adf6e5c17db11b8",
+      "at": "2026-12-29T13:46:05.483Z"
+    },
+    "packages/cli/test/lean04-migrate-plan.test.mjs": {
+      "sha": "7809b57b0aaa94cd14fc2f5f11f66e538e75fd87084f3e717b63fa04c847cd9a",
+      "exit": 0,
+      "ms": 34080,
+      "tests": [
+        {
+          "name": "migrate plan / apply --dry-run: lệnh xoá dữ liệu chưa duyệt ⇒ liệt kê refused; dry-run dừng như apply thật; có dấu ⇒ reviewed và áp được",
+          "status": "pass"
+        }
+      ],
+      "commit": "5ddc60078cc2160b6fdac959f4970db545affe67",
+      "at": "2026-12-29T07:55:24.398Z"
+    },
+    "packages/platform/test/lf10-m3-journey.test.mjs": {
+      "sha": "a255cb3ac7a85cebdaff21ab634524f1f749829ba58f02af02cc540c76e83167",
+      "exit": 0,
+      "ms": 40914,
+      "tests": [
+        {
+          "name": "LF-10 M3: tạo ghi chú ⇒ luồng sự kiện miền ⇒ việc nền (một lần) ⇒ thông báo trong ứng dụng qua SSE; người đọc và đơn vị khác không nhận gì ngoài phần của mình",
+          "status": "pass"
+        },
+        {
+          "name": "LF-10 M3: tệp của ghi chú — chủ tải lên ⇒ tải về được ⇒ thu hồi ⇒ 410; người đọc 403, đơn vị khác 404, khách 401, không ghi tệp",
+          "status": "pass"
+        }
+      ],
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:54:33.772Z"
+    },
+    "packages/platform/test/lf09-mcp-collection-read.test.mjs": {
+      "sha": "23049513d08b31aca9475f0dc96a4e171b23e7640101115ba6ac2fbbd5d383e4",
+      "exit": 0,
+      "ms": 15486,
+      "tests": [
+        {
+          "name": "tools/list: ai có quyền đọc thấy lfm.phieu.list và lfm.phieu.get",
+          "status": "pass"
+        },
+        {
+          "name": "MCP list = REST list cho từng người: cùng dòng, cùng tổng (lọc nơi + người lập trước khi đếm)",
+          "status": "pass"
+        },
+        {
+          "name": "MCP get = REST get cho từng người × từng dòng; dòng đơn vị khác ⇒ NOT_FOUND",
+          "status": "pass"
+        },
+        {
+          "name": "MCP list: tìm và phân trang đi qua cùng lọc (không lộ dòng ngoài phạm vi qua tham số)",
+          "status": "pass"
+        }
+      ],
+      "commit": "1521e2592ce9b88d4adaf460d1913678b681e306",
+      "at": "2026-12-29T08:19:35.613Z"
+    },
+    "packages/cli/test/lean10-footprint.test.mjs": {
+      "sha": "249e3bbb7c49dc66b5b79e7bb8bb3473c551f12e9cc716ef3b75210229668c06",
+      "exit": 0,
+      "ms": 4757,
+      "tests": [
+        {
+          "name": "the committed LEAN-10 record passes its check; its commit exists; the markdown carries the numbers",
+          "status": "pass"
+        },
+        {
+          "name": "stat is nearest-rank (a measured value), stats counts passed / failed",
+          "status": "pass"
+        },
+        {
+          "name": "the check refuses a record that is old, incomplete, edited or no longer matches the template",
+          "status": "pass"
+        }
+      ],
+      "commit": "3269abd915080e37af25803230b65499592d0fd1",
+      "at": "2026-12-29T08:53:08.706Z"
+    },
+    "packages/cli/test/lean02-runtime.test.mjs": {
+      "sha": "445bf684ac4f48961cf786f7ae24bf5860c08e107b5a637ab2572ce895544ede",
+      "exit": 0,
+      "ms": 632,
+      "tests": [
+        {
+          "name": "doctor: PostgreSQL 14 fails, 15 and 16 pass (server_version_num)",
+          "status": "pass"
+        },
+        {
+          "name": "every released @bizcity/* package (release tarballs) declares engines.node = doctor fallback = root",
+          "status": "pass"
+        },
+        {
+          "name": "default instance: long-running services are exactly db + app; db is PostgreSQL >= 15; app image is Node 22",
+          "status": "pass"
+        },
+        {
+          "name": "the gate definition is written in the maturity README",
+          "status": "pass"
+        },
+        {
+          "name": "every app template package.json declares engines.node = MIN_NODE",
+          "status": "pass"
+        }
+      ],
+      "commit": "336ace45020b9e6f9064922d5ee46e765719d674",
+      "at": "2026-12-29T13:35:02.543Z"
+    },
+    "packages/server/test/lf10-server-flags.test.mjs": {
+      "sha": "8de2c565aa90573563aa7ec35840df8c14e818ae9e84179ac5d00892f11f265f",
+      "exit": 0,
+      "ms": 12439,
+      "tests": [
+        {
+          "name": "LF-10 flags off (default): same routes and same OpenAPI as no flag; none of the new paths exists",
+          "status": "pass"
+        },
+        {
+          "name": "LF-10 flags on: routes mounted; guest 401, reader 403, other tenant 404 / nothing delivered; owner gets each service",
+          "status": "pass"
+        }
+      ],
+      "commit": "0c7a5672de249ca2b66a441f710c6aeb6946fbb3",
+      "at": "2026-12-29T13:42:15.891Z"
+    },
+    "packages/platform/test/ob11-upload-target-exists.test.mjs": {
+      "sha": "fe6b72e352b498d1f722cf518a90473c827ca15719053c985ea476f3af663198",
+      "exit": 0,
+      "ms": 9564,
+      "tests": [
+        {
+          "name": "entity target, authorize always true: a missing id or another tenant's id ⇒ 404 and nothing written",
+          "status": "pass"
+        },
+        {
+          "name": "entity target: the caller's own record (archived or not) is accepted",
+          "status": "pass"
+        },
+        {
+          "name": "docType that is not a registered entity: the core cannot check, authorize stays the only check (today's behaviour)",
+          "status": "pass"
+        }
+      ],
+      "commit": "7d960dcb88af93bdef5f6f9be1c74a33d250b6ae",
+      "at": "2026-12-29T14:12:20.773Z"
+    },
+    "packages/platform/test/lf09-sdk-collection-read.test.mjs": {
+      "sha": "8f4b55b0820fb855624ce95c64121139ad9bed70ec8676c4249fe1b74fd11d41",
+      "exit": 0,
+      "ms": 13760,
+      "tests": [
+        {
+          "name": "SDK list<T> = REST list cho từng người: cùng dòng, cùng tổng (lọc nơi + người lập trước khi đếm)",
+          "status": "pass"
+        },
+        {
+          "name": "SDK call<T>(get) = REST get cho từng người × từng dòng; từ chối là ApiError cùng mã (NOT_FOUND đơn vị khác, FORBIDDEN chi nhánh / người lập khác)",
+          "status": "pass"
+        },
+        {
+          "name": "SDK: tìm, phân trang theo con trỏ và listAll đi qua cùng lọc (không lộ dòng ngoài phạm vi qua tham số)",
+          "status": "pass"
+        }
+      ],
+      "commit": "3a92fb7397182c5028a2e899aa97ba5f2d48137b",
+      "at": "2026-12-29T14:34:16.526Z"
+    },
+    "packages/platform/test/lf07-silk-reuse.test.mjs": {
+      "sha": "5b7d4c7565858b4f0f26f7570ce37f725c195e7d3ba145817f385e3db723c289",
+      "exit": 0,
+      "ms": 15861,
+      "tests": [
+        {
+          "name": "LF-07: the receipt passes silk-ref fail-closed, and lists exactly the Silks the samples reuse",
+          "status": "pass"
+        },
+        {
+          "name": "LF-07: each reused Silk rule is asserted by a sample test that exists, names the Silk next to it and checks the rule's oracle",
+          "status": "pass"
+        },
+        {
+          "name": "LF-07: a tampered or unknown Silk reference in the receipt is refused",
+          "status": "pass"
+        }
+      ],
+      "commit": "ad4a6c2198d8274d5ddb067b80ed127d58a14806",
+      "at": "2026-12-29T14:54:49.941Z"
+    },
+    "packages/cli/test/lf09-collection-migration-plan.test.mjs": {
+      "sha": "489ff3f5fd26489ef937e6bde832fd826ff6d2e35084f35657f1b031b7ec6466",
+      "exit": 0,
+      "ms": 109077,
+      "tests": [
+        {
+          "name": "draft ⇒ bảng mới + RLS; plan không nhận nháp tới khi đổi tên; apply ⇒ bảng có RLS, vai chạy oc_app có DML",
+          "status": "pass"
+        },
+        {
+          "name": "đổi tên trường: nháp từ chối bỏ cột cũ (không phân biệt rename với bỏ + thêm), gợi ý RENAME COLUMN viết tay, thoát 1; chỉ phần cộng thêm vào nháp",
+          "status": "pass"
+        },
+        {
+          "name": "đổi không an toàn: nháp từ chối bỏ trường; DROP COLUMN viết tay ⇒ refused tới khi có dấu duyệt, rồi reviewed và apply chạy",
+          "status": "pass"
+        },
+        {
+          "name": "sau apply: createServer dưới oc_app — REST = MCP = SDK cho cùng người gọi; đơn vị khác ⇒ NOT_FOUND ở cả ba",
+          "status": "pass"
+        }
+      ],
+      "commit": "7ceac50bfac1694b00f8e09595130044e35d2743",
+      "at": "2026-12-29T15:28:29.147Z"
+    },
+    "packages/platform/test/lf09-draft-grants-note.test.mjs": {
+      "sha": "0b9cf0d9787ecf625561a49f5dc0e29ac739fb54cdff936df2befe09e707b7c0",
+      "exit": 0,
+      "ms": 2576,
+      "tests": [
+        {
+          "name": "mỗi bảng mới có đúng một dòng chú thích quyền của vai runtime, ngay dưới tiêu đề bảng",
+          "status": "pass"
+        },
+        {
+          "name": "dòng chú thích không đổi câu SQL: tách bản nháp ra câu lệnh thì giống hệt khi không có chú thích",
+          "status": "pass"
+        },
+        {
+          "name": "bảng đã có (diff trên bảng sống) không mang dòng này: quyền đã có từ trước",
+          "status": "pass"
+        }
+      ],
+      "commit": "9dc21654cde92364ca6998f2fe18a7a5e80ef4d1",
+      "at": "2026-12-29T15:51:05.977Z"
+    },
+    "packages/cli/test/lean08-independent-silk.test.mjs": {
+      "sha": "7fc21c84546490f38ef17b9801f93a32b869df7e0649e5b2b7e31804b66242cb",
+      "exit": 0,
+      "ms": 2884,
+      "tests": [
+        {
+          "name": "LEAN-08 pin: v0.9.17 present, given README + catalog are exactly v0.9.17, pin passes, five parts kept",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-08 pin: the agent's own tests still pass",
+          "status": "pass"
+        },
+        {
+          "name": "LEAN-08 pin refuses: changed byte, wrong digest, Silk not in catalog, statement without the inherited line",
+          "status": "pass"
+        }
+      ],
+      "commit": "f75ae4e0db9fd6b322e4627c6512fac3d8155e7d",
+      "at": "2026-12-29T15:58:01.618Z"
+    },
+    "packages/server/test/fr04-artifact-collection.test.mjs": {
+      "sha": "02f87edb2c16de3d97c9ce8f7c46c6b964ffb03dfec6bb2dc1b550089ee76b6e",
+      "exit": 0,
+      "ms": 67610,
+      "tests": [
+        {
+          "name": "FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệu che, sai kiểu không ghi",
+          "status": "pass"
+        }
+      ],
+      "commit": "627df1a676e83b33c82655d1971672b0f0374af8",
+      "at": "2026-12-29T17:49:28.261Z"
+    },
+    "packages/server/test/ob08-files-list.test.mjs": {
+      "sha": "7157b44c9ec0b3053ef074c897094108d27c72f2ce59f8be4fb40084f837d394",
+      "exit": 0,
+      "ms": 7076,
+      "tests": [
+        {
+          "name": "files off: neither core.files.targets nor core.files.list is mounted",
+          "status": "pass"
+        },
+        {
+          "name": "files on: targets + list scoped by tenant and permission; personal files hidden; owner is the positive control",
+          "status": "pass"
+        },
+        {
+          "name": "two servers in one process: each sees only its own targets and default quota, and refuses the other one's target",
+          "status": "pass"
+        },
+        {
+          "name": "one upload configuration: every listed target is the one upload accepts, an undeclared one is refused by both, the shown quota is the enforced one",
+          "status": "pass"
+        }
+      ],
+      "commit": "1e66dfab1a7124d4e2330c109a54327159654878",
+      "at": "2026-12-29T18:22:59.295Z"
+    },
+    "packages/server/test/ob08-console-browser.test.mjs": {
+      "sha": "5ba0f4026d9e3ee5ffde0d0bcca2ebf380447fac14c07a4a7b2ba9b6a383a680",
+      "exit": 0,
+      "ms": 18250,
+      "tests": [
+        {
+          "name": "p7 p1 Files: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p1 Files: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p1 Files: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p1 Files: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p2 Jobs: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p3 Events: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p4 Logs: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 p5 Playground: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
+          "name": "p2 cancel: Run now, then cancel that waiting run behind the confirmation; a second run is left waiting",
+          "status": "pass"
+        },
+        {
+          "name": "p7 no write permission: Run now, Replay and sampling are locked with the reason (the person reads, cannot write)",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p2 Jobs: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p3 Events: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 p5 Playground: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
+          "name": "p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)",
+          "status": "pass"
+        }
+      ],
+      "commit": "707c0de103f186caf84d3a91185d6f2b60f7106d",
+      "at": "2026-12-29T18:53:00.390Z"
     }
   }
 }

@@ -6,9 +6,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
-import { base as csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
+import { base as csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
 
 process.env.BIZCITY_INSTANCE = 'oc-thu-pull';
+process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
 const url = await csdlMoi('oc_t_sync_pull');
 const P = await import('../dist/core/peer-delivery.js');
 const S = await import('../dist/core/sync-inbound.js');
@@ -52,6 +53,8 @@ before(async () => {
   c = new pg.Client({ connectionString: url }); await c.connect();
   await c.query(`CREATE TABLE thu_hang (id bigserial PRIMARY KEY, tenant_id bigint NOT NULL, code text NOT NULL, name text NOT NULL, gia numeric, archived_at timestamptz,
                  updated_at timestamptz NOT NULL DEFAULT clock_timestamp())`);
+  // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — bảng của app: migration chạy bằng chủ, vai ứng dụng được cấp như ensureRuntimeRole (db/runtime-role.ts) làm sau migrate
+  await c.query('GRANT SELECT, INSERT, UPDATE, DELETE ON thu_hang TO oc_app; GRANT USAGE ON SEQUENCE thu_hang_id_seq TO oc_app');
   await c.query(L.changelogTriggerDdl({ table: 'thu_hang', axis: 'thu_hang' }));
   await c.query(L.changelogTriggerDdl({ table: 'thu_hang', axis: 'thu_hang' })); // chạy lại vô hại
   await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, 'thu_hang', 'oc-thu-pull', 1, 'local')", [chu]);
@@ -267,10 +270,10 @@ test('kéo ngay (action): sync:manage, ghi ra ngoài, không cho trợ lý; bằ
 test('dọn nhật ký theo hạn giữ: xoá dòng cũ hơn hạn, ghi mốc; con trỏ cũ hơn mốc ⇒ SYNC_CURSOR_EXPIRED (không âm thầm sót); chụp lại thì đủ; con trỏ đúng bằng mốc vẫn kéo tiếp được', { skip }, async () => {
   // [2026-12-03 08:02 PM Johnny Chu - Chu Hoàng Anh] SYNC-PULL-2 — dọn chỉ xoá dòng đã chốt ⇒ cụm bận thì dọn dần; lặp tới khi đủ (có trần)
   const don = async (want) => { const sum = {}; for (const t0 = Date.now(); Date.now() - t0 < 15_000;) {
-    const x = await db.transaction().execute((tx) => L.pruneChangelog(tx, chu));
+    const x = await trongDonVi(db, chu, (tx) => L.pruneChangelog(tx, chu)); // [2026-12-29 11:09 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — dọn trong giao dịch của đơn vị, như lịch core.sync-changelog-prune (ctx.tx đã gắn đơn vị)
     for (const [k, v] of Object.entries(x)) sum[k] = (sum[k] ?? 0) + v;
     if ((sum.thu_hang ?? 0) >= want) break; await new Promise((ok) => setTimeout(ok, 100)); } return sum; };
-  const moc = async () => db.transaction().execute((tx) => L.prunedThrough(tx, chu, 'thu_hang'));
+  const moc = async () => trongDonVi(db, chu, (tx) => L.prunedThrough(tx, chu, 'thu_hang'));
   // bản chiếu đang ở con trỏ cũ; chủ có thêm hai thay đổi rồi cả nhật ký lùi 40 ngày
   await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'D1', 'sau con trỏ 1'), ($1, 'D2', 'sau con trỏ 2')", [chu]);
   await c.query("UPDATE sync_changelog SET at = at - interval '40 days' WHERE tenant_id = $1", [chu]);
@@ -300,7 +303,7 @@ test('dọn nhật ký theo hạn giữ: xoá dòng cũ hơn hạn, ghi mốc; c
   // không còn gì để xoá ⇒ không ghi thêm phiên bản cài đặt
   const ver = async () => (await c.query("SELECT count(*)::int n FROM setting_values WHERE tenant_id = $1 AND key = 'bizcity.sync.changelog_pruned'", [chu])).rows[0].n;
   const v0 = await ver();
-  assert.deepEqual(await db.transaction().execute((tx) => L.pruneChangelog(tx, chu)), {});
+  assert.deepEqual(await trongDonVi(db, chu, (tx) => L.pruneChangelog(tx, chu)), {});
   assert.equal(await ver(), v0);
 });
 

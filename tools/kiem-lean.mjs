@@ -45,5 +45,6 @@ try {
     writeFileSync(NO, JSON.stringify({ _note: 'Sổ nợ DB Lean v0 (tools/kiem-lean.mjs): phát hiện đã biết trên CSDL chỉ có migration lõi, khớp theo key#dấu vân. Chỉ được GIẢM; thêm nợ mới cần chủ duyệt.', known: found.map(tag) }, null, 2) + '\n');
     console.log(`đã ghi ${found.length} mục vào tools/kiem-lean.no.json`);
   }
-  process.exitCode = (process.argv.includes('--check') || strict) && bad ? 1 : 0;
+  // [2026-12-29 03:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì thoát khác 0 cả khi thiếu --check (trừ --ghi đã ghi sổ nợ)
+  process.exitCode = bad && !process.argv.includes('--ghi') ? 1 : 0;
 } finally { await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => undefined); }

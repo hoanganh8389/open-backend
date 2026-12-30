@@ -9,7 +9,7 @@ Pins: open-ketoan origin/main `f41037403`, open-backend origin/main `5bce0227`, 
 | host | repo | core | status |
 |---|---|---|---|
 | H1 producer | open-ketoan | 0.9.17 | source of the module; loads modules from source dir by its own loader `apps/api/src/core/sdk-modules.ts` (not an artifact) |
-| H2 reference | a local clean reference host (inside an existing repo, no new repo) | — | does not exist yet → every H2 cell BLOCKED |
+| H2 reference | open-backend `examples/h2-reference-host/` (CER-A5) | repo core | exists: reference `accounting.intake` (records requests only, not accounting authority) + `masterdata.read`; proven with a Purchase-shaped test module only (`packages/cli/test/cer-a5-h2-host.test.mjs`) — module cells below stay as they are until a real module is packed |
 | H3 consumer | **open-kiot** (decided, core 0.9.17, pnpm, `opensilk.lock.json`) | 0.9.17 | exists; module list hard-coded in `apps/api/src/modules.ts` (one `kiot` defineModule over `modules/`); no `bizcity_read.*` views, no `libraries/`, no `@ketoan/ui-kit`, no local LEDGER provider (accounting via HTTP to Open Kế toán) |
 
 Open HRM is only an example consumer (owner) — no gate depends on it; P5 is **not** blocked on a missing open-hrm repo. P5 runs on H1 → H2 → H3 = open-kiot.

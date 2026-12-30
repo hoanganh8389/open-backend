@@ -15,6 +15,8 @@ const Ports = await import('../dist/core/ports.js');
 const { hostDescription } = await import('../dist/core/host-description.js');
 const Ev = await import('../dist/core/events.js');
 const { db } = await import('../dist/db/client.js');
+// [2026-12-29 02:34 AM Johnny Chu - Chu Hoàng Anh] CER-L1 — câu đọc của test gắn đơn vị như production (withKnownTenant); dưới oc_app RLS đóng khi thiếu đơn vị.
+const { withKnownTenant } = await import('../dist/core/security/tenant-bind.js');
 after(async () => { L.resetModules(); Ports.clearPorts(); await db.destroy(); });
 
 /** Module Mua hàng P0 (chỉ manifest — mã nghiệp vụ ở open-ketoan, CER-L3). */
@@ -62,7 +64,7 @@ test('phát qua outbox: cùng docKey@phiên bản ⇒ một dòng; phiên bản 
   const emit = (v) => Ev.emitEvent(db, { tenantId, type: C.PURCHASE_APPROVED_EVENT.type, version: C.PURCHASE_APPROVED_EVENT.version, source: C.PURCHASE_APPROVED_EVENT.source,
     subject: data.docKey, data: { ...data, docVersion: v }, actor: { kind: 'user', id: 'u1' }, dedupeKey: C.purchaseApprovedDedupeKey(data.docKey, v) });
   assert.ok(await emit(1)); assert.equal(await emit(1), null, 'phát lại cùng phiên bản ⇒ không trùng'); assert.ok(await emit(2));
-  const rows = (await sql`SELECT type, version, dedupe_key FROM event_outbox WHERE tenant_id = ${tenantId} ORDER BY seq`.execute(db)).rows;
+  const rows = await withKnownTenant(db, tenantId, async () => (await sql`SELECT type, version, dedupe_key FROM event_outbox WHERE tenant_id = ${tenantId} ORDER BY seq`.execute(db)).rows);
   assert.deepEqual(rows, [{ type: 'mua-hang.purchase.approved', version: 1, dedupe_key: 'mh:PO-7@1' }, { type: 'mua-hang.purchase.approved', version: 1, dedupe_key: 'mh:PO-7@2' }]);
 });
 

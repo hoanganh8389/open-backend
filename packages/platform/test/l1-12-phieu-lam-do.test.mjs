@@ -8,7 +8,7 @@ import { csdlMoi, themDonVi, nguoi, ma, skip } from './_csdl.mjs';
 const url = await csdlMoi('oc_t_l112');
 if (url) {
   const c0 = new pg.Client({ connectionString: url }); await c0.connect();
-  try { await c0.query(readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8')); } finally { await c0.end(); }
+  try { await c0.query((readFileSync(new URL('./golden/0001_golden.sql', import.meta.url), 'utf8') + readFileSync(new URL('./golden/test-grant.sql', import.meta.url), 'utf8'))); } finally { await c0.end(); }
 }
 const { runAction } = await import('../dist/core/actions.js');
 const D = await import('../dist/core/draft-actions.js');

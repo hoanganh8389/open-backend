@@ -54,6 +54,8 @@ export const ACTIONS = [...Object.values(NhanVien.actions), ...Object.values(Tai
 // [2026-12-02 02:18 PM Johnny Chu - Chu Hoàng Anh] S006-I5-2 / S007-I-4 — Bàn soi trên app mẫu (chỗ thử chung của lane I, chủ chốt Q-L-2): INSPECTOR=dev | sampled ⇒ bật tracing + gắn INSPECTOR_ACTIONS.
 //   `inspector` mặc định theo biến môi trường; env.ts đã cấm INSPECTOR=dev ở NODE_ENV=production. Tắt ⇒ không gắn gì (thanh không hiện).
 const { env } = await import(P('config/env.js'));
+const { withRequestContext } = await import(P('core/request-context.js'));
+const { ensureRuntimeRole } = await import(P('db/runtime-role.js')); // [2026-12-29 04:52 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — cấp quyền vai chạy + gieo dữ liệu thử trong đơn vị (withRequestContext), chỉ qua bề mặt công khai
 // [2026-12-02 02:35 PM Johnny Chu - Chu Hoàng Anh] S007-I-4 — `faults`: action bơm lỗi (examples/ban-soi-thu) + khoá "chỉ xem"; CHỈ khi Bàn soi bật ở chế độ dev (không bao giờ ở sampled / bản thật)
 // [2026-12-02 08:07 PM Johnny Chu - Chu Hoàng Anh] S007-④ K5 — `ketNoi`: gắn Kết nối + Chủ dữ liệu (action hộp thư / chủ dữ liệu, trục + bản cài THỬ). Mặc định chỉ máy chạy thử
 //   (VI_DU_DEV=1) — test tự gắn action của lõi qua extraActions nên không bật (gắn hai lần ⇒ trùng route).
@@ -90,15 +92,19 @@ export async function buildViDuApp({ log = () => {}, tenantCode = 'vi-du', extra
     { name: 'vidu-don-nghi', dir: path.join(here, 'don-xin-nghi', 'migrations') },
     { name: 'vidu-nhan-vien', dir: path.join(here, 'nhan-vien', 'migrations') },
   ] });
+  // [2026-12-29 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — vai chạy của app (DB_SET_ROLE) được cấp quyền trên bảng của app mẫu như `bizcity migrate apply` với APP_RUNTIME_ROLE (server/src/index.ts:516)
+  const vaiChay = process.env.APP_RUNTIME_ROLE ?? env.DB_SET_ROLE;
+  if (vaiChay) await ensureRuntimeRole(env.DATABASE_URL, vaiChay, log);
   const t = await db.selectFrom('tenants').select('id').where('code', '=', tenantCode).executeTakeFirst()
     ?? await db.insertInto('tenants').values({ id: Number((await db.selectFrom('tenants').select(db.fn.max('id').as('m')).executeTakeFirst())?.m ?? 0) + 1, code: tenantCode, name: 'Công ty ví dụ' }).returning('id').executeTakeFirstOrThrow();
   const tenantId = String(t.id);
   // [2026-12-02 06:45 PM Johnny Chu - Chu Hoàng Anh] S007-V-3 — người dùng thử CÓ THẬT trong bảng users (tuỳ chọn cá nhân user_meta_values có khoá ngoại tới users;
   //   trước: khoá dùng thử xưng "user:1" không có bản ghi ⇒ lưu bộ lọc lỗi DB_REFERENCE_MISSING). password_hash 'x' không phải băm hợp lệ ⇒ không đăng nhập bằng mật khẩu được.
-  const nguoiThu = async (email, ten, role) => (await db.selectFrom('users').select('id').where('tenant_id', '=', t.id).where('email', '=', email).executeTakeFirst())
-    ?? await db.insertInto('users').values({ tenant_id: t.id, email, full_name: ten, password_hash: 'x', role, is_active: true }).returning('id').executeTakeFirstOrThrow();
+  // [2026-12-29 04:47 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — gieo người dùng thử trong đơn vị vừa có (RLS 0039 đóng khi thiếu đơn vị dưới DB_SET_ROLE): trước đây máy chạy thử không lên được với DB_SET_ROLE
+  const nguoiThu = (email, ten, role) => withRequestContext({ requestId: 'vi-du-seed', correlationId: 'vi-du-seed', tenantId }, async () => (await db.selectFrom('users').select('id').where('tenant_id', '=', t.id).where('email', '=', email).executeTakeFirst())
+    ?? await db.insertInto('users').values({ tenant_id: t.id, email, full_name: ten, password_hash: 'x', role, is_active: true }).returning('id').executeTakeFirstOrThrow());
   const chu = await nguoiThu('chu-thu@vi-du.invalid', 'Chủ thử', 'owner');
-  if (kn) await kn.seedKetNoi(db, t.id);
+  if (kn) await withRequestContext({ requestId: 'vi-du-seed', correlationId: 'vi-du-seed', tenantId }, () => kn.seedKetNoi(db, t.id)); // [2026-12-29 04:47 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — dòng chủ dữ liệu + sự kiện thử của đơn vị
 
   // 2. Khoá dùng thử: vai owner THẬT (rolePermissions — L-10), sinh mỗi lần dựng
   const key = `vidu_${randomBytes(18).toString('hex')}`;

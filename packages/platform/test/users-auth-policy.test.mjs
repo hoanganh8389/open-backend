@@ -1,6 +1,5 @@
 // [2026-12-05 12:27 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B4 (PHASE-003 · 50): hàm thuần core/security/auth-policy.ts chạy MỌI ca của vector chuẩn
-//   packages/contracts/vectors/users-auth-algorithms.vectors.json (chép nguyên bizcity-platform schema/users/vectors/auth-algorithms.vectors.json @ 8cc16cc,
-//   bizcity_users@1 1.2.0 §15.3). Không cần CSDL.
+//   packages/contracts/vectors/users-auth-algorithms.vectors.json (chép nguyên bizcity-platform schema/users/vectors/auth-algorithms.vectors.json, bizcity_users@1 1.3.0 §15.3 [2026-12-28 11:44 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE). Không cần CSDL.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,7 +8,7 @@ process.env.DATABASE_URL ??= 'postgres://x@localhost/x';
 const P = await import('../dist/core/security/auth-policy.js');
 const V = JSON.parse(readFileSync(new URL('../../contracts/vectors/users-auth-algorithms.vectors.json', import.meta.url), 'utf8'));
 
-test('vector policy: hằng số trùng chuẩn 1.2.0', () => {
+test('vector policy: hằng số trùng chuẩn 1.3.0', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(P.AUTH_POLICY)), V.policy);
 });
 
@@ -65,8 +64,8 @@ test('vector đăng nhập: thứ tự quyết định, không lộ tài khoản
   for (const c of V.login) assert.deepEqual(P.loginOutcome(c.input), c.expect, c.name);
 });
 
-test('vector làm mới vé: xoay, dùng lại ⇒ thu hồi họ, hạn tuyệt đối (9 ca)', () => {
-  assert.equal(V.refresh.length, 9);
+test('vector làm mới vé: xoay, dùng lại ⇒ thu hồi họ, hạn tuyệt đối, khoảng cho phép (19 ca)', () => {
+  assert.equal(V.refresh.length, 19);
   for (const c of V.refresh) assert.deepEqual(P.refreshDecision(c.row, c.nowSec), c.expect, c.name);
 });
 

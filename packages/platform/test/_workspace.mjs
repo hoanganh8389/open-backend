@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
 // WSF-1 (ADR-0024) — shared world of the workspace tests: two tenants, store 7 (warehouses 70, 71) in region V1, store 8 (warehouse 80), invented people and roles.
 import pg from 'pg';
+import { test } from 'node:test';
 import { csdlMoi, themDonVi } from './_csdl.mjs';
 
 export async function world(name) {
@@ -30,6 +31,14 @@ export async function world(name) {
     `INSERT INTO user_role_assignments (tenant_id,user_id,tenant_role_id,scope_type,scope_id,purpose,valid_from_at,valid_until,amount_max,valid_from,reason,granted_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,coalesce($10::date, (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date),'workspace test','user:1') RETURNING id`,
     [tenant, user, role, type, id, purpose, from, until, max, day])).rows[0].id);
   W.revoke = (id) => c.query("UPDATE user_role_assignments SET revoked_at = now(), revoked_by = 'user:1', revoke_reason = 'workspace test' WHERE id = $1", [id]);
+  // [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — dưới DB_SET_ROLE=oc_app RLS đóng khi chưa gắn đơn vị (0039). Mỗi test là một yêu cầu của đơn vị: gắn đơn vị như runAction
+  //   (core/actions.ts runAction, SI-01) và hook yêu cầu HTTP; lời gọi mang đơn vị khác tự gắn lại đơn vị của nó. `grant`: bảng test tự tạo được cấp cho vai ứng dụng như bảng app thật qua migrate apply.
+  const { withRequestContext } = await import('../dist/core/request-context.js');
+  W.bind = (fn, tenant = W.t1) => withRequestContext({ requestId: 'wst', correlationId: 'wst', tenantId: String(tenant) }, fn);
+  W.grant = (...tables) => c.query(tables.map((t) => `GRANT SELECT, INSERT, UPDATE, DELETE ON ${t} TO oc_app;`).join(" ") + " GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO oc_app;");
   W.reason = async (p) => { try { await p; return 'OK'; } catch (e) { return e?.details?.reason ?? e?.code ?? e?.message; } };
   return W;
 }
+
+// [2026-12-29 03:36 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — `test` chạy thân trong đơn vị W.t1 (một yêu cầu của đơn vị), không CSDL thì như cũ.
+export const tenantTest = (W) => (name, opts, fn) => test(name, opts, (t) => (W.url ? W.bind(() => fn(t)) : fn(t)));

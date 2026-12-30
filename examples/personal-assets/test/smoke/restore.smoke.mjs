@@ -19,7 +19,7 @@ const url = await csdlMoi('oc_t_pa_smoke');
 const pg = (await fromCore('pg')).default;
 let built; const rac = [];
 after(async () => {
-  if (built) { await built.app.close(); await built.db.destroy(); }
+  if (built) await built.server.close(); // [2026-12-29 03:29 PM Johnny Chu - Chu Hoàng Anh] LEAN-07a — the core's server closes HTTP + pool
   for (const d of rac) docker('exec', CT, 'dropdb', '-U', new URL(url).username, '--if-exists', '--force', d);
 });
 
