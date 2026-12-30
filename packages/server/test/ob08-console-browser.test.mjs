@@ -10,6 +10,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { csdlMoi, skip as noDb } from '../../platform/test/_csdl.mjs';
 import { findBrowser, launch, guardFile } from './fixtures/cdp.mjs';
+import { mkdtempSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 const BIN = findBrowser();
 const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
@@ -18,7 +21,8 @@ const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to E
 const TEST_MS = 90_000; const HOOK_MS = 120_000; const FILE_MS = 8 * 60_000;
 if (!skip) guardFile(FILE_MS, 'ob08-console-browser.test.mjs');
 
-let server = null; let b = null; let origin = ''; let dbUrl = ''; // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — the test writes a new event while the Recent tab polls
+let server = null; let b = null; let origin = ''; let dbUrl = ''; let owner = null; // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — the app's migration folder, the collections folder (dev) and the owner's password (step-up)
+const migDir = mkdtempSync(path.join(tmpdir(), 'ob08-mig-')); const colDir = mkdtempSync(path.join(tmpdir(), 'ob08-col-')); // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — the test writes a new event while the Recent tab polls
 const text = (s) => `document.body.innerText.includes(${JSON.stringify(s)})`;
 const main = (sel) => `!!document.querySelector('.oc-main ${sel}')`;
 
@@ -28,14 +32,17 @@ before(async () => {
   const url = await csdlMoi('oc_t_console_browser');
   const F = await import('./fixtures/console-fixture.mjs');
   const who = await F.seedConsoleApp(url);
-  dbUrl = url;
+  dbUrl = url; owner = who.owner;
+  // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — one pending app migration, so the plan screen has a row from the start
+  writeFileSync(path.join(migDir, '0001_obc_g7.sql'), 'CREATE TABLE IF NOT EXISTS obc_g7 (id int);\n');
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
   await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
   await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
   // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — evidence for p4b: 52 accepted rows (more than one page of 50) and 2 refused ones; their "after" value must only show when a row is opened
   await F.seedEvidence(url, { action: 'obc.g7.probe', n: 52, after: { note: 'g7-after-value' } });
   await F.seedEvidence(url, { action: 'obc.g7.refused', actor: 'apikey:2', n: 2, ok: false, code: 'FORBIDDEN', after: { note: 'g7-after-value' } });
-  server = await F.consoleServer({ actions: await F.opsActions(), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }] } });
+  server = await F.consoleServer({ actions: await F.opsActions(), files: { uploads: [{ key: 'note', docType: 'obc.note', permission: 'documents:write' }] },
+    migrations: [{ name: 'app', dir: migDir }], collectionsDir: colDir }); // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
   await server.start({ port: 0, host: '127.0.0.1' });
   origin = `http://127.0.0.1:${server.app.server.address().port}`;
   b = await launch(BIN);
@@ -69,6 +76,10 @@ const SCREENS = [
   // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
   { frame: 'p3c Recent', hash: '#/events?tab=recent', url: '*/api/v1/system/events/recent*', perm: 'reports:read', ready: main('td[data-l="From module"]'),
     empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No domain event yet' },
+  // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — m2 plan (m4 states)
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
+  { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
+    empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
   // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list
@@ -231,6 +242,121 @@ test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab
   assert.ok(await b.js(`[...document.querySelectorAll('.oc-main td[data-l="Type"]')].every((td) => td.innerText.includes('core.jobs.run'))`), 'only that type');
   await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('Type: core.jobs.run')} && ${main('td[data-l="From module"]')}`, 'F5 keeps the filter');
   await b.js(`(location.hash = '#/api', true)`);
+});
+
+// [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — the flows of m1–m5 on the real server (dev profile): typed confirmation + step-up (the server's 403 answered once, then the password goes inline),
+//   a stale plan (a file added while the sheet is open), a new collection end to end (draft → files written → promoted → applied), the field errors, production and read-only, Q4 from Schema
+const setVal = (sel, v) => b.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; })()`);
+const dlg = (s2) => `(document.querySelector('[role=dialog]')?.innerText ?? '').includes(${JSON.stringify(s2)})`;
+const openMig = async () => { await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('0001_obc_g7.sql'), 'plan'); };
+
+// [2026-12-30 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG — the m1–m5 tests under the same per-test limit (TEST_MS) as the rest of the file
+test('m3 apply pending: typed confirmation; the server asks for the password (step-up) and the same call goes again with confirmPassword; applied', { skip, timeout: TEST_MS }, async () => {
+  await openMig();
+  await b.js(`(${btn('.oc-main', 'Apply…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=confirm]')`, 'apply sheet');
+  assert.equal(await b.js(`${btn('[role=dialog]', 'Apply apply')}.disabled`), true, 'off until "apply" is typed');
+  await setVal('[role=dialog] input[name=confirm]', 'apply');
+  const bodies = []; let first = true;
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
+  const off = await b.intercept('*/api/v1/migrations/apply*', 'Request', (p, api) => { bodies.push(JSON.parse(p.request.postData ?? '{}'));
+    if (first) { first = false; return api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Sign in again', requestId: 'req-m3-stepup', details: { reason: 'AUTH_STEP_UP_REQUIRED' } } }); } return api.continue(); });
+  try {
+    await b.js(`(${btn('[role=dialog]', 'Apply apply')}.click(), true)`);
+    await b.until(`!!document.querySelector('[role=dialog] input[name=confirmPassword]') && ${dlg('AUTH_STEP_UP_REQUIRED')}`, 'password asked, with the reason');
+    assert.equal(await b.js(`${btn('[role=dialog]', 'Apply apply')}.disabled`), true, 'off until the password is typed');
+    await setVal('[role=dialog] input[name=confirmPassword]', owner.password);
+    await b.js(`(${btn('[role=dialog]', 'Apply apply')}.click(), true)`);
+    await b.until(`${dlg('Applied: 0001_obc_g7.sql.')}`, 'applied');
+  } finally { await off(); }
+  assert.equal(bodies.length, 2); assert.equal(bodies[0].confirmPassword, undefined); assert.equal(bodies[1].confirmPassword, owner.password);
+  assert.match(bodies[1].planHash, /^sha256:[0-9a-f]{64}$/); assert.equal(bodies[1].confirm, 'apply');
+  await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]') && ${text('Nothing to change')}`, 'plan empty after apply');
+});
+
+test('m3 stale plan: a file added while the sheet is open ⇒ MIGRATION_PLAN_STALE from the real server, nothing applied; Back to plan shows it; apply again', { skip, timeout: TEST_MS }, async () => {
+  writeFileSync(path.join(migDir, '0002_obc_g7b.sql'), 'ALTER TABLE obc_g7 ADD COLUMN IF NOT EXISTS b int;\n');
+  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('0002_obc_g7b.sql'), 'plan with 0002');
+  await b.js(`(${btn('.oc-main', 'Apply…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=confirm]')`, 'apply sheet');
+  writeFileSync(path.join(migDir, '0003_obc_g7c.sql'), 'ALTER TABLE obc_g7 ADD COLUMN IF NOT EXISTS c int;\n');
+  await setVal('[role=dialog] input[name=confirm]', 'apply');
+  await b.js(`(${btn('[role=dialog]', 'Apply apply')}.click(), true)`);
+  await b.until(`${dlg('The plan changed since you saw it')} && ${dlg('MIGRATION_PLAN_STALE')}`, 'stale, with its code');
+  await b.js(`(${btn('[role=dialog]', 'Back to plan')}.click(), true)`);
+  await b.until(`!document.querySelector('[role=dialog]') && ${text('0002_obc_g7b.sql')} && ${text('0003_obc_g7c.sql')}`, 'the plan shows both files, nothing applied');
+  await b.js(`(${btn('.oc-main', 'Apply…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=confirm]')`, 'apply sheet');
+  await setVal('[role=dialog] input[name=confirm]', 'apply'); await b.js(`(${btn('[role=dialog]', 'Apply apply')}.click(), true)`);
+  await b.until(`${dlg('Applied: 0002_obc_g7b.sql, 0003_obc_g7c.sql.')}`, 'applied both');
+  await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]')`, 'closed');
+});
+
+test('m1 → m3 new collection: field errors under their fields; the draft SQL and the server code; typed table name; files written, promoted, applied', { skip, timeout: TEST_MS }, async () => {
+  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('Nothing to change'), 'empty plan');
+  await b.js(`(${btn('.oc-main', 'New collection…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=key]')`, 'define step');
+  await b.js(`(${btn('[role=dialog]', 'Build draft →')}.click(), true)`);
+  await b.until(`${dlg('Use module.name: lowercase letters, digits, dash.')} && ${dlg('Lowercase letters, digits and _, starting with a letter.')}`, 'errors under key and field name, nothing sent');
+  await setVal('[role=dialog] input[name=key]', 'obc.g7note'); await setVal('[role=dialog] input[name=label]', 'G7 note');
+  await setVal('[role=dialog] input[name="f0.name"]', 'title'); await setVal('[role=dialog] input[name="f0.label"]', 'Title');
+  await b.js(`(${btn('[role=dialog]', '+ Add field')}.click(), true)`);
+  await setVal('[role=dialog] input[name="f1.name"]', 'mood'); await setVal('[role=dialog] select', 'text');
+  await b.js(`(() => { const s2 = document.querySelectorAll('[role=dialog] select')[1]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s2, 'enum'); s2.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await b.until(`!!document.querySelector('[role=dialog] input[name="f1.values"]')`, 'enum asks for values');
+  await setVal('[role=dialog] input[name="f1.values"]', 'good, bad');
+  await b.until(`(document.querySelector('[role=dialog] pre[data-code=preview]')?.innerText ?? '').includes('"obc_g7note"')`, 'code preview');
+  assert.equal(await b.js(`document.querySelector('[role=dialog] input[value=obc_g7note]')?.readOnly`), true, 'the table follows the key');
+  await b.js(`(${btn('[role=dialog]', 'Build draft →')}.click(), true)`);
+  await b.until(`(document.querySelector('[role=dialog] pre[data-code=sql]')?.innerText ?? '').includes('CREATE TABLE') && !!document.querySelector('[role=dialog] pre[data-code=server]')`, 'plan step: SQL + server code');
+  assert.equal(readdirSync(migDir).filter((f) => f.includes('obc_g7note')).length, 0, 'step ① and ② write nothing');
+  await b.js(`(${btn('[role=dialog]', 'Continue to apply →')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=confirm]')`, 'apply step');
+  assert.equal(await b.js(`${btn('[role=dialog]', 'Apply obc_g7note')}.disabled`), true);
+  await setVal('[role=dialog] input[name=confirm]', 'obc_g7note'); await b.js(`(${btn('[role=dialog]', 'Apply obc_g7note')}.click(), true)`);
+  await b.until(`${dlg('_draft_obc_g7note.sql.')} && ${dlg('obc_g7note.collection.mjs')}`, 'applied, restart with the written collection file');
+  assert.ok(existsSync(path.join(colDir, 'obc_g7note.collection.mjs')), 'the collection file is written (dev)');
+  assert.ok(readdirSync(migDir).some((f) => /^\d{4}_draft_obc_g7note\.sql$/.test(f)), 'the draft is promoted to .sql');
+  await b.js(`(${btn('[role=dialog]', 'Close')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]') && ${text('Nothing to change')}`, 'nothing pending');
+});
+
+test('m4 production and read-only: Apply becomes the command; without devtools:write New collection and Apply are locked with the reason', { skip, timeout: TEST_MS }, async () => {
+  writeFileSync(path.join(migDir, '0099_obc_g7z.sql'), 'ALTER TABLE obc_g7 ADD COLUMN IF NOT EXISTS z int;\n');
+  // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
+  let off = await b.intercept('*/api/v1/migrations/plan*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, profile: 'production', applyAvailable: false, writeFilesAvailable: false } }); });
+  try {
+    await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(`${text('0099_obc_g7z.sql')} && ${text('bizcity migrate apply')}`, 'production: the command');
+    assert.equal(await b.js(`!!${btn('.oc-main', 'Apply…')}`), false, 'no Apply button in production');
+  } finally { await off(); }
+  off = await b.intercept('*/api/v1/auth/me*', 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, permissions: ['devtools:read', 'documents:read'] } }); });
+  try {
+    await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'console again');
+    await b.js(`(location.hash = '#/migrations', true)`);
+    await b.until(`${text('0099_obc_g7z.sql')} && [...document.querySelectorAll('.oc-main .bz-locked')].filter((l) => l.innerText.includes('Needs devtools:write.') && l.querySelector('button').disabled).length === 2`, 'both locked with the reason');
+  } finally { await off(); await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav')`, 'real permissions'); }
+});
+
+test('Q4 change fields from Schema: the sheet opens on the collection (key read-only, fields filled); the URL names it; closing returns to Migrations', { skip, timeout: TEST_MS }, async () => {
+  await b.js(`(location.hash = '#/c/obc.note/schema', true)`); await b.until(`!!${btn('.oc-main', 'Change fields…')}`, 'schema with Change fields');
+  await b.js(`(${btn('.oc-main', 'Change fields…')}.click(), true)`);
+  await b.until(`location.hash === '#/migrations?collection=obc.note' && document.querySelector('[role=dialog] input[name=key]')?.value === 'obc.note'`, 'sheet on obc.note');
+  assert.equal(await b.js(`document.querySelector('[role=dialog] input[name=key]').readOnly`), true);
+  assert.equal(await b.js(`document.querySelector('[role=dialog] input[name="f0.name"]').value`), 'title');
+  await b.js(`(${btn('[role=dialog]', 'Cancel')}.click(), true)`); await b.until(`location.hash === '#/migrations' && !document.querySelector('[role=dialog]')`, 'back to Migrations');
+});
+
+test('m5 phone: the draft sheet from the bottom; each field a labelled card; inputs and buttons at least 44 px', { skip, timeout: TEST_MS }, async () => {
+  try {
+    await b.viewport(390, 844, true);
+    await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/migrations', true)`); await b.until(text('0099_obc_g7z.sql'), 'plan');
+    await b.js(`(${btn('.oc-main', 'New collection…')}.click(), true)`); await b.until(`!!document.querySelector('[role=dialog] input[name=key]')`, 'sheet');
+    await new Promise((r) => setTimeout(r, 400));
+    const m = await b.js(`(() => { const p = document.querySelector('.bz-panel').getBoundingClientRect(); const td = document.querySelector('[role=dialog] .oc-fields td[data-l]');
+      const ins = [...document.querySelectorAll('[role=dialog] .oc-field input, [role=dialog] .oc-fields input:not([type=checkbox]), [role=dialog] .oc-fields select')].map((x) => x.getBoundingClientRect().height);
+      const foot = [...document.querySelectorAll('.bz-panel footer .bz-btn')].map((x) => x.getBoundingClientRect().height);
+      return { bottom: p.bottom, vh: innerHeight, width: p.width, vw: innerWidth, thead: getComputedStyle(document.querySelector('[role=dialog] .oc-fields thead')).display,
+        td: getComputedStyle(td).display, label: getComputedStyle(td, '::before').content, want: td.getAttribute('data-l'), minIn: Math.min(...ins), minFoot: Math.min(...foot) }; })()`);
+    assert.ok(Math.abs(m.bottom - m.vh) <= 1 && Math.abs(m.width - m.vw) <= 1, 'bottom sheet, full width');
+    assert.deepEqual([m.thead, m.td, m.label], ['none', 'block', `"${m.want}"`], 'fields as labelled cards');
+    assert.ok(m.minIn >= 44, `inputs at least 44 px (${m.minIn})`); assert.ok(m.minFoot >= 44, `footer buttons at least 44 px (${m.minFoot})`);
+    await b.js(`(${btn('[role=dialog]', 'Cancel')}.click(), true)`); await b.until(`!document.querySelector('[role=dialog]')`, 'closed');
+  } finally { await b.viewport(1400, 900); }
 });
 
 // ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------

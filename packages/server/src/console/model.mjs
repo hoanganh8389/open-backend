@@ -84,6 +84,35 @@ export const MSG = {
     'dead.details': 'Details', 'dead.sheet': 'Dead delivery', 'dead.event': 'Event id', 'dead.noPayload': 'The event payload is not shown here.',
     'dead.replay': 'Replay this receiver…', 'dead.open': 'Show the {n} dead deliveries of {c}', 'close': 'Close',
     // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
+// [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — collection draft (docs/ui/CONSOLE-COLLECTION-DRAFT.md, owner approved 2026-12-30)
+    // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — mig.hint names the route /api/v1/migrations/plan (moved out of /console/ by #1252)
+    'nav.migrations': 'Migrations', 'mig.title': 'Migrations', 'mig.hint': 'Pending migration files and waiting drafts, with the verdict apply would act on. Same scan as bizcity migrate plan. Source: GET /api/v1/migrations/plan (core.migrations.plan).',
+    'mig.new': 'New collection…', 'mig.apply': 'Apply…', 'mig.change': 'Change fields…',
+    'mig.h.file': 'File', 'mig.h.verdict': 'Verdict', 'mig.h.statements': 'Statement', 'mig.h.todo': 'What to do',
+    'mig.v.pending': 'pending', 'mig.v.refused': 'refused', 'mig.v.reviewed': 'reviewed', 'mig.v.legacy': 'legacy',
+    'mig.todo.pending': 'Nothing: it will run.', 'mig.todo.refused': 'Drops data. Back up, add -- bizcity:destructive-reviewed <reason> in the file, or remove the file. Apply is locked until then.',
+    'mig.todo.reviewed': 'Reviewed: {r}', 'mig.todo.legacy': 'Older file, runs as before.', 'mig.waiting': 'Waiting drafts', 'mig.waitingHint': 'A .sql.draft is not applied until it is promoted by Apply (dev) or renamed by hand.',
+    'mig.empty': 'Nothing to change', 'mig.emptyHint': 'No pending migration and no waiting draft: the database matches the migration files.',
+    'mig.blocked': 'Apply locked: {n} refused file(s)', 'mig.prod': 'Production: Define and Plan work; apply runs from the deploy job with the migration role:', 'mig.writeLock': 'Needs devtools:write.',
+    'mig.sheet': 'New collection · draft', 'mig.sheetEdit': 'Change {k} · draft', 'mig.step1': '① Define', 'mig.step2': '② Plan', 'mig.step3': '③ Apply',
+    'mig.defineHint': 'Nothing is written in this step: the server builds the declaration and a migration draft against the live schema (read-only).',
+    'mig.key': 'Key (module.name)', 'mig.label': 'Label', 'mig.table': 'Table (from the key)', 'mig.archive': 'Archive instead of delete (can be restored)',
+    'mig.fields': 'Fields', 'mig.f.name': 'Name', 'mig.f.kind': 'Type', 'mig.f.label': 'Label', 'mig.f.required': 'Required', 'mig.f.search': 'Search', 'mig.f.default': 'Default',
+    'mig.f.values': 'Values (comma)', 'mig.f.to': 'Refers to (module.name)', 'mig.f.remove': 'Remove field {n}', 'mig.addField': '+ Add field', 'mig.system': 'id, tenant_id, created_by, created_at, updated_at, archived_at are added for you.',
+    'mig.read': 'Read permission', 'mig.write': 'Write permission (empty = read only)', 'mig.code': 'Declaration (code)', 'mig.codeHint': 'Preview; the server returns the exact text with the draft.',
+    'mig.build': 'Build draft →', 'mig.back': '← Back', 'mig.next': 'Continue to apply →', 'mig.applyN': 'Apply {n}',
+    'mig.e.key': 'Use module.name: lowercase letters, digits, dash.', 'mig.e.label': 'Required.', 'mig.e.name': 'Lowercase letters, digits and _, starting with a letter.', 'mig.e.reserved': '{n} is a system column.',
+    'mig.e.dup': 'Field {n} appears twice.', 'mig.e.values': 'An enum needs values.', 'mig.e.to': 'A ref needs module.name.', 'mig.e.default': 'Not a number.', 'mig.e.perm': 'Use area:verb, e.g. documents:read.',
+    'mig.e.fields': 'Add at least one field.', 'mig.e.archiveWrite': 'Archive needs a write permission.',
+    'mig.noChange': 'Nothing to change: the model and the database already match.', 'mig.refusals': 'Refused by the draft', 'mig.refusalsLock': 'The draft refuses {n} change(s): removing or renaming a field is done by hand. Apply is locked.',
+    'mig.sql': 'Draft SQL', 'mig.sqlHint': 'Read-only preview. Copy or download it; edits to SQL happen in the file.', 'mig.copy': 'Copy', 'mig.copied': 'Copied.', 'mig.download': 'Download .sql.draft',
+    'mig.notes': 'Notes', 'mig.statements': '{n} statement(s)',
+    'mig.confirmHint': 'Writes the draft file, promotes it and applies every pending migration. Schema changes are not undone by this screen.',
+    'mig.typeTable': 'Type the table name to confirm: {t}', 'mig.typeApply': 'Type apply to confirm', 'mig.password': 'Your password (the server asks again for a high-risk change)', 'mig.wrongPassword': 'Wrong password.',
+    'mig.applied': 'Applied: {f}.', 'mig.appliedNone': 'Applied: nothing was pending.', 'mig.restart': 'Restart the app with {f} in its entities list: the collection then answers over REST, MCP and the SDK.', 'mig.copyCode': 'Put this declaration in the app (no collections folder is set on this server):',
+    'mig.stale': 'The plan changed since you saw it (a file was added, removed or edited). Nothing was applied.', 'mig.backToPlan': 'Back to plan',
+    'mig.refused': 'Stopped: {f} drops data and has no review marker. Nothing was applied.', 'mig.pendingFirst': 'Apply the pending migrations first ({f}); a draft would repeat them.',
+    'mig.draftWaiting': 'A draft is already waiting: apply it or delete it, then draft again.', 'mig.devOnly': 'Only in the dev profile. Here: {r}',
     'evt.tab.recent': 'Recent', 'recent.hint': 'The newest domain events of this tenant, newest first, 50 per page. Metadata only, never the payload. Source: GET /api/v1/system/events/recent (core.events.recent).',
     'recent.h.at': 'When', 'recent.h.type': 'Type', 'recent.h.subject': 'Subject', 'recent.h.source': 'From module', 'recent.h.actor': 'By', 'recent.h.deliveries': 'Deliveries',
     'recent.pending': 'waiting {n}', 'recent.done': 'done {n}', 'recent.dead': 'dead {n}', 'recent.skipped': 'skipped {n}', 'recent.none': 'no receiver',
@@ -236,6 +265,35 @@ export const MSG = {
     'dead.details': 'Chi tiết', 'dead.sheet': 'Lượt giao hết lượt', 'dead.event': 'Mã sự kiện', 'dead.noPayload': 'Không hiện dữ liệu của sự kiện ở đây.',
     'dead.replay': 'Phát lại nơi nhận này…', 'dead.open': 'Xem {n} lượt hết lượt của {c}', 'close': 'Đóng',
     // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
+// [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
+    // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — mig.hint names the route /api/v1/migrations/plan (moved out of /console/ by #1252)
+    'nav.migrations': 'Migration', 'mig.title': 'Migration', 'mig.hint': 'Tệp migration chờ áp và bản nháp đang chờ, kèm nhận định apply sẽ dùng. Cùng bản quét với bizcity migrate plan. Nguồn: GET /api/v1/migrations/plan (core.migrations.plan).',
+    'mig.new': 'Collection mới…', 'mig.apply': 'Áp…', 'mig.change': 'Đổi trường…',
+    'mig.h.file': 'Tệp', 'mig.h.verdict': 'Nhận định', 'mig.h.statements': 'Câu lệnh', 'mig.h.todo': 'Cần làm',
+    'mig.v.pending': 'chờ', 'mig.v.refused': 'từ chối', 'mig.v.reviewed': 'đã duyệt', 'mig.v.legacy': 'cũ',
+    'mig.todo.pending': 'Không cần: sẽ chạy.', 'mig.todo.refused': 'Xoá dữ liệu. Sao lưu, thêm -- bizcity:destructive-reviewed <lý do> trong tệp, hoặc bỏ tệp. Áp bị khoá tới lúc đó.',
+    'mig.todo.reviewed': 'Đã duyệt: {r}', 'mig.todo.legacy': 'Tệp cũ, chạy như trước.', 'mig.waiting': 'Bản nháp đang chờ', 'mig.waitingHint': 'Tệp .sql.draft chưa được áp tới khi Áp (dev) đổi tên nó hoặc bạn đổi tên tay.',
+    'mig.empty': 'Không có gì để đổi', 'mig.emptyHint': 'Không có migration chờ và không có bản nháp: CSDL khớp với các tệp migration.',
+    'mig.blocked': 'Áp bị khoá: {n} tệp bị từ chối', 'mig.prod': 'Production: Khai báo và Plan vẫn dùng được; áp chạy ở job triển khai bằng vai migration:', 'mig.writeLock': 'Cần devtools:write.',
+    'mig.sheet': 'Collection mới · bản nháp', 'mig.sheetEdit': 'Đổi {k} · bản nháp', 'mig.step1': '① Khai báo', 'mig.step2': '② Plan', 'mig.step3': '③ Áp',
+    'mig.defineHint': 'Bước này không ghi gì: máy chủ dựng khai báo và bản nháp migration theo lược đồ đang chạy (chỉ đọc).',
+    'mig.key': 'Khoá (module.tên)', 'mig.label': 'Nhãn', 'mig.table': 'Bảng (suy từ khoá)', 'mig.archive': 'Lưu trữ thay cho xoá (khôi phục được)',
+    'mig.fields': 'Trường', 'mig.f.name': 'Tên', 'mig.f.kind': 'Kiểu', 'mig.f.label': 'Nhãn', 'mig.f.required': 'Bắt buộc', 'mig.f.search': 'Tìm', 'mig.f.default': 'Mặc định',
+    'mig.f.values': 'Giá trị (cách nhau dấu phẩy)', 'mig.f.to': 'Trỏ tới (module.tên)', 'mig.f.remove': 'Bỏ trường {n}', 'mig.addField': '+ Thêm trường', 'mig.system': 'id, tenant_id, created_by, created_at, updated_at, archived_at được thêm sẵn.',
+    'mig.read': 'Quyền đọc', 'mig.write': 'Quyền ghi (trống = chỉ đọc)', 'mig.code': 'Khai báo (mã)', 'mig.codeHint': 'Xem trước; máy chủ trả đúng văn bản cùng bản nháp.',
+    'mig.build': 'Dựng bản nháp →', 'mig.back': '← Quay lại', 'mig.next': 'Sang bước áp →', 'mig.applyN': 'Áp {n}',
+    'mig.e.key': 'Dùng module.tên: chữ thường, số, gạch ngang.', 'mig.e.label': 'Bắt buộc.', 'mig.e.name': 'Chữ thường, số và _, bắt đầu bằng chữ.', 'mig.e.reserved': '{n} là cột hệ thống.',
+    'mig.e.dup': 'Trường {n} xuất hiện hai lần.', 'mig.e.values': 'Kiểu enum cần giá trị.', 'mig.e.to': 'Kiểu ref cần module.tên.', 'mig.e.default': 'Không phải số.', 'mig.e.perm': 'Dùng vùng:động-từ, ví dụ documents:read.',
+    'mig.e.fields': 'Cần ít nhất một trường.', 'mig.e.archiveWrite': 'Lưu trữ cần quyền ghi.',
+    'mig.noChange': 'Không có gì để đổi: mô hình và CSDL đã khớp.', 'mig.refusals': 'Bản nháp từ chối', 'mig.refusalsLock': 'Bản nháp từ chối {n} thay đổi: bỏ hay đổi tên trường phải làm tay. Áp bị khoá.',
+    'mig.sql': 'SQL bản nháp', 'mig.sqlHint': 'Chỉ xem. Sao chép hoặc tải về; sửa SQL trong tệp.', 'mig.copy': 'Sao chép', 'mig.copied': 'Đã sao chép.', 'mig.download': 'Tải .sql.draft',
+    'mig.notes': 'Ghi chú', 'mig.statements': '{n} câu lệnh',
+    'mig.confirmHint': 'Ghi tệp bản nháp, đổi tên nó và áp mọi migration đang chờ. Màn này không hoàn tác thay đổi lược đồ.',
+    'mig.typeTable': 'Gõ tên bảng để xác nhận: {t}', 'mig.typeApply': 'Gõ apply để xác nhận', 'mig.password': 'Mật khẩu của bạn (máy chủ hỏi lại cho thay đổi rủi ro cao)', 'mig.wrongPassword': 'Sai mật khẩu.',
+    'mig.applied': 'Đã áp: {f}.', 'mig.appliedNone': 'Đã áp: không có gì chờ.', 'mig.restart': 'Khởi động lại app với {f} trong danh sách entities: collection khi đó trả lời qua REST, MCP và SDK.', 'mig.copyCode': 'Đưa khai báo này vào app (máy chủ không đặt thư mục collection):',
+    'mig.stale': 'Plan đã đổi từ lúc bạn xem (tệp được thêm, xoá hoặc sửa). Chưa áp gì.', 'mig.backToPlan': 'Về plan',
+    'mig.refused': 'Đã dừng: {f} xoá dữ liệu và chưa có dấu duyệt. Chưa áp gì.', 'mig.pendingFirst': 'Áp các migration đang chờ trước ({f}); bản nháp sẽ lặp lại chúng.',
+    'mig.draftWaiting': 'Đã có một bản nháp đang chờ: áp hoặc xoá nó rồi dựng lại.', 'mig.devOnly': 'Chỉ có ở hồ sơ dev. Ở đây: {r}',
     'evt.tab.recent': 'Gần đây', 'recent.hint': 'Sự kiện miền mới nhất của đơn vị, mới trước, 50 dòng một trang. Chỉ thông tin mô tả, không có dữ liệu của sự kiện. Nguồn: GET /api/v1/system/events/recent (core.events.recent).',
     'recent.h.at': 'Lúc', 'recent.h.type': 'Loại', 'recent.h.subject': 'Chủ thể', 'recent.h.source': 'Module phát', 'recent.h.actor': 'Người gây ra', 'recent.h.deliveries': 'Lượt giao',
     'recent.pending': 'chờ {n}', 'recent.done': 'xong {n}', 'recent.dead': 'hết lượt {n}', 'recent.skipped': 'bỏ qua {n}', 'recent.none': 'không có nơi nhận',
@@ -319,7 +377,7 @@ export function tr(locale, key, params = {}) {
 
 // [2026-12-29 11:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p2 Jobs (#/jobs) and p3 Events (#/events)
 // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files (#/files?target=&id=)
-const PAGES = new Set(['collections', 'modules', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground', 'logs', 'files']);
+const PAGES = new Set(['collections', 'modules', 'migrations', 'users', 'roles', 'rules', 'settings', 'api', 'jobs', 'events', 'playground', 'logs', 'files']);
 const FILE_TARGET = /^[a-z][a-z0-9._-]{0,63}$/; // same as the core's upload target key
 const FILE_RECORD = /^[A-Za-z0-9_.:-]{1,64}$/;
 const TABS = new Set(['records', 'schema', 'rules']);
@@ -331,6 +389,11 @@ const KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_.-]*$/;
  */
 // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: a receiver id (subscriber or job id) as the core accepts it (3–200 chars)
 const CONSUMER = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,199}$/;
+// [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: the server's own rules for a collection spec (packages/platform/src/core/migration-console.ts), checked here first so a mistake is said under its field
+const MIG_KEY = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+const MIG_NAME = /^[a-z][a-z0-9_]{0,62}$/;
+const MIG_PERM = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
+const MIG_RESERVED = new Set(['id', 'tenant_id', 'archived_at', 'created_by', 'created_at', 'updated_at']);
 // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: an event type as event_outbox accepts it (module.entity.verb, at least three parts)
 const EVENT_TYPE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){2,}$/;
 export function parseRoute(hash) {
@@ -372,6 +435,8 @@ export function parseRoute(hash) {
     if (u.get('tab') !== 'dead') return { page: 'events', q };
     const c = u.get('consumer') ?? ''; return { page: 'events', q, tab: 'dead', ...(CONSUMER.test(c) ? { consumer: c } : {}) };
   }
+  // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: #/migrations?collection=<key> opens the draft sheet on an existing collection (Q4)
+  if (parts[0] === 'migrations') { const c = new URLSearchParams(query).get('collection') ?? ''; return { page: 'migrations', q, ...(MIG_KEY.test(c) ? { collection: c } : {}) }; }
   if (PAGES.has(parts[0])) return { page: parts[0], q };
   return { page: 'collections', q };
 }
@@ -386,6 +451,7 @@ export function routeHash(r) {
   }
   if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
   // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
+  if (r.page === 'migrations' && r.collection) return `#/migrations?${new URLSearchParams({ collection: r.collection })}`; // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
   if (r.page === 'events' && r.tab === 'recent') { const u = new URLSearchParams({ tab: 'recent' }); if (r.type) u.set('type', r.type); return `#/events?${u}`; } // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
   if (r.page === 'events' && r.tab === 'dead') { const u = new URLSearchParams({ tab: 'dead' }); if (r.consumer) u.set('consumer', r.consumer); return `#/events?${u}`; }
   if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
@@ -1052,3 +1118,109 @@ export function revokeRequest(sheet) {
   if (!sheet?.confirmed || !sheet.attachmentId) return null;
   return { method: 'POST', path: '/api/v1/files/link/revoke', body: { attachmentId: String(sheet.attachmentId) } };
 }
+
+// [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — m1 form ⇄ spec, the code preview, call outcomes (step-up, dev only, stale plan, refused file), plan rows.
+export const FIELD_KINDS = ['text', 'code', 'number', 'money', 'bool', 'enum', 'date', 'ref'];
+export const blankField = () => ({ name: '', kind: 'text', label: '', required: true, search: false, def: '', values: '', to: '' });
+export const blankForm = () => ({ key: '', label: '', archive: true, fields: [blankField()], read: 'documents:read', write: 'documents:write' });
+/** Table of a key: `.` and `-` become `_` (`hello.note` ⇒ `hello_note`), as the server derives it. */
+export const tableOfKey = (key) => String(key ?? '').replace(/[.-]/g, '_');
+
+/** m1 form of an existing collection (core.meta.entities), to add or widen fields (Q4). Unknown kinds become text. */
+export function formFromEntity(e) {
+  const fields = (e?.fields ?? []).map((f) => ({ name: f.name, kind: FIELD_KINDS.includes(f.kind) ? f.kind : 'text', label: f.label ?? f.name, required: !!f.required, search: !!f.search,
+    def: f.default === undefined || f.default === null ? '' : String(f.default), values: (f.values ?? []).join(', '), to: f.to ?? '' }));
+  return { key: e?.key ?? '', label: e?.label ?? '', archive: e?.lifecycle === 'archive' || !!e?.actions?.archive, fields: fields.length ? fields : [blankField()],
+    read: e?.permissions?.read ?? 'documents:read', write: e?.permissions?.write ?? '' };
+}
+
+/** Form ⇒ the JSON core.migrations.draft takes, or the errors by field path (`key`, `fields.0.name`, …). The server checks again. */
+export function specOf(locale, form) {
+  const e = {}; const T = (k, v) => tr(locale, k, v);
+  const key = String(form.key ?? '').trim(); const label = String(form.label ?? '').trim();
+  if (!MIG_KEY.test(key)) e.key = T('mig.e.key');
+  if (!label) e.label = T('mig.e.label');
+  if (!form.fields?.length) e.fields = T('mig.e.fields');
+  const seen = new Set();
+  const fields = (form.fields ?? []).map((f, i) => {
+    const at = `fields.${i}`; const name = String(f.name ?? '').trim();
+    if (!MIG_NAME.test(name)) e[`${at}.name`] = T('mig.e.name');
+    else if (MIG_RESERVED.has(name)) e[`${at}.name`] = T('mig.e.reserved', { n: name });
+    else if (seen.has(name)) e[`${at}.name`] = T('mig.e.dup', { n: name });
+    seen.add(name);
+    const out = { name, kind: f.kind, label: String(f.label ?? '').trim() || name };
+    if (!f.required) out.optional = true;
+    if (f.search) out.search = true;
+    const d = String(f.def ?? '').trim();
+    if (d !== '') {
+      if (f.kind === 'number' || f.kind === 'money') { const n = Number(d); if (Number.isFinite(n)) out.default = n; else e[`${at}.def`] = T('mig.e.default'); }
+      else if (f.kind === 'bool') out.default = d === 'true';
+      else out.default = d;
+    }
+    if (f.kind === 'enum') { const v = String(f.values ?? '').split(',').map((x) => x.trim()).filter(Boolean); if (v.length) out.values = v; else e[`${at}.values`] = T('mig.e.values'); }
+    if (f.kind === 'ref') { const to = String(f.to ?? '').trim(); if (MIG_KEY.test(to)) out.to = to; else e[`${at}.to`] = T('mig.e.to'); }
+    return out;
+  });
+  const read = String(form.read ?? '').trim(); const write = String(form.write ?? '').trim();
+  if (!MIG_PERM.test(read)) e.read = T('mig.e.perm');
+  if (write && !MIG_PERM.test(write)) e.write = T('mig.e.perm');
+  if (form.archive && !write) e.write = T('mig.e.archiveWrite');
+  if (Object.keys(e).length) return { spec: null, errors: e };
+  return { spec: { key, label, ...(form.archive ? { lifecycle: 'archive' } : {}), fields, permissions: { read, ...(write ? { write } : {}) } }, errors: {} };
+}
+
+/** The defineCollection(...) the server will write for a spec (same JSON as its collectionModuleText); a preview — the draft returns the exact text. */
+export function previewCode(spec) {
+  if (!spec) return '';
+  const fields = {};
+  for (const f of spec.fields) {
+    fields[f.name] = { kind: f.kind, label: f.label, ...(f.kind === 'code' ? { sort: true, search: true } : {}), ...(f.optional ? { optional: true } : {}), ...(f.search ? { search: true } : {}),
+      ...(f.default !== undefined ? { default: f.default } : {}), ...(f.values ? { values: f.values } : {}), ...(f.to ? { to: f.to } : {}) };
+  }
+  const w = spec.permissions.write;
+  const input = { key: spec.key, label: spec.label, class: 'record', storage: { table: tableOfKey(spec.key) }, fields, ...(spec.lifecycle ? { lifecycle: spec.lifecycle } : {}),
+    access: { list: spec.permissions.read, view: spec.permissions.read, ...(w ? { create: w, update: w, ...(spec.lifecycle ? { delete: w } : {}) } : {}) } };
+  return `export default defineCollection(${JSON.stringify(input, null, 2)});`;
+}
+
+/** What a failed migration call means for the screen. */
+export function migOutcome(e) {
+  const r = e?.details?.reason;
+  if (e?.code === 'FORBIDDEN' && r === 'AUTH_STEP_UP_REQUIRED') return 'stepUp';
+  if (e?.code === 'FORBIDDEN' && r === 'MIGRATION_CONSOLE_DEV_ONLY') return 'devOnly';
+  if (e?.code === 'CONFLICT' && r === 'MIGRATION_PLAN_STALE') return 'stale';
+  if (e?.code === 'CONFLICT' && r === 'MIGRATION_DESTRUCTIVE_UNREVIEWED') return 'refused';
+  if (e?.code === 'CONFLICT' && r === 'MIGRATION_PENDING') return 'pending';
+  if (e?.code === 'CONFLICT' && r === 'MIGRATION_DRAFT_WAITING') return 'waiting';
+  if (e?.code === 'NOT_READY') return 'notReady';
+  if (e?.code === 'VALIDATION_ERROR') return 'validation';
+  return 'error';
+}
+
+/** One migration write through `call`; the password goes inline as confirmPassword (step-up). No password and the server asks ⇒ needPassword. */
+export async function migCall(call, id, input, password) {
+  try { return { status: 'ok', data: await call(id, { ...input, ...(password ? { confirmPassword: password } : {}) }) }; }
+  catch (e) { const k = migOutcome(e); return k === 'stepUp' ? { status: 'needPassword', wrong: !!password, error: e } : { status: k, error: e }; }
+}
+
+/** The sentence an outcome shows in the sheet (with its code via the error box). */
+export function migMessage(locale, out) {
+  const d = out?.error?.details ?? {};
+  if (out.status === 'stale') return tr(locale, 'mig.stale');
+  if (out.status === 'refused') return tr(locale, 'mig.refused', { f: (d.files ?? []).join(', ') });
+  if (out.status === 'pending') return tr(locale, 'mig.pendingFirst', { f: (d.pending ?? []).join(', ') });
+  if (out.status === 'waiting') return tr(locale, 'mig.draftWaiting');
+  if (out.status === 'devOnly') return tr(locale, 'mig.devOnly', { r: d.remedy ?? 'bizcity migrate apply' });
+  if (out.status === 'needPassword' && out.wrong) return tr(locale, 'mig.wrongPassword');
+  return out?.error?.message ?? '';
+}
+
+/** m2 rows of core.migrations.plan: verdict, statements, what to do. */
+export function planRows(locale, plan) {
+  return (plan?.pending ?? []).map((p) => ({ file: p.file, verdict: p.verdict, source: p.source,
+    statements: (p.statements ?? []).map((x) => `:${x.line} ${x.text}`),
+    todo: p.verdict === 'reviewed' ? tr(locale, 'mig.todo.reviewed', { r: p.reason ?? '' }) : tr(locale, `mig.todo.${p.verdict}`) }));
+}
+export const verdictTone = (v) => (v === 'refused' ? 'danger' : v === 'reviewed' ? 'success' : v === 'pending' ? 'info' : undefined);
+/** The table a waiting draft creates or changes (`0007_draft_support_feedback.sql.draft` ⇒ `support_feedback`). */
+export const draftTable = (file) => /^\d{4}_draft_(.+)\.sql\.draft$/.exec(file ?? '')?.[1] ?? null;

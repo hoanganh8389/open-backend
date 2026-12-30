@@ -10,7 +10,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { createServer as netServer } from 'node:net';
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
+import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,6 @@ const RANGE = `>=${MA}.${MI}.0-0 <${OUT}`;
 const { tgzEntries } = await import(new URL('../../../tools/ban-phat-hanh.mjs', import.meta.url).href);
 const win = process.platform === 'win32';
 const within = (p, base) => { const r = path.relative(base, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
-const freePort = () => new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const posix = (p) => p.split(path.sep).join('/');
 
 /** Ghi .tgz (ustar tối thiểu) từ [{ name, body }]. */
@@ -128,12 +128,8 @@ test('AT-31 lõi · Distribution · extension: ba phiên bản độc lập tron
   const lockNow = () => JSON.parse(readFileSync(path.join(app, 'bizcity.lock.json'), 'utf8'));
   const installed = () => JSON.parse(/INSTALLED (.*)/.exec(ok(op('install')))[1]);
   const start = async () => {
-    const port = await freePort();
-    const child = spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, PORT: String(port) } });
-    let out = '';
-    child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
-    const done = new Promise((res) => child.on('exit', res));
-    for (let i = 0; i < 300 && !/READY|REFUSED/.test(out) && child.exitCode === null; i += 1) await new Promise((res) => setTimeout(res, 200));
+    const st = await startOnFreePort((p) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, PORT: String(p) } }), { ready: /READY|REFUSED/, label: 'at31 app' });
+    const { port, child, done } = st; let out = st.out(); child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
     const refused = /REFUSED (.*)/.exec(out);
     if (refused) { await done; return { refused: JSON.parse(refused[1]), out }; }
     assert.match(out, /READY/, out.slice(-1500));
