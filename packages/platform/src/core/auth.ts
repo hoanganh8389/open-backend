@@ -25,8 +25,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { ERROR_CODES } from '@bizcity/contracts';
 // [2026-11-24 06:20 PM Johnny Chu - Chu Hoàng Anh] P2b-3 — vai, vai quản trị cao, phạm vi khoá API đọc từ sổ đăng ký (roles.ts), không còn bảng vai kế toán viết cứng.
-import { ADMIN_ROLES, registerApiScopes, roleDef, scopePermissionKeys, type Role } from './roles.js';
-export { ADMIN_ROLES, type Role } from './roles.js';
+import { routeGuard, watchRoutes } from './route-guards.js';
+import { ADMIN_RECOVERY_PERMISSIONS, ADMIN_ROLES, registerApiScopes, roleDef, scopePermissionKeys, type Role } from './roles.js';
+export { ADMIN_RECOVERY_PERMISSIONS, ADMIN_ROLES, type Role } from './roles.js';
 import { db } from '../db/client.js';
 import { AppError, Errors } from './errors.js';
 import { hashApiKey } from './security/password.js';
@@ -98,6 +99,13 @@ export interface ModulePermissionDef {
   separation?: 'not_creator';
 }
 const modulePermissions = new Map<string, ModulePermissionDef & { module: string }>();
+// [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — số bản của sổ quyền trong mã: đếm số quyền không thấy lần khai lại cùng số quyền nhưng đổi rủi ro / tách người lập
+let registryRevision = 0;
+/**
+ * Number that grows each time a module permission or a document permission is registered; a cached catalog is valid only for the same number.
+ * @bizcity-role GRD
+ */
+export const permissionRegistryRevision = (): number => registryRevision;
 const MODULE_PERM_RE = /^([a-z][a-z0-9-]*):[a-z][a-z0-9-]*$/;
 
 /**
@@ -112,6 +120,7 @@ export function registerModulePermissions(module: string, defs: readonly ModuleP
     const cur = modulePermissions.get(d.key);
     if (cur && cur.module !== module) throw new Error(`Quyền "${d.key}" đã thuộc module ${cur.module}`);
     modulePermissions.set(d.key, { ...d, module });
+    registryRevision++;
   }
 }
 
@@ -158,6 +167,7 @@ export function registerDocumentType(docType: string, perms: Partial<Record<Docu
     implied.set(base, (implied.get(base) ?? new Set()).add(permission));
   }
   documentTypes.set(docType, cur);
+  registryRevision++;
 }
 
 /**
@@ -260,6 +270,18 @@ export function rolePermissions(role: Role): Set<Permission> {
   return withImplied(out);
 }
 
+// [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028)
+/**
+ * What a system role grants in a tenant where the permissions in `held` are not released: the role's defaults without them. Administrator roles keep
+ * every permission (D-AUTH-03), so someone can release them. A permission implied by one the role already holds stays (D-AUTH-19).
+ * @bizcity-role GRD
+ */
+export function roleDefaults(role: Role, held: { has(p: string): boolean; readonly size: number }): Set<Permission> {
+  const all = rolePermissions(role);
+  if (!held.size || ADMIN_ROLES.has(role)) return all;
+  return withImplied(new Set([...all].filter((p) => !held.has(p))));
+}
+
 /**
  * Quyền hiệu lực của nhiều vai trò (vai trò chính + vai trò bổ sung): hợp các tập quyền — trong phạm vi đơn vị (D-AUTH-04).
  * @bizcity-role GRD
@@ -274,17 +296,52 @@ export function effectivePermissions(roles: readonly Role[]): Set<Permission> {
 /**
  * Quyền hiệu lực của người dùng: hợp quyền các vai trò hệ thống (chính + bổ sung) và vai trò nền của vai trò đơn vị, thêm luật Cho đích
  * danh (chỉ quyền có trong sổ quyền của code), rồi trừ mọi quyền khớp luật Cấm — Cấm thắng cả quyền của vai trò chính (D-AUTH-04).
- * Người có một vai trò thuộc ADMIN_ROLES không bị Cấm (chống khoá chủ đơn vị khỏi quản trị).
+ * Người có một vai trò thuộc ADMIN_ROLES cũng bị Cấm, trừ ADMIN_RECOVERY_PERMISSIONS (để còn gỡ được luật Cấm).
  * @bizcity-role GRD
  */
 export function effectivePermissionsWithTenantRoles(roles: readonly Role[], extra: Pick<ExtraAuthz, 'baseRoles' | 'allow' | 'deny'>): Set<Permission> {
-  const out = effectivePermissions([...roles, ...extra.baseRoles]);
+  // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới chưa mở không đi theo vai mặc định; luật Cho đích danh vẫn cấp
+  const held = new Set((extra as Partial<ExtraAuthz>).held ?? []);
+  const out = new Set<Permission>([...roles, ...extra.baseRoles].flatMap((r) => [...roleDefaults(r, held)]));
   for (const p of extra.allow) if (isKnownPermission(p)) out.add(p);
   // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): kéo theo SAU khi cộng Cho (Cho documents:write cũng kéo theo), TRƯỚC khi trừ Cấm (Cấm ban-hang:* chặn được người có documents:write)
   withImplied(out);
-  if (!extra.deny.length || roles.some((r) => ADMIN_ROLES.has(r))) return out;
-  for (const p of [...out]) if (extra.deny.some((d) => matchPattern(d, p) || impliersOf(p).some((b) => matchPattern(d, b)))) out.delete(p);
+  subtractDenied(out, roles, extra.deny);
   return out;
+}
+
+// [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — chủ chốt 2026-12-29: chủ đơn vị cũng chịu luật Cấm, có đường khôi phục được ghi lại; phiên SSO cũng bị trừ Cấm
+const deniedBySet = new WeakMap<ReadonlySet<Permission>, ReadonlySet<Permission>>();
+/**
+ * What the tenant's denies removed from this permission set (empty when nothing was). For explaining a refusal and for lifting a deny; never use it to allow an action.
+ * @bizcity-role GRD
+ */
+export const deniedFrom = (permissions: ReadonlySet<Permission>): ReadonlySet<Permission> => deniedBySet.get(permissions) ?? new Set();
+
+/**
+ * Remove from `permissions` (in place) what the `deny` patterns match, implied permissions included. `deniedFrom` answers what was removed.
+ * The one place where tenant-wide denies are subtracted, for role-based and external sessions alike.
+ * @bizcity-role GRD
+ */
+export function subtractDenied(permissions: Set<Permission>, roles: readonly Role[], deny: readonly string[]): void {
+  if (!deny.length) return;
+  const removed = new Set<Permission>();
+  const admin = roles.some((r) => ADMIN_ROLES.has(r));
+  for (const p of [...permissions]) {
+    if (admin && ADMIN_RECOVERY_PERMISSIONS.has(p)) continue;
+    if (deny.some((d) => matchPattern(d, p) || impliersOf(p).some((b) => matchPattern(d, b)))) { permissions.delete(p); removed.add(p); }
+  }
+  if (removed.size) deniedBySet.set(permissions, removed);
+}
+
+/**
+ * Permissions of an external (SSO) session: those the sign-in system granted and the code still knows, with implied ones, minus the tenant's denies.
+ * @bizcity-role GRD
+ */
+export function externalSessionPermissions(granted: readonly string[], role: Role, deny: readonly string[]): Set<Permission> {
+  const permissions = withImplied(new Set<Permission>(granted.filter(isKnownPermission)));
+  subtractDenied(permissions, [role], deny);
+  return permissions;
 }
 
 // [2026-11-24 06:20 PM Johnny Chu - Chu Hoàng Anh] P2b-3 — phạm vi khoá API của NỀN; app cộng thêm bằng registerApiScopes (cùng phạm vi ⇒ hợp quyền).
@@ -448,12 +505,13 @@ async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
     const sess = claims.ssn ? { sessionId: claims.ssn, ...(session.mustChangePassword ? { mustChangePassword: true } : {}) } : {};
     const role = claims.role as Role;
     // Đăng nhập qua hệ thống quản trị: quyền theo phân quyền bên đó (trong phiên); còn lại theo vai trò chính + vai trò bổ sung.
+    // [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — đọc luật Cấm cho mọi loại phiên; trước đây phiên SSO trả về trước khi đọc
+    const extra = await inTenant(() => extraAuthz(claims.sub, db, session.authzVersion));
     if (claims.perms) {
       // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): phiên SSO mang documents:write cũng kéo theo quyền chứng từ chi tiết
-      return { tenantId: claims.tid, actor: `user:${claims.sub}`, actorName: claims.name, kind: 'user', role, permissions: withImplied(new Set(claims.perms.filter(isKnownPermission))), ...sess };
+      return { tenantId: claims.tid, actor: `user:${claims.sub}`, actorName: claims.name, kind: 'user', role, permissions: externalSessionPermissions(claims.perms, role, extra.deny), ...sess };
     }
     // [2026-11-05 06:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-028 — W1: quyền hiệu lực = vai trò chính ∪ vai trò bổ sung còn hiệu lực (đệm 15 giây, xoá khi gán / thu hồi)
-    const extra = await inTenant(() => extraAuthz(claims.sub, db, session.authzVersion));
     const roles = [...new Set<Role>([role, ...extra.roles])];
     return {
       tenantId: claims.tid,
@@ -550,11 +608,11 @@ export function assertInstallationRoute(method: string, routeUrl: string | undef
  * @bizcity-role GRD
  */
 export function requireInstallation() {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     if (!auth.installation || auth.installation.blogId !== null) throw Errors.forbidden('Chỉ dùng bằng khoá cài đặt open-pos, không mang X-OKT-Blog (ADR-0037 §4)');
-  };
+  });
 }
 
 /**
@@ -573,6 +631,7 @@ export function isCorsPreflight(req: Pick<FastifyRequest, 'method' | 'headers'> 
  */
 export const authPlugin = fp(async (app: FastifyInstance) => {
   app.decorateRequest('auth', undefined);
+  watchRoutes(app); // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — ghi route tự mở chưa khai quyền; không đổi câu trả lời của route nào
   app.addHook('onRequest', async (req) => {
     // [2026-12-07 Johnny Chu - Chu Hoàng Anh] UAR-05B V4 (L-193) — CORS preflight không xác thực: trình duyệt gửi preflight KHÔNG kèm phiên / khoá, nên 401 ở đây chặn
     //   mọi giao diện khác origin. Trên Runner, hook này gắn trước `@fastify/cors` của app (app gắn trong `extend`, không đổi được thứ tự).
@@ -619,8 +678,7 @@ async function observeShadow(req: FastifyRequest, auth: AuthContext, needed: rea
     const m = await (shadowModule ??= import('./authz/shadow.js'));
     if (!(await m.shadowEnabled(auth.tenantId))) return;
     const userId = auth.actor.slice('user:'.length);
-    const isAdmin = m.hasAdminRole(auth.roles, ADMIN_ROLES);
-    for (const p of needed) await m.shadowCompare({ tenantId: auth.tenantId, userId, permission: p, legacyAllowed: auth.permissions.has(p), isAdmin }, db, req.log);
+    for (const p of needed) await m.shadowCompare({ tenantId: auth.tenantId, userId, permission: p, legacyAllowed: auth.permissions.has(p) }, db, req.log);
   } catch {
     /* shadow không được làm hỏng yêu cầu */
   }
@@ -631,14 +689,14 @@ async function observeShadow(req: FastifyRequest, auth: AuthContext, needed: rea
  * @bizcity-role GRD
  */
 export function requirePermission(...needed: Permission[]) {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     await observeShadow(req, auth, needed);
     for (const p of needed) {
       if (!auth.permissions.has(p)) throw Errors.forbidden();
     }
-  };
+  });
 }
 
 /**
@@ -647,11 +705,11 @@ export function requirePermission(...needed: Permission[]) {
  * @bizcity-role GRD
  */
 export function requireUser() {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     const auth = req.auth;
     if (!auth) throw Errors.unauthorized();
     if (auth.kind !== 'user') throw Errors.forbidden('Chỉ dùng cho người dùng đăng nhập, không dùng bằng khoá API');
-  };
+  });
 }
 
 /**
@@ -660,9 +718,9 @@ export function requireUser() {
  * @bizcity-role GRD
  */
 export function requireAuthenticated() {
-  return async (req: FastifyRequest, _reply: FastifyReply) => {
+  return routeGuard(async (req: FastifyRequest, _reply: FastifyReply) => {
     if (!req.auth) throw Errors.unauthorized();
-  };
+  });
 }
 
 /**
