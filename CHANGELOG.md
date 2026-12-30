@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 11:14 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
+- **Container template: the app logs in as the runtime role (follow-up of the option-3 login split).** In `templates/tarball-app`, `compose.yaml` passes `APP_RUNTIME_PASSWORD` from `.env` to setup (migrate gives the runtime role `LOGIN`), and the app starts with `DATABASE_URL` = the runtime login, no `DB_SET_ROLE`, and never receives the owner password, so readiness reports `"role":"pass"`.
+  - An `.env` from before, without `APP_RUNTIME_PASSWORD` (or with it empty), still starts the old way: owner login + `DB_SET_ROLE`, role check `warn`. Adding the line and running `docker compose up -d` switches an existing app.
+  - `.env.example` gains the `APP_RUNTIME_PASSWORD` line (24–128 letters or digits); the template README and `docs/guides/COMPOSE.md` describe both paths.
+  - Tests: `packages/cli/test/rtlogin-compose.test.mjs` (`docker compose config` for both cases + the start command run by sh), `packages/server/test/rtlogin-compose.test.mjs` (real compose run: older .env ⇒ role warn, then the switch ⇒ role pass, sessions under the runtime role only).
+
 <!-- [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN -->
 - **Separate migrate and runtime logins (owner / 2026-12-30 / source=decision, option 3).** A new app now reaches `READY` with `"role":"pass"` instead of `DEGRADED`.
   - `bizcity init` generates a second password, `APP_RUNTIME_PASSWORD`, in `.env`. With `DATABASE_URL` set, it writes the runtime login into `.env.run` as `DATABASE_URL` (user `APP_RUNTIME_ROLE`, that password, same host and database) instead of `DB_SET_ROLE`. The password is never printed.
