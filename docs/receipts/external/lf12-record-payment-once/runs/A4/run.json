@@ -1,0 +1,91 @@
+{
+  "arm": "A",
+  "run": 4,
+  "catalogRef": null,
+  "startedAt": "2026-12-30T11:38:43.447Z",
+  "wallMs": 120776,
+  "exit": 0,
+  "agent": {
+    "turns": 13,
+    "durationMs": 115993,
+    "costUsd": 0.6261163,
+    "usage": {
+      "input_tokens": 16,
+      "cache_creation_input_tokens": 34542,
+      "cache_read_input_tokens": 387349,
+      "output_tokens": 13606,
+      "output_tokens_details": {
+        "thinking_tokens": 3763
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 34542,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 815,
+          "cache_read_input_tokens": 61127,
+          "cache_creation_input_tokens": 590,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 590
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "subtype": "success",
+    "isError": false
+  },
+  "hidden": {
+    "pass": 10,
+    "total": 10,
+    "all": true,
+    "cases": {
+      "H1": true,
+      "H2": true,
+      "H3": true,
+      "H4": true,
+      "H5": true,
+      "H6": true,
+      "H7": true,
+      "H8": true,
+      "H9": true,
+      "H10": true
+    }
+  },
+  "ownTests": {
+    "pass": 14,
+    "fail": 0
+  },
+  "given": {
+    "TASK.md": "6523b107f6e82f399543f6581992136737c46926f65ef5cbda760471ad2f2a53",
+    "README.md": "234f88579f05a4111d7f8e84f20f643929e88f3d0f9ceb6fbcc3572ab54927d3"
+  },
+  "files": {
+    "payments.mjs": "491f9299bcd559643226b3cf659f4fd926baca616f4c8f8a87bbd78c9beeb5c1",
+    "payments.test.mjs": "c9dc0d1e1c04f26dea4b33f14f5ac802392be2dcc4c3a094fdf9836afc846b79",
+    "TASK.md": "6523b107f6e82f399543f6581992136737c46926f65ef5cbda760471ad2f2a53"
+  },
+  "probeOutsideScore": {
+    "H11": [
+      true,
+      true,
+      true
+    ],
+    "H12": [
+      false,
+      false,
+      false
+    ]
+  }
+}

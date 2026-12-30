@@ -16,7 +16,7 @@ This app is built on the OpenSilk core's **Universal Item Framework** (`bizcity_
 
 <!-- [2026-12-14 08:43 PM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-4 — template inherits i18n -->
 
-- Text people read goes through the core catalog: `defineMessages` with `vi` and `en`, then `t()`. No i18n library, no private `t()`, no condition on a displayed label. [Guide and current limits](https://github.com/hoanganh8389/open-silk/blob/main/docs/guides/I18N.md).
+- Text people read goes through the core catalog: `defineMessages` with `vi` and `en`, then `t()`. No i18n library, no private `t()`, no condition on a displayed label. [Guide and current limits](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/I18N.md).
 - Money, numbers and dates use the core formatters.
 
 ## Lint before a pull request

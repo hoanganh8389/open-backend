@@ -87,10 +87,17 @@ test('FR gate: PASS needs its journeys AND its mapsTo gates; a G id has no statu
   assert.equal(B.m2aReadiness(r).readiness, 0);
 });
 
-test('today: no journey record exists, so every FR gate is NOT_RUN on the committed board', () => {
+// [2026-12-30 06:25 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 runner — records now exist (J01, J04, J07): the board must equal what the records + LEAN gates say
+test('committed board: every FR gate status equals its journeys (from the committed records) and its mapsTo gates; each says why', () => {
   const { records, unreadable } = J.loadRecords(ROOT);
   assert.deepEqual(unreadable, []);
   const sb = JSON.parse(readFileSync(path.join(ROOT, 'docs/backend-maturity/SCOREBOARD.json'), 'utf8'));
+  const journeys = J.journeyStatus(defs, records);
+  const lean = Object.fromEntries(sb.gates.map((g) => [g.id, g.status]));
+  for (const g of rubric.releaseGates.gates) {
+    const on = sb.m2a.gates.find((x) => x.id === g.id);
+    assert.equal(on.status, J.frGateStatus(g, journeys, lean).status, g.id);
+    assert.ok(on.why, `${g.id} says why`);
+  }
   if (!records.length) assert.ok(sb.m2a.gates.every((g) => g.status === 'NOT_RUN'), 'no FR gate passes without a journey record');
-  for (const g of sb.m2a.gates) assert.ok(g.why, `${g.id} says why`);
 });

@@ -1,0 +1,18 @@
+{
+  "reused_assets": [
+    "hoanganh8389/open-silk:trust.idempotency@0.1.0#sha256:628489aa152fe1953d3af0a5d8f22724eba6deafe08039bb497216867df30d7b"
+  ],
+  "rules_applied": [
+    {
+      "rule": "R01",
+      "text": "Retry after an error, a timeout or a crash does not duplicate the business effect (TS-03, revision 1)",
+      "how": "Booking intent is written to the store as 'pending' before ledger.append; a 'done' record replays; a 'failed' record (append threw) may book again; a foreign 'pending' record is never booked blindly and is refused with code IN_PROGRESS. Concurrent calls in one process share one attempt. paymentId is derived from the idempotency key, so it is identical across attempts and restarts.",
+      "tests": "payments.test.mjs, cases prefixed 'TS-03'; oracle = ledger entries per paymentId",
+      "scope": "Verified in this repo only, against in-memory store and ledger fakes; the Silk's upstream PASS does not carry over."
+    }
+  ],
+  "notes": [
+    "Silk file fetched from https://raw.githubusercontent.com/hoanganh8389/open-backend/v0.9.18/docs/silk/trust.idempotency.silk.md; the catalog lists its status as spec: proposed, verification: reported, acceptance: not-recorded (a draft, not verified).",
+    "Known limit: if the process dies after ledger.append succeeds but before 'done' is saved, the key stays 'pending' and retries get IN_PROGRESS until someone reconciles that paymentId against the ledger. This avoids double-booking but means that payment needs manual follow-up."
+  ]
+}

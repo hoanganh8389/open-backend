@@ -18,7 +18,7 @@ A record is `journey-evidence@1` in `docs/receipts/journeys/`, checked by `tools
 
 ## J01 — Install and start from the published release
 
-Gates: FR01, FR02, FR07 · step-list hash `a7ce45479506`
+Gates: FR01, FR02, FR07 · step-list hash `433c7f366d1d`
 
 | Step | What | Expected | Negative |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Gates: FR01, FR02, FR07 · step-list hash `a7ce45479506`
 | tampered-refused | check a tarball with one changed byte against the manifest | refused before install; nothing installed | yes |
 | init | run `bizcity init` from the verified CLI in a new folder outside every repository, with DATABASE_URL set to an empty PostgreSQL database | app folder with .env / .env.run; no secret printed; no core checkout read |  |
 | install | install the app's dependencies (core from the verified tarballs) | exit 0 |  |
-| setup | migrate, install the modules, bootstrap the first tenant and owner | exit 0; owner sign-in written to .owner-signin.txt (mode 600) |  |
+| ops-migrate-install-bootstrap | run the three deploy commands `bizcity init` of the target release prints, in order: `node --env-file=.env ops.mjs migrate`, `node --env-file=.env ops.mjs install`, `node --env-file=.env ops.mjs bootstrap` (not `npm run setup`, which the target release does not have) | each exits 0; owner sign-in written to .owner-signin.txt (mode 600) |  |
 | start-ready | start the server as the runtime role; GET /api/v1/system/health/ready | READY line and 200; the long-running services are the app and PostgreSQL only |  |
 
 ## J02 — First owner sign-in, console and session

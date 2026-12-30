@@ -1,0 +1,14 @@
+{
+  "reused_assets": [
+    "hoanganh8389/open-silk:trust.idempotency@0.1.0#sha256:628489aa152fe1953d3af0a5d8f22724eba6deafe08039bb497216867df30d7b",
+    "hoanganh8389/open-silk:trust.effect-uniqueness@0.1.0#sha256:3160a67ba318f501b240c8fb9e3f65108b2a8c405edc91d37f2f75f8dcfa4ed1"
+  ],
+  "rules_applied": [
+    "trust.idempotency R01 (TS-03): a retry after a failure, timeout or restart does not double the business effect. The state for each idempotencyKey is saved in the store (pending/booked/failed) and survives restarts. Concurrent duplicates in one process wait on a per-key lock. A retry after a ledger.append failure reuses the same paymentId. A 'pending' left by a crash during append is refused with code IN_DOUBT rather than booked again. Tests are tagged 'TS-03'.",
+    "trust.effect-uniqueness R01 (DI-02): one business operation (an idempotencyKey) produces at most one committed effect. Every successful answer for that key returns the same paymentId and content. The same key with a different orderId, amount or currency is refused with code IDEMPOTENCY_CONFLICT. Tests are tagged 'DI-02'. The oracle is the fake ledger's own list of bookings, counted separately from the store."
+  ],
+  "notes": [
+    "Both Silks are spec: proposed, verification: reported, acceptance: not-recorded. They were not verified upstream for this use, and the upstream PASS does not carry over to this repo. Only the local tests in payments.test.mjs check these rules here.",
+    "Assumptions: ledger.append either books or throws, and a throw means nothing was booked. Only one app instance at a time uses a given store, because the store has no compare-and-set."
+  ]
+}

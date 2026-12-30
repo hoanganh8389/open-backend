@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { AuthzCatalogEntry, AuthzConditions, AuthzPermissionDef, AuthzPermissionStatus } from './types.js';
-import { PERMISSIONS, impliersOf, listModulePermissions, type CorePermission } from '../auth.js';
+import { PERMISSIONS, impliersOf, listModulePermissions, permissionRegistryRevision, type CorePermission } from '../auth.js';
 
 type CoreMeta = Omit<AuthzPermissionDef, 'key' | 'label' | 'module'> & { label: string; defaults?: AuthzConditions };
 
@@ -77,6 +77,15 @@ export interface SeenRow { permission_key: string; meaning_hash: string; status:
  */
 export type CatalogEntry = AuthzCatalogEntry & { defaults?: AuthzConditions };
 
+// [2026-12-29 10:24 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A3 — gần như chưa quyền module nào khai `operation`, nên hạn mức của lần gán bị bỏ qua mà không báo; suy từ tên quyền (đóng an toàn)
+const APPROVE_KEY = /:(?!(?:xem|read|view|list)-)(?:[a-z0-9-]*-)?(?:approve|duyet)(?:-|$)/;
+/**
+ * Operation of a permission: the declared one, or `approve` when none is declared and the key names an approval (`x:approve`, `x:payment-approve`, `x:duyet-chi`).
+ * Without it an approval limit set on an assignment would be silently ignored. Declare `operation` to override.
+ * @bizcity-role GRD
+ */
+export const operationOf = (def: Pick<AuthzPermissionDef, 'key' | 'operation'>): string | undefined => def.operation ?? (APPROVE_KEY.test(def.key) ? 'approve' : undefined);
+
 /**
  * Build the permission catalog map from definitions, defaulting risk to low and marking each entry active, new or changed by comparing meaning hashes with `seen` rows.
  * @bizcity-role GRD
@@ -88,7 +97,8 @@ export function buildCatalog(defs: readonly (AuthzPermissionDef & { defaults?: A
     const hash = meaningHash(d);
     const s = prev?.get(d.key);
     const status: AuthzPermissionStatus = !prev ? 'active' : !s ? 'new' : s.meaning_hash !== hash ? 'changed' : s.status === 'removed' ? 'new' : s.status;
-    out.set(d.key, { ...d, risk: d.risk ?? 'low', hash, status });
+    const operation = operationOf(d); // the hash above stays on the declared meaning, so stored snapshots do not turn into "changed"
+    out.set(d.key, { ...d, ...(operation ? { operation } : {}), risk: d.risk ?? 'low', hash, status });
   }
   for (const s of seen ?? []) {
     if (!out.has(s.permission_key)) out.set(s.permission_key, { key: s.permission_key, label: s.permission_key, module: s.permission_key.split(':')[0]!, hash: s.meaning_hash, status: 'removed' });
@@ -119,4 +129,16 @@ export function diffCatalog(prev: ReadonlyMap<string, AuthzCatalogEntry>, next: 
     changed: [...b.values()].filter((e) => a.has(e.key) && a.get(e.key)!.hash !== e.hash)
       .map((e) => ({ key: e.key, riskRaised: a.get(e.key)!.risk !== 'high' && e.risk === 'high' })).sort((x, y) => x.key.localeCompare(y.key)),
   };
+}
+
+// [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — một bản nhớ dùng chung cho scope.ts, shadow.ts, approval-cap.ts; khoá theo số bản của sổ quyền, không theo số lượng quyền
+let live: { revision: number; map: Map<string, CatalogEntry> } | null = null; // kiem-dem: miễn — danh mục tính từ quyền khai trong mã, không đọc dữ liệu
+/**
+ * Catalog of the permissions the running code declares, rebuilt when a permission is registered again.
+ * @bizcity-role GRD
+ */
+export function codeCatalog(): Map<string, CatalogEntry> {
+  const revision = permissionRegistryRevision();
+  if (live?.revision !== revision) live = { revision, map: buildCatalog(codePermissions()) };
+  return live.map;
 }

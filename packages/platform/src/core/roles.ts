@@ -10,7 +10,7 @@
  *   registerApiScopes('cake', { 'cake:inbox': ['cake:inbox-xem'] });
  *
  * - Khoá vai `^[a-z][a-z0-9_]{1,39}$`, không trùng giữa các app; `owner` thuộc nền, không khai lại.
- * - `admin: true` ⇒ vai quản trị cao (ADMIN_ROLES): mọi quyền, không bị luật Cấm (D-AUTH-03).
+ * - `admin: true` ⇒ vai quản trị cao (ADMIN_ROLES): mọi quyền (D-AUTH-03); luật Cấm vẫn áp dụng, trừ quyền khôi phục `users:write` (chủ chốt 2026-12-29).
  * - Quyền module khai `roles: [...]` vẫn được cộng cho vai đó như trước (registerModulePermissions).
  * @bizcity-role CTR GRD
  */
@@ -48,6 +48,12 @@ const adminRoles = new Set<Role>([OWNER_ROLE]);
  * @bizcity-role GRD
  */
 export const ADMIN_ROLES: ReadonlySet<Role> = adminRoles;
+/**
+ * Permissions a deny never takes from a holder of an admin role, so that an administrator can always reach the screen that removes the deny.
+ * Removing it stays an audited action (evidence, reason, password check for high-risk permissions).
+ * @bizcity-role GRD
+ */
+export const ADMIN_RECOVERY_PERMISSIONS: ReadonlySet<string> = new Set(['users:write']);
 
 /**
  * Register roles owned by `app`; throws if a key breaks `ROLE_KEY_RE` or already belongs to another app, and tracks admin roles in `ADMIN_ROLES`.

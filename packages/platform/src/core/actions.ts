@@ -28,7 +28,7 @@
  */
 import { createHash } from 'node:crypto';
 import { userMetaFor, type UserMetaApi } from './user-meta.js'; // [2026-12-01 10:55 PM Johnny Chu - Chu Hoàng Anh] S003-2 — ctx.userMeta
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql, type Transaction } from 'kysely';
 import { asModuleRole } from '../db/module-db.js';
 import { sendNotification, type NotifyInput } from './notify.js';
@@ -43,6 +43,7 @@ import { AppError, Errors } from './errors.js';
 import { ok, queryBool } from './http.js';
 import { metrics } from './metrics.js';
 import { currentRequest, withRequestContext } from './request-context.js';
+import { routeGuard } from './route-guards.js';
 import { withSpan } from './tracing.js';
 import { documents } from './documents.js';
 import { requireDocument } from './authz/scope.js';
@@ -933,7 +934,7 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
       },
       ...(http.bodyLimit ? { bodyLimit: http.bodyLimit } : {}),
       config: def.permission === 'public' ? { public: true } : {},
-      handler: async (req: FastifyRequest, reply) => {
+      handler: routeGuard(async (req: FastifyRequest, reply: FastifyReply) => { // runAction checks the action's permission
         const params = (req.params ?? {}) as Record<string, unknown>;
         const query = { ...((req.query ?? {}) as Record<string, unknown>) };
         // Action không khai dryRun thì query không qua schema (chuỗi "1"): vẫn phải nhận ra để từ chối, không chạy thật.
@@ -955,7 +956,7 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
         const sitting = req.headers[WORKSPACE_SITTING_SEAT_HEADER]; // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29
         const res = await runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) });
         return reply.status(res.status).send(ok(res.data, res.meta));
-      },
+      }),
     });
   }
 }
