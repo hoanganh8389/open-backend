@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
+- **Upgrade notes: L-318 placement.** The one case where L-318 changes `bizcity.lock.json` (and production refuses to start with `UAR_LOCK_DRIFT` until it is rebuilt) is now also in Breaking §9 and checklist item 10, not only under Security fixes; the entry names #1322; "Not in this draft yet" no longer lists L-318 as open.
+
 <!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
 - **OpenAPI types collection fields and list rows (OB07-R2b).** A `defineEntity` collection now publishes each output field with its JSON type (string / number / boolean, enum values, `null` only when optional without a default or masked to `null`), and its list rows as `id` + the listed columns with their types (derived keys stay open). MCP `outputSchema` gets the same shapes. Documentation only: responses and output checks are unchanged. `bizcity client types` therefore gives `hello.note` `title: string`, `body: string` and typed list rows. New optional `ListColumn.nullable`. See UPGRADING §16.
 
