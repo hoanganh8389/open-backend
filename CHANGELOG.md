@@ -5,6 +5,9 @@
 <!-- [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET -->
 - **Journeys J05 / J06 (L-321).** J05 `protected-field-refused` now follows the app README: a second user with a read-only role sees `hello.note.secret` masked in get and list and gets 403 on a write, while the owner reads it. The three org-unit steps are recorded as `skip` with their reason (waiting on the owner's choice), never pass. J06 `stop-start` signs that user in again after the restart and re-checks the same denials instead of only counting them. `journey-run` accepts `skip` only with a reason and no checks, and a record with a skipped step never passes.
 
+<!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
+- **OpenAPI types collection fields and list rows (OB07-R2b).** A `defineEntity` collection now publishes each output field with its JSON type (string / number / boolean, enum values, `null` only when optional without a default or masked to `null`), and its list rows as `id` + the listed columns with their types (derived keys stay open). MCP `outputSchema` gets the same shapes. Documentation only: responses and output checks are unchanged. `bizcity client types` therefore gives `hello.note` `title: string`, `body: string` and typed list rows. New optional `ListColumn.nullable`. See UPGRADING §16.
+
 <!-- [2026-12-31 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-316 -->
 - **Upgrade notes: L-316 completed.** `docs/UPGRADING-AFTER-0.9.18.md` Security fixes: the L-315 debt line now points to #1317 and no longer names `/system/capabilities` (no such route); the L-316 entry names #1317, the `RegistryScope` export and its own test; "Not in this draft yet" lists L-318 instead of L-316.
 
@@ -47,7 +50,6 @@
   - compose stopgap: a raw `pg_dump` / `pg_restore` in the `db` container, stated as a known gap (no manifest, no sha256, no reconciliation).
   - both blocks end with `unset DATABASE_URL`: they export `.env`, and an exported owner URL would win over `.env.run` when the server starts (L-313, #1304).
   New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
-
 
 <!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
 - **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
@@ -93,7 +95,6 @@
 <!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
 - **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
 
-
 <!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
 - **LF-11 slice 2: killing the app process loses nothing acknowledged, and the template's host profile is checked without Docker.**
   - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.
@@ -107,7 +108,6 @@
   - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
   - The runner makes the two empty databases.
   - On v0.9.18 the backup step fails: `pg_dump` is not installed in the consumer container, and the release documents no such prerequisite and no backup flow for the app; restore and the refusal are blocked.
-
 
 <!-- [2026-12-31 01:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 -->
 - **LF-11 slice 1: the server keeps working when its database drops.** New test `packages/server/test/lf11-db-fault.test.mjs` on a real server and its own throwaway database. It ends every session, then refuses new connections for a while, and checks that:
@@ -227,7 +227,6 @@
   - Tests: `packages/server/test/rtlogin-runtime-login.test.mjs` (real PostgreSQL, CREATEROLE owner), `packages/cli/test/rtlogin-init.test.mjs`, and `ob01-r2-init.test.mjs` (`READY READY`, role = pass).
   - Template README: the DEGRADED stopgap now says it applies up to 0.9.18.
 
-
 <!-- [2026-12-30 07:07 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 -->
 - **Console Events has a Recent tab (OB08-R3 p3c, G6).** `#/events?tab=recent&type=<event type>` lists the tenant's newest domain events (`core.events.recent`). Each row shows the time, type, subject, source module, actor and delivery counts; a dead count links to the Dead tab. The payload is never shown.
   - Page one is read again every 5 s.
@@ -294,7 +293,6 @@
   - `#/events?tab=dead&consumer=<receiver>`: dead deliveries, 50 per page with "Load 50 more", filtered by receiver in the URL (F5 keeps it). The table cuts the last error to 200 characters. Details show the whole error (≤ 500) and never the event payload. "Replay this receiver…" opens the existing Replay sheet.
   - The "dead N" count on Jobs and on Receivers is a link to that list (a job is a receiver too).
   - Four states and the phone layout are checked in the real-browser test.
-
 
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys -->
 - **`createServer({ auth: true })` mounts the API key actions (J04).** `GET` / `POST /api/v1/api-keys` and `DELETE /api/v1/api-keys/:id` (`core.api-key.*`, `users:write`, closed to keys, MCP and AI) were never mounted by the server, so an app built from the template could not create a key: on 0.9.18 the path was missing from OpenAPI and `POST` answered 404 (OB-L2 journey J04 FAIL).
@@ -1705,7 +1703,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 <!-- [2026-12-13 11:26 PM Johnny Chu - Chu Hoàng Anh] MAT-11 -->
 - **Added (template `item-business-app` 0.1.1):** `docs/silk/` and a Silk Thread rule in its `AGENTS.md`: the agent keeps business rules as linked notes and searches the shared Open Library before building.
 
-
 <!-- [2026-12-13 07:21 PM Johnny Chu - Chu Hoàng Anh] PHASE-007 — làm cứng bizcity-test -->
 - **Fixed (`bizcity-test`):** Vitest cases left `pending` by a crashed worker were counted as skipped, so an `allowSkips` entry could hide them. They are now reported as `FILE_NOT_RUN` and counted as cancelled.
 - **Added (`bizcity-test`):** `clean --run-id` drops the databases a killed run left behind; guide `docs/guides/ADAPTIVE-TEST-RUNNER.md`.
@@ -2475,7 +2472,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 - 2026-12-07 — <!-- [2026-12-07 10:54 AM Johnny Chu - Chu Hoàng Anh] S005-ML-3 (cll:0002) — phát hành 0.8.0-beta.10 --> `tools/dong-goi.mjs` and `tools/kiem-ban-phat-hanh.mjs` now pack and require 8 packages, adding `cli` after `server`. A package with no `build` script (`cli` ships `.mjs` as is) is not required to have `dist`. `packages/cli/package.json` is no longer `private`.
 - `packages/platform/test/at33-release-check.test.mjs` checks the 8 packages and the CLI tarball: `bin` entries, `@bizcity/server` pointing to the same release, `src/template.mjs` present, no tests shipped.
 
-
 ### Added (S005-ML-3 — `bizcity module check`; lane R)
 - 2026-12-07 — <!-- [2026-12-07 Johnny Chu - Chu Hoàng Anh] S005-ML-3 module check --> `bizcity module check <key|dir>` checks a module without a database.
   - It applies the install-time manifest rules (`inspectModuleDir` from the app's `@bizcity/module-sdk`).
@@ -2580,7 +2576,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 - New optional `satisfies(version, range, { includePrerelease })` compares order only. Module discovery uses it to detect upgrades to prerelease versions.
 - Templates (`minimal-app`, `item-business-app`, `item-lifecycle-app`) and `examples/personal-assets` now declare `compat.core: ">=0.8.0-beta.0 <0.9.0"`. The `insurance` module declares `>=0.8.0-beta.0 <1.0.0`, and the `personal-assets` digest was rewritten.
 
-
 ## [0.8.0-beta.8] — 2026-12-06
 <!-- [2026-12-06 11:03 PM Johnny Chu - Chu Hoàng Anh] ADR-0013 (cll:0001) — PHÁT HÀNH 0.8.0-beta.8 — lane R; bản lõi đầu tiên có điểm học từ app (sổ học năng lực, ca cll:0001) -->
 
@@ -2589,7 +2584,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 > **Đến từ app: open-cake, open-kiot.** `migrate({ runtimeRole })` (ADR-0013, case `cll:0001`) creates and grants the app runtime DB role, so the two apps can delete their copied `ensureAppRole` when they move to this version.
 >
 > `docs/scoreboard/api-surface.json` was re-taken in #432 (`@bizcity/server › migrate` gained an optional field). Trust re-measured for this tag (`trust-scoreboard --run / --ratchet / --gate`); the beta.7 re-measure (#425) was dropped in favour of this one.
-
 
 ### Added (ADR-0013 — the core creates the app runtime DB role at migrate; case `cll:0001`; lane R)
 <!-- [2026-12-06 10:14 PM Johnny Chu - Chu Hoàng Anh] ADR-0013 (cll:0001) -->
@@ -2639,7 +2633,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 - Test: `templates/extension-app/test/extension.test.mjs` packs the core and installs the sample outside the monorepo. It compares the public schema of a core-only database with a core-plus-extension database: they must be identical. It also checks that seven mutations are caught.
 - `templates/tarball-app` migration renamed to `0100_tarball_app_notes.sql`: the runner sorts core (`00xx`) and app migrations together by file name, so `0001_` ran between core migrations (L-187). The checker now rejects app migrations that sort before the core's last one.
 
-
 ### Added (UAR-AT-33 — release bundle with checksums, manifest and SBOM; install and upgrade from tarball; lane R)
 - 2026-12-07 — <!-- [2026-12-07 11:40 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-33 --> `tools/dong-goi.mjs` now writes `SHA256SUMS` (previously made by hand), `release-manifest.json` and `sbom.cdx.json` next to the tarballs, then checks the bundle and stops if the check fails.
   - The manifest (`bizcity_release_manifest@1`) records the source commit, each tarball's sha256 and npm integrity, the core migration checksums and the API-surface fingerprint.
@@ -2647,7 +2640,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 - New `tools/kiem-ban-phat-hanh.mjs <dir> [--json]` (`opensilk release check`) verifies a release folder. It checks checksums, integrity, each tarball's `package.json` (no `workspace:`, no `development` condition, `@bizcity/*` pointing at the same release) and SBOM coverage.
 - `templates/tarball-app` ships `pnpm-workspace.yaml` with `blockExoticSubdeps: false`: pnpm 11 refuses URL sub-dependencies, so `pnpm install` from a GitHub Release failed (L-186). Owner decision (2026-12-07): this per-app setting is the supported install path; release packaging stays as it is.
 - Tests: `packages/platform/test/at33-release-check.test.mjs`, and `templates/tarball-app/test/upgrade.test.mjs`, which installs the published 0.8.0-beta.7 and verifies its SHA256SUMS, then upgrades offline to the new bundle with data kept.
-
 
 ### Changed (UAR-AT-28 — restore never silently overwrites newer transactions; core upgrade drill works across 0.7 → 0.8; lane R)
 - 2026-12-07 — <!-- [2026-12-07 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-28 --> `restoreSite` now compares the running database with the backup manifest after writes are blocked. **Behaviour change:**
@@ -2658,7 +2650,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
   - New checks W-9…W-11: tables new in 0011…0022 are empty, and the 0021 user columns hold their defaults except the declared `password_set_at` backfill.
   - Before this, every real 0.7 → 0.8 core upgrade drill failed B1 (L-184).
 - Tests: `packages/platform/test/at28-core-upgrade-drill.test.mjs` (real Runner `migrate()` on a copy) and `at28-restore-guard.test.mjs`. Seven mutations turn them red.
-
 
 ### Added (UAR-AT-21 — staging never sends real invoices, payments, messages or mail; lane R)
 - 2026-12-07 — <!-- [2026-12-07 06:45 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-21 --> New core egress gate (`@bizcity/platform/core/egress`, re-exported by `@bizcity/server`):
@@ -2751,7 +2742,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
   - The hash itself is unchanged, so running installations see no hash drift. **Upgrade note:** a production app whose module folders contain links to outside code will stop at start: copy the files into the module folder.
   - Tests: `packages/platform/test/at05-load-policy.test.mjs`, `packages/server/test/at05-load-policy.test.mjs` (real Postgres, production and dev boots).
 
-
 ## [0.8.0-beta.6] — 2026-12-06
 <!-- [2026-12-06 03:27 PM Johnny Chu - Chu Hoàng Anh] S004-W2-7 — PHÁT HÀNH 0.8.0-beta.6 — lane R; PHASE-004 · 50 đợt C: hai tệp *-ketoan-legacy rời lõi -->
 
@@ -2813,7 +2803,6 @@ Additive over 0.9.0: no breaking change, so apps on 0.9.x move their pins straig
 - `checkRegistry()` (`core/registry-index`) now reports `UAR_REGISTRY_COLLISION` for a port or a diagnostic check replaced without `replaces`.
 - `@bizcity/server` runs `checkRegistry()` after `extend` (step 7): in `production` a collision stops `createServer` with `UAR_REGISTRY_COLLISION` and closes the database pool; in `dev` readiness shows `registry: warn`. Readiness has the `registry` key only when there is a finding.
 - Test `packages/server/test/at08-collision.test.mjs`: 13 core registries reject a different object under the same key and accept the same object again; real child processes cover ports, diagnostic checks and duplicate HTTP routes. Without the fix, 2 cases fail.
-
 
 ### Fixed (UIF-CANON-3 — gate `kiem-uif-ung-dung` found by first use on open-ketoan; lane T)
 - 2026-12-06 — <!-- [2026-12-06 11:26 AM Johnny Chu - Chu Hoàng Anh] UIF-CANON-3 --> `--ghi` refused to create the FIRST debt ledger (every count looked like growth); the first write now records the current measure, only later writes compare. AC-3 no longer counts `migrations/` files (one-time backfills are history, not a running write path); AC-2 still scans them.
