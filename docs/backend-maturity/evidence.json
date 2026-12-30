@@ -1382,9 +1382,9 @@
       ]
     },
     "packages/cli/test/upgrade.test.mjs": {
-      "sha": "b86c8ae508c1ba50432bc8bee0cf2bd510e85bb5e7deab3100edb70a3c281aeb",
+      "sha": "e63fbb5c6b1a87bb14ad09f6fac562528d03a644538e74406375e41c51d9dc1e",
       "exit": 0,
-      "ms": 63450,
+      "ms": 55307,
       "tests": [
         {
           "name": "UIU-AT-01: plan is read-only (no byte changes, .git included) and inventories every workspace",
@@ -1465,8 +1465,14 @@
         {
           "name": "UIU-09b: upgrade apply --receipt twice ⇒ APPLIED then ALREADY_APPLIED (0 files) ⇒ Idempotency 1/1; a receipt inside the app is refused",
           "status": "pass"
+        },
+        {
+          "name": "TEN-PHAT-HANH: from 0.9.18 release pins move to the open-backend address; older targets keep theirs",
+          "status": "pass"
         }
-      ]
+      ],
+      "commit": "4a16c28a28432796b196a24cd6bb7c19c1eaae3d",
+      "at": "2026-12-30T12:34:20.117Z"
     },
     "packages/server/test/at33-tarball-app-upgrade.test.mjs": {
       "sha": "1051c97fb3a9fa9b4498d366e00fbabbf3926829719e3994aeeec9c2c1950a4c",

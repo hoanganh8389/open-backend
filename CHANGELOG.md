@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 -->
+- **The pre-merge gate blocks git conflict markers (L-299).**
+  - New blocking check `tools/kiem-dau-xung-dot.mjs`: every tracked text file, lines starting with `<<<<<<<`, `>>>>>>>` or `|||||||`, and `=======` only inside such a block (a Markdown setext heading is not a marker).
+  - Binary files are skipped (NUL byte, or image / archive / font extension), and so is the explicit `EXCLUDE` list, which is empty today.
+  - Cause: on #1245 a merge left markers in CHANGELOG.md, they were committed, and the gate still said ĐẠT.
+
 <!-- [2026-12-30 06:49 PM Johnny Chu - Chu Hoàng Anh] TEN-PHAT-HANH -->
 - **One release name: open-backend.** `bizcity upgrade plan / apply` now moves release pins from the `open-silk` address to `open-backend` when the target is 0.9.18 or later, also when the pin already has the target version. Before, it kept the old address; the packages point at each other under `open-backend`, so pnpm installed the core twice (found in open-kiot). Template pins, package `repository` fields and template links use the new address. Targets before 0.9.18 keep their address. Upgrade: nothing to do; an app on 0.9.18 with `open-silk` pins can run `upgrade plan --to 0.9.18` again.
 
