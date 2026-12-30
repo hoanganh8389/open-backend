@@ -571,9 +571,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (!acceptsTraffic(state)) throw core.Errors.notReady(`instance is not accepting traffic (${state})`, { state });
     const r = await readiness();
     const checks = Object.fromEntries(Object.entries(r.checks).map(([k, v]) => [k, v.split(':')[0]]));
+    // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — a check that is not pass carries its reason code(s) under reasons (additive): a "warn" alone left the next
+    //   diagnosis to a guess (J01 --local: role warn). The code is the first word of each issue (after "warn:" / "fail:" or "; "). Codes only (UAR_ROLE_PRIVILEGED …), never the message text: the route is public and the text names roles / tables.
+    const reasons = Object.fromEntries(Object.entries(r.checks).filter(([, v]) => !v.startsWith('pass'))
+      .map(([k, v]) => [k, [...new Set([...v.matchAll(/(?:^(?:warn|fail):\s*|;\s*)([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)].map((m) => m[1]))]] as const).filter(([, c]) => c.length));
+    const withReasons = Object.keys(reasons).length ? { reasons } : {};
     // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — the reason code travels with the 503, so a caller does not have to read the checks
-    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}) });
-    return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...info() });
+    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...withReasons, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}) });
+    return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...withReasons, ...info() });
   });
 
   if (opts.extend) {
