@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 -->
+- **LF-12 round 2 record (owner decision 2026-12-30, option b).** The task was changed after the first baseline (two servers, a store with an atomic `setIfAbsent`, 12 private hidden checks including H11 and H12, frozen and hashed before the first run). Arm A, 5 context-free agent runs without Silk: 5/5 pass all 12 checks, so no Silk rule was drafted and arm B was not run; the failure loop is still not shown. Recorded in `docs/receipts/external/lf12-record-payment-once/round-2/` and checked by `lf12-paired-runs.test.mjs`.
+
 <!-- [2026-12-30 09:22 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A7 -->
 - **New core permission `users:grant-any` (ADR-0029).** With `users:write`, its holder can create, change, assign and revoke tenant roles that contain permissions they do not hold. Meant for a system administrator who sets up access but does no business work. High-risk; an upgrade gives it only to administrator roles.
   - Its holder cannot hand it on, cannot touch administrators or other holders, and cannot open a permission for themselves.

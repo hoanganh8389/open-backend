@@ -46,6 +46,9 @@ The same as LEAN-08: the machine owner's user-level instruction file `~/.claude/
 
 **Not shown: the baseline had no failures.** The plan was: arm A failures → missing rule added to the Silk (draft for the owner) → arm B with that rule. Arm A had no failure, so no rule could be learned and the Silk was not changed; arm B used the catalog exactly as released at v0.9.18. The task text named every retry situation, so this task was too easy to produce the failures the loop needs. A redesigned task (hard part not spelled out) is a separate decision for the owner and is not part of this record.
 
+<!-- [2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 -->
+The owner chose that redesign on 2026-12-30; it is recorded separately in [`round-2/`](round-2/README.md) (task changed after this baseline; arm A had no failures again).
+
 ## Exploratory probe (outside the score)
 
 After the runs, two extra checks were run on every output, three times each (results were the same each time). They are **not** part of the pass rate above.

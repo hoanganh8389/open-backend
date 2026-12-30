@@ -1,0 +1,38 @@
+{
+  "schema": "lf12_round2@1",
+  "note": "[2026-12-30 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-12 round 2 — task changed after the first baseline (owner 2026-12-30, option b). Recomputed from runs/*/run.json by packages/cli/test/lf12-paired-runs.test.mjs.",
+  "decision": {
+    "by": "owner",
+    "date": "2026-12-30",
+    "source": "decision",
+    "what": "LF-12 option (b): redesign the task so the hard part is not spelled out (two servers, store with atomic setIfAbsent), keep H11, run arm A; a Silk draft only if arm A fails"
+  },
+  "taskChangedAfterFirstBaseline": true,
+  "independentAgent": "context-free agent, not a different person",
+  "coreRef": "v0.9.18",
+  "privateHarness": {
+    "note": "frozen and hashed before the first run; kept private so later runs stay blind",
+    "frozenAt": "2026-12-30T13:21:00Z",
+    "sha256": {
+      "harness/hidden.test.mjs": "0cf69df83f9d1c1868f2b6555441aaeeecdbe4ea76304d489d77f948439da4f3",
+      "ref-good/payments.mjs": "47b02a0fbe687292745e4e9166c03003f6cee2e860afb70dc0d884cebf345ea9",
+      "ref-naive/payments.mjs": "90c891351bdaf72f2cdd19c1781372b80885d2e7838e87358486e02eb4c7adec"
+    },
+    "referenceChecks": "reference 12/12 in 3 repeats; naive (round-1 reference) fails H11, H12"
+  },
+  "arms": {
+    "A": {
+      "runs": 5,
+      "hiddenChecks": 12,
+      "hiddenAllPass": 5,
+      "medianTurns": 10,
+      "medianMinutes": 2.05,
+      "medianOutputTokens": 13283,
+      "medianTotalTokens": 478269,
+      "medianUsd": 0.7374,
+      "totalUsd": 3.7068
+    }
+  },
+  "armB": "not run: arm A had no failures, so there was no rule to add to a Silk",
+  "failureLoop": "not shown: arm A had no failures again"
+}

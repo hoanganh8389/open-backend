@@ -1,0 +1,81 @@
+{
+  "arm": "A",
+  "run": 2,
+  "catalogRef": null,
+  "startedAt": "2026-12-30T13:21:25.275Z",
+  "wallMs": 105507,
+  "exit": 0,
+  "agent": {
+    "turns": 10,
+    "durationMs": 101459,
+    "costUsd": 0.5638507000000001,
+    "usage": {
+      "input_tokens": 18,
+      "cache_creation_input_tokens": 32156,
+      "cache_read_input_tokens": 435126,
+      "output_tokens": 10969,
+      "output_tokens_details": {
+        "thinking_tokens": 2762
+      },
+      "server_tool_use": {
+        "web_search_requests": 0,
+        "web_fetch_requests": 0
+      },
+      "service_tier": "standard",
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 32156,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "iterations": [
+        {
+          "input_tokens": 2,
+          "output_tokens": 976,
+          "cache_read_input_tokens": 59184,
+          "cache_creation_input_tokens": 147,
+          "cache_creation": {
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 147
+          },
+          "type": "message"
+        }
+      ],
+      "speed": "standard",
+      "fallback_credit": null
+    },
+    "subtype": "success",
+    "isError": false
+  },
+  "hidden": {
+    "pass": 12,
+    "total": 12,
+    "all": true,
+    "cases": {
+      "H1": true,
+      "H2": true,
+      "H3": true,
+      "H4": true,
+      "H5": true,
+      "H6": true,
+      "H7": true,
+      "H8": true,
+      "H9": true,
+      "H10": true,
+      "H11": true,
+      "H12": true
+    }
+  },
+  "ownTests": {
+    "pass": 11,
+    "fail": 0
+  },
+  "given": {
+    "TASK.md": "b1da82b3e09fa7a47b415011318e494bcd629c966eca33d5c49b2d7e46ac0ab2",
+    "README.md": "234f88579f05a4111d7f8e84f20f643929e88f3d0f9ceb6fbcc3572ab54927d3"
+  },
+  "files": {
+    "payments.mjs": "02e76ea5f1bdca5249a864cce8e818c1d39735fad9d8a307dd75f7df643cdeec",
+    "payments.test.mjs": "bac01b31c3b04182d1678b86cdc68488c9a103e0f5a9db64cfb71154e72ced24",
+    "TASK.md": "b1da82b3e09fa7a47b415011318e494bcd629c966eca33d5c49b2d7e46ac0ab2"
+  }
+}
