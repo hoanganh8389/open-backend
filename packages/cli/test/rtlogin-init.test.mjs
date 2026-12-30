@@ -20,7 +20,7 @@ test('runtimeUrl: same host, port, database and options; user and password repla
   assert.equal(runtimeUrl('mysql://a:b@h/d', 'r', 'p'), null);
 });
 
-test('.env has APP_RUNTIME_PASSWORD; .env.run has the runtime login as DATABASE_URL and no DB_SET_ROLE', () => {
+test('.env has APP_RUNTIME_PASSWORD; .env.run has the runtime login as DATABASE_URL, and DB_SET_ROLE = the runtime role', () => {
   const pw = runtimePassword();
   const env = envText({ databaseUrl: 'postgres://own:secret@127.0.0.1:5432/app', runtimeRole: 'app_runtime', port: 4100, password: pw });
   assert.match(env, new RegExp(`^APP_RUNTIME_PASSWORD=${pw}$`, 'm'));
@@ -28,7 +28,8 @@ test('.env has APP_RUNTIME_PASSWORD; .env.run has the runtime login as DATABASE_
   assert.match(env, /^DATABASE_URL=postgres:\/\/own:secret@/m, '.env keeps the owner login for migrate / install / bootstrap');
   const run = runEnvText({ databaseUrl: 'postgres://own:secret@127.0.0.1:5432/app', runtimeRole: 'app_runtime', password: pw });
   assert.match(run, new RegExp(`^DATABASE_URL=postgres://app_runtime:${pw}@127\\.0\\.0\\.1:5432/app$`, 'm'));
-  assert.doesNotMatch(run, /^DB_SET_ROLE=/m);
+  // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER — DB_SET_ROLE stays: an exported owner DATABASE_URL wins over .env.run (OB-L3 J01)
+  assert.match(run, /^DB_SET_ROLE=app_runtime$/m);
   assert.doesNotMatch(run, /own:secret/, 'the owner password is not copied into .env.run');
 });
 

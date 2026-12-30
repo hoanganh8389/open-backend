@@ -115,8 +115,13 @@ The server can now log in as the non-privileged runtime role instead of switchin
 `"role":"pass"` instead of `DEGRADED` / `warn`. `migrate` with `APP_RUNTIME_PASSWORD` (24–128 letters or digits) gives `APP_RUNTIME_ROLE`
 a login (sent as a SCRAM verifier; migrating with a new password rotates it). Apps without it keep `DB_SET_ROLE` and the warning, and still start.
 
-**What to do:** add `APP_RUNTIME_PASSWORD` to `.env`, run `migrate`, then run the server with `DATABASE_URL` = that role and password and
-without `DB_SET_ROLE`. `bizcity init` does this for new apps (`.env.run`). In the container template, uncomment the line in `.env.example`
+**What to do:** add `APP_RUNTIME_PASSWORD` to `.env`, run `migrate`, then run the server with `DATABASE_URL` = that role and password, and
+keep `DB_SET_ROLE` = the runtime role (SET ROLE to itself: no change). `bizcity init` does this for new apps (`.env.run`).
+<!-- [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER (OB-L3 J01, regression from #1269) -->
+An exported `DATABASE_URL` wins over `.env.run` (`--env-file` never overrides the environment): unset it before starting. If you don't, the
+server logs in as the owner; `DB_SET_ROLE` in `.env.run` still runs requests as the runtime role (`READY DEGRADED`, `role` warn).
+Without `DB_SET_ROLE` (what `init` wrote on main between #1269 and this fix; no release shipped it), it gives readiness `role` fail and 503 in production. The quick start
+now passes `DATABASE_URL` on the `init` line only and runs `unset DATABASE_URL` before step 5. In the container template, uncomment the line in `.env.example`
 and run `docker compose up -d`.
 
 ### 11. API key routes are mounted by default (#1257) and the template has a `hello:write` scope (#1290)

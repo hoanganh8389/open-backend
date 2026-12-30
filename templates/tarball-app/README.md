@@ -18,15 +18,13 @@ migrations/           the app's own SQL migrations, numbered from 0100 (the runn
 <!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the quick start a new developer follows; packages/cli/scripts/measure-quickstart.mjs runs exactly this block (timed) and checks it against what `bizcity init` prints -->
 ## Quick start: `bizcity init`, no core checkout
 
-From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.18` with the release you want. Run it in a POSIX shell (on PowerShell use `$env:DATABASE_URL = '…'`).
+From nothing to a signed-in owner and a first record, on one host with PostgreSQL. You need Node.js 22.12 or newer (with npm), `curl`, and an empty PostgreSQL 16 database whose login role can create roles. Replace `0.9.18` with the release you want. Run it in a POSIX shell (on PowerShell set `$env:DATABASE_URL = '…'` before `init` and `Remove-Item Env:DATABASE_URL` before step 5).
 
 <!-- bizcity:quickstart:start -->
 ```bash
-# 1. The empty database (init copies it into .env; nothing else goes there by hand)
-export DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp
-
-# 2. Create the app with the CLI of the release: this folder, core pinned to the same release, .env with fresh secrets (mode 600)
-npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
+# 1–2. Create the app with the CLI of the release, given the empty database for this one command (init copies it into .env; nothing is exported):
+#      this folder, core pinned to the same release, .env with fresh secrets (mode 600)
+DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
 cd myapp
 
 # 3. Install the core from the release tarballs
@@ -37,7 +35,9 @@ node --env-file=.env ops.mjs migrate
 node --env-file=.env ops.mjs install
 node --env-file=.env ops.mjs bootstrap
 
-# 5. Start as the runtime role (DB_SET_ROLE from .env.run); prints READY <state> <address> (PORT=0 picks a free port; the line says which). Leave it running; use a second terminal below
+# 5. Start as the runtime role (its own login, from .env.run). An exported DATABASE_URL would win over .env.run (--env-file never overrides the
+#    environment) and log in as the owner, so drop it first. Prints READY <state> <address> (PORT=0 picks a free port; the line says which). Leave it running; use a second terminal below
+unset DATABASE_URL
 node --env-file=.env --env-file=.env.run main.mjs
 
 # 6. Ready, then sign in as the owner (tenant, email and temporary password are in .owner-signin.txt) and change the password
@@ -53,7 +53,7 @@ curl http://127.0.0.1:4100/api/v1/hello/notes -H "authorization: Bearer <new acc
 <!-- bizcity:quickstart:end -->
 
 <!-- [2026-12-29 11:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-LF05 — the same steps 3–5 as package.json scripts -->
-Short form of steps 3–5 (release after 0.9.18): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win.
+Short form of steps 3–5 (release after 0.9.18): `npm install && npm run setup` runs the three `ops.mjs` lines, and `npm start` starts the server with `.env` + `.env.run`; both read those files only if they exist, so variables you export still win. <!-- [2026-12-31 02:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER --> In particular an exported `DATABASE_URL` wins over the runtime login in `.env.run`; `.env.run` also sets `DB_SET_ROLE`, so requests still run as the runtime role, but the login is then the owner and readiness reports `role` warn (`READY DEGRADED`). Run `unset DATABASE_URL` before starting.
 
 The temporary password only allows change-password, me and logout, so step 6 changes it before step 7. `DATABASE_URL` logged in as a superuser gives `READY DEGRADED` (see below). Measured times of this exact path, cold and warm npm cache: [docs/receipts/OB09-R2-quickstart.md](https://github.com/hoanganh8389/open-backend/blob/main/docs/receipts/OB09-R2-quickstart.md).
 
@@ -112,7 +112,7 @@ What you should see, and what it means:
 - `doctor` ends with `0 fail`. Two warnings are expected on a fresh copy: the README has no `bizcity:core-version` block (add the line `doctor` prints), and the Failure Ledger needs an open-backend checkout (`--core <dir>`), which a standalone app does not have.
 <!-- [2026-12-30 06:54 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LF-06 J01 — stopgap (OB-L0 2026-12-30): DEGRADED + role=warn is expected on this path; the old "non-superuser owner role gives a clean READY" did not hold -->
 <!-- [2026-12-30 08:22 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — owner 2026-12-30 option 3: separate migrate and runtime logins replace the stopgap from the release after 0.9.18 -->
-- `health/ready` returns `"status":"ready"`. **Up to 0.9.18 the state is `DEGRADED` with `"role":"warn"`, and that is expected.** Why: `migrate` creates the runtime role, so the login role of `DATABASE_URL` needs `CREATEROLE`; the check treats a login role with `CREATEROLE` (or superuser, or `BYPASSRLS`) as privileged, because a connection that `DB_SET_ROLE` switched down to the runtime role can switch back up with `RESET ROLE`. The app still serves requests, and row-level security applies to the runtime role. **From the release after 0.9.18, migrate and start use separate logins:** `bizcity init` generates a second password (`APP_RUNTIME_PASSWORD` in `.env`), `ops.mjs migrate` gives the runtime role `LOGIN` with it, and `.env.run` holds the runtime login as `DATABASE_URL`, so the server logs in as the non-privileged role and the state is `READY` with `"role":"pass"`. An app created before keeps `DB_SET_ROLE` and the warning, and still starts; to switch, add `APP_RUNTIME_PASSWORD` (24–128 letters or digits) to `.env`, run migrate, then put `DATABASE_URL` with that user and password in `.env.run` and remove `DB_SET_ROLE`. Without either, the check is `fail` in production.
+- `health/ready` returns `"status":"ready"`. **Up to 0.9.18 the state is `DEGRADED` with `"role":"warn"`, and that is expected.** Why: `migrate` creates the runtime role, so the login role of `DATABASE_URL` needs `CREATEROLE`; the check treats a login role with `CREATEROLE` (or superuser, or `BYPASSRLS`) as privileged, because a connection that `DB_SET_ROLE` switched down to the runtime role can switch back up with `RESET ROLE`. The app still serves requests, and row-level security applies to the runtime role. **From the release after 0.9.18, migrate and start use separate logins:** `bizcity init` generates a second password (`APP_RUNTIME_PASSWORD` in `.env`), `ops.mjs migrate` gives the runtime role `LOGIN` with it, and `.env.run` holds the runtime login as `DATABASE_URL`, so the server logs in as the non-privileged role and the state is `READY` with `"role":"pass"`. An app created before keeps `DB_SET_ROLE` and the warning, and still starts; to switch, add `APP_RUNTIME_PASSWORD` (24–128 letters or digits) to `.env`, run migrate, then put `DATABASE_URL` with that user and password in `.env.run` and keep `DB_SET_ROLE` there (with the runtime login it is `SET ROLE` to itself, no change; if an exported `DATABASE_URL` wins over `.env.run`, requests still run as the runtime role). Without either, the check is `fail` in production.
 - `start` never migrates. After you change a module or add a migration, run step 4 again before starting.
 
 <!-- [2026-12-29 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — one database, many tenants; limited users from the command line (OB-L0 2026-12-29 Q1–Q3) -->
