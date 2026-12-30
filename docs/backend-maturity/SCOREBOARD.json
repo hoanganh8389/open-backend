@@ -1046,7 +1046,7 @@
     {
       "id": "LF-12",
       "status": "in-progress",
-      "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. A redesigned task waits on the owner."
+      "ref": "Owner 2026-12-30: LF-11 dependency waived, task record payment once with trust.idempotency. Paired runs (context-free agent, NOT a different person) pinned at docs/receipts/external/lf12-record-payment-once/ and checked by packages/cli/test/lf12-paired-runs.test.mjs: arm A (no Silk) 5/5 and arm B (catalog v0.9.18) 5/5 pass the private hidden test; B costs more (median 21 vs 12 turns, about 2x tokens). Failure loop not shown: the baseline had no failures. Round 2 (owner 2026-12-30, option b; task changed after the first baseline: two servers, atomic setIfAbsent, 12 hidden checks incl. H11/H12) at round-2/: arm A 5/5 again, no Silk draft, arm B not run; another variant is the owner's call."
     }
   ]
 }
