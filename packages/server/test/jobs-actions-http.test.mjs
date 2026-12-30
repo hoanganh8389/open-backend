@@ -76,8 +76,10 @@ test('Run now on a schedule nobody registered is refused (never a 200 for a run 
   let k = 0;
   const post = (u, payload) => s.app.inject({ method: 'POST', url: u, headers: { ...owner, 'idempotency-key': `jobs-l294-${Date.now()}-${++k}` }, payload });
   const items = async () => (await s.app.inject({ method: 'GET', url: '/api/v1/jobs', headers: owner })).json().data.items;
-  const id = 'core.auth-cleanup';
-  assert.ok((await items()).some((i) => i.id === id && i.kind === 'schedule'), 'the core schedule is listed (defined by the core)');
+  // [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — AUTH-CLEANUP-REG: core.auth-cleanup is now registered by createServer({ auth: true }), so the "defined, never registered" case uses a schedule of its own
+  const never = J.defineSchedule({ id: 'obc.never-registered', module: 'obc', label: 'Defined, never registered', every: 'daily', handle: async () => {} });
+  const id = never.id;
+  assert.ok((await items()).some((i) => i.id === id && i.kind === 'schedule'), 'the schedule is listed (defined)');
   assert.ok(!listSubscribers().some((x) => x.id === id), 'precondition: the app did not register it');
   const pending = async () => (await items()).find((i) => i.id === id).pending;
   const before = await pending();
@@ -90,12 +92,44 @@ test('Run now on a schedule nobody registered is refused (never a 200 for a run 
   assert.equal(await pending(), before, 'nothing was queued');
 
   // positive control: once registered, the same Run now really waits and can be cancelled
-  const { AUTH_JOBS } = await import('../../platform/dist/core/auth-actions.js');
-  J.registerJobs(AUTH_JOBS);
+  J.registerJobs([never]);
   const ok = await post(`/api/v1/jobs/${id}/run`, { id });
   assert.equal(ok.statusCode, 200, ok.body);
   assert.equal(await pending(), before + 1, 'the run waits');
   const c = await post(`/api/v1/jobs/${id}/cancel`, { eventId: ok.json().data.eventId, reason: 'test' });
   assert.equal(c.statusCode, 200, c.body);
   assert.equal(await pending(), before);
+});
+
+// [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — AUTH-CLEANUP-REG (owner 2026-12-30): createServer({ auth: true }) registers core.auth-cleanup itself, so an auth app that never
+//   calls registerJobs still has its expired sessions cleaned and "Run now" queues (before: 503 JOB_NOT_REGISTERED, L-294). An app that also calls
+//   registerJobs(AUTH_JOBS) is not registered twice (same object ⇒ one receiver, no "đăng ký hai lần" error).
+test('createServer({ auth: true }) registers core.auth-cleanup itself: Run now queues without registerJobs; registerJobs(AUTH_JOBS) on top stays one receiver', { skip }, async () => {
+  const who = await seeded();
+  const { JOBS_ACTIONS } = await import('../../platform/dist/core/jobs-actions.js');
+  const J = await import('../../platform/dist/core/jobs.js');
+  const { listSubscribers } = await import('../../platform/dist/core/events.js');
+  const { AUTH_JOBS, authCleanupSchedule } = await import('../../platform/dist/core/auth-actions.js');
+  const s = await F.consoleServer({ actions: [...JOBS_ACTIONS] }); // auth: true, and this test file never calls registerJobs(AUTH_JOBS) before this line
+  handles.push(s);
+  const r = await s.app.inject({ method: 'POST', url: '/api/v1/auth/login', payload: who.owner });
+  const owner = { authorization: `Bearer ${r.json().data.accessToken}` };
+  let k = 0;
+  const post = (u, payload) => s.app.inject({ method: 'POST', url: u, headers: { ...owner, 'idempotency-key': `jobs-acr-${Date.now()}-${++k}` }, payload });
+  const id = 'core.auth-cleanup';
+  const pending = async () => (await s.app.inject({ method: 'GET', url: '/api/v1/jobs', headers: owner })).json().data.items.find((i) => i.id === id).pending;
+  const before = await pending();
+  const ran = await post(`/api/v1/jobs/${id}/run`, { id });
+  assert.equal(ran.statusCode, 200, `an auth app has its session cleanup registered: ${ran.body}`);
+  assert.equal(await pending(), before + 1, 'the run waits');
+  assert.equal((await post(`/api/v1/jobs/${id}/cancel`, { eventId: ran.json().data.eventId, reason: 'test' })).statusCode, 200);
+  assert.equal(await pending(), before);
+
+  // idempotent: the app also registers AUTH_JOBS, then another auth server starts ⇒ no error, still exactly one receiver, the core's own object
+  J.registerJobs(AUTH_JOBS);
+  const s2 = await F.consoleServer({ actions: [...JOBS_ACTIONS] });
+  handles.push(s2);
+  const subs = listSubscribers().filter((x) => x.id === id);
+  assert.equal(subs.length, 1);
+  assert.equal(subs[0], authCleanupSchedule);
 });

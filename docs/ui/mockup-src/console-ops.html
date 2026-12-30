@@ -327,5 +327,161 @@
   </div>
   <span class="cap" style="left:24px;top:8px">p8 · Phone — tables become cards, sheets from the bottom, 44 px buttons</span><span class="demo">Sample data</span>
 </section>
+<!-- [2026-12-30 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 p2b p3b p3c p4b p8b — owner / 2026-12-30 / source=decision: G5 core.events.dead (reports:read), G6 option B core.events.recent polled every 5 s + Pause (reports:read), G7 core.evidence.list (devtools:read, evidence only; server logs stay off the API). p2b = the shipped cancel sheet (#1233). The G5 / G6 / G7 frames follow those contracts; the screens are built once each action is merged. -->
+<section class="fr" id="p2b">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a class="on">Jobs</a><a>Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Jobs and schedules</h1><span class="hint">Source: <span class="mono">GET /api/v1/jobs</span> (core.jobs.list).</span></div>
+      <div class="ok">Run of Weekly digest queued (event <span class="mono">0194c2a1-7e3b-7c11-9d0e-5a6b7c8d9e0f</span>). <span class="btn sm dng">Cancel this run…</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <table class="tb">
+            <thead><tr><th>Job</th><th>Kind</th><th>Waiting</th><th>Retrying</th><th>Dead</th><th style="width:230px"></th></tr></thead>
+            <tbody>
+              <tr class="sel"><td><b>Weekly digest</b><small class="mono">hello.weekly-digest</small></td><td>schedule</td><td>1</td><td>0</td><td>0</td><td><span class="acts"><span class="btn sm">Run now…</span><span class="btn sm dng">Cancel a run…</span></span></td></tr>
+              <tr><td><b>Send note e-mail</b><small class="mono">hello.note-mail</small></td><td>job</td><td>2</td><td>0</td><td><span class="nk">3</span></td><td><span class="acts"><span class="hint">—</span><span class="btn sm dng">Cancel a run…</span></span></td></tr>
+              <tr class="dim"><td><b>Remove old domain events</b><small class="mono">core.events-retention</small></td><td>schedule</td><td>0</td><td>0</td><td>0</td><td><span class="btn sm">Run now…</span></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">"Cancel a run…" shows only when a run waits. Without <span class="mono">settings:write</span>, or when the app does not mount <span class="mono">core.jobs.cancel</span>, it is locked with the reason.</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Cancel one waiting run of Weekly digest</h2><span class="src y">write</span></header>
+          <div class="flds">
+            <p class="hint" style="margin:0">Cancels one run that has not started yet (waiting, no attempt). A run that started, finished or is retrying cannot be cancelled. The cancel is written to evidence.</p>
+            <span class="hint">Fill in one: the event id shown after Run now, or the cron slot as YYYY-MM-DDTHH:MM.</span>
+            <div class="f"><label>Event id</label><div class="in mono">0194c2a1-7e3b-7c11-9d0e-5a6b7c8d9e0f</div></div>
+            <div class="f"><label>Cron slot <small>local time of the schedule</small></label><div class="in hint">YYYY-MM-DDTHH:MM</div></div>
+            <label class="hint" style="display:flex;gap:8px;align-items:center"><i class="ck on"></i> I understand this changes data</label>
+            <div class="bad">Refused by the server, said in the sheet: <b>This run is no longer waiting (skipped, 0 attempts).</b> Only a run that has not started can be cancelled.</div>
+            <div class="kv"><span>Action</span><b class="mono">core.jobs.cancel</b><span>Request</span><b class="mono">POST /api/v1/jobs/hello.weekly-digest/cancel</b><span>Needs</span><b class="mono">settings:write</b></div>
+          </div>
+          <footer><span class="btn">Cancel</span><span class="btn dng">Cancel run</span></footer>
+        </div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · core.jobs.cancel (Idempotency-Key per sheet)</div>
+  <span class="cap">p2b · Jobs — cancel one waiting run (confirm), offered after Run now and on a row that waits</span><span class="demo">Sample data</span>
+</section>
+
+<section class="fr" id="p3b">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a class="on">Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Domain events</h1><span class="chip">Receivers</span><span class="chip on">Dead</span><span class="chip">Recent</span><span class="hint">URL <span class="mono">#/events?tab=dead&amp;consumer=hello.note-mail</span></span></div>
+      <div class="fbar"><span class="chip on">hello.note-mail ✕</span><span class="hint">Opened from the Dead badge on Jobs or Events: the list is filtered to that receiver.</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <table class="tb">
+            <thead><tr><th>Went dead</th><th>Receiver</th><th>Event</th><th>Subject</th><th>Attempts</th><th>Last error</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td>28/12 23:41</td><td class="mono">hello.note-mail</td><td class="mono">hello.note.created<small>0194c2a1…9e0f</small></td><td class="mono">note:118</td><td>8</td><td><small>SMTP 421 try again later</small></td></tr>
+              <tr><td>28/12 22:10</td><td class="mono">hello.note-mail</td><td class="mono">hello.note.created<small>0194c1f0…11aa</small></td><td class="mono">note:117</td><td>8</td><td><small>SMTP 421 try again later</small></td></tr>
+              <tr><td>27/12 09:02</td><td class="mono">hello.note-mail</td><td class="mono">hello.note.created<small>0194b9e2…4c21</small></td><td class="mono">note:96</td><td>8</td><td><small>recipient refused: 550</small></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Newest first, 50 a page (<span class="btn sm">More</span>). Read-only: no event payload is shown (it can hold personal data). Replay stays on the Receivers tab (time window).</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2>Dead delivery</h2><span class="src r">dead · 8 attempts</span></header>
+          <div class="flds">
+            <div class="kv"><span>Event</span><b class="mono">0194c2a1-7e3b-7c11-9d0e-5a6b7c8d9e0f</b><span>Type</span><b class="mono">hello.note.created</b><span>Subject</span><b class="mono">note:118</b><span>Receiver</span><b class="mono">hello.note-mail</b><span>Went dead</span><b>28/12 23:41</b><span>Last error</span><b class="mono">SMTP 421 try again later</b></div>
+            <span class="hint">Source: <span class="mono">GET /api/v1/system/events/dead?consumer=hello.note-mail</span> (core.events.dead, reports:read).</span>
+          </div>
+          <footer><span class="btn">Close</span><span class="btn">Replay this window…</span></footer>
+        </div>
+      </div>
+      <div class="st4">
+        <div class="card st"><b>Loading</b><div class="sk w8"></div><div class="sk w6"></div></div>
+        <div class="card st"><b>Empty</b><span class="hint">No dead delivery for hello.note-mail.</span></div>
+        <div class="card st"><b>Error with code</b><span class="bad">INTERNAL_ERROR · request req-91c2… <span class="btn sm">Retry</span></span></div>
+        <div class="card st"><b>No permission / not mounted</b><span class="hint">Needs reports:read. When the app does not mount core.events.dead, the tab says how to mount it.</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · core.events.dead (G5, owner 2026-12-30)</div>
+  <span class="cap">p3b · Events — dead deliveries, one by one, filtered by receiver (G5)</span><span class="demo">Sample data</span>
+</section>
+
+<section class="fr" id="p3c">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a class="on">Events</a><a>Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Domain events</h1><span class="chip">Receivers</span><span class="chip">Dead</span><span class="chip on">Recent</span><span class="chip on">● Updating every 5 s</span><span class="btn sm">Pause</span></div>
+      <div class="fbar"><span class="chip">Type: all ▾</span><span class="hint">Newest first. Polling stops while the tab is hidden, and when Pause is pressed ("Paused — Resume").</span></div>
+      <div class="card" style="overflow:hidden">
+        <table class="tb">
+          <thead><tr><th>When</th><th>Type</th><th>Subject</th><th>Source</th><th>Receivers</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td>00:03:12</td><td class="mono">hello.note.created</td><td class="mono">note:119</td><td>hello</td><td><span class="src g">hello.search-index done</span> <span class="src">hello.note-mail waiting</span></td></tr>
+            <tr><td>00:02:58</td><td class="mono">hello.weekly-digest.run-requested</td><td class="mono">job:hello.weekly-digest</td><td>hello</td><td><span class="src">hello.weekly-digest waiting</span></td></tr>
+            <tr><td>23:41:07</td><td class="mono">hello.note.created</td><td class="mono">note:118</td><td>hello</td><td><span class="src g">hello.search-index done</span> <span class="src r">hello.note-mail dead</span></td></tr>
+          </tbody>
+        </table>
+        <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Source: <span class="mono">GET /api/v1/system/events/recent?after=…</span> (core.events.recent, reports:read) — metadata only, no payload. A dead receiver links to the Dead tab.</span></div>
+      </div>
+      <div class="st4">
+        <div class="card st"><b>Loading</b><div class="sk w8"></div><div class="sk w6"></div></div>
+        <div class="card st"><b>Empty</b><span class="hint">No event yet in this tenant.</span></div>
+        <div class="card st"><b>Error with code</b><span class="bad">INTERNAL_ERROR · request req-91c2… — polling pauses; <span class="btn sm">Retry</span></span></div>
+        <div class="card st"><b>No permission / not mounted</b><span class="hint">Needs reports:read. Not mounted ⇒ the tab says how to mount core.events.recent.</span></div>
+      </div>
+    </main></div>
+  <div class="foot">Open Backend console · core.events.recent (G6 option B, owner 2026-12-30)</div>
+  <span class="cap">p3c · Events — recent domain events, polled every 5 s, with Pause (G6)</span><span class="demo">Sample data</span>
+</section>
+
+<section class="fr" id="p4b">
+  <div class="top"><b>my-app</b><span>Open Backend console · tenant main</span><span class="me">owner@main.local · Owner ▾</span></div>
+  <div class="body"><div class="nav"><span class="grp">Data</span><a>Collections</a><a>Modules</a><span class="grp">Operate</span><a>Files</a><a>Jobs</a><a>Events</a><a class="on">Logs</a><a>Playground</a><span class="grp">Instance</span><a>Settings</a><a>API (OpenAPI)</a></div>
+    <main class="main">
+      <div class="h"><h1>Logs</h1><span class="chip">Requests</span><span class="chip on">Evidence</span></div>
+      <div class="fbar"><span class="chip">Action: hello.note.* ▾</span><span class="chip">Who: anyone ▾</span><span class="chip on">Result: refused</span><span class="chip">From 28/12 00:00 – To now</span><span class="hint">Filters live in the URL (<span class="mono">#/logs?tab=evidence&amp;ok=false…</span>). Open by id still works.</span></div>
+      <div class="grid2">
+        <div class="card" style="overflow:hidden">
+          <table class="tb">
+            <thead><tr><th>#</th><th>When</th><th>Who</th><th>Action</th><th>Object</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr class="sel"><td class="mono">2293</td><td>00:02:51</td><td class="mono">user:4</td><td class="mono">core.jobs.run</td><td class="mono">job hello.weekly-digest</td><td><span class="src r">FORBIDDEN</span></td></tr>
+              <tr><td class="mono">2290</td><td>23:58:10</td><td class="mono">apikey:2</td><td class="mono">hello.note.update</td><td class="mono">note 117</td><td><span class="src r">CONFLICT</span></td></tr>
+              <tr><td class="mono">2271</td><td>23:12:44</td><td class="mono">user:1</td><td class="mono">hello.note.archive</td><td class="mono">note 96</td><td><span class="src r">VALIDATION_ERROR</span></td></tr>
+            </tbody>
+          </table>
+          <div class="sec" style="border-top:1px solid var(--border);border-bottom:0"><span class="hint" style="flex:1">Source: <span class="mono">GET /api/v1/evidence?ok=false&amp;from=…</span> (core.evidence.list, devtools:read), newest first, <span class="btn sm">More</span>. The list leaves out the changes; open a row to see them with the hash check (core.evidence.get).</span></div>
+        </div>
+        <div class="sheet">
+          <header><h2 class="mono">#2293 core.jobs.run</h2><span class="src r">FORBIDDEN</span></header>
+          <div class="flds">
+            <div class="kv"><span>When</span><b>30/12 00:02:51</b><span>Who</span><b class="mono">user:4</b><span>Object</span><b class="mono">job hello.weekly-digest</b><span>Request</span><b class="mono">req-6a1f…</b><span>Chain</span><b class="mono">seq 2293 · 9b1c…  hash ok</b></div>
+          </div>
+          <footer><span class="btn">Close</span></footer>
+        </div>
+      </div>
+      <div class="warn">Server logs and the JSONL run log stay off the API (owner 2026-12-30): they can hold personal data or secrets; operators read them on the server.</div>
+    </main></div>
+  <div class="foot">Open Backend console · core.evidence.list · core.evidence.get (G7, owner 2026-12-30)</div>
+  <span class="cap">p4b · Logs — the evidence list with filters (G7)</span><span class="demo">Sample data</span>
+</section>
+
+<section class="fr ph" id="p8b">
+  <div class="phone">
+    <div class="ptop"><b>Dead · hello.note-mail</b><span class="hint" style="margin-left:auto">☰</span></div>
+    <div class="pbody">
+      <div class="card st"><b class="mono">hello.note.created</b><span class="mono hint">note:118 · 28/12 23:41 · 8 attempts</span><span class="bad">SMTP 421 try again later</span></div>
+      <div class="card st"><b class="mono">hello.note.created</b><span class="mono hint">note:117 · 28/12 22:10 · 8 attempts</span><span class="bad">SMTP 421 try again later</span></div>
+      <span class="btn big">More</span>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="ptop"><b>Recent events</b><span class="hint" style="margin-left:auto">☰</span></div>
+    <div class="pbody" style="display:flex;flex-direction:column;min-height:0">
+      <div class="fbar"><span class="chip on">● every 5 s</span><span class="btn big" style="flex:1">Pause</span></div>
+      <div class="card st"><b class="mono">hello.note.created</b><span class="mono hint">note:119 · 00:03:12</span><span><span class="src g">search-index done</span> <span class="src">note-mail waiting</span></span></div>
+      <div class="card st"><b class="mono">hello.weekly-digest.run-requested</b><span class="mono hint">job · 00:02:58</span></div>
+      <div class="psheet"><b>Cancel one waiting run of Weekly digest</b><span class="hint">Event id 0194c2a1…9e0f</span><label class="hint"><i class="ck on"></i> I understand this changes data</label><span class="btn dng">Cancel run</span><span class="btn">Cancel</span></div>
+    </div>
+  </div>
+  <span class="cap" style="left:24px;top:8px">p8b · Phone — dead rows and recent events as cards, the cancel sheet from the bottom, 44 px buttons</span><span class="demo">Sample data</span>
+</section>
 </body>
 </html>
