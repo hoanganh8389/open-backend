@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
-// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-298 — git merge-conflict markers in tracked text files block the pre-merge gate.
+// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — git merge-conflict markers in tracked text files block the pre-merge gate.
 //   Seen 2026-12-30 on #1245: a merge of main left `<<<<<<< HEAD` … `>>>>>>> origin/main` in CHANGELOG.md, was committed and pushed, and
 //   kiem:truoc-merge still said ĐẠT (no gate check looked for markers). OB-L0 asked for a blocking check.
 //   A marker is a line that starts with `<<<<<<< `, `>>>>>>> `, `||||||| ` (diff3), or is exactly `<<<<<<<` / `>>>>>>>` / `|||||||`.

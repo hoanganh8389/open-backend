@@ -103,10 +103,10 @@ test('khuôn đổi tệp mà không ghi lại digest ⇒ máy kiểm khuôn c�
   } finally { rmSync(reg, { recursive: true, force: true }); }
 });
 
-// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-298 — đỏ trước / xanh sau cho máy kiểm dấu xung đột. Dấu được ghép bằng chuỗi để chính tệp này
+// [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — đỏ trước / xanh sau cho máy kiểm dấu xung đột. Dấu được ghép bằng chuỗi để chính tệp này
 //   không có dòng nào bắt đầu bằng dấu (nó cũng là tệp được git theo dõi).
 const M = { open: '<'.repeat(7), mid: '='.repeat(7), close: '>'.repeat(7) };
-test('L-298: dấu xung đột trong CHANGELOG.md của một nhánh ⇒ cổng KHÔNG ĐẠT (FAIL chặn 1); nhánh sạch ⇒ ĐẠT; tiêu đề setext "=======" không phải dấu', async () => {
+test('L-299: dấu xung đột trong CHANGELOG.md của một nhánh ⇒ cổng KHÔNG ĐẠT (FAIL chặn 1); nhánh sạch ⇒ ĐẠT; tiêu đề setext "=======" không phải dấu', async () => {
   const { rmSync } = await import('node:fs');
   const K = await import(new URL('../../../tools/kiem-dau-xung-dot.mjs', import.meta.url).href);
   const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);

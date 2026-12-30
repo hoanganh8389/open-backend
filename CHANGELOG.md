@@ -2,8 +2,8 @@
 
 ## [Chưa phát hành]
 
-<!-- [2026-12-30 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-298 -->
-- **The pre-merge gate blocks git conflict markers (L-298).**
+<!-- [2026-12-30 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 -->
+- **The pre-merge gate blocks git conflict markers (L-299).**
   - New blocking check `tools/kiem-dau-xung-dot.mjs`: every tracked text file, lines starting with `<<<<<<<`, `>>>>>>>` or `|||||||`, and `=======` only inside such a block (a Markdown setext heading is not a marker).
   - Binary files are skipped (NUL byte, or image / archive / font extension), and so is the explicit `EXCLUDE` list, which is empty today.
   - Cause: on #1245 a merge left markers in CHANGELOG.md, they were committed, and the gate still said ĐẠT.
