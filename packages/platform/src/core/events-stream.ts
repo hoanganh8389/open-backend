@@ -33,7 +33,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { sql } from 'kysely';
 import { db } from '../db/client.js';
-import { authOf, effectivePermissionsWithTenantRoles, isKnownPermission, requireAuthenticated, withImplied, type Permission } from './auth.js';
+import { authOf, effectivePermissionsWithTenantRoles, externalSessionPermissions, requireAuthenticated, type Permission } from './auth.js';
 import type { Role } from './roles.js';
 import { loadExtraAuthz } from './security/role-assignments.js';
 import { checkSession } from './security/session-state.js';
@@ -91,8 +91,8 @@ async function currentScope(token: string, userId: string, tenantId: string): Pr
   // [2026-12-28 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — kiểm lại phiên của luồng SSE trong đơn vị của vé (có thể chạy từ hẹn giờ ngoài ngữ cảnh yêu cầu; RLS đóng khi thiếu đơn vị, 0039)
   const s = await withKnownTenant(db, tenantId, () => checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn));
   if (!s.valid) return { ok: false, reason: 'revoked' };
-  if (claims.perms) return { ok: true, permissions: withImplied(new Set(claims.perms.filter(isKnownPermission))) };
   const extra = await loadExtraAuthz(claims.sub, db);
+  if (claims.perms) return { ok: true, permissions: externalSessionPermissions(claims.perms, claims.role as Role, extra.deny) }; // [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — cùng phép trừ Cấm với resolveAuth
   return { ok: true, permissions: effectivePermissionsWithTenantRoles([...new Set<Role>([claims.role as Role, ...extra.roles])], extra) };
 }
 

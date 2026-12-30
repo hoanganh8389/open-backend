@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-29 10:29 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 -->
+- **Changed behaviour: a tenant deny now applies to every session, including external (SSO) sign-in and holders of an admin role (owner decision 2026-12-29).** Before, an SSO session was built from the permissions in its ticket without reading the tenant's denies, and an admin role was exempt from all of them.
+  - **Check before upgrading:** an administrator who is under a tenant-wide deny today loses the denied permissions at the next request. List them with:
+    `SELECT DISTINCT a.tenant_id, a.user_id, u.role, r.code FROM user_role_assignments a JOIN users u ON u.id = a.user_id AND u.tenant_id = a.tenant_id JOIN tenant_roles r ON r.id = a.tenant_role_id AND r.is_active JOIN tenant_role_rules x ON x.tenant_role_id = r.id AND x.effect = 'deny' AND x.removed_at IS NULL WHERE a.revoked_at IS NULL AND a.scope_type = 'tenant' AND a.purpose = 'operate'`
+  - **Recovery:** a deny never removes `users:write` from a holder of an admin role (`ADMIN_RECOVERY_PERMISSIONS`), so an administrator can remove the deny that blocks them with `core.roles.update`. That stays an audited action: reason, evidence, and a password check when a high-risk permission is opened again. Everyone else still cannot lift a deny on a right they do not hold.
+  - The flat permission set, the live event stream and the engine use the same rule (`subtractDenied`). Administrators are therefore compared in the authorization shadow; its `skipped_admin` counter stays at 0.
+  - The permission catalog is one shared copy (`codeCatalog`), rebuilt whenever a permission is registered again. It used to be rebuilt only when the number of permissions changed, so a permission declared again as high-risk could keep its old risk until restart.
+  - New exports in `core/auth`: `ADMIN_RECOVERY_PERMISSIONS`, `subtractDenied`, `deniedFrom` (what the denies removed; for explanation and recovery only, never to allow), `externalSessionPermissions`, `permissionRegistryRevision`. Existing types are unchanged. Test: `authz-deny-every-session.test.mjs` (5; 4 fail on the previous code).
+
 <!-- [2026-12-29 10:09 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A1 -->
 - **A deny placed at a branch, warehouse or unit now also counts for someone who holds the permission tenant-wide (owner decision 2026-12-29: deny wins).** `authorizeScoped`, `requireScope` and `allowedScope` returned "allowed" from the tenant-wide permission set before looking at placed denies, while `requireDocument` already refused. The four now give the same answer.
   - New tenant setting `bizcity.authz.placed_deny` = `off | shadow | on`, **default `shadow`**: the answer does not change yet; each difference is counted as `only_legacy` in the existing authorization shadow counters and list (`GET /api/v1/system/authz-shadow`). `on` refuses. No second log, no new table.
