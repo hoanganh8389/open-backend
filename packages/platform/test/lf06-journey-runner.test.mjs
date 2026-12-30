@@ -72,12 +72,39 @@ test('committed journey records: valid or honestly failed, one per journey, and 
 
 // [2026-12-30 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — the consumer serves J02, J05 and J06 and reports every step journeys.json defines for them
 //   (a step it never reports becomes "blocked" in the record, so a missing one could not pass silently, but it would hide what was tried)
-test('consumer serves J02, J03, J05, J06 with every defined step', () => {
+// [2026-12-31 01:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — J08 too (backup, restore, a foreign backup refused)
+test('consumer serves J02, J03, J05, J06, J08 with every defined step', () => {
   const src = readFileSync(path.join(ROOT, 'tools/journey-consumer.mjs'), 'utf8');
-  for (const id of ['J02', 'J03', 'J05', 'J06']) { // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — J03 too
+  for (const id of ['J02', 'J03', 'J05', 'J06', 'J08']) { // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — J03 too
     assert.match(src, new RegExp(`${id}: j${id.slice(1)}\\b`), `${id} in the run map`);
     const body = src.slice(src.indexOf(`async function j${id.slice(1)}(J)`));
     const fn = body.slice(0, body.indexOf('\n}\n'));
     for (const s of defs.journeys.find((x) => x.id === id).steps) assert.ok(fn.includes(`J.step('${s.id}'`), `${id} step ${s.id}`);
   }
+});
+
+// [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL (OB-L0) — `journey-run --local` packs the working tree and runs the journeys on it, as an early
+//   warning for the next release. Its reports must never count: the marker `local` sits inside every report, journey-evidence refuses any report that
+//   carries it (even one that is otherwise perfect), --check fails when one lands in docs/receipts, and the runner never writes a local report there.
+test('local: a report built with --local carries the marker and is refused as evidence even when every step passed', () => {
+  const steps = j07.steps.map((s) => pass(s.id, s.negative ? { refused: true } : {}));
+  const local = { commit: 'e'.repeat(40), dirty: true, version: '0.9.18' };
+  const rec = R.buildRecord({ defs, journeyId: 'J07', out: out(steps), source: { commit: 'd'.repeat(40), dirty: false }, consumer: { mode: 'container', outsideRepo: true, coreCheckout: false }, machine: { os: 'Linux', node: 'v24', postgres: '16' }, local });
+  assert.deepEqual(rec.local, local, 'the marker is inside the report');
+  assert.equal(rec.artifact.source, 'local-pack');
+  const bad = J.checkRecord(rec, defs);
+  assert.ok(bad.length > 0 && /local/.test(bad[0]), bad.join('; '));
+  assert.notEqual(J.journeyStatus(defs, [rec]).J07.status, 'PASS');
+  // the marker alone is enough: a published-release record with `local` added is refused too
+  const pub = build(steps); assert.deepEqual(J.checkRecord(pub, defs), []);
+  assert.match(J.checkRecord({ ...pub, local }, defs)[0], /local/);
+  assert.deepEqual(J.localReports([{ id: 'a.json', ...pub }, { id: 'b.json', ...pub, local }]), ['b.json']);
+});
+
+test('local: the runner never writes a local report under docs/receipts', () => {
+  assert.throws(() => R.localOutDir(path.join(ROOT, 'docs', 'receipts', 'journeys')), /docs[\\/]receipts/);
+  assert.throws(() => R.localOutDir(path.join(ROOT, 'docs', 'receipts')), /docs[\\/]receipts/);
+  const d = R.localOutDir(undefined);
+  assert.ok(!path.resolve(d).startsWith(path.resolve(ROOT, 'docs', 'receipts')), d);
+  for (const f of readdirSync(path.join(ROOT, J.FILES.records)).filter((x) => x.endsWith('.json'))) assert.equal(JSON.parse(readFileSync(path.join(ROOT, J.FILES.records, f), 'utf8')).local, undefined, `${f} is a local report`);
 });

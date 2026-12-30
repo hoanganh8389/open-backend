@@ -9,6 +9,22 @@
   - compose stopgap: a raw `pg_dump` / `pg_restore` in the `db` container, stated as a known gap (no manifest, no sha256, no reconciliation).
   New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
 
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
+- **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
+
+
+<!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
+- **LF-11 slice 2: killing the app process loses nothing acknowledged, and the template's host profile is checked without Docker.**
+  - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.
+  - `packages/server/test/lf11-host-profile.test.mjs`: the Lean template's runtime image runs as a non-root user; only the app publishes a port, bound to 127.0.0.1 by default; no privileged service, host network or Docker socket.
+  - The matrix rows in `docs/ops/LF-11-M4-ONE-HOST.md` are updated: app kill is covered; other faults and security stay partial, with the remaining gaps named.
+<!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
+- **J08 (backup and restore) has a consumer and a record on v0.9.18.**
+  - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
+  - The runner makes the two empty databases.
+  - On v0.9.18 the backup step fails: `pg_dump` is not installed in the consumer container, and the release documents no such prerequisite and no backup flow for the app; restore and the refusal are blocked.
+
+
 <!-- [2026-12-31 01:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 -->
 - **LF-11 slice 1: the server keeps working when its database drops.** New test `packages/server/test/lf11-db-fault.test.mjs` on a real server and its own throwaway database. It ends every session, then refuses new connections for a while, and checks that:
   - the process does not exit;
@@ -45,7 +61,13 @@
 <!-- [2026-12-31 12:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 + J02 console -->
 - **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
 
-
+<!-- [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles -->
+- **Server: `createServer({ auth: true })` mounts user administration and roles (J05).** On 0.9.18, an app with sign-in could not add a user or give one a role: `POST /api/v1/users` and `GET /api/v1/roles` returned 404, so OB-L2's journey J05 failed at its first step.
+  - With auth on, the server now mounts the core's `core.users.*` and `core.roles.*` actions: the user list, create (with a temporary password and password step-up), update, lock and reset; roles; and role assignments scoped to a tenant, branch, warehouse or org unit.
+  - They need `users:read` or `users:write`, and keys, MCP and AI cannot call them.
+  - `userAdmin: false` leaves them out. If your app mounts an action with the same id, the app's copy is kept.
+  - Not in this change: the units that a branch or org-unit id points at. That waits on the owner's choice.
+  - Test: `packages/server/test/j05-users-roles.test.mjs`.
 
 <!-- [2026-12-31 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
 - **OB08-R3 (console operations screens) is now present on the board.** G5 Dead (#1255), G6 Recent (#1265) and G7 Evidence list (#1273) are all in, on top of p1–p6. Each has the four states and the phone layout in the real-browser test. `CONSOLE-OPS.md` p8b is ticked.
