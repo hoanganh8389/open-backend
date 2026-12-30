@@ -223,6 +223,11 @@ export interface ServerHandle {
 // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — methods that never write; the schema hold lets them through
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SCHEMA_RECHECK_MS = 5000;
+// [2026-12-31 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — OB-L0 2026-12-31: POST routes the hold lets through, matched on the exact route (never a prefix). The auth session routes, so an admin can
+//   sign in while a migration is pending, and the console's migration writes (core.migrations.draft / apply), the one path meant to clear the hold.
+//   Each keeps all its own checks (sign-in, devtools:write, step-up, dev-only apply, the plan signature).
+const SCHEMA_HOLD_ALLOW = new Set(['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout', '/api/v1/auth/change-password',
+  '/api/v1/signin/next', '/api/v1/signin/end', '/api/v1/migrations/draft', '/api/v1/migrations/apply']);
 
 const resolveProfile = (p?: 'production' | 'dev'): 'production' | 'dev' => p ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
 
@@ -369,6 +374,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     //   readiness after `migrate` lifts it. Start never migrates.
     app.addHook('onRequest', async (req) => {
       if (!schemaHold || SAFE_METHODS.has(req.method)) return;
+      if (req.method === 'POST' && SCHEMA_HOLD_ALLOW.has(req.routeOptions?.url ?? '')) return; // [2026-12-31 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW
       if (Date.now() - schemaCheckedAt > SCHEMA_RECHECK_MS) await recheckSchema();
       if (schemaHold) throw core.Errors.notReady(schemaHold, { reason: 'UAR_SCHEMA_PENDING' });
     });

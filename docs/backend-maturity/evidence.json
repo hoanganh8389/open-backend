@@ -2961,9 +2961,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "3034821c1c5a47a31901cb02e7ad87eaed00f82e1e0b33b35541d070f39cd082",
+      "sha": "d292b22ac4b9c8d068386434f8d6558e69a341e8a9ebbd211e1de037813838cd",
       "exit": 0,
-      "ms": 80718,
+      "ms": 79785,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3046,22 +3046,6 @@
           "status": "pass"
         },
         {
-          "name": "p7 m2 Migrations: loading, then ready from the real server",
-          "status": "pass"
-        },
-        {
-          "name": "p7 m2 Migrations: empty — the screen's own empty text",
-          "status": "pass"
-        },
-        {
-          "name": "p7 m2 Migrations: error with code and request id, Retry loads it again",
-          "status": "pass"
-        },
-        {
-          "name": "p7 m2 Migrations: no permission — the server's 403 shows the denied state",
-          "status": "pass"
-        },
-        {
           "name": "p7 p4 Logs: loading, then ready from the real server",
           "status": "pass"
         },
@@ -3126,6 +3110,30 @@
           "status": "pass"
         },
         {
+          "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
+          "status": "pass"
+        },
+        {
+          "name": "m2 setup: one pending app migration, so the plan has a row",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
           "name": "m3 apply pending: typed confirmation; the server asks for the password (step-up) and the same call goes again with confirmPassword; applied",
           "status": "pass"
         },
@@ -3150,10 +3158,6 @@
           "status": "pass"
         },
         {
-          "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
-          "status": "pass"
-        },
-        {
           "name": "p8 p1 Files: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3174,10 +3178,6 @@
           "status": "pass"
         },
         {
-          "name": "p8 m2 Migrations: phone width collapses as the mockup shows; desktop keeps the table",
-          "status": "pass"
-        },
-        {
           "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3190,12 +3190,16 @@
           "status": "pass"
         },
         {
+          "name": "p8 m2 Migrations: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
           "name": "p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)",
           "status": "pass"
         }
       ],
-      "commit": "ed27cb92cd71225e01c7088ee5f0601dfd548dfe",
-      "at": "2026-12-30T16:48:53.594Z"
+      "commit": "f3913571c746da68e61c5d45e4a5fb91e03547e4",
+      "at": "2026-12-30T18:12:54.377Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",
