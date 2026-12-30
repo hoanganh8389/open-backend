@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-HANG -->
+- **Browser tests can no longer hang a run (L-302).** The CDP test driver (`packages/server/test/fixtures/cdp.mjs`) had waits with no limit; one stuck reply held a full-suite run for 10+ hours with msedge left behind.
+  - Every CDP call now has a deadline (20 s) and fails when the socket closes; `until` stops at its own deadline; the DevTools port and socket must open in time.
+  - `close()` kills the browser's whole process tree (`taskkill /T` on Windows, the process group elsewhere); browsers are also killed when the test process exits.
+  - `guardFile(ms)` ends a test file that runs past its limit. `ob08-console-browser`: 90 s per test, 120 s per hook, 8 min per file.
+  - `cdp-hang.test.mjs` proves it on a real browser: a CDP answer that never comes fails the test in time, a test that waits forever is ended by the guard, and no msedge is left in either case.
+
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-301 -->
 - **Pre-merge gate catches the L-300 pattern (L-301).** `kiem-action-mot-lan` (no database, blocking) fails when `createServer`'s actions array calls an `*Actions(` factory instead of spreading a module-level constant (explicit allowlist with a reason per entry; today only `notificationActions`); `kiem-console-csdl` runs `ob08-console` + `lf09-console-migrations` as a blocking check when `TEST_DATABASE_URL` is set, and reports SKIP with the reason when it is not (never PASS).
 
