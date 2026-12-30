@@ -535,6 +535,18 @@
       "doi": 0,
       "doiVD": [],
       "mat": []
+    },
+    {
+      "date": "2026-12-30",
+      "reason": "AUTHZ-A7 (ADR-0029): thêm quyền lõi users:grant-any — danh sách rộng thêm một giá trị; chỉ ghi lại hai mục này (L-269)",
+      "them": 0,
+      "doi": 2,
+      "doiVD": [
+        "platform/core/auth#PERMISSIONS",
+        "platform/core/authz/catalog#CORE_PERMISSION_META"
+      ],
+      "mat": [],
+      "goi": "platform"
     }
   ],
   "entries": [
@@ -1254,8 +1266,8 @@
       "usedBy": [
         "open-cake"
       ],
-      "sig": "readonly [\"documents:read\", \"documents:write\", \"documents:edit-all\", \"documents:bypass-date-lock\", \"reports:read\", \"settings:write\", \"users:write\", \"conformance:read\", \"conformance:run\", \"conformance:approve\", \"review:read\", \"devtools:read\", \"devtools:write\"]",
-      "fp": "7a2d7f6a1742"
+      "sig": "readonly [\"documents:read\", \"documents:write\", \"documents:edit-all\", \"documents:bypass-date-lock\", \"reports:read\", \"settings:write\", \"users:write\", \"users:grant-any\", \"conformance:read\", \"conformance:run\", \"conformance:approve\", \"review:read\", \"devtools:read\", \"devtools:write\"]",
+      "fp": "19bddc91ffaf"
     },
     {
       "key": "platform/core/auth#registerApiKeyResolver",
@@ -1347,8 +1359,8 @@
       "usedBy": [
         "open-ketoan"
       ],
-      "sig": "Record<\"documents:read\" | \"documents:write\" | \"documents:edit-all\" | \"documents:bypass-date-lock\" | \"reports:read\" | \"settings:write\" | \"users:write\" | \"conformance:read\" | \"conformance:run\" | \"conformance:approve\" | \"review:read\" | \"devtools:read\" | \"devtools:write\", CoreMeta>",
-      "fp": "0d03168fead6"
+      "sig": "Record<\"documents:read\" | \"documents:write\" | \"documents:edit-all\" | \"documents:bypass-date-lock\" | \"reports:read\" | \"settings:write\" | \"users:write\" | \"users:grant-any\" | \"conformance:read\" | \"conformance:run\" | \"conformance:approve\" | \"review:read\" | \"devtools:read\" | \"devtools:write\", CoreMeta>",
+      "fp": "17c9252c8ed3"
     },
     {
       "key": "platform/core/authz/engine#authorize",
