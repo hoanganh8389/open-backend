@@ -8,6 +8,7 @@
 //   Stable identifiers, never renamed (allowed everywhere): OPENSILK_* variables, opensilk:* markers, opensilk.lock.json, Silk IDs
 //   `hoanganh8389/open-silk:<id>`, failure-ledger ids `open-silk:L-<n>`, and the words "formerly open-silk".
 //   ALLOW lists the other places a stable identifier is kept on purpose, each with its reason. Historical CHANGELOG / LOI-DA-GAP text is out of scope.
+// [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 — examples/ too (OB-L0): the sample apps people copy
 //   Usage: node tools/kiem-ten-cu.mjs [--root <dir>] [--json] [--self-test]   exit 0 ĐẠT · 1 KHÔNG ĐẠT
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -30,6 +31,7 @@ export const ALLOW = {
   'packages/testing/src/evidence/chuan-ghim.ts': [['"repo": "open-silk"', 'pinned evidence standard: repo id in recorded ledgers']],
   'templates/minimal-app/bizcity.template.json': [['"source": "hoanganh8389/open-silk"', 'template provenance written into every app lock']],
   'templates/item-business-app/bizcity.template.json': [['"source": "hoanganh8389/open-silk"', 'template provenance written into every app lock']],
+  'examples/personal-assets/bizcity.template.json': [['"source": "hoanganh8389/open-silk"', 'template provenance written into every app lock']],
   'templates/item-lifecycle-app/bizcity.template.json': [['"source": "hoanganh8389/open-silk"', 'template provenance written into every app lock']],
   'packages/cli/README.md': [['folder named `open-silk`', 'tells an old clone where it may still be']],
   'packages/module-sdk/API.md': [['repo lúc đó tên `open-silk`', 'history: the name when the document was written']],
@@ -37,7 +39,7 @@ export const ALLOW = {
 
 export function inScope(f) {
   if (/(^|\/)test\//.test(f)) return false;
-  return /^packages\/[^/]+\/src\//.test(f) || /^packages\/[^/]+\/README\.md$/.test(f) || /^packages\/[^/]+\/API\.md$/.test(f) || f.startsWith('packages/cli/templates/') || f.startsWith('templates/');
+  return /^packages\/[^/]+\/src\//.test(f) || /^packages\/[^/]+\/README\.md$/.test(f) || /^packages\/[^/]+\/API\.md$/.test(f) || f.startsWith('packages/cli/templates/') || f.startsWith('templates/') || f.startsWith('examples/');
 }
 
 /** Lines of one file that show the old name to a user (1-based). */
@@ -95,7 +97,7 @@ function selfTest() {
     ['packages/cli/src/upgrade.mjs', "export const OFFICIAL_REPOS = Object.freeze(['hoanganh8389/open-silk', 'hoanganh8389/open-backend']);", 0],
   ];
   const bad = cases.filter(([f, t, n]) => oldNameLines(f, t).length !== n);
-  const scope = [['templates/x/test/a.mjs', false], ['packages/cli/src/a.mjs', true], ['packages/cli/test/a.mjs', false], ['tools/a.mjs', false]].filter(([f, w]) => inScope(f) !== w);
+  const scope = [['templates/x/test/a.mjs', false], ['packages/cli/src/a.mjs', true], ['packages/cli/test/a.mjs', false], ['tools/a.mjs', false], ['examples/x/web/app.mjs', true]].filter(([f, w]) => inScope(f) !== w);
   if (bad.length || scope.length) { console.log(`kiem-ten-cu --self-test: ${bad.length + scope.length} ca sai: ${JSON.stringify([...bad, ...scope])} — KHÔNG ĐẠT`); return 1; }
   console.log(`kiem-ten-cu --self-test: ${cases.length + 4} ca — ĐẠT`); return 0;
 }
