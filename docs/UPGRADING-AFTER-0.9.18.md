@@ -1,0 +1,155 @@
+# Upgrading from 0.9.18 to the next release (DRAFT)
+
+<!-- [2026-12-31 01:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES — draft upgrade notes for the release after 0.9.18, for lane R (OB-L0 2026-12-31); facts taken from the merged PRs and their CHANGELOG entries -->
+
+> **Draft for lane R.** The version number, the tag and the final wording belong to lane R. This page covers what is on `main` after the
+> 0.9.18 tag (`v0.9.18`, commit 61c9c79c), from the `[Chưa phát hành]` section of [CHANGELOG.md](../CHANGELOG.md) and the merged PRs named
+> in each row. If a change is reverted or more land before the release, update this page with them.
+
+It lists only changes that alter behaviour for someone upgrading an app from 0.9.18. New features that do nothing until you turn them on
+are listed briefly at the end. Run `node tools/api-surface.mjs --check` (0 breaking exports at the time of writing) and the migrations on a
+copy of production before you switch.
+
+## Checklist
+
+1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
+2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
+3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
+4. Check administrators and approvers under the new authorization rules (§4–§6).
+5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
+6. Optional but recommended: give the runtime role its own login (§10).
+
+## Breaking: what can stop working
+
+### 1. Placeholder secrets are refused in production (#1274)
+
+With `NODE_ENV=production`, the server, `migrate` and every other entry point refuse to start while `JWT_SECRET`, `APP_RUNTIME_PASSWORD`,
+`BIZCITY_SECRETS_KEY`, or the password inside `DATABASE_URL` / `CONTROL_DATABASE_URL` still starts with `replace-with` (the
+`.env.example` placeholders, including the template's `POSTGRES_PASSWORD`). The error is `UAR_CONFIG_MISSING` and names the variables,
+never the values. Other environments print one warning line. The container image sets `NODE_ENV=production`, so this covers setup and app.
+
+**What to do:** set real random values. Nothing to do if you already did.
+
+### 2. Writes are held while a migration is pending (#1279, #1287)
+
+A server started with a migration not applied answers every write with 503 `NOT_READY`, `reason: UAR_SCHEMA_PENDING`. Reads and health
+still answer; readiness is 503 with the same reason; `status().notReady` names it; the templates print `NOT READY UAR_SCHEMA_PENDING`
+instead of `READY`. Start still never migrates. The next readiness after `migrate` lifts the hold.
+
+These POST routes still go through, each with its own checks: `/api/v1/auth/login`, `refresh`, `logout`, `change-password`,
+`/api/v1/signin/next`, `/api/v1/signin/end`, `/api/v1/migrations/draft`, `/api/v1/migrations/apply`.
+
+**What to do:** run `migrate` (`node ops.mjs migrate`, `npm run setup`, or `bizcity migrate apply`) before starting the new version. A
+deploy that started the server first and migrated later now refuses writes in between.
+
+### 3. Migrations that drop data need a review marker (#1178, #1182)
+
+Before applying the first file, `runMigrations` and `runModuleMigrations` check every file of the run. `DROP TABLE`, `DROP SCHEMA`,
+`DROP DATABASE`, `TRUNCATE` or `ALTER TABLE … DROP [COLUMN]` without a line `-- bizcity:destructive-reviewed <reason>` (reason of at least
+10 characters) in the same file stops the run with `MIGRATION_DESTRUCTIVE_UNREVIEWED`, naming file, line and statement; no file of the run
+is applied. There is no flag or variable that skips it. Files already applied are not checked again. Dropping policies, triggers, indexes,
+constraints, defaults, or a temporary table created in the same file is not counted. `bizcity migrate plan` lists what would be refused;
+`migrate apply --dry-run` now exits 1 when the real apply would.
+
+**What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 4. A tenant deny now applies to every session, administrators and SSO included (#1209)
+
+Before, an SSO session ignored the tenant's denies and an admin role was exempt from all of them.
+
+**What to do before upgrading:** list administrators under a tenant-wide deny; they lose the denied permissions at the next request. The
+query is in the CHANGELOG entry (`a tenant deny now applies to every session`). Recovery: a deny never removes `users:write` from an admin
+role holder, so an administrator can still remove the deny with `core.roles.update` (audited, with a password check for high-risk
+permissions).
+
+### 5. Approval limits are enforced; `creator: 'branch'` is refused (#1206)
+
+An `amountMax` on an assignment applied only when the permission declared `operation: 'approve'`. Now an undeclared operation is read as
+`approve` when the action part of the key contains `approve` or `duyet` (not when it starts with `view`, `read`, `list` or `xem`); a declared
+`operation` always wins. A rule condition `creator: 'branch'` is refused instead of meaning "everyone" (no stored rule uses it today).
+
+**What to do:** only assignments with `amount_max` set are affected. Commands that call `requireDocument` for such a permission must pass
+the document's `amount`, or the capped person is refused.
+
+### 6. A permission a module adds is no longer granted by the upgrade (#1214, core migration 0040)
+
+In tenants that already exist, a new module permission stays with administrator roles until one of them releases it
+(`GET /api/v1/roles/new-permissions`, `POST /api/v1/roles/new-permissions/release`, or an explicit Allow in a tenant role). Permissions of
+modules installed before this version, and tenants created later, keep the defaults. `installModules` reports them in `newPermissions`.
+Rolling back 0040 stops while such a permission is held.
+
+**What to do:** after installing a module that adds permissions, release them per tenant.
+
+### 7. Adding a high-risk permission to a role needs a fresh password (#1163)
+
+`core.roles.update` refuses with `FORBIDDEN` · `AUTH_STEP_UP_REQUIRED` when the change grants a high-risk permission (or removes a deny that
+blocked one), unless the session re-entered its password in the last 10 minutes (`POST /api/v1/auth/step-up`). The input is unchanged.
+
+**What to do:** clients that edit roles must handle the step-up answer, as they already do for `core.roles.assign`.
+
+### 8. Refresh tokens: a short grace period (#1098)
+
+For 30 s a just-replaced refresh token can still be exchanged, but only for one short access token, with no new refresh token. Two tabs
+refreshing together no longer sign the user out. `core.auth.logout` and `core.users.sessions.revoke` with a `sessionId` now end the whole
+login. No migration.
+
+**What to do:** a client using `refreshTransport: 'body'` must drop its stored refresh token when a refresh answer has no `refreshToken`.
+`createClient` of `@bizcity/web-shell` already does.
+
+### 9. Smaller behaviour changes
+
+| Change | PR | What to do |
+|---|---|---|
+| `count=exact` on a generated list counts at most 100 000 rows within 2 s; above that `meta.totalCapped: true`, on timeout the estimate (`meta.totalExact` says which). New `count=estimate`. Default is still no count. | #1104 | read `meta.totalExact` if you show totals |
+| "Run now" (`core.jobs.run`) on a schedule not registered in the process refuses with `NOT_READY` / `JOB_NOT_REGISTERED` instead of answering 200. | #1234 | register the schedule (`registerJobs`) |
+| `createServer({ auth: true })` registers `core.auth-cleanup` itself; calling `registerJobs(AUTH_JOBS)` too is harmless. | #1239 | nothing |
+| After `instance restore` and before `migrate apply`, requests answer 503 `NOT_READY` `RUNTIME_ROLE_NO_GRANTS` instead of 422 `POSTING_FAILED`. | #1142 | run `bizcity migrate apply` with `APP_RUNTIME_ROLE` |
+| A placed deny (branch / warehouse / unit) now also counts for a tenant-wide holder, behind the tenant setting `bizcity.authz.placed_deny`, **default `shadow`** (answer unchanged, differences counted). | #1202 | review `GET /api/v1/system/authz-shadow`, then set `on` |
+| Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
+
+## Not breaking, but you probably want to act
+
+### 10. Separate migrate and runtime logins (#1269, #1274)
+
+The server can now log in as the non-privileged runtime role instead of switching down with `DB_SET_ROLE`, so readiness reports
+`"role":"pass"` instead of `DEGRADED` / `warn`. `migrate` with `APP_RUNTIME_PASSWORD` (24–128 letters or digits) gives `APP_RUNTIME_ROLE`
+a login (sent as a SCRAM verifier; migrating with a new password rotates it). Apps without it keep `DB_SET_ROLE` and the warning, and still start.
+
+**What to do:** add `APP_RUNTIME_PASSWORD` to `.env`, run `migrate`, then run the server with `DATABASE_URL` = that role and password and
+without `DB_SET_ROLE`. `bizcity init` does this for new apps (`.env.run`). In the container template, uncomment the line in `.env.example`
+and run `docker compose up -d`.
+
+### 11. API key routes are mounted by default (#1257) and the template has a `hello:write` scope (#1290)
+
+`createServer({ auth: true })` now mounts `GET` / `POST /api/v1/api-keys` and `DELETE /api/v1/api-keys/:id` (`users:write`; closed to keys,
+MCP and AI). `apiKeys: false` leaves them out; an app that mounts its own copy keeps it. `@bizcity/server` exports `registerApiScopes`; the
+tarball template registers `hello:write` (`documents:read` + `documents:write`) in `roles.mjs` and documents the flow in its README. Guide:
+[docs/guides/API-KEYS.md](guides/API-KEYS.md).
+
+**What to do:** if your app must not offer API keys, pass `apiKeys: false`. To use keys, register scopes for your collections.
+
+### 12. Tarball template: `npm run setup` and `npm start` (#1215)
+
+`npm run setup` runs migrate → install → bootstrap; `npm start` runs the server with `.env` + `.env.run`. Both load those files with
+`--env-file-if-exists`, so exported variables still win. The container path (`node main.mjs`, compose env) is unchanged.
+
+**What to do:** nothing; an app created from the template can use the two scripts.
+
+### 13. Console migration routes (#1252)
+
+The console's migration actions answer at `/api/v1/migrations/plan | draft | apply` (built once per process, bound per server). They were
+added after 0.9.18 (#1244), so no 0.9.18 app called an older path. They exist only with `console` on, for `devtools:*` holders, and write
+only in the `dev` profile.
+
+**What to do:** nothing.
+
+## New and off by default
+
+Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
+(`trustedProxies` / `BIZCITY_TRUSTED_PROXIES`, #1098), `users:grant-any` (only administrator roles get it on upgrade, #1263),
+`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2),
+parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). See CHANGELOG.
+
+## Not in this draft yet
+
+- Users and roles routes mounted by default in `createServer` (OB-L1): add a section when that PR merges.
