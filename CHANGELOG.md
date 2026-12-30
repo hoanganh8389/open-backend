@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
+- **LF-11 slice 2: killing the app process loses nothing acknowledged, and the template's host profile is checked without Docker.**
+  - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.
+  - `packages/server/test/lf11-host-profile.test.mjs`: the Lean template's runtime image runs as a non-root user; only the app publishes a port, bound to 127.0.0.1 by default; no privileged service, host network or Docker socket.
+  - The matrix rows in `docs/ops/LF-11-M4-ONE-HOST.md` are updated: app kill is covered; other faults and security stay partial, with the remaining gaps named.
 <!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
 - **J08 (backup and restore) has a consumer and a record on v0.9.18.**
   - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
