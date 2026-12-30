@@ -109,6 +109,9 @@
         }
       }
     },
+    "kiem-console-csdl.mjs": {
+      "skip": "runs two console test files against a database (TEST_DATABASE_URL); kiem-truoc-merge runs it when the variable is set"
+    },
     "kiem-dau.mjs": {
       "values": {
         "<ref>": "origin/main"
