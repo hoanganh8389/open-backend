@@ -2,7 +2,7 @@
 
 <!-- [2026-12-06 01:44 AM Johnny Chu - Chu Hoàng Anh] UIF-OS-6 — README của template item-lifecycle-app; chỗ tên app được thay khi tạo app. -->
 
-An OpenSilk app skeleton for **item lifecycles** (`bizcity_item_lifecycle@1`). It ships the six golden lifecycles — goods, service, consumable, raw material, tool, fixed asset — as **data only**: `bizcity.item-lifecycle.json` declares one type per golden profile, and `item-types.mjs` loads it. There is no SQL, no table and no engine code for the types themselves (UIF-AT01).
+An Open Backend app skeleton for **item lifecycles** (`bizcity_item_lifecycle@1`). It ships the six golden lifecycles — goods, service, consumable, raw material, tool, fixed asset — as **data only**: `bizcity.item-lifecycle.json` declares one type per golden profile, and `item-types.mjs` loads it. There is no SQL, no table and no engine code for the types themselves (UIF-AT01).
 
 ## What you get
 | File | What it is |

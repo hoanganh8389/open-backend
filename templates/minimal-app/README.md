@@ -2,7 +2,7 @@
 
 <!-- [2026-12-04 06:40 PM Johnny Chu - Chu Hoàng Anh] TPL-0.1 — README of the minimal-app template; the app-name placeholder is replaced when an app is created from it. -->
 
-A small OpenSilk app created from the `minimal-app` template (`bizcity_template@1`). It has one entity (`minimal.item`: name + note) with list, form, detail and activity screens. Data is stored in a real PostgreSQL database, isolated per workspace by row-level security.
+A small Open Backend app created from the `minimal-app` template (`bizcity_template@1`). It has one entity (`minimal.item`: name + note) with list, form, detail and activity screens. Data is stored in a real PostgreSQL database, isolated per workspace by row-level security.
 
 `bizcity.template.lock.json` records which template and version this app came from.
 
