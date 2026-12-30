@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 -->
+- **Instance state follows readiness (L-326).** `server.status().state` and readiness `data.state` now move READY ⇄ DEGRADED on every readiness check, not only at start. An app started while PostgreSQL was down no longer stays DEGRADED after the database is back. LF-11 slice 8 (`lf11-db-down-start.test.mjs`, an OB15 check) also covers a start with the database down, and a statement cancelled by `DB_STATEMENT_TIMEOUT_MS` answering 503 `DB_TIMEOUT`.
+
 <!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
 - **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
 
