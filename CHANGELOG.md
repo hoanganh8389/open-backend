@@ -5,6 +5,9 @@
 <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
 - **Upgrade notes: L-318 placement.** The one case where L-318 changes `bizcity.lock.json` (and production refuses to start with `UAR_LOCK_DRIFT` until it is rebuilt) is now also in Breaking §9 and checklist item 10, not only under Security fixes; the entry names #1322; "Not in this draft yet" no longer lists L-318 as open.
 
+<!-- [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 -->
+- **Template app behind a TLS reverse proxy (L-320).** `compose.yaml` now passes `BIZCITY_TRUSTED_PROXIES` to the app, and `.env.example` and the README explain it. Before, as shipped, every client behind the proxy looked like the proxy: one login throttle and one rate-limit budget for everyone, and sessions recorded the proxy. LF-11 slice 6 (`lf11-tls-proxy.test.mjs`, an OB15 check) runs an in-process HTTPS proxy. It checks Secure / HttpOnly / SameSite cookies, X-Forwarded-For believed only from the listed proxy, and the real client in sessions and the IP rate limit. A guard checks that the core never reads a forwarded scheme or host.
+
 <!-- [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET -->
 - **Journeys J05 / J06 (L-321).** J05 `protected-field-refused` now follows the app README: a second user with a read-only role sees `hello.note.secret` masked in get and list and gets 403 on a write, while the owner reads it. The three org-unit steps are recorded as `skip` with their reason (waiting on the owner's choice), never pass. J06 `stop-start` signs that user in again after the restart and re-checks the same denials instead of only counting them. `journey-run` accepts `skip` only with a reason and no checks, and a record with a skipped step never passes.
 
