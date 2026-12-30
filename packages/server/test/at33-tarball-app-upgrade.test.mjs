@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { createServer as netServer } from 'node:net';
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
+import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +28,6 @@ const PREV = '0.8.0-beta.7';
 const REL = `https://github.com/hoanganh8389/open-silk/releases/download/v${PREV}/`;
 const win = process.platform === 'win32';
 const within = (p, base) => { const r = path.relative(base, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
-const freePort = () => new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 
 /** Tải có thử lại (mạng tới GitHub có lúc rớt giữa chừng). */
 async function download(u, tries = 4) {
@@ -84,13 +84,7 @@ test('AT-33 cài mới từ bản đã phát hành → nâng cấp lên bộ ph�
   const op = (a) => spawnSync(process.execPath, ['ops.mjs', ...a], { cwd: app, env, encoding: 'utf8', timeout: 300_000 });
   const probe = () => spawnSync(process.execPath, ['--input-type=module', '-e', "const s = await import('@bizcity/server'); console.log(JSON.stringify({ egress: typeof s.assertEgress }))"], { cwd: app, env, encoding: 'utf8' });
   const start = async () => {
-    const port = await freePort();
-    const child = spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, PORT: String(port) } });
-    let out = '';
-    child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
-    const done = new Promise((ok) => child.on('exit', (code) => ok(code)));
-    for (let i = 0; i < 300 && !/READY/.test(out) && child.exitCode === null; i += 1) await new Promise((ok) => setTimeout(ok, 200));
-    return { port, child, done, out: () => out };
+    return startOnFreePort((port) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, PORT: String(port) } }), { label: 'at33 app' });
   };
   const q = async (sql, args) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(sql, args)).rows; } finally { await c.end(); } };
   const ping = async (s) => { const r = await fetch(`http://127.0.0.1:${s.port}/api/v1/hello/ping`); return { status: r.status, body: await r.json() }; };

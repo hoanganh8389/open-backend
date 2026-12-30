@@ -409,8 +409,8 @@
         {
           "file": "packages/server/test/ob08-console.test.mjs",
           "status": "PASS",
-          "reason": "27 ca: 27 qua · 0 trượt · 0 bỏ qua",
-          "tests": 27
+          "reason": "29 ca: 29 qua · 0 trượt · 0 bỏ qua",
+          "tests": 29
         },
         {
           "file": "packages/server/test/ob08-files-list.test.mjs",
@@ -421,8 +421,8 @@
         {
           "file": "packages/server/test/ob08-console-browser.test.mjs",
           "status": "PASS",
-          "reason": "40 ca: 40 qua · 0 trượt · 0 bỏ qua",
-          "tests": 40
+          "reason": "57 ca: 57 qua · 0 trượt · 0 bỏ qua",
+          "tests": 57
         }
       ]
     },
@@ -973,7 +973,7 @@
     {
       "id": "G24",
       "status": "NOT_RUN",
-      "why": "evidence is fresh for the candidate: NOT_RUN (<candidate>.json: no candidate commit declared); README steps are tested: NOT_RUN (OB09-R2-quickstart.json: no target release; LF-05-run3.json: no target release); preview limits are stated: PASS (6 limit(s) stated as declared)",
+      "why": "evidence is fresh for the candidate: NOT_RUN (<candidate>.json: no candidate commit declared); README steps are tested: NOT_RUN (OB09-R2-quickstart.json: no target release; LF-05-run3.json: no target release); preview limits are stated: NOT_RUN (no limits list declared)",
       "source": "parts",
       "parts": [
         {
@@ -990,8 +990,8 @@
         },
         {
           "claim": "preview limits are stated",
-          "status": "PASS",
-          "why": "6 limit(s) stated as declared",
+          "status": "NOT_RUN",
+          "why": "no limits list declared",
           "source": "readme-section"
         }
       ]
@@ -1016,26 +1016,26 @@
       },
       {
         "id": "FR03",
-        "status": "NOT_RUN",
-        "why": "J02: no record; J05: no record",
+        "status": "FAIL",
+        "why": "J02, J05 FAIL",
         "scorable": true
       },
       {
         "id": "FR04",
         "status": "FAIL",
-        "why": "J04 FAIL",
+        "why": "J04, J05 FAIL",
         "scorable": true
       },
       {
         "id": "FR05",
         "status": "FAIL",
-        "why": "J04 FAIL",
+        "why": "J02, J04 FAIL",
         "scorable": true
       },
       {
         "id": "FR06",
-        "status": "NOT_RUN",
-        "why": "J06: no record",
+        "status": "FAIL",
+        "why": "J06 FAIL",
         "scorable": true
       },
       {
@@ -1069,8 +1069,8 @@
         "why": "record J01-v0.9.18.json"
       },
       "J02": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step console: fail"
       },
       "J03": {
         "status": "NOT_RUN",
@@ -1081,12 +1081,12 @@
         "why": "step scoped-credential: fail; step client-crud: blocked; step out-of-scope-refused: blocked; step guide-matches: fail"
       },
       "J05": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step two-scopes: fail; step own-scope: blocked; step other-scope-refused: blocked; step protected-field-refused: fail"
       },
       "J06": {
-        "status": "NOT_RUN",
-        "why": "no record"
+        "status": "FAIL",
+        "why": "step stop-start: fail"
       },
       "J07": {
         "status": "PASS",
@@ -1147,7 +1147,7 @@
     {
       "id": "LF-09",
       "status": "in-progress",
-      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; slice safe migration plan: packages/cli/test/lf09-collection-migration-plan.test.mjs — migrate draft of a collection = new table + RLS (ENABLE / FORCE / tenant_isolation), plan ignores the draft until renamed, apply with APP_RUNTIME_ROLE gives oc_app DML through default privileges; drop / rename refused by the draft, a hand-written DROP COLUMN shown refused by plan and stopped by apply --dry-run / apply until it carries the review marker; after apply REST = MCP = SDK under oc_app, tenant B NOT_FOUND; collection draft from UI not started"
+      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; slice safe migration plan: packages/cli/test/lf09-collection-migration-plan.test.mjs — migrate draft of a collection = new table + RLS (ENABLE / FORCE / tenant_isolation), plan ignores the draft until renamed, apply with APP_RUNTIME_ROLE gives oc_app DML through default privileges; drop / rename refused by the draft, a hand-written DROP COLUMN shown refused by plan and stopped by apply --dry-run / apply until it carries the review marker; after apply REST = MCP = SDK under oc_app, tenant B NOT_FOUND; collection draft from UI: server #1244 (packages/server/test/lf09-console-migrations.test.mjs), console screen m1–m5 (OB-L4) in packages/server/test/ob08-console-browser.test.mjs against the real dev server — m2 plan four states + phone; m3 apply with typed confirmation and step-up (server 403 AUTH_STEP_UP_REQUIRED, then the same call with confirmPassword; password not sent ⇒ red); stale plan from a file added while the sheet is open (real MIGRATION_PLAN_STALE, nothing applied); m1 → m3 new collection: field errors, draft SQL + server code, nothing written before ③, then the draft promoted and applied and <table>.collection.mjs written; m4 production (command instead of Apply) and read-only (locked with devtools:write); Q4 Change fields from Schema; m5 bottom sheet, fields as labelled cards, 44 px; model: the code preview equals the server's collectionModuleText and CollectionSpec accepts the form's spec"
     },
     {
       "id": "LF-10",

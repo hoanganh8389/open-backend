@@ -493,6 +493,27 @@ test('p3b on a real server: the console mounts core.events.dead; the owner reads
 });
 
 // [2026-12-30 07:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: the route, rows (each event once across the polled page and older pages), the poll line
+// [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the evidence filters round-trip through the URL (bad values dropped), become the list input with ISO instants
+//   (from not before to ⇒ said, no call), the actor is shown as written, list rows carry no changes
+test('model p4b: evidence filters in the URL, the list input, from/to, actor text, rows', () => {
+  const r = M.parseRoute('#/logs?tab=evidence&action=obc.note.create&actor=user%3A4&ok=false&from=2026-12-30T07%3A00&to=2026-12-31&ev=12');
+  assert.deepEqual(r, { page: 'logs', q: '', tab: 'evidence', ev: '12', action: 'obc.note.create', actor: 'user:4', ok: 'false', from: '2026-12-30T07:00', to: '2026-12-31' });
+  assert.equal(M.parseRoute(M.routeHash(r)).ev, '12'); assert.deepEqual(M.parseRoute(M.routeHash(r)), r, 'round trip');
+  assert.deepEqual(M.parseRoute('#/logs?tab=evidence&ok=maybe&from=yesterday&action='), { page: 'logs', q: '', tab: 'evidence' }, 'bad values dropped');
+  assert.deepEqual(M.parseRoute('#/logs?ok=false&action=x'), { page: 'logs', q: '', tab: 'requests' }, 'filters belong to the evidence tab only');
+  const q = M.evidenceListInput('en', r, '40');
+  assert.deepEqual(Object.keys(q.input), ['action', 'actor', 'ok', 'from', 'to', 'cursor']);
+  assert.equal(q.input.from, new Date('2026-12-30T07:00').toISOString(), 'a typed time is the browser\'s local time, sent as an instant');
+  assert.equal(q.input.to, new Date('2026-12-31T00:00').toISOString(), 'a date alone is its midnight');
+  assert.deepEqual(M.evidenceListInput('en', { from: '2026-12-31T00:00', to: '2026-12-30T00:00' }), { error: '"From" must be before "To".' });
+  assert.deepEqual(M.evidenceListInput('vi', { from: '2026-12-30T00:00', to: '2026-12-30T00:00' }), { error: '"Từ" phải trước "Đến".' });
+  assert.deepEqual(M.evidenceListInput('en', {}), { input: {} });
+  assert.equal(M.actorText({ kind: 'user', id: 'user:4' }), 'user:4');
+  assert.equal(M.actorText({ kind: 'apikey', id: '2', via: 'app:x' }), 'apikey:2 via app:x');
+  const rows = M.evidenceListRows([{ id: '9', at: '2026-12-30T00:00:00.000Z', actor: { kind: 'user', id: 'user:4', via: null }, action: 'a.b', object: { type: 'obc_note', id: '7' }, result: { ok: false, code: 'FORBIDDEN' }, chain: { seq: '5' } }]);
+  assert.deepEqual(rows, [{ key: '9', id: '9', seq: '5', at: '2026-12-30T00:00:00.000Z', actor: 'user:4', action: 'a.b', object: 'obc_note 7', ok: false, code: 'FORBIDDEN' }]);
+});
+
 test('model p3c: the Recent tab and its type filter live in the URL; rows dedupe the polled page and older pages; the poll line', () => {
   assert.deepEqual(M.parseRoute('#/events?tab=recent&type=obc.note.created'), { page: 'events', q: '', tab: 'recent', type: 'obc.note.created' });
   for (const hsh of ['#/events?tab=recent', '#/events?tab=recent&type=core.jobs.run']) assert.equal(M.routeHash(M.parseRoute(hsh)), hsh, `F5 lands on ${hsh}`);
@@ -525,6 +546,60 @@ test('p3c on a real server: the owner reads recent events with delivery counts, 
   assert.equal((await get(owner, '/api/v1/system/events/recent?type=obc.g6.made&cursor=bad')).statusCode, 400);
   const reader = await login(s.app, who.reader);
   assert.equal((await get(reader, '/api/v1/system/events/recent')).statusCode, 403, 'reports:read is checked by the server');
+});
+
+// [2026-12-30 07:12 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — collection draft model: route, form ⇄ spec (the server's rules said under the field), the code preview equals the
+//   server's collectionModuleText, call outcomes (step-up ⇒ password, dev only, stale plan, refused file), plan rows
+test('model m1–m5: the migrations route, form ⇒ spec with field errors, the code preview is the server text, outcomes and plan rows', async () => {
+  assert.deepEqual(M.parseRoute('#/migrations'), { page: 'migrations', q: '' });
+  assert.deepEqual(M.parseRoute('#/migrations?collection=obc.note'), { page: 'migrations', q: '', collection: 'obc.note' });
+  assert.equal(M.routeHash(M.parseRoute('#/migrations?collection=obc.note')), '#/migrations?collection=obc.note');
+  assert.deepEqual(M.parseRoute('#/migrations?collection=Bad Key'), { page: 'migrations', q: '' });
+  assert.equal(M.tableOfKey('support.feed-back'), 'support_feed_back');
+  const bad = M.specOf('en', { key: 'Nope', label: '', archive: true, write: '', read: 'documents', fields: [{ ...M.blankField(), name: 'id' }, { ...M.blankField(), name: 'x', kind: 'enum' },
+    { ...M.blankField(), name: 'x', kind: 'number', def: 'abc' }, { ...M.blankField(), name: 'r', kind: 'ref', to: 'nope' }] });
+  assert.equal(bad.spec, null);
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['fields.0.name', 'fields.1.values', 'fields.2.def', 'fields.2.name', 'fields.3.to', 'key', 'label', 'read', 'write'].sort());
+  assert.equal(bad.errors['fields.0.name'], 'id is a system column.'); assert.equal(bad.errors['fields.2.name'], 'Field x appears twice.');
+  assert.equal(M.specOf('vi', { ...M.blankForm(), key: 'x' }).errors.key, 'Dùng module.tên: chữ thường, số, gạch ngang.');
+  const form = { key: 'support.feedback', label: 'Feedback', archive: true, read: 'documents:read', write: 'documents:write', fields: [
+    { ...M.blankField(), name: 'title', label: 'Title', search: true }, { ...M.blankField(), name: 'rating', kind: 'number', label: 'Rating', def: '0' },
+    { ...M.blankField(), name: 'note', label: 'Note', required: false }, { ...M.blankField(), name: 'mood', kind: 'enum', label: 'Mood', values: 'good, bad' },
+    { ...M.blankField(), name: 'owner', kind: 'ref', label: 'Owner', to: 'obc.note', required: false }, { ...M.blankField(), name: 'sku', kind: 'code', label: 'SKU' }] };
+  const ok = M.specOf('en', form);
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual(ok.spec.fields[1], { name: 'rating', kind: 'number', label: 'Rating', default: 0 });
+  assert.deepEqual(ok.spec.fields[3].values, ['good', 'bad']);
+  assert.deepEqual(ok.spec.permissions, { read: 'documents:read', write: 'documents:write' }); assert.equal(ok.spec.lifecycle, 'archive');
+  const MC = await import('../../platform/dist/core/migration-console.js');
+  const server = MC.collectionModuleText(ok.spec, { generatedAt: 'x' });
+  assert.ok(server.includes(M.previewCode(ok.spec)), 'the preview is exactly the declaration the server writes');
+  MC.CollectionSpec.parse(ok.spec); // the server accepts the spec the form builds
+  const ro = M.specOf('en', { ...form, archive: false, write: '' });
+  assert.deepEqual(ro.spec.permissions, { read: 'documents:read' }); MC.CollectionSpec.parse(ro.spec);
+  const ent = { key: 'obc.note', label: 'Note', permissions: { read: 'documents:read', write: 'documents:write' }, actions: { archive: 'obc.note.archive' },
+    fields: [{ name: 'title', label: 'Title', kind: 'text', required: true, search: true }, { name: 'body', label: 'Body', kind: 'longtext', required: false, default: '' }] };
+  const ef = M.formFromEntity(ent);
+  assert.deepEqual([ef.key, ef.archive, ef.fields.map((f) => [f.name, f.kind, f.required, f.search])], ['obc.note', true, [['title', 'text', true, true], ['body', 'text', false, false]]]);
+  const E = (code, reason, extra = {}) => Object.assign(new Error(code), { code, details: { reason, ...extra } });
+  assert.deepEqual(['AUTH_STEP_UP_REQUIRED', 'MIGRATION_CONSOLE_DEV_ONLY'].map((r) => M.migOutcome(E('FORBIDDEN', r))), ['stepUp', 'devOnly']);
+  assert.deepEqual(['MIGRATION_PLAN_STALE', 'MIGRATION_DESTRUCTIVE_UNREVIEWED', 'MIGRATION_PENDING', 'MIGRATION_DRAFT_WAITING'].map((r) => M.migOutcome(E('CONFLICT', r))), ['stale', 'refused', 'pending', 'waiting']);
+  assert.equal(M.migOutcome(E('NOT_READY', 'MIGRATION_DRAFT_NO_OWNER_URL')), 'notReady');
+  const sent = [];
+  const fake = (seq) => async (id, input) => { sent.push(input); const x = seq.shift(); if (x instanceof Error) throw x; return x; };
+  const r0 = await M.migCall(fake([E('FORBIDDEN', 'AUTH_STEP_UP_REQUIRED')]), 'core.migrations.apply', { confirm: 'apply' }, '');
+  assert.deepEqual([r0.status, r0.wrong, sent[0]], ['needPassword', false, { confirm: 'apply' }], 'no password yet ⇒ ask for it, nothing extra sent');
+  sent.length = 0;
+  const r1 = await M.migCall(fake([{ applied: [] }]), 'core.migrations.apply', { confirm: 'apply' }, 'pw');
+  assert.deepEqual([r1.status, sent[0]], ['ok', { confirm: 'apply', confirmPassword: 'pw' }], 'the password goes inline as confirmPassword');
+  const r2 = await M.migCall(fake([E('FORBIDDEN', 'AUTH_STEP_UP_REQUIRED')]), 'x', {}, 'wrong');
+  assert.deepEqual([r2.status, r2.wrong, M.migMessage('en', r2)], ['needPassword', true, 'Wrong password.']);
+  assert.equal(M.migMessage('en', { status: 'refused', error: E('CONFLICT', 'MIGRATION_DESTRUCTIVE_UNREVIEWED', { files: ['0006_x.sql'] }) }), 'Stopped: 0006_x.sql drops data and has no review marker. Nothing was applied.');
+  const rows = M.planRows('en', { pending: [{ file: '0006_x.sql', source: 'app', verdict: 'refused', statements: [{ line: 3, kind: 'drop-column', text: 'DROP COLUMN note' }] },
+    { file: '0005_y.sql', source: 'app', verdict: 'reviewed', reason: 'checked', statements: [] }] });
+  assert.deepEqual(rows.map((r) => [r.verdict, r.statements, M.verdictTone(r.verdict)]), [['refused', [':3 DROP COLUMN note'], 'danger'], ['reviewed', [], 'success']]);
+  assert.match(rows[0].todo, /destructive-reviewed/); assert.equal(rows[1].todo, 'Reviewed: checked');
+  assert.equal(M.draftTable('0007_draft_support_feedback.sql.draft'), 'support_feedback');
 });
 
 // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the notification stream read with fetch + Bearer + Last-Event-ID (EventSource cannot send Bearer)

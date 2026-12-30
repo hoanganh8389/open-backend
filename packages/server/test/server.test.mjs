@@ -159,6 +159,36 @@ test('auth: mặc định không gắn; auth: true ⇒ login / me / logout của
   assert.equal(out.statusCode, 200, out.body);
   assert.equal((await on.app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: bearer })).statusCode, 401, 'vé của phiên đã đăng xuất');
 });
+// [2026-12-30 11:48 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING (OB-L0) — a server started with a migration not applied: never READY, readiness 503 with the reason
+//   UAR_SCHEMA_PENDING, status().notReady names it, every write is refused (503 NOT_READY, reason UAR_SCHEMA_PENDING) while reads still answer; after the
+//   separate migrate operation, the next readiness lifts the hold and the write goes through. Nothing is applied by start.
+test('migration chưa áp: không READY, readiness 503 UAR_SCHEMA_PENDING, ghi bị từ chối tới khi migrate', { skip }, async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'srv-pend-'));
+  writeFileSync(path.join(dir, '0001_srv_pend.sql'), 'CREATE TABLE srv_pend (id int);');
+  const s = await S.createServer({ profile: 'dev', migrations: [{ name: 'srv-pend', dir }], extend: (app) => {
+    app.get('/app/r', { config: { public: true } }, async () => ({ read: true }));
+    app.post('/app/w', { config: { public: true } }, async () => ({ wrote: true }));
+  } });
+  handles.push(s);
+  await s.start({ port: 0, host: '127.0.0.1' });
+  assert.notEqual(s.status().state, 'READY');
+  assert.equal(s.status().notReady, 'UAR_SCHEMA_PENDING');
+  const ready = await s.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' });
+  assert.equal(ready.statusCode, 503, ready.body);
+  assert.equal(ready.json().error.code, 'NOT_READY'); assert.equal(ready.json().error.details.reason, 'UAR_SCHEMA_PENDING');
+  const w = await s.app.inject({ method: 'POST', url: '/app/w', payload: {} });
+  assert.equal(w.statusCode, 503, w.body);
+  assert.equal(w.json().error.code, 'NOT_READY'); assert.equal(w.json().error.details.reason, 'UAR_SCHEMA_PENDING');
+  assert.match(w.json().error.message, /migrat/);
+  assert.equal((await s.app.inject({ method: 'GET', url: '/app/r' })).statusCode, 200, 'reads still answer');
+  assert.equal((await s.app.inject({ method: 'GET', url: '/api/v1/system/health' })).statusCode, 200, 'liveness');
+  await S.migrate({ migrations: [{ name: 'srv-pend', dir }] });
+  assert.equal((await s.readiness()).checks.schema, 'pass');
+  assert.equal(s.status().notReady, undefined);
+  const w2 = await s.app.inject({ method: 'POST', url: '/app/w', payload: {} });
+  assert.equal(w2.statusCode, 200, w2.body); assert.equal(w2.json().wrote, true);
+});
+
 // (đặt TRƯỚC ca close(): close() đóng pool CSDL dùng chung của lõi, chẩn đoán sau đó không chạy được vì lý do không liên quan)
 
 test('start → READY / DEGRADED → close → STOPPED; readiness công khai chỉ trả mã; close lần hai vô hại', { skip }, async () => {

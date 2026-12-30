@@ -5,6 +5,37 @@
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
 - **Preview limits stated in the README (draft for the owner).** A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
+
+<!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
+- **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
+
+<!-- [2026-12-31 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 RTO-LINUX -->
+- **RTO 1 GB on a dedicated, sized PostgreSQL container (receipt, not a release measurement).** `docs/receipts/RTO-linux-container.md` + two records: serial RTO median 392.2 s (max 467.9 s, 3/3) against 692.2 s in OB-L4's run on the shared `ob-baseline-pg`; the 300 s target is still not met. The restore-phase run shows which settings help (sync off, single transaction) but ran at 100% host CPU and its last step overlaps lane R, so it is marked not quiet. All runs: PostgreSQL in Docker on the dev laptop, not PostgreSQL on Windows. The j4 rerun waits for a quiet window.
+
+<!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
+- **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.
+  - The page lists pending files with their verdict and the waiting drafts, the same scan as `bizcity migrate plan`.
+  - **New collection…** opens a three-step sheet:
+    1. Define. The form builds the spec and shows each error under its field; nothing is written.
+    2. Plan. Shows the draft SQL, the server's `defineCollection` code and any refusals; a refusal locks Apply.
+    3. Apply. Type the table name and give your password when the server asks (step-up). The draft is written, promoted and applied, and `<table>.collection.mjs` is written in dev.
+  - Results: applied, stopped because a file drops data, or the plan changed (**Back to plan**).
+  - Existing collections: Schema › **Change fields…** opens the same sheet on that collection.
+  - Production: the page shows `bizcity migrate apply` instead of Apply. Read-only people see the buttons locked with the reason.
+  - All of this is checked in the real-browser test against the dev server.
+
+<!-- [2026-12-30 11:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 lát personal-assets -->
+- **The personal-assets mockup test retries a taken port (L-305, last slice).** `examples/personal-assets/test/ui.test.mjs` starts the mockup with `startOnFreePort` (ready on `MOCKUP ready`). The two `doctor` tests (cli, personal-assets) are unchanged: they use a free port only as a dead address that must refuse connections, and start no app.
+<!-- [2026-12-30 11:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 -->
+- **J02, J05 and J06 recorded on v0.9.18: all three FAIL, with the cause.** The journey consumer gains J02, J05 and J06 (`tools/journey-consumer.mjs`), and `tools/journey-run.mjs --record` limits what `--write` writes. J02: the temporary-password limits, password change, sign-in and logout revocation pass; `/console/` is 404 in the app 0.9.18 creates. J05: the app has no user, role or unit routes and no protected field, so no scoped user or record can be made. J06: restart keeps the data, `bizcity doctor` has no ✗ line and `npm run up` refuses a pending migration (UAR_SCHEMA_PENDING, nothing applied); it fails because no J03 record and no J05 denial exist to re-check. FR03 and FR06 now read FAIL instead of NOT_RUN.
+
+<!-- [2026-12-30 08:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 -->
+- **Console Logs › Evidence lists the records (OB08-R3 p4b, G7).** Uses `core.evidence.list` (#1254, `devtools:read`), which the app mounts with `EVIDENCE_ACTIONS`.
+  - `#/logs?tab=evidence&action=&actor=&ok=&from=&to=`: filters live in the URL; a change replaces the history entry and F5 keeps it. 50 per page with "Load 50 more", newest first.
+  - "From" after "To" is said in place. Times typed in the browser's zone are sent as instants.
+  - A row opens below with its changes and the hash check (`core.evidence.get`); the list never shows the changes. Open by id still works.
+  - The actor shows as written (`user:4`, not `user:user:4`), also in the opened record.
+  - Four states and the phone layout are checked in the real-browser test.
 <!-- [2026-12-30 11:14 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE -->
 - **Container template: the app logs in as the runtime role (follow-up of the option-3 login split).** In `templates/tarball-app`, `compose.yaml` passes `APP_RUNTIME_PASSWORD` from `.env` to setup (migrate gives the runtime role `LOGIN`), and the app starts with `DATABASE_URL` = the runtime login, no `DB_SET_ROLE`, and never receives the owner password, so readiness reports `"role":"pass"`.
   - An `.env` from before, without `APP_RUNTIME_PASSWORD` (or with it empty), still starts the old way: owner login + `DB_SET_ROLE`, role check `warn`. Adding the line and running `docker compose up -d` switches an existing app.
@@ -20,6 +51,9 @@
   - The step process (`lean05-probe.mjs`) writes its answer synchronously, closes every pool it opened, and ends by itself; a forced exit names what stayed open.
   - `ob15-measure`: a step that dies is one failed attempt in `failedRuns` (attempt, step, exit code, message); the drill continues to its good runs, at most runs + 2 attempts.
   - With `--write`, an incomplete record goes to `….incomplete.json` next to the record. `ob15-step-crash.test.mjs` covers a leaked pool and a planted crash.
+
+<!-- [2026-12-30 11:17 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 lát server -->
+- **Server tests that start a real app retry when their port was taken (L-305, server slice).** `at01-tarball-app`, `at31-version-matrix`, `at33-tarball-app-upgrade`, `fr04-artifact-collection` and `wsf-1-workspace-app` use `startOnFreePort`. `ob15-compose` uses the new `withPortRetry`: when `docker compose up` reports the published port as taken, it rewrites `APP_PORT` in the app's `.env` and runs `up` again. At most 5 tries, each logged as `[port-retry]`.
 <!-- [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 -->
 - **Candidate receipt: a status source for G19 and the freshness part of G24.** `tools/candidate-receipt.mjs --commit <sha>` runs build, `kiem:truoc-merge` and the full suite one file at a time on a named clean commit, with a per-file limit (the whole process tree is killed) and a per-test limit, so one hang is recorded as a timeout and the run goes on (L-302). It writes `candidate-suite@1` (results, every skip with its reason, durations, the commit) to `docs/receipts/candidate/<sha12>.json`. G19 is PASS only when build, gate and every file pass on the declared candidate (`gGates.candidate`, chosen by lane R or the owner only) and every skip has a reason; another commit is NOT_RUN (stale). G24 is now three parts and is the worst part, so a fresh receipt alone never makes it PASS. No candidate is declared yet, so both stay NOT_RUN.
 

@@ -115,3 +115,18 @@ export async function seedDead(url, { tenantCode = 'main', consumer, type = 'obc
     return ids;
   } finally { await c.end(); }
 }
+
+// [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — evidence rows for the p4b list: written straight to the tenant's chain (the trigger numbers them),
+//   `ok: false` rows carry `code`; `after` is a value that must never show in the list (only in core.evidence.get). Returns the ids, oldest first.
+export async function seedEvidence(url, { tenantCode = 'main', action = 'obc.g7.probe', actor = 'user:4', n = 1, ok = true, code = null, objectType = 'obc_note', after = { note: 'evidence-after-value' } }) {
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  try {
+    const t = (await c.query('SELECT id FROM tenants WHERE code = $1', [tenantCode])).rows[0].id;
+    const ids = [];
+    for (let i = 0; i < n; i += 1) {
+      ids.push((await c.query(`INSERT INTO audit_logs (tenant_id, actor, actor_kind, action, object_type, object_id, result_ok, result_code, after_data)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text`, [t, actor, actor.split(':')[0], action, objectType, String(i + 1), ok, code, JSON.stringify(after)])).rows[0].id);
+    }
+    return ids;
+  } finally { await c.end(); }
+}

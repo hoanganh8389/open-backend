@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { createServer as netServer } from 'node:net';
+// [2026-12-30 11:17 PM Johnny Chu - Chu Hoàng Anh] L-305 — `compose up` công bố APP_PORT: cổng bị giành ⇒ đổi APP_PORT trong .env, up lại (tối đa 5 lần), có dòng log
+import { freePort, withPortRetry } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,6 @@ const REPO = path.resolve(HERE, '..', '..', '..');
 const TPL = path.join(REPO, 'templates', 'tarball-app');
 const VER = JSON.parse(readFileSync(path.join(REPO, 'packages', 'server', 'package.json'), 'utf8')).version;
 const within = (p, base) => { const r = path.relative(base, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
-const freePort = () => new Promise((ok) => { const s = netServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const docker = spawnSync('docker', ['info', '--format', '{{.ServerVersion}}'], { encoding: 'utf8', timeout: 30_000 });
 const skip = docker.status !== 0 ? `Docker không chạy (${(docker.stderr || docker.error?.message || '').trim().split('\n')[0].slice(0, 120)})` : false;
@@ -37,7 +37,7 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
   delete pj.devDependencies; // CLI (doctor) không vào image
   writeFileSync(path.join(app, 'package.json'), JSON.stringify(pj, null, 2));
 
-  const port = await freePort();
+  let port = await freePort();
   const secret = { POSTGRES_PASSWORD: randomBytes(18).toString('hex'), JWT_SECRET: randomBytes(32).toString('hex') };
   const envText = readFileSync(path.join(app, '.env.example'), 'utf8')
     .replace(/^POSTGRES_PASSWORD=.*$/m, `POSTGRES_PASSWORD=${secret.POSTGRES_PASSWORD}`).replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${secret.JWT_SECRET}`).replace(/^APP_PORT=.*$/m, `APP_PORT=${port}`);
@@ -47,7 +47,13 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
   const dc = (args, timeout = 900_000) => spawnSync('docker', ['compose', '-p', project, ...args], { cwd: app, encoding: 'utf8', timeout, env: { ...process.env, APP_IMAGE: image } });
   const times = {};
   const t = async (name, fn) => { const s = Date.now(); try { return await fn(); } finally { times[name] = Math.round((Date.now() - s) / 100) / 10; } };
-  const base = `http://127.0.0.1:${port}/api/v1`;
+  let base = `http://127.0.0.1:${port}/api/v1`;
+  const TAKEN = /port is already allocated|address already in use|EADDRINUSE|ports are not available/i;
+  const upOn = (args) => withPortRetry(async (p) => {
+    if (p !== port) { writeFileSync(path.join(app, '.env'), readFileSync(path.join(app, '.env'), 'utf8').replace(/^APP_PORT=.*$/m, `APP_PORT=${p}`)); port = p; base = `http://127.0.0.1:${port}/api/v1`; }
+    const r = dc(args);
+    return { taken: r.status !== 0 && TAKEN.test(r.stdout + r.stderr), value: r };
+  }, { port, label: `ob15 compose ${args.join(' ')}` }).then((x) => x.value);
   const ready = async () => {
     for (let i = 0; i < 120; i += 1) {
       try { const r = await fetch(`${base}/system/health/ready`); if (r.status === 200) return r.json(); } catch { /* chưa nghe */ }
@@ -69,7 +75,7 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
   const get = (p, token) => fetch(base + p, { headers: { authorization: `Bearer ${token}` } });
 
   try {
-    const up = await t('up --build', () => dc(['up', '-d', '--build']));
+    const up = await t('up --build', () => upOn(['up', '-d', '--build']));
     assert.equal(up.status, 0, `compose up hỏng: ${(up.stdout + up.stderr).slice(-3000)}`);
     const rd = await t('ready', ready);
     for (const k of ['database', 'schema', 'modules']) assert.equal(rd.data.checks[k], 'pass', JSON.stringify(rd.data));
@@ -113,7 +119,7 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
     // down (volumes giữ) ⇒ up ⇒ dữ liệu và mật khẩu mới còn
     const down = await t('down', () => dc(['down']));
     assert.equal(down.status, 0, down.stdout + down.stderr);
-    const up2 = await t('up again', () => dc(['up', '-d']));
+    const up2 = await t('up again', () => upOn(['up', '-d']));
     assert.equal(up2.status, 0, up2.stdout + up2.stderr);
     await t('ready again', ready);
     const again = dc(['logs', 'setup']).stdout;

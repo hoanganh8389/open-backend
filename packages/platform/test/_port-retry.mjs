@@ -35,3 +35,15 @@ export async function startOnFreePort(spawnAt, { ready = /READY/, tries = 5, lab
     return { child, port, out: () => out, done };
   }
 }
+
+// [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 lát server — cùng luật cho việc không phải một tiến trình con (vd `docker compose up` công bố cổng):
+//   attempt(port) ⇒ { taken, value }; taken = cổng bị giành ⇒ cổng mới, thử lại (tối đa `tries`), mỗi lần một dòng [port-retry]. Trả { port, value } của lần cuối.
+export async function withPortRetry(attempt, { tries = 5, label = 'app', port: first } = {}) {
+  for (let k = 1; ; k += 1) {
+    const port = k === 1 && first ? first : await freePort();
+    if (k === 1 && process.env.PORT_RETRY_CHIEM) await giu(port);
+    const { taken, value } = await attempt(port);
+    if (taken && k < tries) { process.stderr.write(`[port-retry] ${label}: port ${port} taken, retry ${k}/${tries - 1} on a new port\n`); continue; }
+    return { port, value };
+  }
+}
