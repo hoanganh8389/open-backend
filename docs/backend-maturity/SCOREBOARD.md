@@ -5,7 +5,7 @@
 
 Rubric **lean-0.2-draft** (draft, weights not approved) · profile `LEAN_SELFHOSTED` · evidence commit `84d964c58c` · measured 2026-12-28T11:20:24.736Z
 
-**Verified score 38.8 / 100 · stage M1 · checks 102/102 PASS**
+**Verified score 40 / 100 · stage M1 · checks 102/102 PASS**
 
 Functional estimate 44.7 % — an analyst estimate from reading code, not measured, never part of the score.
 
@@ -19,7 +19,7 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | OB04 Data API over app-owned tables | 8 | C2 | 3.2 | OB-L1 | OB-L1 | 45 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB05 Schema / migrations | 7 | C2 | 2.8 | OB-L1 | OB-L1 | 40 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB06 REST / OpenAPI | 8 | C2 | 3.2 | OB-L2 | OB-L2 | 60 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
-| OB07 Client SDK (JS/TS) | 6 | C1 | 1.2 | OB-L2 | OB-L2 | 15 % | Lean requirement missing: OB07-R2 |
+| OB07 Client SDK (JS/TS) | 6 | C2 | 2.4 | OB-L2 | OB-L2 | 15 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB08 Admin console | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 25 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB09 CLI / install / quickstart | 6 | C2 | 2.4 | OB-L4 | OB-L4 | 35 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
 | OB10 Realtime (SSE) | 5 | C2 | 2 | OB-L3 | OB-L3 | 10 % | checks PASS, M2/M3 requirements present; C3 needs an external consumer |
@@ -34,7 +34,6 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 
 | Requirement | Stage | What | Where |
 |---|---|---|---|
-| OB07-R2 | M3 | typed action calls generated from the app's own OpenAPI: unknown action id, unknown or missing field and wrong field type fail at compile time | `bizcity client types` (packages/cli/src/client-types.mjs) + createClient<Actions>() — proven by tsc outside the repo and on the packed tarball-app; open: list rows and z.custom columns are published without a JSON type, so they stay unknown |
 | OB15-R2 | M4 | compose / container profile, approved SLO, RPO, RTO, general rate limit, CI back | general rate limit, opt-in via createServer (#1088, 1d11f285); container profile for the Lean template: Dockerfile + compose.yaml (#1099, 09b71c90, packages/server/test/ob15-compose.test.mjs, needs Docker, not in the board checks); latency SLO = owner-approved PS-01, counts on linux-ref; RTO (restore + migrate + first ready) and RPO (export snapshot + export time) measured over 3 runs with median / max and machine profile (docs/ops/ob15-slo-evidence.json, packages/server/test/ob15-r2-slo.test.mjs), targets approved by the owner 2026-12-29 (RTO ≤ 5 min at the measured small size, met; one export every 24 h; docs/ops/OB15-SLO-RTO-RPO.md); size-scaled drill at ~1 GB dump does not meet 5 min on this machine (docs/ops/ob15-rto-size-1024mb.json); CI still missing (ADR-0016), so partial |
 
 ## Gates
