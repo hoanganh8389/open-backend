@@ -46,6 +46,8 @@ test('README "Back up and restore": blocks present, client major = compose serve
   assert.deepEqual([...new Set(used)].sort(), ['instance backup', 'instance check', 'instance restore', 'instance verify']);
   for (const c of used) assert.ok(cli.includes(`'${c}'`), `CLI has ${c}`);
   assert.match(r, /Known gap:\*\* this is a raw dump/);
+  // [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE — the blocks export .env (owner URL); they must unset it, or it wins over .env.run at start (L-313, #1304)
+  for (const b of ['backup-guide', 'restore-guide']) assert.match(guideBlock(r, b), /\nunset DATABASE_URL\b[^\n]*$/, `${b} ends with unset DATABASE_URL`);
 });
 
 function packApp(prefix) {

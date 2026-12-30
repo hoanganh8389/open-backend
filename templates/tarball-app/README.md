@@ -307,6 +307,7 @@ npx bizcity instance backup
 npx bizcity instance check --latest
 # restore the newest backup into a NEW scratch database, compare schema and row counts, then drop it; the running database is not touched
 npx bizcity instance verify --latest --admin-url "$BACKUP_ADMIN_URL"
+unset DATABASE_URL   # .env is exported above; an exported owner URL would win over .env.run when you start the server
 ```
 
 - A dump changed after it was written fails `check`, `verify` and `restore`: its sha256 no longer matches the manifest. The manifest is not
@@ -329,6 +330,7 @@ psql "$BACKUP_ADMIN_URL" -c "CREATE DATABASE myapp_restored OWNER \"$OWNER\""
 RESTORED_URL=$(node -p 'const u = new URL(process.env.DATABASE_URL); u.pathname = "/myapp_restored"; u.href')
 DATABASE_URL="$RESTORED_URL" npx bizcity instance restore "$FILE"
 DATABASE_URL="$RESTORED_URL" node ops.mjs migrate
+unset DATABASE_URL   # .env is exported above; an exported owner URL would win over .env.run when you start the server
 ```
 
 Point `DATABASE_URL` (and `.env.run`) at the restored database and start the app. `--jobs N` restores a large dump in parallel.
