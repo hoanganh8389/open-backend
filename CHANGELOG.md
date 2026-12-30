@@ -8,6 +8,15 @@
   - The runner makes the two empty databases.
   - On v0.9.18 the backup step fails: `pg_dump` is not installed in the consumer container, and the release documents no such prerequisite and no backup flow for the app; restore and the refusal are blocked.
 
+
+<!-- [2026-12-31 01:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 -->
+- **LF-11 slice 1: the server keeps working when its database drops.** New test `packages/server/test/lf11-db-fault.test.mjs` on a real server and its own throwaway database. It ends every session, then refuses new connections for a while, and checks that:
+  - the process does not exit;
+  - readiness answers 503 with `checks.database: fail` and a write answers 5xx without hanging;
+  - after recovery, readiness and writes come back and nothing written before the fault is lost.
+  - It never faults another database: the target name is checked first, and the shared container is never restarted.
+  - `docs/ops/LF-11-M4-ONE-HOST.md` maps backup / restore / upgrade / fault / security / load to the tests that back them (covered / partial / missing). LF-11 is now in-progress on the board.
+  - LF-04 stays in-progress: the console has collections and API examples, and the external consumer is merged, but the Users screen is still not mounted on a Lean instance.
 <!-- [2026-12-31 01:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 -->
 - **`core.module.list` says where each module came from, and lists the ones that did not load (G1).** New optional fields (older clients ignore them):
   - per module: `source` (`static` | `artifact`), `artifact` (`file`, `sha256`, `lockedAt`), `degraded[]` (`need`, `mode`, `why`);
