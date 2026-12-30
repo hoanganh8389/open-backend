@@ -24,6 +24,7 @@ import { currentRequest } from '../core/request-context.js';
 import { traceDbQuery } from '../core/tracing.js';
 // [2026-11-29 02:49 PM Johnny Chu - Chu Hoàng Anh] S006-I1-2 — Bàn soi (ADR-0006): câu SQL theo nơi gọi, chỉ trong bộ nhớ; tắt ⇒ trả về ngay
 import { inspectDbQuery } from '../inspect/collector.js';
+import { runtimePoolTimeouts, withDbTimeout } from './timeouts.js';
 import { DEFAULT_SITE_ID, endAllSitePools, guardPoolClient, LAZY_POOL, poolOf, registerSitePool, watchPoolErrors } from './site.js';
 
 // numeric (1700) và int8 (20): giữ dạng chuỗi để không mất chính xác; date (1082): giữ chuỗi YYYY-MM-DD.
@@ -37,7 +38,8 @@ pg.types.setTypeParser(1082, (v) => v);
 let realPool: pg.Pool | undefined;
 function defaultPool(): pg.Pool {
   if (!realPool) {
-    realPool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 });
+    // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — connect / statement (/ query) limits from env (L-323)
+    realPool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 10, ...runtimePoolTimeouts() });
     watchPoolErrors(realPool);
   }
   return realPool;
@@ -63,8 +65,10 @@ registerSitePool(DEFAULT_SITE_ID, pool);
  * đang chạy (core/request-context.ts), hoặc rỗng khi không có (migration, seed, dispatcher, đăng nhập). Mỗi lần mượn đều ghi lại từ đầu
  * (một câu, cả bizcity.tenant_scope = rỗng) — không tin trạng thái kết nối để lại (H0, L-319). Đặt ngoài giao dịch (set_config(..., false)) nên giữ qua BEGIN / ROLLBACK.
  */
-const tenantPool = {
-  async connect(): Promise<pg.PoolClient> {
+// [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-323: the whole checkout (pool wait + the H0 reset below) is bounded by DB_CONNECT_TIMEOUT_MS. A frozen server left the reset
+//   statement waiting forever on a warm connection. A connection that arrives late is released with an error (the pool drops it). The H0 statement is unchanged.
+async function checkout(): Promise<pg.PoolClient> {
+  {
     // Site trước, đơn vị sau (ADR-0036): pool chọn database của site; RLS bên trong database đó chọn đơn vị như trước.
     const client = guardPoolClient(await poolOf().connect()); // [2026-12-10 08:55 AM Johnny Chu - Chu Hoàng Anh] L-202 — kết nối đang mượn rơi không làm sập tiến trình
     const want = currentRequest()?.tenantId ?? '';
@@ -82,7 +86,10 @@ const tenantPool = {
       throw err;
     }
     return client;
-  },
+  }
+}
+const tenantPool = {
+  connect: (): Promise<pg.PoolClient> => withDbTimeout(checkout(), env.DB_CONNECT_TIMEOUT_MS, 'checkout', (c) => c.release(new Error('checkout timed out'))),
   end: () => endAllSitePools(),
 };
 

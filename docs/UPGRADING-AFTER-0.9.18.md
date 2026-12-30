@@ -23,6 +23,8 @@ copy of production before you switch.
 9. If a client validates OpenAPI or MCP output schemas strictly, re-generate or re-check it: collection fields and list rows now carry their JSON type (§16).
 10. If your app imports an installed module but does not pass it to `createServer`, rebuild `bizcity.lock.json` once, or production refuses to start with `UAR_LOCK_DRIFT` (§9, Security fixes L-318). <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
 
+11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-323).
+
 ## Breaking: what can stop working
 
 ### 1. Placeholder secrets are refused in production (#1274)
@@ -111,6 +113,7 @@ login. No migration.
 | After `instance restore` and before `migrate apply`, requests answer 503 `NOT_READY` `RUNTIME_ROLE_NO_GRANTS` instead of 422 `POSTING_FAILED`. | #1142 | run `bizcity migrate apply` with `APP_RUNTIME_ROLE` |
 | A placed deny (branch / warehouse / unit) now also counts for a tenant-wide holder, behind the tenant setting `bizcity.authz.placed_deny`, **default `shadow`** (answer unchanged, differences counted). | #1202 | review `GET /api/v1/system/authz-shadow`, then set `on` |
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
+| <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-323). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #PRNUM | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 ## Not breaking, but you probably want to act
