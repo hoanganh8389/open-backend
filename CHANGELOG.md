@@ -6,6 +6,9 @@
 - **Sign-ins at once no longer starve the database pool (L-382, L-383).** Each sign-in held its action's connection and took a second one for the IP throttle, so about 10 at once (the pool size) failed on a healthy database — 0 × 200 with a 3 s wait limit. Throttles, failure counters, locks and the reused-refresh revoke now use a per-site side pool (`sideDb`, 2 connections, bounded wait, fails closed with 503); a pool wait past the limit answers 503 `DB_TIMEOUT` instead of a bare 500. Test: `packages/server/test/l382-signin-pool.test.mjs` (14 at once: 14 × 200). Remaining nested checkouts tracked as L-384.
 
 
+
+<!-- [2026-12-31 07:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 -->
+- **`pnpm run build` works again on a clean checkout (L-385).** Since #1350 the server imports `@bizcity/catalog`, but the root `build` still built server before catalog, so a tree without `dist` failed with TS2307. Catalog now builds before server, and the new gate step `kiem-thu-tu-build` fails whenever the root build order puts a package before a workspace package it depends on.
 <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 -->
 - **Breaking: a module migration may not switch role (L-344).** `runModuleMigrations` refuses the run with `MODULE_MIGRATION_ROLE_SWITCH` (file, line, statement; nothing applied) when a pending module file has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION` or `set_config('role' | 'session_authorization', …)`, also inside `DO` blocks and in the literals after `EXECUTE`; comments, strings and a `role` column are not counted. Such a statement left `mod_<key>_owner` for the installer's role. Same rule in the gate: `tools/kiem-module-doi-vai.mjs`. Core and app migrations are not affected. Upgrade notes §3a.
 <!-- [2026-12-31 07:26 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 -->
