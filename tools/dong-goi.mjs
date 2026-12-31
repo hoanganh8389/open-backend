@@ -37,7 +37,8 @@ if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(ver ?? '')) { console.error('Cần
 // [2026-11-29 11:39 PM Johnny Chu - Chu Hoàng Anh] PHÁT HÀNH 0.7.1 — thêm @bizcity/catalog (Common Catalog, lane T; phụ thuộc contracts + platform + module-sdk)
 // [2026-12-05 05:17 PM Johnny Chu - Chu Hoàng Anh] S004-W2-7 (0.8.0-beta.3) — gói @bizcity/accounting-contracts thôi phát hành (open-ketoan đã có @ketoan/contracts riêng)
 // [2026-12-07 10:53 AM Johnny Chu - Chu Hoàng Anh] S005-ML-3 (cll:0002) — phát hành 0.8.0-beta.10 — thêm @bizcity/cli (ADR-0014, ca cll:0002; phụ thuộc server ⇒ đứng sau server). cli là .mjs chạy thẳng, không có bước build.
-const PACKAGES = ['contracts', 'platform', 'module-sdk', 'server', 'testing', 'catalog', 'web-shell', 'cli'];
+// [2026-12-31 05:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — catalog đóng gói trước server: @bizcity/server/org-units phụ thuộc @bizcity/catalog
+const PACKAGES = ['contracts', 'platform', 'module-sdk', 'catalog', 'server', 'testing', 'web-shell', 'cli'];
 // [2026-12-05 10:15 PM Johnny Chu - Chu Hoàng Anh] UAR-03 — thêm @bizcity/testing (phụ thuộc server; app chỉ khai ở devDependencies)
 // [2026-12-05 05:40 PM Johnny Chu - Chu Hoàng Anh] UAR-01 — thêm @bizcity/server (phụ thuộc platform) vào gói phát hành, sau module-sdk theo thứ tự phụ thuộc
 
