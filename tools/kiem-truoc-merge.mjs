@@ -24,7 +24,7 @@
 //   trong cổng nó chạy qua bien-nhan-tai-dung --check cho templates/* + examples/*, LEAN-07),
 //   kiem-lean, kiem-luoc-do (cần CSDL), kiem-uif-ung-dung --app (cần app), kiem-thu-vien (chỉ báo cáo, ~17 s).
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +107,39 @@ export function lyDoTrongChu(chu) {
   return null;
 }
 
+// [2026-12-31 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-389 — dist của chuỗi build: kiểm TRƯỚC (thiếu / cũ hơn nguồn ⇒ dừng, không chạy gì) và SAU (mất / đổi trong lúc chạy ⇒ FAIL).
+//   Cổng từng ĐẠT 42 trên bản build dở (server / testing / web-shell không có dist), và một lần đỏ chỉ vì lần build thứ hai cùng worktree xoá module-sdk/dist giữa chừng.
+/** Thư mục gói theo thứ tự `pnpm --filter <tên> run build` của script build gốc (gói không tìm thấy ⇒ null). */
+export function goiChuoiBuild(root) {
+  const goc = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const ten = [...String(goc.scripts?.build ?? '').matchAll(/pnpm\s+(?:-r\s+)?--filter\s+(\S+)\s+(?:run\s+)?build\b/g)].map((m) => m[1]);
+  const pk = path.join(root, 'packages'); const theoTen = new Map();
+  for (const d of existsSync(pk) ? readdirSync(pk) : []) { const f = path.join(pk, d, 'package.json'); if (existsSync(f)) theoTen.set(JSON.parse(readFileSync(f, 'utf8')).name, `packages/${d}`); }
+  return ten.map((t) => ({ ten: t, thuMuc: theoTen.get(t) ?? null }));
+}
+/** Số tệp + mtime mới nhất dưới dir (đệ quy); không có ⇒ null. */
+function moiNhat(dir) {
+  if (!existsSync(dir)) return null;
+  let so = 0, mt = 0;
+  const di = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) di(p); else { so++; mt = Math.max(mt, statSync(p).mtimeMs); } } };
+  di(dir);
+  return { so, mt };
+}
+/** Dấu vết dist của mỗi gói trong chuỗi build. */
+export function dauVetDist(root) {
+  return goiChuoiBuild(root).map((g) => (g.thuMuc ? { ...g, dist: moiNhat(path.join(root, g.thuMuc, 'dist')), src: moiNhat(path.join(root, g.thuMuc, 'src')) } : { ...g, dist: null, src: null }));
+}
+/** Vấn đề trước khi chạy: gói không thấy, thiếu dist, dist cũ hơn nguồn. Thuần. */
+export function loiDistTruoc(vet) {
+  return vet.flatMap((g) => !g.thuMuc ? [`${g.ten}: không thấy gói trong packages/`]
+    : !g.dist?.so ? [`${g.thuMuc}: thiếu dist — chạy pnpm run build (kiểm mã thoát)`]
+    : g.src && g.src.mt > g.dist.mt ? [`${g.thuMuc}: dist cũ hơn nguồn — build lại sau khi merge / sửa`] : []);
+}
+/** Vấn đề sau khi chạy: dist mất hoặc đổi (số tệp / mtime) so với lúc bắt đầu. Thuần. */
+export function loiDistSau(truoc, sau) {
+  return truoc.flatMap((g, i) => { const a = g.dist, b = sau[i]?.dist; return a && (!b || a.so !== b.so || a.mt !== b.mt) ? [`${g.thuMuc}: dist đổi trong lúc chạy (${b ? `${a.so} → ${b.so} tệp` : 'bị xoá'}) — có lần build khác cùng worktree? kết quả không dùng được`] : []; });
+}
+
 const arg = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : undefined; };
 const co = (k) => process.argv.includes(k);
 
@@ -168,6 +201,14 @@ async function main() {
   const coNen = existsSync(nen);
   const env = { ...process.env };
   const goc = gocSoSanh(ROOT, arg('--base')); // [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED
+  // [2026-12-31 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-389 — danh sách thật (hoặc --goc-dist) và có máy kiểm cần dist ⇒ kiểm dist trước khi chạy
+  const gocDist = arg('--goc-dist') ? path.resolve(arg('--goc-dist')) : (dsTep ? null : ROOT);
+  const vetTruoc = gocDist && ds.some((m) => m.nhom === 'sau') ? dauVetDist(gocDist) : null;
+  if (vetTruoc) {
+    const loi = loiDistTruoc(vetTruoc);
+    if (loi.length) { for (const l of loi) console.log(`✗ dist  ${l}`); console.log(`kiem-truoc-merge (${nhom}): FAIL chặn ${loi.length} · SKIP 0 · PASS 0 · báo hỏng 0 — KHÔNG ĐẠT (chưa chạy máy kiểm nào: bản build chưa đủ)`); process.exit(1); }
+    console.log(`✓ dist: ${vetTruoc.length} gói của chuỗi build có dist mới hơn nguồn`);
+  }
 
   const kq = new Array(ds.length);
   let i = 0;
@@ -195,6 +236,8 @@ async function main() {
   await Promise.all(Array.from({ length: songSong }, lam));
 
   let hong = 0, bo = 0, bao = 0, dat = 0;
+  // [2026-12-31 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-389 — dist mất / đổi trong lúc chạy ⇒ FAIL chặn (kết quả đo trên cây khác)
+  if (vetTruoc) for (const l of loiDistSau(vetTruoc, dauVetDist(gocDist))) { console.log(`✗ dist  ${l}`); hong++; }
   for (const { m, r, trang, lyDo } of kq) {
     const chan = (m.muc ?? 'chan') === 'chan';
     const nhan = trang === 'KHÔNG ĐẠT' && !chan ? 'KHÔNG ĐẠT (báo, không chặn)' : trang;
