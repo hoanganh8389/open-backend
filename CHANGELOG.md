@@ -4,6 +4,10 @@
 
 <!-- [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY -->
 - **App keys accept `<app>.<type>:<id>` document keys (APP-DOC-KEY).** `ownDocument` used to accept only `<app>:…`, although the core convention for references is `<module>.<type>:<id>`. An app may now submit `kiot.sale:01…`; the owner is the part before the first dot or colon, so look-alike prefixes (`kiot2.sale:`, `crm.kiot:`) are still refused.
+<!-- [2026-12-31 05:26 PM Johnny Chu - Chu Hoàng Anh] APP-WRITE-DOOR -->
+- **A host app can open its own intake door for external app keys (APP-WRITE-DOOR).** `registerAppWriteRoute({ owner, path, ownsBody })` adds one POST route that app keys may call, so a new intake contract no longer needs a core change. It stays closed by default: core paths, patterns and duplicate paths are refused at startup, and `ownsBody` must return exactly `true` for the calling app or the request gets `FORBIDDEN` before the handler runs. `APP_WRITE_ROUTES` is unchanged.
+<!-- [2027-01-01 12:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 (OB-L0 cấp số) -->
+- **A web-shell test failure in the gate keeps its error text (L-391).** `kiem-web-shell-test` used to print only `not ok <n> - <file>`, so two failures under gate load (`loc-cot`, `tim-ban-ghi`) could not be diagnosed. On a failure it now writes the full TAP of every failing file, plus stderr, to `<OS temp>/kiem-web-shell-test-*/hong.tap` and prints the path. No time limit changed. Test: `packages/platform/test/l391-web-shell-test-tap.test.mjs`.
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
 - **Preview limits stated in the README (owner approved 2027-01-01).** <!-- [2027-01-01 12:22 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — six limits, owner approved 2027-01-01 --> A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
