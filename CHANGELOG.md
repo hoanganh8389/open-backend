@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 -->
+- **A failed database suite in `kiem-uif` leaves its output behind (L-388).** `runDbSuite` kept only the TAP counts, so a gate run where `item-business-app` stopped after one test gave no reason. The scoring now lives in `tools/lib/db-suite.mjs`: a timeout kill is its own named failure ("hết giờ sau N s"), never a red test, and every FAIL writes a JSON file (stdout, stderr, status, signal, error, elapsed time) to the machine's temp dir `kiem-uif-bang-chung/` and prints its path. The 240 s cap is unchanged.
+
 <!-- [2026-12-31 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 FR08 G22 -->
 - **A tool writes the G22 candidate review (FR08).** `tools/candidate-review.mjs --commit <sha>` runs on a clean checkout of the candidate and measures the three review areas: trust (`trust-scoreboard --run`, mandatory core blockers outside T09), T09 (the mandatory T09 core checks) and UAR (`api-surface --check` + `be-mat --check`), plus each connected app given by `--app name=<dir>@<ref>` (`migration-app-tren-ung-vien`). The receipt `docs/receipts/candidate/<sha12>.review.json` that the board reads is written only when lane R or the owner attests with `--reviewer`; otherwise, or when an area or app could not be measured, the tool writes `<sha12>.review.draft.json`, which never counts. `--status <file> --candidate <sha>` prints the G22 status. Test: `packages/platform/test/candidate-review.test.mjs`.
 <!-- [2026-12-31 08:59 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 -->
