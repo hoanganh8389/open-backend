@@ -246,66 +246,90 @@ export interface BackupSiteOptions {
  * @bizcity-role TRS DAT
  */
 export async function backupSite(ref: string, opts: BackupSiteOptions = {}): Promise<BackupRecord & { pruned: string[] }> {
+  // [2026-12-31 08:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT site-backup — các bước tách thành hàm cấp module (nguyên văn, cùng thứ tự; không đổi hành vi)
   const site = await findSite(ref);
   if (!(await tools.available())) throw new SiteBackupError('SITE_BACKUP_UNAVAILABLE', 'Không có pg_dump / pg_restore trên máy chạy lệnh (ảnh api có sẵn bản 16)');
-  const dir = path.resolve(opts.dir ?? path.join('backups', 'sites'), site.slug);
+  const file = await newBackupFile(site, opts.dir);
+  const info = await dumpAndCheck(site, file, opts.fingerprint !== false);
+  const reason = opts.reason ?? 'manual';
+  const rec = await recordBackup(site, file, info.tables, reason);
+  const pruned = opts.keep !== undefined && opts.keep >= 1 ? await pruneBackups(site.id, opts.keep) : [];
+  return { ...rec, pruned };
+}
+
+/** Tệp sao lưu mới, rỗng, quyền 0600, trong `<dir>/<slug>/` (thư mục mới tạo 0700). */
+async function newBackupFile(site: SiteRow, root: string | undefined): Promise<string> {
+  const dir = path.resolve(root ?? path.join('backups', 'sites'), site.slug);
   // [2026-12-12 03:27 PM Johnny Chu - Chu Hoàng Anh] LCL-ASSET — tệp sao lưu chứa cả CSDL: chỉ tài khoản chạy dịch vụ đọc được. Thư mục MỚI tạo 0700 (thư mục đã có giữ quyền người vận hành đặt); tệp tạo sẵn 0600 trước khi pg_dump ghi ⇒ không có lúc nào đọc được rộng.
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, `${site.slug}-${stampUtc()}.dump`);
   await writeFile(file, '', { mode: 0o600 });
   await chmod(file, 0o600); // tên trùng tệp cũ (cùng giây) ⇒ mode của writeFile không áp dụng
-  let info: { tables: number; ledger: boolean; missing: string[] };
-  let manifest: BackupManifest | null = null;
+  return file;
+}
+
+/** pg_dump (trong ảnh chụp giữ mở để đo vân khi có `dumpAt`), tự kiểm, ghi manifest. Hỏng ⇒ tệp đổi đuôi `.hong`, ném SITE_BACKUP_FAILED. */
+async function dumpAndCheck(site: SiteRow, file: string, fingerprint: boolean): Promise<{ tables: number; ledger: boolean; missing: string[] }> {
   // [2026-12-07 03:35 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-20 — giao dịch REPEATABLE READ giữ ảnh chụp mở suốt pg_dump; vân đo trong cùng ảnh ⇒ khớp đúng nội dung tệp
-  const snap = opts.fingerprint === false || !tools.dumpAt ? null : guardClient(new pg.Client({ connectionString: adminUrlFor(site.db_name) }));
+  const snap = !fingerprint || !tools.dumpAt ? null : guardClient(new pg.Client({ connectionString: adminUrlFor(site.db_name) }));
   try {
-    if (snap) {
-      await snap.connect();
-      // [2026-12-28 11:45 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — vân dữ liệu đếm dòng MỌI đơn vị: row_security = off ⇒ vai quản trị không vượt được RLS thì Postgres BÁO LỖI thay vì đếm thiếu (như pg_dump)
-      await snap.query('SET row_security = off');
-      await snap.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      const x = (await snap.query<{ id: string; at: Date }>('SELECT pg_export_snapshot() AS id, now() AS at')).rows[0]!;
-      await tools.dumpAt!(adminUrlFor(site.db_name), file, x.id);
-      const fp = await fingerprintDatabase(snap);
-      await snap.query('COMMIT');
-      manifest = { schema: 'bizcity_backup_manifest@1', snapshotAt: x.at.toISOString(), dumpSha256: await sha256File(file), ...fp };
-    } else await tools.dump(adminUrlFor(site.db_name), file);
+    const manifest = snap ? await dumpInSnapshot(snap, site, file) : (await tools.dump(adminUrlFor(site.db_name), file), null);
     await chmod(file, 0o600); // công cụ dump có thể thay tệp bằng tệp mới theo umask
-    info = await inspectBackup(file);
+    const info = await inspectBackup(file);
     if (info.missing.length) throw new Error(`bản sao lưu thiếu dữ liệu bảng bắt buộc: ${missingText(info.missing)}`);
     if (info.tables === 0) throw new Error('bản sao lưu không có bảng nào');
     if (manifest) await writeFile(manifestPath(file), `${JSON.stringify(manifest, null, 2)}
 `, { mode: 0o600 });
+    return info;
   } catch (err) {
     await rename(file, `${file}.hong`).catch(() => undefined);
     throw new SiteBackupError('SITE_BACKUP_FAILED', `Sao lưu ${site.slug} hỏng: ${shortError(err)}`, { cause: err });
   } finally {
     await snap?.end().catch(() => undefined); // nuot-loi: đóng kết nối giữ ảnh chụp; lỗi (nếu có) đã ném ở trên
   }
+}
+
+/** pg_dump trong một ảnh chụp REPEATABLE READ đang mở, đo vân trong cùng ảnh; trả manifest. */
+async function dumpInSnapshot(snap: pg.Client, site: SiteRow, file: string): Promise<BackupManifest> {
+  await snap.connect();
+  // [2026-12-28 11:45 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — vân dữ liệu đếm dòng MỌI đơn vị: row_security = off ⇒ vai quản trị không vượt được RLS thì Postgres BÁO LỖI thay vì đếm thiếu (như pg_dump)
+  await snap.query('SET row_security = off');
+  await snap.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const x = (await snap.query<{ id: string; at: Date }>('SELECT pg_export_snapshot() AS id, now() AS at')).rows[0]!;
+  await tools.dumpAt!(adminUrlFor(site.db_name), file, x.id);
+  const fp = await fingerprintDatabase(snap);
+  await snap.query('COMMIT');
+  return { schema: 'bizcity_backup_manifest@1', snapshotAt: x.at.toISOString(), dumpSha256: await sha256File(file), ...fp };
+}
+
+/** Ghi `site_backups` (đã kiểm) và chạm `sites.updated_at`; trả bản ghi. */
+async function recordBackup(site: SiteRow, file: string, tables: number, reason: string): Promise<BackupRecord> {
   const bytes = (await stat(file)).size;
   const id = newSiteId();
-  const reason = opts.reason ?? 'manual';
   const ins = await controlPool().query<{ created_at: Date }>(
     `INSERT INTO site_backups (id, site_id, file, bytes, tables, schema_version, reason, verified)
      VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING created_at`,
-    [id, site.id, file, bytes, info.tables, site.schema_version, reason],
+    [id, site.id, file, bytes, tables, site.schema_version, reason],
   );
   // [2026-11-22 03:26 PM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B5c: bản sao lưu mới là một thay đổi của site — phía gọi đồng bộ theo updatedAfter thấy được
   await controlPool().query('UPDATE sites SET updated_at = now() WHERE id = $1', [site.id]);
+  return { id, siteId: site.id, slug: site.slug, file, bytes, tables, schemaVersion: site.schema_version, reason, createdAt: ins.rows[0]!.created_at.toISOString() };
+}
+
+/** Giữ `keep` bản mới nhất của site: xoá tệp, manifest và dòng của bản cũ hơn; trả tệp đã xoá. */
+async function pruneBackups(siteId: string, keep: number): Promise<string[]> {
   const pruned: string[] = [];
-  if (opts.keep !== undefined && opts.keep >= 1) {
-    const old = await controlPool().query<{ id: string; file: string }>(
-      'SELECT id, file FROM site_backups WHERE site_id = $1 ORDER BY created_at DESC, id DESC OFFSET $2',
-      [site.id, opts.keep],
-    );
-    for (const b of old.rows) {
-      await unlink(b.file).catch(() => undefined);
-      await unlink(manifestPath(b.file)).catch(() => undefined);
-      await controlPool().query('DELETE FROM site_backups WHERE id = $1', [b.id]);
-      pruned.push(b.file);
-    }
+  const old = await controlPool().query<{ id: string; file: string }>(
+    'SELECT id, file FROM site_backups WHERE site_id = $1 ORDER BY created_at DESC, id DESC OFFSET $2',
+    [siteId, keep],
+  );
+  for (const b of old.rows) {
+    await unlink(b.file).catch(() => undefined);
+    await unlink(manifestPath(b.file)).catch(() => undefined);
+    await controlPool().query('DELETE FROM site_backups WHERE id = $1', [b.id]);
+    pruned.push(b.file);
   }
-  return { id, siteId: site.id, slug: site.slug, file, bytes, tables: info.tables, schemaVersion: site.schema_version, reason, createdAt: ins.rows[0]!.created_at.toISOString(), pruned };
+  return pruned;
 }
 
 // [2026-11-22 12:35 PM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B6a: nhận tệp sao lưu làm ngoài lệnh (sổ tay lấy một site từ PITR)
@@ -405,10 +429,46 @@ export class SiteRestoreNewerDataError extends SiteBackupError {
  * @bizcity-role TRS DAT
  */
 export async function restoreSite(ref: string, backupId: string, opts: RestoreSiteOptions = {}): Promise<RestoreResult> {
+  // [2026-12-31 08:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT site-backup — các bước 1–5 tách thành hàm cấp module (nguyên văn, cùng thứ tự; không đổi hành vi)
   const log = opts.log ?? (() => {});
   const site = await findSite(ref);
-  const ctl = controlPool();
-  const b = (await ctl.query<{ id: string; file: string; tables: number; verified: boolean }>(
+  const b = await verifiedBackup(site, backupId);
+  const stamp = stampUtc().toLowerCase();
+  const { parentRole } = provisionerConfig();
+  const db = { tmp: `${site.db_name}_kp_${stamp}`, old: `${site.db_name}_cu_${stamp}` };
+  const admin = guardClient(new pg.Client({ connectionString: adminUrlFor('postgres') }));
+  await admin.connect();
+  const state = { blocked: false, swapped: false };
+  try {
+    // 1. database tạm, quyền CONNECT như database của site
+    await createClosedDb(admin, db.tmp, parentRole);
+    log(`  ${site.slug}: khôi phục vào ${db.tmp}…`);
+    await tools.restore(adminUrlFor(db.tmp), b.file);
+    // 2. đối chiếu
+    const schemaVersion = await checkRestoredDb(db.tmp, b.tables);
+    // 3. chặn site (503 + việc nền dừng), đợi bộ đệm
+    await blockSite(site, state, { drain: opts.drainMs ?? 35_000, log });
+    const newer = await refuseNewerData(site, b, { discardNewer: opts.discardNewer, oldDb: db.old, log });
+    // 4. ngắt kết nối, đổi tên hai database (thử lại khi còn kết nối mới chen vào)
+    await swapDatabases(admin, site, db);
+    state.swapped = true;
+    await moveAppConnect(admin, site, db.old);
+    // 5. mở lại site
+    await reopenRestoredSite(site, { schemaVersion, backupId: b.id, oldDb: db.old });
+    log(`  ${site.slug}: xong — database cũ giữ ở ${db.old}`);
+    return { siteId: site.id, slug: site.slug, backupId: b.id, previousDb: db.old, schemaVersion, schemaChanged: schemaVersion !== site.schema_version, discarded: newer };
+  } catch (err) {
+    if (!state.swapped) await undoUnswappedRestore(admin, site, db.tmp, state.blocked);
+    if (err instanceof SiteBackupError) throw err;
+    throw new SiteBackupError('SITE_RESTORE_FAILED', `Khôi phục ${site.slug} lỗi, site giữ nguyên database cũ: ${shortError(err)}`, { cause: err });
+  } finally {
+    await admin.end().catch(() => undefined);
+  }
+}
+
+/** Bản sao lưu đã kiểm `backupId` của site; tệp còn đọc được và khớp số bảng đã ghi. Không có công cụ ⇒ SITE_BACKUP_UNAVAILABLE. */
+async function verifiedBackup(site: SiteRow, backupId: string): Promise<{ id: string; file: string; tables: number }> {
+  const b = (await controlPool().query<{ id: string; file: string; tables: number; verified: boolean }>(
     'SELECT id, file, tables, verified FROM site_backups WHERE id = $1 AND site_id = $2', [backupId, site.id])).rows[0];
   if (!b || !b.verified) throw new SiteBackupError('SITE_BACKUP_NOT_FOUND', `Site ${site.slug} không có bản sao lưu đã kiểm mã ${backupId}`);
   if (!(await tools.available())) throw new SiteBackupError('SITE_BACKUP_UNAVAILABLE', 'Không có pg_dump / pg_restore trên máy chạy lệnh');
@@ -416,94 +476,103 @@ export async function restoreSite(ref: string, backupId: string, opts: RestoreSi
     throw new SiteBackupError('SITE_BACKUP_NOT_FOUND', `Không đọc được tệp sao lưu ${b.file}: ${shortError(err)}`, { cause: err });
   });
   if (!info.ledger || info.tables !== b.tables) throw new SiteBackupError('SITE_RESTORE_FAILED', `Tệp ${b.file} không khớp bản đã kiểm (bảng ${info.tables}/${b.tables})`);
+  return b;
+}
 
-  const stamp = stampUtc().toLowerCase();
-  const tmpDb = `${site.db_name}_kp_${stamp}`;
-  const oldDb = `${site.db_name}_cu_${stamp}`;
-  const { parentRole } = provisionerConfig();
-  const admin = guardClient(new pg.Client({ connectionString: adminUrlFor('postgres') }));
-  await admin.connect();
-  let blocked = false;
-  let swapped = false;
+/** Database mới (template0) mà chỉ vai quản trị nối được: không PUBLIC, không vai cha của các site. */
+async function createClosedDb(admin: pg.Client, name: string, parentRole: string): Promise<void> {
+  await ddl(admin, 'CREATE DATABASE %I TEMPLATE template0', name);
+  await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', name);
+  await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', name, parentRole);
+}
+
+/** Database vừa khôi phục: đúng số bảng, có mọi bảng bắt buộc; trả phiên bản lược đồ đã áp. */
+async function checkRestoredDb(dbName: string, tables: number): Promise<string | null> {
+  const c = await connectAdmin(dbName);
   try {
-    // 1. database tạm, quyền CONNECT như database của site
-    await ddl(admin, 'CREATE DATABASE %I TEMPLATE template0', tmpDb);
-    await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', tmpDb);
-    await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', tmpDb, parentRole);
-    log(`  ${site.slug}: khôi phục vào ${tmpDb}…`);
-    await tools.restore(adminUrlFor(tmpDb), b.file);
-
-    // 2. đối chiếu
-    const c = await connectAdmin(tmpDb);
-    let schemaVersion: string | null;
-    try {
-      const n = Number((await c.query<{ n: string }>(
-        `SELECT count(*) AS n FROM pg_class k JOIN pg_namespace s ON s.oid = k.relnamespace
-          WHERE k.relkind IN ('r', 'p') AND s.nspname NOT IN ('pg_catalog', 'information_schema') AND s.nspname NOT LIKE 'pg\\_toast%'`)).rows[0]!.n);
-      if (n !== b.tables) throw new Error(`số bảng sau khôi phục ${n}, bản sao lưu có ${b.tables}`);
-      for (const t of requiredTables) if (!(await c.query('SELECT to_regclass($1) AS t', [`public.${t.table}`])).rows[0]?.t) throw new Error(`thiếu bảng ${t.label} (${t.table})`);
-      schemaVersion = await appliedSchemaVersion(c);
-    } finally {
-      await c.end();
-    }
-
-    // 3. chặn site (503 + việc nền dừng), đợi bộ đệm
-    await ctl.query(
-      `UPDATE sites SET resume_status = CASE WHEN status IN ('active', 'suspended') THEN status ELSE coalesce(resume_status, 'active') END,
-                        status = 'upgrading', updated_at = now() WHERE id = $1`, [site.id]);
-    blocked = true;
-    invalidateSiteCache();
-    const drain = opts.drainMs ?? 35_000;
-    if (drain > 0) { log(`  ${site.slug}: chặn site, đợi ${Math.round(drain / 1000)} giây…`); await sleep(drain); }
-
-    // 3b. [2026-12-07 08:10 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-28 — ghi đã dừng: database đang chạy còn đúng bằng bản sao lưu không? Lệch = có giao dịch mới ⇒ không đè nếu chưa xác nhận.
-    const newer = await newerThanBackup(site.db_name, b.file);
-    if (newer.length && !opts.discardNewer) {
-      throw new SiteRestoreNewerDataError(newer, `Không khôi phục đè ${site.slug}: database đang chạy khác bản ${b.id} (${newer.slice(0, 5).join('; ')}${newer.length > 5 ? `; … ${newer.length - 5} mục nữa` : ''}) — dữ liệu ghi sau sao lưu sẽ mất. Sao lưu lại rồi khôi phục bản mới, hoặc xác nhận bỏ phần mới bằng discardNewer`);
-    }
-    if (newer.length) log(`  ${site.slug}: bỏ dữ liệu mới hơn bản sao lưu theo xác nhận (${newer.length} mục) — database cũ giữ ở ${oldDb}`);
-
-    // 4. ngắt kết nối, đổi tên hai database (thử lại khi còn kết nối mới chen vào)
-    for (let attempt = 1; ; attempt++) {
-      await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()', [site.db_name]);
-      try { await ddl(admin, 'ALTER DATABASE %I RENAME TO %I', site.db_name, oldDb); break; } catch (err) {
-        if ((err as { code?: string }).code !== '55006' || attempt >= 5) throw err;
-        await sleep(200);
-      }
-    }
-    try {
-      await ddl(admin, 'ALTER DATABASE %I RENAME TO %I', tmpDb, site.db_name);
-    } catch (err) {
-      await ddl(admin, 'ALTER DATABASE %I RENAME TO %I', oldDb, site.db_name).catch(() => undefined);
-      throw err;
-    }
-    swapped = true;
-    if (site.db_app_role) {
-      await ddl(admin, 'GRANT CONNECT ON DATABASE %I TO %I', site.db_name, site.db_app_role);
-      await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', oldDb, site.db_app_role);
-    }
-
-    // 5. mở lại site
-    await ctl.query(
-      `UPDATE sites SET status = coalesce(resume_status, 'active'), resume_status = NULL, schema_version = $2,
-                        restored_at = now(), restored_from = $3, previous_db = $4, updated_at = now() WHERE id = $1`,
-      [site.id, schemaVersion, b.id, oldDb]);
-    invalidateSiteCache();
-    log(`  ${site.slug}: xong — database cũ giữ ở ${oldDb}`);
-    return { siteId: site.id, slug: site.slug, backupId: b.id, previousDb: oldDb, schemaVersion, schemaChanged: schemaVersion !== site.schema_version, discarded: newer };
-  } catch (err) {
-    if (!swapped) {
-      await ddl(admin, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', tmpDb).catch(() => undefined);
-      if (blocked) {
-        await ctl.query(`UPDATE sites SET status = coalesce(resume_status, 'active'), resume_status = NULL, updated_at = now() WHERE id = $1`, [site.id]).catch(() => undefined);
-        invalidateSiteCache();
-      }
-    }
-    if (err instanceof SiteBackupError) throw err;
-    throw new SiteBackupError('SITE_RESTORE_FAILED', `Khôi phục ${site.slug} lỗi, site giữ nguyên database cũ: ${shortError(err)}`, { cause: err });
+    const n = Number((await c.query<{ n: string }>(
+      `SELECT count(*) AS n FROM pg_class k JOIN pg_namespace s ON s.oid = k.relnamespace
+        WHERE k.relkind IN ('r', 'p') AND s.nspname NOT IN ('pg_catalog', 'information_schema') AND s.nspname NOT LIKE 'pg\\_toast%'`)).rows[0]!.n);
+    if (n !== tables) throw new Error(`số bảng sau khôi phục ${n}, bản sao lưu có ${tables}`);
+    await assertRequiredTables(c);
+    return await appliedSchemaVersion(c);
   } finally {
-    await admin.end().catch(() => undefined);
+    await c.end();
   }
+}
+
+/** Mỗi bảng bắt buộc (app khai) có trong schema public; thiếu ⇒ ném. */
+async function assertRequiredTables(c: pg.Client): Promise<void> {
+  for (const t of requiredTables) {
+    if (!(await c.query('SELECT to_regclass($1) AS t', [`public.${t.table}`])).rows[0]?.t) throw new Error(`thiếu bảng ${t.label} (${t.table})`);
+  }
+}
+
+/** Site sang `upgrading` (503, việc nền dừng), nhớ trạng thái để mở lại; đợi bộ đệm tên miền `drain` ms. */
+async function blockSite(site: SiteRow, state: { blocked: boolean }, { drain, log }: { drain: number; log: (m: string) => void }): Promise<void> {
+  await controlPool().query(
+    `UPDATE sites SET resume_status = CASE WHEN status IN ('active', 'suspended') THEN status ELSE coalesce(resume_status, 'active') END,
+                      status = 'upgrading', updated_at = now() WHERE id = $1`, [site.id]);
+  state.blocked = true;
+  invalidateSiteCache();
+  if (drain > 0) { log(`  ${site.slug}: chặn site, đợi ${Math.round(drain / 1000)} giây…`); await sleep(drain); }
+}
+
+// 3b. [2026-12-07 08:10 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-28 — ghi đã dừng: database đang chạy còn đúng bằng bản sao lưu không? Lệch = có giao dịch mới ⇒ không đè nếu chưa xác nhận.
+/** Mục mới hơn bản sao lưu trong database đang chạy; có mà chưa `discardNewer` ⇒ SiteRestoreNewerDataError. */
+async function refuseNewerData(site: SiteRow, b: { id: string; file: string }, o: { discardNewer?: boolean; oldDb: string; log: (m: string) => void }): Promise<string[]> {
+  const newer = await newerThanBackup(site.db_name, b.file);
+  if (newer.length && !o.discardNewer) {
+    throw new SiteRestoreNewerDataError(newer, `Không khôi phục đè ${site.slug}: database đang chạy khác bản ${b.id} (${newer.slice(0, 5).join('; ')}${newer.length > 5 ? `; … ${newer.length - 5} mục nữa` : ''}) — dữ liệu ghi sau sao lưu sẽ mất. Sao lưu lại rồi khôi phục bản mới, hoặc xác nhận bỏ phần mới bằng discardNewer`);
+  }
+  if (newer.length) o.log(`  ${site.slug}: bỏ dữ liệu mới hơn bản sao lưu theo xác nhận (${newer.length} mục) — database cũ giữ ở ${o.oldDb}`);
+  return newer;
+}
+
+/** Đổi tên: database của site ⇒ `db.old`, `db.tmp` ⇒ tên của site (lỗi bước hai ⇒ trả tên cũ). */
+async function swapDatabases(admin: pg.Client, site: SiteRow, db: { tmp: string; old: string }): Promise<void> {
+  await renameKickingSessions(admin, site.db_name, db.old);
+  try {
+    await ddl(admin, 'ALTER DATABASE %I RENAME TO %I', db.tmp, site.db_name);
+  } catch (err) {
+    await ddl(admin, 'ALTER DATABASE %I RENAME TO %I', db.old, site.db_name).catch(() => undefined);
+    throw err;
+  }
+}
+
+/** Vai app của site: CONNECT trên database vừa khôi phục, thu quyền trên database cũ. */
+async function moveAppConnect(admin: pg.Client, site: SiteRow, oldDb: string): Promise<void> {
+  if (!site.db_app_role) return;
+  await ddl(admin, 'GRANT CONNECT ON DATABASE %I TO %I', site.db_name, site.db_app_role);
+  await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', oldDb, site.db_app_role);
+}
+
+/** Ngắt phiên của `from` rồi đổi tên thành `to`; còn phiên mới chen vào (55006) ⇒ thử lại tới 5 lần. */
+async function renameKickingSessions(admin: pg.Client, from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()', [from]);
+    try { await ddl(admin, 'ALTER DATABASE %I RENAME TO %I', from, to); return; } catch (err) {
+      if ((err as { code?: string }).code !== '55006' || attempt >= 5) throw err;
+    }
+    await sleep(200);
+  }
+}
+
+/** Mở lại site với lược đồ của bản khôi phục, ghi nguồn khôi phục và database cũ. */
+async function reopenRestoredSite(site: SiteRow, r: { schemaVersion: string | null; backupId: string; oldDb: string }): Promise<void> {
+  await controlPool().query(
+    `UPDATE sites SET status = coalesce(resume_status, 'active'), resume_status = NULL, schema_version = $2,
+                      restored_at = now(), restored_from = $3, previous_db = $4, updated_at = now() WHERE id = $1`,
+    [site.id, r.schemaVersion, r.backupId, r.oldDb]);
+  invalidateSiteCache();
+}
+
+/** Khôi phục hỏng trước khi đổi tên: xoá database tạm, mở lại site nếu đã chặn. */
+async function undoUnswappedRestore(admin: pg.Client, site: SiteRow, tmpDb: string, blocked: boolean): Promise<void> {
+  await ddl(admin, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', tmpDb).catch(() => undefined);
+  if (!blocked) return;
+  await controlPool().query(`UPDATE sites SET status = coalesce(resume_status, 'active'), resume_status = NULL, updated_at = now() WHERE id = $1`, [site.id]).catch(() => undefined);
+  invalidateSiteCache();
 }
 
 // [2026-12-07 03:40 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-20 — DIỄN TẬP KHÔI PHỤC CÁCH LY: khôi phục một bản sao lưu vào database RIÊNG (không ai nối được ngoài quản trị),
@@ -547,18 +616,10 @@ export interface DrillRestoreResult {
  * @bizcity-role TRS
  */
 export async function drillRestore(ref: string, opts: DrillRestoreOptions = {}): Promise<DrillRestoreResult> {
+  // [2026-12-31 08:10 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT site-backup — chọn bản + đọc manifest, khôi phục cách ly tách thành hàm cấp module (nguyên văn; không đổi hành vi)
   const log = opts.log ?? (() => {});
   const site = await findSite(ref);
-  const ctl = controlPool();
-  const b = (await ctl.query<{ id: string; file: string }>(
-    `SELECT id, file FROM site_backups WHERE site_id = $1 AND verified AND ($2::text IS NULL OR id = $2) ORDER BY created_at DESC, id DESC LIMIT 1`,
-    [site.id, opts.backupId ?? null])).rows[0];
-  if (!b) throw new SiteBackupError('SITE_BACKUP_NOT_FOUND', `Site ${site.slug} không có bản sao lưu đã kiểm${opts.backupId ? ` mã ${opts.backupId}` : ''}`);
-  if (!(await tools.available())) throw new SiteBackupError('SITE_BACKUP_UNAVAILABLE', 'Không có pg_dump / pg_restore trên máy chạy lệnh');
-  let manifest: BackupManifest;
-  try { manifest = JSON.parse(await readFile(manifestPath(b.file), 'utf8')) as BackupManifest; } catch (err) {
-    throw new SiteBackupError('SITE_BACKUP_NOT_FOUND', `Bản ${b.id} không có manifest (${manifestPath(b.file)}) — sao lưu trước UAR-AT-20 hoặc backupSite({ fingerprint: false }); sao lưu lại để diễn tập được`, { cause: err });
-  }
+  const { b, manifest } = await drillSource(site, opts.backupId);
   const startedAt = Date.now();
   const base = { siteId: site.id, slug: site.slug, backupId: b.id, snapshotAt: manifest.snapshotAt, rpoMs: startedAt - Date.parse(manifest.snapshotAt), tables: Object.keys(manifest.tables).length, rows: Object.values(manifest.tables).reduce((s, t) => s + t.rows, 0) };
   const sha = await sha256File(b.file);
@@ -570,16 +631,11 @@ export async function drillRestore(ref: string, opts: DrillRestoreOptions = {}):
   await admin.connect();
   let kept = false;
   try {
-    await ddl(admin, 'CREATE DATABASE %I TEMPLATE template0', isolatedDb);
     // cách ly: chỉ vai quản trị nối được (không PUBLIC, không vai cha của các site, không vai app của site)
-    await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', isolatedDb);
-    await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', isolatedDb, parentRole);
+    await createClosedDb(admin, isolatedDb, parentRole);
     log(`  ${site.slug}: diễn tập khôi phục ${b.id} vào ${isolatedDb}…`);
     await tools.restore(adminUrlFor(isolatedDb), b.file);
-    const c = await connectAdmin(isolatedDb);
-    let got: Pick<BackupManifest, 'tables' | 'schemaFingerprint'>;
-    try { got = await fingerprintDatabase(c); } finally { await c.end(); }
-    const mismatches = compareFingerprints(manifest, got);
+    const mismatches = compareFingerprints(manifest, await fingerprintOf(isolatedDb));
     const rtoMs = Date.now() - startedAt;
     kept = !!opts.keep;
     log(`  ${site.slug}: ${mismatches.length ? `LỆCH ${mismatches.length}` : 'khớp'} — RTO ${rtoMs} ms, RPO ${base.rpoMs} ms`);
@@ -590,4 +646,22 @@ export async function drillRestore(ref: string, opts: DrillRestoreOptions = {}):
     if (!kept) await ddl(admin, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', isolatedDb).catch(() => undefined); // nuot-loi: dọn database cách ly; lỗi xoá không che kết quả diễn tập
     await admin.end().catch(() => undefined);
   }
+}
+
+/** Bản đã kiểm cần diễn tập (`backupId` hoặc mới nhất) và manifest của nó; thiếu ⇒ SITE_BACKUP_NOT_FOUND, không có công cụ ⇒ SITE_BACKUP_UNAVAILABLE. */
+async function drillSource(site: SiteRow, backupId: string | undefined): Promise<{ b: { id: string; file: string }; manifest: BackupManifest }> {
+  const b = (await controlPool().query<{ id: string; file: string }>(
+    `SELECT id, file FROM site_backups WHERE site_id = $1 AND verified AND ($2::text IS NULL OR id = $2) ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [site.id, backupId ?? null])).rows[0];
+  if (!b) throw new SiteBackupError('SITE_BACKUP_NOT_FOUND', `Site ${site.slug} không có bản sao lưu đã kiểm${backupId ? ` mã ${backupId}` : ''}`);
+  if (!(await tools.available())) throw new SiteBackupError('SITE_BACKUP_UNAVAILABLE', 'Không có pg_dump / pg_restore trên máy chạy lệnh');
+  try { return { b, manifest: JSON.parse(await readFile(manifestPath(b.file), 'utf8')) as BackupManifest }; } catch (err) {
+    throw new SiteBackupError('SITE_BACKUP_NOT_FOUND', `Bản ${b.id} không có manifest (${manifestPath(b.file)}) — sao lưu trước UAR-AT-20 hoặc backupSite({ fingerprint: false }); sao lưu lại để diễn tập được`, { cause: err });
+  }
+}
+
+/** Vân dữ liệu + lược đồ của một database (vai quản trị). */
+async function fingerprintOf(dbName: string): Promise<Pick<BackupManifest, 'tables' | 'schemaFingerprint'>> {
+  const c = await connectAdmin(dbName);
+  try { return await fingerprintDatabase(c); } finally { await c.end(); }
 }

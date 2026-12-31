@@ -27,7 +27,7 @@ import { env } from '../config/env.js';
 import { sql } from 'kysely';
 import type { Db } from './client.js';
 import { Errors } from '../core/errors.js';
-import { assertMigrationsReviewed } from './migration-safety.js'; // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04
+import { assertMigrationsReviewed, assertModuleMigrationsKeepRole } from './migration-safety.js'; // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 // [2026-12-31 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344
 import { provideCapability } from '../core/capabilities.js';
 // [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): migration riêng của module (schema mod_<khoá>) + quyền đọc khung nhìn bizcity_read.*
 provideCapability('db/module-db', 'data.read-views', 'data.migrations.module');
@@ -218,6 +218,30 @@ export async function moduleMigrationFiles(key: string, dirs: readonly string[])
   return [...seen].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([file, dir]) => ({ file, dir }));
 }
 
+// [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) — what runModuleMigrations would still apply, without applying it: the probe migrateSites needs
+//   (`extraPending` / site CLI `migratePending`) to leave up-to-date sites alone. Read-only; no schema_migrations table ⇒ every file is pending.
+/**
+ * Module migration files not yet applied on a database (same names and order as runModuleMigrations). Read-only.
+ * @bizcity-role DAT RNT
+ */
+export async function pendingModuleMigrations(key: string, dir: string | readonly string[], opts: { connectionString?: string } = {}): Promise<string[]> {
+  const files = await moduleMigrationFiles(key, typeof dir === 'string' ? [dir] : dir);
+  const client = guardClient(new pg.Client({ connectionString: opts.connectionString ?? env.DATABASE_URL }));
+  await client.connect();
+  try {
+    const cols = await client.query<{ ok: boolean }>("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'schema_migrations' AND column_name = 'module' AND table_schema = current_schema()) AS ok");
+    if (!cols.rows[0]?.ok) return files.map((f) => f.file);
+    const done = new Set((await client.query<{ name: string }>('SELECT name FROM schema_migrations WHERE module = $1', [key])).rows.map((x) => x.name));
+    return files.filter((f) => !done.has(`${key}/${f.file}`)).map((f) => f.file);
+  } finally { await client.end(); }
+}
+
+// [2026-12-31 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — hai cổng trên các tệp module chưa áp: đổi vai (chặn, không có ngoại lệ), rồi xoá dữ liệu chưa duyệt
+function checkPendingModuleFiles(pending: { file: string; source: string; sql: string }[], log: (m: string) => void): void {
+  assertModuleMigrationsKeepRole(pending);
+  assertMigrationsReviewed(pending, log);
+}
+
 /**
  * Chạy migration chưa áp của một module (một hay nhiều thư mục `dir`, tệp NNNN_*.sql, một dãy theo tên). Kết nối RIÊNG bằng DATABASE_URL (vai trò sở hữu),
  * như runMigrations của Core. Trả tên tệp đã áp.
@@ -246,7 +270,8 @@ export async function runModuleMigrations(key: string, dir: string | readonly st
     await client.query("ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'app'");
     const done = new Set((await client.query<{ name: string }>('SELECT name FROM schema_migrations WHERE module = $1', [key])).rows.map((x) => x.name));
     // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 (L-272) — cùng cổng xoá dữ liệu như runMigrations, trước tệp module đầu tiên
-    assertMigrationsReviewed(await Promise.all(files.filter((f) => !done.has(`${key}/${f.file}`)).map(async (f) => ({ file: f.file, source: `mod_${key}`, sql: await readFile(path.join(f.dir, f.file), 'utf8') }))), log);
+    // [2026-12-31 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — cùng chỗ đó: tệp module đổi vai ⇒ MODULE_MIGRATION_ROLE_SWITCH, không áp tệp nào
+    checkPendingModuleFiles(await Promise.all(files.filter((f) => !done.has(`${key}/${f.file}`)).map(async (f) => ({ file: f.file, source: `mod_${key}`, sql: await readFile(path.join(f.dir, f.file), 'utf8') }))), log);
     for (const { file, dir: from } of files) {
       const name = `${key}/${file}`;
       if (done.has(name)) continue;

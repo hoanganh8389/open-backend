@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- [2026-11-29 06:33 PM Johnny Chu - Chu Hoàng Anh] S006-I5-1 — mockup thanh + bảng Bàn soi (ADR-0006, PHASE-006 §10) chờ chủ duyệt. Khung 1800 × 1100; mở #i1…#i5 để chụp từng khung. Mọi số liệu, tên action, câu SQL là MINH HOẠ (có nhãn). Dữ liệu thật đến từ core.inspect.traces / core.inspect.trace / core.inspect.caches (quyền devtools:read). -->
+<!-- [2026-11-29 06:33 PM Johnny Chu - Chu Hoàng Anh] S006-I5-1 — mockup thanh + bảng Bàn soi (ADR-0006, PHASE-006 §10) chờ chủ duyệt. Khung 1800 × 1100; mở #i1…#i5 (và #i6, #i6s, #i6m — huy hiệu lỗi, S006-I6-MTC) để chụp từng khung. Mọi số liệu, tên action, câu SQL là MINH HOẠ (có nhãn). Dữ liệu thật đến từ core.inspect.traces / core.inspect.trace / core.inspect.caches (quyền devtools:read). -->
 <html lang="vi">
 <head>
 <meta charset="utf-8">
@@ -79,6 +79,21 @@
   .card2.dup { background: var(--warning-soft); border-color: #ecd9a3; }
   .card2 .mono { font-size: 12px; word-break: break-all; }
   .legend { display: block; flex: 0 0 640px; width: 640px; font-size: 15px; line-height: 1.55; } .legend h2 { margin: 0 0 10px; font-size: 22px; } .legend li { margin: 4px 0; }
+  /* [2026-12-31 07:31 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC — i6: huy hiệu lỗi kỹ thuật trên thanh thay khay nổi "Mã tra cứu" (chủ chọn (a)) */
+  .bsbar .badge { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #d0021b; color: #fff; font-weight: 700; font-size: 13px; }
+  .bsbar .badge .lbl { color: #ffe1e1; font-weight: 600; } .bsbar .badge.focus { outline: 2px solid #ffd66b; outline-offset: 2px; }
+  .chipbar { position: absolute; left: 12px; bottom: 10px; z-index: 3; }
+  .chipbar .badge { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; background: #d0021b; color: #fff; font-weight: 700; font-size: 13px; box-shadow: 0 4px 14px rgba(15,31,61,.25); }
+  .tray { position: absolute; left: 12px; bottom: 50px; width: 420px; background: var(--card); border: 1px solid #f2c4c4; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,31,61,.18); padding: 12px 14px; display: grid; gap: 8px; z-index: 3; font-size: 14px; }
+  .tray .h { display: flex; gap: 8px; align-items: center; } .tray .h b { color: var(--destructive); } .tray code { font-size: 12px; }
+  .tray .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn.xs { height: 28px; padding: 0 10px; font-size: 13px; } .btn[disabled] { opacity: .45; }
+  .kind { display: inline-flex; height: 20px; align-items: center; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+  .kind.r { background: var(--destructive-soft); color: var(--destructive); } .kind.o { background: var(--warning-soft); color: var(--warning); }
+  .mtc td { vertical-align: middle; } .mtc .acts { display: flex; gap: 6px; }
+  .toast-old { position: absolute; left: 20px; bottom: 20px; width: 380px; border: 1px dashed var(--border-strong); border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--muted-foreground); background: var(--card); text-decoration: line-through; opacity: .7; }
+  .lbl2 { font-size: 13px; color: var(--muted-foreground); }
+  .phone .chipbar { left: 10px; bottom: 10px; } .phone .tray { left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0; padding: 16px; }
 </style>
 </head>
 <body>
@@ -278,6 +293,123 @@
     </div>
   </div>
   <span class="cap">i5 · điện thoại 390 × 844 · thanh thu gọn và sheet SQL</span><span class="demo">Dữ liệu minh hoạ</span>
+</section>
+
+<!-- [2026-12-31 07:31 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC — i6: khay nổi "Mã tra cứu" (open-ketoan MaTraCuu.tsx) thành huy hiệu lỗi trên thanh Bàn soi; tìm lỗi ở trong Bàn soi.
+     Chủ chọn phương án (a): người không mở được Bàn soi vẫn thấy huy hiệu, bấm ⇒ khay nhỏ chỉ có mã + Chép + Báo lỗi. Huy hiệu chỉ đếm lỗi kỹ thuật (đỏ), "Từ chối đúng luật" (cam) giữ ở màn như hôm nay. -->
+<!-- I6 — huy hiệu + Bàn soi mở ở lượt lỗi mới nhất, thẻ Lỗi, mục Mã tra cứu -->
+<section class="frame" id="i6">
+  <div data-slot="top"></div>
+  <div style="position:relative">
+    <div data-slot="app"></div>
+    <div class="panel" style="height:800px">
+      <div class="tabs"><span>Tổng quan</span><span class="on">Lỗi <em class="r">1</em></span><span>SQL <em>9</em></span><span>Action <em>1</em></span><span>Sự kiện <em>0</em></span><span>Đệm <em>3</em></span><span class="sp"></span><span class="x">lượt 6860d54c… · mở từ huy hiệu · Esc đóng</span></div>
+      <div class="pb">
+        <div class="err"><b>INTERNAL_ERROR — Lỗi máy chủ khi ghi sổ đơn</b><span>Cách sửa (từ danh mục lỗi): thử lại; còn lỗi thì bấm <b>Báo lỗi</b> ở mục Mã tra cứu bên dưới và gửi cho người quản trị.</span><code>code=INTERNAL_ERROR · span db INSERT ledger_lines · core/ledger/post.ts:88 · trợ giúp: loi/internal-error</code></div>
+        <div class="box"><h4>Mã tra cứu — 5 lỗi gần nhất của tab này <span class="lbl2">(huy hiệu chỉ đếm lỗi kỹ thuật chưa xem; "Từ chối đúng luật" vẫn hiện ở màn như hôm nay)</span></h4>
+          <table class="mtc"><thead><tr><th>Loại</th><th>Mã lỗi · lý do</th><th>Mã tra cứu</th><th>API</th><th>Màn</th><th>Lúc</th><th></th></tr></thead><tbody>
+            <tr class="sel"><td><span class="kind r">Lỗi kỹ thuật</span> <span class="st r">mới</span></td><td class="mono">INTERNAL_ERROR</td><td class="mono">6860d54c… · req-7f3a…</td><td class="mono">POST /api/v1/documents/:x/post</td><td class="mono">/ban-hang/don/:x</td><td>14:22:08</td><td><span class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs">🔎 Bàn điều tra</span><span class="btn xs pri">Mở lượt</span></span></td></tr>
+            <tr><td><span class="kind r">Lỗi kỹ thuật</span> <span class="st r">mới</span></td><td class="mono">UPSTREAM_TIMEOUT · LEDGER_PORT</td><td class="mono">a91c07e2… · req-7f2d…</td><td class="mono">GET /api/v1/ledger/:x</td><td class="mono">/ke-toan/so-cai</td><td>14:19:41</td><td><span class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs">🔎 Bàn điều tra</span><span class="btn xs">Mở lượt</span></span></td></tr>
+            <tr><td><span class="kind o">Từ chối đúng luật</span></td><td class="mono">PERIOD_LOCKED · closed_month</td><td class="mono">3be210aa… · req-7e90…</td><td class="mono">POST /api/v1/documents/:x/post</td><td class="mono">/kho/xuat/:x</td><td>14:02:13</td><td><span class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs">🔎 Bàn điều tra</span><span class="btn xs">Mở lượt</span></span></td></tr>
+            <tr><td><span class="kind r">Lỗi kỹ thuật</span></td><td class="mono">INTERNAL_ERROR</td><td class="mono">— · req-7c11…</td><td class="mono">POST /api/v1/actions/:x</td><td class="mono">/danh-muc/khach</td><td>13:48:55</td><td><span class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs">🔎 Bàn điều tra</span><span class="btn xs" disabled title="Lượt này không có traceId (truy vết tắt lúc đó)">Mở lượt</span></span></td></tr>
+            <tr><td><span class="kind r">Lỗi kỹ thuật</span></td><td class="mono">DB_UNAVAILABLE</td><td class="mono">0f44be19… · req-7b02…</td><td class="mono">GET /api/v1/lists/:x</td><td class="mono">/ban-hang/don</td><td>13:30:02</td><td><span class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs">🔎 Bàn điều tra</span><span class="btn xs" disabled title="Lượt đã bị đẩy khỏi bộ đệm (giữ 200 lượt gần nhất)">Mở lượt</span></span></td></tr>
+          </tbody></table>
+          <div class="lbl2" style="margin-top:6px"><b>Chép</b> = mã + thời điểm + màn. <b>Báo lỗi</b> = nội dung theo mẫu bao-loi.yml, chỉ mã, không dữ liệu trên màn (D019-6). <b>Bàn điều tra</b> chỉ hiện với <span class="mono">devtools:read</span>. <b>Mở lượt</b> mở đúng trace ở thẻ Lỗi; không có traceId hoặc lượt đã rơi khỏi bộ đệm ⇒ nút mờ, rê chuột thấy lý do.</div>
+        </div>
+        <div class="hint">Bấm huy hiệu ⇒ Bàn soi mở ở <b>lượt lỗi kỹ thuật mới nhất</b>, thẻ <b>Lỗi</b>, dòng đó được chọn; số trên huy hiệu về 0 (đã xem). Lỗi mới sau đó lại làm huy hiệu đếm lên. Khay nổi góc dưới trái của open-ketoan bỏ (xem i6s · ⑤).</div>
+      </div>
+    </div>
+    <div class="bsbar">
+      <span class="it on">🔍 <b>Bàn soi</b></span><span class="badge focus" title="2 lỗi kỹ thuật chưa xem — bấm để mở Bàn soi ở lỗi mới nhất">⚠ 2 <span class="lbl">lỗi kỹ thuật</span></span>
+      <span class="it"><span class="lbl">POST</span> <b class="mono">ban-hang.don.ghi-so</b> <span class="st r" style="height:18px">500</span></span>
+      <span class="it"><span class="lbl">thời gian</span> <b>96 ms</b></span><span class="it"><span class="lbl">SQL</span> <b>9 câu · 22 ms</b></span>
+      <span class="it bad"><span class="lbl">lỗi</span> <b>1</b></span><span class="sp"></span>
+      <span class="it"><span class="lbl">trace</span> <span class="tid">6860d54c…</span> ⧉</span><span class="dev">INSPECTOR=dev</span><span class="it">▾</span>
+    </div>
+  </div>
+  <span class="cap">i6 · máy bàn · bấm huy hiệu ⇒ thẻ Lỗi + mục Mã tra cứu</span><span class="demo">Dữ liệu minh hoạ</span>
+</section>
+
+<!-- I6s — trạng thái -->
+<section class="frame" id="i6s">
+  <div data-slot="top"></div>
+  <div class="states" style="grid-template-columns: 1fr 1fr 1fr; grid-auto-rows: 470px">
+    <div class="stc" style="position:relative"><h3>① Chưa có lỗi</h3><div></div>
+      <div class="center"><h4>Không có huy hiệu</h4><p>Thanh như hôm nay (i1). Mục Mã tra cứu trong thẻ Lỗi ghi: "Chưa có lỗi nào ở tab này."</p></div>
+      <div class="bsbar"><span class="it on">🔍 <b>Bàn soi</b></span><span class="it"><span class="lbl">lỗi</span> <b>0</b></span><span class="sp"></span><span class="it">▾</span></div>
+    </div>
+    <div class="stc" style="position:relative"><h3>② Có lỗi kỹ thuật chưa xem</h3><div></div>
+      <div class="center"><h4>Huy hiệu đỏ đếm lỗi chưa xem</h4><p>Đếm lỗi kỹ thuật của tab từ lần mở Bàn soi trước. Bấm ⇒ i6. Có chữ chứ không chỉ màu (U2). Lỗi "Từ chối đúng luật" không đếm, vẫn hiện ở màn.</p></div>
+      <div class="bsbar"><span class="it on">🔍 <b>Bàn soi</b></span><span class="badge">⚠ 2 <span class="lbl">lỗi kỹ thuật</span></span><span class="sp"></span><span class="it">▾</span></div>
+    </div>
+    <div class="stc" style="position:relative"><h3>③ Không có quyền devtools:read</h3><div></div>
+      <div class="center" style="align-content:start;padding-top:24px"><p>Không có thanh Bàn soi. Huy hiệu đứng một mình ở chân trái; bấm ⇒ khay nhỏ:</p></div>
+      <div></div>
+      <div class="tray" style="bottom:56px"><div class="h"><span class="kind r">Lỗi kỹ thuật</span><code class="mono">INTERNAL_ERROR</code><span class="sp" style="flex:1"></span><span class="lbl2">1/2 ◀ ▶</span></div>
+        <div>Mã tra cứu: <code class="mono">6860d54c… · req-7f3a…</code></div>
+        <div class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="lbl2">Gửi mã này cho người quản trị.</span></div></div>
+      <div class="chipbar"><span class="badge">⚠ 2 <span>lỗi kỹ thuật</span></span></div>
+    </div>
+    <div class="stc" style="position:relative"><h3>④ Bàn soi tắt (bản chạy thật, INSPECTOR không bật)</h3><div></div>
+      <div class="center" style="align-content:start;padding-top:24px"><p>Giống ③ với mọi người, kể cả người có quyền; người có <span class="mono">devtools:read</span> thấy thêm nút <b>Bàn điều tra</b> (Tra mã). Không có nút Mở lượt (không có Bàn soi để mở).</p></div>
+      <div></div>
+      <div class="tray" style="bottom:56px"><div class="h"><span class="kind r">Lỗi kỹ thuật</span><code class="mono">UPSTREAM_TIMEOUT · LEDGER_PORT</code></div>
+        <div>Mã tra cứu: <code class="mono">a91c07e2… · req-7f2d…</code></div>
+        <div class="acts"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs">🔎 Bàn điều tra</span></div></div>
+      <div class="chipbar"><span class="badge">⚠ 1 <span>lỗi kỹ thuật</span></span></div>
+    </div>
+    <div class="stc" style="position:relative"><h3>⑤ Bỏ: khay nổi cũ góc dưới trái</h3><div></div>
+      <div class="center"><p>Khay "Mã tra cứu" tự bật ở mọi màn mỗi lần có lỗi (MaTraCuu.tsx) không còn. Cách hiện lỗi ở màn (errorText) giữ nguyên.</p></div>
+      <div class="toast-old">⚠ Lỗi kỹ thuật · INTERNAL_ERROR · Mã tra cứu … [Chép] [Báo lỗi] [Bàn điều tra] [Mở Bàn soi] ×</div>
+    </div>
+    <div class="stc" style="position:relative"><h3>⑥ Không chép được (http trong mạng nội bộ)</h3><div></div>
+      <div class="center"><div class="err" style="max-width:520px"><b>CLIPBOARD_BLOCKED — Trình duyệt chặn chép</b><span><b>Cách sửa:</b> rê chuột lên mã để xem đủ rồi chép tay, hoặc mở trang bằng https.</span><code>trợ giúp: loi/clipboard-blocked</code></div></div>
+      <div class="bsbar"><span class="it on">🔍 <b>Bàn soi</b></span><span class="badge">⚠ 1 <span class="lbl">lỗi kỹ thuật</span></span><span class="sp"></span></div>
+    </div>
+  </div>
+  <span class="cap">i6s · trạng thái của huy hiệu và khay nhỏ</span><span class="demo">Dữ liệu minh hoạ</span>
+</section>
+
+<!-- I6m — điện thoại -->
+<section class="frame" id="i6m">
+  <div data-slot="top"></div>
+  <div class="phones">
+    <div class="phone">
+      <div class="top"><div class="logo"><i></i>Open Cake</div><span class="sp"></span><div class="av">L</div></div>
+      <div class="bsapp"><h1 style="font-size:20px">Đơn bán hàng</h1></div>
+      <div class="bssheet"><div class="grab"></div>
+        <div class="tabs"><span>Tổng quan</span><span class="on">Lỗi <em class="r">1</em></span><span>SQL</span><span>…</span></div>
+        <div class="pb">
+          <div class="err"><b>INTERNAL_ERROR</b><span>Thử lại; còn lỗi thì Báo lỗi.</span></div>
+          <b style="font-size:14px">Mã tra cứu · 5 gần nhất</b>
+          <div class="card2" style="border-color:#c5dcfa;background:var(--primary-soft)"><span><span class="kind r">Lỗi kỹ thuật</span> <span class="mono">INTERNAL_ERROR</span> · 14:22</span><span class="mono">6860d54c… · req-7f3a…</span><span class="acts" style="display:flex;gap:6px"><span class="btn xs">⧉ Chép</span><span class="btn xs">🐞 Báo lỗi</span><span class="btn xs pri">Mở lượt</span></span></div>
+          <div class="card2"><span><span class="kind r">Lỗi kỹ thuật</span> <span class="mono">UPSTREAM_TIMEOUT</span> · 14:19</span><span class="mono">a91c07e2… · req-7f2d…</span></div>
+          <div class="card2"><span><span class="kind o">Từ chối đúng luật</span> <span class="mono">PERIOD_LOCKED</span> · 14:02</span></div>
+          <div class="lbl2">Bàn điều tra: trong ⋯ của từng thẻ (chỉ devtools:read).</div>
+        </div>
+      </div>
+      <div class="bsbar"><span class="it on">🔍</span><span class="badge">⚠ 2</span><span class="it"><b>96 ms</b></span><span class="it bad"><b>1 lỗi</b></span><span class="sp"></span><span class="it">▾</span></div>
+    </div>
+    <div class="phone">
+      <div class="top"><div class="logo"><i></i>Open Cake</div><span class="sp"></span><div class="av">L</div></div>
+      <div class="bsapp"><h1 style="font-size:20px">Đơn bán hàng</h1><div class="ghost" style="height:420px"></div></div>
+      <div class="tray"><div class="h"><span class="kind r">Lỗi kỹ thuật</span><code class="mono">INTERNAL_ERROR</code><span style="flex:1"></span><span class="lbl2">1/2</span></div>
+        <div>Mã tra cứu: <code class="mono">6860d54c… · req-7f3a…</code></div>
+        <div class="acts"><span class="btn">⧉ Chép</span><span class="btn">🐞 Báo lỗi</span></div>
+        <div class="lbl2">Không có quyền mở Bàn soi — gửi mã cho người quản trị. Kéo xuống để đóng.</div></div>
+    </div>
+    <div class="legend">
+      <h2>Chủ đã duyệt (i6, 2026-12-31)</h2>
+      <ul>
+        <li><b>Q-I6-1</b> Huy hiệu chỉ đếm <b>lỗi kỹ thuật</b> chưa xem; "Từ chối đúng luật" không đếm, vẫn hiện ở màn. <i>Chủ đã đồng ý 2026-12-31.</i></li>
+        <li><b>Q-I6-2</b> "Chưa xem" = từ lần mở Bàn soi hoặc khay gần nhất, trong tab đang mở (không lưu qua tải lại). <i>Chủ duyệt 2026-12-31.</i></li>
+        <li><b>Q-I6-3</b> Người không có quyền / Bàn soi tắt: huy hiệu đứng một mình ở chân trái, khay nhỏ chỉ có mã + Chép + Báo lỗi (+ Bàn điều tra nếu có quyền). <i>Chủ chọn (a).</i></li>
+        <li><b>Q-I6-4</b> Điện thoại: mục Mã tra cứu là danh sách thẻ trong sheet; khay nhỏ là sheet đáy. <i>Chủ duyệt 2026-12-31.</i></li>
+      </ul>
+      <p class="lbl2">Mã chỉ viết sau khi mockup này được duyệt. open-ketoan bỏ MaTraCuu.tsx sau khi lõi phát hành bản có huy hiệu.</p>
+    </div>
+  </div>
+  <span class="cap">i6m · điện thoại 390 × 844 · sheet thẻ Lỗi và khay nhỏ</span><span class="demo">Dữ liệu minh hoạ</span>
 </section>
 
 <script>

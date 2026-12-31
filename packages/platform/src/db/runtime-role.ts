@@ -160,6 +160,15 @@ export async function ensureRuntimeRole(connectionString: string, role: string, 
 /** SQL giving the name of this database's system role (migration 0042); NULL before 0042. */
 const SYSTEM_ROLE_SQL = "SELECT CASE WHEN to_regproc('public.bizcity_system_role') IS NULL THEN NULL ELSE public.bizcity_system_role() END AS r";
 
+// [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — same name as public.bizcity_system_role() (0042) gives inside database `dbName`
+/**
+ * Name of the system role of database `dbName` (migration 0042): `bizcity_sys_` + the first 12 hex of md5('bizcity-system@1:' + dbName).
+ * @bizcity-role GRD DAT
+ */
+export function systemRoleFor(dbName: string): string {
+  return `bizcity_sys_${createHash('md5').update(`bizcity-system@1:${dbName}`).digest('hex').slice(0, 12)}`;
+}
+
 /**
  * Name of the system login that goes with runtime role `role`: `<role>_sys`. It is a member of the database's system role and of the runtime role (table rights), nothing else.
  * Too long for PostgreSQL (63 bytes) ⇒ RuntimeRoleError RUNTIME_ROLE_INVALID.
