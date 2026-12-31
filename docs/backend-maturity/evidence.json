@@ -1567,9 +1567,9 @@
       "at": "2026-12-28T12:28:46.711Z"
     },
     "packages/platform/test/ob12-job-timeout.test.mjs": {
-      "sha": "1816a9f01cf36e96662ab8b4643017ba49f35a32eb7019e128c3070daccd385c",
+      "sha": "f1160919d586d603a9f1bb54a8fc9d5234c01526b87aa6d60261288a208ebad9",
       "exit": 0,
-      "ms": 6642,
+      "ms": 10813,
       "tests": [
         {
           "name": "khai báo: timeoutMs ngoài 1 – 15 phút hoặc không nguyên ⇒ lỗi ngay",
@@ -1588,8 +1588,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:34.070Z"
+      "commit": "99c5a982de4ec6c8f2153770af0243650c8a8a7d",
+      "at": "2026-12-31T05:51:52.851Z"
     },
     "packages/platform/test/ob-l3-dispatcher-notify.test.mjs": {
       "sha": "dccb31cb54f1861de9ddba6564c6391369924e401fa015c14c53113fbb6cfc17",
