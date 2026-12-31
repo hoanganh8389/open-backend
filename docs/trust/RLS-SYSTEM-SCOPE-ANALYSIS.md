@@ -8,7 +8,7 @@ This came up while fixing backups (J08). A non-superuser owner can only dump eve
 Status: **decided 2026-12-31: H0 and H1.** <!-- [2026-12-31 04:52 PM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — decision record (owner approved H1, OB-L0 2026-12-31) -->
 - H0 shipped in #1315 (L-319).
 - H1 shipped in #1351 (L-331, merge 986e5eb2). <!-- [2026-12-31 06:28 PM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — H1 merged; backup C follows -->
-- Backup option C builds on H1: instance backup dumps in system scope as a member of the system role and proves its row counts (L-333, branch `fix/backup-rls-owner`).
+- Backup option C builds on H1 and shipped in #1361 (L-333, merge d2f50ee1): instance backup dumps in system scope as a member of the system role and proves its row counts. <!-- [2026-12-31 10:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — backup C merged -->
 - H2–H4 were not chosen.
 - §§1–5 below keep the analysis as it stood when the decision was made.
 
