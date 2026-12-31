@@ -361,7 +361,7 @@ such a client will reject the row; fix the data or declare the field optional. R
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
 (`trustedProxies` / `BIZCITY_TRUSTED_PROXIES`, #1098), `users:grant-any` (only administrator roles get it on upgrade, #1263),
-`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2), <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> `access.place.orgUnit` (a row sits at an org unit; roles for that unit or a parent see it) and the catalog's organization part providing the `masterdata` port and checking role scope ids (OB-L4 ORG-UNITS, see [USERS-ROLES](guides/USERS-ROLES.md)),
+`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2), <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> `access.place.orgUnit` (a row sits at an org unit; roles for that unit or a parent see it) and the catalog's organization part providing the `masterdata` port and checking role scope ids (OB-L4 ORG-UNITS, see [USERS-ROLES](guides/USERS-ROLES.md); <!-- [2026-12-31 05:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 --> apps that depend only on `@bizcity/server` load it from `@bizcity/server/org-units`, as the tarball template does),
 parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). See CHANGELOG.
 
 ## Not in this draft yet
