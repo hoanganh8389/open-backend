@@ -664,251 +664,410 @@ export async function assertNotSampleTenant(conn: Db, tenantId: string, what: st
   if (r.rows[0]?.is_sample) throw Errors.conflict(`Công ty Mẫu (dữ liệu hư cấu) không ${what} — đăng nhập đơn vị của bạn để làm việc này`, { reason: 'SAMPLE_TENANT' });
 }
 
+// [2026-12-31 08:50 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT actions — runActionUntraced: các bước (cổng quyền, đầu vào + khoá, giao dịch, ctx, kết thúc, lỗi) tách thành
+//   hàm cấp module, nguyên văn, cùng thứ tự kiểm; trạng thái chung của một lượt chạy nằm trong `run` (thay biến cục bộ cũ). Không đổi hành vi.
 async function runActionUntraced<I extends z.ZodObject, O extends z.ZodTypeAny>(def: ActionDef<I, O>, rawInput: unknown, call: ActionCall): Promise<ActionResult<z.infer<O>>> {
   const auth = call.auth;
-  if (def.permission !== 'public') {
-    if (!auth) throw Errors.unauthorized();
-    if (def.permission === SIGNED_IN) { // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
-      if (auth.kind !== 'user' || call.via) throw Errors.forbidden('Chỉ dùng cho người dùng đăng nhập, không dùng bằng khoá API hoặc trợ lý');
-    } else if (!auth.permissions.has(def.permission) && !(def.seat && auth.kind === 'user')) {
-      // [2026-12-24 10:40 PM Johnny Chu - Chu Hoàng Anh] L1-C23 — câu từ chối nêu quyền còn thiếu (người dùng biết xin quyền gì, quản trị biết cấp quyền gì); a declared seat action is decided by the seat gate below
-      throw new AppError(ERROR_CODES.FORBIDDEN, `Bạn thiếu quyền ${def.permission} để dùng chức năng này (${def.id})`, 403, { permission: def.permission, action: def.id });
-    }
-    // [2026-11-02 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-011 — 3.3: quyền module risk high không cho trợ lý AI (BIZCITY-MODULE §3)
-    if (call.via && isHighRiskPermission(def.permission)) throw Errors.forbidden(`Quyền ${def.permission} rủi ro cao: trợ lý AI không làm thay được, người dùng tự làm`);
-  }
-  // [2026-11-30 10:59 PM Johnny Chu - Chu Hoàng Anh] S007-T-8 / T-11 — gọi qua trợ lý (via) chỉ được action đã MỞ cho trợ lý: expose.mcp = true và ai ≠ 'deny'.
-  // Trước đây chỉ máy chủ MCP lọc danh sách công cụ; runAction (lớp chung của mọi đường vào) không chặn ⇒ một kênh gọi thẳng runAction với via lách được (vd chuyển chủ dữ liệu).
-  if (call.via && (def.expose?.mcp !== true || def.expose?.ai === 'deny')) throw Errors.forbidden(`Action ${def.id} không mở cho trợ lý AI — người dùng tự làm`);
-  // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B5 (R-USER-22): phải đổi mật khẩu ⇒ chỉ me / change-password / logout, ở lớp chung của mọi đường vào
-  //   Action công khai (menu, giới thiệu, đăng nhập / làm mới vé) không đòi đăng nhập nên không bị chặn — chặn chúng chỉ làm người đang phải đổi mật khẩu kẹt.
-  if (auth?.mustChangePassword && def.permission !== 'public' && !MUST_CHANGE_PASSWORD_ACTIONS.has(def.id)) throw passwordChangeRequired();
+  assertCallAllowed(def, call);
   // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — module đã tắt ở đơn vị ⇒ MODULE_DISABLED ở lớp chung của REST / MCP / gọi trong tiến trình (chỉ module đã registerModules)
   await assertModuleEnabled(def.id, auth?.tenantId);
   const input = def.input.parse(rawInput) as z.infer<I>; // ZodError → VALIDATION_ERROR (core/http.ts)
+  const { dryRun, key } = await callOptions(def, call);
+  const run = newRun(def, call, input, { dryRun, key });
+  try {
+    const res = await db.transaction().execute((trx) => runInTransaction(trx, def, call, run));
+    await afterSuccess(def, run, res.meta.idempotency);
+    return res;
+  } catch (err) {
+    return await afterFailure(err, def, run);
+  }
+}
+
+/** Mọi kiểm tra trước khi đọc đầu vào: đăng nhập, quyền, đường trợ lý, phải đổi mật khẩu. Thứ tự như trước. */
+function assertCallAllowed(def: AnyActionDef, call: ActionCall): void {
+  const auth = call.auth;
+  if (def.permission !== 'public') assertPermission(def, call);
+  // [2026-11-30 10:59 PM Johnny Chu - Chu Hoàng Anh] S007-T-8 / T-11 — gọi qua trợ lý (via) chỉ được action đã MỞ cho trợ lý: expose.mcp = true và ai ≠ 'deny'.
+  // Trước đây chỉ máy chủ MCP lọc danh sách công cụ; runAction (lớp chung của mọi đường vào) không chặn ⇒ một kênh gọi thẳng runAction với via lách được (vd chuyển chủ dữ liệu).
+  assertOpenToAssistant(def, call);
+  // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B5 (R-USER-22): phải đổi mật khẩu ⇒ chỉ me / change-password / logout, ở lớp chung của mọi đường vào
+  //   Action công khai (menu, giới thiệu, đăng nhập / làm mới vé) không đòi đăng nhập nên không bị chặn — chặn chúng chỉ làm người đang phải đổi mật khẩu kẹt.
+  if (auth?.mustChangePassword && def.permission !== 'public' && !MUST_CHANGE_PASSWORD_ACTIONS.has(def.id)) throw passwordChangeRequired();
+}
+
+/** Gọi qua trợ lý (via): chỉ action có expose.mcp = true và ai ≠ 'deny'. */
+function assertOpenToAssistant(def: AnyActionDef, call: ActionCall): void {
+  if (call.via && (def.expose?.mcp !== true || def.expose?.ai === 'deny')) throw Errors.forbidden(`Action ${def.id} không mở cho trợ lý AI — người dùng tự làm`);
+}
+
+/** Action không công khai: có đăng nhập, có quyền (hoặc ghế quyết), quyền rủi ro cao không qua trợ lý. */
+function assertPermission(def: AnyActionDef, call: ActionCall): void {
+  const auth = call.auth;
+  const permission = def.permission as Exclude<AnyActionDef['permission'], 'public'>; // gọi chỉ khi permission !== 'public'
+  if (!auth) throw Errors.unauthorized();
+  if (permission === SIGNED_IN) { // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
+    if (auth.kind !== 'user' || call.via) throw Errors.forbidden('Chỉ dùng cho người dùng đăng nhập, không dùng bằng khoá API hoặc trợ lý');
+  } else if (!auth.permissions.has(permission) && !(def.seat && auth.kind === 'user')) {
+    // [2026-12-24 10:40 PM Johnny Chu - Chu Hoàng Anh] L1-C23 — câu từ chối nêu quyền còn thiếu (người dùng biết xin quyền gì, quản trị biết cấp quyền gì); a declared seat action is decided by the seat gate below
+    throw new AppError(ERROR_CODES.FORBIDDEN, `Bạn thiếu quyền ${permission} để dùng chức năng này (${def.id})`, 403, { permission: permission, action: def.id });
+  }
+  // [2026-11-02 05:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-011 — 3.3: quyền module risk high không cho trợ lý AI (BIZCITY-MODULE §3)
+  if (call.via && isHighRiskPermission(permission)) throw Errors.forbidden(`Quyền ${permission} rủi ro cao: trợ lý AI không làm thay được, người dùng tự làm`);
+}
+
+/** Chạy thử (dryRun) và khoá idempotency của lời gọi, đã kiểm; dữ liệu Công ty Mẫu không ra ngoài. */
+async function callOptions(def: AnyActionDef, call: ActionCall): Promise<{ dryRun: boolean; key: string | undefined }> {
   const dryRun = call.dryRun === true;
   if (dryRun && !def.dryRun) throw Errors.validation(`Action ${def.id} không hỗ trợ chạy thử (dryRun)`);
-  if (def.sideEffects?.includes('external')) await assertNotSampleTenant(db, auth?.tenantId ?? '', 'gửi dữ liệu ra ngoài');
-  // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: action ghi công khai bỏ qua Idempotency-Key (action_requests cần đơn vị)
-  const key = def.effect === 'write' && !dryRun && !def.publicWrite ? call.idempotencyKey : undefined;
+  if (def.sideEffects?.includes('external')) await assertNotSampleTenant(db, call.auth?.tenantId ?? '', 'gửi dữ liệu ra ngoài');
+  return { dryRun, key: idempotencyKeyOf(def, call, dryRun) };
+}
+
+/** Khoá idempotency của lời gọi (chỉ action ghi chạy thật, không ghi công khai), đã kiểm độ dài và bắt buộc. */
+function idempotencyKeyOf(def: AnyActionDef, call: ActionCall, dryRun: boolean): string | undefined {
+  const key = sentKeyOf(def, call, dryRun);
   if (key !== undefined && (key.length < 8 || key.length > 128)) throw Errors.validation('Idempotency-Key dài 8–128 ký tự');
   if (def.effect === 'write' && def.idempotency === 'required' && !dryRun && !key) {
     throw Errors.validation(`Action ${def.id} cần header Idempotency-Key (một khoá cho một ý định thao tác; gửi lại dùng đúng khoá cũ)`);
   }
+  return key;
+}
+
+// [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: action ghi công khai bỏ qua Idempotency-Key (action_requests cần đơn vị)
+const sentKeyOf = (def: AnyActionDef, call: ActionCall, dryRun: boolean): string | undefined => (def.effect === 'write' && !dryRun && !def.publicWrite ? call.idempotencyKey : undefined);
+
+/** Trạng thái chung của một lượt chạy action (thay các biến cục bộ của runActionUntraced cũ). */
+interface ActionRun {
+  auth: AuthContext | undefined;
+  input: unknown;
+  dryRun: boolean;
+  key: string | undefined;
+  status: number;
+  meta: ActionResult['meta'];
+  tenantId: string;
+  inputHash: string;
+  notes: Record<string, unknown>;
+  scope: ActionScope;
+  responseMeta: Record<string, unknown>;
+  evidenceOn: boolean;
+  evidence: (objectId: unknown, result: EvidenceEntry['result'], after: unknown) => EvidenceEntry;
+  inHandler: boolean;
+  committed: (() => void | Promise<void>)[];
+}
+
+/** Dựng trạng thái lượt chạy: băm đầu vào, ghi chú máy, bằng chứng. Thứ tự tính như trước. */
+function newRun(def: AnyActionDef, call: ActionCall, input: unknown, o: { dryRun: boolean; key: string | undefined }): ActionRun {
+  const auth = call.auth;
   const status = def.expose.http?.status ?? 200;
   const meta: ActionResult['meta'] = { requestId: call.requestId };
   const tenantId = auth?.tenantId ?? '';
   // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — R-USER-30: đầu vào bí mật ⇒ băm trên bản đã che (không băm mật khẩu thật vào bằng chứng)
-  const inputHash = def.effect === 'write' ? requestHash(call.seat ? { seat: call.seat, input: def.secretInput ? redactSecrets(input) : input } : def.secretInput ? redactSecrets(input) : input) : ''; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — same key with another seat is another request
+  const inputHash = inputHashOf(def, call, input);
   const notes: Record<string, unknown> = {};
   // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29 — máy (và ghế) vào bằng chứng của mọi lần ghi, thành công hay thất bại: ai, với ghế nào, ở máy nào, lúc nào
-  const machine = typeof call.machine === 'string' && MACHINE_ID_PATTERN.test(call.machine) ? call.machine : undefined;
+  const machine = machineOf(call);
   if (machine) notes.machine = machine;
-  const scope: ActionScope = { audit: [] };
-  const responseMeta: Record<string, unknown> = {};
   // Bằng chứng (STD-EVD-1): action ghi chạy thật → đúng một bản ghi, thành công hay thất bại vì lỗi nghiệp vụ trong handler.
-  const evidenceOn = def.effect === 'write' && !dryRun && !!auth;
+  const evidenceOn = def.effect === 'write' && !o.dryRun && !!auth;
+  const evidence = evidenceBuilder(def, call, { tenantId, key: o.key, inputHash });
+  return { auth, input, dryRun: o.dryRun, key: o.key, status, meta, tenantId, inputHash, notes, scope: { audit: [] }, responseMeta: {}, evidenceOn, evidence, inHandler: false, committed: [] };
+}
+
+/** Băm đầu vào của action ghi (đầu vào bí mật băm trên bản đã che; ghế có tên vào băm); action đọc ⇒ ''. */
+function inputHashOf(def: AnyActionDef, call: ActionCall, input: unknown): string {
+  return def.effect === 'write' ? requestHash(call.seat ? { seat: call.seat, input: def.secretInput ? redactSecrets(input) : input } : def.secretInput ? redactSecrets(input) : input) : ''; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — same key with another seat is another request
+}
+
+/** Mã máy do client nêu, chỉ khi đúng khuôn; sai khuôn ⇒ bỏ. */
+const machineOf = (call: ActionCall): string | undefined => (typeof call.machine === 'string' && MACHINE_ID_PATTERN.test(call.machine) ? call.machine : undefined);
+
+/** Hàm dựng một bản ghi bằng chứng của lượt chạy (đầu vào theo `evidenceInput`, bí mật che, gọn). */
+function evidenceBuilder(def: AnyActionDef, call: ActionCall, r: { tenantId: string; key: string | undefined; inputHash: string }): ActionRun['evidence'] {
+  const auth = call.auth;
   const objectType = def.evidence?.objectType ?? def.id.split('.')[1]!;
   // [2026-12-01 05:38 PM Johnny Chu - Chu Hoàng Anh] LOI-DA-GAP L-03 — def.evidenceInput: 'hash' thay đầu vào bằng chỗ giữ băm, 'none' bỏ hẳn (cả nhánh thành công lẫn lỗi)
   const inputMode = def.evidenceInput ?? 'full';
   const shapeInput = (after: unknown): unknown => {
     if (inputMode === 'full' || !after || typeof after !== 'object' || !('input' in after)) return after;
     const { input: _omit, ...rest } = after as { input: unknown };
-    return inputMode === 'hash' ? { ...rest, input: { ref: `in:sha256:${inputHash}` } } : rest;
+    return inputMode === 'hash' ? { ...rest, input: { ref: `in:sha256:${r.inputHash}` } } : rest;
   };
-  const evidence = (objectId: unknown, result: EvidenceEntry['result'], after: unknown): EvidenceEntry => {
+  return (objectId, result, after) => {
     after = shapeInput(after);
     const oid = objectId == null ? undefined : String(objectId);
     return {
-      tenantId, actor: auth!.actor, actorKind: call.via ? 'ai' : auth!.kind, actorVia: call.via ?? (auth!.app ? `app:${auth!.app}` : undefined), onBehalfOf: call.via ? auth!.actor : undefined, action: def.id, moduleId: def.id.split('.')[0], objectType, objectId: oid,
-      subject: oid ? `${objectType}:${oid}` : undefined, requestId: call.requestId, idempotencyKey: key, inputHash: `sha256:${inputHash}`, result, after: compactEvidence(redactSecrets(after)),
+      tenantId: r.tenantId, actor: auth!.actor, actorKind: call.via ? 'ai' : auth!.kind, actorVia: call.via ?? (auth!.app ? `app:${auth!.app}` : undefined), onBehalfOf: call.via ? auth!.actor : undefined, action: def.id, moduleId: def.id.split('.')[0], objectType, objectId: oid,
+      subject: oid ? `${objectType}:${oid}` : undefined, requestId: call.requestId, idempotencyKey: r.key, inputHash: `sha256:${r.inputHash}`, result, after: compactEvidence(redactSecrets(after)),
     };
   };
-  let inHandler = false;
-  const committed: (() => void | Promise<void>)[] = [];
+}
 
-  try {
-    const res = await db.transaction().execute(async (trx) => {
-      // [2026-12-21 08:08 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — before the idempotency replay: a person who lost the seat gets no stored answer either
-      const gate = auth ? await seatGate(trx, auth, def, call.seat) : null, seat = gate?.seat ?? null;
-      if (seat) notes.seat = seat.id;
-      // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi: chỉ ghi khi không có ghế thu hẹp; lỗi đọc ghế không chặn lần ghi
-      else if (call.sitting && evidenceOn && auth?.kind === 'user') {
-        const s = await sittingSeat(trx, auth, call.sitting.slice(0, 160)).catch(() => null);
-        if (s && 'id' in s) notes.sittingSeat = s.id; else if (s) notes.sittingSeatIssue = s.issue;
-      }
-      if (key) {
-        // Khoá quá hạn giữ (7 ngày) thì coi như khoá mới.
-        // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action: khoá đã dùng với MÃ CŨ (trong 7 ngày) ⇒ phát lại như gửi lặp, không chạy lần hai
-        const ids = [def.id, ...(def.aliases ?? [])];
-        await trx.deleteFrom('action_requests').where('tenant_id', '=', tenantId).where('action_id', 'in', ids).where('idem_key', '=', key)
-          .where('created_at', '<', sql<Date>`now() - interval '7 days'`).execute();
-        const prevAlias = def.aliases?.length
-          ? await trx.selectFrom('action_requests').select(['request_hash', 'status_code', 'response', 'actor'])
-            .where('tenant_id', '=', tenantId).where('action_id', 'in', def.aliases).where('idem_key', '=', key).orderBy('id', 'desc').executeTakeFirst()
-          : undefined;
-        const inserted = prevAlias ? undefined : await trx.insertInto('action_requests')
-          .values({ tenant_id: tenantId, action_id: def.id, idem_key: key, request_hash: inputHash, actor: auth?.actor ?? 'public' })
-          .onConflict((oc) => oc.columns(['tenant_id', 'action_id', 'idem_key']).doNothing())
-          .returning('id').executeTakeFirst();
-        if (!inserted) {
-          const prev = prevAlias ?? await trx.selectFrom('action_requests').select(['request_hash', 'status_code', 'response', 'actor'])
-            .where('tenant_id', '=', tenantId).where('action_id', '=', def.id).where('idem_key', '=', key).executeTakeFirstOrThrow();
-          if (prev.request_hash !== inputHash) throw Errors.idempotencyConflict();
-          // [2026-11-30 05:12 PM Johnny Chu - Chu Hoàng Anh] S007-T-8 — chủ chốt: khoá vẫn theo (đơn vị, action, khoá) như chuẩn §8, nhưng người gọi khác người lần đầu ⇒ xung đột,
-          // không phát lại phản hồi của người kia (trước đây: người 2 dùng trùng khoá nhận kết quả của người 1, lệnh của người 2 không chạy).
-          if (prev.actor !== (auth?.actor ?? 'public')) throw Errors.idempotencyConflict('Idempotency-Key này đã được người khác dùng cho thao tác này — tạo khoá mới cho lần gửi của bạn');
-          // Gửi lặp không ghi bằng chứng mới: trả lại biên nhận của lần đầu.
-          const ev = await trx.selectFrom('audit_logs').select(['id', 'hash', 'created_at'])
-            .where('tenant_id', '=', tenantId).where('action', 'in', ids).where('idempotency_key', '=', key).where('result_ok', '=', true) // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action
-            .orderBy('id', 'desc').executeTakeFirst();
-          const receipt = ev ? { evidenceId: ev.id, hash: ev.hash ?? '', at: new Date(ev.created_at).toISOString() } : undefined;
-          return { data: prev.response as z.infer<O>, status: prev.status_code, meta: { ...meta, idempotency: 'replayed' as const, ...(receipt ? { receipt } : {}) } };
-        }
-      }
-      const portCall: PortCall = { tx: trx, auth, tenantId, actionId: def.id, effect: def.effect, dryRun };
-      // [2026-12-06 10:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-14 L-177 — cổng của module đã tắt (tên cổng `<module>.…`, cùng luật chủ = tiền tố như action STD-ACT-6)
-      //   ⇒ MODULE_DISABLED. ctx.port đồng bộ nên đọc tập module tắt trước (đệm; rỗng ngay khi không module nào được gác).
-      const portOff = await disabledGatedModules(tenantId || undefined, trx);
-      // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — a named seat only narrows: the right must also come from that seat, and the seat goes into the evidence
-      const ctxMeta = makeMeta(def.id, responseMeta);
-      const ctx: ActionContext = {
-        actor: { id: auth?.actor ?? 'public', name: auth?.actorName ?? '', kind: auth?.kind ?? 'user' },
-        tenant: { id: tenantId },
-        requestId: call.requestId,
-        ...(key ? { idempotencyKey: key } : {}), // [2026-12-04 07:21 PM Johnny Chu - Chu Hoàng Anh] S005-F8-2 — khoá của lời gọi cho khoá con theo dòng
-        dryRun,
-        can: (p) => (def.seat && seat ? seat.can(p) : !!auth?.permissions.has(p) && (!seat || seat.can(p))),
-        seat,
-        authz: { require: async (p, resource, purpose) => { if (!auth) throw Errors.unauthorized(); if (seat) await seat.require(p, resource, purpose); else await requireDocument(auth, p, resource, purpose, trx); } }, // [2026-12-20 08:40 PM Johnny Chu - Chu Hoàng Anh] L1-03
-        branchScope: gate?.branchCodes ? gate.branchCodes.filter((c) => !auth?.branchScope || auth.branchScope.includes(c)) : auth?.branchScope ?? null, // [2026-11-17 05:30 PM khanhtd] NT-HT-003 — GĐ4: phạm vi chi nhánh do lớp phân quyền đặt
-        data: {
-          tx: trx,
-          // [2026-11-02 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W4: tách ra asModuleRole (dùng chung với subscriber, hook)
-          module: (fn) => asModuleRole(trx, def.id.split('.')[0]!, () => fn(trx)),
-          item: (fn) => inSavepoint(trx, fn),
-        },
-        evidence: { note: (k, v) => { notes[k] = v; } },
-        afterCommit: (fn) => { committed.push(fn); },
-        userMeta: userMetaFor(trx, tenantId, auth?.kind === 'user' ? auth.actor : ''), // [2026-12-01 10:55 PM Johnny Chu - Chu Hoàng Anh] S003-2
-        meta: ctxMeta,
-        libraries: makeLibraryContext({ trx, tenantId, actionId: def.id, dryRun, note: (k, v) => { notes[k] = v; }, meta: (k, v) => ctxMeta(k, v) }),
-        events: {
-          emit: (type, data, o) => {
-            const mod = def.id.split('.')[0]!;
-            if (!type.startsWith(`${mod}.`)) throw new Error(`Action ${def.id} chỉ phát sự kiện ${mod}.* (STD-EVT-3), không phát ${type}`);
-            return emitEvent(trx, {
-              tenantId, type, data, subject: o.subject, version: o.version, dedupeKey: o.dedupeKey, source: mod,
-              actor: { kind: call.via ? 'ai' : auth?.kind ?? 'user', id: auth?.actor ?? 'public' },
-            });
-          },
-        },
-        port: (key) => {
-          const owner = key.name.split('.')[0]!;
-          if (portOff.has(owner)) throw Errors.moduleDisabled(owner);
-          return resolvePort(key, portCall);
-        },
-        settings: { get: (key) => readSetting(trx, tenantId, def.id.split('.')[0]!, key) },
-        // [2026-11-25 11:32 PM Võ Hoàng] FLOW — platform.secrets: ctx.secrets — module = tiền tố id action, chỉ tên đã khai, action đọc không ghi được (đóng góp)
-        secrets: secretsFor(trx, { tenantId, module: def.id.split('.')[0]!, actor: auth?.actor ?? 'public', declared: moduleSecretDecls(def.id.split('.')[0]!), readOnly: def.effect !== 'write' }),
-        notify: { send: (n) => sendNotification(trx, tenantId, def.id.split('.')[0]!, n) },
-        actions: {
-          call: (id, input) => {
-            if (!auth) throw Errors.unauthorized();
-            return callAction(id, input, auth);
-          },
-        },
-        documents: (() => {
-          const mod = def.id.split('.')[0]!;
-          const actor = auth?.actor ?? 'public';
-          const own = (ref: DocRef, what = 'docRef') => {
-            if (docRefModule(ref) !== mod) throw Errors.validation(`Action ${def.id} chỉ ghi chứng từ của module ${mod} (${what} ${ref})`);
-          };
-          return {
-            nextNumber: (series, o) => documents.nextNumber(trx, tenantId, mod, series, o),
-            saveVersion: async (ref, snapshot) => { own(ref); return (await documents.saveVersion(trx, tenantId, ref, snapshot, actor)).version; },
-            versions: (ref) => documents.versions(trx, tenantId, ref),
-            link: (from, to, role) => { own(from, 'from'); return documents.link(trx, tenantId, from, to, role, actor); },
-            links: (ref) => documents.links(trx, tenantId, ref),
-            attach: async (ref, file, m) => { own(ref); const { created: _c, ...a } = await documents.attach(trx, tenantId, ref, file, m ?? {}, actor); return a; },
-            attachments: (ref) => documents.attachments(trx, tenantId, ref),
-            sign: (ref, role) => { own(ref); return documents.sign(trx, tenantId, ref, role, { actor, name: auth?.actorName ?? actor, kind: call.via ? 'ai' : auth?.kind ?? 'public' }); },
-            signatures: (ref) => documents.signatures(trx, tenantId, ref),
-            unsign: (ref, role) => { own(ref); return documents.unsign(trx, tenantId, ref, role, { actor, role: auth?.role ?? null }); },
-            create: (type, inp) => { if (type.split('.')[0] !== mod) throw Errors.validation(`Action ${def.id} chỉ tạo chứng từ của module ${mod} (loại ${type})`); return documentSpine.create(trx, tenantId, type, inp, actor); },
-            get: (ref) => documentSpine.get(trx, tenantId, ref),
-            update: (ref, p) => { own(ref); return documentSpine.update(trx, tenantId, ref, p, actor); },
-            transition: (ref, verb, inp) => {
-              own(ref);
-              if (!auth) throw Errors.unauthorized();
-              return documentSpine.transition(trx, tenantId, ref, verb, workflowActor(auth), inp);
-            },
-            note: (ref, body) => documentSpine.note(trx, tenantId, ref, body, actor),
-            archive: (ref, reason) => { own(ref); return documentSpine.archive(trx, tenantId, ref, actor, reason); },
-            restore: (ref) => { own(ref); return documentSpine.restore(trx, tenantId, ref, actor); },
-            activities: (ref) => documentSpine.activities(trx, tenantId, ref),
-          } satisfies ActionContext['documents'];
-        })(),
-        trace: {
-          step: (name, fn) => {
-            const mod = def.id.split('.')[0]!;
-            if (!STEP_RE.test(name)) throw new Error(`ctx.trace.step: tên bước "${name}" phải dạng chữ thường, số, gạch ngang, chấm (vd tinh-thue)`);
-            return withSpan(`step ${mod}.${name}`, { attributes: { 'bizcity.module': mod, 'bizcity.step': name } }, () => fn());
-          },
-        },
-        get legacyAuth() {
-          if (!auth) throw Errors.unauthorized();
-          return auth;
-        },
-        http: call.http ?? null, // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6
-      };
-      // [2026-11-17 05:30 PM khanhtd] NT-HT-003 — GĐ4 (H14): chi nhánh của bản ghi phải trong phạm vi của người gọi (chỉ khi người gọi bị giới hạn)
-      if (def.branchOf && ctx.branchScope) {
-        const got = await def.branchOf(ctx, input);
-        const ds = typeof got === 'string' ? [got] : [...(got ?? [])];
-        const ngoai = ds.filter((c) => !ctx.branchScope!.includes(c));
-        if (ngoai.length) throw Errors.forbidden(`Bạn không làm việc ở chi nhánh ${ngoai.join(', ')} — chỉ ở: ${ctx.branchScope.join(', ')} (BRANCH_OUT_OF_SCOPE)`);
-      }
-      inHandler = true;
-      const output = await (evidenceOn ? runInActionScope(scope, () => def.handler(ctx, input)) : def.handler(ctx, input));
-      if (def.seat && auth?.kind === 'user' && !placeChecked(trx)) throw new Error(`Action ${def.id} declares seat but its handler never limited itself to a place: use ctx.seat.require(…) or workspaceWhere(ctx, …)`);
-      // STD-ACT-3: phản hồi đúng khuôn output — kiểm khi chạy test (CONF-RUN-3), không tốn ở bản chạy thật.
-      if (env.NODE_ENV === 'test') {
-        const checked = def.output.safeParse(output);
-        if (!checked.success) throw new Error(`Action ${def.id} trả sai khuôn output: ${checked.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
-      }
-      if (dryRun) throw new DryRunRollback(output);
-      const result = { data: output, status, meta: { ...responseMeta, ...meta } as ActionResult['meta'] };
-      if (evidenceOn) {
-        const objectId = def.evidence?.objectId?.(input, output) ?? (output as { id?: unknown } | null)?.id;
-        result.meta = { ...responseMeta, ...meta, receipt: await writeEvidence(trx, evidence(objectId, { ok: true }, withAuthz((() => { const n = withAuditNotes(notes, scope); return n ? { input, notes: n } : { input }; })(), scope))) };
-      }
-      if (key) {
-        await trx.updateTable('action_requests').set({ response: JSON.stringify(redactSecrets(output ?? null)), status_code: status })
-          .where('tenant_id', '=', tenantId).where('action_id', '=', def.id).where('idem_key', '=', key).execute();
-      }
-      return result;
-    });
-    for (const fn of committed) { try { await fn(); } catch (e) { process.emitWarning(`afterCommit của ${def.id} lỗi: ${(e as Error).message}`); } }
-    metrics.actions.inc({ action: def.id, result: 'ok', code: '' });
-    // [2026-11-01 12:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 — bizcity_idempotency_requests_total: đếm sau commit (new / replayed), xung đột khoá ở nhánh lỗi
-    if (key) metrics.idempotency.inc({ result: res.meta.idempotency === 'replayed' ? 'replayed' : 'new' });
-    await flushLibraryUsageIfDue(db);
-    return res;
-  } catch (err) {
-    await flushLibraryUsageIfDue(db);
-    if (err instanceof DryRunRollback) return { data: err.output as z.infer<O>, status: 200, meta: { ...responseMeta, ...meta, dryRun: true } };
-    if (key && err instanceof AppError && err.code === ERROR_CODES.IDEMPOTENCY_CONFLICT) metrics.idempotency.inc({ result: 'conflict' });
-    metrics.actions.inc({ action: def.id, result: 'error', code: err instanceof AppError ? err.code : err instanceof z.ZodError ? ERROR_CODES.VALIDATION : ERROR_CODES.INTERNAL });
-    // Thất bại trong handler: giao dịch đã huỷ → ghi bằng chứng "result_ok = false" ở giao dịch riêng. Ghi lỗi thì vẫn ném lỗi gốc.
-    if (inHandler && evidenceOn) {
-      const code = err instanceof AppError ? err.code : err instanceof z.ZodError ? ERROR_CODES.VALIDATION : ERROR_CODES.INTERNAL;
-      const who = Object.fromEntries(Object.entries({ seat: notes.seat, sittingSeat: notes.sittingSeat, sittingSeatIssue: notes.sittingSeatIssue, machine: notes.machine }).filter(([, v]) => v !== undefined)); // BL-29
-      await db.transaction().execute((trx) => writeEvidence(trx, evidence((input as { id?: unknown }).id, { ok: false, code }, withAuthz({ input, message: (err as Error).message, ...(Object.keys(who).length ? { notes: who } : {}) }, scope))))
-        .catch(() => undefined);
-    }
-    throw err;
+/** Thân giao dịch: ghế, khoá idempotency (phát lại), ctx, phạm vi chi nhánh, handler, kết thúc. */
+async function runInTransaction<I extends z.ZodObject, O extends z.ZodTypeAny>(trx: ActionTx, def: ActionDef<I, O>, call: ActionCall, run: ActionRun): Promise<ActionResult<z.infer<O>>> {
+  const gate = await seatOfCall(trx, def, call, run);
+  if (run.key) {
+    const replay = await claimOrReplay(trx, def, run);
+    if (replay) return replay as ActionResult<z.infer<O>>;
   }
+  const ctx = await actionContext(trx, def, call, { run, gate });
+  await assertBranchScope(def, ctx, run.input);
+  run.inHandler = true;
+  const input = run.input as z.infer<I>;
+  const output = await (run.evidenceOn ? runInActionScope(run.scope, () => def.handler(ctx, input)) : def.handler(ctx, input));
+  return finishInTransaction(trx, def, run, output);
+}
+
+/** Cổng ghế (trước phát lại idempotency) và ghế đang ngồi cho bằng chứng; trả kết quả cổng ghế. */
+async function seatOfCall(trx: ActionTx, def: AnyActionDef, call: ActionCall, run: ActionRun): Promise<Awaited<ReturnType<typeof seatGate>> | null> {
+  const auth = run.auth;
+  // [2026-12-21 08:08 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — before the idempotency replay: a person who lost the seat gets no stored answer either
+  const gate = auth ? await seatGate(trx, auth, def, call.seat) : null, seat = gate?.seat ?? null;
+  if (seat) run.notes.seat = seat.id;
+  // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29 — ghế đang ngồi: chỉ ghi khi không có ghế thu hẹp; lỗi đọc ghế không chặn lần ghi
+  else if (call.sitting && run.evidenceOn && auth?.kind === 'user') await noteSittingSeat(trx, auth, call.sitting, run);
+  return gate;
+}
+
+/** Ghế đang ngồi trên màn hình vào ghi chú bằng chứng (đã kiểm là của người đó); lỗi đọc ghế không chặn. */
+async function noteSittingSeat(trx: ActionTx, auth: AuthContext, sitting: string, run: ActionRun): Promise<void> {
+  const s = await sittingSeat(trx, auth, sitting.slice(0, 160)).catch(() => null);
+  if (s && 'id' in s) run.notes.sittingSeat = s.id; else if (s) run.notes.sittingSeatIssue = s.issue;
+}
+
+/** Giữ khoá idempotency (mới ⇒ undefined) hoặc trả phản hồi đã lưu của lần đầu (gửi lặp); khoá dùng với đầu vào / người khác ⇒ xung đột. */
+async function claimOrReplay(trx: ActionTx, def: AnyActionDef, run: ActionRun): Promise<ActionResult | undefined> {
+  const { tenantId, key } = run as ActionRun & { key: string };
+  // Khoá quá hạn giữ (7 ngày) thì coi như khoá mới.
+  // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action: khoá đã dùng với MÃ CŨ (trong 7 ngày) ⇒ phát lại như gửi lặp, không chạy lần hai
+  const ids = [def.id, ...(def.aliases ?? [])];
+  await trx.deleteFrom('action_requests').where('tenant_id', '=', tenantId).where('action_id', 'in', ids).where('idem_key', '=', key)
+    .where('created_at', '<', sql<Date>`now() - interval '7 days'`).execute();
+  const prevAlias = def.aliases?.length
+    ? await trx.selectFrom('action_requests').select(['request_hash', 'status_code', 'response', 'actor'])
+      .where('tenant_id', '=', tenantId).where('action_id', 'in', def.aliases).where('idem_key', '=', key).orderBy('id', 'desc').executeTakeFirst()
+    : undefined;
+  const inserted = prevAlias ? undefined : await trx.insertInto('action_requests')
+    .values({ tenant_id: tenantId, action_id: def.id, idem_key: key, request_hash: run.inputHash, actor: run.auth?.actor ?? 'public' })
+    .onConflict((oc) => oc.columns(['tenant_id', 'action_id', 'idem_key']).doNothing())
+    .returning('id').executeTakeFirst();
+  if (inserted) return undefined;
+  const prev = prevAlias ?? await trx.selectFrom('action_requests').select(['request_hash', 'status_code', 'response', 'actor'])
+    .where('tenant_id', '=', tenantId).where('action_id', '=', def.id).where('idem_key', '=', key).executeTakeFirstOrThrow();
+  if (prev.request_hash !== run.inputHash) throw Errors.idempotencyConflict();
+  // [2026-11-30 05:12 PM Johnny Chu - Chu Hoàng Anh] S007-T-8 — chủ chốt: khoá vẫn theo (đơn vị, action, khoá) như chuẩn §8, nhưng người gọi khác người lần đầu ⇒ xung đột,
+  // không phát lại phản hồi của người kia (trước đây: người 2 dùng trùng khoá nhận kết quả của người 1, lệnh của người 2 không chạy).
+  if (prev.actor !== (run.auth?.actor ?? 'public')) throw Errors.idempotencyConflict('Idempotency-Key này đã được người khác dùng cho thao tác này — tạo khoá mới cho lần gửi của bạn');
+  // Gửi lặp không ghi bằng chứng mới: trả lại biên nhận của lần đầu.
+  const ev = await trx.selectFrom('audit_logs').select(['id', 'hash', 'created_at'])
+    .where('tenant_id', '=', tenantId).where('action', 'in', ids).where('idempotency_key', '=', key).where('result_ok', '=', true) // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action
+    .orderBy('id', 'desc').executeTakeFirst();
+  const receipt = ev ? { evidenceId: ev.id, hash: ev.hash ?? '', at: new Date(ev.created_at).toISOString() } : undefined;
+  return { data: prev.response, status: prev.status_code, meta: { ...run.meta, idempotency: 'replayed' as const, ...(receipt ? { receipt } : {}) } };
+}
+
+// [2026-11-17 05:30 PM khanhtd] NT-HT-003 — GĐ4 (H14): chi nhánh của bản ghi phải trong phạm vi của người gọi (chỉ khi người gọi bị giới hạn)
+async function assertBranchScope(def: AnyActionDef, ctx: ActionContext, input: unknown): Promise<void> {
+  if (!def.branchOf || !ctx.branchScope) return;
+  const got = await def.branchOf(ctx, input as never);
+  const ds = typeof got === 'string' ? [got] : [...(got ?? [])];
+  const ngoai = ds.filter((c) => !ctx.branchScope!.includes(c));
+  if (ngoai.length) throw Errors.forbidden(`Bạn không làm việc ở chi nhánh ${ngoai.join(', ')} — chỉ ở: ${ctx.branchScope.join(', ')} (BRANCH_OUT_OF_SCOPE)`);
+}
+
+/** Sau handler, trong giao dịch: ghế đã giới hạn chỗ, khuôn output (test), chạy thử ⇒ huỷ, bằng chứng, lưu phản hồi cho khoá. */
+async function finishInTransaction<I extends z.ZodObject, O extends z.ZodTypeAny>(trx: ActionTx, def: ActionDef<I, O>, run: ActionRun, output: z.infer<O>): Promise<ActionResult<z.infer<O>>> {
+  if (def.seat && run.auth?.kind === 'user' && !placeChecked(trx)) throw new Error(`Action ${def.id} declares seat but its handler never limited itself to a place: use ctx.seat.require(…) or workspaceWhere(ctx, …)`);
+  // STD-ACT-3: phản hồi đúng khuôn output — kiểm khi chạy test (CONF-RUN-3), không tốn ở bản chạy thật.
+  if (env.NODE_ENV === 'test') {
+    const checked = def.output.safeParse(output);
+    if (!checked.success) throw new Error(`Action ${def.id} trả sai khuôn output: ${checked.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
+  }
+  if (run.dryRun) throw new DryRunRollback(output);
+  const result = { data: output, status: run.status, meta: { ...run.responseMeta, ...run.meta } as ActionResult['meta'] };
+  if (run.evidenceOn) result.meta = { ...run.responseMeta, ...run.meta, receipt: await writeSuccessEvidence(trx, def, run, output) };
+  if (run.key) {
+    await trx.updateTable('action_requests').set({ response: JSON.stringify(redactSecrets(output ?? null)), status_code: run.status })
+      .where('tenant_id', '=', run.tenantId).where('action_id', '=', def.id).where('idem_key', '=', run.key).execute();
+  }
+  return result;
+}
+
+/** Bằng chứng của lần ghi thành công (mã đối tượng từ khai báo hoặc `output.id`, ghi chú, quyết định quyền). */
+function writeSuccessEvidence(trx: ActionTx, def: AnyActionDef, run: ActionRun, output: unknown): Promise<EvidenceReceipt> {
+  const objectId = def.evidence?.objectId?.(run.input as never, output) ?? (output as { id?: unknown } | null)?.id;
+  return writeEvidence(trx, run.evidence(objectId, { ok: true }, withAuthz((() => { const n = withAuditNotes(run.notes, run.scope); return n ? { input: run.input, notes: n } : { input: run.input }; })(), run.scope)));
+}
+
+/** Sau commit: việc afterCommit (lỗi chỉ cảnh báo), đếm, đẩy sổ dùng thư viện. */
+async function afterSuccess(def: AnyActionDef, run: ActionRun, idempotency: 'replayed' | undefined): Promise<void> {
+  for (const fn of run.committed) { try { await fn(); } catch (e) { process.emitWarning(`afterCommit của ${def.id} lỗi: ${(e as Error).message}`); } }
+  metrics.actions.inc({ action: def.id, result: 'ok', code: '' });
+  // [2026-11-01 12:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-018 — bizcity_idempotency_requests_total: đếm sau commit (new / replayed), xung đột khoá ở nhánh lỗi
+  if (run.key) metrics.idempotency.inc({ result: idempotency === 'replayed' ? 'replayed' : 'new' });
+  await flushLibraryUsageIfDue(db);
+}
+
+/** Lỗi: chạy thử ⇒ trả kết quả; còn lại đếm, ghi bằng chứng thất bại (lỗi trong handler) ở giao dịch riêng, ném lỗi gốc. */
+async function afterFailure<O extends z.ZodTypeAny>(err: unknown, def: AnyActionDef, run: ActionRun): Promise<ActionResult<z.infer<O>>> {
+  await flushLibraryUsageIfDue(db);
+  if (err instanceof DryRunRollback) return { data: err.output as z.infer<O>, status: 200, meta: { ...run.responseMeta, ...run.meta, dryRun: true } };
+  if (run.key && err instanceof AppError && err.code === ERROR_CODES.IDEMPOTENCY_CONFLICT) metrics.idempotency.inc({ result: 'conflict' });
+  metrics.actions.inc({ action: def.id, result: 'error', code: errorCodeOf(err) });
+  // Thất bại trong handler: giao dịch đã huỷ → ghi bằng chứng "result_ok = false" ở giao dịch riêng. Ghi lỗi thì vẫn ném lỗi gốc.
+  if (run.inHandler && run.evidenceOn) await writeFailureEvidence(err, run);
+  throw err;
+}
+
+const errorCodeOf = (err: unknown): string => (err instanceof AppError ? err.code : err instanceof z.ZodError ? ERROR_CODES.VALIDATION : ERROR_CODES.INTERNAL);
+
+/** Bằng chứng "result_ok = false" ở giao dịch riêng; lỗi ghi thì bỏ qua (lỗi gốc vẫn được ném). */
+async function writeFailureEvidence(err: unknown, run: ActionRun): Promise<void> {
+  const code = errorCodeOf(err);
+  const n = run.notes;
+  const who = Object.fromEntries(Object.entries({ seat: n.seat, sittingSeat: n.sittingSeat, sittingSeatIssue: n.sittingSeatIssue, machine: n.machine }).filter(([, v]) => v !== undefined)); // BL-29
+  await db.transaction().execute((trx) => writeEvidence(trx, run.evidence((run.input as { id?: unknown }).id, { ok: false, code }, withAuthz({ input: run.input, message: (err as Error).message, ...(Object.keys(who).length ? { notes: who } : {}) }, run.scope))))
+    .catch(() => undefined);
+}
+/** ctx của handler (ACTION §3): danh tính, quyền / ghế, dữ liệu, bằng chứng, sự kiện, cổng, dịch vụ, chứng từ. Thứ tự khoá như trước. */
+async function actionContext(trx: ActionTx, def: AnyActionDef, call: ActionCall, o: { run: ActionRun; gate: Awaited<ReturnType<typeof seatGate>> | null }): Promise<ActionContext> {
+  const { run, gate } = o;
+  const { auth, tenantId, dryRun, notes } = run;
+  const portCall: PortCall = { tx: trx, auth, tenantId, actionId: def.id, effect: def.effect, dryRun };
+  // [2026-12-06 10:00 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-14 L-177 — cổng của module đã tắt (tên cổng `<module>.…`, cùng luật chủ = tiền tố như action STD-ACT-6)
+  //   ⇒ MODULE_DISABLED. ctx.port đồng bộ nên đọc tập module tắt trước (đệm; rỗng ngay khi không module nào được gác).
+  const portOff = await disabledGatedModules(tenantId || undefined, trx);
+  // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — a named seat only narrows: the right must also come from that seat, and the seat goes into the evidence
+  const ctxMeta = makeMeta(def.id, run.responseMeta);
+  const ctx: ActionContext = {
+    ...identityPart(call, run),
+    ...accessPart(trx, def, auth, gate),
+    data: {
+      tx: trx,
+      // [2026-11-02 10:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W4: tách ra asModuleRole (dùng chung với subscriber, hook)
+      module: (fn) => asModuleRole(trx, def.id.split('.')[0]!, () => fn(trx)),
+      item: (fn) => inSavepoint(trx, fn),
+    },
+    evidence: { note: (k, v) => { notes[k] = v; } },
+    afterCommit: (fn) => { run.committed.push(fn); },
+    userMeta: userMetaFor(trx, tenantId, auth?.kind === 'user' ? auth.actor : ''), // [2026-12-01 10:55 PM Johnny Chu - Chu Hoàng Anh] S003-2
+    meta: ctxMeta,
+    libraries: makeLibraryContext({ trx, tenantId, actionId: def.id, dryRun, note: (k, v) => { notes[k] = v; }, meta: (k, v) => ctxMeta(k, v) }),
+    events: eventsPart(trx, def, call, run),
+    port: (key) => {
+      const owner = key.name.split('.')[0]!;
+      if (portOff.has(owner)) throw Errors.moduleDisabled(owner);
+      return resolvePort(key, portCall);
+    },
+    ...servicesPart(trx, def, run),
+    documents: documentsPart(trx, def, call, run),
+    trace: tracePart(def),
+    get legacyAuth() {
+      if (!auth) throw Errors.unauthorized();
+      return auth;
+    },
+    http: call.http ?? null, // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6
+  };
+  return ctx;
+}
+
+/** ctx: người gọi, đơn vị, mã yêu cầu, khoá idempotency, chạy thử. */
+function identityPart(call: ActionCall, run: ActionRun): Pick<ActionContext, 'actor' | 'tenant' | 'requestId' | 'idempotencyKey' | 'dryRun'> {
+  const auth = run.auth;
+  return {
+    actor: { id: auth?.actor ?? 'public', name: auth?.actorName ?? '', kind: auth?.kind ?? 'user' },
+    tenant: { id: run.tenantId },
+    requestId: call.requestId,
+    ...(run.key ? { idempotencyKey: run.key } : {}), // [2026-12-04 07:21 PM Johnny Chu - Chu Hoàng Anh] S005-F8-2 — khoá của lời gọi cho khoá con theo dòng
+    dryRun: run.dryRun,
+  };
+}
+
+/** ctx: can / seat / authz / branchScope — ghế có tên chỉ thu hẹp. */
+function accessPart(trx: ActionTx, def: AnyActionDef, auth: AuthContext | undefined, gate: Awaited<ReturnType<typeof seatGate>> | null): Pick<ActionContext, 'can' | 'seat' | 'authz' | 'branchScope'> {
+  const seat = gate?.seat ?? null;
+  return {
+    can: (p) => (def.seat && seat ? seat.can(p) : !!auth?.permissions.has(p) && (!seat || seat.can(p))),
+    seat,
+    authz: { require: async (p, resource, purpose) => { if (!auth) throw Errors.unauthorized(); if (seat) await seat.require(p, resource, purpose); else await requireDocument(auth, p, resource, purpose, trx); } }, // [2026-12-20 08:40 PM Johnny Chu - Chu Hoàng Anh] L1-03
+    branchScope: gate?.branchCodes ? gate.branchCodes.filter((c) => !auth?.branchScope || auth.branchScope.includes(c)) : auth?.branchScope ?? null, // [2026-11-17 05:30 PM khanhtd] NT-HT-003 — GĐ4: phạm vi chi nhánh do lớp phân quyền đặt
+  };
+}
+
+/** ctx.events: chỉ phát sự kiện của chính module (STD-EVT-3). */
+function eventsPart(trx: ActionTx, def: AnyActionDef, call: ActionCall, run: ActionRun): ActionContext['events'] {
+  const auth = run.auth;
+  return {
+    emit: (type, data, o) => {
+      const mod = def.id.split('.')[0]!;
+      if (!type.startsWith(`${mod}.`)) throw new Error(`Action ${def.id} chỉ phát sự kiện ${mod}.* (STD-EVT-3), không phát ${type}`);
+      return emitEvent(trx, {
+        tenantId: run.tenantId, type, data, subject: o.subject, version: o.version, dedupeKey: o.dedupeKey, source: mod,
+        actor: { kind: call.via ? 'ai' : auth?.kind ?? 'user', id: auth?.actor ?? 'public' },
+      });
+    },
+  };
+}
+
+/** ctx: settings / secrets / notify / actions của module. */
+function servicesPart(trx: ActionTx, def: AnyActionDef, run: ActionRun): Pick<ActionContext, 'settings' | 'secrets' | 'notify' | 'actions'> {
+  const { auth, tenantId } = run;
+  return {
+    settings: { get: (key) => readSetting(trx, tenantId, def.id.split('.')[0]!, key) },
+    // [2026-11-25 11:32 PM Võ Hoàng] FLOW — platform.secrets: ctx.secrets — module = tiền tố id action, chỉ tên đã khai, action đọc không ghi được (đóng góp)
+    secrets: secretsFor(trx, { tenantId, module: def.id.split('.')[0]!, actor: auth?.actor ?? 'public', declared: moduleSecretDecls(def.id.split('.')[0]!), readOnly: def.effect !== 'write' }),
+    notify: { send: (n) => sendNotification(trx, tenantId, def.id.split('.')[0]!, n) },
+    actions: {
+      call: (id, input) => {
+        if (!auth) throw Errors.unauthorized();
+        return callAction(id, input, auth);
+      },
+    },
+  };
+}
+
+/** ctx.documents: chứng từ của chính module (ghi chỉ trên docRef của module). */
+function documentsPart(trx: ActionTx, def: AnyActionDef, call: ActionCall, run: ActionRun): ActionContext['documents'] {
+  const { auth, tenantId } = run;
+  const mod = def.id.split('.')[0]!;
+  const actor = auth?.actor ?? 'public';
+  const own = (ref: DocRef, what = 'docRef') => {
+    if (docRefModule(ref) !== mod) throw Errors.validation(`Action ${def.id} chỉ ghi chứng từ của module ${mod} (${what} ${ref})`);
+  };
+  return {
+    nextNumber: (series, o) => documents.nextNumber(trx, tenantId, mod, series, o),
+    saveVersion: async (ref, snapshot) => { own(ref); return (await documents.saveVersion(trx, tenantId, ref, snapshot, actor)).version; },
+    versions: (ref) => documents.versions(trx, tenantId, ref),
+    link: (from, to, role) => { own(from, 'from'); return documents.link(trx, tenantId, from, to, role, actor); },
+    links: (ref) => documents.links(trx, tenantId, ref),
+    attach: async (ref, file, m) => { own(ref); const { created: _c, ...a } = await documents.attach(trx, tenantId, ref, file, m ?? {}, actor); return a; },
+    attachments: (ref) => documents.attachments(trx, tenantId, ref),
+    sign: (ref, role) => { own(ref); return documents.sign(trx, tenantId, ref, role, { actor, name: auth?.actorName ?? actor, kind: call.via ? 'ai' : auth?.kind ?? 'public' }); },
+    signatures: (ref) => documents.signatures(trx, tenantId, ref),
+    unsign: (ref, role) => { own(ref); return documents.unsign(trx, tenantId, ref, role, { actor, role: auth?.role ?? null }); },
+    create: (type, inp) => { if (type.split('.')[0] !== mod) throw Errors.validation(`Action ${def.id} chỉ tạo chứng từ của module ${mod} (loại ${type})`); return documentSpine.create(trx, tenantId, type, inp, actor); },
+    get: (ref) => documentSpine.get(trx, tenantId, ref),
+    update: (ref, p) => { own(ref); return documentSpine.update(trx, tenantId, ref, p, actor); },
+    transition: (ref, verb, inp) => {
+      own(ref);
+      if (!auth) throw Errors.unauthorized();
+      return documentSpine.transition(trx, tenantId, ref, verb, workflowActor(auth), inp);
+    },
+    note: (ref, body) => documentSpine.note(trx, tenantId, ref, body, actor),
+    archive: (ref, reason) => { own(ref); return documentSpine.archive(trx, tenantId, ref, actor, reason); },
+    restore: (ref) => { own(ref); return documentSpine.restore(trx, tenantId, ref, actor); },
+    activities: (ref) => documentSpine.activities(trx, tenantId, ref),
+  } satisfies ActionContext['documents'];
+}
+
+/** ctx.trace.step: span con theo tên bước. */
+function tracePart(def: AnyActionDef): ActionContext['trace'] {
+  return {
+    step: (name, fn) => {
+      const mod = def.id.split('.')[0]!;
+      if (!STEP_RE.test(name)) throw new Error(`ctx.trace.step: tên bước "${name}" phải dạng chữ thường, số, gạch ngang, chấm (vd tinh-thue)`);
+      return withSpan(`step ${mod}.${name}`, { attributes: { 'bizcity.module': mod, 'bizcity.step': name } }, () => fn());
+    },
+  };
 }
 
 // [2026-10-31 10:20 PM Johnny Chu - Chu Hoàng Anh] PHASE-012 — callAction: module gọi action đọc công khai của module khác theo mã (STD-MOD-3), thay import code chéo
