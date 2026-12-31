@@ -20,6 +20,10 @@ copy of production before you switch.
 6. Optional but recommended: give the runtime role its own login (§10).
 7. Before relying on `instance backup`, install the PostgreSQL client tools of the server's major version where it runs (§14).
 8. With sign-in on, check who holds `users:read` / `users:write`: user administration and roles are now mounted (§15).
+9. If a client validates OpenAPI or MCP output schemas strictly, re-generate or re-check it: collection fields and list rows now carry their JSON type (§16).
+10. If your app imports an installed module but does not pass it to `createServer`, rebuild `bizcity.lock.json` once, or production refuses to start with `UAR_LOCK_DRIFT` (§9, Security fixes L-318). <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
+
+11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
 
 ## Breaking: what can stop working
 
@@ -108,6 +112,9 @@ login. No migration.
 | <!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 --> A write on a full database disk (SQLSTATE 53100) answers 503 `NOT_READY` `DB_DISK_FULL` with a remedy instead of 500 `INTERNAL_ERROR`. | #1309 | free or grow the PostgreSQL disk; a client may retry (`NOT_READY` is retryable) |
 | After `instance restore` and before `migrate apply`, requests answer 503 `NOT_READY` `RUNTIME_ROLE_NO_GRANTS` instead of 422 `POSTING_FAILED`. | #1142 | run `bizcity migrate apply` with `APP_RUNTIME_ROLE` |
 | A placed deny (branch / warehouse / unit) now also counts for a tenant-wide holder, behind the tenant setting `bizcity.authz.placed_deny`, **default `shadow`** (answer unchanged, differences counted). | #1202 | review `GET /api/v1/system/authz-shadow`, then set `on` |
+| <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
+| <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
+| <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 ## Not breaking, but you probably want to act
@@ -195,6 +202,27 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
 - An app that manages users itself passes `userAdmin: false`. An app action with the same id as a core one is kept instead of the core's.
 - Guide: [docs/guides/USERS-ROLES.md](guides/USERS-ROLES.md).
 
+### 16. OpenAPI and MCP describe collection fields and list rows with their JSON type (OB07-R2b)
+
+<!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
+Before, a `defineEntity` collection published every field of its get / create / update / archive output as "any value", and a generated list
+action published its rows as an open record. Now:
+
+- **Entity output.** Each field has its JSON type: text, code, ref and date ⇒ `string`; number and money ⇒ `number`; bool ⇒ `boolean`;
+  enum ⇒ `string` with its values. A field is `null`-able when it is optional without a default, and a sensitive number, money or bool field
+  is `null`-able too (masking turns it into `null`). A sensitive enum is a plain `string` (the mask is not one of the values).
+- **List rows.** `data` items are an object with `id` (`string`) and every listed column with its type; derived keys such as
+  `<ref>__display` stay open. Columns of a hand-written `defineListAction` are `null`-able unless the column says `nullable: false` (new
+  optional `ListColumn` field).
+- **Same shapes in MCP** `outputSchema` (it is built from the same output schema).
+- **No behaviour change.** Responses are the same; the types are documentation (`z.unknown().meta(…)`), so the runtime and the test-time
+  output check accept what they accepted before.
+
+**What to do:** nothing for most hosts. A client that validates responses against the document strictly will now check these types: if your
+database holds `NULL` in a column the collection declares required or with a default (for example rows written by hand-written SQL),
+such a client will reject the row; fix the data or declare the field optional. Re-run `bizcity client types` to get typed rows
+(`createClient<Actions>()`).
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
@@ -210,10 +238,69 @@ No provider ships yet, so such a grant is stored and listed but grants nothing (
   - **Now.** `mountActions(app, defs)` records the actions on the app (child contexts inherit them). MCP reads only that list and fails
     closed; OpenAPI reads it too, falling back to the process list on an app with nothing recorded, because it only documents. New exports:
     `mountedActions(app)` (the recorded actions, or `undefined`) and `actionsOf(app)` (the recorded actions, else the process list).
-  - **Known debt, not fixed in #1307 (L-316, next PR).** `callAction`, `/system/capabilities`, the registry index and
-    `registrySnapshot().digest` (the module lock) still read the process-wide registry. Until it lands, do not rely on them to tell two
-    servers of one process apart; one server per process avoids it.
-  - Test: `packages/platform/test/l315-registry-per-server.test.mjs` (three Fastify apps in one process, Postgres as `oc_app`).
+  <!-- [2026-12-31 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-316 -->
+  - **Debt left by #1307, closed by L-316 (#1317, 84fe0cf3).** `callAction`, the registry index and `registrySnapshot().digest` (the
+    module lock) read the process-wide registry until #1317; see the next entry. On a release that has #1307 but not #1317, do not rely on
+    them to tell two servers of one process apart; one server per process avoids it.
+  <!-- [2026-12-31 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server -->
+- **The rest of the per-server scope (L-316, #1317, 84fe0cf3).**
+  - Inside a request (an HTTP route of `mountActions`, or an MCP tool), `callAction(id)` only reaches actions mounted on the serving server. A
+    call to an action that only another `createServer` mounted answers `NOT_FOUND`. Outside a request (jobs, CLI, boot) it behaves as before.
+  - `core.meta.registry` lists the serving server's actions, and `createServer` computes the lock digest (`server.status().registry`) and the
+    registry findings over the actions mounted on its own app.
+  - The per-app record is now kept per HTTP server, so actions mounted inside a child plugin context (for example in `extend`) belong to the
+    server: MCP lists them and the digest covers them. Before, they were recorded only on the child context.
+  - `/system/capabilities` was listed as debt by mistake: the core has no such route.
+  - New exports: `servingActions()` (the serving server's actions inside a request, else `undefined`) and `runWithActions(defs, fn)`.
+    The type `RegistryScope` is exported too. `registrySnapshot`, `describeRegistry` and `checkRegistry` take an optional `actions` list.
+  - **What to do:** nothing for one server per process: every action is mounted on that server, so the digest is unchanged and an existing
+    `bizcity.lock.json` does not drift. The digest's non-action entries (entities, screens, permissions, roles, hooks, jobs, ports) are scoped
+    to the server by L-318, below. <!-- [2026-12-31 03:52 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318: no longer open -->
+  - Tests: `packages/platform/test/l315-registry-per-server.test.mjs` (MCP) and `packages/platform/test/l316-registry-per-server.test.mjs`
+    (`callAction`, registry index, child-context mount), three Fastify apps in one process, Postgres as `oc_app`.
+
+<!-- [2026-12-31 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0, L-319) -->
+- **Every pool checkout writes the RLS state from scratch (L-319).**
+  - *What was exposed:* the checkout of `db` never reset `bizcity.tenant_scope`, and it re-set `bizcity.tenant_id` only when its cached key changed. A session-level `set_config(…, false)` left on a pooled connection therefore survived into the next request on that connection. That request could belong to another tenant, so it would see every tenant (`tenant_scope = 'all'`) or the wrong one. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. No core code path did it.
+  - *Now:* one statement per checkout sets `tenant_scope` to `''`, sets `tenant_id` and the working branch to this request's values, and sets the role again when `DB_SET_ROLE` is set. `withSystemScope` and migrations are unchanged.
+  - *Cost:* one more database round trip on checkouts that used to hit the cache, about +1 ms per checkout on a Windows host talking to Docker (median of 2000 checkouts). Nothing to change in your app.
+  - The wider question, whether the runtime role should be able to open system scope at all, is waiting on the owner (draft #1314).
+  - Test: `packages/platform/test/pool-state-reset.test.mjs`.
+
+  <!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
+- **The lock covers only the modules this server runs (L-318, #1322, 45ed0e4c).**
+  - `createServer` now records which modules it loaded. Its lock digest (`server.status().registry`), `core.meta.registry` and the registry
+    findings leave out the entries (module, entity, screen, permission, role, hook, job, port…) of a module this server did not load:
+    one that another server in the same process loaded, or one that is installed in the database but was not passed to this server.
+  - Two servers in one process: each lock now describes its own modules, and it is the same whichever server starts first.
+  - **One case changes `bizcity.lock.json` once:** a single server whose app imports the code of an installed module (it is in
+    `module_registry`) but does not pass that module to `createServer`. Before, the lock listed that module's entities and screens although
+    the module was not running. Now they are left out, so the `registry` value of the lock changes once and stays the same after that.
+    In production the server refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt.
+  - **What to do in that case:** rebuild the lock once from reviewed sources (`computeLock({ registry: server.status().registry })`, as for
+    any lock change) and commit it. The removed entries described code that was not running, so nothing that ran is lost.
+  - **Every other single-server app:** the digest is byte-identical, so the existing lock does not drift. The test checks this against the
+    process-wide digest (the algorithm before this change).
+  - New exports: `recordServerModules(app, loaded, unloaded, installed)` and `releaseServerModules(app)` (createServer calls both),
+    `servingServer()`, `runWithActions(defs, fn, app?)`, and an optional `server` on `registrySnapshot` / `describeRegistry` / `checkRegistry`.
+  - The screens, menus and entity metadata follow the same per-server set since L-323, below. <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server: was "still process-wide" -->
+  - Test: `packages/server/test/registry-two-servers.test.mjs` (real `createServer` in child processes, Postgres as `oc_app`).
+  <!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server -->
+- **Screens, menus and entity metadata follow the modules of the serving server (L-323).**
+  - The set of modules a server planned but could not load (`markModulesUnloaded`, L-179) was one per process, so a second `createServer`
+    replaced the first one's set. The first server's screens, menu and entity metadata then showed again a module it could not load, and
+    also showed the other server's modules.
+  - Now, inside a request, `unloadedModules()`, `disabledGatedModules()` and `assertModuleKeyEnabled()` read the serving server's own
+    set. It covers modules planned but not loaded, installed but not passed to this server, and loaded only by another server. Without a
+    record (no `createServer`, CLI, boot code), they read the process-wide set as before.
+  - The per-tenant on/off switches stay in the database: two servers on one database share them, as designed.
+  - Unchanged: code that is imported but was never planned by any server nor installed still shows, as it does with a single server.
+    Hiding it would make a server's boot lock depend on which server starts first. <!-- [2026-12-31 04:01 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 -->
+  - One server: no change, except the L-318 edge case (an installed module whose code is imported but not passed to `createServer`). Its
+    screens and entities are now hidden too, like its lock entries.
+  - New exports: `serverOffModules(server)` and `servingScope` (`core/serving-scope`). `recordServerModules` / `releaseServerModules` now
+    live in `module-registry` and are still exported from `registry-index`.
+  - Test: `packages/server/test/modules-off-two-servers.test.mjs` (child processes, Postgres as `oc_app`).
 
 ## New and off by default
 
@@ -224,4 +311,4 @@ parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). 
 
 ## Not in this draft yet
 
-- L-316: `callAction`, `/system/capabilities`, the registry index and the lock digest per server (OB-L1, next PR). Add it to the security entry when it merges.
+- Nothing open from L-315…L-318. <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->

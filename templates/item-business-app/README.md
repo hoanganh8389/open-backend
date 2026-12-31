@@ -16,9 +16,9 @@ The mold for **business code written on the Universal Item Framework** (`bizcity
 | `test/gate.test.mjs` | runs `kiem-uif-ung-dung --strict` on this app; no database needed |
 
 ## Use it
-1. `OPENSILK_CORE=<your open-silk clone, built>` if the app is outside the repo.
+1. `OPENSILK_CORE=<your open-backend clone, built>` if the app is outside the repo.
 2. Rename `mine` (types, module prefix, subscriber id); put your tables + migrations where `step.mjs` and `posting.mjs` say.
-3. Check: `node --test --test-concurrency=1 "test/*.test.mjs"` (database tests need `TEST_DATABASE_URL`), and in CI `node <open-silk>/tools/kiem-uif-ung-dung.mjs --app . --strict`.
+3. Check: `node --test --test-concurrency=1 "test/*.test.mjs"` (database tests need `TEST_DATABASE_URL`), and in CI `node <open-backend>/tools/kiem-uif-ung-dung.mjs --app . --strict`.
 
 **An app that already exists** (written before the rule): copy `tools/kiem-uif-ung-dung.mjs` usage — run it without `--strict`, `--ghi` once to write `bizcity.uif-no.json`, then `--check` style runs fail only when a count goes **up** or a **new** file breaks a rule. Code you write from now on has no debt.
 
@@ -32,7 +32,7 @@ Declare your own text in Vietnamese and English with the core's `defineMessages`
 
 <!-- [2026-12-14 11:09 PM Johnny Chu - Chu Hoàng Anh] LINT-12 -->
 
-This app starts with [OpenSilk Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-silk (after `pnpm install`) next to the app, then run this before each pull request:
+This app starts with [Open Backend Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-backend (after `pnpm install`) next to the app, then run this before each pull request:
 
 ```bash
 node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main

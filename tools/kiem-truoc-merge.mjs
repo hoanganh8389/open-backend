@@ -8,6 +8,7 @@
 //   node tools/kiem-truoc-merge.mjs --nhom truoc      chỉ nhóm không cần dist (test:chuoi chạy trước build)
 //   node tools/kiem-truoc-merge.mjs --nhom sau        chỉ nhóm cần dist (test:chuoi chạy sau build)
 //   node tools/kiem-truoc-merge.mjs --strict          máy kiểm bị SKIP (thiếu bizcity-platform) cũng tính KHÔNG ĐẠT
+//   node tools/kiem-truoc-merge.mjs --base <ref>      gốc so sánh của kiem-lean-code --changed (mặc định merge-base của HEAD với origin/main)
 //   node tools/kiem-truoc-merge.mjs --danh-sach <json>   thay danh sách (chỉ để test): [{ ten, tep, doi?, nhom?, muc?, canNen? }]
 //
 //   Mức: "chan" = chặn merge · "bao" = chạy và in kết quả, không chặn (chủ / điều phối chưa cho chặn — ghi lý do ở cột ghiChu).
@@ -15,13 +16,14 @@
 //   Máy kiểm cần bizcity-platform (canNen) chạy khi có BIZCITY_PLATFORM_DIR hoặc ../bizcity-platform; không có ⇒ SKIP (SKIP ≠ ĐẠT).
 //   Thoát: 0 ĐẠT · 1 KHÔNG ĐẠT · 2 tham số sai.
 //
-//   kiem-lean-code cần bộ phân tích ở tools/lean-code (ngoài workspace, ADR-0002): cài một lần bằng `(cd tools/lean-code && npm ci)` (eslint, jscpd,
-//   depcruise). Chưa cài ⇒ SKIP, không bao giờ ĐẠT.
+//   kiem-lean-code cần bộ phân tích ở tools/lean-code (ngoài workspace, ADR-0002).
+//   [2026-12-31 04:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE (a, OB-L0 duyệt) — thiếu `tools/lean-code/node_modules` ⇒ cổng tự `npm ci` theo lockfile đã ghim (không thêm phụ thuộc), rồi chạy;
+//   trước đây mọi worktree mới đều SKIP và nợ tăng 3 tuần không ai thấy (L-322). Cài hỏng ⇒ SKIP kèm lý do, không bao giờ ĐẠT. Mức vẫn "bao".
 //   Dòng cuối luôn in: `FAIL chặn <n> · SKIP <n> · PASS <n>` (+ số máy kiểm mức báo hỏng).
 //   Không có trong cổng (cần tham số / CSDL / chậm, chỉ báo cáo): kiem-ke-thua, kiem-ban-phat-hanh, kiem-repo-khach chạy tay (cần app / bản phát hành;
 //   trong cổng nó chạy qua bien-nhan-tai-dung --check cho templates/* + examples/*, LEAN-07),
 //   kiem-lean, kiem-luoc-do (cần CSDL), kiem-uif-ung-dung --app (cần app), kiem-thu-vien (chỉ báo cáo, ~17 s).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,6 +46,9 @@ export const DANH_SACH = [
   // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — dấu xung đột merge (`<<<<<<<` / `>>>>>>>` / `|||||||` đầu dòng) trong tệp chữ được git theo dõi; chặn.
   //   #1245: một lần merge main để sót dấu trong CHANGELOG.md, đã commit + push mà cổng vẫn ĐẠT
   { ten: 'kiem-dau-xung-dot', tep: T('kiem-dau-xung-dot.mjs') },
+  // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — chữ người dùng thấy (CLI, khuôn app, gợi ý lỗi, console) không còn tên cũ open-silk; định danh ổn định được phép; chặn
+  { ten: 'kiem-ten-cu --self-test', tep: T('kiem-ten-cu.mjs'), doi: ['--self-test'] },
+  { ten: 'kiem-ten-cu', tep: T('kiem-ten-cu.mjs') },
   { ten: 'kiem-lien-ket', tep: T('kiem-lien-ket.mjs') },
   { ten: 'kiem-bao-mat --check', tep: T('kiem-bao-mat.mjs'), doi: ['--check'] },
   { ten: 'kiem-ranh-gioi --check', tep: T('kiem-ranh-gioi.mjs'), doi: ['--check'] },
@@ -63,10 +68,15 @@ export const DANH_SACH = [
   { ten: 'kiem-action-mot-lan --self-test', tep: T('kiem-action-mot-lan.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-action-mot-lan', tep: T('kiem-action-mot-lan.mjs') },
   { ten: 'opensilk-template list', tep: T('opensilk-template.mjs'), doi: ['list'] },
+  // [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 — luật 'không vendor lõi' của AT-01 trên khuôn tarball-app (vài ms; AT-01 cần tarball nên ở ngoài cổng); chặn
+  { ten: 'kiem-khuon-tro-loi', tep: T('kiem-khuon-tro-loi.mjs') },
   { ten: 'kiem-chu-thanh-phan --strict', tep: T('kiem-chu-thanh-phan.mjs'), doi: ['--strict'], muc: 'bao', ghiChu: 'chủ chưa cho chặn (ADR-0025 Q-0025-2)' },
   // [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n CHẶN (OB-L0, sau #1146 trả 2 phát hiện); thiếu bộ kiểm ⇒ SKIP, không bao giờ ĐẠT
   { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, ghiChu: 'cần bộ kiểm của bizcity-platform: BIZCITY_PLATFORM_DIR=<bản sao bizcity-platform main>' },
-  { ten: 'kiem-lean-code --check', tep: T('kiem-lean-code.mjs'), doi: ['--check'], canNen: true, muc: 'bao', ghiChu: 'mức báo; cài bộ phân tích: (cd tools/lean-code && npm ci)' },
+  { ten: 'kiem-lean-code --check', tep: T('kiem-lean-code.mjs'), doi: ['--check'], canNen: true, muc: 'bao', caiNpm: path.join(ROOT, 'tools', 'lean-code'), ghiChu: 'mức báo: nợ cũ toàn repo; cổng tự npm ci tools/lean-code khi thiếu' },
+  // [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) — chỉ tệp PR đụng (so với gốc = merge-base với origin/main): nợ mới / nợ tăng ⇒ CHẶN.
+  //   Nợ đã có trong tệp đụng tới mà sổ chưa ghi cũng tính: lane đụng tệp nào trả nợ tệp đó (tools/lean-code/README.md). Quét đủ (--check) ở trên vẫn mức báo.
+  { ten: 'kiem-lean-code --changed', tep: T('kiem-lean-code.mjs'), doi: ['--changed', '{base}'], canNen: true, caiNpm: path.join(ROOT, 'tools', 'lean-code'), ghiChu: 'chặn: nợ mới / tăng trong tệp PR đụng; trả trong PR (tools/lean-code/README.md)' },
   // Cần dist (sau `pnpm run build`).
   { ten: 'kiem-css --check', tep: T('kiem-css.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'kiem-uif', tep: T('kiem-uif.mjs'), nhom: 'sau' },
@@ -86,10 +96,42 @@ export function lyDoTrongChu(chu) {
 const arg = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : undefined; };
 const co = (k) => process.argv.includes(k);
 
-function chay(muc, env) {
+// [2026-12-31 04:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE (a, OB-L0 duyệt)
+/**
+ * `dir` có package-lock.json mà chưa có node_modules ⇒ `npm ci` theo lockfile (một lần mỗi thư mục, kể cả khi chạy song song).
+ * @returns {Promise<string|null>} null = sẵn sàng (đã có hoặc vừa cài); chuỗi = lý do cài hỏng (máy kiểm ⇒ SKIP, không ĐẠT)
+ */
+const daCai = new Map();
+export function caiNeuThieu(dir) {
+  if (!daCai.has(dir)) daCai.set(dir, Promise.resolve().then(() => caiMotLan(dir)));
+  return daCai.get(dir);
+}
+function caiMotLan(dir) {
+  if (existsSync(path.join(dir, 'node_modules'))) return null;
+  if (!existsSync(path.join(dir, 'package-lock.json'))) return `thiếu ${path.basename(dir)}/package-lock.json — không cài`;
+  console.log(`kiem-truoc-merge: cài bộ phân tích theo lockfile: npm ci --prefix ${path.relative(ROOT, dir) || dir}`);
+  const r = spawnSync(`npm ci --no-audit --no-fund --prefix "${dir}"`, { shell: true, encoding: 'utf8', timeout: 600_000 });
+  if (r.status === 0 && existsSync(path.join(dir, 'node_modules'))) return null;
+  const duoi = `${r.stderr ?? ''}${r.stdout ?? ''}`.trim().split(/\r?\n/).filter(Boolean).pop() ?? String(r.error ?? '');
+  return `npm ci hỏng (thoát ${r.status}): ${duoi.slice(0, 160)}`;
+}
+
+// [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED — gốc so sánh của máy kiểm có đối số `{base}`
+/**
+ * Gốc so sánh: `base` (ref bất kỳ) đã phân giải, hoặc merge-base của HEAD với origin/main (thiếu ⇒ main).
+ * @returns {string|null} sha, hoặc null khi không xác định được (máy kiểm ⇒ SKIP, không ĐẠT)
+ */
+export function gocSoSanh(cwd, base) {
+  const git = (...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() || null : null; };
+  if (base) return git('rev-parse', '--verify', '--quiet', `${base}^{commit}`);
+  for (const ref of ['origin/main', 'main']) { const sha = git('merge-base', 'HEAD', ref); if (sha) return sha; }
+  return null;
+}
+
+function chay(muc, env, goc) {
   return new Promise((resolve) => {
     const t0 = Date.now();
-    const p = spawn(process.execPath, [muc.tep, ...(muc.doi ?? [])], { cwd: ROOT, env });
+    const p = spawn(process.execPath, [muc.tep, ...(muc.doi ?? []).map((d) => (d === '{base}' ? goc : d))], { cwd: ROOT, env });
     let chu = '';
     p.stdout.on('data', (d) => { chu += d; });
     p.stderr.on('data', (d) => { chu += d; });
@@ -105,12 +147,13 @@ async function main() {
   const dsTep = arg('--danh-sach');
   if (dsTep) {
     const goc = path.dirname(path.resolve(dsTep));
-    ds = JSON.parse(readFileSync(dsTep, 'utf8')).map((m) => ({ ...m, tep: path.resolve(goc, m.tep) }));
+    ds = JSON.parse(readFileSync(dsTep, 'utf8')).map((m) => ({ ...m, tep: path.resolve(goc, m.tep), ...(m.caiNpm ? { caiNpm: path.resolve(goc, m.caiNpm) } : {}) }));
   }
   ds = ds.filter((m) => nhom === 'tat-ca' || (m.nhom ?? 'truoc') === nhom);
   const nen = process.env.BIZCITY_PLATFORM_DIR ?? path.join(ROOT, '..', 'bizcity-platform');
   const coNen = existsSync(nen);
   const env = { ...process.env };
+  const goc = gocSoSanh(ROOT, arg('--base')); // [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED
 
   const kq = new Array(ds.length);
   let i = 0;
@@ -120,7 +163,11 @@ async function main() {
       const m = ds[k];
       if (m.canCsdl && !process.env.TEST_DATABASE_URL) { kq[k] = { m, trang: 'SKIP', lyDo: 'không có TEST_DATABASE_URL — chưa chạy test CSDL' }; continue; }
       if (m.canNen && !coNen) { kq[k] = { m, trang: 'SKIP', lyDo: 'không thấy bizcity-platform (BIZCITY_PLATFORM_DIR)' }; continue; }
-      const r = await chay(m, env);
+      const caiHong = m.caiNpm ? await caiNeuThieu(m.caiNpm) : null; // [2026-12-31 04:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE (a, OB-L0 duyệt)
+      if (caiHong) { kq[k] = { m, trang: 'SKIP', lyDo: caiHong }; continue; }
+      // [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED — cần gốc mà không xác định được ⇒ SKIP (không ĐẠT)
+      if ((m.doi ?? []).includes('{base}') && !goc) { kq[k] = { m, trang: 'SKIP', lyDo: `không xác định được gốc so sánh (${arg('--base') ?? 'merge-base với origin/main'})` }; continue; }
+      const r = await chay(m, env, goc);
       // Máy kiểm của bizcity-platform thoát 2 = không thấy bộ kiểm (bản sao cũ / thiếu công cụ) ⇒ chưa đo, SKIP (≠ ĐẠT).
       if (m.canCsdl && r.ma === 3) { kq[k] = { m, r, trang: 'SKIP', lyDo: r.chu.trim().split(/\r?\n/).pop().slice(0, 200) }; continue; }
       if (m.canNen && r.ma === 2) { kq[k] = { m, r, trang: 'SKIP', lyDo: 'thoát 2: bizcity-platform thiếu bộ kiểm' }; continue; }

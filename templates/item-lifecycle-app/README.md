@@ -2,7 +2,7 @@
 
 <!-- [2026-12-06 01:44 AM Johnny Chu - Chu Hoàng Anh] UIF-OS-6 — README của template item-lifecycle-app; chỗ tên app được thay khi tạo app. -->
 
-An OpenSilk app skeleton for **item lifecycles** (`bizcity_item_lifecycle@1`). It ships the six golden lifecycles — goods, service, consumable, raw material, tool, fixed asset — as **data only**: `bizcity.item-lifecycle.json` declares one type per golden profile, and `item-types.mjs` loads it. There is no SQL, no table and no engine code for the types themselves (UIF-AT01).
+An Open Backend app skeleton for **item lifecycles** (`bizcity_item_lifecycle@1`). It ships the six golden lifecycles — goods, service, consumable, raw material, tool, fixed asset — as **data only**: `bizcity.item-lifecycle.json` declares one type per golden profile, and `item-types.mjs` loads it. There is no SQL, no table and no engine code for the types themselves (UIF-AT01).
 
 ## What you get
 | File | What it is |
@@ -13,7 +13,7 @@ An OpenSilk app skeleton for **item lifecycles** (`bizcity_item_lifecycle@1`). I
 | `test/golden-path.test.mjs` | runs each profile's golden path through the real gate on PostgreSQL, plus the negative cases |
 
 ## Use it
-1. Set where the core is, if this folder is outside the open-silk checkout: `OPENSILK_CORE=<folder of your open-silk clone>` (built with `pnpm install && pnpm run build`).
+1. Set where the core is, if this folder is outside the open-backend checkout: `OPENSILK_CORE=<folder of your open-backend clone>` (built with `pnpm install && pnpm run build`).
 2. Rename the `mine.` keys and the `mine` module prefix to yours; add your own table + migration where `step.mjs` says so.
 3. Check it:
 
@@ -21,7 +21,7 @@ An OpenSilk app skeleton for **item lifecycles** (`bizcity_item_lifecycle@1`). I
    TEST_DATABASE_URL=postgres://<user>:<password>@127.0.0.1:<port>/postgres node --test --test-concurrency=1 "test/*.test.mjs"
    ```
 
-   A skipped test is not a pass. Read `docs/guides/ITEM-LIFECYCLE.md` in the open-silk checkout for the write-action rules, the error table and the optional `ITEM_STATE` / `ITEM_JOURNEY` ports.
+   A skipped test is not a pass. Read `docs/guides/ITEM-LIFECYCLE.md` in the open-backend checkout for the write-action rules, the error table and the optional `ITEM_STATE` / `ITEM_JOURNEY` ports.
 
 This skeleton has no server and no screen. The app file is checked by `node <bizcity-platform>/tools/item-lifecycle-check.mjs --app bizcity.item-lifecycle.json --strict`.
 
@@ -35,7 +35,7 @@ Declare your own text in Vietnamese and English with the core's `defineMessages`
 
 <!-- [2026-12-14 11:09 PM Johnny Chu - Chu Hoàng Anh] LINT-12 -->
 
-This app starts with [OpenSilk Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-silk (after `pnpm install`) next to the app, then run this before each pull request:
+This app starts with [Open Backend Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-backend (after `pnpm install`) next to the app, then run this before each pull request:
 
 ```bash
 node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main

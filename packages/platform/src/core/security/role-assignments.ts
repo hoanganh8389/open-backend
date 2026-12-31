@@ -11,7 +11,8 @@
  * đổi vai trò hoặc luật — không biết ai đang giữ vai trò).
  */
 import { sql } from 'kysely';
-import { parseRuleConditions } from '../authz/store.js';
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C3 — nhập từ conditions.ts (lớp dưới), không qua store.ts ⇒ hết vòng với auth.ts
+import { parseRuleConditions } from '../authz/conditions.js';
 import type { Role } from '../roles.js';
 import { db, type Db } from '../../db/client.js';
 // [2026-11-29 03:50 PM Johnny Chu - Chu Hoàng Anh] S006-C2-1 — đệm vai trò bổ sung dời sang defineCache (ADR-0007): lõi tự ghép site vào khoá; giữ hai chế độ cũ (cùng authz_version + cùng ngày / 15 s)

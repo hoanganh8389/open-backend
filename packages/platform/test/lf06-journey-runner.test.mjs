@@ -35,8 +35,18 @@ test('runner: never PASS on a step it cannot show', () => {
   assert.deepEqual(missing.steps.slice(2).map((s) => s.status), ['blocked', 'blocked']);
   const notRefused = build(j07.steps.map((s) => pass(s.id)));
   assert.equal(notRefused.steps.find((s) => s.id === 'wrong-digest-refused').status, 'fail', 'a negative step must show the refusal');
-  assert.throws(() => build([{ id: 'retrieve', status: 'skip', checks: { ok: true } }]), /not pass \| fail \| blocked/);
+  assert.throws(() => build([{ id: 'retrieve', status: 'maybe', checks: { ok: true } }]), /not pass \| fail \| blocked \| skip/);
   for (const r of [noChecks, falseCheck, missing, notRefused]) { assert.equal(r.result, 'fail'); assert.notEqual(J.journeyStatus(defs, [r]).J07.status, 'PASS'); }
+});
+
+// [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — a step waiting on an owner decision is skip: it needs a reason, carries no check, and the record never passes
+test('runner: skip needs a reason, carries no check and never passes', () => {
+  assert.throws(() => build([{ id: 'retrieve', status: 'skip' }]), /a skip needs a reason/);
+  assert.throws(() => build([{ id: 'retrieve', status: 'skip', detail: 'waits', checks: { ok: true } }]), /a skip needs a reason and carries no check/);
+  const rec = build(j07.steps.map((s) => (s.id === 'use' ? { id: 'use', status: 'skip', detail: 'skipped: waits on the owner' } : pass(s.id, { refused: true }))));
+  assert.equal(rec.steps.find((s) => s.id === 'use').status, 'skip');
+  assert.equal(rec.result, 'fail');
+  assert.notEqual(J.journeyStatus(defs, [rec]).J07.status, 'PASS');
 });
 
 test('runner: an honest failure stays FAIL (a failed or blocked negative step does not turn it into NOT_RUN)', () => {
@@ -79,7 +89,8 @@ test('consumer serves J02, J03, J05, J06, J08 with every defined step', () => {
     assert.match(src, new RegExp(`${id}: j${id.slice(1)}\\b`), `${id} in the run map`);
     const body = src.slice(src.indexOf(`async function j${id.slice(1)}(J)`));
     const fn = body.slice(0, body.indexOf('\n}\n'));
-    for (const s of defs.journeys.find((x) => x.id === id).steps) assert.ok(fn.includes(`J.step('${s.id}'`), `${id} step ${s.id}`);
+    // [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — a step the consumer skips on purpose (with a reason) is served too
+    for (const s of defs.journeys.find((x) => x.id === id).steps) assert.ok(fn.includes(`J.step('${s.id}'`) || fn.includes(`J.skip('${s.id}'`), `${id} step ${s.id}`);
   }
 });
 

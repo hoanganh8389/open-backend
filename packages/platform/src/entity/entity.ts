@@ -314,6 +314,14 @@ export function refDisplayOf(f: FieldDef): string {
   const t = f.to ? registry.get(f.to) : undefined;
   return f.display ?? (t ? Object.entries(t.fields).find(([, x]) => x.kind === 'code')?.[0] ?? Object.entries(t.fields).find(([, x]) => x.kind === 'text')?.[0] : undefined) ?? 'id';
 }
+// [2026-12-31 03:36 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b — kiểu JSON của trường trong output (get / create / update / archive) cho OpenAPI; z.unknown().meta: chỉ tài liệu, không đổi hành vi.
+//   null khi: tuỳ chọn không mặc định; số / bool / tiền nhạy cảm bị che (maskValue ⇒ null). enum nhạy cảm bị che thành chuỗi khác ⇒ chỉ ghi string.
+const outJson = (f: FieldDef): Record<string, unknown> => {
+  const t = f.kind === 'number' || f.kind === 'money' ? 'number' : f.kind === 'bool' ? 'boolean' : 'string';
+  const nullable = (f.optional && f.default === undefined) || f.default === null || (!!f.sensitive && t !== 'string');
+  return { type: nullable ? [t, 'null'] : t, ...(f.kind === 'enum' && f.values && !f.sensitive && !nullable ? { enum: [...f.values] } : {}) };
+};
+const outNullable = (f: FieldDef) => Array.isArray(outJson(f).type);
 const colType = (f: FieldDef): ColType => (f.kind === 'code' || f.kind === 'ref' ? 'text' : f.kind);
 const any = (tx: unknown) => tx as Kysely<any>; // bảng của app: tên khai lúc chạy, kiểu không biết trước
 
@@ -483,7 +491,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   //   Khuôn sửa dựng lại từ khai báo, bỏ mặc định, mọi trường tuỳ chọn — đúng nghĩa zod 3.
   const patch = z.object(Object.fromEntries(names.map((n) => [n, zodOf({ ...F[n]!, default: undefined, optional: true }, false)]))).extend({ id: z.string() });
   const outShape: Record<string, z.ZodTypeAny> = { id: z.string() };
-  for (const n of names) outShape[n] = z.unknown();
+  for (const n of names) outShape[n] = z.unknown().meta(outJson(F[n]!)); // OB07-R2b
   if (archive) outShape.archived = z.boolean();
   const output = z.object(outShape);
   const COLS = ['id', ...names, ...(archive ? ['archived_at'] : [])];
@@ -524,7 +532,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
 
   // ── danh sách + xuất (TP-03, TP-05): cột lấy từ trường, phép lọc mặc định theo kiểu ──
   const columns: ListColumn[] = names.filter((n) => F[n]!.list !== false).map((n) => ({
-    field: n, type: colType(F[n]!), label: F[n]!.label, sql: n,
+    field: n, type: colType(F[n]!), label: F[n]!.label, sql: n, ...(outNullable(F[n]!) ? {} : { nullable: false }), // OB07-R2b
     ...(seeing(n) ? { permission: seeing(n)! } : {}), ...(F[n]!.search ? { search: true } : {}), ...(F[n]!.sort !== false ? { sort: true } : {}),
     // [2026-12-03 07:38 PM Johnny Chu - Chu Hoàng Anh] DX-P0 — cờ sum (đã kiểm lúc khai: chỉ số / tiền, không nhạy cảm — core/list.ts tính meta.sums trước bước che)
     ...(F[n]!.sum ? { sum: true } : {}),

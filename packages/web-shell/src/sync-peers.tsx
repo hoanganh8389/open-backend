@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { Call } from './components.js';
 import { Badge, Btn, Locked, Sheet, State, type UiError } from './ui-kit.js';
+import { useT } from './i18n.js'; // [2026-12-31 04:38 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 — the lane hint goes through an i18n key
 import { styleEl } from './style-el.js';
 import { shortAt } from './sync-mailbox-model.js';
 // [2026-12-02 10:56 PM Johnny Chu - Chu Hoàng Anh] S007-④ K2 — nút theo dòng + kết quả thử kết nối + lý do tạm dừng
@@ -216,6 +217,7 @@ export function ReconcileSheet({ call, open, title, pairs, axisLabels = {}, onCl
  */
 // [2026-12-02 10:56 PM Johnny Chu - Chu Hoàng Anh] S007-④ K2 — k3 có "Thử kết nối" + Tạm dừng / Chạy lại như mockup (khi app truyền `call`)
 export function PeerSettingsView({ peer, label, onBack, self, call, onChanged }: { peer: PeerInfo; label?: string; onBack?: () => void; self?: string | null; call?: Call; onChanged?: () => void }): ReactElement {
+  const { t } = useT(); // [2026-12-31 04:38 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2
   const s = peerStatus(peer);
   const lane = laneRows(peer.lane);
   return <div className="bz-peers" data-peer={peer.instance}>
@@ -239,7 +241,7 @@ export function PeerSettingsView({ peer, label, onBack, self, call, onChanged }:
         <span className="bz-peer-acts"><Locked label="⟲ Xoay khoá" why="Xoay khoá từ màn chưa có ở lõi." how="Chờ ghép cặp ở open-setup (C7)." /></span></section>
       <section className="bz-card"><h4>Nhịp gửi <small>đang dùng · chỉ đọc</small></h4>
         {lane.length ? <dl>{lane.map((r) => <span key={r.key} style={{ display: 'contents' }}><dt>{r.label}</dt><dd><span className="bz-mono">{r.key}</span> · {r.value}</dd></span>)}</dl> : <p className="bz-hint">{peer.sends.length ? 'Lõi không trả thông số.' : 'Bản cài này chỉ nhận từ đây — không có kênh gửi.'}</p>}
-        <p className="bz-hint">Gói đầu của một chứng từ hỏng hẳn ⇒ dừng các gói sau của chứng từ đó (bắt buộc khi gửi tới ứng dụng OpenSilk).</p></section>
+        <p className="bz-hint">{t('sync.peer.firstPacketHint')}</p></section>
       {peer.circuit && <section className="bz-card"><h4>Ngắt mạch</h4><dl><dt>Trạng thái</dt><dd>{peer.circuit.state === 'open' ? 'Mở (tạm ngừng gửi)' : peer.circuit.state === 'half_open' ? 'Nửa mở (đang dò một gói)' : 'Đóng (gửi bình thường)'}</dd>
         <dt>Lỗi liên tiếp</dt><dd className="bz-mono">{peer.circuit.fails}</dd>{peer.circuit.openUntil && <><dt>Mở tới</dt><dd className="bz-mono">{shortAt(peer.circuit.openUntil)}</dd></>}</dl></section>}
     </div>

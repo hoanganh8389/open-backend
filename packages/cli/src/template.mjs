@@ -13,14 +13,15 @@ const fail = (code, message, { remedy, exit = 1, details } = {}) => Object.assig
 /** Nạp công cụ khuôn của bản open-silk. Bản chưa build (module-sdk/dist) ⇒ lỗi rõ lệnh build khi công cụ cần tới. */
 export async function loadTemplateTool(coreDir) {
   const file = path.join(coreDir, TEMPLATE_TOOL);
-  if (!existsSync(file)) throw fail('CLI_CORE_NOT_FOUND', `${coreDir} has no ${TEMPLATE_TOOL}`, { remedy: 'pass --core <open-silk checkout> (0.8.0-beta.4 or later)', exit: 2 });
+  // [2026-12-31 04:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME — user-facing text names open-backend (formerly open-silk); OPENSILK_* and other stable ids unchanged
+  if (!existsSync(file)) throw fail('CLI_CORE_NOT_FOUND', `${coreDir} has no ${TEMPLATE_TOOL}`, { remedy: 'pass --core <open-backend checkout> (0.8.0-beta.4 or later)', exit: 2 });
   return import(pathToFileURL(file).href);
 }
 
 /** Lỗi TPL-* của công cụ ⇒ lỗi CLI (thoát 1, giữ mã / lý do / cách sửa / chỗ). */
 const asCli = (T, e) => {
   if (e instanceof T.TemplateError) return fail(e.code, e.message, { remedy: e.remedy, details: e.where === undefined ? undefined : { where: e.where } });
-  if (e?.code === 'ERR_MODULE_NOT_FOUND' && /module-sdk[\\/]dist/.test(e.message)) return fail('CLI_CORE_NOT_BUILT', 'the open-silk checkout is not built (module-sdk/dist missing)', { remedy: 'pnpm install && pnpm run build in the open-silk checkout' });
+  if (e?.code === 'ERR_MODULE_NOT_FOUND' && /module-sdk[\\/]dist/.test(e.message)) return fail('CLI_CORE_NOT_BUILT', 'the open-backend checkout is not built (module-sdk/dist missing)', { remedy: 'pnpm install && pnpm run build in the open-backend checkout' });
   return e;
 };
 

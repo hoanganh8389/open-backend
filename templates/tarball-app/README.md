@@ -156,6 +156,31 @@ The same steps run as a script in the open-backend repository, `examples/lean-cl
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
+<!-- [2026-12-31 03:15 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 — typed calls; the ob07-r2-client-types test of the server package runs this command against the template and type-checks a consumer -->
+<!-- [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 — stamp above names the test without its monorepo path (AT-01: a template never names core paths) -->
+#### Typed calls from TypeScript (release after 0.9.18)
+
+Write the types of your app's actions once from its OpenAPI document, then give them to the client: TypeScript then rejects an unknown action id, a missing or misspelt input field, and a wrong use of the output, before the program runs.
+
+<!-- bizcity:client-types -->
+```bash
+# a session token (or BIZCITY_API_KEY) that can call the actions your program uses: the document lists only what its reader may call
+export BIZCITY_TOKEN=<accessToken>
+npx bizcity client types --url http://127.0.0.1:4100 --out actions.ts
+unset BIZCITY_TOKEN
+```
+
+```ts
+import { createClient } from '@bizcity/web-shell/api-client';
+import type { Actions } from './actions.js';
+
+const api = createClient<Actions>({ base: 'http://127.0.0.1:4100' });
+const note = await api.call('hello.note.create', { title: 'Hi' });   // { titel: 'Hi' } or 'hello.notes.create' does not compile
+const page = await api.list('hello.note.list', { limit: 20 });       // page.items: rows of hello.note
+```
+
+The file holds types only (`Actions`: action id ⇒ `{ input; output }`), never the URL, the token or a key; commit it, and run the command again after the actions change. `--from openapi.json` reads a saved document instead. Without the type argument the client is untyped, as above.
+
 <!-- [2026-12-31 12:30 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — a program with a scoped API key, no password and no admin secret; the block below is run as is by the open-backend test fr05-api-key-guide -->
 ### Call it from a program with a scoped API key
 
@@ -261,6 +286,11 @@ curl -s http://127.0.0.1:4100/api/v1/system/health/ready
 - **Image.** Two stages. The runtime stage runs as the non-root `node` user and has no pnpm. Secrets are not baked in: `DATABASE_URL` and `JWT_SECRET` come from the environment at run time. `HEALTHCHECK` calls the core readiness route.
 - **setup** is a one-shot service that uses the database owner (migration) role. It applies migrations, records the modules, and creates the first tenant and owner once. It writes the sign-in file to the `setup` volume. Running it again changes nothing.
 - **app** (release after 0.9.18; the core of 0.9.18 and earlier ignores `APP_RUNTIME_PASSWORD`, so leave it out there) logs in as `APP_RUNTIME_ROLE`, the role migrate created, with its own password `APP_RUNTIME_PASSWORD` from `.env` (24–128 random letters or digits; the line ships commented out in `.env.example`, so uncomment it and set a value); setup's migrate gives the role that login. The app never receives the owner password, and the readiness `role` check is `pass`. <!-- [2026-12-30 11:12 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN-COMPOSE --> An `.env` from before, without `APP_RUNTIME_PASSWORD`, still starts the old way: the owner login with `DB_SET_ROLE` = `APP_RUNTIME_ROLE`, and the `role` check warns. To switch, add the line and run `docker compose up -d`; setup runs migrate again and the app restarts with the runtime login. The app starts only after setup succeeds, and listens on `127.0.0.1:${APP_PORT}` of the host. To serve outside the host, put a reverse proxy with TLS in front rather than changing `APP_BIND`.
+- <!-- [2026-12-31 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 --> **Behind a reverse proxy (TLS).** Serve the app to the outside through a proxy that terminates TLS (nginx, Caddy…) and sends to `127.0.0.1:${APP_PORT}`. Then tell the app the proxy's address with `BIZCITY_TRUSTED_PROXIES` in `.env` (compose passes it to the app). Without it every client looks like the proxy:
+  - one login throttle and one rate-limit budget for all clients, so one person can lock sign-in for everyone;
+  - the session list shows the proxy's address.
+
+  It lists exact IPs, or IPv4 ranges of /8 or narrower (a "trust everyone" value is refused at start). X-Forwarded-For is believed only from those addresses; the app ignores X-Forwarded-Proto and X-Forwarded-Host. With Docker's default userland proxy, a proxy on the host that reaches the published port arrives at the app from the compose network's gateway, not from 127.0.0.1. Its address is `docker network inspect myapp_default --format '{{(index .IPAM.Config 0).Gateway}}'` (replace `myapp` with the compose project name, which is the folder name unless `COMPOSE_PROJECT_NAME` is set). Check it after a restart: the session list of a user in the console (Users, then one user) should show the client's address prefix, not the gateway's. Any process on the host that reaches the published port counts as the proxy. The refresh and console cookies are always `Secure`, so browsers keep them only over HTTPS (or on localhost).
 - **Data** lives in named volumes: `pgdata` for the database, `appdata` for `DATA_DIR` (run logs and attachments), and `setup` for the sign-in file. `docker compose down` keeps them; `docker compose down -v` deletes them. Back up `pgdata` with `pg_dump` (or `bizcity instance backup`), not by copying the volume while it runs.
 - **Upgrading.** Change the core version in `package.json`, then run `docker compose up -d --build`. setup runs again and applies the new migrations before the app starts.
 - **Limits of this profile.** setup logs in as the Postgres superuser that the image creates; the app does not, once `APP_RUNTIME_PASSWORD` is set (without it the `role` check warns, as above). This profile is one host. It has no replication, and nothing here sets a service objective (see the TODO table in `docs/guides/COMPOSE.md` of Open Backend).

@@ -47,6 +47,9 @@ export interface ListColumn {
   sumOnlyWith?: string;
   /** Quyền xem cột (R-STD-LIST-11): thiếu quyền ⇒ che giá trị, không bỏ cột. */
   permission?: Permission;
+  // [2026-12-31 03:36 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b — kiểu JSON của ô trong tài liệu OpenAPI: mặc định có thể null; defineEntity khai false khi trường luôn có giá trị
+  /** The value may be null (default true). Only documents the row in OpenAPI; the list engine does not check it. */
+  nullable?: boolean;
 }
 /**
  * Declarative list definition: `<module>.<entity>.list` id, view / export permissions, source table, columns, default sort and filters, scope columns, export formats and hooks.
@@ -380,14 +383,17 @@ export const listEngine = {
     // [2026-11-29 10:13 PM Johnny Chu - Chu Hoàng Anh] R-MONEY-12 — tên cột đầu ra KHÁC tên cột bảng (`__c_<field>`): ORDER BY (total) của PostgreSQL khớp tên đầu ra trước,
     // nên đầu ra cùng tên mà đổi kiểu (numeric::text, date::text) sẽ làm ORDER BY sắp theo chữ trong khi WHERE của con trỏ so theo số ⇒ sót dòng. Trước đây đúng nhờ đầu ra float8.
     const alias = (field: string) => (field === '__id' ? '__id' : `__c_${field}`);
-    const select = sql.join([sql.raw(`(${idSql})::text AS "__id"`), ...def.columns.map((c) => sql.raw(`${sel(c)} AS "${alias(c.field)}"`))]);
+    // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 — giá trị khoá của con trỏ đọc riêng, đúng như CSDL lưu: to_json(...)#>>'{}' giữ đủ micro giây của timestamptz (Date của JS chỉ còn mili giây ⇒
+    //   trang sau bỏ sót dòng cùng mốc giờ khi giảm dần, lặp vô hạn khi tăng dần) và luôn ISO 8601, không phụ thuộc DateStyle / TimeZone của phiên.
+    const keyCols = keys.map((k, i) => sql.raw(`to_json((${k.expr}))#>>'{}' AS "__k${i}"`)); // kiem-bao-mat: bỏ qua — chỉ biểu thức cột đã khai (validateListDef) và idSql đã kiểm IDENT ở đầu run(); giá trị người dùng không vào đây
+    const select = sql.join([sql.raw(`(${idSql})::text AS "__id"`), ...def.columns.map((c) => sql.raw(`${sel(c)} AS "${alias(c.field)}"`)), ...keyCols]); // kiem-bao-mat: bỏ qua — chỉ biểu thức cột đã khai (validateListDef) và idSql đã kiểm IDENT ở đầu run(); giá trị người dùng không vào đây
     const rows = (await sql<Record<string, unknown>>`SELECT ${select} FROM ${sql.raw(def.from)} WHERE ${where} ORDER BY ${order} LIMIT ${limit + 1}`.execute(tx)).rows;
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     // Giá trị khoá lấy lại ĐÚNG như CSDL so sánh: cột đã ép kiểu để hiển thị (numeric::text / text) vẫn so sánh được với tham số.
     // [2026-11-29 10:08 PM Johnny Chu - Chu Hoàng Anh] R-MONEY-12 — khoá số trong con trỏ là chuỗi numeric chính xác (dòng thô, chưa đổi sang number).
     const nextCursor = rows.length > limit && last
-      ? enc({ s: sig, v: keys.map((k) => { const v = last[alias(k.field)]; return v instanceof Date ? v.toISOString() : v ?? null; }) })
+      ? enc({ s: sig, v: keys.map((_k, i) => (last[`__k${i}`] as string | null | undefined) ?? null) }) // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 — khoá đầy đủ độ chính xác (cột __k<i>)
       : null;
     // [2026-12-05 02:03 PM Johnny Chu - Chu Hoàng Anh] LIST-EXPORT-NEN — trang > 200 dòng (chỉ xuất nền, maxLimit) không ghi vào meta.query (khuôn truy vấn công khai: limit 1–200)
     const meta: ListPageResult['meta'] = { nextCursor, query: parseListQuery(formatListQuery({ ...query, cursor: undefined, ...(limit > 200 ? { limit: undefined } : {}) })) };
@@ -516,6 +522,18 @@ export const LIST_QUERY_INPUT = z.object({
   count: z.enum(['none', 'exact', 'estimate']).optional().describe(`meta.total for the same filters, scope and row-level security: exact = counted up to ${LIST_COUNT_LIMITS.exactCap} rows within ${LIST_COUNT_LIMITS.timeoutMs} ms (above: totalCapped; timeout: planner estimate); estimate = planner estimate, counted exactly when at most ${LIST_COUNT_LIMITS.estimateExactBelow}`),
   sums: z.enum(['0', '1', 'true', 'false']).optional().describe('1 = meta.sums of the summable columns'),
 }).passthrough();
+// [2026-12-31 03:36 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b — dòng danh sách trong OpenAPI: id + cột đã khai với kiểu JSON (số / bool / chuỗi), khoá suy ra (vd <ref>__display) vẫn mở.
+//   Chỉ là tài liệu (z.unknown().meta): kiểm output khi chạy test vẫn như trước, không đổi hành vi.
+const cellJson = (c: ListColumn): Record<string, unknown> => {
+  const t = NUM_TYPES.includes(c.type) ? 'number' : c.type === 'bool' ? 'boolean' : 'string';
+  return { type: c.nullable === false ? t : [t, 'null'] };
+};
+const rowSchema = (columns: readonly ListColumn[]) => {
+  const shape: Record<string, z.ZodTypeAny> = {};
+  if (!columns.some((c) => c.field === 'id')) shape.id = z.unknown().meta({ type: 'string' });
+  for (const c of columns) shape[c.field] = z.unknown().meta(cellJson(c));
+  return z.object(shape).catchall(z.unknown());
+};
 const LIST_META_DOC = 'nextCursor (null on the last page) · query (normalized) · total (with count) · totalExact (false = planner estimate) · totalCapped (true = at least total) · sums (with sums=1) · masked (columns hidden by permission)';
 
 export function defineListAction(def: ListDef): { list: AnyActionDef; export?: AnyActionDef; exportStart?: AnyActionDef; def: ListDef } {
@@ -526,7 +544,7 @@ export function defineListAction(def: ListDef): { list: AnyActionDef; export?: A
     id: def.id, title: def.label, permission: def.permission, effect: 'read', idempotency: 'natural',
     description: `Danh sách ${def.label} theo bizcity_list@1.`,
     // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — tham số bizcity_list@1 có tên (OpenAPI / MCP thấy được); f.<cột>.<phép> vẫn qua passthrough
-    input: LIST_QUERY_INPUT, output: z.object({ data: z.array(z.record(z.string(), z.unknown())), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
+    input: LIST_QUERY_INPUT, output: z.object({ data: z.array(rowSchema(def.columns)), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
     expose: { http: { method: 'GET', path, query: LIST_QUERY_INPUT }, mcp: true, ai: 'read' },
     async handler(ctx, input) {
       // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng của người gọi

@@ -387,7 +387,7 @@
       "fp": "0a883ef5be1d2b33",
       "rule": "eslint:max-depth",
       "path": "packages/cli/src/cli.mjs",
-      "anchor": "if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'no open-silk checkout with templates', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });",
+      "anchor": "if (!coreDir) throw new CliError('CLI_CORE_NOT_FOUND', 'no open-backend checkout with templates', { remedy: 'pass --core <dir> or set OPENSILK_CORE_DIR', exit: EXIT.USAGE });",
       "measure": 4
     },
     {

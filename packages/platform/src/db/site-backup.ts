@@ -25,7 +25,8 @@ import { pgConnArgs, runTool } from './pg-tools.js';
 import { guardClient } from './site.js'; // [2026-12-10 07:37 PM Johnny Chu - Chu Hoàng Anh] L-204
 import { appliedSchemaVersion } from './migrate.js';
 import { schemaFingerprint, schemaSnapshot } from './schema-snapshot.js';
-import { adminUrlFor, newSiteId, provisionerConfig } from './site-provisioner.js';
+// [2026-12-31 04:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K1 — ddl / connectAdmin dùng chung từ site-provisioner (bỏ bản chép)
+import { adminUrlFor, connectAdmin, ddl, newSiteId, provisionerConfig } from './site-provisioner.js';
 import { controlPool, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
 
 /**
@@ -354,15 +355,9 @@ export async function listBackups(ref?: string): Promise<BackupRecord[]> {
 async function newerThanBackup(dbName: string, file: string): Promise<string[]> {
   let manifest: BackupManifest;
   try { manifest = JSON.parse(await readFile(manifestPath(file), 'utf8')) as BackupManifest; } catch { return ['(không đối chiếu được: thiếu manifest)']; }
-  const c = guardClient(new pg.Client({ connectionString: adminUrlFor(dbName) }));
-  await c.connect();
+  const c = await connectAdmin(dbName);
   // [2026-12-28 11:45 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — như lúc sao lưu: RLS lọc dòng ⇒ lỗi, không so vân trên số đếm thiếu
   try { await c.query('SET row_security = off'); return compareFingerprints(manifest, await fingerprintDatabase(c)); } finally { await c.end(); }
-}
-
-async function ddl(c: pg.Client, template: string, ...args: string[]): Promise<void> {
-  const r = await c.query<{ q: string }>('SELECT format($1, VARIADIC $2::text[]) AS q', [template, args]);
-  await c.query(r.rows[0]!.q);
 }
 
 /**
@@ -439,8 +434,7 @@ export async function restoreSite(ref: string, backupId: string, opts: RestoreSi
     await tools.restore(adminUrlFor(tmpDb), b.file);
 
     // 2. đối chiếu
-    const c = guardClient(new pg.Client({ connectionString: adminUrlFor(tmpDb) }));
-    await c.connect();
+    const c = await connectAdmin(tmpDb);
     let schemaVersion: string | null;
     try {
       const n = Number((await c.query<{ n: string }>(
@@ -582,8 +576,7 @@ export async function drillRestore(ref: string, opts: DrillRestoreOptions = {}):
     await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', isolatedDb, parentRole);
     log(`  ${site.slug}: diễn tập khôi phục ${b.id} vào ${isolatedDb}…`);
     await tools.restore(adminUrlFor(isolatedDb), b.file);
-    const c = guardClient(new pg.Client({ connectionString: adminUrlFor(isolatedDb) }));
-    await c.connect();
+    const c = await connectAdmin(isolatedDb);
     let got: Pick<BackupManifest, 'tables' | 'schemaFingerprint'>;
     try { got = await fingerprintDatabase(c); } finally { await c.end(); }
     const mismatches = compareFingerprints(manifest, got);

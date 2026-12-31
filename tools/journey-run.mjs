@@ -24,7 +24,8 @@ import { FILES, checkRecord, stepsHash } from './journey-evidence.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const IMAGE = 'node:24.15.0-bookworm';
 export const PG_IMAGE = 'postgres:16-alpine';
-export const STATUSES = new Set(['pass', 'fail', 'blocked']);
+// [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — skip: a step that waits on an owner decision (the J05 unit steps); it needs a reason, carries no check and never makes the record pass
+export const STATUSES = new Set(['pass', 'fail', 'blocked', 'skip']);
 /** The Silk J07 reuses: trust.effect-uniqueness R01 (one operation, at most one committed effect) — Idempotency-Key resend on the sample collection. */
 export const J07_SILK = 'trust.effect-uniqueness';
 
@@ -39,7 +40,8 @@ export function buildRecord({ defs, journeyId, out, source, consumer, machine, n
   const steps = j.steps.map((d) => {
     const s = byId.get(d.id);
     if (!s) return { id: d.id, status: 'blocked', detail: 'the consumer did not report this step' };
-    if (!STATUSES.has(s.status)) throw new Error(`step ${d.id}: status ${s.status} is not pass | fail | blocked`);
+    if (!STATUSES.has(s.status)) throw new Error(`step ${d.id}: status ${s.status} is not pass | fail | blocked | skip`);
+    if (s.status === 'skip' && (!String(s.detail ?? '').trim() || Object.keys(s.checks ?? {}).length)) throw new Error(`step ${d.id}: a skip needs a reason and carries no check`);
     const checks = s.checks ?? {};
     const shown = Object.keys(checks).length > 0 && Object.values(checks).every((v) => v === true);
     const status = s.status === 'pass' && !shown ? 'fail' : s.status;

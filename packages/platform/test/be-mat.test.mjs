@@ -52,3 +52,28 @@ test('be-mat: số định danh symbol của trình biên dịch không làm ch�
   assert.equal(sig(5217), sig(5224));
   assert.notEqual(sig(5217), sig(5217, 'number'));
 });
+
+// [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 — thứ tự union / khoá đối tượng in ra theo thứ tự trình biên dịch gặp literal ⇒ không phải đổi API;
+//   tuple, tham số, đối số generic, overload, thêm / bớt / đổi tên thành viên vẫn là ĐỔI.
+const one = (was, now) => compare({ entries: [{ key: 'platform/a#x', sig: was, fp: fp(was) }] }, new Map([['platform/a#x', now]]), used([])).changed.length;
+test('be-mat L-326: đảo thứ tự thành viên union / đối tượng ⇒ không ĐỔI', () => {
+  assert.equal(one('ActionDef<ZodObject<{ status: ZodEnum<{ active: "active"; pending_approval: "pending_approval"; must_change_password: "must_change_password"; }>; }, $strip>>',
+    'ActionDef<ZodObject<{ status: ZodEnum<{ active: "active"; must_change_password: "must_change_password"; pending_approval: "pending_approval"; }>; }, $strip>>'), 0);
+  assert.equal(one('(kind: "item" | "contact", now?: number): string | null', '(kind: "contact" | "item", now?: number): null | string'), 0);
+  assert.equal(one('{ b: string; a: number; }', '{ a: number; b: string; }'), 0);
+  assert.equal(one('type = { x: 1; } | { y: 2; }', 'type = { y: 2; } | { x: 1; }'), 0);
+});
+test('be-mat L-326: thay đổi thật vẫn ĐỔI (thêm / bớt / đổi tên thành viên, đảo tham số, đảo tuple, đảo overload, đảo đối số generic)', () => {
+  for (const [was, now] of [
+    ['{ a: number; b: string; }', '{ a: number; b: string; c: boolean; }'],
+    ['{ a: number; b: string; }', '{ a: number; }'],
+    ['{ a: number; b: string; }', '{ a: number; bb: string; }'],
+    ['ZodEnum<{ x: "x"; y: "y"; }>', 'ZodEnum<{ x: "x"; z: "z"; }>'],
+    ['(a: string, b: number): void', '(b: number, a: string): void'],
+    ['(p: [string, number]): void', '(p: [number, string]): void'],
+    ['(a: string): number | (b: number): string', '(b: number): string | (a: string): number'],
+    ['{ m(a: X): Y; m(b: Z): W; }', '{ m(b: Z): W; m(a: X): Y; }'],
+    ['Map<string, number>', 'Map<number, string>'],
+    ['(x: "a|b"): void', '(x: "a" | "b"): void'],
+  ]) assert.equal(one(was, now), 1, `${was} ⇒ ${now}`);
+});

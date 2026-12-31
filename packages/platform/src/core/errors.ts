@@ -157,6 +157,8 @@ export function classifyDbError(err: unknown): { code: ErrorCode; reason?: Error
  * VALIDATION_ERROR; lỗi trigger / ràng buộc của CSDL theo SQLSTATE; còn lại INTERNAL_ERROR. Dùng cho trace (core/tracing.ts).
  * @bizcity-role GRD TRS
  */
+// [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — SQLSTATE / core codes that mean "the database cannot take this now" ⇒ NOT_READY (retryable): 53100 disk full, 57014 statement cancelled, BIZCITY_DB_TIMEOUT
+const DB_UNAVAILABLE_CODES: ReadonlySet<string> = new Set(['53100', '57014', 'BIZCITY_DB_TIMEOUT']);
 export function errorCodeOf(err: unknown): ErrorCode {
   if (err instanceof AppError) return err.code;
   if (err instanceof ZodError || (err as { validation?: unknown } | null)?.validation) return ERROR_CODES.VALIDATION;
@@ -166,8 +168,8 @@ export function errorCodeOf(err: unknown): ErrorCode {
   if (pg === '23514' || pg === '42501') return ERROR_CODES.POSTING_FAILED;
   if (pg === 'P0001') return /không cân/i.test(String((err as Error).message)) ? ERROR_CODES.UNBALANCED : ERROR_CODES.CONFLICT;
   if (pg === '23505') return ERROR_CODES.CONFLICT;
-  // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — same code as core/http.ts for disk full (L-317)
-  if (pg === '53100') return ERROR_CODES.NOT_READY;
+  // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — disk full (L-317) and a database timeout (L-324): one set, same code as core/http.ts; was two branches (kiem-lean-code, no behaviour change)
+  if (DB_UNAVAILABLE_CODES.has(pg as string)) return ERROR_CODES.NOT_READY;
   if (pg === '23503') return /update or delete/i.test(String((err as Error).message)) ? ERROR_CODES.CONFLICT : ERROR_CODES.VALIDATION;
   return ERROR_CODES.INTERNAL;
 }

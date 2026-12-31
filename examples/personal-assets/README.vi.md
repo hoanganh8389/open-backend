@@ -3,7 +3,7 @@
 
 [English](README.md)
 
-App mẫu đi trọn đường "app đầu tiên" trên OpenSilk: **một yêu cầu, một mockup bấm được, một lần duyệt, một app chạy trên PostgreSQL, rồi sửa tiếp mà không mất dữ liệu.**
+App mẫu đi trọn đường "app đầu tiên" trên Open Backend: **một yêu cầu, một mockup bấm được, một lần duyệt, một app chạy trên PostgreSQL, rồi sửa tiếp mà không mất dữ liệu.**
 
 - Yêu cầu: [request.md](request.md), một câu.
 - Phần đã hiểu, giả định và câu hỏi còn mở: [scope.json](scope.json).
@@ -78,6 +78,6 @@ Bảo đảm:
 - Tắt module là tắt theo workspace: REST / MCP / gọi trong tiến trình đều bị chặn, menu ẩn, dữ liệu giữ.
 - Nâng bản có migration chỉ thêm thì giữ nguyên mọi dòng.
 
-Bản lõi tương thích (`requires.core`) kiểm khi nạp mã. Năng lực chưa kiểm vì open-silk chưa có bảng năng lực.
+Bản lõi tương thích (`requires.core`) kiểm khi nạp mã. Năng lực chưa kiểm vì open-backend chưa có bảng năng lực.
 
 Test và bảng đối chiếu với lộ trình: xem [README.md](README.md#tests).

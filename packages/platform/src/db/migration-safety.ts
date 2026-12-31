@@ -16,7 +16,8 @@
  * Exempt without a marker: only the files whose checksum is in {@link REVIEWED_LEGACY_DESTRUCTIVE} (owner decision 2026-12-29). Apps cannot add to the list.
  * @bizcity-role DAT GRD
  */
-import { migrationChecksum } from './migrate.js'; // vòng import chỉ dùng lúc gọi hàm, không lúc nạp
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C2 — nhập từ lớp dưới, hết vòng migrate ↔ migration-safety
+import { migrationChecksum } from './migration-checksum.js';
 
 /** One destructive statement found in a migration file (1-based line). */
 export interface DestructiveStatement { line: number; kind: 'DROP TABLE' | 'DROP SCHEMA' | 'DROP DATABASE' | 'TRUNCATE' | 'DROP COLUMN'; text: string }

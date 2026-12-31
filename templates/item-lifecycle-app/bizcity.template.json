@@ -5,7 +5,7 @@
   "kind": "app",
   "version": "0.1.2",
   "description": "Khung app vòng đời vật phẩm (bizcity_item_lifecycle@1): sáu hồ sơ vàng khai thành DỮ LIỆU (0 mã, 0 DDL), nạp lúc khởi động, khuôn action ghi một bước (cổng trước, bảng của app sau) và bộ nghiệm thu đường vàng trên PostgreSQL thật.",
-  "owner": "OpenSilk core (lane T)",
+  "owner": "Open Backend core (lane T)",
   "license": "GPL-2.0-or-later",
   "provenance": {
     "source": "hoanganh8389/open-silk",
@@ -46,5 +46,5 @@
     "test/*.test.mjs"
   ],
   "deploy": "local-dev",
-  "digest": "sha256:724b0a992227f342d8ef95ca85d6a1c8e65d61dce9df4f4fbff5b6a433b82972"
+  "digest": "sha256:a0ab596d218c0a2d3b7076eb0f7064718eb9e8e4cb98661d19ca5357e7ea5032"
 }
