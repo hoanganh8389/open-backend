@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 import { core } from '../core.mjs';
 // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] L-305 — mockup trên cổng trống: cổng bị giành (EADDRINUSE trước "MOCKUP ready") ⇒ cổng mới, thử lại (tối đa 5 lần), có dòng [port-retry]
-const { startOnFreePort } = await import(core('platform/test/_port-retry.mjs'));
+// [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 BC-03 — helper from the template's own test folder (the core's copy is missing in cores ≤ v0.9.18; a path out of the folder breaks TPL-5)
+import { startOnFreePort } from './_port-retry.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const browser = [process.env.EDGE, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && existsSync(p));
