@@ -356,7 +356,15 @@ re-save them from the screen.
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 `createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
 
-### 20. Sync pull no longer waits on transactions of other databases on the same server (L-390)
+### 20. Apps that load modules in `extend`: installed modules stay on (L-393)
+
+<!-- [2027-01-01 02:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off -->
+Since L-318 / L-323 a server treated a module installed in `module_registry` that it did not load itself as off: its screens, menu and entities were hidden and its actions answered 403 `MODULE_DISABLED`. An app that loads its own modules inside `createServer({ extend })` (open-ketoan's phân hệ) was hit on every request. A server with `extend` no longer does that, as in 0.9.18. Still off: a module you passed in `modules` that could not load (not installed, hash mismatch), and a module only another `createServer` in the same process loaded. Nothing to change in an app. A server without `extend` keeps the L-318 rule: an installed module whose code you import but do not pass to `createServer` is off.
+
+<!-- [2027-01-01 02:54 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 — khoảng hở còn lại (OB-L0) -->
+**Remaining gap.** With `extend`, a module that is installed but that your app does not load is no longer reported off: if its code is imported, its screens and entities may still show, and its actions are not refused as `MODULE_DISABLED`. If you use `extend`, load every installed module or uninstall it (`bizcity module uninstall <key>`). Open follow-up: `extend` apps tell the core which modules they loaded, so the core can switch the rest off again.
+
+### 21. Sync pull no longer waits on transactions of other databases on the same server (L-390)
 
 <!-- [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 -->
 The pull feed (`/api/v1/sync/:axis`, `pullAxis`) sends only change-log rows that can no longer be overtaken. It used to decide that with the
