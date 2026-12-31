@@ -6,13 +6,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 // [2026-12-30 11:17 PM Johnny Chu - Chu Hoàng Anh] L-305 — `compose up` công bố APP_PORT: cổng bị giành ⇒ đổi APP_PORT trong .env, up lại (tối đa 5 lần), có dòng log
 import { freePort, withPortRetry } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -31,7 +32,8 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
   const vendor = path.join(app, 'vendor');
   const pack = spawnSync(process.execPath, [path.join(REPO, 'tools', 'dong-goi.mjs'), VER, vendor, '--goc', 'file:/app/vendor/'], { cwd: REPO, encoding: 'utf8', timeout: 400_000 });
   assert.equal(pack.status, 0, `đóng gói lõi hỏng: ${(pack.stdout + pack.stderr).slice(-1500)}`);
-  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server)-/.test(f)) rmSync(path.join(vendor, f)); // image chỉ cần lõi chạy
+  // [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 CATALOG-TARBALL (L-334) — keep the core tarballs the app needs, read from package.json (was a hand list without catalog)
+  keepCoreTarballs(vendor, JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8')).dependencies);
   const pj = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'));
   for (const k of Object.keys(pj.dependencies).filter((d) => d.startsWith('@bizcity/'))) pj.dependencies[k] = `file:./vendor/${k.replace('@bizcity/', 'bizcity-')}-${VER}.tgz`;
   delete pj.devDependencies; // CLI (doctor) không vào image
