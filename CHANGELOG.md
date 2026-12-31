@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 02:39 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-12 -->
+- **Console model: long decision chains split into small steps and lookup tables** (live stream, API playground, event replay, job cancel, collection draft and migration outcomes). Same results (K0); exports unchanged.
+
 <!-- [2027-01-01 01:35 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-11 -->
 - **Console routing split into one reader and one writer per page.** `parseRoute` / `routeHash` in the console model were two functions of cognitive complexity 63 and 69. Same routes and hashes (K0); no export added or removed.
 
