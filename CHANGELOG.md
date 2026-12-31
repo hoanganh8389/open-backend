@@ -3,7 +3,7 @@
 ## [Chưa phát hành]
 
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
-- **Preview limits stated in the README (draft for the owner).** A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
+- **Preview limits stated in the README (draft for the owner).** A "Preview limits" section in README.md and README.vi.md lists seven limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
 <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
 - **No free PostgreSQL connection slot answers 503 with a reason (L-380).** SQLSTATE 53300 (`too_many_connections`) now gives 503 `NOT_READY` `DB_TOO_MANY_CONNECTIONS` with what to do, instead of a bare 500 `INTERNAL_ERROR`. New `ERROR_REASONS.DB_TOO_MANY_CONNECTIONS`. LF-11 slice 12: `lf11-pg-slots.test.mjs` (OB15 check).

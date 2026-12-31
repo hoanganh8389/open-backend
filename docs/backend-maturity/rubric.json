@@ -1177,8 +1177,9 @@
                 "The README quick-start path needs the setup script added after v0.9.18; on v0.9.18 run the three `node ops.mjs` steps (migrate, install, bootstrap) instead (journey J01).",
                 "The app v0.9.18 creates has no HTTP routes for API keys, users, roles or units, so a scoped external client and unit-scoped users need a later release (journeys J04, J05).",
                 "v0.9.18 does not ship the console; main does (journey J02). The evidence list (gap G7) is on main (#1273) but not in v0.9.18; browsing server logs is not offered (`docs/ui/CONSOLE-OPS.md`).",
-                "Start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06).",
-                "Runtime memory stability under sustained load (RS-01) has no passing run on the Linux reference machine yet (`docs/trust/STABILITY-MATURITY.md`)."
+                "On v0.9.18, start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06). On main the server itself reports not ready and refuses writes until `migrate` runs.",
+                "Runtime memory stability under sustained load (RS-01) has no passing run on the Linux reference machine yet (`docs/trust/STABILITY-MATURITY.md`).",
+                "A compose install has no CLI and no PostgreSQL client tools in its image, so it backs up with a raw `pg_dump` in the `db` container: no manifest, no sha256 check and no row-count reconciliation (`docs/UPGRADING-AFTER-0.9.18.md`, section 14)."
               ]
             }
           }

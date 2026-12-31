@@ -165,6 +165,7 @@ Same requirement, same model, same acceptance checks, five starting points: from
 <!-- [2026-12-31 12:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 4 (OB-L0): 0.9.18 does not ship the console, main does; the evidence list is on main (#1273), not in 0.9.18 -->
 <!-- [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 1 (OB-L0): RTO from the dedicated sized container receipt (#1283), shared vs dedicated container, parallel run pending -->
 ## Preview limits
+<!-- [2026-12-31 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 re-check against main: item 5 split by version, item 7 compose backup gap -->
 
 Open Backend is a preview. What it does not do yet, each with its evidence:
 
@@ -172,8 +173,9 @@ Open Backend is a preview. What it does not do yet, each with its evidence:
 - The README quick-start path needs the setup script added after v0.9.18; on v0.9.18 run the three `node ops.mjs` steps (migrate, install, bootstrap) instead (journey J01).
 - The app v0.9.18 creates has no HTTP routes for API keys, users, roles or units, so a scoped external client and unit-scoped users need a later release (journeys J04, J05).
 - v0.9.18 does not ship the console; main does (journey J02). The evidence list (gap G7) is on main (#1273) but not in v0.9.18; browsing server logs is not offered (`docs/ui/CONSOLE-OPS.md`).
-- Start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06).
+- On v0.9.18, start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06). On main the server itself reports not ready and refuses writes until `migrate` runs.
 - Runtime memory stability under sustained load (RS-01) has no passing run on the Linux reference machine yet (`docs/trust/STABILITY-MATURITY.md`).
+- A compose install has no CLI and no PostgreSQL client tools in its image, so it backs up with a raw `pg_dump` in the `db` container: no manifest, no sha256 check and no row-count reconciliation (`docs/UPGRADING-AFTER-0.9.18.md`, section 14).
 
 [Quick start](#quick-start) · [Business Silks](#business-silks) · [Benchmarks](#public-benchmarks) · [Capabilities](#the-foundation-is-already-built-ai-does-not-rebuild-it) · [Architecture](#architecture) · [For AI agents](#for-ai-agents) · [Releases](https://github.com/hoanganh8389/open-backend/releases)
 
