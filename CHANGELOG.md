@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
+- **Preview limits stated in the README (owner approved 2027-01-01).** <!-- [2027-01-01 12:22 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — six limits, owner approved 2027-01-01 --> A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
+
 <!-- [2026-12-31 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 -->
 - **A failed database suite in `kiem-uif` leaves its output behind (L-388).** `runDbSuite` kept only the TAP counts, so a gate run where `item-business-app` stopped after one test gave no reason. The scoring now lives in `tools/lib/db-suite.mjs`: a timeout kill is its own named failure ("hết giờ sau N s"), never a red test, and every FAIL writes a JSON file (stdout, stderr, status, signal, error, elapsed time) to the machine's temp dir `kiem-uif-bang-chung/` and prints its path. The 240 s cap is unchanged.
 
