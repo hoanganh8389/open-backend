@@ -906,7 +906,7 @@
   "@bizcity/platform/config/env": {
    "AppEnv": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{}},
    "assertEnv": {"kind":"function","sig":"129f49c102875c18","params":[]},
-   "checkEnv": {"kind":"const","sig":"128b3680de350297","params":["!8feaed7c955e3c4a"]},
+   "checkEnv": {"kind":"const","sig":"83b98a5ad5aa9bb5","params":["!8feaed7c955e3c4a"]},
    "decodeSecretsKey": {"kind":"function","sig":"ffb6973c43927a4e","params":["!473287f8298dba71"]},
    "env": {"kind":"const","sig":"439312d315f6b21e"},
    "Env": {"kind":"type","sig":"ba8e95a3ad6988c4"},

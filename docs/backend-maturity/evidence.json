@@ -3776,6 +3776,19 @@
       ],
       "commit": "10627c82fa6bc533ebf51973039c68f33a84efe2",
       "at": "2026-12-31T13:35:11.396Z"
+    },
+    "packages/server/test/lf11-ready-tick.test.mjs": {
+      "sha": "7ab17891ddc84e34d6c940e48903ff77ec14c6c703a5a95ee3db94857d6d90d2",
+      "exit": 0,
+      "ms": 76908,
+      "tests": [
+        {
+          "name": "LF-11 ready tick: with no outside probe the state follows the database (READY ⇒ DEGRADED ⇒ READY); slow checks never overlap; close stops it; 0 = off",
+          "status": "pass"
+        }
+      ],
+      "commit": "4e786298cc9e8e36807c687e42fbef0e58b654b0",
+      "at": "2026-12-31T14:21:29.944Z"
     }
   }
 }

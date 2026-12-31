@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 -->
+- **Instance state follows the database with no outside probe (L-345).** `createServer` now runs its bounded readiness check in the background every `READY_TICK_MS` (default 30000 ms, `0` = off), so `server.status().state` moves READY ⇄ DEGRADED even when nothing polls `/system/health/ready`. One tick at a time, unref'd, stopped by `close()`. LF-11 slice 11: `lf11-ready-tick.test.mjs` (OB15 check).
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 - **web-shell records the last API errors of the tab (S006-I6-MTC B1).** `createHttpCall` writes every error response into `khoMaTraCuu` (`ma-tra-cuu-model.ts`: last 5, codes only, unseen count of technical errors) for the Bàn soi error badge; `CallError` gains optional `traceId`. web-shell does not depend on `@bizcity/contracts`, so it keeps a small copy of the lookup-code functions with a generated code table (`ma-tra-cuu-map.ts`); the new gate step `kiem-ma-tra-cuu` fails when the table differs from regenerating it or when any function gives a different result than contracts. Response handling of `createHttpCall` moved to a helper (complexity debt paid, same behaviour).
 <!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 -->
