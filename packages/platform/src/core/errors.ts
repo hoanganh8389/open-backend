@@ -158,7 +158,8 @@ export function classifyDbError(err: unknown): { code: ErrorCode; reason?: Error
  * @bizcity-role GRD TRS
  */
 // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — SQLSTATE / core codes that mean "the database cannot take this now" ⇒ NOT_READY (retryable): 53100 disk full, 57014 statement cancelled, BIZCITY_DB_TIMEOUT
-const DB_UNAVAILABLE_CODES: ReadonlySet<string> = new Set(['53100', '57014', 'BIZCITY_DB_TIMEOUT']);
+// [2026-12-31 06:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — L-380: 53300 too_many_connections joins the set
+const DB_UNAVAILABLE_CODES: ReadonlySet<string> = new Set(['53100', '53300', '57014', 'BIZCITY_DB_TIMEOUT']);
 export function errorCodeOf(err: unknown): ErrorCode {
   if (err instanceof AppError) return err.code;
   if (err instanceof ZodError || (err as { validation?: unknown } | null)?.validation) return ERROR_CODES.VALIDATION;

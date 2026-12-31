@@ -21,10 +21,16 @@ import { DB_TIMEOUT_REMEDY } from '../db/timeouts.js';
 const DB_DISK_FULL_REMEDY = 'free or grow the disk of the PostgreSQL data directory (PGDATA), then retry; reads keep working while it is full';
 // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — answer of a database that cannot take the request now (503 NOT_READY, retryable), or null.
 //   53100: disk full; the transaction is already rolled back. BIZCITY_DB_TIMEOUT: checkout past DB_CONNECT_TIMEOUT_MS. 57014: cancelled by statement_timeout.
-function dbUnavailable(pgCode: string | undefined): { message: string; details: { reason: string; remedy: string; context: { step: string } } } | null {
-  if (pgCode === '53100') return { message: 'The database disk is full: writes are refused until space is freed', details: { reason: 'DB_DISK_FULL', remedy: DB_DISK_FULL_REMEDY, context: { step: 'db-disk' } } };
-  if (pgCode === 'BIZCITY_DB_TIMEOUT' || pgCode === '57014') return { message: 'The database did not answer in time', details: { reason: 'DB_TIMEOUT', remedy: DB_TIMEOUT_REMEDY, context: { step: 'db-timeout' } } };
-  return null;
+// [2026-12-31 06:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — L-380: 53300 too_many_connections (no connection slot left on the server) was a bare 500 INTERNAL_ERROR; now 503 NOT_READY DB_TOO_MANY_CONNECTIONS.
+//   One table instead of one branch per code (kiem-lean-code): code ⇒ answer.
+const DB_TOO_MANY_CONNECTIONS_REMEDY = 'PostgreSQL has no free connection slot (max_connections): find what holds the connections (pg_stat_activity), lower the pools or raise max_connections, then retry';
+type DbDown = { message: string; details: { reason: string; remedy: string; context: { step: string } } };
+const DISK_FULL: DbDown = { message: 'The database disk is full: writes are refused until space is freed', details: { reason: 'DB_DISK_FULL', remedy: DB_DISK_FULL_REMEDY, context: { step: 'db-disk' } } };
+const TIMED_OUT: DbDown = { message: 'The database did not answer in time', details: { reason: 'DB_TIMEOUT', remedy: DB_TIMEOUT_REMEDY, context: { step: 'db-timeout' } } };
+const NO_SLOT: DbDown = { message: 'The database has no free connection slot', details: { reason: 'DB_TOO_MANY_CONNECTIONS', remedy: DB_TOO_MANY_CONNECTIONS_REMEDY, context: { step: 'db-connections' } } };
+const DB_DOWN: ReadonlyMap<string, DbDown> = new Map([['53100', DISK_FULL], ['BIZCITY_DB_TIMEOUT', TIMED_OUT], ['57014', TIMED_OUT], ['53300', NO_SLOT]]);
+function dbUnavailable(pgCode: string | undefined): DbDown | null {
+  return (pgCode && DB_DOWN.get(pgCode)) || null;
 }
 
 /**

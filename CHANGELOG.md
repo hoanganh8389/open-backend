@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
+- **No free PostgreSQL connection slot answers 503 with a reason (L-380).** SQLSTATE 53300 (`too_many_connections`) now gives 503 `NOT_READY` `DB_TOO_MANY_CONNECTIONS` with what to do, instead of a bare 500 `INTERNAL_ERROR`. New `ERROR_REASONS.DB_TOO_MANY_CONNECTIONS`. LF-11 slice 12: `lf11-pg-slots.test.mjs` (OB15 check).
+
 <!-- [2026-12-31 05:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-332 -->
 - **LF-11 app-kill test green again (L-332, test only).** It killed the app a fixed 150 ms after starting 30 sign-ins, but one sign-in takes about 270–350 ms on the dev machine, so none was answered before the kill and main was red. It now kills after the first answered sign-in (bounded 30 s), with every assert and count kept and one more: the kill comes mid-traffic.
 
