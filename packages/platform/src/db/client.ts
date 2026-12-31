@@ -15,7 +15,7 @@
  * - `Db`   : kiểu của db HOẶC một giao dịch (Transaction) — các repository nhận
  *            tham số kiểu này để chạy được cả trong và ngoài giao dịch.
  */
-import { Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
+import { Kysely, PostgresDialect, sql, type LogEvent, type Transaction } from 'kysely';
 import pg from 'pg';
 import { env } from '../config/env.js';
 import type { Database } from './types.js';
@@ -24,9 +24,9 @@ import { currentRequest } from '../core/request-context.js';
 import { traceDbQuery } from '../core/tracing.js';
 // [2026-11-29 02:49 PM Johnny Chu - Chu Hoàng Anh] S006-I1-2 — Bàn soi (ADR-0006): câu SQL theo nơi gọi, chỉ trong bộ nhớ; tắt ⇒ trả về ngay
 import { inspectDbQuery } from '../inspect/collector.js';
-import { runtimePoolTimeouts, withDbTimeout } from './timeouts.js';
+import { DB_TIMEOUT_CODE, runtimePoolTimeouts, withDbTimeout } from './timeouts.js';
 import { endSystemPools } from './system-pool.js';
-import { DEFAULT_SITE_ID, endAllSitePools, guardPoolClient, LAZY_POOL, poolOf, registerSitePool, watchPoolErrors } from './site.js';
+import { currentSiteId, DEFAULT_SITE_ID, endAllSitePools, guardPoolClient, LAZY_POOL, poolOf, registerSitePool, watchPoolErrors } from './site.js';
 import { provideCapability } from '../core/capabilities.js';
 // [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): giao dịch theo đơn vị: pool đặt bizcity.tenant_id (RLS) mỗi lần mượn kết nối
 provideCapability('db/client', 'data.tenant-tx');
@@ -71,10 +71,19 @@ registerSitePool(DEFAULT_SITE_ID, pool);
  */
 // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: the whole checkout (pool wait + the H0 reset below) is bounded by DB_CONNECT_TIMEOUT_MS. A frozen server left the reset
 //   statement waiting forever on a warm connection. A connection that arrives late is released with an error (the pool drops it). The H0 statement is unchanged.
-async function checkout(): Promise<pg.PoolClient> {
+// [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 L-383 — pg-pool's own wait limit (connectionTimeoutMillis) rejects with "timeout exceeded when trying to connect" and no code, so the error
+//   handler answered a bare 500. It is the same fault as the checkout limit below: the same named 503 (BIZCITY_DB_TIMEOUT ⇒ DB_TIMEOUT).
+async function connectOf(p: pg.Pool): Promise<pg.PoolClient> {
+  try { return await p.connect(); } catch (err) {
+    if (!/timeout exceeded when trying to connect/i.test(String((err as Error)?.message))) throw err;
+    throw Object.assign(new Error('No database connection became free in time (pool wait)'), { code: DB_TIMEOUT_CODE, cause: err });
+  }
+}
+// [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — checkout takes the pool to borrow from: the site's runtime pool (default) or its side pool.
+async function checkout(pick: () => pg.Pool = poolOf): Promise<pg.PoolClient> {
   {
     // Site trước, đơn vị sau (ADR-0036): pool chọn database của site; RLS bên trong database đó chọn đơn vị như trước.
-    const client = guardPoolClient(await poolOf().connect()); // [2026-12-10 08:55 AM Johnny Chu - Chu Hoàng Anh] L-202 — kết nối đang mượn rơi không làm sập tiến trình
+    const client = guardPoolClient(await connectOf(pick())); // [2026-12-10 08:55 AM Johnny Chu - Chu Hoàng Anh] L-202 — kết nối đang mượn rơi không làm sập tiến trình
     const want = currentRequest()?.tenantId ?? '';
     // [2026-11-21 Nguyễn Văn Thủy] kèm chi nhánh đang làm việc của yêu cầu (sổ chứng từ chung ghi nơi lập, 0177) (đóng góp)
     const wb = currentRequest()?.workBranch ?? '';
@@ -92,10 +101,43 @@ async function checkout(): Promise<pg.PoolClient> {
     return client;
   }
 }
+// [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — SIDE POOL, one per site (same login, same per-checkout tenant / role reset, 2 connections): for the few writes that must commit on their own
+//   while an action's transaction is open — sign-in / token throttles, failure counters and locks, revoking a reused refresh family. They used the
+//   runtime pool, so each such request held one runtime connection and waited for a second: about as many sign-ins at once as the pool has
+//   connections starved it, on a HEALTHY database, until the connect limit (L-382). The side pool cannot starve the runtime pool, and its wait is
+//   always bounded (DB_CONNECT_TIMEOUT_MS, or 5 s when that is 0): no free side connection ⇒ named 503, the sign-in is never let through uncounted.
+const sides = new Map<string, pg.Pool>();
+const sideConnectMs = (): number => (env.DB_CONNECT_TIMEOUT_MS > 0 ? env.DB_CONNECT_TIMEOUT_MS : 5_000);
+function sidePoolOf(): pg.Pool {
+  const id = currentSiteId();
+  const got = sides.get(id);
+  if (got) return got;
+  const cs = (poolOf(id) as unknown as { options?: { connectionString?: string } }).options?.connectionString;
+  if (!cs) return poolOf(id); // a pool registered without an address (tests, provisioning): borrow from it as before
+  const p = new pg.Pool({ connectionString: cs, max: 2, ...runtimePoolTimeouts(), connectionTimeoutMillis: sideConnectMs() });
+  watchPoolErrors(p);
+  sides.set(id, p);
+  return p;
+}
+async function endSidePools(): Promise<void> {
+  const all = [...sides.values()];
+  sides.clear();
+  await Promise.all(all.map((p) => p.end()));
+}
 const tenantPool = {
   connect: (): Promise<pg.PoolClient> => withDbTimeout(checkout(), env.DB_CONNECT_TIMEOUT_MS, 'checkout', (c) => c.release(new Error('checkout timed out'))),
   // [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system pools close with the runtime pools
-  end: async () => { await Promise.all([endAllSitePools(), endSystemPools()]); },
+  // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — and the side pools
+  end: async () => { await Promise.all([endAllSitePools(), endSystemPools(), endSidePools()]); },
+};
+const sidePool = {
+  connect: (): Promise<pg.PoolClient> => withDbTimeout(checkout(sidePoolOf), sideConnectMs(), 'side checkout', (c) => c.release(new Error('checkout timed out'))),
+  end: endSidePools,
+};
+const logQuery = (e: LogEvent): void => {
+  observeDbQuery(e.query.sql, e.queryDurationMillis, e.level === 'error');
+  traceDbQuery(e.query.sql, e.queryDurationMillis, e.level === 'error');
+  inspectDbQuery(e.query.sql, e.queryDurationMillis, e.level === 'error');
 };
 
 /**
@@ -106,12 +148,15 @@ export const db = new Kysely<Database>({
   dialect: new PostgresDialect({ pool: tenantPool }),
   // Số đo thời gian / lỗi truy vấn cho Prometheus (bizcity_db_query_duration_seconds) — chỉ loại câu, không nội dung SQL.
   // Span CSDL (S5, ADR-0010): loại câu + bảng, chỉ khi đang có span cha; không câu SQL, không tham số.
-  log: (e) => {
-    observeDbQuery(e.query.sql, e.queryDurationMillis, e.level === 'error');
-    traceDbQuery(e.query.sql, e.queryDurationMillis, e.level === 'error');
-    inspectDbQuery(e.query.sql, e.queryDurationMillis, e.level === 'error');
-  },
+  log: logQuery,
 });
+
+/**
+ * Kysely on the current site's side pool (2 connections, bounded wait): for writes that must commit on their own while an action's transaction is
+ * open (throttles, failure counters, locks, revoking a reused refresh family). Never for ordinary reads or writes: those use the action's `tx`.
+ * @bizcity-role DAT GRD
+ */
+export const sideDb = new Kysely<Database>({ dialect: new PostgresDialect({ pool: sidePool }), log: logQuery });
 
 /**
  * Kysely handle accepted by data functions: either the root `Kysely<Database>` or an open `Transaction<Database>`.

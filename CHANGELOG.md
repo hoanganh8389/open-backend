@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 -->
+- **Sign-ins at once no longer starve the database pool (L-382, L-383).** Each sign-in held its action's connection and took a second one for the IP throttle, so about 10 at once (the pool size) failed on a healthy database — 0 × 200 with a 3 s wait limit. Throttles, failure counters, locks and the reused-refresh revoke now use a per-site side pool (`sideDb`, 2 connections, bounded wait, fails closed with 503); a pool wait past the limit answers 503 `DB_TIMEOUT` instead of a bare 500. Test: `packages/server/test/l382-signin-pool.test.mjs` (14 at once: 14 × 200). Remaining nested checkouts tracked as L-384.
+
 <!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->
 - **Migration drafts give every index a name that fits in 63 bytes (L-338).** Postgres cuts names to 63 bytes, so two unique fields with the same long prefix got one index between them (`IF NOT EXISTS` skipped the second) and the draft never came back empty. Names of 63 bytes or fewer are unchanged; longer ones become a prefix plus a short hash. A draft that already ran under a truncated name is reported for review (UPGRADING-AFTER-0.9.18 §17).
 <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
