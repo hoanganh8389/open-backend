@@ -28,4 +28,13 @@ BIZCITY_PLATFORM_DIR=../bizcity-platform node tools/kiem-thu-vien.mjs           
 - **BỊ CHẶN (blocked)**: an analyzer failed, the scan was incomplete, or the policy changed without a reviewed ledger. Never treated as a pass.
 - Paid debt off? `node $BIZCITY_PLATFORM_DIR/tools/code-quality-check.mjs debt --repo . --report tools/lean-code/bao-cao.json --shrink` after a full scan, then commit `no.json` (entries removed only).
 
+## Who pays the debt
+
+<!-- [2026-12-31 03:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) -->
+
+- `pnpm run kiem:truoc-merge` runs `kiem-lean-code --changed <base>` and **blocks** on it. `<base>` is the merge-base of `HEAD` with `origin/main` (`--base <ref>` to override). It looks only at the files your branch changes: any finding there that is not in `no.json`, or that got worse, fails the gate.
+- **The lane that touches a file pays its debt.** That includes debt already on `main` that the ledger never recorded: if your PR edits the file, simplify the function in the same PR. Do not add entries to `no.json` to pass.
+- The full scan (`kiem-lean-code --check`) stays **report-only** in the gate: old repo-wide debt in files nobody touched never blocks a PR.
+- Base not found (no `origin/main`, unknown `--base`) or bizcity-platform missing ⇒ SKIP, never a pass.
+
 Full scans are also recorded in the shared ledger of bizcity-platform (`ledger/code-quality/`, one `bizcity_verification_run@1` per scan) so every Bizcity repo is tracked on one board.
