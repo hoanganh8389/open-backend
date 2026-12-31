@@ -1283,7 +1283,8 @@ const vi = {
   // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — nhãn chân trang theo tên Open Backend (trước đây Open Silk); khoá và hàm giữ nguyên
   'footer.version': 'Open Backend phiên bản {version}',
   // [2026-12-31 04:38 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 — gợi ý nhịp gửi ở Thông số kết nối (trước đây chữ viết thẳng trong JSX, ghi tên cũ)
-  'sync.peer.firstPacketHint': 'Gói đầu của một chứng từ hỏng hẳn ⇒ dừng các gói sau của chứng từ đó (bắt buộc khi gửi tới ứng dụng Open Backend).',
+  // [2026-12-31 09:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 — khoá đúng khuôn snake_case (firstPacketHint làm i18n-shell đỏ)
+  'sync.peer.first_packet_hint': 'Gói đầu của một chứng từ hỏng hẳn ⇒ dừng các gói sau của chứng từ đó (bắt buộc khi gửi tới ứng dụng Open Backend).',
   // [2026-12-04 10:24 AM Johnny Chu - Chu Hoàng Anh] S005-F8-3 — sheet "Nhập từ tệp" (mockup n1…n7)
   'import.open': 'Nhập…',
   'import.title': 'Nhập {label} từ tệp',
@@ -2785,7 +2786,8 @@ const en: Record<ShellMessageKey, string> = {
   // [2026-12-28 05:21 PM Johnny Chu - Chu Hoàng Anh] BRAND-V2 — footer label uses Open Backend (formerly Open Silk)
   'footer.version': 'Open Backend version {version}',
   // [2026-12-31 04:38 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 — lane hint on the connection settings screen
-  'sync.peer.firstPacketHint': 'If the first packet of a document fails for good, the later packets of that document stop (required when sending to an Open Backend app).',
+  // [2026-12-31 09:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 — khoá đúng khuôn snake_case (firstPacketHint làm i18n-shell đỏ)
+  'sync.peer.first_packet_hint': 'If the first packet of a document fails for good, the later packets of that document stop (required when sending to an Open Backend app).',
   // [2026-12-04 10:24 AM Johnny Chu - Chu Hoàng Anh] S005-F8-3 — import sheet
   'import.open': 'Import…',
   'import.title': 'Import {label} from a file',

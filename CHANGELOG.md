@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 09:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 -->
+- **The web-shell test suite runs in the merge gate (L-386).** #1329 added the i18n key `sync.peer.firstPacketHint`, which breaks the snake_case key rule, so `i18n-shell.test` went red on main while the gate stayed green: the gate ran no web-shell node tests. The key is now `sync.peer.first_packet_hint` (vi, en, sync-peers), and the new gate step `kiem-web-shell-test` runs all of `packages/web-shell/test` on the test database (673 tests, ~150 s); missing `TEST_DATABASE_URL` or skipped tests give SKIP, never PASS.
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 - **web-shell records the last API errors of the tab (S006-I6-MTC B1).** `createHttpCall` writes every error response into `khoMaTraCuu` (`ma-tra-cuu-model.ts`: last 5, codes only, unseen count of technical errors) for the Bàn soi error badge; `CallError` gains optional `traceId`. web-shell does not depend on `@bizcity/contracts`, so it keeps a small copy of the lookup-code functions with a generated code table (`ma-tra-cuu-map.ts`); the new gate step `kiem-ma-tra-cuu` fails when the table differs from regenerating it or when any function gives a different result than contracts. Response handling of `createHttpCall` moved to a helper (complexity debt paid, same behaviour).
 <!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 -->
