@@ -4,6 +4,7 @@
 
 <!-- [2026-12-31 04:55 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE -->
 - **Gom ba bản chép mà bộ quét lean-code (jscpd) báo.** `ddl` và `connectAdmin` (mở client quản trị có guard) còn một bản ở `db/site-provisioner`, dùng chung cho `site-backup` và `site-lifecycle`; lượt "chạy ngay" của lịch giờ / ngày và lịch cron dùng một hàm `runManual` trong `core/jobs`; ba màn Chủ dữ liệu dùng `authorityUiError` từ `authority-model`. Hành vi không đổi (`packages/platform/test/lean-clones.test.mjs`).
+
 <!-- [2026-12-31 05:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 -->
 - **A long event delivery no longer stops the event clock (L-330).** `startEventRuntime` ran the dispatcher and the clock behind one busy flag, so while a subscriber was still running (up to 15 minutes, or without a limit) every clock tick was skipped and the hourly clock event of an hour that passed meanwhile was never written; cron slots ran late. Each loop now has its own busy flag, and stopping the runtime waits for every running pass. Test: `ob12-clock-not-starved.test.mjs`.
 
