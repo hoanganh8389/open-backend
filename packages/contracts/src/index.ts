@@ -52,3 +52,4 @@ export * from './item-serial.js';
 export * from './workspace.js'; // [2026-12-21 07:24 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — opensilk_workspace@1
 export * from './workspace-fixtures.js'; // [2026-12-21 07:24 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — shared fixtures of the contract
 export * from './cer-purchase.js'; // [2026-12-28 07:29 PM Johnny Chu - Chu Hoàng Anh] CER-L1 — cổng accounting.intake / masterdata.read + sự kiện mua-hang.purchase.approved@1
+export * from './masterdata-employee.js'; // [2026-12-31 01:06 PM Johnny Chu - Chu Hoàng Anh] APR100-B2 — cổng masterdata.employee

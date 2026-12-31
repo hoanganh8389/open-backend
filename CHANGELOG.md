@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:06 PM Johnny Chu - Chu Hoàng Anh] APR100-B2 masterdata.employee -->
+- **New port `masterdata.employee` (PHASE-009 APR100 B2, ADR-0001 D5).** A module can read, create, rename, and activate or deactivate one employee code through the host that owns master data, instead of calling a host-specific REST route. `MASTERDATA_EMPLOYEE_PORT` and its types are in `@bizcity/contracts` and `@bizcity/module-sdk`; a host registers its table with `provideEmployeeMaster(backend, permission)`. Saving needs the host's own master-data permission and a write action, runs in the action's transaction, and leaves every other field alone. Additive: nothing changes for apps that do not use it.
+
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 

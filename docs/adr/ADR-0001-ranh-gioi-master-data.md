@@ -115,6 +115,11 @@ export const MASTERDATA = definePort<{
 - Phạm vi vai `branch` / `warehouse` / `org_unit` (`core/authz/scope.ts`, `store.ts`; B-15) sẽ đi qua `orgSubtree` / `warehouseBranch`.
 - Chưa có nhà cấp ⇒ `CAPABILITY_MISSING`. Lõi không tự đọc `branches`.
 
+> **Bổ sung D5 — cổng ghi có giới hạn cho nhân viên** <!-- [2026-12-31 01:06 PM Johnny Chu - Chu Hoàng Anh] APR100-B2 — chủ dự án duyệt 2026-12-31 -->: cổng `masterdata.employee` cho module tạo mã nhân viên, đổi tên, đổi trạng thái dùng. D1 không đổi: **chủ danh mục vẫn là bên ghi** vào bảng của mình; module chỉ gửi yêu cầu qua cổng do chủ cấp, trong cùng giao dịch.
+> - Người gọi phải có **quyền sửa danh mục của host**; quyền của module không đủ.
+> - Không xoá, không đổi mã, không chạm trường khác. Lõi không có bảng nhân viên (D2).
+> - `masterdata` và `masterdata.read` vẫn chỉ đọc. Loại danh mục khác muốn có cổng ghi thì cần quyết định riêng.
+
 ### D6. Vị trí hợp đồng
 
 - `item-master`, `entity-codes`, `dvt` và khuôn `catalog-hint` **ở lại** `@bizcity/contracts`.

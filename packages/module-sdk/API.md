@@ -235,6 +235,10 @@ const { loaded, skipped } = await L.load({ log });            // → registerMod
 
 `ACCOUNTING_INTAKE_PORT` (`accounting.intake`) và `MASTERDATA_READ_PORT` (`masterdata.read`) là khoá cổng: module gọi `ctx.port(ACCOUNTING_INTAKE_PORT).request({ document, idempotencyKey, source })` để GỬI phiếu đã duyệt sang kế toán — không ghi sổ; host kế toán gắn bản thật bằng `providePort`. Manifest khai cả hai ở `requires.capabilities` / `ports.requires`; host thiếu ⇒ cài bị từ chối, trừ phần đã khai `degradation`. Sự kiện `PURCHASE_APPROVED_EVENT` (`mua-hang.purchase.approved`, version 1), dữ liệu theo `purchaseApprovedV1Schema`, `dedupeKey: purchaseApprovedDedupeKey(docKey, version)`.
 
+## Danh mục nhân viên <!-- [2026-12-31 01:06 PM Johnny Chu - Chu Hoàng Anh] APR100-B2 -->
+
+`ctx.port(MASTERDATA_EMPLOYEE_PORT)` (`masterdata.employee`): `get(code)` và `save({ code, name?, active? })` — tạo, đổi tên, đổi trạng thái một mã nhân viên ở danh mục của host, trong giao dịch và đơn vị của action. Người gọi phải có quyền sửa danh mục của host. Host cấp bằng `provideEmployeeMaster(backend, quyền)` (`@bizcity/platform/core/masterdata-employee`); host không cấp ⇒ `CAPABILITY_MISSING`.
+
 ## Module cài từ gói — `@bizcity/module-sdk/artifacts` <!-- [2026-12-28 06:55 PM Johnny Chu - Chu Hoàng Anh] CER-A4 -->
 
 Cho **app**, ở mọi môi trường (production cũng vậy). `bizcity module install <file.tgz|thư mục pack>` kiểm gói, giải nén vào `modules/<khoá>/` và ghi `module-artifacts.lock.json` (`bizcity_module_artifacts@1`). App nạp chúng bằng:
