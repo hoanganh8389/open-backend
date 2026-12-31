@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip as noDb } from '../../platform/test/_csdl.mjs';
 import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
+import { STACKS, sweepStale, teardownOnce } from './fixtures/compose-stack.mjs';
 import { runGuideContainer } from './fixtures/guide-container.mjs';
 
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
@@ -133,6 +134,7 @@ test('local install in a clean node:24 bookworm: install the client tools, then 
 
 // [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — the compose `backup` service (profile backup): the README blocks as written against the template stack
 test('compose backup service: back up, check, verify and restore as the README says; the restored copy has the same tables and users', { skip: noDocker, timeout: 2_400_000 }, async () => {
+  sweepStale(STACKS.bkc, { services: ['app', 'backup'] }); // [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — stacks of earlier killed runs of this test
   const { tmp, app, vendor } = packApp('oc-bkc-');
   // [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 CATALOG-TARBALL (L-334) — keep the core tarballs the app needs, read from package.json (was a hand list without catalog)
   // [2026-12-31 10:31 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP — the backup image also needs the CLI (a devDependency), so devDependencies count too
@@ -147,6 +149,8 @@ test('compose backup service: back up, check, verify and restore as the README s
   const image = `${project}-app:local`; const bimage = `${project}-backup:local`;
   const penv = { ...process.env, APP_IMAGE: image, BACKUP_IMAGE: bimage, COMPOSE_PROJECT_NAME: project };
   const dc = (args, timeout = 900_000) => spawnSync('docker', ['compose', '-p', project, ...args], { cwd: app, encoding: 'utf8', timeout, env: penv });
+  // [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — the stack comes down from finally, or from the exit / signal hook if the run is cut short
+  const teardown = teardownOnce(() => { dc(['--profile', 'backup', 'down', '-v'], 300_000); spawnSync('docker', ['image', 'rm', '-f', image, bimage], { encoding: 'utf8' }); rmSync(tmp, { recursive: true, force: true }); });
   try {
     const up = dc(['up', '-d', '--build', '--wait', 'app']);
     assert.equal(up.status, 0, (up.stdout + up.stderr).slice(-3000));
@@ -166,8 +170,6 @@ test('compose backup service: back up, check, verify and restore as the README s
     const role = /^APP_RUNTIME_ROLE=(.*)$/m.exec(env)[1];
     assert.equal(q('myapp_restored', `SELECT has_table_privilege('${role}', 'users', 'SELECT')`), 't', 'migrate gave the runtime role its grants on the restored copy');
   } finally {
-    dc(['--profile', 'backup', 'down', '-v'], 300_000);
-    spawnSync('docker', ['image', 'rm', '-f', image, bimage], { encoding: 'utf8' });
-    rmSync(tmp, { recursive: true, force: true });
+    teardown();
   }
 });
