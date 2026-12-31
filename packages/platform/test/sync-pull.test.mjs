@@ -385,30 +385,59 @@ test('L-390 prepared: giao dịch PREPARE của CSDL này giữ feed tới COMMI
   }
 });
 
-// [2026-12-31 10:20 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — chỉ bỏ xid khi CHẮC nó của CSDL khác: không thấy phiên, datname rỗng, khoá chưa cấp ⇒ giữ xid trong mốc.
-//   Cách thử: che pg_stat_activity / pg_locks bằng view cùng tên trong một schema đứng TRƯỚC pg_catalog ở search_path (chỉ trong giao dịch thử).
+// [2026-12-31 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — chỉ bỏ xid khi CHẮC nó của CSDL khác: không thấy phiên, datname rỗng, khoá chưa cấp ⇒ giữ xid trong mốc.
+//   Cách thử: thay nguồn gán xid ⇒ CSDL bằng view tạm (pg_temp) qua settledFloorSql(); mã chạy thật dùng catalog (search_path không che được, ca sau).
 test('L-390 không gán nhầm: không xác định được CSDL của phiên ⇒ xid của nó vẫn giữ mốc', { skip }, async () => {
   const khac = new pg.Client({ connectionString: csdlGoc }); await khac.connect();
   try {
     await khac.query('BEGIN');
     const x = BigInt((await khac.query('SELECT pg_current_xact_id()::text AS x')).rows[0].x);
     const pid = (await khac.query('SELECT pg_backend_pid() AS p')).rows[0].p;
-    await c.query('DROP SCHEMA IF EXISTS l390_gia CASCADE; CREATE SCHEMA l390_gia');
-    const moc = async (views) => {
+    // [2027-01-01 12:33 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — một giao dịch xong SAU x: xip của ảnh chụp chỉ liệt kê xid < xmax; chưa ai xong sau x thì xmax = x và mốc = x (đúng: chưa có dòng nào mới hơn để phát)
+    await c.query('SELECT pg_current_xact_id()');
+    const catalog = { activity: 'pg_catalog.pg_stat_activity', locks: 'pg_catalog.pg_locks', prepared: 'pg_catalog.pg_prepared_xacts' };
+    const moc = async (view, src) => {
       await c.query('BEGIN');
       try {
-        for (const v of views) await c.query(v);
-        await c.query('SET LOCAL search_path = l390_gia, pg_catalog');
+        if (view) await c.query(view);
+        return BigInt((await c.query(`SELECT (${L.settledFloorSql({ ...catalog, ...src })})::text AS f`)).rows[0].f);
+      } finally { await c.query('ROLLBACK'); }
+    };
+    const that = await moc(null, {});
+    assert.ok(that > x, `catalog thật: xid của CSDL khác bị bỏ khỏi mốc (mốc ${that}, xid ${x})`);
+    const ca = {
+      'không có dòng pg_stat_activity': ['CREATE TEMP VIEW gia AS SELECT pid, datname FROM pg_catalog.pg_stat_activity WHERE false', { activity: 'pg_temp.gia' }],
+      'datname rỗng': [`CREATE TEMP VIEW gia AS SELECT pid, CASE WHEN pid = ${pid} THEN NULL ELSE datname END AS datname FROM pg_catalog.pg_stat_activity`, { activity: 'pg_temp.gia' }],
+      'khoá chưa cấp (phiên đang chờ, không phải chủ)': ['CREATE TEMP VIEW gia AS SELECT locktype, transactionid, pid, false AS granted FROM pg_catalog.pg_locks', { locks: 'pg_temp.gia' }],
+      'không có khoá transactionid': ['CREATE TEMP VIEW gia AS SELECT locktype, transactionid, pid, granted FROM pg_catalog.pg_locks WHERE false', { locks: 'pg_temp.gia' }],
+    };
+    for (const [ten, [view, src]] of Object.entries(ca)) assert.ok((await moc(view, src)) <= x, `${ten}: xid ${x} phải còn trong mốc`);
+    assert.throws(() => L.settledFloorSql({ ...catalog, activity: 'public.pg_stat_activity' }), /pg_catalog.<tên> hoặc pg_temp.<tên>/, 'nguồn ngoài pg_catalog / pg_temp bị từ chối');
+  } finally { await khac.query('ROLLBACK').catch(() => {}); await khac.end(); }
+});
+
+// [2026-12-31 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — che catalog qua search_path không đổi được mốc: view giả nói mọi phiên thuộc CSDL khác + hàm current_database giả
+test('L-390 search_path: schema đứng trước pg_catalog che pg_stat_activity / pg_locks / pg_prepared_xacts / current_database ⇒ mốc không đổi', { skip }, async () => {
+  const t1 = new pg.Client({ connectionString: url }); await t1.connect();
+  try {
+    await t1.query('BEGIN');
+    const x = BigInt((await t1.query('SELECT pg_current_xact_id()::text AS x')).rows[0].x); // giao dịch của CSDL NÀY đang mở
+    await c.query('SELECT pg_current_xact_id()'); // [2027-01-01 12:33 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — xong sau x ⇒ x nằm trong xip (không thì mốc = xmax = x, không thử được gì)
+    await c.query('DROP SCHEMA IF EXISTS l390_che CASCADE; CREATE SCHEMA l390_che');
+    const moc = async (che) => {
+      await c.query('BEGIN');
+      try {
+        if (che) await c.query('SET LOCAL search_path = l390_che, pg_catalog');
         return BigInt((await c.query(`SELECT (${L.SETTLED_FLOOR_SQL})::text AS f`)).rows[0].f);
       } finally { await c.query('ROLLBACK'); }
     };
-    assert.ok((await moc([])) > x, 'catalog thật: xid của CSDL khác bị bỏ khỏi mốc');
-    const ca = {
-      'không có dòng pg_stat_activity': ['CREATE VIEW l390_gia.pg_stat_activity AS SELECT pid, datname FROM pg_catalog.pg_stat_activity WHERE false'],
-      'datname rỗng': [`CREATE VIEW l390_gia.pg_stat_activity AS SELECT pid, CASE WHEN pid = ${pid} THEN NULL ELSE datname END AS datname FROM pg_catalog.pg_stat_activity`],
-      'khoá chưa cấp (phiên đang chờ, không phải chủ)': ['CREATE VIEW l390_gia.pg_locks AS SELECT locktype, transactionid, pid, false AS granted FROM pg_catalog.pg_locks'],
-      'không có khoá transactionid': ['CREATE VIEW l390_gia.pg_locks AS SELECT locktype, transactionid, pid, granted FROM pg_catalog.pg_locks WHERE false'],
-    };
-    for (const [ten, views] of Object.entries(ca)) assert.ok((await moc(views)) <= x, `${ten}: xid ${x} phải còn trong mốc`);
-  } finally { await khac.query('ROLLBACK').catch(() => {}); await khac.end(); await c.query('DROP SCHEMA IF EXISTS l390_gia CASCADE'); }
+    const that = await moc(false);
+    assert.ok(that <= x, 'giao dịch của CSDL này giữ mốc');
+    await c.query(`CREATE VIEW l390_che.pg_stat_activity AS SELECT pid, 'csdl_khac'::name AS datname FROM pg_catalog.pg_stat_activity;
+      CREATE VIEW l390_che.pg_locks AS SELECT * FROM pg_catalog.pg_locks;
+      CREATE VIEW l390_che.pg_prepared_xacts AS SELECT * FROM pg_catalog.pg_prepared_xacts;
+      CREATE FUNCTION l390_che.current_database() RETURNS name LANGUAGE sql AS $$ SELECT 'csdl_that'::name $$`);
+    // chưa ghi kèm pg_catalog thì view giả làm mốc bỏ xid của CSDL này (mốc vượt x); đã ghi kèm ⇒ như catalog thật
+    assert.equal(await moc(true), that, 'search_path che catalog không được đổi mốc');
+  } finally { await t1.query('ROLLBACK').catch(() => {}); await t1.end(); await c.query('DROP SCHEMA IF EXISTS l390_che CASCADE'); }
 });
