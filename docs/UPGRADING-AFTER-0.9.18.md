@@ -15,6 +15,7 @@ copy of production before you switch.
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
+3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
 5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
 6. Optional but recommended: give the runtime role its own login (§10).
@@ -60,6 +61,21 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 3a. A module migration may not switch role (L-344)
+
+<!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — module migration role switch refused (owner 2026-12-31) -->
+`runModuleMigrations` applies a module's files as `mod_<key>_owner`. Before applying the first pending file it now refuses the run with
+`MODULE_MIGRATION_ROLE_SWITCH` when a pending file of the module has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION`,
+or `set_config('role' | 'session_authorization', …)`, naming file, line and statement; no file of the run is applied. Such a statement took the
+session back to the installer's role (the database owner) and out of the module's permission bounds. Statements inside `DO` blocks and
+function bodies count, and so do the string literals after `EXECUTE`; comments, string literals and a column named `role`
+(`UPDATE … SET role = …`) do not. There is no marker, flag or variable that skips it. Core and app migrations (`runMigrations`) are not affected.
+`kiem:truoc-merge` runs the same check over the repo's module, example and template migrations (`tools/kiem-module-doi-vai.mjs`).
+
+**What to do:** nothing for the modules known today. A check of open-backend, open-ketoan, open-kiot and open-cake `origin/main` found no such
+statement in a migration (only comments, and `UPDATE users SET role = …` in an app migration, which is not a role switch). A module that needs
+rights outside its schema moves that step to a core or app migration.
 
 ### 4. A tenant deny now applies to every session, administrators and SSO included (#1209)
 
@@ -117,7 +133,9 @@ login. No migration.
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
 | <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
+| <!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 --> The server checks its own readiness in the background every `READY_TICK_MS` (default **30000** ms, `0` = off), so `server.status().state` follows the database (READY ⇄ DEGRADED) even when nothing polls `/system/health/ready`. Each tick runs the same bounded check (up to `DB_READY_TIMEOUT_MS`) and the app's `readinessChecks`; ticks never overlap and stop on `close()` (L-345). | this PR | an app with expensive `readinessChecks` or many idle instances: raise `READY_TICK_MS`, or set `0` to keep the old behaviour |
 | <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 --> When PostgreSQL has no free connection slot (SQLSTATE 53300 `too_many_connections`), a request answers 503 `NOT_READY` with reason `DB_TOO_MANY_CONNECTIONS` and a remedy instead of 500 `INTERNAL_ERROR` (L-380). Readiness answers 503 `database: fail` as before. | this PR | a client or monitor that treated 500 as "database full of connections": read 503 `DB_TOO_MANY_CONNECTIONS`; a retry is safe |
+| <!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 --> Sign-in, token, forgot-password and register throttles, the failure counters and locks of sign-in and step-up, and the revoke of a reused refresh family run on a small per-site side pool (`sideDb`, 2 connections, same login, wait bounded by `DB_CONNECT_TIMEOUT_MS` or 5 s when it is 0) instead of a second connection of the runtime pool. About as many sign-ins at once as the pool has connections no longer starve it on a healthy database (L-382). A pool wait past the limit now always answers 503 `DB_TIMEOUT`, never a bare 500 (L-383). | this PR | <!-- [2026-12-31 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — connection budget --> each instance opens up to 2 more PostgreSQL connections per site; count them in `max_connections`. Budget per instance: runtime pool 10 + side 2 + system 2 (system only when the runtime login is not a member of the system role, H1) = 14. Per site in multi-site mode: `SITE_POOL_MAX` 4 + side 2 + system 2, so the worst case is sites × 8 + 14 (plus the control pool, 4). Side connections close after 10 s idle (`application_name` `bizcity-side`), so a quiet site holds 0 of them. No free side connection ⇒ sign-in answers 503 `DB_TIMEOUT` (retry) and is never let through uncounted |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 
@@ -300,6 +318,26 @@ the `CREATE INDEX` under the new name and a note: `index <old name> was created 
 Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE indexname = '<old name>'`. Keep the new one; when the
 old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
 them had an index; the new draft creates both.
+
+### 18. List links: a backslash right before a comma in `in` / `nin` values (L-339)
+
+<!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 -->
+A list filter `f.<column>.in=…` / `.nin=…` separates values with `,` and writes a comma inside a value as `\,`. A value ending in a
+backslash, followed by another value, did not survive the trip: `['a\\', 'b']` came back as `['a,b']`. Exports re-read the saved query this
+way, so an export could filter differently from the screen.
+
+The rule now applies to a run of backslashes **directly before a comma** only: an odd run of *n* is (n−1)/2 backslashes and a comma inside the
+value, an even run of *n* is n/2 backslashes and a separator. `formatListQuery` writes values that way, and every value round-trips.
+
+**Old links:** a link made before this change parses exactly as before unless a list value had a backslash directly before a comma (a value
+such as `a\,b` with a literal backslash-comma, or a value ending in a backslash). Those were the values the old format could not carry or
+carried ambiguously. Backslashes anywhere else (for example `C:\x\y`) mean what they meant. Nothing to do unless you stored such links;
+re-save them from the screen.
+
+### 19. web-shell keeps the last API errors of the tab; `CallError.traceId` (S006-I6-MTC)
+
+<!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
+`createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
 
 ## Security fixes
 

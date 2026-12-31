@@ -111,6 +111,8 @@ test('LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold 
     t.diagnostic(`warm burst: ${burst.filter((b) => b.res?.statusCode === 200).length} × 200, ${burst.filter((b) => b.res && named(b.res)).length} × 503 named, slowest ${Math.max(...burst.map((b) => b.ms))} ms`);
     assert.equal(hung, 0, 'no request hangs on a warm pool with no free slot');
     assert.deepEqual(bad, [], 'a request that cannot get a connection answers 503 NOT_READY with a reason, never 500');
+    // [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — the warm pool keeps serving: before L-382 every sign-in held one runtime connection and waited for a second (the throttle), so 0 × 200
+    assert.ok(burst.some((b) => b.res?.statusCode === 200), 'the already open connections still serve sign-ins (L-382)');
     await a.close();
     await release();
 
