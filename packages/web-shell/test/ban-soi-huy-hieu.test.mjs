@@ -140,3 +140,22 @@ test('B1: không tới được máy chủ (fetch ném lỗi) ⇒ ghi lỗi kỹ
   assert.equal(e.code, 'INTERNAL_ERROR');
   assert.equal(M.khoMaTraCuu.chuaXem(), 1);
 });
+
+// [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 — đăng ký idempotent + gỡ đúng phạm vi (yêu cầu của OB-L0)
+test('A6: datHanhDongMaTraCuu — đăng ký lại cùng nhãn không nhân đôi nút; hàm trả về gỡ đúng hành động của lần gọi đó', () => {
+  M.khoMaTraCuu.ghi(loi('INTERNAL_ERROR', 500, { traceId: T1 }));
+  const nut = () => renderToStaticMarkup(h(B.KhayMaTraCuu, { initialOpen: true, canInspect: true })).match(/data-act="them"[^>]*>[^<]+</g) ?? [];
+  try {
+    const goA1 = B.datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: () => {} }]);
+    const goA2 = B.datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: () => {} }]);
+    assert.equal(nut().length, 1, 'cùng nhãn ⇒ một nút');
+    const goB = B.datHanhDongMaTraCuu([{ label: 'Mở phiếu', onClick: () => {} }]);
+    assert.equal(nut().length, 2);
+    goA1(); // đã bị lần gọi sau thay ⇒ không gỡ
+    assert.equal(nut().length, 2, 'hàm gỡ cũ không gỡ bản đăng ký mới');
+    goA2(); goA2();
+    assert.deepEqual(nut().map((x) => x.replace(/.*>/, '').replace('<', '')), ['Mở phiếu']);
+    goB();
+    assert.equal(nut().length, 0);
+  } finally { B.datHanhDongMaTraCuu(undefined); }
+});

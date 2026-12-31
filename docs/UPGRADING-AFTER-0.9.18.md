@@ -348,6 +348,9 @@ import { datHanhDongMaTraCuu } from '@bizcity/web-shell/error-badge';
 datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: (e) => openInvestigation(e.requestId), when: (e) => e.status >= 500 }]);
 ```
 
+<!-- [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 -->
+Actions are keyed by `label`: calling it again with the same label replaces that action (no duplicate button). The call returns a function that removes the actions it added, unless a later call replaced them; `datHanhDongMaTraCuu(undefined)` removes all.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->

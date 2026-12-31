@@ -23,16 +23,23 @@ import { MTC_CSS } from './error-badge-css.js';
 export interface HanhDongMaTraCuu { label: string; onClick: (e: LoiTraCuuLike) => void; when?: (e: LoiTraCuuLike) => boolean }
 
 // [2026-12-31 09:53 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 / A10 — nút thêm của app đăng ký bằng hàm (không thêm prop vào InspectorBar / OpenSilkFooter: api-surface băm cả kiểu props nội tuyến ⇒ thêm prop tuỳ chọn bị tính là phá vỡ)
+// [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 — đăng ký theo nhãn (gọi lại cùng nhãn ⇒ thay, không nhân đôi nút); trả hàm gỡ đúng các hành động của lần gọi đó
+const hanhDong = new Map<string, HanhDongMaTraCuu>();
 let hanhDongApp: readonly HanhDongMaTraCuu[] | undefined;
 const ngheHanhDong = new Set<() => void>();
+const baoHanhDong = (): void => { hanhDongApp = hanhDong.size ? [...hanhDong.values()] : undefined; for (const f of ngheHanhDong) f(); };
 /**
  * Registers the app's extra lookup-code row actions (e.g. `datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: (e) => … }])`) for the Bàn soi bar and the
- * standalone tray of `OpenSilkFooter`. Shown only to people with `devtools:read`. Pass `undefined` or `[]` to remove them. Call once at start-up.
+ * standalone tray of `OpenSilkFooter`. Shown only to people with `devtools:read`. Keyed by `label`: registering a label again replaces it (no duplicate
+ * button). Returns a function that removes exactly the actions of this call (if not replaced since). `undefined` or `[]` removes every action.
  * @bizcity-role UIX
  */
-export function datHanhDongMaTraCuu(actions: readonly HanhDongMaTraCuu[] | undefined): void {
-  hanhDongApp = actions?.length ? [...actions] : undefined;
-  for (const f of ngheHanhDong) f();
+export function datHanhDongMaTraCuu(actions: readonly HanhDongMaTraCuu[] | undefined): () => void {
+  if (!actions?.length) { hanhDong.clear(); baoHanhDong(); return () => {}; }
+  const mine = actions.map((a) => ({ ...a }));
+  for (const a of mine) hanhDong.set(a.label, a);
+  baoHanhDong();
+  return () => { let doi = false; for (const a of mine) if (hanhDong.get(a.label) === a) { hanhDong.delete(a.label); doi = true; } if (doi) baoHanhDong(); };
 }
 function useHanhDongApp(): readonly HanhDongMaTraCuu[] | undefined {
   const [, setT] = useState(0);
