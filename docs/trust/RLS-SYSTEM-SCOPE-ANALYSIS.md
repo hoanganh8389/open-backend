@@ -7,7 +7,8 @@ This came up while fixing backups (J08). A non-superuser owner can only dump eve
 
 Status: **decided 2026-12-31: H0 and H1.** <!-- [2026-12-31 04:52 PM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — decision record (owner approved H1, OB-L0 2026-12-31) -->
 - H0 shipped in #1315 (L-319).
-- H1 is implemented in #1351 (L-331).
+- H1 shipped in #1351 (L-331, merge 986e5eb2). <!-- [2026-12-31 06:28 PM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — H1 merged; backup C follows -->
+- Backup option C builds on H1: instance backup dumps in system scope as a member of the system role and proves its row counts (L-333, branch `fix/backup-rls-owner`).
 - H2–H4 were not chosen.
 - §§1–5 below keep the analysis as it stood when the decision was made.
 
@@ -19,7 +20,7 @@ Status: **decided 2026-12-31: H0 and H1.** <!-- [2026-12-31 04:52 PM Johnny Chu 
 
 | Part | What |
 |---|---|
-| The role | One per database. The name is `bizcity_sys_` followed by the first 12 hex digits of md5(`bizcity-system@1:<database name>`). It is fixed in `bizcity_system_role()` when 0042 runs. The role has no login and no table rights. The policy honours `'all'` only for its members |
+| The role | One per database. The name is `bizcity_sys_` followed by the first 12 hex digits of md5(`bizcity-system@1:<database name>`). `bizcity_system_role()` computes it from the current database name, so the core objects are the same in every install (AT-30). A database renamed by hand needs `migrate` to create the role for its new name; until then the error is loud. The role has no login and no table rights. The policy honours `'all'` only for its members |
 | Who is a member | The migrating owner (granted by 0042; on PG16 with `SET TRUE`), superusers, and the system login `<runtime role>_sys` that `migrate` creates next to the runtime login. That login's password is derived from the runtime password with HMAC, so no second secret is stored |
 | `withSystemScope` | It decides in the same single statement as before. **member**: as before. **switch**: under `DB_SET_ROLE` from the owner login, a `SET LOCAL ROLE` back to the session login for the scoped queries. **none**: with a separate runtime login, the work runs on a 2-connection pool as `<role>_sys`. **missing**: 0042 is applied but the role is gone. With no usable way it fails with `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`, never with a silent 0 rows |
 | Multi-site | The provisioner gives each new site its own role (not the template's) and `_sys` login. `site-migrate` does the same for existing sites. A site purge drops both |
