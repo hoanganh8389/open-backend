@@ -212,6 +212,12 @@ function Khay({ ds, i, setI, onClose, them }: { ds: readonly LoiTraCuuLike[]; i:
   );
 }
 
+// [2026-12-31 09:58 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B — hành động của khay riêng: prop, không thì đăng ký; chỉ khi người xem có quyền
+function useHanhDongKhay(actions: readonly HanhDongMaTraCuu[] | undefined, canInspect: boolean | undefined): readonly HanhDongMaTraCuu[] | undefined {
+  const app = useHanhDongApp();
+  return (canInspect ?? coQuyen) ? actions ?? app : undefined;
+}
+
 /**
  * Standalone badge + small tray for people without the Bàn soi bar (no `devtools:read`, or Bàn soi off in production): codes, Chép, Báo lỗi, ◀ ▶ — never a trace.
  * Renders nothing while there is no unseen technical error and the tray is closed. `initialOpen` pre-renders the open tray (server render, snapshots, tests).
@@ -220,8 +226,7 @@ function Khay({ ds, i, setI, onClose, them }: { ds: readonly LoiTraCuuLike[]; i:
  */
 export function KhayMaTraCuu({ initialOpen = false, actions: actions0, canInspect }: { initialOpen?: boolean; actions?: readonly HanhDongMaTraCuu[]; canInspect?: boolean }): ReactElement | null {
   const { ds, chuaXem } = useKho();
-  const app = useHanhDongApp();
-  const actions = actions0 ?? app;
+  const them = useHanhDongKhay(actions0, canInspect);
   const [, setT] = useState(0);
   useEffect(() => { const f = () => setT((n) => n + 1); ngheThanh.add(f); return () => { ngheThanh.delete(f); }; }, []);
   const [open, setOpen] = useState(initialOpen);
@@ -231,7 +236,7 @@ export function KhayMaTraCuu({ initialOpen = false, actions: actions0, canInspec
   return (
     <div className="bz-mtc-dock">
       {styleEl('ma-tra-cuu', MTC_CSS)}
-      {open && ds.length ? <Khay ds={ds} i={Math.min(i, ds.length - 1)} setI={setI} onClose={() => setOpen(false)} them={(canInspect ?? coQuyen) ? actions : undefined} /> : null}
+      {open && ds.length ? <Khay ds={ds} i={Math.min(i, ds.length - 1)} setI={setI} onClose={() => setOpen(false)} them={them} /> : null}
       {chuaXem ? <button type="button" className="bz-mtc-badge bz-mtc-chip" data-mtc="huy-hieu-rieng" onClick={() => { setI(0); setOpen(true); }} aria-label={`${chuaXem} lỗi kỹ thuật chưa xem — mở khay mã tra cứu`}>⚠ {chuaXem} lỗi kỹ thuật</button> : null}
     </div>
   );

@@ -202,24 +202,19 @@ export function InspectorBar({ call, initial, limit = 20, auto = false }: { call
   }, [open, current, tab, initial, isOwner]);
 
   const state = panelState({ loading: !traces && !error, error, traces });
-  // [2026-12-31 08:48 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B2 / B3 — thanh có vẽ không (để khay riêng ở chân trang nhường chỗ); mở bảng ⇒ hết "chưa xem" (Q-I6-2)
-  const drawn = Boolean((initial || isOwner) && !(auto && error) && enabled && state !== 'off');
-  useEffect(() => { if (!drawn || initial) return undefined; baoThanhBanSoi(true); return () => baoThanhBanSoi(false); }, [drawn, initial]);
-  useEffect(() => { if (open && !initial) khoMaTraCuu.daXem(); }, [open, initial]);
+  // [2026-12-31 08:48 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B2 / B3 — huy hiệu + mục Mã tra cứu (thanh có vẽ ⇒ khay riêng nhường chỗ; mở bảng ⇒ hết "chưa xem", Q-I6-2) · [2026-12-31 09:58 PM Johnny Chu - Chu Hoàng Anh] PR B — tách ra useMaTraCuuThanh
+  const ids = (traces ?? []).map((t) => t.traceId);
+  const { badge, mtc } = useMaTraCuuThanh({ drawn: barDrawn({ initial, isOwner, auto, error, enabled, state }), initial, open, tab, ids, openErrorsTab: () => { setCollapsed(false); setTab('errors'); setOpen(true); }, onOpenTrace: (id) => { setCurrent(id); setTab('errors'); } });
   if (!initial && !isOwner) return null;
   if (auto && error) return null;
   if (!enabled || state === 'off') return null;
 
   const toggleCollapsed = () => { const v = !collapsed; setCollapsed(v); saveCollapsed(v); if (v) setOpen(false); };
-  const ids = (traces ?? []).map((t) => t.traceId);
   const summary = detail ?? (traces ?? []).find((t) => t.traceId === current);
-  const badge = <HuyHieuLoi onOpen={() => moLoiMoiNhat({ openInspector, openErrorsTab: () => { setCollapsed(false); setTab('errors'); setOpen(true); } })} />;
-  const mtc = tab === 'errors' ? <MucMaTraCuu traceIds={ids} onOpenTrace={(id) => { setCurrent(id); setTab('errors'); }} /> : null;
 
   return (
     <div className={`bz-ins${collapsed ? ' bz-ins-collapsed' : ''}`} role="region" aria-label="Bàn soi">
-      {!initial ? styleEl('inspector', INSPECTOR_CSS) : null}
-      {!initial ? styleEl('ma-tra-cuu', MTC_CSS) : null}
+      {!initial ? <>{styleEl('inspector', INSPECTOR_CSS)}{styleEl('ma-tra-cuu', MTC_CSS)}</> : null}
       {open && !collapsed ? (
         <div className="bz-ins-panel" role="dialog" aria-label="Bàn soi — chi tiết lượt">
           <div className="bz-ins-grab" aria-hidden="true" />
@@ -227,9 +222,7 @@ export function InspectorBar({ call, initial, limit = 20, auto = false }: { call
           <div className="bz-ins-body">
             {mtc}
             {state !== 'ready' ? (mtc ? null : <PanelState state={state} error={error} onReload={load} />)
-              : detailErr ? <ErrorBox e={detailErr} onReload={() => setCurrent(ids[0])} action="Mở lượt mới nhất" />
-              : !detail ? <PanelState state="loading" onReload={load} />
-              : <TabBody tab={tab} d={detail} links={links} caches={caches} env={env} onlyDup={onlyDup} setOnlyDup={setOnlyDup} />}
+              : <ReadyBody detailErr={detailErr} detail={detail} onLatest={() => setCurrent(ids[0])} onReload={load} tab={tab} links={links} caches={caches} env={env} onlyDup={onlyDup} setOnlyDup={setOnlyDup} />}
           </div>
         </div>
       ) : null}
@@ -238,6 +231,27 @@ export function InspectorBar({ call, initial, limit = 20, auto = false }: { call
         onStep={(dir) => setCurrent((c) => stepTrace(ids, c, dir))} />
     </div>
   );
+}
+
+// [2026-12-31 09:58 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B — tách huy hiệu / mục Mã tra cứu / thân bảng khỏi InspectorBar (không tăng nợ độ phức tạp của hàm này)
+function barDrawn(p: { initial?: InspectorInitial; isOwner: boolean; auto: boolean; error?: InspectorError; enabled: boolean; state: string }): boolean {
+  if (!p.initial && !p.isOwner) return false;
+  if (p.auto && p.error) return false;
+  return p.enabled && p.state !== 'off';
+}
+function useMaTraCuuThanh(p: { drawn: boolean; initial?: InspectorInitial; open: boolean; tab: TabKey; ids: string[]; openErrorsTab: () => void; onOpenTrace: (id: string) => void }): { badge: ReactElement; mtc: ReactElement | null } {
+  const { drawn, initial, open } = p;
+  useEffect(() => { if (!drawn || initial) return undefined; baoThanhBanSoi(true); return () => baoThanhBanSoi(false); }, [drawn, initial]);
+  useEffect(() => { if (open && !initial) khoMaTraCuu.daXem(); }, [open, initial]);
+  const badge = <HuyHieuLoi onOpen={() => moLoiMoiNhat({ openInspector, openErrorsTab: p.openErrorsTab })} />;
+  return { badge, mtc: p.tab === 'errors' ? <MucMaTraCuu traceIds={p.ids} onOpenTrace={p.onOpenTrace} /> : null };
+}
+function ReadyBody({ detailErr, detail, onLatest, onReload, tab, links, caches, env, onlyDup, setOnlyDup }: {
+  detailErr?: InspectorError; detail?: TraceDetailLike; onLatest: () => void; onReload: () => void; tab: TabKey; links?: LinksLike; caches?: Any[]; env?: EnvLike; onlyDup: boolean; setOnlyDup: (v: boolean) => void;
+}): ReactElement {
+  if (detailErr) return <ErrorBox e={detailErr} onReload={onLatest} action="Mở lượt mới nhất" />;
+  if (!detail) return <PanelState state="loading" onReload={onReload} />;
+  return <TabBody tab={tab} d={detail} links={links} caches={caches} env={env} onlyDup={onlyDup} setOnlyDup={setOnlyDup} />;
 }
 
 function Bar({ badge, state, summary, detail, mode, collapsed, open, count, onOpen, onCollapse, onStep }: {
