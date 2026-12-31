@@ -5,6 +5,12 @@
 <!-- [2026-12-31 02:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 L-336 host-capabilities-derived -->
 - **A host now reports the capabilities its core provides, and a missing read view degrades on its own (L-335, L-336).** `hostDescription()` listed only registered port names as capabilities, so a module needing core-native capabilities (`data.tenant-tx`, `actions.runtime`, `events.clock`, `notify.inapp`, …) — the real HR module `nhan-su` asked for ten — was refused at install. Each core subsystem now registers what it provides (`provideCapability`, `core/capabilities.ts`) and `hostDescription()` reads that registry. A missing `bizcity_read.*` view is now judged one by one: degraded when `degradation` names the view, the capability that provides it (ledger views ⇒ `ledger.query`) or `data.read-views`; otherwise READ_VIEW_MISSING as before. The manifest contract is unchanged.
 
+<!-- [2026-12-31 04:55 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE -->
+- **Gom ba bản chép mà bộ quét lean-code (jscpd) báo.** `ddl` và `connectAdmin` (mở client quản trị có guard) còn một bản ở `db/site-provisioner`, dùng chung cho `site-backup` và `site-lifecycle`; lượt "chạy ngay" của lịch giờ / ngày và lịch cron dùng một hàm `runManual` trong `core/jobs`; ba màn Chủ dữ liệu dùng `authorityUiError` từ `authority-model`. Hành vi không đổi (`packages/platform/test/lean-clones.test.mjs`).
+
+<!-- [2026-12-31 05:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 -->
+- **A long event delivery no longer stops the event clock (L-330).** `startEventRuntime` ran the dispatcher and the clock behind one busy flag, so while a subscriber was still running (up to 15 minutes, or without a limit) every clock tick was skipped and the hourly clock event of an hour that passed meanwhile was never written; cron slots ran late. Each loop now has its own busy flag, and stopping the runtime waits for every running pass. Test: `ob12-clock-not-starved.test.mjs`.
+
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 
