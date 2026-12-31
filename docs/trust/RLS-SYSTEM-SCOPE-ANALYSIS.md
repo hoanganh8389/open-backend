@@ -1,10 +1,38 @@
-# Analysis: who can open the RLS "system scope" (`bizcity.tenant_scope = 'all'`)
+# Decision record: who can open the RLS "system scope" (`bizcity.tenant_scope = 'all'`)
 
 <!-- [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — draft for the owner (OB-L0 asked 2026-12-31); no code change -->
 
-Status: **draft, for the owner's decision.** Nothing here has been changed in code yet.
 
 This came up while fixing backups (J08). A non-superuser owner can only dump every tenant's rows with `pg_dump --enable-row-security` if the session sets `bizcity.tenant_scope = 'all'` (backup option C). The same setting works for the runtime role. This note says what that means and what can be done about it.
+
+Status: **decided 2026-12-31: H0 and H1.** <!-- [2026-12-31 04:52 PM Johnny Chu - Chu Hoàng Anh] OB-L3 RLS-SCOPE — decision record (owner approved H1, OB-L0 2026-12-31) -->
+- H0 shipped in #1315 (L-319).
+- H1 is implemented in #1351 (L-331).
+- H2–H4 were not chosen.
+- §§1–5 below keep the analysis as it stood when the decision was made.
+
+## 0. Decision
+
+**Chosen: H1.** Only members of the database's system role can open `bizcity.tenant_scope = 'all'`. The runtime role is never a member: when it sets `'all'`, it still sees only its own tenant and the system rows.
+
+**How it is built** (#1351, core migration 0042):
+
+| Part | What |
+|---|---|
+| The role | One per database. The name is `bizcity_sys_` followed by the first 12 hex digits of md5(`bizcity-system@1:<database name>`). It is fixed in `bizcity_system_role()` when 0042 runs. The role has no login and no table rights. The policy honours `'all'` only for its members |
+| Who is a member | The migrating owner (granted by 0042; on PG16 with `SET TRUE`), superusers, and the system login `<runtime role>_sys` that `migrate` creates next to the runtime login. That login's password is derived from the runtime password with HMAC, so no second secret is stored |
+| `withSystemScope` | It decides in the same single statement as before. **member**: as before. **switch**: under `DB_SET_ROLE` from the owner login, a `SET LOCAL ROLE` back to the session login for the scoped queries. **none**: with a separate runtime login, the work runs on a 2-connection pool as `<role>_sys`. **missing**: 0042 is applied but the role is gone. With no usable way it fails with `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`, never with a silent 0 rows |
+| Multi-site | The provisioner gives each new site its own role (not the template's) and `_sys` login. `site-migrate` does the same for existing sites. A site purge drops both |
+
+**Answers to the three questions OB-L0 asked:**
+
+1. **Privileges.** 0042 runs as the migrating owner and needs `CREATEROLE`, as `APP_RUNTIME_ROLE` already does. Without it, 0042 stops with `BIZCITY_SYSTEM_ROLE_CREATE` and a remedy: a superuser runs `CREATE ROLE <name> NOLOGIN; GRANT <name> TO <owner> WITH ADMIN OPTION;` once. The whole file rolls back: the policy is unchanged, the migration stays pending and writes are held. It never skips the role and leaves `'all'` open with 0042 applied. `ensureSystemRole` stops the same way. Test: `rls-system-role-lifecycle.test.mjs` (1).
+2. **Lifecycle.** Roles belong to the whole server, so the role leaves with its database. The down migration drops it, a site purge drops it (`dropSystemAccess`), and the test helpers drop it with each test database. If it disappears while 0042 is applied, the error is loud and `migrate` recreates it. A hand-dropped database leaves its role behind; UPGRADING says how to drop it. Test: `rls-system-role-lifecycle.test.mjs` (2). While testing we found and dropped 250 orphans left by the first test runs.
+3. **Name length.** The name is always 24 characters, whatever the database name (63 bytes at most). It is deterministic, so migrating again gives the same schema (AT-28 B4). Test: a 63-byte database name in `rls-system-role-lifecycle.test.mjs` (2).
+
+**What H1 does not close.** With `DB_SET_ROLE` from the owner login, the runtime connection is the owner's session, so injected SQL can still `RESET ROLE` back to the owner. Only a separate runtime login (UPGRADING §10) removes that. H1 stops a plain `set_config('bizcity.tenant_scope','all')` in every mode.
+
+**Effect on backup option C** (§5): the backup login must be a member of the system role. The owner already is, so C runs as the owner with `PGOPTIONS='-c bizcity.tenant_scope=all'` and `--enable-row-security`. It is built on top of H1 (branch `fix/backup-rls-owner`).
 
 ## 1. Who can set it
 
