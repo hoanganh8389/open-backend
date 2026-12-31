@@ -36,7 +36,11 @@ export interface EntityDiff { entity: string; table: string; create: boolean; st
 const DRAFT_CLASSES = new Set(['config', 'record', 'master']);
 const SYSTEM = ['id', 'tenant_id', 'archived_at', 'created_by', 'created_at', 'updated_at'];
 const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
-const q = (ident: string) => (/^[a-z_][a-z0-9_]*$/.test(ident) ? ident : `"${ident.replace(/"/g, '""')}"`);
+// [2026-12-31 05:36 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 — tên trùng từ khoá Postgres (không phải loại "unreserved") phải đặt trong nháy kép: defineEntity nhận
+//   trường `order` / `user` / `group` (COL_RE chỉ kiểm khuôn), trước đây bản nháp viết tên trần ⇒ lỗi cú pháp khi áp. Danh sách = pg_get_keywords()
+//   catcode <> 'U' của Postgres 16 (reserved · type/function name · column name), cố định trong mã vì bản nháp là hàm thuần.
+const SQL_KEYWORDS = new Set('all analyse analyze and any array as asc asymmetric authorization between bigint binary bit boolean both case cast char character check coalesce collate collation column concurrently constraint create cross current_catalog current_date current_role current_schema current_time current_timestamp current_user dec decimal default deferrable desc distinct do else end except exists extract false fetch float for foreign freeze from full grant greatest group grouping having ilike in initially inner inout int integer intersect interval into is isnull join json_array json_arrayagg json_object json_objectagg lateral leading least left like limit localtime localtimestamp national natural nchar none normalize not notnull null nullif numeric offset on only or order out outer overlaps overlay placing position precision primary real references returning right row select session_user setof similar smallint some substring symmetric system_user table tablesample then time timestamp to trailing treat trim true union unique user using values varchar variadic verbose when where window with xmlattributes xmlconcat xmlelement xmlexists xmlforest xmlnamespaces xmlparse xmlpi xmlroot xmlserialize xmltable'.split(' '));
+const q = (ident: string) => (/^[a-z_][a-z0-9_]*$/.test(ident) && !SQL_KEYWORDS.has(ident) ? ident : `"${ident.replace(/"/g, '""')}"`);
 
 /** Desired column type for a field: base type as information_schema names it, plus numeric precision / scale. */
 function typeOf(f: FieldDef): { sql: string; dataType: string; precision: number | null; scale: number | null } {
