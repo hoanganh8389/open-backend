@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 02:21 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-2 -->
+- **The clone check reads JavaScript too.** `bizcity.code-quality.json` adds `javascript` and `jsx` to jscpd (it only read TypeScript, so a copied block in `.mjs` / `.cjs` / `.jsx` passed). The debt ledger was re-pinned with `debt --repin` (bizcity-platform #331): 877 entries unchanged, no finding added. JS ↔ TS copies are still not detected.
+
 ### Changed (lean audit SW-1: one tar walk in `@bizcity/cli`) <!-- [2027-01-01 12:55 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
 
 - `release-check.mjs`: `tarEntries` and `tarListing` share one tar walk (they were a copied loop that the clone check could not see, because it only read TypeScript). Exports and output unchanged (K0).
