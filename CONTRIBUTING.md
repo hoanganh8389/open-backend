@@ -19,7 +19,7 @@ pnpm test
 ## Before you open a PR
 
 - `pnpm run typecheck` and `pnpm test` are green. `pnpm test` runs the whole chain of framework checks (money rules, boundaries, security, scoreboard) plus the unit tests.
-- `pnpm run kiem:truoc-merge` is green. It blocks a PR that adds code-quality debt (complexity, length, parameters) or makes existing debt worse **in the files it touches**: pay that debt in the same PR. Repo-wide debt elsewhere is reported, not blocking. See [tools/lean-code/README.md](tools/lean-code/README.md#who-pays-the-debt). <!-- [2026-12-31 03:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) -->
+- `pnpm run kiem:truoc-merge` is green. It blocks new or worse code-quality debt (complexity, length, parameters) **in the files it touches**, compared with the same files at the merge-base: old debt that your PR leaves as it was never blocks. Pay old debt in the files you touch when it is practical. Repo-wide debt elsewhere is reported, not blocking. See [tools/lean-code/README.md](tools/lean-code/README.md#who-pays-the-debt). <!-- [2026-12-31 03:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) --> <!-- [2026-12-31 06:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-VS-BASE (owner: block new or worse, pay old debt gradually) -->
 - Bug fix: add a test that reproduces it first. Known failures and their tests live in [docs/LOI-DA-GAP.md](docs/LOI-DA-GAP.md).
 - Read [AGENTS.md](AGENTS.md) first: architecture rules, which lane owns what, and how releases are cut. Releases and version changes are done by the maintainers.
 - One PR, one change. Say what changed, why, and which commands you ran.
