@@ -710,7 +710,7 @@
    "dutyKey": {"kind":"const","sig":"547d1852bdb26d96","params":["!b3b97e2c2e5e7f71"]},
    "dutyRef": {"kind":"const","sig":"547d1852bdb26d96","params":["!473287f8298dba71"]},
    "DutyView": {"kind":"type","sig":"32240cb4fd38e30e"},
-   "EntityAccess": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"create":"?229efc8f526335f1","createdAt":"?473287f8298dba71","delete":"?229efc8f526335f1","docDate":"?473287f8298dba71","list":"!229efc8f526335f1","place":"?5655168eb1b0db55","update":"?229efc8f526335f1","view":"!229efc8f526335f1"}},
+   "EntityAccess": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"create":"?229efc8f526335f1","createdAt":"?473287f8298dba71","delete":"?229efc8f526335f1","docDate":"?473287f8298dba71","list":"!229efc8f526335f1","place":"?35518437e31f4216","update":"?229efc8f526335f1","view":"!229efc8f526335f1"}},
    "EntityAccessInput": {"kind":"type","sig":"87a78b260c0bdbfd","members":{"access":"!cd4557481344512e","permissions":"?eb045d78d2731073"}},
    "EntityDef": {"kind":"type","sig":"ecec0d6a2b2a9765","members":{"access":"?46f8ad436537ffe0","actions":"!945d58740f2ff9cd","importer":"?680ce90964a272e2","listDef":"!4e8ccf2252df2204","schemas":"!904b0d5b9d499fec"}},
    "EntityInput": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"class":"!6d33bacc7215cbeb","defaultSort":"?473287f8298dba71","fields":"!112721cb3455eaec","key":"!473287f8298dba71","label":"!473287f8298dba71","labelKey":"?473287f8298dba71","lifecycle":"?821692079d4e96ad","path":"?473287f8298dba71","permissions":"!047212b8239d15ca","replica":"?c3bc7ea6befd84c8","storage":"!9a59ed9959d0bfab"}},
@@ -1599,7 +1599,7 @@
    "masterdataFor": {"kind":"function","sig":"bec5d4b6b07727f6","params":["!0a276e36c919a771","!473287f8298dba71","!473287f8298dba71"]},
    "MasterdataPort": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"orgScopes":"!92eb1f69f7c09414#!e307ff8225af7934"}},
    "OrgScopeIds": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"branch":"!95fd5e34e312d864","orgUnit":"!95fd5e34e312d864","warehouse":"!95fd5e34e312d864"}},
-   "OrgScopeInfo": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"branch":"!3559241f9d5cecd7","orgUnit":"!e32e435b46f7e408","warehouse":"!ac4ad763c3c7eab5"}}
+   "OrgScopeInfo": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"branch":"!3559241f9d5cecd7","orgUnit":"!c172d92e43d8e767","warehouse":"!ac4ad763c3c7eab5"}}
   },
   "@bizcity/platform/core/mcp": {
    "Json": {"kind":"type","sig":"d350c02c11a22bac"},
@@ -2314,7 +2314,7 @@
    "entitiesMetaAction": {"kind":"const","sig":"122115a623b2c3c9"},
    "ENTITY_CLASSES": {"kind":"const","sig":"0e52efc503710b83"},
    "ENTITY_OPERATIONS": {"kind":"const","sig":"3757642066c181b1"},
-   "EntityAccess": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"create":"?229efc8f526335f1","createdAt":"?473287f8298dba71","delete":"?229efc8f526335f1","docDate":"?473287f8298dba71","list":"!229efc8f526335f1","place":"?5655168eb1b0db55","update":"?229efc8f526335f1","view":"!229efc8f526335f1"}},
+   "EntityAccess": {"kind":"type","sig":"36a9e7f1c95b82ff","members":{"create":"?229efc8f526335f1","createdAt":"?473287f8298dba71","delete":"?229efc8f526335f1","docDate":"?473287f8298dba71","list":"!229efc8f526335f1","place":"?35518437e31f4216","update":"?229efc8f526335f1","view":"!229efc8f526335f1"}},
    "EntityAccessInput": {"kind":"type","sig":"87a78b260c0bdbfd","members":{"access":"!cd4557481344512e","permissions":"?eb045d78d2731073"}},
    "EntityClass": {"kind":"type","sig":"2861bd21a11a6612"},
    "EntityDef": {"kind":"type","sig":"ecec0d6a2b2a9765","members":{"access":"?46f8ad436537ffe0","actions":"!945d58740f2ff9cd","importer":"?680ce90964a272e2","listDef":"!4e8ccf2252df2204","schemas":"!904b0d5b9d499fec"}},
@@ -2389,7 +2389,7 @@
    "WORKSPACE_SEAT_KEY": {"kind":"const","sig":"1d89cbee74bbd22e"},
    "workspaceBlockAction": {"kind":"const","sig":"f62eae439dc746cd"},
    "workspaceCoverageAction": {"kind":"const","sig":"b19b2ff0d67abff8"},
-   "workspaceDayAction": {"kind":"const","sig":"fdb698f1d77ad964"},
+   "workspaceDayAction": {"kind":"const","sig":"985a226ca6d8a90e"},
    "workspaceLabelsAction": {"kind":"const","sig":"684f8787bbdeff0a"},
    "workspaceOpenAction": {"kind":"const","sig":"3d18af186416b668"},
    "workspacePreviewAction": {"kind":"const","sig":"5aabe4ef0ac8dcdc"},
