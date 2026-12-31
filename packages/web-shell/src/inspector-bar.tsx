@@ -29,7 +29,7 @@ import {
 import { INSPECTOR_CSS } from './inspector-css.js';
 import { styleEl } from './style-el.js';
 // [2026-12-31 08:48 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B2 / B3 — huy hiệu lỗi kỹ thuật trên thanh + mục Mã tra cứu trong thẻ Lỗi (mockup i6)
-import { baoQuyenBanSoi, baoThanhBanSoi, HuyHieuLoi, moLoiMoiNhat, MucMaTraCuu, type HanhDongMaTraCuu } from './error-badge.js';
+import { baoQuyenBanSoi, baoThanhBanSoi, HuyHieuLoi, moLoiMoiNhat, MucMaTraCuu } from './error-badge.js';
 import { khoMaTraCuu } from './ma-tra-cuu-model.js';
 import { MTC_CSS } from './error-badge-css.js';
 
@@ -103,7 +103,7 @@ const saveCollapsed = (v: boolean): void => { try { globalThis.localStorage?.set
  * người dùng thường không thấy gì; app chủ động gắn thanh (không `auto`) thì vẫn thấy bốn trạng thái.
  * @bizcity-role UIX DEV TRS
  */
-export function InspectorBar({ call, initial, limit = 20, auto = false, errorActions }: { call: Call; initial?: InspectorInitial; limit?: number; auto?: boolean; errorActions?: HanhDongMaTraCuu[] }): ReactElement | null {
+export function InspectorBar({ call, initial, limit = 20, auto = false }: { call: Call; initial?: InspectorInitial; limit?: number; auto?: boolean }): ReactElement | null {
   const [traces, setTraces] = useState<TraceSummaryLike[] | undefined>(initial?.traces);
   const [enabled, setEnabled] = useState<boolean>(initial?.enabled ?? true);
   const [mode, setMode] = useState<string | undefined>(initial?.mode);
@@ -214,7 +214,7 @@ export function InspectorBar({ call, initial, limit = 20, auto = false, errorAct
   const ids = (traces ?? []).map((t) => t.traceId);
   const summary = detail ?? (traces ?? []).find((t) => t.traceId === current);
   const badge = <HuyHieuLoi onOpen={() => moLoiMoiNhat({ openInspector, openErrorsTab: () => { setCollapsed(false); setTab('errors'); setOpen(true); } })} />;
-  const mtc = tab === 'errors' ? <MucMaTraCuu traceIds={ids} onOpenTrace={(id) => { setCurrent(id); setTab('errors'); }} actions={errorActions} /> : null;
+  const mtc = tab === 'errors' ? <MucMaTraCuu traceIds={ids} onOpenTrace={(id) => { setCurrent(id); setTab('errors'); }} /> : null;
 
   return (
     <div className={`bz-ins${collapsed ? ' bz-ins-collapsed' : ''}`} role="region" aria-label="Bàn soi">

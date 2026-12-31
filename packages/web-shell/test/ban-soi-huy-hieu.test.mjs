@@ -99,18 +99,30 @@ test('B5: nội dung Chép / Báo lỗi của huy hiệu là hàm của mô hìn
 });
 
 // [2026-12-31 09:15 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 / A10 — nút thêm của app (vd Bàn điều tra) trên mỗi dòng: chỉ người có devtools:read; lõi không biết đường dẫn của app
-test('A6: errorActions của app hiện trên mỗi dòng Mã tra cứu của thanh (người có devtools:read); when ẩn nút cho lỗi không hợp', () => {
+// [2026-12-31 09:53 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 — đăng ký bằng datHanhDongMaTraCuu (InspectorBar / OpenSilkFooter giữ chữ ký cũ: api-surface)
+test('A6: datHanhDongMaTraCuu của app ⇒ nút thêm trên mỗi dòng Mã tra cứu của thanh (người có devtools:read); when ẩn nút cho lỗi không hợp; bỏ đăng ký ⇒ mất', () => {
   M.khoMaTraCuu.ghi(loi('PERIOD_LOCKED', 409));
   M.khoMaTraCuu.ghi(loi('INTERNAL_ERROR', 500, { traceId: T1 }));
-  const actions = [{ label: 'Bàn điều tra', onClick: () => {}, when: (e) => e.code === 'INTERNAL_ERROR' }];
-  const html = renderToStaticMarkup(h(InspectorBar, { call, initial: { traces: [summary], detail, enabled: true, open: true, tab: 'errors' }, errorActions: actions }));
-  assert.equal((html.match(/data-act="them"[^>]*>Bàn điều tra</g) ?? []).length, 1);
-  assert.ok(!bar({ open: true, tab: 'errors' }).includes('data-act="them"'), 'không đưa ⇒ không có nút');
+  B.datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: () => {}, when: (e) => e.code === 'INTERNAL_ERROR' }]);
+  try {
+    const html = renderToStaticMarkup(h(InspectorBar, { call, initial: { traces: [summary], detail, enabled: true, open: true, tab: 'errors' } }));
+    assert.equal((html.match(/data-act="them"[^>]*>Bàn điều tra</g) ?? []).length, 1);
+  } finally { B.datHanhDongMaTraCuu(undefined); }
+  assert.ok(!bar({ open: true, tab: 'errors' }).includes('data-act="them"'), 'bỏ đăng ký ⇒ không có nút');
+});
+
+test('A6: InspectorBar / OpenSilkFooter không nhận prop errorActions (giữ chữ ký 0.9.18)', () => {
+  M.khoMaTraCuu.ghi(loi('INTERNAL_ERROR', 500, { traceId: T1 }));
+  const html = renderToStaticMarkup(h(InspectorBar, { call, initial: { traces: [summary], detail, enabled: true, open: true, tab: 'errors' }, errorActions: [{ label: 'X', onClick: () => {} }] }));
+  assert.ok(!html.includes('data-act="them"'), 'prop cũ không có tác dụng — đăng ký bằng datHanhDongMaTraCuu');
 });
 
 test('A10: khay riêng — nút thêm chỉ khi người xem có devtools:read (Bàn soi tắt ở bản chạy thật); không quyền ⇒ không có', () => {
   M.khoMaTraCuu.ghi(loi('INTERNAL_ERROR', 500, { traceId: T1 }));
   const actions = [{ label: 'Bàn điều tra', onClick: () => {} }];
+  B.datHanhDongMaTraCuu(actions);
+  let reg; try { reg = renderToStaticMarkup(h(B.KhayMaTraCuu, { initialOpen: true, canInspect: true })); } finally { B.datHanhDongMaTraCuu(undefined); }
+  assert.match(reg, /data-act="them"[^>]*>Bàn điều tra</, 'khay riêng đọc hành động đã đăng ký');
   const co = renderToStaticMarkup(h(B.KhayMaTraCuu, { initialOpen: true, actions, canInspect: true }));
   assert.match(co, /data-act="them"[^>]*>Bàn điều tra</);
   assert.ok(!/mo-luot|soi=/.test(co), 'vẫn không đường vào trace');

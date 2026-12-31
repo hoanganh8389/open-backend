@@ -22,6 +22,24 @@ import { MTC_CSS } from './error-badge-css.js';
  */
 export interface HanhDongMaTraCuu { label: string; onClick: (e: LoiTraCuuLike) => void; when?: (e: LoiTraCuuLike) => boolean }
 
+// [2026-12-31 09:53 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 / A10 — nút thêm của app đăng ký bằng hàm (không thêm prop vào InspectorBar / OpenSilkFooter: api-surface băm cả kiểu props nội tuyến ⇒ thêm prop tuỳ chọn bị tính là phá vỡ)
+let hanhDongApp: readonly HanhDongMaTraCuu[] | undefined;
+const ngheHanhDong = new Set<() => void>();
+/**
+ * Registers the app's extra lookup-code row actions (e.g. `datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: (e) => … }])`) for the Bàn soi bar and the
+ * standalone tray of `OpenSilkFooter`. Shown only to people with `devtools:read`. Pass `undefined` or `[]` to remove them. Call once at start-up.
+ * @bizcity-role UIX
+ */
+export function datHanhDongMaTraCuu(actions: readonly HanhDongMaTraCuu[] | undefined): void {
+  hanhDongApp = actions?.length ? [...actions] : undefined;
+  for (const f of ngheHanhDong) f();
+}
+function useHanhDongApp(): readonly HanhDongMaTraCuu[] | undefined {
+  const [, setT] = useState(0);
+  useEffect(() => { const f = () => setT((n) => n + 1); ngheHanhDong.add(f); return () => { ngheHanhDong.delete(f); }; }, []);
+  return hanhDongApp;
+}
+
 // [2026-12-31 09:14 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 / A10 — lõi trả lời core.inspect.traces (bật hay tắt) ⇒ người xem có devtools:read; không quyền ⇒ lỗi. Khay riêng chỉ hiện nút thêm khi có quyền.
 let coQuyen = false;
 /**
@@ -158,8 +176,10 @@ function DongMa({ e, traceIds, onOpenTrace, them }: { e: LoiTraCuuLike; traceIds
  * "Mã tra cứu" section of the Bàn soi Lỗi tab: the last errors of this tab, with Chép · Báo lỗi · Mở lượt (disabled with the reason when the trace is not there).
  * @bizcity-role UIX TRS
  */
-export function MucMaTraCuu({ traceIds, onOpenTrace, actions }: { traceIds: readonly string[]; onOpenTrace: (traceId: string) => void; actions?: readonly HanhDongMaTraCuu[] }): ReactElement {
+export function MucMaTraCuu({ traceIds, onOpenTrace, actions: actions0 }: { traceIds: readonly string[]; onOpenTrace: (traceId: string) => void; actions?: readonly HanhDongMaTraCuu[] }): ReactElement {
   const { ds } = useKho();
+  const app = useHanhDongApp();
+  const actions = actions0 ?? app;
   if (!ds.length) return <div className="bz-ins-box bz-mtc"><h4>Mã tra cứu</h4><p className="bz-ins-note">Chưa có lỗi nào ở tab này.</p></div>;
   return (
     <div className="bz-ins-box bz-mtc">
@@ -195,11 +215,13 @@ function Khay({ ds, i, setI, onClose, them }: { ds: readonly LoiTraCuuLike[]; i:
 /**
  * Standalone badge + small tray for people without the Bàn soi bar (no `devtools:read`, or Bàn soi off in production): codes, Chép, Báo lỗi, ◀ ▶ — never a trace.
  * Renders nothing while there is no unseen technical error and the tray is closed. `initialOpen` pre-renders the open tray (server render, snapshots, tests).
- * `actions` (app row actions such as "Bàn điều tra") show only to people with `devtools:read` (Bàn soi off in production); `canInspect` overrides that check (render tests).
+ * `actions` (default: those registered with `datHanhDongMaTraCuu`; app row actions such as "Bàn điều tra") show only to people with `devtools:read` (Bàn soi off in production); `canInspect` overrides that check (render tests).
  * @bizcity-role UIX TRS
  */
-export function KhayMaTraCuu({ initialOpen = false, actions, canInspect }: { initialOpen?: boolean; actions?: readonly HanhDongMaTraCuu[]; canInspect?: boolean }): ReactElement | null {
+export function KhayMaTraCuu({ initialOpen = false, actions: actions0, canInspect }: { initialOpen?: boolean; actions?: readonly HanhDongMaTraCuu[]; canInspect?: boolean }): ReactElement | null {
   const { ds, chuaXem } = useKho();
+  const app = useHanhDongApp();
+  const actions = actions0 ?? app;
   const [, setT] = useState(0);
   useEffect(() => { const f = () => setT((n) => n + 1); ngheThanh.add(f); return () => { ngheThanh.delete(f); }; }, []);
   const [open, setOpen] = useState(initialOpen);

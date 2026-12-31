@@ -338,6 +338,16 @@ re-save them from the screen.
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 `createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
 
+### 20. Bàn soi error badge replaces the floating lookup-code tray (S006-I6-MTC)
+
+<!-- [2026-12-31 09:56 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B -->
+Nothing to change if the app renders `OpenSilkFooter`: the badge and the tray come with it. An app that drew its own floating lookup-code tray (open-ketoan `MaTraCuu.tsx`) shows two of them until it removes its own; open-ketoan does that after the release (S006-I6-MTC B7). To add a row action such as "Bàn điều tra" (shown only to people with `devtools:read`), call once at start-up:
+
+```js
+import { datHanhDongMaTraCuu } from '@bizcity/web-shell/error-badge';
+datHanhDongMaTraCuu([{ label: 'Bàn điều tra', onClick: (e) => openInvestigation(e.requestId), when: (e) => e.status >= 500 }]);
+```
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
