@@ -1,6 +1,6 @@
 -- [2026-12-31 03:12 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331, owner approved 2026-12-31) — only members of the system role open the RLS system scope.
 -- =============================================================================
--- 0041 the system role of this database: only its members may use bizcity.tenant_scope = 'all'.
+-- 0042 the system role of this database: only its members may use bizcity.tenant_scope = 'all'.
 --   Before (0038/0039): bizcity.tenant_scope is a user setting (USERSET), so ANY login — the runtime role included — could set 'all' for itself
 --   (SQL injection, or a module's own SQL) and read every tenant. RLS trusted the session's own word.
 --   Now the policy honours 'all' only when current_user is a member of bizcity_system_role():
@@ -20,7 +20,7 @@ DO $$ BEGIN
                    format('SELECT %L::text', 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12)));
   END IF;
 END $$;
-COMMENT ON FUNCTION public.bizcity_system_role() IS 'Tên vai hệ thống của database này: thành viên của nó mới mở được bizcity.tenant_scope = ''all'' (0041, H1).';
+COMMENT ON FUNCTION public.bizcity_system_role() IS 'Tên vai hệ thống của database này: thành viên của nó mới mở được bizcity.tenant_scope = ''all'' (0042, H1).';
 
 DO $$
 DECLARE r text := public.bizcity_system_role();
@@ -57,4 +57,4 @@ AS $function$
       OR row_tenant IS NULL
       OR COALESCE(NULLIF(current_setting('bizcity.tenant_id', true), '')::bigint = row_tenant, false)
 $function$;
-COMMENT ON FUNCTION public.bizcity_tenant_visible(bigint) IS 'RLS theo đơn vị, đóng khi thiếu đơn vị: bizcity.tenant_id = đơn vị của dòng; dòng hệ thống (tenant_id NULL) luôn thấy; bizcity.tenant_scope = ''all'' thấy mọi đơn vị CHỈ khi current_user là thành viên vai hệ thống bizcity_system_role() (0041, H1).';
+COMMENT ON FUNCTION public.bizcity_tenant_visible(bigint) IS 'RLS theo đơn vị, đóng khi thiếu đơn vị: bizcity.tenant_id = đơn vị của dòng; dòng hệ thống (tenant_id NULL) luôn thấy; bizcity.tenant_scope = ''all'' thấy mọi đơn vị CHỈ khi current_user là thành viên vai hệ thống bizcity_system_role() (0042, H1).';

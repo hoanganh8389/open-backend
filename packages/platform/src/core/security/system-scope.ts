@@ -96,15 +96,15 @@ export async function withSystemScope<T>(conn: Db, reason: SystemScopeReason | A
   else if (appReasons.has(reason)) appUses.set(reason, (appUses.get(reason) ?? 0) + 1);
   else throw Errors.validation(`Lý do phạm vi hệ thống "${String(reason)}" chưa đăng ký: lõi chỉ nhận lý do của mình; app gọi registerSystemScopeReason('app:<module>.<việc>') trước`, { reason: 'SYSTEM_SCOPE_REASON_UNREGISTERED' });
   trace.getActiveSpan()?.addEvent('bizcity.system_scope', { 'bizcity.system_scope.reason': reason });
-  // [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — from 0041 only members of the database's system role open the scope. One statement sets the
-  //   scope AND says who may use it: 'member' (owner, superuser, system login) or 'legacy' (core before 0041) ⇒ as before; 'switch' (session login is a member:
+  // [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — from 0042 only members of the database's system role open the scope. One statement sets the
+  //   scope AND says who may use it: 'member' (owner, superuser, system login) or 'legacy' (core before 0042) ⇒ as before; 'switch' (session login is a member:
   //   DB_SET_ROLE from the owner) ⇒ SET LOCAL ROLE back to the session login for fn, back to the caller's role after; 'none' (runtime login) ⇒ fn runs on the
   //   [2026-12-31 03:46 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 — the session login, not the system role: it already has the table rights, so an install that migrates
   //   without APP_RUNTIME_ROLE keeps working; no new boundary is lost (under DB_SET_ROLE, RESET ROLE already reaches that login).
   //   system login's own connection (db/system-pool.ts). No way at all ⇒ SYSTEM_SCOPE_NOT_MEMBER, never a silent "0 rows".
   let outside: { st: string; ro: boolean } | null = null;
   const run = async (tx: Transaction<Database>): Promise<T | typeof VIA_POOL> => {
-    // [2026-12-31 04:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the 'switch' SET LOCAL ROLE rides in the same statement (one round trip, as before 0041;
+    // [2026-12-31 04:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the 'switch' SET LOCAL ROLE rides in the same statement (one round trip, as before 0042;
     //   peer-delivery T22 measured the extra one). OFFSET 0 keeps the mode computed BEFORE the role changes; 'none' leaves the scope off.
     const p = (await sql<{ prev: string; sys: string | null; mode: ScopeMode; st: string; ro: string }>`SELECT m.prev, m.sys, m.mode, m.st, m.ro,
         set_config('role', CASE WHEN m.mode = 'switch' THEN session_user::text ELSE current_setting('role') END, true) AS role_now,
@@ -146,7 +146,7 @@ export async function withSystemScope<T>(conn: Db, reason: SystemScopeReason | A
   });
 }
 
-const notMember = (why: string, cause?: unknown) => Errors.notReady(`Phạm vi hệ thống cần đăng nhập hệ thống: vai đang chạy không phải thành viên vai hệ thống của database (0041) — ${why}`, {
+const notMember = (why: string, cause?: unknown) => Errors.notReady(`Phạm vi hệ thống cần đăng nhập hệ thống: vai đang chạy không phải thành viên vai hệ thống của database (0042) — ${why}`, {
   reason: 'SYSTEM_SCOPE_NOT_MEMBER',
   remedy: 'run `bizcity migrate apply` with APP_RUNTIME_ROLE and APP_RUNTIME_PASSWORD (it creates <runtime role>_sys), or set DB_SYSTEM_URL to a login that is a member of the system role',
   ...(cause ? { cause: (cause as Error).message } : {}),

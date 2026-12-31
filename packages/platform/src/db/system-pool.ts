@@ -1,7 +1,7 @@
 // @bizcity-layer P data
 // [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system login's own pool, one per site: withSystemScope runs here when the runtime login is not a member of the system role.
 /**
- * POOL HỆ THỐNG (H1, migration 0041). Từ 0041 chỉ thành viên vai hệ thống của database mở được `bizcity.tenant_scope = 'all'`. Máy chủ đăng nhập
+ * POOL HỆ THỐNG (H1, migration 0042). Từ 0042 chỉ thành viên vai hệ thống của database mở được `bizcity.tenant_scope = 'all'`. Máy chủ đăng nhập
  * bằng vai chạy (APP_RUNTIME_PASSWORD) thì không phải thành viên: câu tra trước khi biết đơn vị (withSystemScope) chạy trên một kết nối RIÊNG của
  * đăng nhập hệ thống `<vai chạy>_sys`. SQL chạy trên kết nối của vai chạy (tiêm SQL, SQL riêng của module) không chạm được kết nối này.
  *

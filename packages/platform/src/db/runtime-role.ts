@@ -150,14 +150,14 @@ export async function ensureRuntimeRole(connectionString: string, role: string, 
     }
     const bare = await uncoveredTables(c, role);
     if (bare.length) log(`CẢNH BÁO vai chạy ${role} không có quyền nào trên ${bare.length} bảng: ${bare.slice(0, 20).join(', ')}${bare.length > 20 ? ', …' : ''} — migration chạy bằng tài khoản khác, hoặc app cố ý thu hết (ADR-0013 A-D3)`);
-    // [2026-12-31 04:32 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the database's system role (0041) with the owner a member, every time the runtime role is ensured
+    // [2026-12-31 04:32 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the database's system role (0042) with the owner a member, every time the runtime role is ensured
     await ensureSystemRole(connectionString);
     return { role, created, granted };
   } finally { await c.end(); }
 }
 
-// [2026-12-31 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system role of the database (0041) and the system login next to the runtime login.
-/** SQL giving the name of this database's system role (migration 0041); NULL before 0041. */
+// [2026-12-31 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system role of the database (0042) and the system login next to the runtime login.
+/** SQL giving the name of this database's system role (migration 0042); NULL before 0042. */
 const SYSTEM_ROLE_SQL = "SELECT CASE WHEN to_regproc('public.bizcity_system_role') IS NULL THEN NULL ELSE public.bizcity_system_role() END AS r";
 
 /**
@@ -182,9 +182,9 @@ export function systemLoginPassword(runtimePassword: string): string {
 }
 
 /**
- * The database's system role (0041): create it again if it is missing (a restore onto another server), and make the connecting owner a member. The role
+ * The database's system role (0042): create it again if it is missing (a restore onto another server), and make the connecting owner a member. The role
  * itself has no table rights: its members do (the owner, the system login, which is also in the runtime role). Returns the role name, or null before
- * core migration 0041. Call with the owner connection after migrations.
+ * core migration 0042. Call with the owner connection after migrations.
  * `renew`: give this database a NEW system role name first — a database cloned from a template (site provisioner) must not share the template's role.
  * @bizcity-role GRD DAT RNT
  */
@@ -203,12 +203,12 @@ export async function ensureSystemRole(connectionString: string, opts: { renew?:
   } finally { await c.end(); }
 }
 
-/** Name of the database's system role, or null before 0041. */
+/** Name of the database's system role, or null before 0042. */
 async function systemRoleOf(c: pg.Client): Promise<string | null> {
   return (await c.query<{ r: string | null }>(SYSTEM_ROLE_SQL)).rows[0]!.r;
 }
 
-/** A clone gets its own role name, from its own database name only (no clock: migrating again gives the same schema). Same body shape as migration 0041. */
+/** A clone gets its own role name, from its own database name only (no clock: migrating again gives the same schema). Same body shape as migration 0042. */
 const RENEW_SYSTEM_ROLE_SQL = "DO $$ BEGIN EXECUTE format('CREATE OR REPLACE FUNCTION public.bizcity_system_role() RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS %L', format('SELECT %L::text', 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12))); END $$";
 
 /** Run a CREATE ROLE; another process that created the same role at the same moment is fine (42710 / 23505), anything else is thrown. */
@@ -239,7 +239,7 @@ async function isMember(c: pg.Client, who: string, role: string): Promise<boolea
 
 /**
  * Create or rotate the system login `<role>_sys` (LOGIN, member of the database's system role and of `role`) with the password derived from `runtimePassword`.
- * Call with the owner connection after ensureSystemRole. Only the SCRAM verifier reaches PostgreSQL. Null before core migration 0041.
+ * Call with the owner connection after ensureSystemRole. Only the SCRAM verifier reaches PostgreSQL. Null before core migration 0042.
  * @bizcity-role GRD DAT RNT
  */
 export async function ensureSystemLogin(connectionString: string, role: string, runtimePassword: string, log: (msg: string) => void = () => {}): Promise<{ login: string } | null> {

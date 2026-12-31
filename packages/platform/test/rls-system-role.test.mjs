@@ -1,6 +1,6 @@
 // [2026-12-31 03:12 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — only members of the system role may open the RLS system scope.
 //   Before: bizcity.tenant_scope is a user setting (USERSET), so the runtime role could set 'all' itself (SQL injection, or a module's own SQL) and read every tenant.
-//   After (0041): the policy honours 'all' only when current_user is a member of bizcity_system; withSystemScope switches to that role for fn and back.
+//   After (0042): the policy honours 'all' only when current_user is a member of bizcity_system; withSystemScope switches to that role for fn and back.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';

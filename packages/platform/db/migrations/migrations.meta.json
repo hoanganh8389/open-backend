@@ -271,11 +271,11 @@
       "down": "down/0040_platform_quyen_moi_cho_duyet.sql"
     },
     {
-      "file": "0041_platform_vai_pham_vi_he_thong.sql",
+      "file": "0042_platform_vai_pham_vi_he_thong.sql",
       "since": "0.9.19",
       "reversible": true,
       "sha256": "4ac62e47e6760363cbb378b637edd04bba4e13ae0aa37703d113533a45eac186",
-      "down": "down/0041_platform_vai_pham_vi_he_thong.sql"
+      "down": "down/0042_platform_vai_pham_vi_he_thong.sql"
     }
   ]
 }

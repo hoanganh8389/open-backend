@@ -102,7 +102,7 @@ export class SiteMigrateError extends Error {
 
 const DRAIN_MS = 35_000;
 
-// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — migrations of one site database, then (after 0041) its own system role (owner a member) and the system login <app role>_sys.
+// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — migrations of one site database, then (after 0042) its own system role (owner a member) and the system login <app role>_sys.
 async function migrateSiteDb(log: (m: string) => void, url: string, dir: string | undefined, r: Row): Promise<string[]> {
   const applied = await runMigrations(log, { connectionString: url, ...(dir ? { dir } : {}) });
   if (await ensureSystemRole(url) && r.db_app_role && r.db_secrets_enc) await ensureSystemLogin(url, r.db_app_role, decryptSiteSecret(r.db_secrets_enc));

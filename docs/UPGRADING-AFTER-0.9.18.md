@@ -268,9 +268,9 @@ such a client will reject the row; fix the data or declare the field optional. R
   - Test: `packages/platform/test/pool-state-reset.test.mjs`.
 
 <!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
-- **Only members of the system role can open system scope (L-331, core migration 0041).**
+- **Only members of the system role can open system scope (L-331, core migration 0042).**
   - *What was exposed:* `bizcity.tenant_scope` is a user setting, so any login could run `set_config('bizcity.tenant_scope', 'all', …)` and read or write every tenant. The runtime role (`oc_app`, or the runtime login of §10) was one of them. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. L-319 cleared the setting on every checkout but could not stop it being set.
-  - *Now:* migration 0041 gives each database its own system role (`bizcity_sys_<12 hex>`, no login, no table rights; the name is kept in `bizcity_system_role()`). Row security honours `'all'` only when the current role is a member. The migrating login and superusers are members. The runtime role never is: setting `'all'` there shows its own tenant and the system rows, nothing else.
+  - *Now:* migration 0042 gives each database its own system role (`bizcity_sys_<12 hex>`, no login, no table rights; the name is kept in `bizcity_system_role()`). Row security honours `'all'` only when the current role is a member. The migrating login and superusers are members. The runtime role never is: setting `'all'` there shows its own tenant and the system rows, nothing else.
   - `withSystemScope` keeps working in each mode:
     - with `DB_SET_ROLE` from the owner login, it switches to that login for its own queries inside the transaction, then switches back;
     - with a separate runtime login (§10), it runs on a second small pool (2 connections) as `<runtime role>_sys`. `migrate` creates that login when it runs with `APP_RUNTIME_ROLE` and `APP_RUNTIME_PASSWORD`; its password is derived from the runtime password. Or set `DB_SYSTEM_URL` to a login that is a member of the system role;
