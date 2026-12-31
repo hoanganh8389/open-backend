@@ -373,7 +373,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const quietRequests = quietRequestsOf(opts, Fastify);
   const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
   // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — this server's own module record: its registry index and lock digest leave out modules only another server in the process loaded
-  core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, registry ? [...registry.keys()] : []); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
+  // [2027-01-01 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off — with `extend` the app may load modules itself (open-ketoan's phân hệ: installed, never
+  //   passed to createServer), so "installed but not loaded by this server" no longer makes them off there; planned-but-unloaded and loaded-only-by-another-server stay off
+  core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, installedOff(opts, registry)); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
   app.addHook('onClose', async () => { core.releaseServerModules(app); });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
@@ -510,6 +512,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
 //   Each body is moved verbatim; the order of side effects (imports, closeDb, throws, warnings) is the same as before.
 type Core = Awaited<ReturnType<typeof loadCore>>;
 type Registry = Awaited<ReturnType<Core['readRegistry']>>;
+// [2027-01-01 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off — installed modules that count as off for this server when it did not load them
+const installedOff = (opts: { extend?: unknown }, registry: Registry | undefined): string[] => (opts.extend || !registry ? [] : [...registry.keys()]);
 type Checks = Record<string, string>;
 type NotLoaded = { key: string; source: 'static' | 'artifact'; version?: string; sha256?: string; reason: string };
 interface ModuleCtx { root?: string; production: boolean; decideLoad: Core['decideLoad']; hashModuleDir: Core['hashModuleDir']; moduleDirEscapes: Core['moduleDirEscapes'] }
