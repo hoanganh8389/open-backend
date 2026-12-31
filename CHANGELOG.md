@@ -3,7 +3,7 @@
 ## [Chưa phát hành]
 
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
-- **Preview limits stated in the README (draft for the owner).** A "Preview limits" section in README.md and README.vi.md lists seven limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
+- **Preview limits stated in the README (owner approved 2026-12-31).** A "Preview limits" section in README.md and README.vi.md lists seven limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
 <!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 list-query-backslash-roundtrip -->
 - **List filter links keep `in` / `nin` values that end in a backslash (L-339).** `['a\\', 'b']` used to come back as `['a,b']` after `formatListQuery` ⇒ `parseListQuery`, so an export could filter differently from the screen. Only a run of backslashes directly before a comma changes meaning; older links without one parse as before (UPGRADING-AFTER-0.9.18 §18).
