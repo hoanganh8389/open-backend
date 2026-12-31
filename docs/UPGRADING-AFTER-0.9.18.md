@@ -332,6 +332,11 @@ such as `a\,b` with a literal backslash-comma, or a value ending in a backslash)
 carried ambiguously. Backslashes anywhere else (for example `C:\x\y`) mean what they meant. Nothing to do unless you stored such links;
 re-save them from the screen.
 
+### 19. web-shell keeps the last API errors of the tab; `CallError.traceId` (S006-I6-MTC)
+
+<!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
+`createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
