@@ -157,6 +157,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@bizcity/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@bizcity/platform':
         specifier: workspace:*
         version: link:../platform
