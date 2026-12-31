@@ -493,19 +493,40 @@ export function findAction(id: string): AnyActionDef | undefined {
  * @bizcity-role RNT GRD
  */
 export function defineAction<I extends z.ZodObject, O extends z.ZodTypeAny>(def: ActionDef<I, O>): ActionDef<I, O> {
+  // [2026-12-31 08:59 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT actions — các luật khai báo chia bốn hàm, cùng thứ tự kiểm (mã/quyền/ghế → idempotency + ghi công khai → tác dụng → bí danh); không đổi hành vi
+  assertDeclaredIdentity(def);
+  assertDeclaredWrite(def);
+  assertDeclaredEffects(def);
+  assertDeclaredAliases(def);
+  return def;
+}
+
+/** STD-ACT-2 / -6: mã đúng dạng, có quyền, ghế chỉ với quyền nghiệp vụ. */
+function assertDeclaredIdentity(def: AnyActionDef): void {
   if (!ID_RE.test(def.id)) throw new Error(`Mã action không đúng dạng <module>.<thực thể>.<động từ>: ${def.id}`);
   if (!def.permission) throw new Error(`Action ${def.id} thiếu permission (STD-ACT-2)`);
   if (def.seat && (def.permission === 'public' || def.permission === SIGNED_IN)) throw new Error(`Action ${def.id}: seat cần một quyền nghiệp vụ, không dùng với action công khai`);
+}
+
+/** STD-ACT-4 và ngoại lệ ghi công khai (publicWrite) của cửa trước đăng nhập. */
+function assertDeclaredWrite(def: AnyActionDef): void {
   if (def.effect === 'write' && def.idempotency === 'none') throw new Error(`Action ghi ${def.id} phải có idempotency 'required' hoặc 'natural' (STD-ACT-4)`);
   // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: ngoại lệ có khai báo cho cửa trước đăng nhập (publicWrite + lý do), không mở cho trợ lý
   if (def.publicWrite && (def.permission !== 'public' || def.effect !== 'write' || !def.publicWrite.reason.trim())) throw new Error(`Action ${def.id}: publicWrite chỉ cho action ghi permission 'public', kèm lý do`);
   if (def.publicWrite && (def.expose.mcp === true || (def.expose.ai ?? 'deny') !== 'deny')) throw new Error(`Action ghi công khai ${def.id} không được mở cho trợ lý (expose.mcp false, ai 'deny')`);
   if (def.effect === 'write' && def.permission === 'public' && !def.publicWrite) throw new Error(`Action ghi ${def.id} không được công khai (STD-ACT-2)`);
+}
+
+/** ACTION §6 + Capability Contract: ghi không 'execute' cho trợ lý, ghi khai sideEffects, đọc không có. */
+function assertDeclaredEffects(def: AnyActionDef): void {
   if (def.effect === 'write' && def.expose.ai === 'execute') throw new Error(`Action ghi ${def.id} không được expose.ai = 'execute' trong v1 (ACTION §6)`);
   if (def.effect === 'write' && !def.sideEffects?.length) throw new Error(`Action ghi ${def.id} phải khai sideEffects (Capability Contract)`);
   if (def.effect === 'read' && def.sideEffects?.length) throw new Error(`Action đọc ${def.id} không được có sideEffects`);
+}
+
+/** Bí danh đúng dạng, khác mã chính. */
+function assertDeclaredAliases(def: AnyActionDef): void {
   for (const a of def.aliases ?? []) if (!ID_RE.test(a) || a === def.id) throw new Error(`Action ${def.id}: bí danh "${a}" sai dạng hoặc trùng mã chính`); // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action
-  return def;
 }
 
 /**
@@ -1115,6 +1136,7 @@ export function registerActions(defs: AnyActionDef[]): void {
  * @bizcity-role RNT
  */
 export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
+  // [2026-12-31 09:02 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT actions — một route mỗi action tách thành mountActionRoute (lược đồ, mô tả, handler), nguyên văn; không đổi hành vi
   registerActions(defs);
   // [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3) — remember WHICH app mounted the action (the registry above is one per process; two createServer in one process must not see each other's actions
   //   through MCP / OpenAPI). An instance decorator: child contexts registered later inherit it.
@@ -1122,57 +1144,92 @@ export function mountActions(app: FastifyInstance, defs: AnyActionDef[]): void {
   if (!mine) MOUNTED.set(app.server, (mine = new Set<AnyActionDef>()));
   for (const def of defs) mine.add(def);
   const pool = mine;
-  for (const def of defs) {
-    const http = def.expose.http;
-    if (!http) continue;
-    const names = pathParams(http.path);
-    const mask = Object.fromEntries(names.map((n) => [n, true])) as Record<string, true>;
-    const inQuery = http.method === 'GET' || http.method === 'DELETE';
-    // Trường query của POST/PUT/PATCH không nằm trong thân
-    const qMask = Object.fromEntries(Object.keys(!inQuery && http.query ? http.query.shape : {}).map((n) => [n, true])) as Record<string, true>;
-    const rest = def.input.omit({ ...mask, ...qMask });
-    const dry = def.dryRun ? z.object({ dryRun: queryBool.describe('1 = chạy thử trong giao dịch rồi huỷ, không ghi gì') }) : null;
-    const notes = [
-      def.description,
-      `Action \`${def.id}\` · quyền \`${def.permission}\` · ${def.effect === 'write' ? `ghi · idempotency ${def.idempotency}` : 'đọc'}`,
-      def.effect === 'write' && def.idempotency === 'required' ? 'Header `Idempotency-Key` (8–128 ký tự) bắt buộc: gửi lại cùng khoá + cùng nội dung → trả đúng phản hồi lần đầu.' : '',
-    ].filter(Boolean).join('\n\n');
-    app.route({
-      method: http.method,
-      url: http.path,
-      schema: {
-        tags: def.tags,
-        summary: def.title,
-        description: notes,
-        ...(names.length ? { params: def.input.pick(mask) } : {}),
-        // [2026-11-03 07:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W6 đợt 4: thân mà {} đã hợp lệ (mọi trường tuỳ chọn / có mặc định) thì được gửi thiếu
-        ...(inQuery ? { querystring: dry ? rest.merge(dry) : rest } : { ...(Object.keys(rest.shape).length ? { body: rest.safeParse({}).success ? rest.nullish() : rest } : {}), ...(dry || http.query ? { querystring: http.query && dry ? http.query.merge(dry) : (http.query ?? dry)! } : {}) }),
-      },
-      ...(http.bodyLimit ? { bodyLimit: http.bodyLimit } : {}),
-      config: def.permission === 'public' ? { public: true } : {},
-      handler: routeGuard(async (req: FastifyRequest, reply: FastifyReply) => { // runAction checks the action's permission
-        const params = (req.params ?? {}) as Record<string, unknown>;
-        const query = { ...((req.query ?? {}) as Record<string, unknown>) };
-        // Action không khai dryRun thì query không qua schema (chuỗi "1"): vẫn phải nhận ra để từ chối, không chạy thật.
-        const flag = query.dryRun;
-        const dryRun = flag === true || (typeof flag === 'string' && ['1', 'true', 'on', 'yes'].includes(flag.toLowerCase()));
-        delete query.dryRun;
-        const fromQuery = Object.fromEntries(Object.keys(qMask).filter((k) => k in query).map((k) => [k, query[k]]));
-        const raw = inQuery ? { ...query, ...params } : { ...((req.body ?? {}) as Record<string, unknown>), ...fromQuery, ...params };
-        const header = req.headers['idempotency-key'];
-        // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: lớp HTTP mỏng (cookie, IP, header phản hồi) cho action đăng nhập / phiên
-        const http: ActionHttp = {
-          ip: req.ip, host: req.host,
-          ...(typeof req.headers['user-agent'] === 'string' ? { userAgent: req.headers['user-agent'] } : {}),
-          cookie: (name) => readCookie(req.headers.cookie, name),
-          setHeader: (name, value) => { const cur = reply.getHeader(name); reply.header(name, cur === undefined ? value : ([] as string[]).concat(cur as string | string[], value)); },
-        };
-        const seat = req.headers[WORKSPACE_SEAT_HEADER]; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
-        const machine = req.headers[WORKSPACE_MACHINE_HEADER]; // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29
-        const sitting = req.headers[WORKSPACE_SITTING_SEAT_HEADER]; // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29
-        const res = await serving.run({ actions: pool, server: app.server }, () => runAction(def, raw, { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http, ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
-        return reply.status(res.status).send(ok(res.data, res.meta));
-      }),
-    });
-  }
+  for (const def of defs) if (def.expose.http) mountActionRoute(app, def, pool);
+}
+
+/** Cách tách input của một action HTTP: tham số đường dẫn, trường query (GET/DELETE: cả input; còn lại: `http.query`), phần còn lại cho thân. */
+interface RouteParts { http: NonNullable<AnyActionDef['expose']['http']>; names: string[]; mask: Record<string, true>; inQuery: boolean; qMask: Record<string, true> }
+
+/** Gắn route HTTP của một action có `expose.http`. */
+function mountActionRoute(app: FastifyInstance, def: AnyActionDef, pool: Set<AnyActionDef>): void {
+  const http = def.expose.http!;
+  const names = pathParams(http.path);
+  const mask = Object.fromEntries(names.map((n) => [n, true])) as Record<string, true>;
+  const inQuery = http.method === 'GET' || http.method === 'DELETE';
+  // Trường query của POST/PUT/PATCH không nằm trong thân
+  const qMask = Object.fromEntries(Object.keys(!inQuery && http.query ? http.query.shape : {}).map((n) => [n, true])) as Record<string, true>;
+  const parts: RouteParts = { http, names, mask, inQuery, qMask };
+  app.route({
+    method: http.method,
+    url: http.path,
+    schema: routeSchema(def, parts),
+    ...(http.bodyLimit ? { bodyLimit: http.bodyLimit } : {}),
+    config: def.permission === 'public' ? { public: true } : {},
+    handler: routeGuard(async (req: FastifyRequest, reply: FastifyReply) => { // runAction checks the action's permission
+      const { raw, call } = callFromRequest(req, reply, parts);
+      const res = await serving.run({ actions: pool, server: app.server }, () => runAction(def, raw, call)); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
+      return reply.status(res.status).send(ok(res.data, res.meta));
+    }),
+  });
+}
+
+/** Lược đồ OpenAPI của route: params / querystring / body tách từ cùng schema input. */
+function routeSchema(def: AnyActionDef, p: RouteParts): Record<string, unknown> {
+  const rest = def.input.omit({ ...p.mask, ...p.qMask });
+  const dry = def.dryRun ? z.object({ dryRun: queryBool.describe('1 = chạy thử trong giao dịch rồi huỷ, không ghi gì') }) : null;
+  return {
+    tags: def.tags,
+    summary: def.title,
+    description: routeNotes(def),
+    ...(p.names.length ? { params: def.input.pick(p.mask) } : {}),
+    // [2026-11-03 07:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W6 đợt 4: thân mà {} đã hợp lệ (mọi trường tuỳ chọn / có mặc định) thì được gửi thiếu
+    ...(p.inQuery ? { querystring: dry ? rest.merge(dry) : rest } : bodyAndQuery(rest, dry, p.http)),
+  };
+}
+
+/** POST/PUT/PATCH: thân (bỏ khi không có trường) + querystring (dryRun và / hoặc `http.query`). */
+function bodyAndQuery(rest: z.ZodObject, dry: z.ZodObject | null, http: RouteParts['http']): Record<string, unknown> {
+  return { ...(Object.keys(rest.shape).length ? { body: rest.safeParse({}).success ? rest.nullish() : rest } : {}), ...(dry || http.query ? { querystring: http.query && dry ? http.query.merge(dry) : (http.query ?? dry)! } : {}) };
+}
+
+/** Mô tả route: mô tả action, mã / quyền / loại, ghi chú Idempotency-Key. */
+function routeNotes(def: AnyActionDef): string {
+  return [
+    def.description,
+    `Action \`${def.id}\` · quyền \`${def.permission}\` · ${def.effect === 'write' ? `ghi · idempotency ${def.idempotency}` : 'đọc'}`,
+    def.effect === 'write' && def.idempotency === 'required' ? 'Header `Idempotency-Key` (8–128 ký tự) bắt buộc: gửi lại cùng khoá + cùng nội dung → trả đúng phản hồi lần đầu.' : '',
+  ].filter(Boolean).join('\n\n');
+}
+
+/** Input thô (tham số + query / thân) và lời gọi (người dùng, khoá, chạy thử, lớp HTTP, ghế, máy) từ một yêu cầu. */
+function callFromRequest(req: FastifyRequest, reply: FastifyReply, p: RouteParts): { raw: Record<string, unknown>; call: ActionCall } {
+  const params = (req.params ?? {}) as Record<string, unknown>;
+  const query = { ...((req.query ?? {}) as Record<string, unknown>) };
+  // Action không khai dryRun thì query không qua schema (chuỗi "1"): vẫn phải nhận ra để từ chối, không chạy thật.
+  const dryRun = isDryRunFlag(query.dryRun);
+  delete query.dryRun;
+  const fromQuery = Object.fromEntries(Object.keys(p.qMask).filter((k) => k in query).map((k) => [k, query[k]]));
+  const raw = p.inQuery ? { ...query, ...params } : { ...((req.body ?? {}) as Record<string, unknown>), ...fromQuery, ...params };
+  const header = req.headers['idempotency-key'];
+  return { raw, call: { auth: req.auth, requestId: String(req.id), idempotencyKey: Array.isArray(header) ? header[0] : header, dryRun, http: actionHttpOf(req, reply), ...workspaceHeaders(req) } };
+}
+
+const isDryRunFlag = (flag: unknown): boolean => flag === true || (typeof flag === 'string' && ['1', 'true', 'on', 'yes'].includes(flag.toLowerCase()));
+
+// [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: lớp HTTP mỏng (cookie, IP, header phản hồi) cho action đăng nhập / phiên
+function actionHttpOf(req: FastifyRequest, reply: FastifyReply): ActionHttp {
+  return {
+    ip: req.ip, host: req.host,
+    ...(typeof req.headers['user-agent'] === 'string' ? { userAgent: req.headers['user-agent'] } : {}),
+    cookie: (name) => readCookie(req.headers.cookie, name),
+    setHeader: (name, value) => { const cur = reply.getHeader(name); reply.header(name, cur === undefined ? value : ([] as string[]).concat(cur as string | string[], value)); },
+  };
+}
+
+/** Ghế có tên, máy, ghế đang ngồi do client nêu (chuỗi khác rỗng mới lấy). */
+function workspaceHeaders(req: FastifyRequest): Pick<ActionCall, 'seat' | 'machine' | 'sitting'> {
+  const seat = req.headers[WORKSPACE_SEAT_HEADER]; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024)
+  const machine = req.headers[WORKSPACE_MACHINE_HEADER]; // [2026-12-27 04:30 PM Johnny Chu - Chu Hoàng Anh] BL-29
+  const sitting = req.headers[WORKSPACE_SITTING_SEAT_HEADER]; // [2026-12-27 06:05 PM Johnny Chu - Chu Hoàng Anh] BL-29
+  return { ...(typeof seat === 'string' && seat ? { seat } : {}), ...(typeof machine === 'string' && machine ? { machine } : {}), ...(typeof sitting === 'string' && sitting ? { sitting } : {}) };
 }
