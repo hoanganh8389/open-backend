@@ -302,3 +302,43 @@ Tổng cộng 21 mục ☑ ở CHECKLIST PHASE-006.
 | 8 | Cache §7 + OM13 + C2 / C3 | ⑤ | lane R duyệt C2 |
 
 Ngoài phạm vi lane I, chỉ gửi yêu cầu: B6, B7, G4, G5, K3, K4, D3 (repo khác), D5, D6.
+
+## 9. Huy hiệu lỗi trên thanh thay khay nổi "Mã tra cứu" (S006-I6-MTC) — mockup i6 chờ chủ duyệt
+
+<!-- [2026-12-31 07:34 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC — chủ chọn (a): khay nổi MaTraCuu.tsx của open-ketoan thành huy hiệu trên thanh Bàn soi, tìm lỗi trong Bàn soi; người không mở được Bàn soi vẫn thấy huy hiệu + khay nhỏ (mã · Chép · Báo lỗi). Chủ chốt: huy hiệu chỉ đếm lỗi kỹ thuật; thứ tự mockup → duyệt → mã lõi → đổi ở open-ketoan sau một bản phát hành. -->
+
+**Mockup:** [`docs/ui/mockup-src/ban-soi.html`](../../ui/mockup-src/ban-soi.html) khung `#i6` (huy hiệu + thẻ Lỗi + mục Mã tra cứu), `#i6s` (trạng thái), `#i6m` (điện thoại). Ảnh: `docs/ui/mockup-shots/i6-ban-soi-huy-hieu-loi.png`, `i6s-ban-soi-huy-hieu-trang-thai.png`, `i6m-ban-soi-huy-hieu-dien-thoai.png`. Dữ liệu trong mockup là minh hoạ.
+
+**Hôm nay:** open-ketoan `apps/web/src/components/MaTraCuu.tsx` tự bật một khay góc dưới trái ở mọi màn mỗi lần có lỗi (Chép · Báo lỗi · Bàn điều tra · Mở Bàn soi, xem lại 5 lỗi). Lõi có hợp đồng `packages/contracts/src/ma-tra-cuu.ts` (LoiTraCuu, loaiLoi, noiDungChep, noiDungBaoLoi) và `openInspector(traceId, tab)` ở `packages/web-shell/src/inspector-bar.tsx`; kho lỗi gần nhất đang nằm ở app (`apps/web/src/lib/maTraCuu.ts`).
+
+**Đổi thành:** huy hiệu đỏ "⚠ N lỗi kỹ thuật" trên thanh Bàn soi, N = lỗi kỹ thuật chưa xem của tab. Bấm ⇒ Bàn soi mở ở lượt lỗi kỹ thuật mới nhất, thẻ Lỗi; trong thẻ Lỗi có mục **Mã tra cứu** (5 lỗi gần nhất, cả cam lẫn đỏ, có nhãn chữ). Người không có `devtools:read` hoặc Bàn soi tắt (bản chạy thật): huy hiệu đứng một mình ở chân trái, bấm ⇒ khay nhỏ chỉ có mã + Chép + Báo lỗi (+ Bàn điều tra nếu có quyền). "Từ chối đúng luật" (cam) không đếm, vẫn hiện ở màn như hôm nay.
+
+### Checklist A — giao diện (mỗi màn · trạng thái · nút một dòng)
+
+| # | Mục | Khung | Tầng | Trạng thái |
+|---|---|---|---|---|
+| A1 | Huy hiệu "⚠ N lỗi kỹ thuật" trên thanh, cạnh nút Bàn soi; có chữ, không chỉ màu (U2) | i6 · i6s ② | 1 | [ ] |
+| A2 | Bấm huy hiệu ⇒ Bàn soi mở ở lượt lỗi kỹ thuật mới nhất, thẻ Lỗi, dòng đó được chọn; N về 0 | i6 | 1 | [ ] |
+| A3 | Mục "Mã tra cứu" trong thẻ Lỗi: 5 lỗi gần nhất (loại · mã · lý do · mã tra cứu · API · màn · lúc), dòng "mới" | i6 | 1 | [ ] |
+| A4 | Nút Chép (mã + thời điểm + màn) | i6 · i6s ③④ | 1 | [ ] |
+| A5 | Nút Báo lỗi (nội dung bao-loi.yml, chỉ mã) | i6 · i6s ③④ | 1 | [ ] |
+| A6 | Nút Bàn điều tra — chỉ `devtools:read` | i6 · i6s ④ | 1 | [ ] |
+| A7 | Nút Mở lượt; mờ + lý do khi không có traceId hoặc lượt đã rơi khỏi bộ đệm | i6 | 1 | [ ] |
+| A8 | Trạng thái chưa có lỗi: không có huy hiệu; mục ghi "Chưa có lỗi nào ở tab này." | i6s ① | 1 | [ ] |
+| A9 | Trạng thái không có quyền: huy hiệu đứng một mình + khay nhỏ (mã · Chép · Báo lỗi · ◀ ▶ 1/N) | i6s ③ | 1 | [ ] |
+| A10 | Trạng thái Bàn soi tắt (production): như A9, thêm Bàn điều tra cho người có quyền, không có Mở lượt | i6s ④ | 1 | [ ] |
+| A11 | Không chép được (http LAN): báo CLIPBOARD_BLOCKED với cách sửa, trợ giúp | i6s ⑥ | 1 | [ ] |
+| A12 | Điện thoại: sheet thẻ Lỗi với danh sách thẻ Mã tra cứu; khay nhỏ là sheet đáy | i6m | 1 | [ ] |
+| A13 | Bỏ khay nổi cũ ở open-ketoan (sau bản phát hành) | i6s ⑤ | — | [ ] |
+
+### Checklist B — mã (viết sau khi mockup được duyệt)
+
+| # | Mục | Ghi chú | Trạng thái |
+|---|---|---|---|
+| B1 | Kho lỗi gần nhất vào lõi (web-shell): ghi `LoiTraCuu` từ `docMaTuPhanHoi` ở action-client / api-client, giữ 5 lỗi của tab, đếm "chưa xem" theo `loaiLoi === 'ky-thuat'` | huy hiệu đọc ở đây, không đọc từ trace của Bàn soi (lỗi có trước khi Bàn soi bật vẫn đếm) | [ ] |
+| B2 | `openInspector(traceId, 'errors')` khi bấm huy hiệu; lượt không có traceId ⇒ mở thẻ Lỗi với mục Mã tra cứu, không chọn lượt | hàm có sẵn ở inspector-bar.tsx | [ ] |
+| B3 | Mục Mã tra cứu trong `TabBody` thẻ `errors`; nút theo quyền (`devtools:read`) và `enabled` của `core.inspect.traces` | | [ ] |
+| B4 | Huy hiệu + khay nhỏ khi không có thanh: một khe chân trang riêng, không kéo mã thanh Bàn soi vào gói khi `INSPECTOR` tắt | giữ luật "tắt ⇒ không có mã khối trong gói" (i4) | [ ] |
+| B5 | Riêng tư: Chép / Báo lỗi chỉ gồm mã (D019-6), dùng `noiDungChep` / `noiDungBaoLoi` của hợp đồng | không thêm trường | [ ] |
+| B6 | Test: đếm chưa xem (đỏ đếm, cam không), bấm ⇒ tab errors, không quyền ⇒ khay nhỏ không có Mở lượt; self-check trình duyệt cho huy hiệu | | [ ] |
+| B7 | open-ketoan: sau bản lõi có B1–B6, bỏ `MaTraCuu.tsx` và `lib/maTraCuu.ts`, dùng huy hiệu của lõi | PR riêng ở open-ketoan, sau phát hành | [ ] |
