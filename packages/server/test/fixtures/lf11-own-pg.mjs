@@ -19,7 +19,8 @@ export const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
 // [2026-12-31 02:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — tmpfs: PGDATA on a size-limited tmpfs (disk-full test; the host disk can never fill). Needs a Linux engine, else skip.
 export function ownPg({ prefix, label, tmpfs }) {
   if (tmpfs !== undefined && !/^\d+m$/.test(tmpfs)) throw new Error(`bad tmpfs size "${tmpfs}" (e.g. 96m)`);
-  if (!/^oc-lf11-[a-z]+$/.test(prefix)) throw new Error(`bad prefix "${prefix}"`);
+  // [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — sync-pull.test.mjs (platform) dùng chung helper với tiền tố oc-t-syncpull
+  if (!/^oc-(lf11|t)-[a-z]+$/.test(prefix)) throw new Error(`bad prefix "${prefix}"`);
   const NAME = `${prefix}-p${process.pid}-${randomBytes(3).toString('hex')}`;
   const shape = new RegExp(`^${prefix}-p\\d+-[0-9a-f]{6}$`);
   const ownCt = (name) => {

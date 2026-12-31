@@ -6,7 +6,13 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
-import { base as csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
+import { ownPg } from '../../server/test/fixtures/lf11-own-pg.mjs';
+// [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — tệp này có máy chủ Postgres RIÊNG (container thử, tự xoá): feed chờ giao dịch còn mở của CSDL mình, nên chạy chung máy chủ với lane khác
+//   từng làm ca test lúc xanh lúc đỏ. Không có Docker / ảnh postgres:16-alpine ⇒ chạy trên máy chủ thử chung như trước (sau L-390 giao dịch ở CSDL khác không giữ feed nữa).
+const rieng = process.env.TEST_DATABASE_URL ? ownPg({ prefix: 'oc-t-syncpull', label: 'oc-test-sync-pull' }) : null;
+if (rieng && !rieng.skip) await rieng.start();
+else if (rieng) console.log(`sync-pull: dùng máy chủ thử chung (${rieng.skip})`);
+const { base: csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } = await import('./_csdl.mjs');
 
 process.env.BIZCITY_INSTANCE = 'oc-thu-pull';
 process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
@@ -59,7 +65,8 @@ before(async () => {
   await c.query(L.changelogTriggerDdl({ table: 'thu_hang', axis: 'thu_hang' })); // chạy lại vô hại
   await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, 'thu_hang', 'oc-thu-pull', 1, 'local')", [chu]);
   await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, 'thu_hang', 'oc-thu-pull', 1, 'replica'), ($1, 'thu_khong_phuc_vu', 'oc-thu-pull', 1, 'replica')", [chieu]);
-  const giu = new pg.Client({ connectionString: csdlGoc }); await giu.connect(); await giu.query('BEGIN'); await giu.query('SELECT pg_current_xact_id()');
+  // [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — giữ giao dịch ở CHÍNH CSDL này (giao dịch ở CSDL khác không còn giữ feed)
+  const giu = new pg.Client({ connectionString: url }); await giu.connect(); await giu.query('BEGIN'); await giu.query('SELECT pg_current_xact_id()');
   let xong; nha = () => (xong ??= giu.query('COMMIT').then(() => giu.end()));
   for (let i = 1; i <= 5; i++) await c.query('INSERT INTO thu_hang (tenant_id, code, name, gia) VALUES ($1, $2, $3, $4)', [chu, `H${i}`, `Hàng ${i}`, `${i}0000.50`]);
   await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'KHAC', 'dòng của đơn vị khác')", [chieu]);
@@ -68,9 +75,9 @@ after(async () => { await nha(); await c?.end(); await db.destroy(); await new P
 
 const keo = (extra = {}) => L.pullAxis({ tenantId: chieu, tenantCode: 'chieu', peer: 'oc-thu-pull', axis: 'thu_hang', ...extra });
 // [2026-12-03 08:02 PM Johnny Chu - Chu Hoàng Anh] SYNC-PULL-2 — xmin tính trên cả cụm Postgres: giao dịch của tệp test khác (CSDL khác) làm feed CHẬM (không mất) ⇒ kéo tới khi đủ số dòng chờ, có trần thời gian
-async function keoDu(want, extra = {}) {
+async function keoDu(want, extra = {}, ms = 15_000) {
   const sum = { stage: 'done', reason: null, applied: { insert: 0, update: 0, tombstone: 0 }, cursor: null, pages: 0 };
-  for (const t0 = Date.now(); Date.now() - t0 < 15_000;) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms;) {
     const x = await keo(extra);
     for (const k of ['insert', 'update', 'tombstone']) sum.applied[k] += x.applied[k];
     Object.assign(sum, { stage: x.stage, reason: x.reason, cursor: x.cursor, pages: sum.pages + x.pages });
@@ -82,7 +89,7 @@ async function keoDu(want, extra = {}) {
 // [2026-12-19 10:24 PM Johnny Chu - Chu Hoàng Anh] L-219 — ca nào so ĐÚNG số trang / con trỏ phải chờ dòng đã ghi được chốt (txid < xmin của cả cụm) trước; giao dịch của tệp test khác làm feed chậm, không phải lỗi feed
 async function choChot() {
   for (const t0 = Date.now(); Date.now() - t0 < 15_000;) {
-    const { rows: [x] } = await c.query('SELECT count(*)::int AS n FROM sync_changelog WHERE txid >= pg_snapshot_xmin(pg_current_snapshot())');
+    const { rows: [x] } = await c.query(`SELECT count(*)::int AS n FROM sync_changelog WHERE txid >= ${L.SETTLED_FLOOR_SQL}`);
     if (!x.n) return;
     await new Promise((ok) => setTimeout(ok, 100));
   }
@@ -313,11 +320,22 @@ test('chỉ mục (tenant_id, axis, txid, id): câu đọc tiếp feed, vị tr�
     await c.query('BEGIN'); await c.query('SET LOCAL enable_seqscan = off'); await c.query('SET LOCAL enable_bitmapscan = off');
     try { return (await c.query(`EXPLAIN ${q}`, p)).rows.map((r) => r['QUERY PLAN']).join('\n'); } finally { await c.query('ROLLBACK'); }
   };
-  const feed = await ke("SELECT id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND (txid, id) > ('1'::xid8, 1::bigint) AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY txid, id LIMIT 10", [chu]);
-  const cao = await ke("SELECT txid, id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY txid DESC, id DESC LIMIT 1", [chu]);
+  const feed = await ke(`SELECT id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND (txid, id) > ('1'::xid8, 1::bigint) AND txid < ${L.SETTLED_FLOOR_SQL} ORDER BY txid, id LIMIT 10`, [chu]);
+  const cao = await ke(`SELECT txid, id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND txid < ${L.SETTLED_FLOOR_SQL} ORDER BY txid DESC, id DESC LIMIT 1`, [chu]);
   const tro = await ke("SELECT count(*) FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND txid = '1'::xid8 AND id = 1", [chu]);
   for (const [ten, p] of [['feed', feed], ['cao nhất', cao], ['con trỏ', tro]]) assert.match(p, /sync_changelog_pos_idx/, `${ten}: ${p}`);
   assert.doesNotMatch(feed, /Sort/, 'feed không phải sắp lại (thứ tự lấy từ chỉ mục)');
   const idx = (await c.query("SELECT indexname FROM pg_indexes WHERE tablename = 'sync_changelog' ORDER BY 1")).rows.map((r) => r.indexname);
   assert.deepEqual(idx, ['sync_changelog_pkey', 'sync_changelog_pos_idx'], 'chỉ mục cũ của 0018 đã bỏ');
+});
+
+// [2026-12-31 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — nhiều site chung một máy chủ Postgres: giao dịch dài ở CSDL KHÁC không được giữ feed của CSDL này
+test('L-390: giao dịch đang mở ở CSDL khác trên cùng máy chủ không làm feed của CSDL này đứng', { skip }, async () => {
+  const khac = new pg.Client({ connectionString: csdlGoc }); await khac.connect();
+  try {
+    await khac.query('BEGIN'); await khac.query('SELECT pg_current_xact_id()'); // CSDL khác: giữ một xid, mở trước khi ghi
+    await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'L390', 'ghi sau giao dịch của CSDL khác')", [chu]);
+    const r = await keoDu(1, {}, 3000);
+    assert.deepEqual([r.stage, r.applied.insert], ['done', 1], `feed của CSDL này phải phát dòng đã chốt dù CSDL khác còn giao dịch mở: ${JSON.stringify(r)}`);
+  } finally { await khac.query('ROLLBACK').catch(() => {}); await khac.end(); }
 });

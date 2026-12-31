@@ -189,7 +189,23 @@ export async function mountSyncPull(app: FastifyInstance): Promise<void> {
 //     c2.<xid>.<id>                       đang theo thay đổi từ vị trí đó
 //   Con trỏ s1 / c1 (bản #264) ⇒ hết hạn ⇒ bản chiếu chụp lại. Vị trí cũ hơn mốc đã dọn (hạn giữ) hoặc trỏ vào dòng không có (CSDL khác / khôi phục) ⇒ SYNC_CURSOR_EXPIRED.
 //   xmin tính trên CẢ cụm Postgres ⇒ một giao dịch dài (kể cả ở CSDL khác) làm feed chậm lại cho tới khi nó xong — chậm, không mất.
+// [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — nhiều site chung một máy chủ: giao dịch dài ở CSDL của site B làm feed của site A đứng tới khi nó xong.
+//   Nay mốc chốt tính THEO CSDL (SETTLED_FLOOR_SQL): giao dịch nhỏ nhất còn chạy trong ảnh chụp của câu lệnh, bỏ những xid mà một phiên của CSDL KHÁC đang giữ
+//   (giao dịch ở CSDL khác không ghi được nhật ký của CSDL này). Bỏ theo kiểu "loại cái chắc chắn của nơi khác", không "giữ cái thấy được ở đây": giao dịch
+//   của CSDL này xong giữa lúc chụp và lúc đọc pg_locks vẫn còn trong mốc ⇒ không bao giờ vượt mất dòng; giao dịch của nơi khác xong giữa chừng chỉ làm chậm.
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
+/**
+ * Mốc chốt của nhật ký thay đổi cho CSDL đang nối (xid8): xid nhỏ nhất còn chạy trong ảnh chụp của câu lệnh, trừ xid do phiên của CSDL khác giữ
+ * (pg_locks transactionid đã cấp, pg_prepared_xacts của CSDL khác); không còn ⇒ xmax của ảnh chụp. Dòng có txid nhỏ hơn mốc đã chốt.
+ * pg_locks và pg_stat_activity.datname đọc được với mọi vai (không cần pg_read_all_stats).
+ * @bizcity-role EVT DAT
+ */
+export const SETTLED_FLOOR_SQL = `coalesce((SELECT min(s.x) FROM pg_snapshot_xip(pg_current_snapshot()) AS s(x)
+   WHERE NOT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+                      WHERE l.locktype = 'transactionid' AND l.granted AND l.transactionid = xid(s.x)
+                        AND a.datname IS NOT NULL AND a.datname <> current_database())
+     AND NOT EXISTS (SELECT 1 FROM pg_prepared_xacts p WHERE p.transaction = xid(s.x) AND p.database <> current_database())),
+  pg_snapshot_xmax(pg_current_snapshot()))`;
 const SNAP_RE = /^s2\.(\d{1,20})\.(\d{1,19})\.(.{0,64})$/s;
 const CHG_RE = /^c2\.(\d{1,20})\.(\d{1,19})$/;
 const OLD_RE = /^[sc]1\./;
@@ -265,7 +281,7 @@ export function tableAxisServe(o: TableAxisServeOpts): AxisServe {
     data: JSON.parse(JSON.stringify(Object.fromEntries(o.columns.map((c) => [c, x[c] ?? null])))) as Record<string, unknown>,
   });
   const select = sql`SELECT ${ID}::text AS _id, ${VER} AS _v, ${DEL} AS _d, ${TS} AS _ts${cols.length ? sql`, ${sql.join(cols)}` : sql``} FROM ${T}`;
-  const SETTLED = sql`txid < pg_snapshot_xmin(pg_current_snapshot())`;
+  const SETTLED = sql`txid < ${sql.raw(SETTLED_FLOOR_SQL)}`; // [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — mốc chốt theo CSDL, không theo cả cụm
   /** Vị trí đã chốt cao nhất của trục (không thấp hơn mốc đã dọn). */
   const settledHigh = async (tx: Db, tenantId: string): Promise<Pos> => {
     const r = await sql<{ t: string; i: string }>`SELECT txid::text AS t, id::text AS i FROM sync_changelog
@@ -502,9 +518,10 @@ export async function prunedThrough(tx: Db, tenantId: string, axis: string): Pro
  */
 export async function pruneChangelog(tx: Db, tenantId: string, opts: { keepDays?: number } = {}): Promise<Record<string, number>> {
   const keep = opts.keepDays ?? Number((await getSetting(tx, tenantId, CHANGELOG_KEEP_DAYS_KEY)).value);
+  // [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — dọn dùng cùng mốc chốt theo CSDL (không theo cả cụm)
   const gone = await sql<{ axis: string; t: string; i: string }>`
     DELETE FROM sync_changelog WHERE tenant_id = ${tenantId} AND at < clock_timestamp() - make_interval(days => ${keep})
-       AND txid < pg_snapshot_xmin(pg_current_snapshot())
+       AND txid < ${sql.raw(SETTLED_FLOOR_SQL)}
     RETURNING axis, txid::text AS t, id::text AS i`.execute(tx);
   if (!gone.rows.length) return {};
   const marks = marksOf((await getSetting(tx, tenantId, CHANGELOG_PRUNED_KEY)).value);

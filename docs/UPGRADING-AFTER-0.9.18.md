@@ -339,6 +339,22 @@ re-save them from the screen.
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 `createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
 
+### 20. Sync pull no longer waits on transactions of other databases on the same server (L-390)
+
+<!-- [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 -->
+The pull feed (`/api/v1/sync/:axis`, `pullAxis`) sends only change-log rows that can no longer be overtaken. It used to decide that with the
+snapshot xmin, which PostgreSQL computes over the **whole server**: an open transaction in any other database (another site of a multi-site
+install, a migration, a forgotten `psql` session) held every site's feed, and the change-log clean-up, until it ended. Nothing was lost; sync
+just stood still.
+
+The feed now uses a floor per database (`SETTLED_FLOOR_SQL` in `core/sync/pull.ts`): the oldest transaction still running in the
+statement's snapshot, ignoring transactions that a session of another database holds. A transaction of this database still holds the feed,
+exactly as before, so no row can be skipped.
+
+**Nothing to change.** The floor reads `pg_locks`, `pg_stat_activity.datname` and `pg_prepared_xacts`, which every role can read in
+a default PostgreSQL. If your server hides them (custom `REVOKE` on those views), the other databases' transactions are not recognised and the
+feed simply waits for them, as it did before this change.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
