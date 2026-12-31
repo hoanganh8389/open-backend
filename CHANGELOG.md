@@ -4,6 +4,10 @@
 
 <!-- [2026-12-31 07:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 -->
 - **`pnpm run build` works again on a clean checkout (L-385).** Since #1350 the server imports `@bizcity/catalog`, but the root `build` still built server before catalog, so a tree without `dist` failed with TS2307. Catalog now builds before server, and the new gate step `kiem-thu-tu-build` fails whenever the root build order puts a package before a workspace package it depends on.
+<!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 -->
+- **Breaking: a module migration may not switch role (L-344).** `runModuleMigrations` refuses the run with `MODULE_MIGRATION_ROLE_SWITCH` (file, line, statement; nothing applied) when a pending module file has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION` or `set_config('role' | 'session_authorization', …)`, also inside `DO` blocks and in the literals after `EXECUTE`; comments, strings and a `role` column are not counted. Such a statement left `mod_<key>_owner` for the installer's role. Same rule in the gate: `tools/kiem-module-doi-vai.mjs`. Core and app migrations are not affected. Upgrade notes §3a.
+<!-- [2026-12-31 07:26 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 -->
+- **The one-action-set check follows helpers (L-343).** `kiem-action-mot-lan` finds the action list in `const actions = [` or in the list `serverActions` returns, and checks every local helper that list calls the same way, so a `*Actions(` factory moved into a helper is still blocked.
 <!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->
 - **Migration drafts give every index a name that fits in 63 bytes (L-338).** Postgres cuts names to 63 bytes, so two unique fields with the same long prefix got one index between them (`IF NOT EXISTS` skipped the second) and the draft never came back empty. Names of 63 bytes or fewer are unchanged; longer ones become a prefix plus a short hash. A draft that already ran under a truncated name is reported for review (UPGRADING-AFTER-0.9.18 §17).
 <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
