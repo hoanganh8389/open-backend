@@ -117,21 +117,27 @@ function hourOf(every: ScheduleEvery): number | null {
   return every.at ?? null;
 }
 const isCron = (every: ScheduleEvery): every is CronEvery => typeof every === 'object' && every !== null && 'cron' in every;
-function checkEvery(id: string, every: ScheduleEvery): void {
-  const bad = (m: string) => new Error(`Lịch ${id}: ${m}`);
-  if (every === 'hourly' || every === 'daily') return;
-  if (typeof every !== 'object' || every === null) throw bad('every phải là hourly | daily | { dailyAt } | { weekly, at? } | { monthly, at? } | { cron, tz?, missed? }');
+// [2026-12-31 04:31 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT jobs — checkEvery tách hai nhánh (cron / lịch theo ngày); cùng thứ tự kiểm, cùng chữ lỗi (vi phân: diff-jobs)
+/** Lỗi của lịch cron, hoặc null. */
+function cronEveryError(every: CronEvery): string | null {
   // [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: cron 5 trường; tz IANA; missed chỉ 'latest' | 'skip' ('all' không bao giờ được)
-  if (isCron(every)) {
-    try { parseCron(every.cron); if (every.tz !== undefined) checkTimeZone(every.tz); } catch (e) { throw bad((e as Error).message); }
-    if (every.missed !== undefined && every.missed !== 'latest' && every.missed !== 'skip') throw bad(`missed phải là 'latest' hoặc 'skip' (không có 'all': tránh bão lượt), có "${String(every.missed)}"`);
-    return;
-  }
-  if ('dailyAt' in every) { if (!intIn(every.dailyAt, 0, 23)) throw bad('dailyAt phải là giờ 0–23'); return; }
-  if ('weekly' in every) { if (!intIn(every.weekly, 1, 7)) throw bad('weekly phải là thứ 1–7 (thứ Hai = 1)'); }
-  else if ('monthly' in every) { if (!intIn(every.monthly, 1, 28)) throw bad('monthly phải là ngày 1–28 (ngày 29–31 không có ở mọi tháng)'); }
-  else throw bad('every không rõ');
-  if (every.at !== undefined && !intIn(every.at, 0, 23)) throw bad('at phải là giờ 0–23');
+  try { parseCron(every.cron); if (every.tz !== undefined) checkTimeZone(every.tz); } catch (e) { return (e as Error).message; }
+  if (every.missed !== undefined && every.missed !== 'latest' && every.missed !== 'skip') return `missed phải là 'latest' hoặc 'skip' (không có 'all': tránh bão lượt), có "${String(every.missed)}"`;
+  return null;
+}
+/** Lỗi của lịch { dailyAt } | { weekly, at? } | { monthly, at? }, hoặc null. */
+function calendarEveryError(every: Exclude<ScheduleEvery, 'hourly' | 'daily' | CronEvery>): string | null {
+  if ('dailyAt' in every) return intIn(every.dailyAt, 0, 23) ? null : 'dailyAt phải là giờ 0–23';
+  if ('weekly' in every) { if (!intIn(every.weekly, 1, 7)) return 'weekly phải là thứ 1–7 (thứ Hai = 1)'; }
+  else if ('monthly' in every) { if (!intIn(every.monthly, 1, 28)) return 'monthly phải là ngày 1–28 (ngày 29–31 không có ở mọi tháng)'; }
+  else return 'every không rõ';
+  return every.at !== undefined && !intIn(every.at, 0, 23) ? 'at phải là giờ 0–23' : null;
+}
+function checkEvery(id: string, every: ScheduleEvery): void {
+  if (every === 'hourly' || every === 'daily') return;
+  if (typeof every !== 'object' || every === null) throw new Error(`Lịch ${id}: every phải là hourly | daily | { dailyAt } | { weekly, at? } | { monthly, at? } | { cron, tz?, missed? }`);
+  const m = isCron(every) ? cronEveryError(every) : calendarEveryError(every);
+  if (m !== null) throw new Error(`Lịch ${id}: ${m}`);
 }
 /** Thứ trong tuần theo ISO (thứ Hai = 1 … Chủ nhật = 7) của một ngày YYYY-MM-DD. */
 const isoDow = (date: string) => { const d = new Date(`${date}T00:00:00Z`).getUTCDay(); return d === 0 ? 7 : d; };
@@ -142,11 +148,11 @@ const isoDow = (date: string) => { const d = new Date(`${date}T00:00:00Z`).getUT
  */
 export function scheduleDue(every: ScheduleEvery, clock: { type: string; date: string; hour: number }): boolean {
   if (isCron(every)) return false; // lịch cron không nghe đồng hồ giờ / ngày — đến hạn theo cronDue
-  const h = hourOf(every);
   if (every === 'hourly') return clock.type === HOURLY;
   if (every === 'daily') return clock.type === DAILY;
-  if (h !== null && (clock.type !== HOURLY || clock.hour !== h)) return false;
-  if (h === null && clock.type !== DAILY) return false;
+  // [2026-12-31 04:31 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT jobs — đúng đồng hồ (giờ cụ thể ⇒ đồng hồ giờ đúng giờ đó; không giờ ⇒ đồng hồ ngày) gom một biểu thức
+  const h = hourOf(every);
+  if (h !== null ? clock.type !== HOURLY || clock.hour !== h : clock.type !== DAILY) return false;
   if ('dailyAt' in every) return true;
   if ('weekly' in every) return isoDow(clock.date) === every.weekly;
   return Number(clock.date.slice(8, 10)) === every.monthly;
