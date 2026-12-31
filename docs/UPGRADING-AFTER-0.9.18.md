@@ -115,6 +115,7 @@ login. No migration.
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
 | <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
+| <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 --> When PostgreSQL has no free connection slot (SQLSTATE 53300 `too_many_connections`), a request answers 503 `NOT_READY` with reason `DB_TOO_MANY_CONNECTIONS` and a remedy instead of 500 `INTERNAL_ERROR` (L-380). Readiness answers 503 `database: fail` as before. | this PR | a client or monitor that treated 500 as "database full of connections": read 503 `DB_TOO_MANY_CONNECTIONS`; a retry is safe |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 ## Not breaking, but you probably want to act
@@ -222,6 +223,25 @@ action published its rows as an open record. Now:
 database holds `NULL` in a column the collection declares required or with a default (for example rows written by hand-written SQL),
 such a client will reject the row; fix the data or declare the field optional. Re-run `bizcity client types` to get typed rows
 (`createClient<Actions>()`).
+
+### 17. Migration drafts: quoted keyword fields and index names over 63 bytes (#1355, L-337 · L-338)
+
+<!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 L-338 -->
+`bizcity migrate draft` changed in two places. Neither changes a migration that has already run.
+
+- **Keyword field names are quoted (L-337).** A field named `order`, `user`, `group`, `check`, `limit` (any Postgres keyword that is
+  not "unreserved") is now written in double quotes. Before, the draft for such a field failed with a syntax error, so nothing of it ran.
+- **Long index names (L-338).** Postgres keeps only the first 63 bytes of a name. An index name `<table>_<field>_key` / `_idx` of
+  63 bytes or fewer is unchanged, byte for byte. A longer one is now written as a prefix, 8 hex characters of a sha256 of
+  `<table>_<field>`, and the suffix, so it fits, stays the same on every run and differs per field. Before, two fields with the same
+  long prefix were cut to the same name and `CREATE UNIQUE INDEX IF NOT EXISTS` silently skipped the second one: that field had no
+  unique index.
+
+**How to tell whether an old draft ran under a truncated name:** run `bizcity migrate draft` again. For each such index the draft writes
+the `CREATE INDEX` under the new name and a note: `index <old name> was created under a name Postgres truncated (draft before L-338)`.
+Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE indexname = '<old name>'`. Keep the new one; when the
+old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
+them had an index; the new draft creates both.
 
 ## Security fixes
 

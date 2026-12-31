@@ -5,6 +5,17 @@
 <!-- [2026-12-31 06:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) -->
 - **Instance backup reads every tenant under FORCE row security and proves its counts (L-333).** `pg_dump` runs with `--enable-row-security` and `tenant_scope = all` (the dump child's environment only). Counts are taken in system scope and compared with the rows inside the dump; a mismatch refuses the backup (`UAR_BACKUP_INVALID BACKUP_ROW_COUNT`). Who may back up: the owner or a member of the system role (`BACKUP_SYSTEM_SCOPE` otherwise). New optional `InstancePgTools.dumpRows`.
 
+<!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->
+- **Migration drafts give every index a name that fits in 63 bytes (L-338).** Postgres cuts names to 63 bytes, so two unique fields with the same long prefix got one index between them (`IF NOT EXISTS` skipped the second) and the draft never came back empty. Names of 63 bytes or fewer are unchanged; longer ones become a prefix plus a short hash. A draft that already ran under a truncated name is reported for review (UPGRADING-AFTER-0.9.18 §17).
+<!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
+- **No free PostgreSQL connection slot answers 503 with a reason (L-380).** SQLSTATE 53300 (`too_many_connections`) now gives 503 `NOT_READY` `DB_TOO_MANY_CONNECTIONS` with what to do, instead of a bare 500 `INTERNAL_ERROR`. New `ERROR_REASONS.DB_TOO_MANY_CONNECTIONS`. LF-11 slice 12: `lf11-pg-slots.test.mjs` (OB15 check).
+
+
+<!-- [2026-12-31 06:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-342 LEAN-VS-BASE -->
+- **The lean-code gate blocks only new or worse debt (L-342).** `kiem-lean-code --changed <base>` compares each finding the ledger does not cover with the same file at the merge-base: it blocks a finding that is new there or worse than there, lists one that is exactly as it was ("như ở gốc") without blocking, and reports the ones the PR removed as paid. Old debt in a file you touch no longer blocks your PR; pay it when it is practical. The ledger is unchanged; a base that cannot be resolved is still never a pass.
+
+<!-- [2026-12-31 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 ob05-draft-reserved-word -->
+- **Migration drafts quote field names that are SQL keywords (L-337).** A collection with a field named `order`, `user`, `group`, `check` or `limit` (accepted by `defineEntity`) got a draft that failed with a syntax error when applied. Postgres keywords that are not unreserved are now written in double quotes.
 <!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
 - **Only members of the system role can open system scope (L-331, migration 0042).** The runtime role could set `bizcity.tenant_scope = 'all'` itself and see every tenant. Each database now has its own system role; row security honours `all` only for its members (the migrating owner, superusers, the `<runtime role>_sys` login that `migrate` creates). `withSystemScope` switches to a member for its own queries; without one it answers `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`. Runtime-login installs: keep `APP_RUNTIME_PASSWORD` where `migrate` reads it. See UPGRADING-AFTER-0.9.18, Security fixes.
 

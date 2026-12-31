@@ -3742,6 +3742,23 @@
       ],
       "commit": "004a9a87f4ad64e2a8e5d6359e8469235526e6b4",
       "at": "2026-12-31T06:00:26.690Z"
+    },
+    "packages/server/test/lf11-pg-slots.test.mjs": {
+      "sha": "a787f0d32826748b722caf62eb06db02ff1e79135130c0ef1daea455035fa077",
+      "exit": 0,
+      "ms": 77034,
+      "tests": [
+        {
+          "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold pool answer 503 with a reason in bounded time, recover when slots free",
+          "status": "pass"
+        }
+      ],
+      "commit": "5f1161db055b5e9f7b4ae97294aa768e80be7e47",
+      "at": "2026-12-31T11:31:32.330Z"
     }
   }
 }
