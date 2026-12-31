@@ -4,6 +4,12 @@
 
 <!-- [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY -->
 - **App keys accept `<app>.<type>:<id>` document keys (APP-DOC-KEY).** `ownDocument` used to accept only `<app>:…`, although the core convention for references is `<module>.<type>:<id>`. An app may now submit `kiot.sale:01…`; the owner is the part before the first dot or colon, so look-alike prefixes (`kiot2.sale:`, `crm.kiot:`) are still refused.
+<!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
+- **Preview limits stated in the README (owner approved 2027-01-01).** <!-- [2027-01-01 12:22 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — six limits, owner approved 2027-01-01 --> A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
+
+<!-- [2026-12-31 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 -->
+- **A failed database suite in `kiem-uif` leaves its output behind (L-388).** `runDbSuite` kept only the TAP counts, so a gate run where `item-business-app` stopped after one test gave no reason. The scoring now lives in `tools/lib/db-suite.mjs`: a timeout kill is its own named failure ("hết giờ sau N s"), never a red test, and every FAIL writes a JSON file (stdout, stderr, status, signal, error, elapsed time) to the machine's temp dir `kiem-uif-bang-chung/` and prints its path. The 240 s cap is unchanged.
+
 <!-- [2026-12-31 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 gap -->
 - **Readiness names a full or broken database (L-380 follow-up).** When PostgreSQL has no free connection slot, `/ready` answered 503 with a bare `database: fail`. It now carries `details.reason` `DB_TOO_MANY_CONNECTIONS` and `details.reasons.database`, like requests already did; 53100 reads `DB_DISK_FULL` and 57014 `DB_TIMEOUT`. Test: `packages/server/test/lf11-pg-slots.test.mjs`.
 <!-- [2026-12-31 07:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP -->
