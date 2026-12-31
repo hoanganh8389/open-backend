@@ -110,5 +110,6 @@ test('runtime login + system login made by ensureSystemLogin: withSystemScope ru
   try {
     const m = (await c.query("SELECT pg_has_role($1, public.bizcity_system_role(), 'MEMBER') AS rt, pg_has_role($2, public.bizcity_system_role(), 'MEMBER') AS sys", [RT, `${RT}_sys`])).rows[0];
     assert.deepEqual(m, { rt: false, sys: true }, 'only the system login is a member');
-  } finally { await c.query(`DROP ROLE IF EXISTS ${RT}_sys`).catch(() => undefined); await c.query(`DROP ROLE IF EXISTS ${RT}`).catch(() => undefined); await c.end(); }
+  } finally { await c.query(`DROP OWNED BY ${RT}_sys`).catch(() => undefined); // [2026-12-31 04:42 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 — its CONNECT on this database, or the DROP ROLE below fails
+    await c.query(`DROP ROLE IF EXISTS ${RT}_sys`).catch(() => undefined); await c.query(`DROP ROLE IF EXISTS ${RT}`).catch(() => undefined); await c.end(); }
 });
