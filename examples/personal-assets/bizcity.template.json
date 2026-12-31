@@ -53,5 +53,5 @@
   ],
   "seed": "fixtures.json",
   "deploy": "local-dev",
-  "digest": "sha256:46eaef4f221ddbeda7410b6af2d758b1487ce01d170ed49ac5e49799b82cad79"
+  "digest": "sha256:2a8dab530cdd5745d4572a6729d1c8312268a094fadd7df7025c4a8b22f178de"
 }
