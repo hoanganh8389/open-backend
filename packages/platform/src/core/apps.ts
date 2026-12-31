@@ -27,6 +27,10 @@ import { disabledModules } from './module-registry.js';
 import { legacyEnvelope, registerOutboundChannel, type OutboundChannel } from './peer-delivery.js';
 import { signHmac } from './sync-wire.js';
 import { SECRETS_READ_RE } from './auth.js';
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C5 — sổ manifest app (khuôn + Map + đọc) chuyển về app-registry.ts: auth.ts chỉ cần getAppManifest mà apps.ts nhập peer-delivery → events → …
+//   ⇒ vòng auth → apps → peer-delivery → events → settings → masterdata-port → ports → auth. apps.ts ghi vào sổ đó và xuất lại các tên cũ.
+import { appManifestRegistry as registry, getAppManifest, listAppManifests, type AppManifest } from './app-registry.js';
+export { getAppManifest, listAppManifests, type AppManifest };
 
 /**
  * Quyền Core cấp được cho khoá app. Quyền quản trị / duyệt / khoá kỳ / sửa phiếu người khác: không bao giờ (risk high).
@@ -59,26 +63,7 @@ export const APP_TICKET_TTL_SECONDS = 300;
 const TICKET_AUDIENCE = 'bizcity.app-ticket';
 const WEBHOOK_TIMEOUT_MS = 5_000;
 
-/**
- * Manifest of an embedded app (`bizcity_module@1`, kind `app`): identity, label, requested key scopes, optional webhook URL and subscribed event types.
- * @bizcity-role CTR INT
- */
-export interface AppManifest {
-  contract: 'bizcity_module@1';
-  id: string;
-  key: string;
-  kind: 'app';
-  version: string;
-  label: string;
-  description: string;
-  app: { scopes?: string[]; webhook?: { url: string } };
-  events?: { subscribes?: { type: string; version: number }[] };
-  ui?: { origin?: string; entry?: string; icon?: string; color?: string; order?: number };
-  [field: string]: unknown;
-}
-
 const KEY_RE = /^[a-z][a-z0-9-]*$/;
-const registry = new Map<string, AppManifest>();
 
 const isLocalHost = (h: string) => h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
 
@@ -136,16 +121,6 @@ export function registerAppManifests(list: AppManifest[], taken: Iterable<string
   }
 }
 
-/**
- * Return all registered app manifests as an array.
- * @bizcity-role INT RNT
- */
-export const listAppManifests = (): AppManifest[] => [...registry.values()];
-/**
- * Return the registered app manifest for `key`, or `undefined` if no such app is registered.
- * @bizcity-role INT RNT
- */
-export const getAppManifest = (key: string): AppManifest | undefined => registry.get(key);
 
 // ── Khoá dẫn xuất: một khoá máy chủ (JWT_SECRET), mỗi mục đích một nhãn → vé / bí mật webhook không thay được phiên ─────────
 const derive = (label: string) => createHmac('sha256', env.JWT_SECRET).update(label).digest();
