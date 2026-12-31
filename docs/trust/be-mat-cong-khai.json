@@ -582,6 +582,28 @@
       ],
       "mat": [],
       "goi": "contracts,platform"
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "OB-L4 ORG-UNITS (chủ duyệt 2026-12-31, phương án (2)·(a1)·(b)): OrgScopeInfo.orgUnit thêm trường tuỳ chọn unitIds (mọi nút trong cây con) cho access.place.orgUnit — chỉ cộng thêm, nhà cấp cũ không nêu vẫn hợp lệ (danh sách theo nút khi đó báo NOT_READY); chỉ ghi lại mục này",
+      "them": 0,
+      "doi": 1,
+      "doiVD": [
+        "platform/core/masterdata-port#OrgScopeInfo"
+      ],
+      "mat": [],
+      "goi": "platform"
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "OB-L4 ORG-UNITS: seatWhere thêm tham số thứ ba tuỳ chọn units (UnitIndex) và PlaceColumns.orgUnit — lời gọi cũ hai tham số không đổi; chỉ ghi lại mục này",
+      "them": 0,
+      "doi": 1,
+      "doiVD": [
+        "platform/core/workspace/seats#seatWhere"
+      ],
+      "mat": [],
+      "goi": "platform"
     }
   ],
   "entries": [
@@ -2683,8 +2705,8 @@
       "usedBy": [
         "open-ketoan"
       ],
-      "sig": "{ branch: Record<string, { code: string; path?: string; }>; orgUnit: Record<string, { code: string; path: string; branchIds: string[]; branchCodes: string[]; }>; warehouse: Record<string, { branchId: string; branchCode: string; }> }",
-      "fp": "71ddadddff1e"
+      "sig": "{ branch: Record<string, { code: string; path?: string; }>; orgUnit: Record<string, { code: string; path: string; branchIds: string[]; branchCodes: string[]; unitIds?: string[]; }>; warehouse: Record<string, { branchId: string; branchCode: string; }> }",
+      "fp": "3bbf895a5d17"
     },
     {
       "key": "platform/core/mcp#mountMcpRoutes",
@@ -4084,8 +4106,8 @@
       "usedBy": [
         "open-ketoan"
       ],
-      "sig": "(scope: { kind: \"all\"; except: { branchIds: string[]; warehouseIds: string[]; orgPaths: string[]; }; } | { kind: \"some\"; branchIds: string[]; warehouseIds: string[]; orgPaths: string[]; except: { branchIds: string[]; warehouseIds: string[]; orgPaths: string[]; }; } | { kind: \"empty\"; reason: \"WS-NO-SEAT\" | \"WS-SEAT-REQUIRED\" | \"WS-SEAT-UNKNOWN\" | \"WS-SEAT-EXPIRED\" | \"WS-SEAT-UPCOMING\" | \"WS-SEAT-REVOKED\" | \"WS-SEAT-ROLE-INACTIVE\" | \"WS-SEAT-SCOPE-UNSET\" | \"WS-SEAT-SCOPE-MISSING\" | \"WS-SCOPE-SOURCE-UNAVAILABLE\" | \"WS-PERMISSION-SOURCE-UNAVAILABLE\" | \"WS-OUT-OF-SCOPE\" | \"WS-PREVIEW-READ-ONLY\" | \"WS-NOT-ALLOWED\" | \"WS-DESK-MISSING\" | \"WS-DESK-AMBIGUOUS\" | \"WS-BLOCK-UNKNOWN\" | \"WS-SOURCE-NOT-REGISTERED\" | \"WS-SOURCE-FAILED\" | \"WS-SOURCE-INCOMPLETE\" | \"WS-CHECK-NOT-RUN\" | \"WS-CHECK-PENDING\" | \"WS-CHECK-MISMATCH\" | \"WS-DATA-CHANGED\" | \"WS-VERSION-CHANGED\" | \"WS-ALREADY-SIGNED\" | \"WS-NOT-SIGNED\" | \"WS-ALREADY-CLAIMED\" | \"WS-NOT-HOLDER\" | \"WS-RECEIVER-NOT-HOLDER\" | \"WS-HANDOVER-NOT-OPEN\" | \"WS-REASON-REQUIRED\" | \"WS-CARRY-NOT-ACCEPTED\" | \"WS-CARRY-NOT-SETTLED\" | \"WS-CALENDAR-UNAVAILABLE\" | \"WS-PERSON-AMBIGUOUS\"; } | { kind: \"unknown\"; reason: \"WS-NO-SEAT\" | \"WS-SEAT-REQUIRED\" | \"WS-SEAT-UNKNOWN\" | \"WS-SEAT-EXPIRED\" | \"WS-SEAT-UPCOMING\" | \"WS-SEAT-REVOKED\" | \"WS-SEAT-ROLE-INACTIVE\" | \"WS-SEAT-SCOPE-UNSET\" | \"WS-SEAT-SCOPE-MISSING\" | \"WS-SCOPE-SOURCE-UNAVAILABLE\" | \"WS-PERMISSION-SOURCE-UNAVAILABLE\" | \"WS-OUT-OF-SCOPE\" | \"WS-PREVIEW-READ-ONLY\" | \"WS-NOT-ALLOWED\" | \"WS-DESK-MISSING\" | \"WS-DESK-AMBIGUOUS\" | \"WS-BLOCK-UNKNOWN\" | \"WS-SOURCE-NOT-REGISTERED\" | \"WS-SOURCE-FAILED\" | \"WS-SOURCE-INCOMPLETE\" | \"WS-CHECK-NOT-RUN\" | \"WS-CHECK-PENDING\" | \"WS-CHECK-MISMATCH\" | \"WS-DATA-CHANGED\" | \"WS-VERSION-CHANGED\" | \"WS-ALREADY-SIGNED\" | \"WS-NOT-SIGNED\" | \"WS-ALREADY-CLAIMED\" | \"WS-NOT-HOLDER\" | \"WS-RECEIVER-NOT-HOLDER\" | \"WS-HANDOVER-NOT-OPEN\" | \"WS-REASON-REQUIRED\" | \"WS-CARRY-NOT-ACCEPTED\" | \"WS-CARRY-NOT-SETTLED\" | \"WS-CALENDAR-UNAVAILABLE\" | \"WS-PERSON-AMBIGUOUS\"; }, columns: PlaceColumns | readonly PlaceColumns[]): RawBuilder<boolean>",
-      "fp": "cce52e45d776"
+      "sig": "(scope: { kind: \"all\"; except: { branchIds: string[]; warehouseIds: string[]; orgPaths: string[]; }; } | { kind: \"some\"; branchIds: string[]; warehouseIds: string[]; orgPaths: string[]; except: { branchIds: string[]; warehouseIds: string[]; orgPaths: string[]; }; } | { kind: \"empty\"; reason: \"WS-NO-SEAT\" | \"WS-SEAT-REQUIRED\" | \"WS-SEAT-UNKNOWN\" | \"WS-SEAT-EXPIRED\" | \"WS-SEAT-UPCOMING\" | \"WS-SEAT-REVOKED\" | \"WS-SEAT-ROLE-INACTIVE\" | \"WS-SEAT-SCOPE-UNSET\" | \"WS-SEAT-SCOPE-MISSING\" | \"WS-SCOPE-SOURCE-UNAVAILABLE\" | \"WS-PERMISSION-SOURCE-UNAVAILABLE\" | \"WS-OUT-OF-SCOPE\" | \"WS-PREVIEW-READ-ONLY\" | \"WS-NOT-ALLOWED\" | \"WS-DESK-MISSING\" | \"WS-DESK-AMBIGUOUS\" | \"WS-BLOCK-UNKNOWN\" | \"WS-SOURCE-NOT-REGISTERED\" | \"WS-SOURCE-FAILED\" | \"WS-SOURCE-INCOMPLETE\" | \"WS-CHECK-NOT-RUN\" | \"WS-CHECK-PENDING\" | \"WS-CHECK-MISMATCH\" | \"WS-DATA-CHANGED\" | \"WS-VERSION-CHANGED\" | \"WS-ALREADY-SIGNED\" | \"WS-NOT-SIGNED\" | \"WS-ALREADY-CLAIMED\" | \"WS-NOT-HOLDER\" | \"WS-RECEIVER-NOT-HOLDER\" | \"WS-HANDOVER-NOT-OPEN\" | \"WS-REASON-REQUIRED\" | \"WS-CARRY-NOT-ACCEPTED\" | \"WS-CARRY-NOT-SETTLED\" | \"WS-CALENDAR-UNAVAILABLE\" | \"WS-PERSON-AMBIGUOUS\"; } | { kind: \"unknown\"; reason: \"WS-NO-SEAT\" | \"WS-SEAT-REQUIRED\" | \"WS-SEAT-UNKNOWN\" | \"WS-SEAT-EXPIRED\" | \"WS-SEAT-UPCOMING\" | \"WS-SEAT-REVOKED\" | \"WS-SEAT-ROLE-INACTIVE\" | \"WS-SEAT-SCOPE-UNSET\" | \"WS-SEAT-SCOPE-MISSING\" | \"WS-SCOPE-SOURCE-UNAVAILABLE\" | \"WS-PERMISSION-SOURCE-UNAVAILABLE\" | \"WS-OUT-OF-SCOPE\" | \"WS-PREVIEW-READ-ONLY\" | \"WS-NOT-ALLOWED\" | \"WS-DESK-MISSING\" | \"WS-DESK-AMBIGUOUS\" | \"WS-BLOCK-UNKNOWN\" | \"WS-SOURCE-NOT-REGISTERED\" | \"WS-SOURCE-FAILED\" | \"WS-SOURCE-INCOMPLETE\" | \"WS-CHECK-NOT-RUN\" | \"WS-CHECK-PENDING\" | \"WS-CHECK-MISMATCH\" | \"WS-DATA-CHANGED\" | \"WS-VERSION-CHANGED\" | \"WS-ALREADY-SIGNED\" | \"WS-NOT-SIGNED\" | \"WS-ALREADY-CLAIMED\" | \"WS-NOT-HOLDER\" | \"WS-RECEIVER-NOT-HOLDER\" | \"WS-HANDOVER-NOT-OPEN\" | \"WS-REASON-REQUIRED\" | \"WS-CARRY-NOT-ACCEPTED\" | \"WS-CARRY-NOT-SETTLED\" | \"WS-CALENDAR-UNAVAILABLE\" | \"WS-PERSON-AMBIGUOUS\"; }, columns: PlaceColumns | readonly PlaceColumns[], units?: UnitIndex): RawBuilder<boolean>",
+      "fp": "7acf27de1a68"
     },
     {
       "key": "platform/db/client#closeDb",

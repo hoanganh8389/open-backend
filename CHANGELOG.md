@@ -2,6 +2,16 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS -->
+- **Vai và ghế theo đơn vị của cây đơn vị (chủ duyệt 2026-12-31, phương án (2) · (a1) · (b)).**
+  - **Breaking — migration lõi 0041:** `user_role_assignments.scope_id` và `entity_tasks.seat_scope_id` đổi `bigint` → `text` (id cũ ra đúng chữ số: `5` → `'5'`), kiểm khuôn `^[A-Za-z0-9_-]{1,64}$`, chỉ mục lần gán đang mở dựng lại với `COALESCE(scope_id, '')`. `ALTER TYPE` viết lại bảng dưới khoá `ACCESS EXCLUSIVE` (bảng lớn cần giờ bảo trì). Down về `bigint` và từ chối khi còn id không phải số. SQL của app so `scope_id` với bigint phải ép kiểu (L-347, open-ketoan).
+  - `core.roles.assign` `scope.id`, `core.roles.history` `scopeId`, ghế của việc giao (`scope.id`) và `to` của chuyển ca nhận id chữ (`SCOPE_ID_RE`, xuất ở `core/authz/engine`), không chỉ chữ số.
+  - **Cổng MASTERDATA từ catalog:** `catalogModule({ parts: ['organization', …] })` lắp `orgScopes` từ `cc_org_units` / `cc_warehouses` (đường dẫn mã từ gốc nối bằng `\`, chi nhánh và mọi nút trong cây con — trường mới tuỳ chọn `unitIds`) và đăng ký `registerRoleScopeCheck`: gán vai cho id nơi không có ở đơn vị ⇒ 404. App đã có nhà cấp riêng thì catalog giữ của app.
+  - **`access.place.orgUnit`:** collection đặt dòng ở một nút cây đơn vị; get / sửa / lưu trữ kiểm theo đường dẫn của nút, danh sách chỉ trả dòng ở các nút trong cây con được giao. Đơn vị lạ hoặc không có nhà cấp ⇒ chỉ người toàn đơn vị thấy; danh sách của người theo nút khi không có nhà cấp ⇒ `NOT_READY`.
+  - **Sửa (L-346):** list / get / activities / note / create / update / archive của collection có `access` là seat `'optional'`: người chỉ có quyền qua lần gán theo nơi gọi được, bộ kiểm dòng giới hạn theo nơi. Trước đây cổng đòi quyền toàn đơn vị nên vai theo phạm vi vô dụng với collection.
+  - Khuôn tarball-app: `hello.note.unit` (migration 0103) + `access.place.orgUnit` khi lõi có `defineCollection`, vai `member` (không quyền riêng) trong `roles.mjs`, README "Notes per unit". Gói `@bizcity/catalog` chưa có trong tarball phát hành nên khuôn tự nó chưa có cây đơn vị (người chỉ có vai theo đơn vị bị từ chối) — cần quyết định của lane R.
+  - Test: `packages/platform/test/ob-l4-org-unit-scope-id.test.mjs`, `ob-l4-org-unit-place.test.mjs`, `packages/catalog/test/org-scopes.test.mjs`, `ob-l4-template-units.test.mjs`.
+
 <!-- [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 -->
 - **AT-01 xanh lại; luật "khuôn không trỏ vào mã lõi" vào cổng trước merge (L-341).** Một chú thích stamp trong README của khuôn tarball-app nhắc đường test của gói server nên AT-01 đỏ, trong khi `kiem:truoc-merge` vẫn ĐẠT. Sửa chữ stamp; `tools/kiem-khuon-tro-loi.mjs` (cùng luật của AT-01, vài ms) chạy trong cổng ở mức chặn.
 

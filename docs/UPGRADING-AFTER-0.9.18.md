@@ -25,6 +25,8 @@ copy of production before you switch.
 
 11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
 
+12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0041 on large `user_role_assignments` / `entity_tasks` tables, and fix any SQL of your own that compares `scope_id` or `seat_scope_id` with a bigint (§9a).
+
 ## Breaking: what can stop working
 
 ### 1. Placeholder secrets are refused in production (#1274)
@@ -116,6 +118,33 @@ login. No migration.
 | <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
+
+
+### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0041, OB-L4 ORG-UNITS)
+
+<!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS -->
+Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
+
+- **Column type.** `user_role_assignments.scope_id` and `entity_tasks.seat_scope_id` change from `bigint` to `text`, so a role or a seat can
+  be given for an org unit of the catalog tree, whose ids are ULIDs. Existing values come out as the same digits (`5` stays `'5'`). A new
+  check allows only `^[A-Za-z0-9_-]{1,64}$` (or NULL for a tenant-wide assignment). The unique index of open assignments is rebuilt with
+  `COALESCE(scope_id, '')`; the guard that refuses changing `scope_id` keeps working.
+- **Lock and time.** `ALTER COLUMN … TYPE` rewrites both tables under an `ACCESS EXCLUSIVE` lock: reads and writes of role assignments and
+  tasks wait until it finishes. On a large table, run `migrate` in a maintenance window.
+- **Your own SQL.** A query that compares `scope_id` / `seat_scope_id` with a bigint column or parameter now fails with
+  `operator does not exist: bigint = text`. Cast the other side: `b.id::text = a.scope_id`, `a.scope_id = ANY(${ids}::text[])`. Seen in
+  open-ketoan (`quyen-chi-nhanh.ts`, `anh-huong-doi-cap.ts` and the triggers of its migrations 0150 and 0174); on a fresh install core 0041
+  runs before those app migrations (L-347).
+- **Going back.** The down file converts back to `bigint` and refuses, naming the counts, while any id is not a number (an org-unit ULID).
+- **Ids accepted.** `POST /api/v1/users/:id/roles` `scope.id`, the role history filter `scopeId`, a task's seat `scope.id` and a duty hand-over
+  `to` accept the same text shape instead of digits only.
+- **Collections with `access`.** Their list, get, activities, note, create, update and archive are now seat `'optional'` actions: a person whose
+  right comes only from a role given for a branch, warehouse or org unit can call them, and the row check (`requireDocument` per row,
+  `collectionWhere` for the list) limits them to their places. Before, the gate asked for the right over the whole tenant, so such a person was
+  refused everything (L-346). A person with no seat that carries the right gets 403 with the seat-gate message (`WS-NO-SEAT` /
+  `WS-NOT-ALLOWED`) instead of the "missing permission" sentence. Export and import keep the tenant-wide gate.
+
+**What to do:** schedule the migration; search your SQL for `scope_id` and `seat_scope_id`; nothing to do for collections.
 
 ## Not breaking, but you probably want to act
 
@@ -306,7 +335,7 @@ such a client will reject the row; fix the data or declare the field optional. R
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
 (`trustedProxies` / `BIZCITY_TRUSTED_PROXIES`, #1098), `users:grant-any` (only administrator roles get it on upgrade, #1263),
-`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2),
+`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2), <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> `access.place.orgUnit` (a row sits at an org unit; roles for that unit or a parent see it) and the catalog's organization part providing the `masterdata` port and checking role scope ids (OB-L4 ORG-UNITS, see [USERS-ROLES](guides/USERS-ROLES.md)),
 parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). See CHANGELOG.
 
 ## Not in this draft yet
