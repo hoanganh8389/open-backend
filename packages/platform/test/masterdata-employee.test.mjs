@@ -51,6 +51,12 @@ test('tạo, đổi tên, ngừng dùng: chỉ tên và trạng thái đổi; gh
   assert.deepEqual(await rows(), [{ t: String(t1), code: 'NV1', name: 'An B', active: false, note: 'giữ nguyên' }]);
 });
 
+test('chỉ đổi trạng thái ⇒ tên đang có của chủ giữ nguyên từng ký tự', { skip }, async () => {
+  await owner.query("INSERT INTO demo_employees (tenant_id, code, name, active) VALUES ($1, 'NV0', ' Tên có dấu cách ', true)", [t1]);
+  assert.deepEqual(val(await run(save, { code: 'NV0', active: false })).record, { code: 'NV0', name: ' Tên có dấu cách ', active: false });
+  await owner.query("DELETE FROM demo_employees WHERE code = 'NV0'");
+});
+
 test('không có quyền danh mục của host ⇒ FORBIDDEN dù có quyền của module; đọc thì được', { skip }, async () => {
   const perms = ['documents:write', 'documents:read'];
   await assert.rejects(run(save, { code: 'NV2', name: 'Bình' }, { perms }), (e) => e.code === 'FORBIDDEN');
