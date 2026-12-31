@@ -303,7 +303,10 @@ Tổng cộng 21 mục ☑ ở CHECKLIST PHASE-006.
 
 Ngoài phạm vi lane I, chỉ gửi yêu cầu: B6, B7, G4, G5, K3, K4, D3 (repo khác), D5, D6.
 
-## 9. Huy hiệu lỗi trên thanh thay khay nổi "Mã tra cứu" (S006-I6-MTC) — mockup i6 chờ chủ duyệt
+## 9. Huy hiệu lỗi trên thanh thay khay nổi "Mã tra cứu" (S006-I6-MTC) — mockup i6 chủ duyệt 2026-12-31
+
+<!-- [2026-12-31 07:38 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC — chủ duyệt mockup #1364 -->
+**Chủ duyệt mockup 2026-12-31** ("duyệt mockup 1364"). Q-I6-1 = chỉ đếm lỗi kỹ thuật · Q-I6-2 = như mockup: "chưa xem" tính từ lần mở gần nhất, theo tab, không giữ qua tải lại · Q-I6-3 = (a) · Q-I6-4 = điện thoại như `#i6m`. Đã đóng cả bốn; được viết mã lõi theo Checklist B.
 
 <!-- [2026-12-31 07:34 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC — chủ chọn (a): khay nổi MaTraCuu.tsx của open-ketoan thành huy hiệu trên thanh Bàn soi, tìm lỗi trong Bàn soi; người không mở được Bàn soi vẫn thấy huy hiệu + khay nhỏ (mã · Chép · Báo lỗi). Chủ chốt: huy hiệu chỉ đếm lỗi kỹ thuật; thứ tự mockup → duyệt → mã lõi → đổi ở open-ketoan sau một bản phát hành. -->
 
