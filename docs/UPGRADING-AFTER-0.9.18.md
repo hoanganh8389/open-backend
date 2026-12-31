@@ -243,6 +243,21 @@ Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE 
 old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
 them had an index; the new draft creates both.
 
+### 18. List links: a backslash right before a comma in `in` / `nin` values (L-339)
+
+<!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 -->
+A list filter `f.<column>.in=…` / `.nin=…` separates values with `,` and writes a comma inside a value as `\,`. A value ending in a
+backslash, followed by another value, did not survive the trip: `['a\\', 'b']` came back as `['a,b']`. Exports re-read the saved query this
+way, so an export could filter differently from the screen.
+
+The rule now applies to a run of backslashes **directly before a comma** only: an odd run of *n* is (n−1)/2 backslashes and a comma inside the
+value, an even run of *n* is n/2 backslashes and a separator. `formatListQuery` writes values that way, and every value round-trips.
+
+**Old links:** a link made before this change parses exactly as before unless a list value had a backslash directly before a comma (a value
+such as `a\,b` with a literal backslash-comma, or a value ending in a backslash). Those were the values the old format could not carry or
+carried ambiguously. Backslashes anywhere else (for example `C:\x\y`) mean what they meant. Nothing to do unless you stored such links;
+re-save them from the screen.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
