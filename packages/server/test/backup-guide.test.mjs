@@ -12,7 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createServer as netServer } from 'node:net';
@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip as noDb } from '../../platform/test/_csdl.mjs';
+import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
 
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -130,7 +131,10 @@ test('local install in a clean node:24 bookworm: install the client tools, then 
 // [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — the compose `backup` service (profile backup): the README blocks as written against the template stack
 test('compose backup service: back up, check, verify and restore as the README says; the restored copy has the same tables and users', { skip: noDocker, timeout: 2_400_000 }, async () => {
   const { tmp, app, vendor } = packApp('oc-bkc-');
-  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server|cli)-/.test(f)) rmSync(path.join(vendor, f));
+  // [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 CATALOG-TARBALL (L-334) — keep the core tarballs the app needs, read from package.json (was a hand list without catalog)
+  // [2026-12-31 10:31 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP — the backup image also needs the CLI (a devDependency), so devDependencies count too
+  const pj = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'));
+  keepCoreTarballs(vendor, { ...pj.dependencies, ...pj.devDependencies });
   fileDeps(app, true);
   const port = await new Promise((ok) => { const sv = netServer().listen(0, '127.0.0.1', () => { const { port: p } = sv.address(); sv.close(() => ok(p)); }); });
   const env = readFileSync(path.join(app, '.env.example'), 'utf8')

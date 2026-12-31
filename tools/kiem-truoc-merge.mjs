@@ -37,12 +37,17 @@ export const DANH_SACH = [
   // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-301 (bắt rẻ của L-300) (2): có TEST_DATABASE_URL ⇒ chạy ob08-console + lf09 trên Postgres thật (hai server trong một tiến trình); chặn.
   //   Không có ⇒ SKIP kèm lý do, không bao giờ ĐẠT. Đứng ĐẦU danh sách: chậm nhất (~20 s), chạy song song với các máy kiểm khác thay vì chạy sau cùng
   { ten: 'kiem-console-csdl', tep: T('kiem-console-csdl.mjs'), nhom: 'sau', canCsdl: true, ghiChu: 'chạy trên Postgres thử (TEST_DATABASE_URL); thiếu ⇒ SKIP' },
+  // [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 — toàn bộ test web-shell (~150 s, chạy song song với máy kiểm khác); #1329 làm i18n-shell đỏ mà cổng vẫn ĐẠT; chặn
+  { ten: 'kiem-web-shell-test', tep: T('kiem-web-shell-test.mjs'), nhom: 'sau', canCsdl: true, ghiChu: 'toàn bộ packages/web-shell/test trên Postgres thử; thiếu TEST_DATABASE_URL ⇒ SKIP' },
   { ten: 'kiem-mau-ghim --self-test', tep: T('kiem-mau-ghim.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-mau-ghim --check', tep: T('kiem-mau-ghim.mjs'), doi: ['--check'] },
   { ten: 'kiem-khung', tep: T('kiem-khung.mjs') },
   { ten: 'kiem-tien --check', tep: T('kiem-tien.mjs'), doi: ['--check'] },
   { ten: 'kiem-dem --check', tep: T('kiem-dem.mjs'), doi: ['--check'] },
   { ten: 'kiem-dau', tep: T('kiem-dau.mjs') },
+  // [2026-12-31 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 — thứ tự `build` gốc theo phụ thuộc workspace (#1350: server dựng trước catalog ⇒ cây sạch gãy); chặn, vài ms
+  { ten: 'kiem-thu-tu-build --self-test', tep: T('kiem-thu-tu-build.mjs'), doi: ['--self-test'] },
+  { ten: 'kiem-thu-tu-build', tep: T('kiem-thu-tu-build.mjs') },
   // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — dấu xung đột merge (`<<<<<<<` / `>>>>>>>` / `|||||||` đầu dòng) trong tệp chữ được git theo dõi; chặn.
   //   #1245: một lần merge main để sót dấu trong CHANGELOG.md, đã commit + push mà cổng vẫn ĐẠT
   { ten: 'kiem-dau-xung-dot', tep: T('kiem-dau-xung-dot.mjs') },
@@ -80,6 +85,12 @@ export const DANH_SACH = [
   // Cần dist (sau `pnpm run build`).
   { ten: 'kiem-css --check', tep: T('kiem-css.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'kiem-uif', tep: T('kiem-uif.mjs'), nhom: 'sau' },
+  // [2026-12-31 07:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — migration module / ví dụ / khuôn không đổi vai (cùng hàm của runModuleMigrations, đọc dist); chặn
+  { ten: 'kiem-module-doi-vai --self-test', tep: T('kiem-module-doi-vai.mjs'), doi: ['--self-test'], nhom: 'sau' },
+  { ten: 'kiem-module-doi-vai', tep: T('kiem-module-doi-vai.mjs'), nhom: 'sau' },
+  // [2026-12-31 08:26 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 — mã tra cứu của web-shell (bản sao, vì web-shell không phụ thuộc @bizcity/contracts) khớp contracts: bảng = bản sinh lại, hàm cho cùng kết quả; chặn
+  { ten: 'kiem-ma-tra-cuu --self-test', tep: T('kiem-ma-tra-cuu.mjs'), doi: ['--self-test'], nhom: 'sau' },
+  { ten: 'kiem-ma-tra-cuu', tep: T('kiem-ma-tra-cuu.mjs'), nhom: 'sau' },
   { ten: 'kiem-mo-hinh', tep: T('kiem-mo-hinh.mjs'), nhom: 'sau' },
   { ten: 'api-surface --check', tep: T('api-surface.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'be-mat --check', tep: T('be-mat.mjs'), doi: ['--check'], nhom: 'sau' },

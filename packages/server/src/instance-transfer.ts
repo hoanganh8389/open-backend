@@ -14,7 +14,9 @@
  * Không thao tác nào in chuỗi kết nối (có mật khẩu).
  */
 import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { pgConnArgs, runTool } from '@bizcity/platform/db/pg-tools';
 import { UarError } from './errors.js';
@@ -61,11 +63,22 @@ export interface InstancePgTools {
   dumpAt?(connectionString: string, file: string, snapshot: string): Promise<void>;
   // [2026-12-29 11:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — `jobs` > 1 ⇒ pg_restore --jobs (parallel data load + index builds from the custom-format file); a tool set may ignore it
   restore(connectionString: string, file: string, opts?: { jobs?: number }): Promise<void>;
+  // [2026-12-31 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — the export proves its own counts: rows per table INSIDE the dump file
+  /**
+   * Rows per table (`schema.table` ⇒ count) in a custom-format dump file (`pg_restore --data-only --file=-`). The export compares them with the
+   * database counts taken in system scope and refuses a dump that holds fewer rows. A tool set without it can only back up as a superuser / BYPASSRLS login.
+   */
+  dumpRows?(file: string): Promise<Record<string, number>>;
 }
 
 // [2026-12-11 05:43 PM Johnny Chu - Chu Hoàng Anh] T09-NO — chạy công cụ + tham số kết nối dùng chung với sao lưu site (@bizcity/platform/db/pg-tools), không chép lại
 const run = (cmd: string, args: string[], env: NodeJS.ProcessEnv) => runTool(cmd, args, { env });
 const conn = pgConnArgs;
+// [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — core tables have FORCE ROW LEVEL SECURITY, so the owner is under RLS too: pg_dump reads with row security ON and in system scope
+//   (bizcity.tenant_scope = 'all', honoured for members of the database's system role, 0042). Without it pg_dump stops on the first RLS table.
+/** pg_dump arguments + environment that read every tenant's rows: `--enable-row-security` and PGOPTIONS `-c bizcity.tenant_scope=all`. */
+const SYSTEM_SCOPE_DUMP_ARGS = ['--enable-row-security'];
+const systemScopeEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({ ...env, PGOPTIONS: [env.PGOPTIONS, '-c bizcity.tenant_scope=all'].filter(Boolean).join(' ') });
 const toolFail = (what: string, r: { code: number; err: string }) =>
   new UarError('UAR_STATE', `${what} failed (exit ${r.code})`, [r.err.trim().slice(0, 300)], 'Install the PostgreSQL client tools (same major version as the server) and check DATABASE_URL.');
 
@@ -76,12 +89,12 @@ const toolFail = (what: string, r: { code: number; err: string }) =>
 export const localInstancePgTools: InstancePgTools = {
   async dump(url, file) {
     const c = conn(url);
-    const r = await run('pg_dump', ['--format=custom', `--file=${file}`, ...c.args, c.db], c.env);
+    const r = await run('pg_dump', ['--format=custom', `--file=${file}`, ...SYSTEM_SCOPE_DUMP_ARGS, ...c.args, c.db], systemScopeEnv(c.env));
     if (r.code !== 0) throw toolFail('pg_dump', r);
   },
   async dumpAt(url, file, snapshot) {
     const c = conn(url);
-    const r = await run('pg_dump', ['--format=custom', `--file=${file}`, `--snapshot=${snapshot}`, ...c.args, c.db], c.env);
+    const r = await run('pg_dump', ['--format=custom', `--file=${file}`, `--snapshot=${snapshot}`, ...SYSTEM_SCOPE_DUMP_ARGS, ...c.args, c.db], systemScopeEnv(c.env));
     if (r.code !== 0) throw toolFail('pg_dump', r);
   },
   async restore(url, file, opts) {
@@ -91,7 +104,31 @@ export const localInstancePgTools: InstancePgTools = {
     const r = await run('pg_restore', ['--exit-on-error', '--no-owner', '--no-acl', ...jobs, `--dbname=${c.db}`, ...c.args, file], c.env);
     if (r.code !== 0) throw toolFail('pg_restore', r);
   },
+  // [2026-12-31 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — streamed: a large dump is never held in memory
+  async dumpRows(file) {
+    const p = spawn('pg_restore', ['--data-only', '--file=-', file], { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', (d: Buffer) => { err += d.toString(); });
+    const done = new Promise<number>((resolve) => { p.on('error', (e) => { err += e.message; resolve(-1); }); p.on('close', (c) => resolve(c ?? -1)); });
+    const rows = await copyRowCounts(createInterface({ input: p.stdout, crlfDelay: Infinity }));
+    const code = await done;
+    if (code !== 0) throw toolFail('pg_restore', { code, err });
+    return rows;
+  },
 };
+
+// [2026-12-31 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — count the data lines of each COPY block of `pg_restore --data-only` output (one line = one row in COPY text format)
+const unquote = (x: string) => (x.startsWith('"') ? x.slice(1, -1).replace(/""/g, '"') : x);
+async function copyRowCounts(lines: AsyncIterable<string>): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  let cur: string | null = null;
+  for await (const l of lines) {
+    if (cur !== null) { if (l === '\\.') cur = null; else out[cur] = (out[cur] ?? 0) + 1; continue; }
+    const m = /^COPY ("(?:[^"]|"")*"|[^\s."]+)\.("(?:[^"]|"")*"|[^\s"(]+) /.exec(l);
+    if (m) { cur = `${unquote(m[1]!)}.${unquote(m[2]!)}`; out[cur] ??= 0; }
+  }
+  return out;
+}
 
 async function sha256(file: string): Promise<string> {
   const h = createHash('sha256');
@@ -140,6 +177,52 @@ async function measure(q: Q): Promise<Pick<InstanceExportManifest, 'schemaVersio
   return { schemaVersion, schemas, rows };
 }
 
+// [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — measure in the same scope pg_dump reads in: the connecting login itself (session_user, not DB_SET_ROLE) with tenant scope 'all'.
+//   A login that is not a member of the system role would see only the system rows, in the dump AND in the counts: refuse it loudly instead.
+async function systemScope(q: Q): Promise<void> {
+  const st = (await q.query<{ fn: boolean; bypass: boolean; who: string }>("SELECT to_regproc('public.bizcity_system_role') IS NOT NULL AS fn, (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = session_user) AS bypass, session_user::text AS who")).rows[0]!;
+  if (st.fn && !st.bypass) {
+    const m = (await q.query<{ r: string; member: boolean }>("SELECT public.bizcity_system_role() AS r, COALESCE(pg_has_role(session_user, to_regrole(public.bizcity_system_role()), 'MEMBER'), false) AS member")).rows[0]!;
+    if (!m.member) {
+      throw new UarError('UAR_STATE', `BACKUP_SYSTEM_SCOPE: ${st.who} is not a member of the system role ${m.r}, so it cannot read every tenant's rows`, [],
+        `Run migrate with this login (it makes the owner a member), or as a superuser run GRANT ${m.r} TO ${st.who}; then back up again.`);
+    }
+  }
+  await q.query("SELECT set_config('role', session_user, true), set_config('bizcity.tenant_scope', 'all', true)");
+}
+
+/** measure() in its own read-only transaction, in system scope. */
+const measureAll = (q: Q) => inReadOnly(q, async () => { await systemScope(q); return measure(q); });
+async function inReadOnly<T>(q: Q, fn: () => Promise<T>): Promise<T> {
+  await q.query('BEGIN READ ONLY');
+  try { return await fn(); } finally { await q.query('ROLLBACK').catch(() => {}); } // chỉ đọc — lỗi gốc (nếu có) được ném tiếp
+}
+
+// [2026-12-31 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — the dump must hold every row counted in system scope: a dump that saw fewer rows (row security without the scope, a custom tool set)
+//   is refused with a coded error and deleted, never written as a backup. Partitions roll up to their root table, as measure() counts them.
+async function proveDumpRows(tools: InstancePgTools, file: string, want: Record<string, number>): Promise<void> {
+  const info = await withClient(async (q) => ({
+    bypass: (await q.query<{ b: boolean }>('SELECT rolsuper OR rolbypassrls AS b FROM pg_roles WHERE rolname = session_user')).rows[0]!.b,
+    parts: (await q.query<{ k: string; root: string }>(`SELECT n.nspname || '.' || c.relname AS k, rn.nspname || '.' || r.relname AS root
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_class r ON r.oid = pg_partition_root(c.oid) JOIN pg_namespace rn ON rn.oid = r.relnamespace
+     WHERE c.relispartition`)).rows,
+  }));
+  if (!tools.dumpRows) {
+    if (info.bypass) return; // a superuser / BYPASSRLS login dumps every row
+    throw new UarError('UAR_BACKUP_INVALID', 'BACKUP_COUNT_UNPROVEN: these pg tools cannot count the rows in the dump, so the backup cannot prove it holds every tenant', [],
+      'Use the bundled pg tools, or give the tool set a dumpRows(file), or back up as a superuser.');
+  }
+  const root = new Map(info.parts.map((p) => [p.k, p.root]));
+  const got: Record<string, number> = {};
+  for (const [k, n] of Object.entries(await tools.dumpRows(file))) { const r = root.get(k) ?? k; got[r] = (got[r] ?? 0) + n; }
+  const bad = [...new Set([...Object.keys(want), ...Object.keys(got)])].filter((k) => (want[k] ?? 0) !== (got[k] ?? 0));
+  if (bad.length) {
+    throw new UarError('UAR_BACKUP_INVALID', `BACKUP_ROW_COUNT: the dump does not hold the rows the database has (${bad.length} table(s) differ)`,
+      bad.slice(0, 20).map((k) => `${k}: dump ${got[k] ?? 0} row(s), database ${want[k] ?? 0}`),
+      'Back up with pg_dump --enable-row-security and bizcity.tenant_scope = all as a member of the system role (the bundled pg tools do); then back up again.');
+  }
+}
+
 // Pool của lõi (DATABASE_URL, có trình nghe lỗi — L-202): server không khai `pg` riêng. Đọc dưới vai của pool (DB_SET_ROLE nếu có) ⇒ bảng
 // bật RLS đếm theo cùng vai ở cả hai đầu; người gọi đóng pool bằng closeDatabase().
 async function withClient<T>(fn: (q: Q) => Promise<T>): Promise<T> {
@@ -168,6 +251,7 @@ async function dumpSnapshot(tools: InstancePgTools, url: string, file: string): 
     await q.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     try {
       await q.query('SET LOCAL idle_in_transaction_session_timeout = 0');
+      await systemScope(q); // [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — before the dump: a login that cannot read every row stops here
       const { id } = (await q.query<{ id: string }>('SELECT pg_export_snapshot() AS id')).rows[0]!;
       await tools.dumpAt!(url, file, id);
       return await measure(q);
@@ -179,9 +263,9 @@ async function dumpSnapshot(tools: InstancePgTools, url: string, file: string): 
 
 /** Công cụ không nhận ảnh chụp: đo trước và sau, khác nhau ⇒ không ghi manifest sai. */
 async function dumpUnchanged(tools: InstancePgTools, url: string, file: string): Promise<Pick<InstanceExportManifest, 'schemaVersion' | 'schemas' | 'rows'>> {
-  const before = await withClient(measure);
+  const before = await withClient(measureAll); // [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333)
   await tools.dump(url, file);
-  const after = await withClient(measure);
+  const after = await withClient(measureAll);
   if (JSON.stringify(before) !== JSON.stringify(after)) {
     throw new UarError('UAR_STATE', 'the database changed while it was being exported', [],
       'Stop writes to this app (drain the server), then run the export again — or give the pg tools a dumpAt (--snapshot).');
@@ -192,6 +276,7 @@ async function dumpUnchanged(tools: InstancePgTools, url: string, file: string):
 export async function exportInstanceAt(opts: ExportInstanceOptions): Promise<InstanceExportManifest> {
   const tools = opts.tools ?? localInstancePgTools;
   const measured = await (tools.dumpAt ? dumpSnapshot : dumpUnchanged)(tools, process.env.DATABASE_URL!, opts.file)
+    .then(async (m) => { await proveDumpRows(tools, opts.file, m.rows); return m; }) // [2026-12-31 06:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333)
     .catch(async (e: unknown) => { await unlink(opts.file).catch(() => {}); throw e; }); // không để lại tệp dump nửa vời
   const st = await stat(opts.file);
   const manifest: InstanceExportManifest = {
@@ -289,7 +374,9 @@ export async function restoreInstanceFrom(opts: RestoreInstanceOptions): Promise
   if (!Number.isInteger(jobs) || jobs < 1 || jobs > 16) throw new UarError('UAR_STATE', `jobs must be a whole number from 1 to 16, got ${String(opts.jobs)}`, [], 'Pass --jobs 1…16 (about the number of cores of the database server).');
   await assertEmptyTarget();
   await tools.restore(process.env.DATABASE_URL!, opts.file, jobs > 1 ? { jobs } : undefined);
-  const got = await withClient(measure);
+  // [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — the system role is per server and per database name: make it here (and the owner a member), then count in system scope
+  await ensureRestoredSystemRole(process.env.DATABASE_URL!);
+  const got = await withClient(measureAll);
   const mismatch = restoredMismatch(manifest, got);
   if (mismatch.length) {
     throw new UarError('UAR_BACKUP_INVALID', 'the restored database does not match the export', mismatch.slice(0, 20),
@@ -300,4 +387,11 @@ export async function restoreInstanceFrom(opts: RestoreInstanceOptions): Promise
     restoredTables: Object.keys(got.rows).length,
     restoredRows: Object.values(got.rows).reduce((s, n) => s + n, 0),
   };
+}
+
+// [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — a superuser / BYPASSRLS login reads every row already: no role to make (nothing left behind on the server)
+async function ensureRestoredSystemRole(url: string): Promise<void> {
+  if (await withClient(async (q) => (await q.query<{ b: boolean }>('SELECT rolsuper OR rolbypassrls AS b FROM pg_roles WHERE rolname = session_user')).rows[0]!.b)) return;
+  const { ensureSystemRole } = await import('@bizcity/platform/db/runtime-role');
+  await ensureSystemRole(url);
 }

@@ -2457,17 +2457,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "4c75ce3a8e0cfb7b1062f35056ff337b7234da0fd4643212756de64ef270775b",
+      "sha": "6064df8dfddeb58dd4b9bd60d0c88c8ba691cbd953141aa5cf6856a877079fdc",
       "exit": 0,
-      "ms": 141667,
+      "ms": 425079,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "11c445cc2ed8dac4f8ec54f0ee082af2270b16ce",
-      "at": "2026-12-30T20:17:30.581Z"
+      "commit": "822c6d2ce24bed1868203bbebe43c7e12b02238e",
+      "at": "2026-12-31T12:35:24.264Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -3744,9 +3744,9 @@
       "at": "2026-12-31T06:00:26.690Z"
     },
     "packages/server/test/lf11-pg-slots.test.mjs": {
-      "sha": "a787f0d32826748b722caf62eb06db02ff1e79135130c0ef1daea455035fa077",
+      "sha": "377a9a267e5f0117afa4fe4b87136a7db07db0960485ae3a624d6f6adad426b0",
       "exit": 0,
-      "ms": 77034,
+      "ms": 79838,
       "tests": [
         {
           "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
@@ -3757,8 +3757,38 @@
           "status": "pass"
         }
       ],
-      "commit": "5f1161db055b5e9f7b4ae97294aa768e80be7e47",
-      "at": "2026-12-31T11:31:32.330Z"
+      "commit": "10627c82fa6bc533ebf51973039c68f33a84efe2",
+      "at": "2026-12-31T13:33:54.517Z"
+    },
+    "packages/server/test/l382-signin-pool.test.mjs": {
+      "sha": "ae11a69ad150a5b3c8e11582e1d517e760b080829a0409bb665a1f05b06abbc1",
+      "exit": 0,
+      "ms": 76744,
+      "tests": [
+        {
+          "name": "L-382: 14 sign-ins at once on a healthy database (pool 10) all answer 200, none waits for the connect timeout",
+          "status": "pass"
+        },
+        {
+          "name": "L-382: the side pool — wrong password counts though the action rolls back; no free side connection ⇒ named 503, never 200; no free runtime connection ⇒ named 503 (L-383)",
+          "status": "pass"
+        }
+      ],
+      "commit": "10627c82fa6bc533ebf51973039c68f33a84efe2",
+      "at": "2026-12-31T13:35:11.396Z"
+    },
+    "packages/server/test/lf11-ready-tick.test.mjs": {
+      "sha": "7ab17891ddc84e34d6c940e48903ff77ec14c6c703a5a95ee3db94857d6d90d2",
+      "exit": 0,
+      "ms": 76908,
+      "tests": [
+        {
+          "name": "LF-11 ready tick: with no outside probe the state follows the database (READY ⇒ DEGRADED ⇒ READY); slow checks never overlap; close stops it; 0 = off",
+          "status": "pass"
+        }
+      ],
+      "commit": "4e786298cc9e8e36807c687e42fbef0e58b654b0",
+      "at": "2026-12-31T14:21:29.944Z"
     }
   }
 }

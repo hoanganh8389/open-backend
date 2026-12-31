@@ -84,6 +84,9 @@ export interface ListDef {
   // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc theo dòng của người gọi (nơi + người lập), tính trong action
   /** Row filter of the caller (places, creator), computed in the action: null = none. List, export and search apply it before totals and paging; a background export refuses when it is not null. */
   rowWhere?: (ctx: ActionContext) => Promise<RawBuilder<boolean> | null>;
+  // [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
+  /** The list action accepts a right held only at some places (`ActionDef.seat`); `rowWhere` must then limit the rows. */
+  seat?: 'optional';
 }
 /**
  * Row scope for a list query: scope name to allowed values; null or missing means unrestricted, an empty array means no rows.
@@ -541,7 +544,7 @@ export function defineListAction(def: ListDef): { list: AnyActionDef; export?: A
   const [mod, entity] = def.id.split('.') as [string, string];
   const path = def.http?.path ?? `/api/v1/${entity.replace(/_/g, '-')}`;
   const list = defineAction({
-    id: def.id, title: def.label, permission: def.permission, effect: 'read', idempotency: 'natural',
+    id: def.id, title: def.label, permission: def.permission, effect: 'read', idempotency: 'natural', ...(def.seat ? { seat: def.seat } : {}), // [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
     description: `Danh sách ${def.label} theo bizcity_list@1.`,
     // [2026-12-28 11:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-G2 — tham số bizcity_list@1 có tên (OpenAPI / MCP thấy được); f.<cột>.<phép> vẫn qua passthrough
     input: LIST_QUERY_INPUT, output: z.object({ data: z.array(rowSchema(def.columns)), meta: z.record(z.string(), z.unknown()).describe(LIST_META_DOC) }),
