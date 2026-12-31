@@ -22,9 +22,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@bizcity/contracts": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr05-PnXuof/tgz/bizcity-contracts-0.9.18.tgz",
-    "@bizcity/module-sdk": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr05-PnXuof/tgz/bizcity-module-sdk-0.9.18.tgz",
-    "@bizcity/platform": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr05-PnXuof/tgz/bizcity-platform-0.9.18.tgz"
+    "@bizcity/contracts": "workspace:*",
+    "@bizcity/module-sdk": "workspace:*",
+    "@bizcity/platform": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "20.17.6",

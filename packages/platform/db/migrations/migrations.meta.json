@@ -274,7 +274,7 @@
       "file": "0042_platform_vai_pham_vi_he_thong.sql",
       "since": "0.9.19",
       "reversible": true,
-      "sha256": "4ac62e47e6760363cbb378b637edd04bba4e13ae0aa37703d113533a45eac186",
+      "sha256": "f16f4fa678fdf02d04b93b0ea5176da381e204f2f9d91950bf48db56e8bb749b",
       "down": "down/0042_platform_vai_pham_vi_he_thong.sql"
     }
   ]

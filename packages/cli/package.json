@@ -20,8 +20,8 @@
     "postpack": "node scripts/bundle-template.mjs clean"
   },
   "dependencies": {
-    "@bizcity/platform": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr05-PnXuof/tgz/bizcity-platform-0.9.18.tgz",
-    "@bizcity/server": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr05-PnXuof/tgz/bizcity-server-0.9.18.tgz",
+    "@bizcity/platform": "workspace:*",
+    "@bizcity/server": "workspace:*",
     "pg": "8.13.1"
   },
   "devDependencies": {
