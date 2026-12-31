@@ -6,9 +6,9 @@
   "at": "2026-12-28T11:20:24.736Z",
   "files": {
     "packages/server/test/at16-isolation.test.mjs": {
-      "sha": "ef1bca6000b4d43b8512f0bbb28dff10d7783a923231f4e31fca968f70d3c68c",
+      "sha": "7a91b7c2d453474a0e75c02c8c635b0703df97e5179adb0cdaf6f0eef1d2971d",
       "exit": 0,
-      "ms": 124803,
+      "ms": 100384,
       "tests": [
         {
           "name": "AT-16 ca 1: hai đơn vị song song (400 yêu cầu, 40 cùng lúc, pool 10) ⇒ mỗi phản hồi chỉ thấy / ghi được đơn vị mình",
@@ -22,7 +22,9 @@
           "name": "AT-16 ca 3: việc nền — sự kiện của hai đơn vị xen kẽ, subscriber đọc KHÔNG lọc ⇒ mỗi lần giao chỉ thấy đơn vị của sự kiện",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "84749f3102871ee2f42c595ddbbb31ed0041966a",
+      "at": "2026-12-31T10:57:15.555Z"
     },
     "packages/platform/test/site-id-ulid.test.mjs": {
       "sha": "286049dded276478f2300b31bb346c59247744d47402426a59071744955388e0",
@@ -2455,17 +2457,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "4c75ce3a8e0cfb7b1062f35056ff337b7234da0fd4643212756de64ef270775b",
+      "sha": "6064df8dfddeb58dd4b9bd60d0c88c8ba691cbd953141aa5cf6856a877079fdc",
       "exit": 0,
-      "ms": 141667,
+      "ms": 425079,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "11c445cc2ed8dac4f8ec54f0ee082af2270b16ce",
-      "at": "2026-12-30T20:17:30.581Z"
+      "commit": "822c6d2ce24bed1868203bbebe43c7e12b02238e",
+      "at": "2026-12-31T12:35:24.264Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -3548,9 +3550,9 @@
       "at": "2026-12-30T19:48:21.150Z"
     },
     "packages/server/test/lf11-app-kill.test.mjs": {
-      "sha": "8edd2182182cfcbc803ad85a2c397b479c202312833d44efe534eb2a600e3442",
+      "sha": "57c1810152c41707cddd50c3313c1f5b57509dc97525be03ceb85a054483de9e",
       "exit": 0,
-      "ms": 16708,
+      "ms": 48986,
       "tests": [
         {
           "name": "LF-11 guard: only processes this test started are killed",
@@ -3561,8 +3563,8 @@
           "status": "pass"
         }
       ],
-      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
-      "at": "2026-12-30T19:48:37.922Z"
+      "commit": "d0b7fd62a25f3dc82e44723a5019a9d192d72076",
+      "at": "2026-12-31T10:56:30.744Z"
     },
     "packages/server/test/lf11-host-profile.test.mjs": {
       "sha": "5bf4be310cd025fda8460abb7cfafda67e02d56fcd4d30b5ea7a57a8dcd9ab84",
@@ -3740,6 +3742,23 @@
       ],
       "commit": "004a9a87f4ad64e2a8e5d6359e8469235526e6b4",
       "at": "2026-12-31T06:00:26.690Z"
+    },
+    "packages/server/test/lf11-pg-slots.test.mjs": {
+      "sha": "a787f0d32826748b722caf62eb06db02ff1e79135130c0ef1daea455035fa077",
+      "exit": 0,
+      "ms": 77034,
+      "tests": [
+        {
+          "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold pool answer 503 with a reason in bounded time, recover when slots free",
+          "status": "pass"
+        }
+      ],
+      "commit": "5f1161db055b5e9f7b4ae97294aa768e80be7e47",
+      "at": "2026-12-31T11:31:32.330Z"
     }
   }
 }

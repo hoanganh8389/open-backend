@@ -25,6 +25,8 @@ copy of production before you switch.
 
 11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
 
+12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0043 on large `user_role_assignments` / `entity_tasks` tables, and, **before** taking this core, release your app with casts wherever its SQL compares `scope_id` or `seat_scope_id` with a bigint — on a fresh install core 0043 runs before your migrations (§9a; open-ketoan has seven spots listed there).
+
 ## Breaking: what can stop working
 
 ### 1. Placeholder secrets are refused in production (#1274)
@@ -115,7 +117,64 @@ login. No migration.
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
 | <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
+| <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 --> When PostgreSQL has no free connection slot (SQLSTATE 53300 `too_many_connections`), a request answers 503 `NOT_READY` with reason `DB_TOO_MANY_CONNECTIONS` and a remedy instead of 500 `INTERNAL_ERROR` (L-380). Readiness answers 503 `database: fail` as before. | this PR | a client or monitor that treated 500 as "database full of connections": read 503 `DB_TOO_MANY_CONNECTIONS`; a retry is safe |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
+
+
+### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0043, OB-L4 ORG-UNITS)
+
+<!-- [2026-12-31 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — renumbered 0041 ⇒ 0043 -->
+> **Number:** this file was drafted as 0041 and lands as **0043**, after H1's 0042, because a database built from main already has 0042. In multi-site mode, a file numbered below the newest applied one would be skipped without a word (L-381). Proof: `packages/platform/test/ob-l4-0043-after-0042.test.mjs` (`migrate apply` and `migrateSites` both apply exactly 0043 to a main database).
+
+<!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS -->
+Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
+
+- **Column type.** `user_role_assignments.scope_id` and `entity_tasks.seat_scope_id` change from `bigint` to `text`, so a role or a seat can
+  be given for an org unit of the catalog tree, whose ids are ULIDs. Existing values come out as the same digits (`5` stays `'5'`). A new
+  check allows only `^[A-Za-z0-9_-]{1,64}$` (or NULL for a tenant-wide assignment). The unique index of open assignments is rebuilt with
+  `COALESCE(scope_id, '')`; the guard that refuses changing `scope_id` keeps working.
+- **Lock and time.** `ALTER COLUMN … TYPE` rewrites both tables under an `ACCESS EXCLUSIVE` lock: reads and writes of role assignments and
+  tasks wait until it finishes. On a large table, run `migrate` in a maintenance window.
+- **⚠ YOUR OWN SQL BREAKS — FIX IT BEFORE YOU TAKE A CORE WITH 0043.** <!-- [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — mục phá vỡ nói rõ chỗ app phải sửa trước khi nâng lõi -->
+  Any SQL that compares `user_role_assignments.scope_id` or `entity_tasks.seat_scope_id` with a bigint column or a `::bigint` parameter
+  fails after 0043 with `operator does not exist: bigint = text` (or `text = bigint`). Postgres does not cast between them on its own.
+  **On a fresh install, core 0043 runs before every app migration**, so an app migration or trigger written against the bigint column
+  fails the install itself, not only a later request. Add the casts in the app first, release it, then take the new core.
+
+  The cast to use:
+
+  | Where | Before | After |
+  |---|---|---|
+  | join to a bigint id column | `b.id = a.scope_id` | `b.id::text = a.scope_id` |
+  | list of ids | `a.scope_id = ANY(${ids}::bigint[])` | `a.scope_id = ANY(${ids}::text[])` (pass the ids as strings) |
+  | one id parameter | `scope_id IS NOT DISTINCT FROM ${id}::bigint` | `scope_id IS NOT DISTINCT FROM ${id}::text` |
+  | trigger on a bigint row id | `a.scope_id = OLD.id` | `a.scope_id = OLD.id::text` |
+  | write a bigint id | `SET scope_id = b.id` | `SET scope_id = b.id::text` |
+
+  Cast the **bigint side to text**, never `scope_id::bigint`: that fails on the first ULID id of the unit tree. Use `scope_id::bigint`
+  only in a query that already filters to a scope type whose ids are known to be numbers, and say so in a comment.
+
+  **open-ketoan** (checked on its `origin/main` at c854ec70e) has these spots, each needing the cast above:
+
+  - `apps/api/src/modules/access/quyen-chi-nhanh.ts:762-763`: `b.id = a.scope_id`, `w.id = a.scope_id`.
+  - `apps/api/src/modules/co-cau/anh-huong-doi-cap.ts:94-108`: `n.id = a.scope_id`, `a.scope_id = ANY(${nut}::bigint[])`,
+    `b.id = t.seat_scope_id`, `t.seat_scope_id = ANY(${ids}::bigint[])`.
+  - `apps/api/src/modules/access/role-assignment.service.ts:131`: `scope_id IS NOT DISTINCT FROM ${scopeId}::bigint`.
+  - Migration `db/migrations/0150_pham_vi_so_do_to_chuc.sql:36` and `0174_bo_cay_cu.sql:158`: triggers with `a.scope_id = OLD.id`.
+  - Migration `db/migrations/0174_bo_cay_cu.sql:140`: `SET scope_id = b.id … b.org_mirror_id = a.scope_id`. On a fresh install this runs
+    after core 0043 and fails; an already-applied 0174 is not run again, but its triggers are (they fire on every delete of a unit).
+
+  Search your app with `rg -n "scope_id|seat_scope_id"` and check every hit that is not already `::text` (L-347).
+- **Going back.** The down file converts back to `bigint` and refuses, naming the counts, while any id is not a number (an org-unit ULID).
+- **Ids accepted.** `POST /api/v1/users/:id/roles` `scope.id`, the role history filter `scopeId`, a task's seat `scope.id` and a duty hand-over
+  `to` accept the same text shape instead of digits only.
+- **Collections with `access`.** Their list, get, activities, note, create, update and archive are now seat `'optional'` actions: a person whose
+  right comes only from a role given for a branch, warehouse or org unit can call them, and the row check (`requireDocument` per row,
+  `collectionWhere` for the list) limits them to their places. Before, the gate asked for the right over the whole tenant, so such a person was
+  refused everything (L-346). A person with no seat that carries the right gets 403 with the seat-gate message (`WS-NO-SEAT` /
+  `WS-NOT-ALLOWED`) instead of the "missing permission" sentence. Export and import keep the tenant-wide gate.
+
+**What to do:** schedule the migration; search your SQL for `scope_id` and `seat_scope_id`; nothing to do for collections.
 
 ## Not breaking, but you probably want to act
 
@@ -223,6 +282,25 @@ database holds `NULL` in a column the collection declares required or with a def
 such a client will reject the row; fix the data or declare the field optional. Re-run `bizcity client types` to get typed rows
 (`createClient<Actions>()`).
 
+### 17. Migration drafts: quoted keyword fields and index names over 63 bytes (#1355, L-337 · L-338)
+
+<!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 L-338 -->
+`bizcity migrate draft` changed in two places. Neither changes a migration that has already run.
+
+- **Keyword field names are quoted (L-337).** A field named `order`, `user`, `group`, `check`, `limit` (any Postgres keyword that is
+  not "unreserved") is now written in double quotes. Before, the draft for such a field failed with a syntax error, so nothing of it ran.
+- **Long index names (L-338).** Postgres keeps only the first 63 bytes of a name. An index name `<table>_<field>_key` / `_idx` of
+  63 bytes or fewer is unchanged, byte for byte. A longer one is now written as a prefix, 8 hex characters of a sha256 of
+  `<table>_<field>`, and the suffix, so it fits, stays the same on every run and differs per field. Before, two fields with the same
+  long prefix were cut to the same name and `CREATE UNIQUE INDEX IF NOT EXISTS` silently skipped the second one: that field had no
+  unique index.
+
+**How to tell whether an old draft ran under a truncated name:** run `bizcity migrate draft` again. For each such index the draft writes
+the `CREATE INDEX` under the new name and a note: `index <old name> was created under a name Postgres truncated (draft before L-338)`.
+Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE indexname = '<old name>'`. Keep the new one; when the
+old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
+them had an index; the new draft creates both.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
@@ -264,8 +342,31 @@ such a client will reject the row; fix the data or declare the field optional. R
   - *What was exposed:* the checkout of `db` never reset `bizcity.tenant_scope`, and it re-set `bizcity.tenant_id` only when its cached key changed. A session-level `set_config(…, false)` left on a pooled connection therefore survived into the next request on that connection. That request could belong to another tenant, so it would see every tenant (`tenant_scope = 'all'`) or the wrong one. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. No core code path did it.
   - *Now:* one statement per checkout sets `tenant_scope` to `''`, sets `tenant_id` and the working branch to this request's values, and sets the role again when `DB_SET_ROLE` is set. `withSystemScope` and migrations are unchanged.
   - *Cost:* one more database round trip on checkouts that used to hit the cache, about +1 ms per checkout on a Windows host talking to Docker (median of 2000 checkouts). Nothing to change in your app.
-  - The wider question, whether the runtime role should be able to open system scope at all, is waiting on the owner (draft #1314).
+  - The wider question, whether the runtime role should be able to open system scope at all, is settled by L-331, below. <!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1: no longer open -->
   - Test: `packages/platform/test/pool-state-reset.test.mjs`.
+
+<!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
+- **Only members of the system role can open system scope (L-331, core migration 0042).**
+  - *What was exposed:* `bizcity.tenant_scope` is a user setting, so any login could run `set_config('bizcity.tenant_scope', 'all', …)` and read or write every tenant. The runtime role (`oc_app`, or the runtime login of §10) was one of them. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. L-319 cleared the setting on every checkout but could not stop it being set.
+  - *Now:* migration 0042 gives each database its own system role (`bizcity_sys_<12 hex>`, no login, no table rights; its name comes from `bizcity_system_role()``). Row security honours `'all'` only when the current role is a member. The migrating login and superusers are members. The runtime role never is: setting `'all'` there shows its own tenant and the system rows, nothing else.
+  - `withSystemScope` keeps working in each mode:
+    - with `DB_SET_ROLE` from the owner login, it switches to that login for its own queries inside the transaction, then switches back;
+    - with a separate runtime login (§10), it runs on a second small pool (2 connections) as `<runtime role>_sys`. `migrate` creates that login when it runs with `APP_RUNTIME_ROLE` and `APP_RUNTIME_PASSWORD`; its password is derived from the runtime password. Or set `DB_SYSTEM_URL` to a login that is a member of the system role;
+    - multi-site: the site provisioner and the per-site migrate create the role and the `_sys` login of each site.
+  - **What to do:**
+    - Run `migrate` with the owner login, as for every upgrade. <!-- [2026-12-31 04:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1: privileges, lifecycle, name length (OB-L0) -->
+    - **Privileges.** 0042 runs as the migrating owner. It creates the role, so the owner needs `CREATEROLE`, as it already does for `APP_RUNTIME_ROLE`. Some hosted PostgreSQL services do not give `CREATEROLE` to the app owner. There, 0042 stops with `BIZCITY_SYSTEM_ROLE_CREATE: <owner> cannot create the system role <name> (needs CREATEROLE)`, with a hint. The whole file rolls back: the policy stays as it was, 0042 stays pending (writes held, §2), and nothing is half done. **Remedy:** a superuser or a login with `CREATEROLE` runs `CREATE ROLE <name> NOLOGIN; GRANT <name> TO <owner> WITH ADMIN OPTION;` once, then `migrate` again. `<name>` is printed in the message. If the role exists but the owner cannot make itself a member, the migration stops with `BIZCITY_SYSTEM_ROLE_GRANT`, with the same `GRANT … WITH ADMIN OPTION` remedy. `migrate`'s own `ensureSystemRole` stops with the same code if the role disappears later.
+    - **Lifecycle.** PostgreSQL roles belong to the whole server, not to one database. So the role must leave with its database:
+      - the down migration of 0042 drops it;
+      - a site purge (`sweepSites`) drops the site's `_sys` login and every system role that login belongs to;
+      - the test helpers drop it with each test database.
+      If you drop a database by hand, first read its role with `SELECT public.bizcity_system_role();`, then drop that role after the database. If the role is gone while 0042 is applied (a restore onto another server, or a role dropped by hand), system scope fails loudly with `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER` and never returns 0 rows. `migrate` creates the role again.
+    - **Name.** The name is `bizcity_sys_` + the first 12 hex digits of md5(`bizcity-system@1:<database name>`): always 24 characters, well under PostgreSQL's 63-byte limit, however long the database name is. The same database name gives the same name, so migrating again gives the same schema. `bizcity_system_role()` computes it from the current database name, so it is the same function in every install. A site cloned from the template gets its own role, and a dump restored under another name uses that name's role. If you rename a database by hand, run `migrate` afterwards to create the role for the new name. Until then, system scope answers `SYSTEM_SCOPE_NOT_MEMBER`. <!-- [2026-12-31 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1: name from the current database name (AT-30) --> The system login is `<runtime role>_sys`; a runtime role longer than 59 characters is refused (`RUNTIME_ROLE_INVALID`).
+    - Separate runtime login (§10): keep `APP_RUNTIME_PASSWORD` in the `.env` that `migrate` reads. Without it, `migrate` cannot create `<runtime role>_sys`, and every system-scope path answers `503 NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`: sign-in refresh, API keys, event delivery and the clock. The message names both ways out.
+    - Your own SQL that sets `bizcity.tenant_scope = 'all'` under the runtime role now sees one tenant. Use `withSystemScope(conn, reason, fn)` with a registered reason instead.
+  - *Limit:* with `DB_SET_ROLE` from the owner login, the runtime connection is still the owner's session, so injected SQL can `RESET ROLE` back to the owner. Only a separate runtime login closes that, as §10 already says.
+  - *Note:* with a separate runtime login, the scoped work runs in its own transaction on the system login, not inside the caller's transaction. Core callers either only read there (key, token and session lookups by hash, metrics) or do all their writes inside `fn` (dispatcher, clock, peer delivery, secrets rotation). An `app:` reason that writes through `fn` and expects the caller's transaction to roll back with it must do that work inside `fn`.
+  - Tests: `packages/platform/test/rls-system-role.test.mjs` (Postgres as `oc_app`, a separate runtime login, its `_sys` login, role missing) and `packages/platform/test/rls-system-role-lifecycle.test.mjs` (owner without `CREATEROLE`, a 63-byte database name, drop / down / purge leave 0 roles).
 
   <!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
 - **The lock covers only the modules this server runs (L-318, #1322, 45ed0e4c).**
@@ -306,7 +407,7 @@ such a client will reject the row; fix the data or declare the field optional. R
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
 (`trustedProxies` / `BIZCITY_TRUSTED_PROXIES`, #1098), `users:grant-any` (only administrator roles get it on upgrade, #1263),
-`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2),
+`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2), <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> `access.place.orgUnit` (a row sits at an org unit; roles for that unit or a parent see it) and the catalog's organization part providing the `masterdata` port and checking role scope ids (OB-L4 ORG-UNITS, see [USERS-ROLES](guides/USERS-ROLES.md); <!-- [2026-12-31 05:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 --> apps that depend only on `@bizcity/server` load it from `@bizcity/server/org-units`, as the tarball template does),
 parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). See CHANGELOG.
 
 ## Not in this draft yet

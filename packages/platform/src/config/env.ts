@@ -48,6 +48,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url().default('postgres://ketoan:ketoan@localhost:5434/ketoan'),
   /** Chuyển sang vai trò này sau khi kết nối (SET ROLE) — chạy test / CI dưới vai trò không superuser để RLS có hiệu lực (PHASE-007). Bản thật: kết nối thẳng bằng DB_APP_USER. */
   DB_SET_ROLE: z.string().regex(/^[a-z_][a-z0-9_]*$/, 'Tên vai trò CSDL không hợp lệ').optional(),
+  // [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system login of the default site (withSystemScope when the runtime login is not a member of the system role). Empty = derived from DATABASE_URL.
+  /** Address of the system login (`<runtime role>_sys`, made by migrate with APP_RUNTIME_PASSWORD). Empty = DATABASE_URL with that user and the derived password. */
+  DB_SYSTEM_URL: z.string().url().optional(),
   // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — L-324: database time limits (ms) of the runtime pool; a frozen database (no answer, sockets open) no longer hangs a request or readiness.
   /** Max wait for a ready pooled connection: connect a new one, or wait for a free slot, plus the per-checkout RLS reset. 0 = no limit. Default 5000. */
   DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(0).max(600_000).default(5_000),

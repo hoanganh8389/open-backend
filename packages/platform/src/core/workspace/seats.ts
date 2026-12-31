@@ -332,14 +332,33 @@ export async function seatScope(ws: Workspace, seat: ServerSeat | null, permissi
  * Column names of the places a row belongs to. A two-sided document (transfer) gives one entry per side.
  * @bizcity-role DAT
  */
-export interface PlaceColumns { branch?: string; warehouse?: string; orgPath?: string }
+// [2026-12-31 03:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — orgUnit: cột giữ id nút cây đơn vị; lọc bằng danh sách id của cây con (unitIds của nhà cấp MASTERDATA)
+export interface PlaceColumns { branch?: string; warehouse?: string; orgPath?: string; orgUnit?: string }
+/**
+ * Ids of every unit in the subtree of each org-unit path the caller holds or is denied (`OrgScopeInfo.orgUnit[id].unitIds`), for `PlaceColumns.orgUnit`.
+ * @bizcity-role GRD DAT
+ */
+export type UnitIndex = ReadonlyMap<string, readonly string[]>;
+/** Ids a unit-id column may hold inside `s`: branch ids (a branch is a unit) and every unit under each path. A path the index does not cover ⇒ NOT_READY. */
+function unitIdsIn(s: { branchIds: readonly string[]; orgPaths: readonly string[] }, units: UnitIndex | undefined): string[] {
+  const out = new Set(s.branchIds);
+  for (const p of s.orgPaths) {
+    const ids = units?.get(p);
+    if (!ids) throw workspaceError('not_ready', R.SCOPE_SOURCE_UNAVAILABLE, 'Nhà cấp cây đơn vị không nêu các nút trong cây con (unitIds) — chưa lọc được theo đơn vị');
+    for (const x of ids) out.add(x);
+  }
+  return [...out];
+}
+// [2026-12-31 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — tách khỏi seatWhere (trả nợ lean-code): lần gán Cấm ở nơi mà cột của truy vấn không lọc được
+const untestableDeny = (except: { branchIds: readonly string[]; warehouseIds: readonly string[] }, c: PlaceColumns): boolean =>
+  (except.warehouseIds.length > 0 && !c.warehouse) || (except.branchIds.length > 0 && !c.branch && !c.orgUnit);
 const under = (path: string, root: string): boolean => path === root || path.startsWith(`${root}${ORG_PATH_SEP}`);
 /**
  * SQL condition for a scope, to put in the WHERE of every query BEFORE totals, paging or export. Ids travel as parameters. With two sides, seeing either side is enough,
  * and a denied place on any side hides the row. Throws on `unknown` instead of returning an empty list.
  * @bizcity-role GRD DAT
  */
-export function seatWhere(scope: WorkspaceScope, columns: PlaceColumns | readonly PlaceColumns[]): RawBuilder<boolean> {
+export function seatWhere(scope: WorkspaceScope, columns: PlaceColumns | readonly PlaceColumns[], units?: UnitIndex): RawBuilder<boolean> {
   if (scope.kind === 'unknown') throw workspaceError('not_ready', scope.reason, 'Chưa xác định được phạm vi dữ liệu — không trả danh sách rỗng thay cho lỗi');
   if (scope.kind === 'empty') return sql<boolean>`false`;
   const sides = Array.isArray(columns) ? columns as readonly PlaceColumns[] : [columns as PlaceColumns];
@@ -347,12 +366,13 @@ export function seatWhere(scope: WorkspaceScope, columns: PlaceColumns | readonl
     const parts: RawBuilder<boolean>[] = [];
     if (c.branch && s.branchIds.length) parts.push(sql<boolean>`coalesce(${sql.ref(c.branch)}::text = ANY(${[...s.branchIds]}::text[]), false)`);
     if (c.warehouse && s.warehouseIds.length) parts.push(sql<boolean>`coalesce(${sql.ref(c.warehouse)}::text = ANY(${[...s.warehouseIds]}::text[]), false)`);
+    if (c.orgUnit) { const ids = unitIdsIn(s, units); if (ids.length) parts.push(sql<boolean>`coalesce(${sql.ref(c.orgUnit)}::text = ANY(${ids}::text[]), false)`); } // [2026-12-31 03:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
     if (c.orgPath) for (const p of s.orgPaths) parts.push(sql<boolean>`coalesce(${sql.ref(c.orgPath)} = ${p} OR starts_with(${sql.ref(c.orgPath)}, ${`${p}${ORG_PATH_SEP}`}), false)`);
     return parts;
   };
   const any = (parts: RawBuilder<boolean>[]) => (parts.length ? sql<boolean>`(${sql.join(parts, sql` OR `)})` : sql<boolean>`false`);
   // A deny on a place the query cannot test must not be dropped silently.
-  for (const c of sides) if ((scope.except.warehouseIds.length && !c.warehouse) || (scope.except.branchIds.length && !c.branch)) throw Errors.validation('seatWhere: người này bị cấm ở một nơi mà truy vấn không có cột để lọc — khai thêm cột branch / warehouse');
+  for (const c of sides) if (untestableDeny(scope.except, c)) throw Errors.validation('seatWhere: người này bị cấm ở một nơi mà truy vấn không có cột để lọc — khai thêm cột branch / warehouse');
   const inside = scope.kind === 'all' ? sql<boolean>`true` : any(sides.flatMap((c) => test(scope, c)));
   const out = sides.flatMap((c) => test(scope.except, c));
   return out.length ? sql<boolean>`(${inside} AND NOT ${any(out)})` : inside;

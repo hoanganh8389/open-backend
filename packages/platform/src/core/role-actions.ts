@@ -40,7 +40,7 @@ import type { Db } from '../db/client.js';
 import { defineAction, type ActionContext, type AnyActionDef } from './actions.js';
 import { deniedFrom, effectivePermissionsWithTenantRoles, impliersOf, isHighRiskPermission, isKnownPermission, listModulePermissions, PERMISSIONS, roleDefaults, rolePermissions, withImplied, type AuthContext, type Permission } from './auth.js';
 import { CORE_PERMISSION_META, codePermissions } from './authz/catalog.js';
-import { matchPattern } from './authz/engine.js';
+import { matchPattern, SCOPE_ID_RE } from './authz/engine.js';
 import { AppError, Errors } from './errors.js';
 import { queryBool } from './http.js';
 import { ADMIN_ROLES, isKnownRole, listRoles, roleDef } from './roles.js';
@@ -184,7 +184,7 @@ async function targetUser(tx: Db, tenantId: string, me: { userId: string }, user
  */
 export type RoleScopeType = 'tenant' | 'branch' | 'warehouse' | 'org_unit';
 /**
- * Bộ kiểm phạm vi của app (bảng chi nhánh / kho nằm ở app): trả true nếu `id` thuộc đơn vị. Không đăng ký ⇒ nhận mọi id số dương.
+ * Bộ kiểm phạm vi của app (bảng chi nhánh / kho nằm ở app): trả true nếu `id` thuộc đơn vị. Không đăng ký ⇒ nhận mọi id đúng khuôn `SCOPE_ID_RE` (số hoặc ULID, 0043).
  * @bizcity-role CTR GRD
  */
 export type RoleScopeCheck = (tx: Db, tenantId: string, type: Exclude<RoleScopeType, 'tenant'>, id: string) => Promise<boolean>;
@@ -760,7 +760,8 @@ export const rolesAssignAction = defineAction({
   input: z.object({
     id: z.string().regex(/^[0-9]{1,18}$/).describe('Người được gán'),
     role: ROLE_KEY_PARAM,
-    scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(/^[1-9][0-9]{0,17}$/).optional() }).optional()
+    // [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — id nơi dạng chữ: id số hoặc ULID của cây đơn vị (0043)
+    scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(SCOPE_ID_RE).optional() }).optional()
       .describe('Mặc định cả đơn vị. Chi nhánh / kho / tổ chức: lưu và hiện đúng; cấp quyền ở đâu do bộ giải phạm vi quyết định (Q-U-11)'),
     purpose: PURPOSE.optional(),
     validFrom: DATE.optional().describe('Mặc định hôm nay (giờ Việt Nam)'),
@@ -809,9 +810,10 @@ export const rolesAssignAction = defineAction({
     await assertApprovalCap(tx, tenantId, me.userId, g.grants, input.amountMax ?? null, `Vai ${r.key}`); // [2026-12-20 10:01 PM Johnny Chu - Chu Hoàng Anh] L1-04 — trần hạn mức của người cấp
     const roleCol = r.type === 'system' ? r.key : null;
     const tenantRoleId = r.type === 'tenant' ? r.row.id : null;
+    // [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — scope_id là chữ (0043): so và ghi bằng ::text
     const open = (await sql<{ id: string; ended: boolean; amount_max: string | null }>`SELECT a.id::text, a.amount_max::text, NOT ${assignmentNotEnded} AS ended FROM user_role_assignments a
       WHERE a.tenant_id = ${tenantId} AND a.user_id = ${target.id} AND a.role IS NOT DISTINCT FROM ${roleCol} AND a.tenant_role_id IS NOT DISTINCT FROM ${tenantRoleId}::bigint
-        AND a.scope_type = ${scopeType} AND a.scope_id IS NOT DISTINCT FROM ${scopeId}::bigint AND a.purpose = ${purpose} AND a.revoked_at IS NULL FOR UPDATE`.execute(tx)).rows[0];
+        AND a.scope_type = ${scopeType} AND a.scope_id IS NOT DISTINCT FROM ${scopeId}::text AND a.purpose = ${purpose} AND a.revoked_at IS NULL FOR UPDATE`.execute(tx)).rows[0];
     if (open && !open.ended) {
       // [2026-12-20 09:50 PM Johnny Chu - Chu Hoàng Anh] L1-04 (ADR-0021 D3) — không im lặng giữ hạn mức cũ khi người gán gửi số khác
       if ((decimalFromDb(open.amount_max) ?? null) !== (input.amountMax ?? null)) throw Errors.conflict('Đang có lần gán này với hạn mức khác — thu hồi rồi gán lại', { field: 'amountMax' });
@@ -826,7 +828,7 @@ export const rolesAssignAction = defineAction({
       ctx.evidence.note('expiredRevoked', open.id);
     }
     const row = await sql<{ id: string }>`INSERT INTO user_role_assignments (tenant_id, user_id, role, tenant_role_id, scope_type, scope_id, purpose, valid_from, valid_to, reason, granted_by, valid_from_at, valid_until, amount_max)
-      VALUES (${tenantId}, ${target.id}, ${roleCol}, ${tenantRoleId}::bigint, ${scopeType}, ${scopeId}::bigint, ${purpose}, ${from}::date, ${to}::date, ${input.reason}, ${me.actor}, ${fromAt}, ${until}, ${input.amountMax ?? null})
+      VALUES (${tenantId}, ${target.id}, ${roleCol}, ${tenantRoleId}::bigint, ${scopeType}, ${scopeId}::text, ${purpose}, ${from}::date, ${to}::date, ${input.reason}, ${me.actor}, ${fromAt}, ${until}, ${input.amountMax ?? null})
       RETURNING id::text`.execute(tx);
     const id = row.rows[0]!.id;
     forgetRoles(target.id, ctx);
@@ -957,7 +959,7 @@ export const rolesHistoryAction = defineAction({
     userId: z.string().regex(/^[0-9]{1,18}$/).optional(),
     role: ROLE_KEY_PARAM.optional(),
     scopeType: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']).optional(),
-    scopeId: z.string().regex(/^[1-9][0-9]{0,17}$/).optional(),
+    scopeId: z.string().regex(SCOPE_ID_RE).optional(), // [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — id nơi dạng chữ (0043)
     kind: z.enum(HISTORY_KINDS).optional(),
     from: z.string().regex(TIME).optional().describe('Từ lúc (ISO UTC, gồm)'),
     to: z.string().regex(TIME).optional().describe('Tới lúc (ISO UTC, không gồm)'),
