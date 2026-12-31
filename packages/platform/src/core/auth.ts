@@ -31,7 +31,8 @@ export { ADMIN_RECOVERY_PERMISSIONS, ADMIN_ROLES, type Role } from './roles.js';
 import { db } from '../db/client.js';
 import { AppError, Errors } from './errors.js';
 import { hashApiKey } from './security/password.js';
-import { getAppManifest } from './apps.js';
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C5 — đọc sổ manifest app từ app-registry.ts (không nhập apps.ts ⇒ hết vòng qua events / settings)
+import { getAppManifest } from './app-registry.js';
 import { verifySession } from './security/tokens.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 import { checkSession } from './security/session-state.js';

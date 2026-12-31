@@ -152,6 +152,12 @@ export function scheduleDue(every: ScheduleEvery, clock: { type: string; date: s
   return Number(clock.date.slice(8, 10)) === every.monthly;
 }
 
+// [2026-12-31 04:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K2 — lượt "chạy ngay" (manual) dùng chung cho lịch giờ / ngày và lịch cron (trước: hai bản chép — jscpd); cùng ScheduleRun như trước
+function runManual(def: ScheduleDef, ctx: SubscriberContext, e: EventEnvelope, by: string | undefined): Promise<void> {
+  const { date, hour } = localClock(new Date(e.occurredAt));
+  return def.handle(ctx, { kind: 'manual', date, hour, at: e.occurredAt, by: by ?? e.actor.id });
+}
+
 /**
  * Define a recurring schedule as a subscriber on the hourly / daily clock events and `<id>.run-requested`; the handler runs only when `scheduleDue` matches.
  * @bizcity-role RNT EVT
@@ -166,10 +172,7 @@ export function defineSchedule(def: ScheduleDef): SubscriberDef {
     id: def.id, module: def.module, on: [clockType, manual], ...(def.retry ? { retry: def.retry } : {}), ...(def.timeoutMs !== undefined ? { timeoutMs: def.timeoutMs } : {}), // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
     async handle(ctx, e) {
       const d = e.data as { at?: string; date?: string; hour?: number; by?: string };
-      if (e.type === manual) {
-        const { date, hour } = localClock(new Date(e.occurredAt));
-        return def.handle(ctx, { kind: 'manual', date, hour, at: e.occurredAt, by: d.by ?? e.actor.id });
-      }
+      if (e.type === manual) return runManual(def, ctx, e, d.by);
       const date = d.date ?? localClock(new Date(e.occurredAt)).date;
       const hour = typeof d.hour === 'number' ? d.hour : localClock(new Date(e.occurredAt)).hour;
       if (!scheduleDue(def.every, { type: e.type, date, hour })) return;
@@ -191,10 +194,7 @@ function defineCronSchedule(def: ScheduleDef, every: CronEvery): SubscriberDef {
     id: def.id, module: def.module, on: [fire, manual], ...(def.retry ? { retry: def.retry } : {}), ...(def.timeoutMs !== undefined ? { timeoutMs: def.timeoutMs } : {}),
     async handle(ctx, e) {
       const d = e.data as { at?: string; slot?: string; kind?: string; by?: string };
-      if (e.type === manual) {
-        const { date, hour } = localClock(new Date(e.occurredAt));
-        return def.handle(ctx, { kind: 'manual', date, hour, at: e.occurredAt, by: d.by ?? e.actor.id });
-      }
+      if (e.type === manual) return runManual(def, ctx, e, d.by);
       const slot = String(d.slot ?? '');
       return def.handle(ctx, { kind: d.kind === 'catch-up' ? 'catch-up' : 'clock', date: slot.slice(0, 10), hour: Number(slot.slice(11, 13)), minute: Number(slot.slice(14, 16)), slot, at: d.at ?? e.occurredAt, by: 'clock' });
     },
