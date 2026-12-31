@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 ob05-draft-reserved-word -->
+- **Migration drafts quote field names that are SQL keywords (L-337).** A collection with a field named `order`, `user`, `group`, `check` or `limit` (accepted by `defineEntity`) got a draft that failed with a syntax error when applied. Postgres keywords that are not unreserved are now written in double quotes.
 <!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
 - **Only members of the system role can open system scope (L-331, migration 0042).** The runtime role could set `bizcity.tenant_scope = 'all'` itself and see every tenant. Each database now has its own system role; row security honours `all` only for its members (the migrating owner, superusers, the `<runtime role>_sys` login that `migrate` creates). `withSystemScope` switches to a member for its own queries; without one it answers `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`. Runtime-login installs: keep `APP_RUNTIME_PASSWORD` where `migrate` reads it. See UPGRADING-AFTER-0.9.18, Security fixes.
 
