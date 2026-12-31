@@ -10,6 +10,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import pg from 'pg';
 import { csdlMoi, skip } from './_csdl.mjs';
 
@@ -22,7 +23,7 @@ await import('../dist/core/settings.js');
 await import('../dist/core/audit.js');
 await import('../dist/db/module-db.js');
 const L = await import('../dist/core/module-lifecycle.js');
-const P = await import('../dist/core/module-plan.js');
+const P = await import('../dist/core/read-view-plan.js'); // [2026-12-31 05:00 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-336 lean — readViewProblems ở read-view-plan.ts
 const H = await import('../dist/core/host-description.js');
 const { db } = await import('../dist/db/client.js');
 after(async () => { L.resetModules(); await db.destroy(); });
@@ -40,6 +41,19 @@ test('L-335: hostDescription lists every core-native capability nhan-su needs (d
   const caps = new Set(H.hostDescription().capabilities);
   assert.deepEqual(CORE_NATIVE.filter((c) => !caps.has(c)), [], `missing: ${CORE_NATIVE.filter((c) => !caps.has(c)).join(', ')}`);
   assert.ok(!LEDGER.some((c) => caps.has(c)), 'no ledger provider registered ⇒ no ledger.* capability');
+});
+
+// [2026-12-31 05:00 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 — năng lực phải thật: host không nạp phân hệ action thì không khai actions.*
+const capsAfter = (imports) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
+  `${imports.map((f) => `await import(${JSON.stringify(new URL(f, import.meta.url).href)});`).join('')}
+   const H = await import(${JSON.stringify(new URL('../dist/core/host-description.js', import.meta.url).href)});
+   process.stdout.write(JSON.stringify(H.hostDescription().capabilities));`], { encoding: 'utf8' }));
+test('L-335: a host where the actions runtime is not loaded does not claim actions.runtime / actions.idempotency; loading it does', () => {
+  const without = capsAfter(['../dist/core/events.js']);
+  assert.ok(!without.includes('actions.runtime') && !without.includes('actions.idempotency'), `claimed without the runtime: ${without}`);
+  assert.ok(without.includes('events.subscribe'), 'events subsystem loaded ⇒ its capability is listed');
+  const withRuntime = capsAfter(['../dist/core/actions-capability.js']);
+  assert.ok(withRuntime.includes('actions.runtime') && withRuntime.includes('actions.idempotency'), `runtime loaded but not claimed: ${withRuntime}`);
 });
 
 test('L-335: planModules(real nhan-su, host without a ledger port) ⇒ only the three ledger.* needs are missing (HR-A); HR-S keeps its core capabilities', () => {

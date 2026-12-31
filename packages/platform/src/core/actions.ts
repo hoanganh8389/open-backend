@@ -61,9 +61,6 @@ import { assertModuleEnabled, disabledGatedModules } from './module-registry.js'
 import { flushLibraryUsageIfDue, makeLibraryContext, type ActionLibraries } from './libraries/context.js';
 import { placeChecked, seatGate, sittingSeat, type BoundSeat } from './workspace/bind.js'; // [2026-12-21 07:28 PM Johnny Chu - Chu Hoàng Anh] WSF-1 (ADR-0024) — one seat per write
 import { isHighRiskPermission, isKnownPermission, MUST_CHANGE_PASSWORD_ACTIONS, passwordChangeRequired, type AuthContext, type Permission } from './auth.js';
-import { provideCapability } from './capabilities.js';
-// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): runAction: chạy action trong giao dịch, Idempotency-Key gửi lặp trả lại kết quả lần đầu
-provideCapability('core/actions', 'actions.runtime', 'actions.idempotency');
 
 // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B6: đọc một cookie từ header Cookie (không thêm phụ thuộc, R-PLAT-5)
 /**

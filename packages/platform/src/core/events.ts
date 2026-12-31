@@ -376,116 +376,144 @@ function deliverOne(d: DueDelivery, def: SubscriberDef, out: DispatchResult, spa
   return withRequestContext({ requestId: `evt-${d.event_id}`, correlationId: d.event_id, tenantId: d.tenant_id, ...siteOfContext() }, () => deliverInTenant(d, def, out, span));
 }
 
+// [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 lean — deliverInTenant tách thành các bước có sẵn (nhận · chết vì sập · làm · đếm · lỗi), KHÔNG đổi hành vi:
+//   tệp này đổi trong #1344 (một dòng provideCapability) nên trả nợ của hàm theo luật "tệp nào chạm thì trả nợ"; câu SQL, thứ tự và dấu cũ giữ nguyên.
 async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: DispatchResult, span: Span): Promise<void> {
-  {
-    let attempts = 0;
-    const max = def.retry?.maxAttempts ?? DEFAULT_RETRY.maxAttempts;
-    // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: ① NHẬN — câu tự commit: started_attempts + 1, giữ chỗ ngắn, mã giữ chỗ. Đếm TRƯỚC handler nên lần chạy làm sập tiến trình
-    //   vẫn được tính (trước đây attempts chỉ tăng trong catch ⇒ handler làm sập tiến trình bị chạy lại mãi, không bao giờ dead).
-    const claimed = await sql<{ started: number; token: string }>`
-      WITH c AS (SELECT consumer, event_id FROM event_deliveries
-                  WHERE consumer = ${d.consumer} AND event_id = ${d.event_id}::uuid AND status = 'pending'
-                    AND (locked_until IS NULL OR locked_until <= now())
-                  FOR UPDATE SKIP LOCKED)
-      UPDATE event_deliveries d
-         SET started_attempts = d.started_attempts + 1, locked_until = now() + make_interval(secs => ${CLAIM_LEASE_MS / 1000}), lease_token = gen_random_uuid()
-        FROM c WHERE d.consumer = c.consumer AND d.event_id = c.event_id
-      RETURNING d.started_attempts AS started, d.lease_token::text AS token`.execute(db);
-    if (!claimed.rows[0]) return; // tiến trình khác đang giao / đã giao
-    const { started, token } = claimed.rows[0];
-    attempts = started - 1;
-    const release = { locked_until: null, lease_token: null } as const;
-    // Các lần chạy trước đã hết lượt mà không chốt được (tiến trình chết giữa handler) ⇒ dead, không chạy handler nữa.
-    if (started > max) {
-      const msg = `Tiến trình dừng giữa chừng: đã nhận ${started - 1}/${max} lượt mà không chốt (crash)`;
-      span.setAttributes({ 'bizcity.delivery.result': 'dead', 'bizcity.delivery.attempt': started - 1 });
-      deliveryLog?.error({ evt: DELIVERY_EVT.dead, job: 'outbox', fn: d.consumer, module: def.module, attempt: started - 1, maxAttempts: max, eventId: d.event_id, eventType: d.type, tenant: d.tenant_id, traceId: traceIdOf(d.trace_parent), reason: 'crash' }, `Subscriber ${d.consumer}: ${msg} (dead): xem /api/v1/system/events`);
-      // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — a dead delivery records WHEN it died (done_at), read by core.events.dead; replay already clears done_at
-      await db.updateTable('event_deliveries').set({ status: 'dead', attempts: started - 1, last_error: msg, done_at: new Date(), ...release })
-        .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('lease_token', '=', token).where('status', '=', 'pending').execute();
-      out.dead += 1;
-      metrics.outboxAttempts.inc({ consumer: d.consumer, result: 'dead' });
-      return;
-    }
-    try {
-      const r = await db.transaction().execute(async (trx) => {
-        // ② LÀM — khoá dòng, chỉ khi mã giữ chỗ còn là của mình (giữ chỗ hết hạn và tiến trình khác đã nhận lại ⇒ để nó làm).
-        const locked = await sql<{ attempts: number; consumed: boolean }>`
-          SELECT attempts, consumed_at IS NOT NULL AS consumed FROM event_deliveries WHERE consumer = ${d.consumer} AND event_id = ${d.event_id}::uuid AND status = 'pending'
-             AND lease_token = ${token}::uuid
-             FOR UPDATE SKIP LOCKED`.execute(trx);
-        if (!locked.rows[0]) return 'skip' as const; // tiến trình khác đang giao / đã giao
-        // Module của subscriber đang tắt ở đơn vị (tenant_modules): không xử lý, ghi skipped. Không đặt consumed_at nên
-        // bật lại rồi phát lại (core.events.replay) vẫn xử lý được.
-        if ((await disabledModules(d.tenant_id, trx)).has(def.module)) {
-          await trx.updateTable('event_deliveries').set({ status: 'skipped', attempts: started, done_at: new Date(), last_error: null, ...release })
-            .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
-          return 'skipped' as const;
-        }
-        // [2026-11-18 Nguyễn Văn Thủy] dấu đã xử lý = consumed_at trên chính dòng giao đang khoá (0161, bỏ event_consumptions) (đóng góp)
-        const fresh = !locked.rows[0].consumed;
-        if (fresh) {
-          const row = await trx.selectFrom('event_outbox').selectAll().where('id', '=', d.event_id).executeTakeFirstOrThrow();
-          const evt = envelope(row as unknown as OutboxRow);
-          // [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber — cùng luật với action: cổng của module đang tắt ở đơn vị ⇒ MODULE_DISABLED (đọc trước vì ctx.port đồng bộ)
-          const portOff = await disabledGatedModules(evt.tenantId, trx);
-          const ctx: SubscriberContext = {
-            tx: trx,
-            tenantId: evt.tenantId,
-            emit: (type, data, o) => emitEvent(trx, {
-              tenantId: evt.tenantId, type, data, subject: o.subject, version: o.version, dedupeKey: o.dedupeKey, source: def.module,
-              actor: { kind: 'system', id: `subscriber:${def.id}` }, correlationId: evt.correlationId ?? evt.id, causationId: evt.id,
-            }),
-            module: (fn) => asModuleRole(trx, def.module, fn),
-            settings: { get: (key) => readSetting(trx, evt.tenantId, def.module, key) },
-            notify: { send: (n) => sendNotification(trx, evt.tenantId, def.module, n) },
-            port: (key) => {
-              const owner = key.name.split('.')[0]!;
-              if (portOff.has(owner)) throw Errors.moduleDisabled(owner);
-              return resolvePort(key, { tx: trx, auth: undefined, tenantId: evt.tenantId, actionId: def.id, effect: 'write', dryRun: false });
-            },
-          };
-          const run = () => withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
-          // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: có timeoutMs ⇒ statement_timeout cục bộ + đua với đồng hồ; quá giờ ⇒ ném lỗi ⇒ giao dịch huỷ, tính một lần thử.
-          if (def.timeoutMs) await withHandlerTimeout(trx, def.id, def.timeoutMs, run); else await run();
-        }
-        await trx.updateTable('event_deliveries').set({ status: 'done', attempts: started, done_at: new Date(), last_error: null, ...release, ...(fresh ? { consumed_at: new Date() } : {}) })
-          .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
-        return fresh ? 'done' as const : 'duplicate' as const;
-      });
-      if (r === 'done') out.done += 1;
-      else if (r === 'duplicate') out.duplicate += 1;
-      else if (r === 'skipped') out.skipped += 1;
-      if (r !== 'skip') metrics.outboxAttempts.inc({ consumer: d.consumer, result: r });
-      span.setAttributes({ 'bizcity.delivery.result': r, 'bizcity.delivery.attempt': attempts + 1 });
-    } catch (err) {
-      // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: lượt này = started (đã gồm các lần trước làm sập tiến trình).
-      const n = started;
-      const dead = n >= max;
-      // Lỗi của subscriber lên span TRƯỚC khi ghi lần thử: ghi lần thử có hỏng thì trace vẫn chỉ đúng module / mã lỗi.
-      markError(span, err);
-      span.setAttributes({ 'bizcity.delivery.result': dead ? 'dead' : 'retry', 'bizcity.delivery.attempt': n });
-      // [2026-11-22 12:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-038 — B1b (S038-12, R-LOG-6): lỗi subscriber vào log có stack, job, attempt, eventId, traceId của sự kiện gốc — trước đây chỉ có cột last_error (mất stack) và span
-      // Cũng TRƯỚC khi ghi lần thử, như span. Còn lượt thử = warn (tự thử lại, R-LOG-7); hết lượt (dead) = error, cần người xem.
-      if (deliveryLog) {
-        const deliveryTrace = span.spanContext().traceId;
-        logError(deliveryLog, err, {
-          level: dead ? 'error' : 'warn',
-          evt: DELIVERY_EVT[dead ? 'dead' : 'retry'],
-          job: 'outbox', fn: d.consumer, module: def.module, attempt: n, maxAttempts: max,
-          eventId: d.event_id, eventType: d.type, tenant: d.tenant_id,
-          traceId: traceIdOf(d.trace_parent),
-          ...(/^0+$/.test(deliveryTrace) ? {} : { deliveryTraceId: deliveryTrace }),
-        }, dead ? `Subscriber ${d.consumer} lỗi, hết ${n}/${max} lượt thử (dead): xem /api/v1/system/events` : `Subscriber ${d.consumer} lỗi, lần ${n}/${max} — sẽ thử lại`);
-      }
-      await db.updateTable('event_deliveries')
-        // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — dead ⇒ done_at = when it died (core.events.dead "deadAt")
-        .set({ ...(dead ? { done_at: new Date() } : {}), attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)), ...release })
-        .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('status', '=', 'pending').where('lease_token', '=', token).execute();
-      if (dead) out.dead += 1; else out.failed += 1;
-      metrics.outboxAttempts.inc({ consumer: d.consumer, result: dead ? 'dead' : 'retry' });
-    }
+  const max = def.retry?.maxAttempts ?? DEFAULT_RETRY.maxAttempts;
+  const claim = await claimDelivery(d);
+  if (!claim) return; // tiến trình khác đang giao / đã giao
+  const run: DeliveryRun = { d, def, out, span, max, ...claim };
+  // Các lần chạy trước đã hết lượt mà không chốt được (tiến trình chết giữa handler) ⇒ dead, không chạy handler nữa.
+  if (claim.started > max) return markCrashDead(run);
+  try {
+    const r = await db.transaction().execute((trx) => runDelivery(trx, run));
+    tallyDelivery(run, r);
+  } catch (err) {
+    await recordDeliveryFailure(err, run);
   }
+}
+
+const RELEASE = { locked_until: null, lease_token: null } as const;
+type DeliveryOutcome = 'skip' | 'skipped' | 'done' | 'duplicate';
+/** One claimed delivery: the row, its subscriber, the tally it adds to, its span, the attempt cap and the claim (lượt đã nhận + mã giữ chỗ). */
+interface DeliveryRun { d: DueDelivery; def: SubscriberDef; out: DispatchResult; span: Span; max: number; started: number; token: string }
+
+/** ① NHẬN — giữ chỗ ngắn + mã giữ chỗ; undefined khi tiến trình khác đang giao / đã giao. */
+async function claimDelivery(d: DueDelivery): Promise<{ started: number; token: string } | undefined> {
+  const claimed = await sql<{ started: number; token: string }>`
+    WITH c AS (SELECT consumer, event_id FROM event_deliveries
+                WHERE consumer = ${d.consumer} AND event_id = ${d.event_id}::uuid AND status = 'pending'
+                  AND (locked_until IS NULL OR locked_until <= now())
+                FOR UPDATE SKIP LOCKED)
+    UPDATE event_deliveries d
+       SET started_attempts = d.started_attempts + 1, locked_until = now() + make_interval(secs => ${CLAIM_LEASE_MS / 1000}), lease_token = gen_random_uuid()
+      FROM c WHERE d.consumer = c.consumer AND d.event_id = c.event_id
+    RETURNING d.started_attempts AS started, d.lease_token::text AS token`.execute(db);
+  return claimed.rows[0];
+}
+
+/** Các lần chạy trước đã hết lượt mà không chốt (tiến trình chết giữa handler) ⇒ dead. */
+async function markCrashDead({ d, def, out, span, max, started, token }: DeliveryRun): Promise<void> {
+  const release = RELEASE;
+  const msg = `Tiến trình dừng giữa chừng: đã nhận ${started - 1}/${max} lượt mà không chốt (crash)`;
+  span.setAttributes({ 'bizcity.delivery.result': 'dead', 'bizcity.delivery.attempt': started - 1 });
+  deliveryLog?.error({ evt: DELIVERY_EVT.dead, job: 'outbox', fn: d.consumer, module: def.module, attempt: started - 1, maxAttempts: max, eventId: d.event_id, eventType: d.type, tenant: d.tenant_id, traceId: traceIdOf(d.trace_parent), reason: 'crash' }, `Subscriber ${d.consumer}: ${msg} (dead): xem /api/v1/system/events`);
+  // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — a dead delivery records WHEN it died (done_at), read by core.events.dead; replay already clears done_at
+  await db.updateTable('event_deliveries').set({ status: 'dead', attempts: started - 1, last_error: msg, done_at: new Date(), ...release })
+    .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('lease_token', '=', token).where('status', '=', 'pending').execute();
+  out.dead += 1;
+  metrics.outboxAttempts.inc({ consumer: d.consumer, result: 'dead' });
+}
+
+/** ② LÀM — trong giao dịch của lần giao: khoá dòng, bỏ qua module tắt, chạy handler một lần, chốt done / duplicate. */
+async function runDelivery(trx: Db, { d, def, started, token }: DeliveryRun): Promise<DeliveryOutcome> {
+  const release = RELEASE;
+  // ② LÀM — khoá dòng, chỉ khi mã giữ chỗ còn là của mình (giữ chỗ hết hạn và tiến trình khác đã nhận lại ⇒ để nó làm).
+  const locked = await sql<{ attempts: number; consumed: boolean }>`
+    SELECT attempts, consumed_at IS NOT NULL AS consumed FROM event_deliveries WHERE consumer = ${d.consumer} AND event_id = ${d.event_id}::uuid AND status = 'pending'
+       AND lease_token = ${token}::uuid
+       FOR UPDATE SKIP LOCKED`.execute(trx);
+  if (!locked.rows[0]) return 'skip'; // tiến trình khác đang giao / đã giao
+  // Module của subscriber đang tắt ở đơn vị (tenant_modules): không xử lý, ghi skipped. Không đặt consumed_at nên
+  // bật lại rồi phát lại (core.events.replay) vẫn xử lý được.
+  if ((await disabledModules(d.tenant_id, trx)).has(def.module)) {
+    await trx.updateTable('event_deliveries').set({ status: 'skipped', attempts: started, done_at: new Date(), last_error: null, ...release })
+      .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
+    return 'skipped' as const;
+  }
+  // [2026-11-18 Nguyễn Văn Thủy] dấu đã xử lý = consumed_at trên chính dòng giao đang khoá (0161, bỏ event_consumptions) (đóng góp)
+  const fresh = !locked.rows[0].consumed;
+  if (fresh) await runHandlerOnce(trx, d, def);
+  await trx.updateTable('event_deliveries').set({ status: 'done', attempts: started, done_at: new Date(), last_error: null, ...release, ...(fresh ? { consumed_at: new Date() } : {}) })
+    .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
+  return fresh ? 'done' : 'duplicate';
+}
+
+/** Chạy handler của subscriber một lần với ngữ cảnh của nó (ctx.port theo cùng luật module tắt như action). */
+async function runHandlerOnce(trx: Db, d: DueDelivery, def: SubscriberDef): Promise<void> {
+  const row = await trx.selectFrom('event_outbox').selectAll().where('id', '=', d.event_id).executeTakeFirstOrThrow();
+  const evt = envelope(row as unknown as OutboxRow);
+  // [2026-12-28 11:34 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — CER: ctx.port cho subscriber — cùng luật với action: cổng của module đang tắt ở đơn vị ⇒ MODULE_DISABLED (đọc trước vì ctx.port đồng bộ)
+  const portOff = await disabledGatedModules(evt.tenantId, trx);
+  const ctx: SubscriberContext = {
+    tx: trx,
+    tenantId: evt.tenantId,
+    emit: (type, data, o) => emitEvent(trx, {
+      tenantId: evt.tenantId, type, data, subject: o.subject, version: o.version, dedupeKey: o.dedupeKey, source: def.module,
+      actor: { kind: 'system', id: `subscriber:${def.id}` }, correlationId: evt.correlationId ?? evt.id, causationId: evt.id,
+    }),
+    module: (fn) => asModuleRole(trx, def.module, fn),
+    settings: { get: (key) => readSetting(trx, evt.tenantId, def.module, key) },
+    notify: { send: (n) => sendNotification(trx, evt.tenantId, def.module, n) },
+    port: (key) => {
+      const owner = key.name.split('.')[0]!;
+      if (portOff.has(owner)) throw Errors.moduleDisabled(owner);
+      return resolvePort(key, { tx: trx, auth: undefined, tenantId: evt.tenantId, actionId: def.id, effect: 'write', dryRun: false });
+    },
+  };
+  const run = () => withRequestContext({ requestId: `evt-${evt.id}`, tenantId: evt.tenantId, correlationId: evt.correlationId ?? evt.id, ...siteOfContext() }, () => def.handle(ctx, evt));
+  // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: có timeoutMs ⇒ statement_timeout cục bộ + đua với đồng hồ; quá giờ ⇒ ném lỗi ⇒ giao dịch huỷ, tính một lần thử.
+  if (def.timeoutMs) await withHandlerTimeout(trx, def.id, def.timeoutMs, run); else await run();
+}
+
+/** Đếm kết quả một lần giao vào out + số đo + span. */
+function tallyDelivery({ d, out, span, started }: DeliveryRun, r: DeliveryOutcome): void {
+  const attempts = started - 1;
+  if (r === 'done') out.done += 1;
+  else if (r === 'duplicate') out.duplicate += 1;
+  else if (r === 'skipped') out.skipped += 1;
+  if (r !== 'skip') metrics.outboxAttempts.inc({ consumer: d.consumer, result: r });
+  span.setAttributes({ 'bizcity.delivery.result': r, 'bizcity.delivery.attempt': attempts + 1 });
+}
+
+/** Lỗi của lần giao: span + log trước, rồi ghi lần thử (retry / dead). */
+async function recordDeliveryFailure(err: unknown, { d, def, out, span, max, started, token }: DeliveryRun): Promise<void> {
+  const release = RELEASE;
+  // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: lượt này = started (đã gồm các lần trước làm sập tiến trình).
+  const n = started;
+  const dead = n >= max;
+  // Lỗi của subscriber lên span TRƯỚC khi ghi lần thử: ghi lần thử có hỏng thì trace vẫn chỉ đúng module / mã lỗi.
+  markError(span, err);
+  span.setAttributes({ 'bizcity.delivery.result': dead ? 'dead' : 'retry', 'bizcity.delivery.attempt': n });
+  // [2026-11-22 12:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-038 — B1b (S038-12, R-LOG-6): lỗi subscriber vào log có stack, job, attempt, eventId, traceId của sự kiện gốc — trước đây chỉ có cột last_error (mất stack) và span
+  // Cũng TRƯỚC khi ghi lần thử, như span. Còn lượt thử = warn (tự thử lại, R-LOG-7); hết lượt (dead) = error, cần người xem.
+  if (deliveryLog) {
+    const deliveryTrace = span.spanContext().traceId;
+    logError(deliveryLog, err, {
+      level: dead ? 'error' : 'warn',
+      evt: DELIVERY_EVT[dead ? 'dead' : 'retry'],
+      job: 'outbox', fn: d.consumer, module: def.module, attempt: n, maxAttempts: max,
+      eventId: d.event_id, eventType: d.type, tenant: d.tenant_id,
+      traceId: traceIdOf(d.trace_parent),
+      ...(/^0+$/.test(deliveryTrace) ? {} : { deliveryTraceId: deliveryTrace }),
+    }, dead ? `Subscriber ${d.consumer} lỗi, hết ${n}/${max} lượt thử (dead): xem /api/v1/system/events` : `Subscriber ${d.consumer} lỗi, lần ${n}/${max} — sẽ thử lại`);
+  }
+  await db.updateTable('event_deliveries')
+    // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — dead ⇒ done_at = when it died (core.events.dead "deadAt")
+    .set({ ...(dead ? { done_at: new Date() } : {}), attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)), ...release })
+    .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('status', '=', 'pending').where('lease_token', '=', token).execute();
+  if (dead) out.dead += 1; else out.failed += 1;
+  metrics.outboxAttempts.inc({ consumer: d.consumer, result: dead ? 'dead' : 'retry' });
 }
 
 /** Ngày giờ theo giờ Việt Nam: { date: YYYY-MM-DD, hour: 0..23 }. */
