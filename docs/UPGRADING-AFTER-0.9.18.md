@@ -15,6 +15,7 @@ copy of production before you switch.
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
+3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
 5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
 6. Optional but recommended: give the runtime role its own login (§10).
@@ -60,6 +61,21 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 3a. A module migration may not switch role (L-344)
+
+<!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — module migration role switch refused (owner 2026-12-31) -->
+`runModuleMigrations` applies a module's files as `mod_<key>_owner`. Before applying the first pending file it now refuses the run with
+`MODULE_MIGRATION_ROLE_SWITCH` when a pending file of the module has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION`,
+or `set_config('role' | 'session_authorization', …)`, naming file, line and statement; no file of the run is applied. Such a statement took the
+session back to the installer's role (the database owner) and out of the module's permission bounds. Statements inside `DO` blocks and
+function bodies count, and so do the string literals after `EXECUTE`; comments, string literals and a column named `role`
+(`UPDATE … SET role = …`) do not. There is no marker, flag or variable that skips it. Core and app migrations (`runMigrations`) are not affected.
+`kiem:truoc-merge` runs the same check over the repo's module, example and template migrations (`tools/kiem-module-doi-vai.mjs`).
+
+**What to do:** nothing for the modules known today. A check of open-backend, open-ketoan, open-kiot and open-cake `origin/main` found no such
+statement in a migration (only comments, and `UPDATE users SET role = …` in an app migration, which is not a role switch). A module that needs
+rights outside its schema moves that step to a core or app migration.
 
 ### 4. A tenant deny now applies to every session, administrators and SSO included (#1209)
 
@@ -300,6 +316,21 @@ the `CREATE INDEX` under the new name and a note: `index <old name> was created 
 Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE indexname = '<old name>'`. Keep the new one; when the
 old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
 them had an index; the new draft creates both.
+
+### 18. List links: a backslash right before a comma in `in` / `nin` values (L-339)
+
+<!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 -->
+A list filter `f.<column>.in=…` / `.nin=…` separates values with `,` and writes a comma inside a value as `\,`. A value ending in a
+backslash, followed by another value, did not survive the trip: `['a\\', 'b']` came back as `['a,b']`. Exports re-read the saved query this
+way, so an export could filter differently from the screen.
+
+The rule now applies to a run of backslashes **directly before a comma** only: an odd run of *n* is (n−1)/2 backslashes and a comma inside the
+value, an even run of *n* is n/2 backslashes and a separator. `formatListQuery` writes values that way, and every value round-trips.
+
+**Old links:** a link made before this change parses exactly as before unless a list value had a backslash directly before a comma (a value
+such as `a\,b` with a literal backslash-comma, or a value ending in a backslash). Those were the values the old format could not carry or
+carried ambiguously. Backslashes anywhere else (for example `C:\x\y`) mean what they meant. Nothing to do unless you stored such links;
+re-save them from the screen.
 
 ## Security fixes
 
