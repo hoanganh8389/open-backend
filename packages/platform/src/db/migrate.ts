@@ -22,7 +22,6 @@
  *   tệp đã áp bị sửa ⇒ dừng TRƯỚC khi áp bất cứ gì (MIGRATION_CHECKSUM_MISMATCH), nêu tên tệp. Dòng cũ chưa có dấu vân ⇒ ghi lần đầu, không chặn.
  *   Lối ra duy nhất: app khai hook `acceptChecksumChange` trả lý do (có review trong mã) — không có cờ bỏ qua.
  */
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -73,14 +72,9 @@ export interface MigrationHooks {
   acceptChecksumChange?(file: string, source: string): string | null | undefined;
 }
 
-// [2026-12-03 09:05 PM Johnny Chu - Chu Hoàng Anh] TE-1 (TE-AT-23) — dấu vân tệp migration: nội dung chuẩn hoá xuống dòng (L-46: CRLF / LF không phải "sửa")
-/**
- * sha256 (hex) của nội dung migration, CRLF ⇒ LF trước khi băm.
- * @bizcity-role DAT FND
- */
-export function migrationChecksum(sqlText: string): string {
-  return createHash('sha256').update(sqlText.replace(/\r\n/g, '\n')).digest('hex');
-}
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C2 — migrationChecksum nay ở migration-checksum.ts (lớp dưới); nhập dùng ở đây và xuất lại để API không đổi
+import { migrationChecksum } from './migration-checksum.js';
+export { migrationChecksum };
 
 /**
  * Result of `checkMigrationChecksums`: number of applied migrations checked, files whose content no longer matches the recorded checksum, and files with no checksum yet.

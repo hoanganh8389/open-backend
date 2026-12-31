@@ -46,11 +46,9 @@ export interface AuthorizeInput {
   decisionId?: string;
 }
 
-/**
- * One step in an authorization trace: step name, outcome (`true`/`false`/`null`) and a human-readable detail.
- * @bizcity-role CTR TRS
- */
-export interface AuthzTraceStep { ok: boolean | null; step: string; detail: string }
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C1 — AuthzTraceStep nay khai ở types.ts; xuất lại ở đây để mọi chỗ nhập từ engine không đổi
+import type { AuthzTraceStep } from './types.js';
+export type { AuthzTraceStep };
 /**
  * Authorization decision together with the step-by-step trace explaining how it was reached.
  * @bizcity-role CTR GRD

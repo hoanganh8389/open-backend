@@ -5,6 +5,8 @@
 //   loại dòng (chủ · đang chuyển · bản chiếu), nút được phép, lịch sử đọc được, câu lỗi cho từng lý do CONFLICT, xác nhận bằng MÃ TRỤC (tên chỉ gợi ý).
 //   Không gọi mạng, không React — test được bằng node:test.
 
+import type { UiError } from './ui-kit.js';
+
 /**
  * Khuôn đầu ra `core.authority.get` (packages/platform/src/entity/authority.ts).
  * @bizcity-role CTR EVT
@@ -126,6 +128,16 @@ export function authorityError(e: ScreenError): { message: string; hint?: string
   const code = [e.code ?? 'INTERNAL_ERROR', reason].filter(Boolean).join(' · ');
   const hint = known?.hint ?? e.details?.remedy?.hint;
   return { message: known?.message ?? e.message ?? 'Không làm được', ...(hint ? { hint } : {}), code, ...(e.requestId ? { requestId: e.requestId } : {}) };
+}
+
+// [2026-12-31 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K3 — một hàm lỗi UI cho ba màn chủ dữ liệu (trước là ba bản sao uiErr).
+/**
+ * Turn any thrown authority error into the `UiError` shape the sheets and states show.
+ * @bizcity-role UIX TRS
+ */
+export function authorityUiError(e: unknown): UiError {
+  const x = authorityError((e ?? {}) as ScreenError);
+  return { message: x.message, ...(x.hint ? { hint: x.hint } : {}), code: x.code, ...(x.requestId ? { requestId: x.requestId } : {}) };
 }
 
 /**

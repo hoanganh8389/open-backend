@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { Call } from './components.js';
 import { Badge, Btn, Confirm, Locked, Sheet, State, UI_TEXT, type UiError } from './ui-kit.js';
-import { KIND_LABEL, authorityError, followSuggestion, historyLines, mergeAxes, receiverNeedsAction, rowActions, rowKind, transferTarget, type AuthorityGet, type AxisDef, type AxisInfo, type GiverOffer, type ProposeMapping, type QuarantineRow, type RowKind, type ScreenError } from './authority-model.js';
+import { KIND_LABEL, authorityUiError, followSuggestion, historyLines, mergeAxes, receiverNeedsAction, rowActions, rowKind, transferTarget, type AuthorityGet, type AxisDef, type AxisInfo, type GiverOffer, type ProposeMapping, type QuarantineRow, type RowKind, type ScreenError } from './authority-model.js';
 import { GiverHandover, ReceiverHandover } from './authority-handover.js';
 import { styleEl } from './style-el.js';
 
@@ -52,7 +52,8 @@ export interface DataAuthorityProps {
 
 const TONE: Record<RowKind, 'success' | 'warning' | 'info' | 'danger' | undefined> = { own: 'success', transferring: 'warning', replica: 'info', 'other-owner': 'danger', none: undefined };
 const fmt = (iso: string) => iso.slice(0, 16).replace('T', ' ');
-const uiErr = (e: unknown): UiError => { const x = authorityError((e ?? {}) as ScreenError); return { message: x.message, ...(x.hint ? { hint: x.hint } : {}), code: x.code, ...(x.requestId ? { requestId: x.requestId } : {}) }; };
+// [2026-12-31 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K3 — dùng authorityUiError chung.
+const uiErr = authorityUiError;
 
 /**
  * Screen listing data-authority axes (declared plus those known to the core) with their owner instance and quarantine rows, and flows to transfer or follow ownership.
