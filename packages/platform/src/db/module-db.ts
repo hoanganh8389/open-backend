@@ -28,6 +28,9 @@ import { sql } from 'kysely';
 import type { Db } from './client.js';
 import { Errors } from '../core/errors.js';
 import { assertMigrationsReviewed } from './migration-safety.js'; // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04
+import { provideCapability } from '../core/capabilities.js';
+// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): migration riêng của module (schema mod_<khoá>) + quyền đọc khung nhìn bizcity_read.*
+provideCapability('db/module-db', 'data.read-views', 'data.migrations.module');
 
 const KEY_RE = /^[a-z][a-z0-9-]{1,31}$/;
 

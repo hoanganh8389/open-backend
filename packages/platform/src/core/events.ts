@@ -46,6 +46,9 @@ import { Errors } from './errors.js';
 // [2026-12-28 05:18 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — truy vấn gộp mọi đơn vị (lấy việc đến hạn, đồng hồ, số đo) mở phạm vi hệ thống tường minh
 import { withSystemScope } from './security/system-scope.js';
 import { withKnownTenant } from './security/tenant-bind.js';
+import { provideCapability } from './capabilities.js';
+// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): subscriber của module (defineSubscriber / dispatch) + đồng hồ (tickClock)
+provideCapability('core/events', 'events.subscribe', 'events.clock');
 
 /**
  * Kind of actor that caused an event: `user`, `apikey`, `ai` or `system`.

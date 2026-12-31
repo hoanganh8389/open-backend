@@ -15,7 +15,7 @@ import { db, type Db } from '../db/client.js';
 import { runModuleMigrations } from '../db/module-db.js';
 import { defineAction } from './actions.js';
 import { Errors } from './errors.js';
-import { degradationMode, dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
+import { dependentsOf, planModules, readViewProblems, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
 import { registerModuleLibraryDecls } from './libraries/context.js';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { withSystemScope } from './security/system-scope.js';
@@ -155,10 +155,11 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
     const key = m.manifest.key, ver = m.manifest.version;
     const views = missingViews.get(key);
     if (views?.length) {
-      const mode = degradationMode(m, 'data.read-views');
-      if (!mode) { fail(key, `khung nhìn đọc khai mà CSDL đích không có: ${views.join(', ')} — host phải cấp (migration của host / adapter) (READ_VIEW_MISSING)`); continue; }
+      // [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-336 host-capabilities-derived — từng khung nhìn một (readViewProblems), không còn tất-cả-hoặc-không
+      const vp = readViewProblems(m, views);
+      if (vp.errors.length) { fail(key, vp.errors.join('; ')); continue; }
       const d = rep.degraded!.find((x) => x.key === key) ?? (rep.degraded!.push({ key, reasons: [] }), rep.degraded![rep.degraded!.length - 1]!);
-      d.reasons.push({ need: 'data.read-views', mode, why: `khung nhìn đọc không có trên CSDL đích: ${views.join(', ')}` });
+      d.reasons.push(...vp.degraded);
     }
     const by = Object.keys(m.requires?.modules ?? {}).filter((k) => failed.has(k));
     if (by.length) { rep.blocked.push({ key, by }); fail(key, `bị chặn — module cần nó lỗi ở lượt cài này: ${by.join(', ')} (UAR_MODULE_BLOCKED)`); continue; }
