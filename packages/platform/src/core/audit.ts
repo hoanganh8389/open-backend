@@ -18,6 +18,9 @@ import type { Db } from '../db/client.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentRequest } from './request-context.js';
 import { currentTraceId } from './tracing.js';
+import { provideCapability } from './capabilities.js';
+// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): writeEvidence: biên nhận bằng chứng của action ghi
+provideCapability('core/audit', 'evidence.receipt');
 
 // [2026-11-04 09:00 AM Johnny Chu - Chu Hoàng Anh] PHASE-014 — W6 đợt 8b: bối cảnh action (AsyncLocalStorage) để writeAudit trong action ghi vào ghi chú bằng chứng (ACTION §4.4)
 /**
