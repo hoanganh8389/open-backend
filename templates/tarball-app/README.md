@@ -144,7 +144,8 @@ node --env-file=.env ops.mjs user add main clerk@main.example --role viewer
 
 Each note can sit at one **org unit** (`unit`, column added by `migrations/0103_hello_note_unit.sql`). A role given for a unit sees and writes only the notes of that unit and of the units under it; a role over the whole tenant (the owner) sees every note. A note with no unit, or with a unit id the tree does not know, is seen only by people whose right covers the whole tenant. This needs a core newer than 0.9.18; an older core ignores `unit` and every reader sees every note.
 
-The unit ids come from a **unit tree**. The core asks the tree through its `masterdata` port. The tree of the open-backend repository is the organization part of the common catalog (`catalogModule({ parts: ['organization'] })` from `@bizcity/catalog`). That package is not in the release tarballs yet, so this template has no tree of its own: a person whose only right is a role given for a unit is refused (fail closed), and the owner keeps working. With the catalog loaded:
+<!-- [2026-12-31 05:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — khuôn có cây đơn vị qua @bizcity/server/org-units -->
+The unit ids come from a **unit tree**. The core asks the tree through its `masterdata` port. This template loads one: `modules.mjs` imports `orgUnits()` from `@bizcity/server/org-units` (the organization part of the common catalog, re-exported by the server package), adds its migrations (tables `cc_org_units` and the catalog core) to `migrations`, and `main.mjs` mounts its `catalog.org-unit.*` actions. The catalog records this install as the owner of its data under the install code `BIZCITY_INSTANCE` (default `tarball-app`); give each install its own code. On a core without that subpath (0.9.18 and older) the template runs without a tree: a person whose only right is a role given for a unit is refused (fail closed), and the owner keeps working. Units and unit roles:
 
 ```sh
 # 1. units: a legal entity, then branches or departments under it (catalog.org-unit.create, permission catalog:write)
@@ -155,7 +156,7 @@ curl -s -X POST "$BASE/api/v1/catalog/org-unit" -H "authorization: Bearer $OWNER
 # 2. a person whose main role is "member" (no rights of its own, roles.mjs), then "viewer" for branch A only
 curl -s -X POST "$BASE/api/v1/users/<user id>/roles" -H "authorization: Bearer $OWNER" -H 'content-type: application/json' \
   -H 'idempotency-key: role-a-0001' -d '{"role":"viewer","scope":{"type":"org_unit","id":"<id of A>"},"reason":"reads the notes of branch A"}'
-# 3. a note at branch A: that person lists and reads it; a note at another branch answers 403 for them
+# 3. a note at branch A: that person lists and reads it; a note at another branch answers 403 (or 404) for them
 curl -s -X POST "$BASE/api/v1/hello/notes" -H "authorization: Bearer $OWNER" -H 'content-type: application/json' \
   -H 'idempotency-key: note-a-0001' -d '{"title":"for A","unit":"<id of A>"}'
 ```
