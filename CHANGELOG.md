@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE -->
+<!-- [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE — C4 bỏ khỏi PR (OB-L0 (b2)) -->
+- **Four of the five new import cycles cut (kiem-lean-code, L-322).** Each shared piece moved one layer down, with the old export names kept: `AuthzTraceStep` to `authz/types.ts`; `migrationChecksum` to `db/migration-checksum.ts`; `parseRuleConditions` to `authz/conditions.ts`; the app manifest registry to `core/app-registry.ts` so `auth.ts` no longer imports `apps.ts`. Circular edges in platform + web-shell: 25 → 19 (four targets plus `apps → auth`, `apps → peer-delivery`, `authz/store → authz/legacy`); the existing auth/authz cycle is now reported through `authz/legacy → auth`. The fifth, `workspace/bind ↔ actions`, stays open: the only cut found widens the first parameter of `workspaceWhere` (`ActionContext` → a narrower `SeatCallContext`), which changes the public API snapshot and needs a lane T/R snapshot + semver decision. No behaviour change. Test: `packages/platform/test/lean-cycles.test.mjs`.
+
 <!-- [2026-12-31 01:01 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 -->
 - **api-surface không còn báo phá vỡ khi kiểu suy ra chỉ đổi thứ tự in (L-340).** `describeFiles` băm dạng chuẩn của chữ kiểu (`canonType`, L-326): union và thành viên kiểu đối tượng được sắp; tuple, tham số, đối số generic, overload giữ nguyên. `docs/scoreboard/api-surface.json` được băm lại tại chỗ từ dist của main, không thêm hay bớt export / thành viên nào (128 đường con · 3124 export · 5209 thành viên trước và sau), consumers giữ nguyên.
 

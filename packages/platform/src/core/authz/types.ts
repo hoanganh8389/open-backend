@@ -1,7 +1,12 @@
 // @bizcity-layer P permissions
 // [2026-12-12 01:22 AM Johnny Chu - Chu Hoàng Anh] META-2 (bizcity-platform LCL-META) — TSDoc tiếng Anh cho API công khai còn thiếu mô tả + thẻ @bizcity-role; chỉ chú thích, không đổi hành vi (K0)
 // [2026-11-05 06:30 PM Johnny Chu - Chu Hoàng Anh] PHASE-028 — W1 nền: bizcity_authorization@1 — khuôn quyền, bí danh, vai trò, luật Cho / Nới / Cấm, lần gán theo phạm vi × mục đích, quyết định có mã lý do (ADR-0027)
-import type { AuthzTraceStep } from './engine.js';
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C1 — AuthzTraceStep chuyển từ engine.ts về đây: types.ts là lớp dưới, không nhập engine (vòng engine ↔ types, depcruise)
+/**
+ * One step in an authorization trace: step name, outcome (`true`/`false`/`null`) and a human-readable detail.
+ * @bizcity-role CTR TRS
+ */
+export interface AuthzTraceStep { ok: boolean | null; step: string; detail: string }
 
 /**
  * PHÂN QUYỀN (bizcity_authorization@1, ADR-0027, docs/contracts/BIZCITY-AUTHORIZATION-v1.md). Kiểu dùng chung cho Platform (bộ tính),
