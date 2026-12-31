@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:01 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 -->
+- **api-surface không còn báo phá vỡ khi kiểu suy ra chỉ đổi thứ tự in (L-340).** `describeFiles` băm dạng chuẩn của chữ kiểu (`canonType`, L-326): union và thành viên kiểu đối tượng được sắp; tuple, tham số, đối số generic, overload giữ nguyên. `docs/scoreboard/api-surface.json` được băm lại tại chỗ từ dist của main, không thêm hay bớt export / thành viên nào (128 đường con · 3124 export · 5209 thành viên trước và sau), consumers giữ nguyên.
+
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 
