@@ -14,7 +14,8 @@ const { base, csdlTrong, skip } = await import(core('platform/test/_csdl.mjs'));
 const RUN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run.mjs');
 const doctor = (env) => {
   const e = { ...process.env, PA_NO_ENV_FILE: '1', ...env }; for (const [k, v] of Object.entries(env)) if (v === undefined) delete e[k];
-  const r = spawnSync(process.execPath, [RUN, 'doctor', '--json'], { env: e, encoding: 'utf8', timeout: 60000 });
+  // [2026-12-31 03:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 — 60 s ⇒ 180 s: giới hạn này chặn treo, không đo tốc độ; doctor tra sổ lỗi bằng công cụ của lõi (tới 30 s / thao tác), trên máy bận một lần gọi vượt 60 s (stdout rỗng, đo 2026-12-31 trên v0.9.17)
+  const r = spawnSync(process.execPath, [RUN, 'doctor', '--json'], { env: e, encoding: 'utf8', timeout: 180000 });
   let json; try { json = JSON.parse(r.stdout); } catch { assert.fail(`stdout is not one JSON object:\n${r.stdout}\n${r.stderr}`); }
   return { code: r.status, json, check: (id) => json.checks.find((c) => c.id === id) };
 };

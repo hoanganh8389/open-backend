@@ -9,7 +9,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { core, fromCore } from '../core.mjs'; // TPL-5: the core is located by core.mjs
+import { core, coreRoot, fromCore } from '../core.mjs'; // TPL-5: the core is located by core.mjs
+// [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 DX-AT-03 — the core's version, read from its package.json (not guessed). A prerelease of x.y.z counts as older than x.y.z.
+const coreVersion = JSON.parse(readFileSync(path.join(coreRoot, 'packages', 'platform', 'package.json'), 'utf8')).version;
+const coreAtLeast = (...want) => { const [n, pre] = coreVersion.split('-'); const v = n.split('.').map(Number); for (let i = 0; i < 3; i += 1) if (v[i] !== want[i]) return v[i] > want[i]; return !pre; };
 const { csdlMoi, skip } = await import(core('platform/test/_csdl.mjs'));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -95,7 +98,10 @@ test('DX-AT-03 running app: readiness tells the truth (DB, schema, RLS) and the 
   const r = await built.app.inject({ method: 'GET', url: '/api/v1/system/health/ready' });
   assert.equal(r.statusCode, 200, r.body);
   const checks = r.json().data.checks; // the core's readiness: its own checks + this app's (app:<name>)
-  assert.deepEqual([checks.database, checks.schema, checks.rls, checks['app:schema'], checks['app:rls']], ['pass', 'pass', 'pass', 'pass', 'pass']);
+  // [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 DX-AT-03 — the core's own RLS readiness check (checks.rls) ships from v0.9.18 (OB-B1). Version read from the core's packages/platform/package.json:
+  //   ≥ 0.9.18 ⇒ it must be 'pass'; an older core ⇒ it may be absent, but if present it must still be 'pass' (never accept another value).
+  assert.deepEqual([checks.database, checks.schema, checks['app:schema'], checks['app:rls']], ['pass', 'pass', 'pass', 'pass']);
+  if (coreAtLeast(0, 9, 18) || 'rls' in checks) assert.equal(checks.rls, 'pass', `core ${coreVersion}: readiness rls`);
   const owner = H(built.key);
   const m = (await owner('GET', '/api/v1/meta/screens?key=personal.asset')).json();
   assert.deepEqual(m.data.screens[0].form.fields.map((f) => f.name), ['name', 'category', 'purchased_on', 'purchase_price', 'status', 'warranty_until', 'note'], 'revision 2 fields (approved 2026-12-03)');
