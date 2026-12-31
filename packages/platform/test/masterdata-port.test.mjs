@@ -54,11 +54,12 @@ after(async () => { clearPorts(); await db.destroy(); });
 const test = (name, opts, fn) => nodeTest(name, opts, () => withKnownTenant(db, t, fn));
 
 /** Câu SQL lõi dùng TRƯỚC S004-W2-9 (đọc thẳng branches / warehouses) — mốc để so. */
+// [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — scope_id là chữ từ 0041: mốc so id bảng app (bigint) dạng chữ, như app phải làm sau khi nâng
 const cauCu = async () => (await sql`
   WITH a AS (SELECT a.user_id::text AS user_id, a.scope_type, a.scope_id FROM user_role_assignments a WHERE a.tenant_id = ${t} AND a.revoked_at IS NULL AND a.scope_type IN ('branch', 'warehouse', 'org_unit'))
-  SELECT a.user_id, b.code, a.scope_type, NULL::text AS nut FROM a JOIN branches b ON a.scope_type = 'branch' AND b.tenant_id = ${t} AND b.id = a.scope_id
-  UNION ALL SELECT a.user_id, b.code, a.scope_type, NULL::text FROM a JOIN warehouses w ON a.scope_type = 'warehouse' AND w.tenant_id = ${t} AND w.id = a.scope_id JOIN branches b ON b.tenant_id = ${t} AND b.id = w.branch_id
-  UNION ALL SELECT a.user_id, b.code, a.scope_type, n.code FROM a JOIN branches n ON a.scope_type = 'org_unit' AND n.tenant_id = ${t} AND n.id = a.scope_id
+  SELECT a.user_id, b.code, a.scope_type, NULL::text AS nut FROM a JOIN branches b ON a.scope_type = 'branch' AND b.tenant_id = ${t} AND b.id::text = a.scope_id
+  UNION ALL SELECT a.user_id, b.code, a.scope_type, NULL::text FROM a JOIN warehouses w ON a.scope_type = 'warehouse' AND w.tenant_id = ${t} AND w.id::text = a.scope_id JOIN branches b ON b.tenant_id = ${t} AND b.id = w.branch_id
+  UNION ALL SELECT a.user_id, b.code, a.scope_type, n.code FROM a JOIN branches n ON a.scope_type = 'org_unit' AND n.tenant_id = ${t} AND n.id::text = a.scope_id
     JOIN branches b ON b.tenant_id = ${t} AND (b.unit_path = n.unit_path OR left(b.unit_path, length(n.unit_path) + 1) = n.unit_path || '/')`.execute(db)).rows;
 const key = (r) => `${r.user_id}|${r.scope_type}|${r.code}|${r.nut ?? ''}`;
 
