@@ -141,6 +141,13 @@ Lane nào sửa tệp chung cũng theo đúng luật dưới. Xung đột merge 
 | 2026-11-29 | T → R | <!-- [2026-11-29 03:35 PM Johnny Chu - Chu Hoàng Anh] S005-CC-1 — gói @bizcity/catalog + khung module con + module con Phân loại --> `tools/kiem-ranh-gioi.mjs` R-VAI: miễn `'catalog:read'` / `'catalog:write'` cho `packages/catalog/src/` như R-BANG đã miễn bảng trung lập (hiện hai dòng dùng `ranh-gioi: bỏ qua R-VAI`). | **xong** (R <!-- [2026-12-26 09:07 PM Johnny Chu - Chu Hoàng Anh] LANES 141 -->: R-VAI miễn `catalog:read` / `catalog:write` trong `packages/catalog/src/`; hai dòng bỏ qua trong `khung.ts` đã gỡ (PR này)) |
 | 2026-11-29 | T → R | `module-sdk` ModuleDef.migrations nhận **nhiều nguồn** (`MigrationSource[]`): gói catalog có một nguồn mỗi module con; nay app tự nối `catalog.sources`. Cần khi làm ML-2 (runtime cài). | **xong** (R <!-- [2026-12-26 10:40 PM Johnny Chu - Chu Hoàng Anh] LANES 142 -->: `migrations` nhận một hay nhiều thư mục, gộp thành một dãy theo tên tệp, trùng tên ⇒ `MODULE_MIGRATION_DUPLICATE` (PR này). Gói catalog có thể khai `migrations: [...]` thay cho app tự nối `catalog.sources` khi tên tệp các phần không trùng) |
 
+### Yêu cầu bổ sung 2026-12-31 (APP-DOC-KEY — nguồn bán hàng nối vào Kế toán)
+
+| Ngày | Từ → tới | Yêu cầu | Trạng thái |
+|---|---|---|---|
+| 2026-12-31 | open-ketoan → R | <!-- [2026-12-31 05:05 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY --> **APP-DOC-KEY** (chủ chốt 31/12): `ownDocument` (`core/actions.ts`) nhận thêm `<app>.<loại>:<id>`, đúng quy ước `doc_ref` ở AGENTS.md; chủ là đoạn trước dấu chấm hoặc hai chấm đầu tiên. Mã và 4 ca test đã xong ở máy người yêu cầu; chờ #1344 (cùng tệp) merge rồi mở PR. | chờ #1344 |
+| 2026-12-31 | open-ketoan → R | <!-- [2026-12-31 05:05 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY --> **APP-WRITE-DOOR** (chủ chốt 31/12: chuẩn hoá API cho ứng dụng sau này): `APP_WRITE_ROUTES` (`core/auth.ts`) đang là danh sách cứng. Đề xuất `registerAppWriteRoutes()` cho app chủ khai đường ghi dành cho khoá app lúc khởi động; bắt buộc khai hàm kiểm chủ sở hữu từng dòng; chưa khai ⇒ vẫn từ chối; chỉ thêm, không gỡ được đường của lõi. Dùng đầu tiên: `POST /api/v1/retail/facts` của open-ketoan. | chờ #1349 (cùng tệp), chờ R duyệt thiết kế |
+
 ### Yêu cầu bổ sung 2026-11-29 (S005-CC-3)
 
 | Ngày | Từ → tới | Yêu cầu | Trạng thái |

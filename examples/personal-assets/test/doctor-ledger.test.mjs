@@ -24,7 +24,8 @@ test('không có bài học khớp ⇒ pass nhưng nói rõ "not proof of safety
 
 test('sổ không đọc được ⇒ warn, KHÔNG pass; kèm cách sửa', async () => {
   const r = await check.run(fake((op) => (op === 'migrate.apply' ? rec(op, { search_status: 'unavailable', matched_cases: [] }) : rec(op))));
-  assert.equal(r.status, 'warn'); assert.match(r.message, /migrate\.apply/); assert.match(r.message, /NOT a pass/); assert.match(r.remedy, /open-silk checkout/);
+  // [2026-12-31 02:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 — doctor.mjs nói "open-backend checkout" từ L-325 (c2568efc); test còn chờ chữ cũ ⇒ đỏ trên mọi lõi
+  assert.equal(r.status, 'warn'); assert.match(r.message, /migrate\.apply/); assert.match(r.message, /NOT a pass/); assert.match(r.remedy, /open-backend checkout/);
 });
 
 test('thao tác rủi ro có bằng chứng cũ ⇒ fail, ghi mã bài học, nói không miễn được', async () => {
