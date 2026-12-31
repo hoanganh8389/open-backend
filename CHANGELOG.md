@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 bc03-template-helper -->
+- **personal-assets tests run on every core in the template's range again (L-328, STAB BC-03).** `ui.test.mjs` loaded the port-retry helper from the core, which published cores up to v0.9.18 do not have; the template now carries a minimal copy (`test/_port-retry.mjs`, kept compatible with the core's helper; a path outside the template folder is refused by TPL-5). DX-AT-03 reads the core version from its `packages/platform/package.json`: on ≥0.9.18 the core's RLS readiness check must pass; on older cores it may be absent, never anything but `pass` when present. Also: the doctor-ledger test still expected the old name "open-silk checkout" (red on every core since L-325), and the doctor's failure-ledger check asked its four operations one after another, so on a busy machine `run.mjs doctor` passed the 60 s the DX-AT-08 tests allow; the four lookups now run in parallel. Template digest and reuse receipt re-recorded.
+
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 
