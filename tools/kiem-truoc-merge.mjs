@@ -46,6 +46,9 @@ export const DANH_SACH = [
   // [2026-12-31 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 — thứ tự `build` gốc theo phụ thuộc workspace (#1350: server dựng trước catalog ⇒ cây sạch gãy); chặn, vài ms
   { ten: 'kiem-thu-tu-build --self-test', tep: T('kiem-thu-tu-build.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-thu-tu-build', tep: T('kiem-thu-tu-build.mjs') },
+  // [2026-12-31 08:57 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 — a migration the PR adds is numbered above the newest of its folder on the merge-base; chặn
+  { ten: 'kiem-so-migration --self-test', tep: T('kiem-so-migration.mjs'), doi: ['--self-test'] },
+  { ten: 'kiem-so-migration', tep: T('kiem-so-migration.mjs'), doi: ['--base', '{base}'] },
   // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — dấu xung đột merge (`<<<<<<<` / `>>>>>>>` / `|||||||` đầu dòng) trong tệp chữ được git theo dõi; chặn.
   //   #1245: một lần merge main để sót dấu trong CHANGELOG.md, đã commit + push mà cổng vẫn ĐẠT
   { ten: 'kiem-dau-xung-dot', tep: T('kiem-dau-xung-dot.mjs') },

@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 08:59 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 -->
+- **Multi-site migrate no longer skips pending migrations (L-381).** `migrateSites` called a site up to date when its newest applied core file had the newest file's name: a core file numbered below it, or a module migration added through `extra` with core unchanged, never reached any site, without a word. It now asks each site's database for its pending core files and, through the new `extraPending` (site CLI `migratePending`, built with the new `pendingModuleMigrations`), for pending module files. **Breaking:** `extra` without `extraPending` ⇒ every site runs the migrate path, reported as `MODULE_PENDING_UNKNOWN` (UPGRADING §2b). New gate check `kiem-so-migration`: a migration a PR adds must be numbered above the newest file of its folder on the merge-base. Test: `packages/platform/test/l381-site-late-migration.test.mjs`.
 <!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 list-query-backslash-roundtrip -->
 - **List filter links keep `in` / `nin` values that end in a backslash (L-339).** `['a\\', 'b']` used to come back as `['a,b']` after `formatListQuery` ⇒ `parseListQuery`, so an export could filter differently from the screen. Only a run of backslashes directly before a comma changes meaning; older links without one parse as before (UPGRADING-AFTER-0.9.18 §18).
 <!-- [2026-12-31 07:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 -->

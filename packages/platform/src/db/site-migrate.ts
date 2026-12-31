@@ -17,7 +17,7 @@
 import path from 'node:path';
 import pg from 'pg';
 import { guardClient } from './site.js'; // [2026-12-10 07:37 PM Johnny Chu - Chu Hoàng Anh] L-204
-import { appliedSchemaVersion, requiredSchemaVersion, runMigrations } from './migrate.js';
+import { appliedSchemaVersion, pendingMigrations, requiredSchemaVersion, runMigrations } from './migrate.js';
 import { adminUrlFor, provisionerConfig } from './site-provisioner.js';
 import { controlPool, decryptSiteSecret, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
 import { ensureSystemLogin, ensureSystemRole } from './runtime-role.js'; // [2026-12-31 03:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1
@@ -43,6 +43,9 @@ export interface SiteMigrateResult {
   /** Bản sao lưu tạo trước khi nâng (để lùi). */
   backup?: string;
   error?: string;
+  // [2026-12-31 09:33 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) — why a site took the migrate path when nothing said it had to
+  /** `MODULE_PENDING_UNKNOWN`: `extra` was given without `extraPending`, so whether module files are pending is unknown; the site ran the migrate path to be safe. */
+  reason?: 'MODULE_PENDING_UNKNOWN';
 }
 
 /**
@@ -54,6 +57,8 @@ export interface SiteMigrateReport {
   template: { db: string; applied: string[] };
   sites: SiteMigrateResult[];
   failed: number;
+  /** Notes for the operator, one per cause (e.g. `MODULE_PENDING_UNKNOWN` with what to do). */
+  notes?: { code: string; hint: string }[];
 }
 
 /**
@@ -73,6 +78,9 @@ export interface MigrateSitesOptions {
   dir?: string;
   /** Migration module trên một database (lớp gọi truyền vào: module SDK nằm ở apps/api). Trả tên đã áp. */
   extra?: (connectionString: string, log: (m: string) => void) => Promise<string[]>;
+  // [2026-12-31 09:33 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) — the module files `extra` would still apply on that database; without it, no site with `extra` counts as up to date
+  /** Module migrations still pending on a database (what `extra` would apply). Missing while `extra` is set ⇒ every site runs the migrate path (`MODULE_PENDING_UNKNOWN`). */
+  extraPending?: (connectionString: string) => Promise<string[]>;
   /** Cách sao lưu; trống = pg_dump vào `backupDir`. */
   backup?: SiteBackup;
   backupDir?: string;
@@ -120,6 +128,22 @@ const shortError = (err: unknown): string => String((err as Error)?.message ?? e
  * @bizcity-role DAT ADP
  */
 export const pgDumpAvailable = pgToolsAvailable;
+
+// [2026-12-31 08:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 — up to date = nothing pending in the site's own database, not "newest applied name = newest file":
+//   a pending file numbered below the newest applied one was skipped on every site without a word.
+// [2026-12-31 09:33 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) — the same for module files: asked through `extraPending`; `extra` without it ⇒ unknown, never up to date
+type Freshness = 'up-to-date' | 'pending' | 'MODULE_PENDING_UNKNOWN';
+async function freshness(r: Row, required: string, opts: MigrateSitesOptions): Promise<Freshness> {
+  if (r.schema_version !== required || (r.status !== 'active' && r.status !== 'suspended')) return 'pending';
+  const url = adminUrlFor(r.db_name);
+  try {
+    if ((await pendingMigrations(undefined, { connectionString: url, ...(opts.dir ? { dir: opts.dir } : {}) })).length) return 'pending';
+    if (!opts.extra) return 'up-to-date';
+    if (!opts.extraPending) return 'MODULE_PENDING_UNKNOWN';
+    return (await opts.extraPending(url)).length ? 'pending' : 'up-to-date';
+  } catch { return 'pending'; } // nuot-loi: database not reachable ⇒ take the migrate path, which records the error on the site
+}
+const MODULE_PENDING_HINT = 'migrateSites was given extra without extraPending, so pending module migrations cannot be seen: every site ran backup + upgrading + extra. Pass extraPending (site CLI: migratePending), e.g. built from pendingModuleMigrations, so up-to-date sites are left alone.';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -172,10 +196,11 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
   // 2–3. site cần nâng → upgrading
   const results: SiteMigrateResult[] = [];
   const todo: Row[] = [];
+  const unknown = new Set<string>(); // [2026-12-31 09:33 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
   for (const r of chosen) {
-    if (r.schema_version === required && (r.status === 'active' || r.status === 'suspended')) {
-      results.push({ slug: r.slug, siteId: r.id, outcome: 'up-to-date', applied: [], schemaVersion: r.schema_version });
-    } else todo.push(r);
+    const f = await freshness(r, required, opts);
+    if (f === 'up-to-date') results.push({ slug: r.slug, siteId: r.id, outcome: 'up-to-date', applied: [], schemaVersion: r.schema_version });
+    else { todo.push(r); if (f === 'MODULE_PENDING_UNKNOWN') unknown.add(r.id); }
   }
   if (todo.length) {
     await ctl.query(
@@ -194,7 +219,7 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
 
   // 4. từng site
   for (const r of todo) {
-    const res: SiteMigrateResult = { slug: r.slug, siteId: r.id, outcome: 'failed', applied: [], schemaVersion: r.schema_version };
+    const res: SiteMigrateResult = { slug: r.slug, siteId: r.id, outcome: 'failed', applied: [], schemaVersion: r.schema_version, ...(unknown.has(r.id) ? { reason: 'MODULE_PENDING_UNKNOWN' as const } : {}) };
     const url = adminUrlFor(r.db_name);
     try {
       if (backup) {
@@ -227,5 +252,7 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
   }
   invalidateSiteCache();
   results.sort((a, b) => a.slug.localeCompare(b.slug));
-  return { required, template: { db: templateDb ?? '', applied: templateApplied }, sites: results, failed: results.filter((x) => x.outcome === 'failed').length };
+  const notes = unknown.size ? [{ code: 'MODULE_PENDING_UNKNOWN', hint: MODULE_PENDING_HINT }] : [];
+  if (notes.length) log(`MODULE_PENDING_UNKNOWN: ${MODULE_PENDING_HINT}`);
+  return { required, template: { db: templateDb ?? '', applied: templateApplied }, sites: results, failed: results.filter((x) => x.outcome === 'failed').length, ...(notes.length ? { notes } : {}) };
 }

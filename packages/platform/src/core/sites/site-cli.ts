@@ -49,7 +49,8 @@ export type SiteMigrateExtras = (connectionString: string, log: (m: string) => v
  * Options for the `site` CLI: optional per-database extra migration step supplied by the app.
  * @bizcity-role CTR DEV
  */
-export interface SiteCliOptions { migrateExtras?: SiteMigrateExtras }
+// [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) — module files still pending on a database; without it every site runs the migrate path (MODULE_PENDING_UNKNOWN)
+export interface SiteCliOptions { migrateExtras?: SiteMigrateExtras; migratePending?: (connectionString: string) => Promise<string[]> }
 
 type Args = { _: string[]; [flag: string]: string | boolean | string[] };
 
@@ -122,6 +123,7 @@ export async function siteCommand(argv: string[], o: SiteCliOptions = {}): Promi
       report = await migrateSites({
         ...(slugs.length ? { slugs } : {}),
         ...(o.migrateExtras ? { extra: o.migrateExtras } : {}),
+        ...(o.migratePending ? { extraPending: o.migratePending } : {}), // [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
         ...(typeof args['backup-dir'] === 'string' ? { backupDir: args['backup-dir'] } : {}),
         skipBackup: args['skip-backup'] === true,
         ...(drain !== undefined ? { drainMs: drain * 1000 } : {}),
@@ -238,6 +240,8 @@ function printReport(r: SiteMigrateReport): void {
   for (const s of r.sites) {
     console.log(`${s.slug.padEnd(30)} ${mark[s.outcome].padEnd(10)} ${String(s.applied.length).padStart(3)} migration  ${s.backup ?? ''}${s.error ? `\n    ${s.error}` : ''}`);
   }
+  for (const n of r.notes ?? []) console.log(`
+! ${n.code}: ${n.hint}`); // [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
   console.log(r.failed ? `\n✗ ${r.failed} site lỗi: đang bị chặn (503 SITE_MIGRATION_FAILED). Sửa rồi chạy lại cùng lệnh; lùi = khôi phục bản sao lưu ở trên.` : `\n✓ Xong ${r.sites.length} site.`);
 }
 

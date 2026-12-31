@@ -14,6 +14,7 @@ copy of production before you switch.
 
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
+2b. <!-- [2026-12-31 09:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 --> Multi-site apps with `migrateExtras`: pass `migratePending` too, or every `site migrate` run takes every site through backup and the upgrading window (§2b).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
 3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
@@ -61,6 +62,17 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 2b. Multi-site: `site migrate` runs every site until the app passes `extraPending` (L-381)
+
+<!-- [2026-12-31 09:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) -->
+> **Breaking for every multi-site app that passes `migrateExtras` / `extra`.** Until you add the probe, **each** `site migrate` run takes **every** site through backup, the upgrading window (503 `SITE_UPGRADING` for the drain time) and your `extra` step, even when nothing is pending.
+
+- **Why.** `migrateSites` used to call a site up to date when its newest applied core file had the newest file's name. A module migration your app added (core unchanged) never ran on any site, and a core file numbered below the newest one was skipped too, without a word.
+- **Now.** Each site's own database is asked what is pending. For core files that needs nothing from you. For module files, core cannot see inside `extra`, so without a probe it treats them as unknown: the site result carries `reason: 'MODULE_PENDING_UNKNOWN'` and the report has `notes: [{ code: 'MODULE_PENDING_UNKNOWN', hint }]` (the CLI prints it).
+- **What to do.** Pass the probe next to the step: `runSiteCli(argv, { migrateExtras, migratePending })`, or `migrateSites({ extra, extraPending })`. `migratePending(url)` returns the module files still pending on that database; build it from `pendingModuleMigrations(key, dir, { connectionString: url })` (read-only, same names and order as `runModuleMigrations`) for each module your `extra` runs.
+- **Also.** Number a new migration above the newest file of its folder on main; the gate (`kiem-so-migration`) refuses a lower number.
+- Test: `packages/platform/test/l381-site-late-migration.test.mjs`.
 
 ### 3a. A module migration may not switch role (L-344)
 
