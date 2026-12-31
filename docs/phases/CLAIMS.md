@@ -37,6 +37,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L2 | LEAN-CHANGED: kiem-lean-code --changed chặn trong kiem:truoc-merge (nợ mới / tăng trong tệp PR đụng); lane đụng tệp nào trả nợ tệp đó <!-- [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED --> | tools/kiem-truoc-merge.mjs, tools/lean-code/README.md, CONTRIBUTING.md | fix/ob-l2-lean-changed-blocking | xong (PR này) | 2026-12-31 |
 | OB-L3 | ob12-job-timeout ca "trong giờ" hỏng trên main từ khi pool có statement_timeout mặc định 60 s (L-324): so với giá trị của pool thay cho '0' <!-- [2026-12-31 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 --> | packages/platform/test/ob12-job-timeout.test.mjs | `fix/job-timeout-test-pool-default` · #1337 | xong trong #1337 | 2026-12-31 |
 | OB-L2 | L-326: be-mat so dạng chuẩn — thứ tự union / khoá đối tượng không phải đổi API (tuple, tham số, overload giữ nguyên) <!-- [2026-12-31 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 --> | tools/be-mat.mjs, tools/lib/type-order.mjs, packages/platform/test/be-mat.test.mjs | fix/ob-l2-be-mat-order | xong (PR này) | 2026-12-31 |
 | OB-L3 | Tiếp L-325: kiem-ten-cu quét cả examples/ (OB-L0 2026-12-31); sửa personal-assets, h2-reference-host, web <!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 --> | tools/kiem-ten-cu.mjs, examples/{personal-assets,h2-reference-host,web}/*, docs/receipts/tai-dung/examples--*.json | `fix/kiem-ten-cu-examples` · #1331 | xong trong #1331 | 2026-12-31 |
