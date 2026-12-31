@@ -69,7 +69,7 @@ Not in v1 (exist in open-ketoan, no portable module reads them yet): products, w
 
 ## 5. Degradation (already in code, L-336)
 
-A missing view is judged on its own: degraded when the manifest's `degradation` names the view itself, the capability that provides it (`bizcity_read.ledger_*` ⇒ `ledger.query`), or the blanket `data.read-views`; otherwise READ_VIEW_MISSING. The view ⇒ capability table (`READ_VIEW_CAPABILITY` in `packages/platform/src/core/module-plan.ts`) moves into the catalogue file when this contract is accepted.
+A missing view is judged on its own: degraded when the manifest's `degradation` names the view itself, the capability that provides it (`bizcity_read.ledger_*` ⇒ `ledger.query`), or the blanket `data.read-views`; otherwise READ_VIEW_MISSING. The view ⇒ capability table (`READ_VIEW_CAPABILITY` in `packages/platform/src/core/read-view-plan.ts`, merged in #1344 as 66db3fd4) moves into the catalogue file when this contract is accepted. <!-- [2026-12-31 05:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 read-view contract — the table's file after #1344 -->
 
 ## 6. Open questions
 
