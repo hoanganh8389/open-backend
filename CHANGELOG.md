@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 02:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off -->
+- **Modules an app loads itself in `extend` are no longer reported off (L-393, regression of L-318 / L-323).** A module installed in `module_registry` that the server did not load counted as off for that server, so a UAR app that loads its own modules in `createServer({ extend })` (open-ketoan's phân hệ) got 403 `MODULE_DISABLED` on every request. With `extend`, installed modules the server did not load are no longer off; a module the server planned but could not load, and a module only another server in the process loaded, are still off. A server without `extend` is unchanged. Test: `packages/server/test/extend-modules-off.test.mjs`.
 <!-- [2027-01-01 12:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 (OB-L0 cấp số) -->
 - **A web-shell test failure in the gate keeps its error text (L-391).** `kiem-web-shell-test` used to print only `not ok <n> - <file>`, so two failures under gate load (`loc-cot`, `tim-ban-ghi`) could not be diagnosed. On a failure it now writes the full TAP of every failing file, plus stderr, to `<OS temp>/kiem-web-shell-test-*/hong.tap` and prints the path. No time limit changed. Test: `packages/platform/test/l391-web-shell-test-tap.test.mjs`.
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
