@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 -->
+- **Breaking: a module migration may not switch role (L-344).** `runModuleMigrations` refuses the run with `MODULE_MIGRATION_ROLE_SWITCH` (file, line, statement; nothing applied) when a pending module file has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION` or `set_config('role' | 'session_authorization', …)`, also inside `DO` blocks and in the literals after `EXECUTE`; comments, strings and a `role` column are not counted. Such a statement left `mod_<key>_owner` for the installer's role. Same rule in the gate: `tools/kiem-module-doi-vai.mjs`. Core and app migrations are not affected. Upgrade notes §3a.
 <!-- [2026-12-31 07:26 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 -->
 - **The one-action-set check follows helpers (L-343).** `kiem-action-mot-lan` finds the action list in `const actions = [` or in the list `serverActions` returns, and checks every local helper that list calls the same way, so a `*Actions(` factory moved into a helper is still blocked.
 <!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->

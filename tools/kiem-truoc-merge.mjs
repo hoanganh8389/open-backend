@@ -80,6 +80,9 @@ export const DANH_SACH = [
   // Cần dist (sau `pnpm run build`).
   { ten: 'kiem-css --check', tep: T('kiem-css.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'kiem-uif', tep: T('kiem-uif.mjs'), nhom: 'sau' },
+  // [2026-12-31 07:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — migration module / ví dụ / khuôn không đổi vai (cùng hàm của runModuleMigrations, đọc dist); chặn
+  { ten: 'kiem-module-doi-vai --self-test', tep: T('kiem-module-doi-vai.mjs'), doi: ['--self-test'], nhom: 'sau' },
+  { ten: 'kiem-module-doi-vai', tep: T('kiem-module-doi-vai.mjs'), nhom: 'sau' },
   { ten: 'kiem-mo-hinh', tep: T('kiem-mo-hinh.mjs'), nhom: 'sau' },
   { ten: 'api-surface --check', tep: T('api-surface.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'be-mat --check', tep: T('be-mat.mjs'), doi: ['--check'], nhom: 'sau' },
