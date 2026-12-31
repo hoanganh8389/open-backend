@@ -113,3 +113,20 @@ test('runtime login + system login made by ensureSystemLogin: withSystemScope ru
   } finally { await c.query(`DROP OWNED BY ${RT}_sys`).catch(() => undefined); // [2026-12-31 04:42 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 — its CONNECT on this database, or the DROP ROLE below fails
     await c.query(`DROP ROLE IF EXISTS ${RT}_sys`).catch(() => undefined); await c.query(`DROP ROLE IF EXISTS ${RT}`).catch(() => undefined); await c.end(); }
 });
+
+// [2026-12-31 04:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — 0042 applied but its role gone (restore onto another server, dropped by hand): RLS honours 'all' for
+//   nobody, so withSystemScope must fail loudly (NOT_READY SYSTEM_SCOPE_NOT_MEMBER) instead of running fn and returning 0 tenant rows. migrate (ensureSystemRole) brings it back.
+test('system role missing after 0042 ⇒ withSystemScope fails loudly; ensureSystemRole recreates it and the scope works again', { skip }, async () => {
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  const sys = (await c.query('SELECT public.bizcity_system_role() AS r')).rows[0].r;
+  try {
+    await c.query(`DROP ROLE ${sys}`);
+    const e = await withSystemScope(db, 'events.dispatch', (tx) => notes(tx)).then((r) => ({ ran: r }), (x) => ({ err: x?.details?.reason ?? String(x) }));
+    assert.deepEqual(e, { err: 'SYSTEM_SCOPE_NOT_MEMBER' }, 'never a silent run with 0 tenant rows');
+  } finally {
+    const { ensureSystemRole } = await import('../dist/db/runtime-role.js');
+    assert.equal(await ensureSystemRole(url), sys);
+    await c.end();
+  }
+  assert.deepEqual(await withSystemScope(db, 'events.dispatch', (tx) => notes(tx)), ['a', 'b', 'he-thong', 'he-thong-ghi']);
+});

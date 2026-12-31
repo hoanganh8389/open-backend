@@ -20,6 +20,7 @@ import pg from 'pg';
 import { unregisterSitePool, guardClient } from './site.js';
 // [2026-12-31 04:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K1 — ddl / connectAdmin dùng chung từ site-provisioner (bỏ bản chép)
 import { connectAdmin, ddl, provisionerConfig } from './site-provisioner.js';
+import { dropSystemAccess } from './runtime-role.js'; // [2026-12-31 04:45 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331)
 import { controlPool, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
 
 /**
@@ -262,7 +263,7 @@ export async function sweepSites(opts: { now?: number; dryRun?: boolean } = {}):
         await controlPool().query('UPDATE sites SET previous_db = NULL, updated_at = now() WHERE id = $1', [s.id]);
       }
       if (a.kind === 'purge_deleted') {
-        if (s.db_app_role) await ddl(c, 'DROP ROLE IF EXISTS %I, %I', `${s.db_app_role}_sys`, s.db_app_role); // [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 — the site's system login goes with it
+        if (s.db_app_role) await dropSystemAccess(c, s.db_app_role).then(() => ddl(c, 'DROP ROLE IF EXISTS %I', s.db_app_role!)); // [2026-12-31 04:45 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 — the site's system login and system role go with it
         await controlPool().query('DELETE FROM site_domains WHERE site_id = $1', [s.id]);
         await controlPool().query('UPDATE sites SET purged_at = now(), db_secrets_enc = NULL, updated_at = now() WHERE id = $1', [s.id]);
       }

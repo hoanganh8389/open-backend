@@ -108,13 +108,16 @@ export async function withSystemScope<T>(conn: Db, reason: SystemScopeReason | A
     //   peer-delivery T22 measured the extra one). OFFSET 0 keeps the mode computed BEFORE the role changes; 'none' leaves the scope off.
     const p = (await sql<{ prev: string; sys: string | null; mode: ScopeMode; st: string; ro: string }>`SELECT m.prev, m.sys, m.mode, m.st, m.ro,
         set_config('role', CASE WHEN m.mode = 'switch' THEN session_user::text ELSE current_setting('role') END, true) AS role_now,
-        set_config('bizcity.tenant_scope', CASE WHEN m.mode = 'none' THEN '' ELSE 'all' END, true) AS scope_on
+        set_config('bizcity.tenant_scope', CASE WHEN m.mode IN ('none', 'missing') THEN '' ELSE 'all' END, true) AS scope_on
       FROM (SELECT current_user::text AS prev, s.sys,
-          CASE WHEN s.sys IS NULL OR to_regrole(s.sys) IS NULL THEN 'legacy'
+          CASE WHEN s.sys IS NULL THEN 'legacy' WHEN to_regrole(s.sys) IS NULL THEN 'missing'
                WHEN pg_has_role(current_user, s.sys, 'MEMBER') THEN 'member'
                WHEN pg_has_role(session_user, s.sys, 'MEMBER') THEN 'switch' ELSE 'none' END AS mode,
           current_setting('statement_timeout') AS st, current_setting('transaction_read_only') AS ro
         FROM (SELECT CASE WHEN to_regproc('public.bizcity_system_role') IS NULL THEN NULL ELSE public.bizcity_system_role() END AS sys) s OFFSET 0) m`.execute(tx)).rows[0]!;
+    // [2026-12-31 04:45 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — 0042 applied but its role is gone (a restore onto another server, a role dropped by hand):
+    //   RLS then honours 'all' for nobody, so say so instead of returning 0 rows.
+    if (p.mode === 'missing') throw notMember(`vai hệ thống ${p.sys} không còn trên máy chủ — chạy migrate để tạo lại`);
     if (p.mode === 'none') {
       outside = { st: p.st, ro: p.ro === 'on' };
       return VIA_POOL;
@@ -152,5 +155,5 @@ const notMember = (why: string, cause?: unknown) => Errors.notReady(`Phạm vi h
   ...(cause ? { cause: (cause as Error).message } : {}),
 });
 
-type ScopeMode = 'legacy' | 'member' | 'switch' | 'none';
+type ScopeMode = 'legacy' | 'member' | 'switch' | 'none' | 'missing';
 const VIA_POOL: unique symbol = Symbol('bizcity.systemScope.viaPool');

@@ -197,10 +197,28 @@ export async function ensureSystemRole(connectionString: string, opts: { renew?:
     const sys = await systemRoleOf(c);
     if (!sys) return null;
     const st = (await c.query<{ has: boolean; sup: boolean; v: number }>("SELECT to_regrole($1) IS NOT NULL AS has, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS sup, current_setting('server_version_num')::int AS v", [sys])).rows[0]!;
-    if (!st.has) await createIgnoringRace(c, () => ddl(c, 'CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE', sys));
+    if (!st.has) await createIgnoringRace(c, () => ddl(c, 'CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE', sys).catch(noCreateRole(sys))); // [2026-12-31 04:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — no CREATEROLE ⇒ coded stop
     if (!st.sup) await grantSystemRoleToOwner(c, sys, st.v);
     return sys;
   } finally { await c.end(); }
+}
+
+// [2026-12-31 04:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — without CREATEROLE the system role cannot be made: say so with the remedy (as migration 0042 does), never go on without it.
+const noCreateRole = (sys: string) => (e: unknown): never => {
+  if ((e as { code?: string }).code !== '42501') throw e;
+  throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `BIZCITY_SYSTEM_ROLE_CREATE: the migrate login cannot create the system role "${sys}" (needs CREATEROLE): as a superuser run CREATE ROLE ${sys} NOLOGIN; GRANT ${sys} TO <migrate login> WITH ADMIN OPTION; then migrate again`);
+};
+
+/**
+ * Drop what H1 made for runtime role `role` on this server: its system login `<role>_sys` and the system role(s) that login belongs to
+ * (the database's own `bizcity_sys_…`). For a site purge, after its database is gone: a role lives on the whole server and would otherwise pile up.
+ * Call with an admin connection. Unknown names are ignored.
+ * @bizcity-role GRD DAT RNT
+ */
+export async function dropSystemAccess(c: Q, role: string): Promise<void> {
+  const login = systemLoginName(role);
+  const sys = (await c.query<{ r: string }>("SELECT r.rolname AS r FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = $1 AND r.rolname LIKE 'bizcity\\_sys\\_%'", [login])).rows.map((x) => x.r);
+  for (const r of [...sys, login]) await ddl(c, 'DROP ROLE IF EXISTS %I', r);
 }
 
 /** Name of the database's system role, or null before 0042. */

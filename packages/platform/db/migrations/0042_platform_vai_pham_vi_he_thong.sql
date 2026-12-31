@@ -29,6 +29,11 @@ BEGIN
     BEGIN
       EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE', r);
     EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; -- a parallel migrate of the same database created it at the same moment
+    -- [2026-12-31 04:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — no CREATEROLE (some hosted PostgreSQL): stop with a code and the remedy; the whole file rolls back,
+    --   so the policy stays as it was and the migration stays pending (writes held, #1279). Never a database without its system role.
+    WHEN insufficient_privilege THEN
+      RAISE EXCEPTION 'BIZCITY_SYSTEM_ROLE_CREATE: % cannot create the system role % (needs CREATEROLE)', current_user, r
+        USING ERRCODE = 'insufficient_privilege', HINT = format('as a superuser (or a login with CREATEROLE) run: CREATE ROLE %I NOLOGIN; GRANT %I TO %I WITH ADMIN OPTION; then migrate again', r, r, current_user);
     END;
   END IF;
   IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
