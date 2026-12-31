@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { ERROR_CODES, type ErrorReason } from '@bizcity/contracts';
-import { db, type Db } from '../db/client.js';
+import { sideDb, type Db } from '../db/client.js'; // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — side pool
 import type { ActionContext } from './actions.js';
 import type { AuthContext } from './auth.js';
 import { AppError, Errors } from './errors.js';
@@ -98,7 +98,8 @@ export async function enterTenant(tx: Db, tenantId: string): Promise<void> {
  */
 export async function throttleHit(kind: P.ThrottleKind, parts: string[], nowSec: number): Promise<number> {
   const w = P.windowStart(nowSec, P.THROTTLES[kind].windowSec);
-  const r = await sql<{ n: number }>`SELECT bizcity_auth_throttle_hit(${P.bucketHash(kind, parts)}, ${w}) AS n`.execute(db);
+  // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — on the side pool: called while an action's transaction holds a runtime connection (sign-in, token, forgot, register)
+  const r = await sql<{ n: number }>`SELECT bizcity_auth_throttle_hit(${P.bucketHash(kind, parts)}, ${w}) AS n`.execute(sideDb);
   return Number(r.rows[0]?.n ?? 0);
 }
 // [2026-12-05 03:05 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE-2 — đếm + quyết bộ hãm một lần (quên mật khẩu, đăng ký, cửa mang mã): vượt ⇒ 429 AUTH_THROTTLED + Retry-After
