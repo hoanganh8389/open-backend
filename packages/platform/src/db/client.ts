@@ -25,6 +25,7 @@ import { traceDbQuery } from '../core/tracing.js';
 // [2026-11-29 02:49 PM Johnny Chu - Chu Hoàng Anh] S006-I1-2 — Bàn soi (ADR-0006): câu SQL theo nơi gọi, chỉ trong bộ nhớ; tắt ⇒ trả về ngay
 import { inspectDbQuery } from '../inspect/collector.js';
 import { runtimePoolTimeouts, withDbTimeout } from './timeouts.js';
+import { endSystemPools } from './system-pool.js';
 import { DEFAULT_SITE_ID, endAllSitePools, guardPoolClient, LAZY_POOL, poolOf, registerSitePool, watchPoolErrors } from './site.js';
 import { provideCapability } from '../core/capabilities.js';
 // [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): giao dịch theo đơn vị: pool đặt bizcity.tenant_id (RLS) mỗi lần mượn kết nối
@@ -93,7 +94,8 @@ async function checkout(): Promise<pg.PoolClient> {
 }
 const tenantPool = {
   connect: (): Promise<pg.PoolClient> => withDbTimeout(checkout(), env.DB_CONNECT_TIMEOUT_MS, 'checkout', (c) => c.release(new Error('checkout timed out'))),
-  end: () => endAllSitePools(),
+  // [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system pools close with the runtime pools
+  end: async () => { await Promise.all([endAllSitePools(), endSystemPools()]); },
 };
 
 /**
