@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 06:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) -->
+- **Instance backup reads every tenant under FORCE row security and proves its counts (L-333).** `pg_dump` runs with `--enable-row-security` and `tenant_scope = all` (the dump child's environment only). Counts are taken in system scope and compared with the rows inside the dump; a mismatch refuses the backup (`UAR_BACKUP_INVALID BACKUP_ROW_COUNT`). Who may back up: the owner or a member of the system role (`BACKUP_SYSTEM_SCOPE` otherwise). New optional `InstancePgTools.dumpRows`.
+
 <!-- [2026-12-31 09:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 -->
 - **The web-shell test suite runs in the merge gate (L-386).** #1329 added the i18n key `sync.peer.firstPacketHint`, which breaks the snake_case key rule, so `i18n-shell.test` went red on main while the gate stayed green: the gate ran no web-shell node tests. The key is now `sync.peer.first_packet_hint` (vi, en, sync-peers), and the new gate step `kiem-web-shell-test` runs all of `packages/web-shell/test` on the test database (673 tests, ~150 s); missing `TEST_DATABASE_URL` or skipped tests give SKIP, never PASS.
 <!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 -->
