@@ -10,7 +10,6 @@
   "type": "module",
   "exports": {
     "./*": {
-      "development": "./src/*.ts",
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
     }
@@ -25,7 +24,7 @@
     "fastify-type-provider-zod": "7.0.0",
     "jose": "5.9.6",
     "yaml": "2.9.1",
-    "@bizcity/contracts": "workspace:*"
+    "@bizcity/contracts": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr04-p5o5Hz/tgz/bizcity-contracts-0.9.18.tgz"
   },
   "optionalDependencies": {
     "@opentelemetry/context-async-hooks": "2.12.0",

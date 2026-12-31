@@ -9,17 +9,15 @@
 --     · the system login `<runtime role>_sys` that `migrate` creates next to the runtime login (APP_RUNTIME_PASSWORD);
 --     (withSystemScope under DB_SET_ROLE from the owner login switches back to that login for its fixed queries.)
 --   The runtime role is never a member: setting 'all' there gives nothing beyond its tenant.
---   One role PER DATABASE: `bizcity_sys_<12 hex>`, picked here from the database name and then FIXED in bizcity_system_role() (a rename or a restore keeps it;
---   a site cloned from the template gets its own name from the site provisioner). Two installs on one PostgreSQL server never share it. The role has no
+--   One role PER DATABASE: `bizcity_sys_<12 hex>` from the database name (bizcity_system_role(), below). Two installs on one PostgreSQL server never share it. The role has no
 --   table rights of its own and no login; membership is the whole point. Needs CREATEROLE, as the runtime role does. A restore onto another server: `migrate` creates the role again (ensureSystemRole).
 -- =============================================================================
-DO $$ BEGIN
--- [2026-12-31 04:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the name comes only from the database name (no clock): migrating the same database again gives the same schema (AT-28 B4).
-  IF to_regproc('public.bizcity_system_role') IS NULL THEN
-    EXECUTE format('CREATE FUNCTION public.bizcity_system_role() RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS %L',
-                   format('SELECT %L::text', 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12)));
-  END IF;
-END $$;
+-- [2026-12-31 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the name is computed from the CURRENT database name, the same function body in every database: two databases share
+--   no role, a database cloned from the template gets its own without any step, a dump restored under another name gets that name's role, and the
+--   core objects are byte-identical between installs (AT-30). A database RENAMED by hand needs `migrate` to create the role of its new name; until then
+--   system scope fails loudly (NOT_READY SYSTEM_SCOPE_NOT_MEMBER), never 0 rows. Always 24 characters (63-byte limit), reproducible (AT-28 B4).
+CREATE OR REPLACE FUNCTION public.bizcity_system_role() RETURNS text LANGUAGE sql STABLE PARALLEL SAFE
+  AS $f$ SELECT 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12) $f$;
 COMMENT ON FUNCTION public.bizcity_system_role() IS 'Tên vai hệ thống của database này: thành viên của nó mới mở được bizcity.tenant_scope = ''all'' (0042, H1).';
 
 DO $$

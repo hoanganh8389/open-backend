@@ -185,15 +185,13 @@ export function systemLoginPassword(runtimePassword: string): string {
  * The database's system role (0042): create it again if it is missing (a restore onto another server), and make the connecting owner a member. The role
  * itself has no table rights: its members do (the owner, the system login, which is also in the runtime role). Returns the role name, or null before
  * core migration 0042. Call with the owner connection after migrations.
- * `renew`: give this database a NEW system role name first — a database cloned from a template (site provisioner) must not share the template's role.
  * @bizcity-role GRD DAT RNT
  */
-export async function ensureSystemRole(connectionString: string, opts: { renew?: boolean } = {}): Promise<string | null> {
+export async function ensureSystemRole(connectionString: string): Promise<string | null> {
   // [2026-12-31 04:32 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — split into small steps (lean-code: no new debt); same behaviour
   const c = guardClient(new pg.Client({ connectionString }));
   await c.connect();
   try {
-    if (opts.renew && await systemRoleOf(c)) await c.query(RENEW_SYSTEM_ROLE_SQL);
     const sys = await systemRoleOf(c);
     if (!sys) return null;
     const st = (await c.query<{ has: boolean; sup: boolean; v: number }>("SELECT to_regrole($1) IS NOT NULL AS has, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS sup, current_setting('server_version_num')::int AS v", [sys])).rows[0]!;
@@ -225,9 +223,6 @@ export async function dropSystemAccess(c: Q, role: string): Promise<void> {
 async function systemRoleOf(c: pg.Client): Promise<string | null> {
   return (await c.query<{ r: string | null }>(SYSTEM_ROLE_SQL)).rows[0]!.r;
 }
-
-/** A clone gets its own role name, from its own database name only (no clock: migrating again gives the same schema). Same body shape as migration 0042. */
-const RENEW_SYSTEM_ROLE_SQL = "DO $$ BEGIN EXECUTE format('CREATE OR REPLACE FUNCTION public.bizcity_system_role() RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS %L', format('SELECT %L::text', 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12))); END $$";
 
 /** Run a CREATE ROLE; another process that created the same role at the same moment is fine (42710 / 23505), anything else is thrown. */
 async function createIgnoringRace(c: pg.Client, create: () => Promise<unknown>, onRace: () => Promise<unknown> = async () => undefined): Promise<void> {

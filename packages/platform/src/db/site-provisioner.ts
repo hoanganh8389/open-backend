@@ -156,11 +156,11 @@ export async function ddl(c: pg.Client, template: string, ...args: string[]): Pr
   const r = await c.query<{ q: string }>('SELECT format($1, VARIADIC $2::text[]) AS q', [template, args]);
   await c.query(r.rows[0]!.q);
 }
-// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — a new site database: CONNECT for the app role, its OWN system role (not the template's) and the system login <app role>_sys
+// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — a new site database: CONNECT for the app role, its OWN system role (its own name, not the template's) and the system login <app role>_sys
 //   (password derived from the site password, rights of the app role): withSystemScope of this site runs on it; the app role is never a member.
 async function grantSiteAccess(admin: pg.Client, dbName: string, appRole: string, password: string): Promise<void> {
   await ddl(admin, 'GRANT CONNECT ON DATABASE %I TO %I', dbName, appRole);
-  await ensureSystemRole(adminUrlFor(dbName), { renew: true });
+  await ensureSystemRole(adminUrlFor(dbName)); // [2026-12-31 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the role of the new database name (the function computes it)
   await ensureSystemLogin(adminUrlFor(dbName), appRole, password);
 }
 
