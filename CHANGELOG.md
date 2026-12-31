@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:56 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slices 9–10 -->
+- **LF-11 slices 9–10 (tests only).** `lf11-compose-proxy.test.mjs` checks the template README's trusted-proxy advice on a running compose stack behind a TLS proxy: the gateway from the README command gives each client its own address in sessions and in the login throttle. `lf11-db-blackhole.test.mjs` (an OB15 check) drops traffic to PostgreSQL without closing connections: readiness and sign-in answer 503 `DB_TIMEOUT` in about 5 s with the defaults and recover after the heal. No code change: neither found a defect.
+
 <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 -->
 - **Instance state follows readiness (L-329).** `server.status().state` and readiness `data.state` now move READY ⇄ DEGRADED on every readiness check, not only at start. An app started while PostgreSQL was down no longer stays DEGRADED after the database is back. LF-11 slice 8 (`lf11-db-down-start.test.mjs`, an OB15 check) also covers a start with the database down, and a statement cancelled by `DB_STATEMENT_TIMEOUT_MS` answering 503 `DB_TIMEOUT`.
 
