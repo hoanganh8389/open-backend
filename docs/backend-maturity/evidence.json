@@ -3744,9 +3744,9 @@
       "at": "2026-12-31T06:00:26.690Z"
     },
     "packages/server/test/lf11-pg-slots.test.mjs": {
-      "sha": "377a9a267e5f0117afa4fe4b87136a7db07db0960485ae3a624d6f6adad426b0",
+      "sha": "50f8ce0592d8d992e301bb0dac1beea9d170c793939f4e6967353026276cb27a",
       "exit": 0,
-      "ms": 79838,
+      "ms": 65850,
       "tests": [
         {
           "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
@@ -3757,8 +3757,8 @@
           "status": "pass"
         }
       ],
-      "commit": "10627c82fa6bc533ebf51973039c68f33a84efe2",
-      "at": "2026-12-31T13:33:54.517Z"
+      "commit": "738d9ef3fc44b5ebbd0ccc150611ede490f3a43f",
+      "at": "2026-12-31T17:07:52.309Z"
     },
     "packages/server/test/l382-signin-pool.test.mjs": {
       "sha": "ae11a69ad150a5b3c8e11582e1d517e760b080829a0409bb665a1f05b06abbc1",

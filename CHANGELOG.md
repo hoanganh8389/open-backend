@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 gap -->
+- **Readiness names a full or broken database (L-380 follow-up).** When PostgreSQL has no free connection slot, `/ready` answered 503 with a bare `database: fail`. It now carries `details.reason` `DB_TOO_MANY_CONNECTIONS` and `details.reasons.database`, like requests already did; 53100 reads `DB_DISK_FULL` and 57014 `DB_TIMEOUT`. Test: `packages/server/test/lf11-pg-slots.test.mjs`.
 <!-- [2026-12-31 07:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP -->
 - **App template: backups from Docker Compose with the full flow (backup option B).** A `backup` service (profile `backup`, Dockerfile stage `backup` with the CLI and the PostgreSQL client tools of `PG_MAJOR`) runs `instance backup | check | verify` and restore against the `db` service, keeping backups in the `backups` volume. It replaces the raw `pg_dump` stopgap (no manifest, no sha256, no reconciliation). The README blocks are run as written against a real compose stack (`backup-guide.test.mjs`). Upgrade notes: `docs/UPGRADING-AFTER-0.9.18.md` §14.
 <!-- [2026-12-31 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 FR08 G22 -->
