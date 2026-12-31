@@ -30,3 +30,4 @@ export { OrgUnit, OrgUnitScreen, ORG_KINDS, createOrgUnit, updateOrgUnit, recode
 export { Warehouse, WarehouseScreen, createWarehouse, updateWarehouse, recodeWarehouse, archiveWarehouse, warehouseCodes, resolveWarehouse } from './warehouse.js';
 export { Partner, PartnerScreen, PARTNER_KINDS, createPartner, updatePartner, recodePartner, archivePartner, sameTaxPartners, partnerCodes, resolvePartner } from './partner.js';
 export { newUid } from './ma.js';
+export { catalogOrgScopes, provideCatalogOrgScopes } from './org-scopes.js'; // [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS

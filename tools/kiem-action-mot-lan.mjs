@@ -53,21 +53,59 @@ function khopNgoac(s, mo) {
 const dongCua = (src, i) => src.slice(0, i).split('\n').length;
 const GOI = /(?<![\w$])([A-Za-z_$][\w$]*Actions)\s*\(/g;
 
+// [2026-12-31 07:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 — the action list may be built by createServer's helper `serverActions` (OB-L2 LEAN-SERVER-INDEX):
+//   find the list in `const actions = [ … ]` or in the `return [ … ]` of `function serverActions(`, and follow every local helper the list calls (one copy of the
+//   checks per helper body, recursively), so a factory moved into a helper is still caught.
+/** Thân `{ … }` của `function <ten>(` trong s (đã bỏ chú thích), hoặc null. Thuần. */
+function thanHam(s, ten) {
+  const h = new RegExp(`\\bfunction\\s+${ten.replace(/\$/g, '\\$')}\\s*\\(`).exec(s);
+  if (!h) return null;
+  const tMo = s.indexOf('{', khopNgoac(s, h.index + h[0].length - 1));
+  const tDong = khopNgoac(s, tMo);
+  return tMo < 0 || tDong < 0 ? null : { mo: tMo, dong: tDong, dau: h.index };
+}
+
+/** [mở, đóng] của mảng action: `const actions = [` hoặc `return [` đầu tiên trong thân `function serverActions(`. Thuần. */
+function timMang(s) {
+  const m = /\bconst\s+actions\s*=\s*\[/.exec(s);
+  if (m) return m.index + m[0].length - 1;
+  const t = thanHam(s, 'serverActions');
+  if (!t) return -1;
+  const r = /\breturn\s*\[/.exec(s.slice(t.mo, t.dong));
+  return r ? t.mo + r.index + r[0].length - 1 : -1;
+}
+
+// a call of a bare name: not a member (`x.f(`), but a spread (`...f(`) is a call
+const GOI_HAM = /(?<![\w$])(?<!(?<!\.\.)\.)([A-Za-z_$][\w$]*)\s*\(/g;
+
 /** Kiểm mã nguồn createServer. Trả { loi: [{ dong, ly }], goi: [{ ten, dong }] }. Thuần. */
 export function kiem(src, choPhep = CHO_PHEP) {
   const s = boChuThich(src);
   const loi = [];
-  const m = /\bconst\s+actions\s*=\s*\[/.exec(s);
-  if (!m) return { loi: [{ dong: 0, ly: 'không tìm thấy `const actions = [` trong createServer — cập nhật máy kiểm theo mã mới' }], goi: [] };
-  const mo = m.index + m[0].length - 1;
+  const mo = timMang(s);
+  if (mo < 0) return { loi: [{ dong: 0, ly: 'không tìm thấy `const actions = [` trong createServer (hay `return [` trong serverActions) — cập nhật máy kiểm theo mã mới' }], goi: [] };
   const dong = khopNgoac(s, mo);
   if (dong < 0) return { loi: [{ dong: dongCua(src, mo), ly: 'mảng actions không đóng ngoặc' }], goi: [] };
   const goi = [];
-  for (const g of s.slice(mo, dong + 1).matchAll(GOI)) {
-    const d = dongCua(src, mo + g.index);
-    goi.push({ ten: g[1], dong: d });
-    if (!choPhep.has(g[1])) loi.push({ dong: d, ly: `gọi factory \`${g[1]}(…)\` trong mảng actions: mỗi server dựng action MỚI cùng mã ⇒ server thứ hai trong một tiến trình ném "Trùng mã action" (L-300). Trải một hằng cấp module, gắn tuỳ chọn của server theo request (kiểu bindMigrationConsole)` });
-  }
+  const daXem = new Set();
+  const quet = (tu, den, noi) => {
+    const doan = s.slice(tu, den + 1);
+    for (const g of doan.matchAll(GOI)) {
+      const d = dongCua(src, tu + g.index);
+      goi.push({ ten: g[1], dong: d });
+      if (!choPhep.has(g[1])) loi.push({ dong: d, ly: `gọi factory \`${g[1]}(…)\` ${noi}: mỗi server dựng action MỚI cùng mã ⇒ server thứ hai trong một tiến trình ném "Trùng mã action" (L-300). Trải một hằng cấp module, gắn tuỳ chọn của server theo request (kiểu bindMigrationConsole)` });
+    }
+    for (const g of doan.matchAll(GOI_HAM)) {
+      const ten = g[1];
+      if (daXem.has(ten) || choPhep.has(ten) || /Actions$/.test(ten)) continue;
+      const t = thanHam(s, ten);
+      if (!t) continue;
+      daXem.add(ten);
+      if (/\bdefineAction\s*\(/.test(s.slice(t.mo, t.dong + 1))) loi.push({ dong: dongCua(src, t.dau), ly: `\`${ten}\` (hàm phụ dựng mảng actions) gọi defineAction: dựng action mới mỗi lần gọi` });
+      quet(t.mo, t.dong, `trong \`${ten}\` (hàm phụ dựng mảng actions)`);
+    }
+  };
+  quet(mo, dong, 'trong mảng actions');
   for (const [ten] of choPhep) {
     const h = new RegExp(`\\bfunction\\s+${ten}\\s*\\(`).exec(s);
     if (!h) { loi.push({ dong: 0, ly: `CHO_PHEP có \`${ten}\` nhưng index.ts không còn hàm này — gỡ mục khỏi danh sách` }); continue; }
@@ -80,7 +118,7 @@ export function kiem(src, choPhep = CHO_PHEP) {
   return { loi, goi };
 }
 
-/** Mẫu cho --self-test: [tên, mã, số lỗi mong đợi]. */
+/** Mẫu cho --self-test: [tên, mã, số lỗi mong đợi, (tuỳ chọn) chữ phải có trong một lỗi]. */
 export const MAU = [
   ['đỏ: dạng #1244 (factory dựng action theo tuỳ chọn server)', `async function notificationActions(own) { return [n.a].filter((a) => !own.has(a.id)); }
 const actions = [aboutMetaAction, ...MODULE_ACTIONS,
@@ -95,14 +133,22 @@ const actions = [aboutMetaAction, ...MODULE_ACTIONS, ...(opts.console ? M.MIGRAT
   ['đỏ: hàm cho phép dựng action mới', `function notificationActions(own) { return [defineAction({ id: 'x' })]; }
 const actions = [...(await notificationActions(own))];`, 1],
   ['đỏ: không tìm thấy mảng', 'mountActions(app, list);', 1],
+  ['đỏ: serverActions trả mảng, hàm phụ cục bộ gọi factory (L-343)', `async function notificationActions(own) { return [n.a].filter((a) => !own.has(a.id)); }\nfunction consoleList(o) { return [...(await import('m')).migrationConsoleActions({ profile }, { migrate })]; }
+async function serverActions(opts, core) { const own = new Set(); return [core.aboutMetaAction, ...await consoleList(opts)]; }`, 1, 'migrationConsoleActions'],
+  ['xanh: serverActions trả mảng, hàm phụ chỉ trải hằng (L-343)', `async function notificationActions(own) { return [n.a].filter((a) => !own.has(a.id)); }
+function baseList(opts, core) { return [core.aboutMetaAction, ...core.MODULE_ACTIONS]; }
+async function serviceList(opts, own) { return [...(opts.notifications ? await notificationActions(own) : [])]; }
+async function serverActions(opts, core) { const own = new Set(); return [...baseList(opts, core), ...await serviceList(opts, own), ...(opts.actions ?? [])]; }`, 0],
+  ['đỏ: serverActions gọi factory ngay trong mảng (L-343)', `async function notificationActions(own) { return [n.a].filter((a) => !own.has(a.id)); }\nasync function serverActions(opts) { return [...(opts.console ? M.migrationConsoleActions(opts) : [])]; }`, 1, 'migrationConsoleActions'],
 ];
 
 function main(argv) {
   if (argv.includes('--self-test')) {
     let hong = 0;
-    for (const [ten, ma, mong] of MAU) {
-      const n = kiem(ma).loi.length;
-      const ok = n === mong;
+    for (const [ten, ma, mong, chua] of MAU) {
+      const loi = kiem(ma).loi;
+      const n = loi.length;
+      const ok = n === mong && (!chua || loi.some((l) => l.ly.includes(chua)));
       if (!ok) hong++;
       console.log(`${ok ? '✓' : '✗'} ${ten}: ${n} lỗi (mong ${mong})`);
     }
