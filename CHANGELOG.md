@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->
+- **Migration drafts give every index a name that fits in 63 bytes (L-338).** Postgres cuts names to 63 bytes, so two unique fields with the same long prefix got one index between them (`IF NOT EXISTS` skipped the second) and the draft never came back empty. Names of 63 bytes or fewer are unchanged; longer ones become a prefix plus a short hash. A draft that already ran under a truncated name is reported for review (UPGRADING-AFTER-0.9.18 §17).
 <!-- [2026-12-31 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 ob05-draft-reserved-word -->
 - **Migration drafts quote field names that are SQL keywords (L-337).** A collection with a field named `order`, `user`, `group`, `check` or `limit` (accepted by `defineEntity`) got a draft that failed with a syntax error when applied. Postgres keywords that are not unreserved are now written in double quotes.
 <!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->

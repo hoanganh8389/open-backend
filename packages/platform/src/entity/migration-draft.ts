@@ -17,6 +17,7 @@
  * CHECK constraints are written on CREATE / ADD COLUMN but not compared afterwards.
  */
 import { Kysely, PostgresDialect, sql } from 'kysely';
+import { createHash } from 'node:crypto';
 import pg from 'pg';
 import { Errors } from '../core/errors.js';
 import type { Db } from '../db/client.js';
@@ -93,14 +94,37 @@ const SYSTEM_DDL: Record<string, string> = {
   created_at: 'created_at timestamptz NOT NULL DEFAULT now()',
   updated_at: 'updated_at timestamptz NOT NULL DEFAULT now()',
 };
-const indexesOf = (def: EntityDef): { name: string; sql: string }[] => {
+// [2026-12-31 06:39 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 — Postgres cắt tên định danh còn 63 byte (NAMEDATALEN − 1): tên `<bảng>_<trường>_key` dài hơn bị cắt ⇒ hai
+//   trường cùng tiền tố dài trùng tên, CREATE … IF NOT EXISTS bỏ qua cái sau (trường unique không có chỉ mục) và bản nháp không bao giờ hết khác.
+//   Tên ≤ 63 byte giữ nguyên từng byte (bản cài cũ không thêm chỉ mục thứ hai); tên dài hơn ⇒ tiền tố + 8 ký tự băm sha256 của tên đầy đủ + hậu tố.
+const PG_NAME_BYTES = 63;
+const byteLen = (x: string) => Buffer.byteLength(x, 'utf8');
+/** Longest prefix of `x` that fits in `max` bytes, never splitting a character. */
+function bytePrefix(x: string, max: number): string {
+  let out = '';
+  for (const ch of x) { if (byteLen(out + ch) > max) break; out += ch; }
+  return out;
+}
+/** Index name the draft writes for `<table>_<field>_<suffix>`: unchanged when it fits in 63 bytes, else prefix + short hash (stable, distinct). */
+export function indexName(t: string, n: string, suffix: 'key' | 'idx'): string {
+  const full = `${t}_${n}_${suffix}`;
+  if (byteLen(full) <= PG_NAME_BYTES) return full;
+  const tag = `_${createHash('sha256').update(`${t}_${n}`).digest('hex').slice(0, 8)}_${suffix}`;
+  return bytePrefix(`${t}_${n}`, PG_NAME_BYTES - byteLen(tag)) + tag;
+}
+const indexesOf = (def: EntityDef): { name: string; legacy: string; sql: string }[] => {
   const t = def.storage.table;
   return Object.entries(def.fields).flatMap(([n, f]) => {
-    if (f.unique) return [{ name: `${t}_${n}_key`, sql: `CREATE UNIQUE INDEX IF NOT EXISTS ${q(`${t}_${n}_key`)} ON ${q(t)} (tenant_id, ${q(n)});` }];
-    if (f.sort) return [{ name: `${t}_${n}_idx`, sql: `CREATE INDEX IF NOT EXISTS ${q(`${t}_${n}_idx`)} ON ${q(t)} (tenant_id, ${q(n)});` }];
-    return [];
+    const suffix = f.unique ? 'key' : f.sort ? 'idx' : undefined;
+    if (!suffix) return [];
+    const name = indexName(t, n, suffix);
+    return [{ name, legacy: bytePrefix(`${t}_${n}_${suffix}`, PG_NAME_BYTES), sql: `CREATE ${f.unique ? 'UNIQUE ' : ''}INDEX IF NOT EXISTS ${q(name)} ON ${q(t)} (tenant_id, ${q(n)});` }];
   });
 };
+/** Notes for indexes an older draft created under the name Postgres truncated (before L-338): a person checks the column, then drops the old one. */
+const legacyIndexNotes = (def: EntityDef, live: LiveTable): string[] => indexesOf(def)
+  .filter((i) => i.legacy !== i.name && live.indexes.has(i.legacy) && !live.indexes.has(i.name))
+  .map((i) => `index ${i.legacy} was created under a name Postgres truncated (draft before L-338): check which column it covers, keep the new ${i.name}, then DROP INDEX ${q(i.legacy)} if it covers the same column`);
 const rlsSql = (t: string, live?: LiveTable): string[] => [
   ...(!live?.rls ? [`ALTER TABLE ${q(t)} ENABLE ROW LEVEL SECURITY;`] : []),
   ...(!live?.forceRls ? [`ALTER TABLE ${q(t)} FORCE ROW LEVEL SECURITY;`] : []),
@@ -157,6 +181,7 @@ export function diffEntity(def: EntityDef, live: LiveTable | undefined): EntityD
   dropColumnRefusals(def, live, refuse);
   out.statements.push(...rlsSql(t, live));
   out.statements.push(...indexesOf(def).filter((i) => !live.indexes.has(i.name)).map((i) => i.sql));
+  out.notes.push(...legacyIndexNotes(def, live)); // [2026-12-31 06:39 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 — chỉ mục tên cũ bị cắt ⇒ ghi chú để duyệt
   return out;
 }
 type Refuse = (kind: DraftRefusal['kind'], reason: string, column?: string) => void;
