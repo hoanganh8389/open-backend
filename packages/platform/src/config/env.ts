@@ -61,6 +61,9 @@ const envSchema = z.object({
   DB_QUERY_TIMEOUT_MS: z.coerce.number().int().min(0).max(86_400_000).default(0),
   /** Time limit of GET /system/health/ready (its database checks); over it ⇒ 503 NOT_READY, reason DB_TIMEOUT. Default 5000. */
   DB_READY_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(5_000),
+  // [2026-12-31 01:04 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: background readiness so the instance state follows the database with no outside probe
+  /** Interval (ms) of the server's own background readiness check (READY ⇄ DEGRADED without a probe); unref'd, never two at once. 0 = off. Default 30000. */
+  READY_TICK_MS: z.coerce.number().int().min(0).max(3_600_000).default(30_000),
   /** Khoá ký phiên đăng nhập. Bắt buộc đổi ở môi trường thật. */
   JWT_SECRET: z.string().min(16).default('dev-secret-change-me-please-32chars'),
   JWT_TTL_HOURS: z.coerce.number().int().positive().default(12),

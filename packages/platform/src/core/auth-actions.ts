@@ -28,7 +28,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { ERROR_CODES, type ErrorReason } from '@bizcity/contracts';
-import { db, type Db } from '../db/client.js';
+import { sideDb, type Db } from '../db/client.js'; // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — side pool
 import { defineAction, requestHash, redactSecrets, type AnyActionDef } from './actions.js';
 import { writeEvidence } from './audit.js';
 import { Errors } from './errors.js';
@@ -97,7 +97,8 @@ export const authLoginAction = defineAction({
       lockedUntil = toSec(user.locked_until);
       failuresBefore = Number(user.failed_login_count);
     } else {
-      const b = await db.selectFrom('auth_throttle').select(['count', 'locked_until']).where('bucket_hash', '=', bucket).where('window_start', '=', '0').executeTakeFirst();
+      // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — a plain read: the action's own connection, not a second one
+      const b = await tx.selectFrom('auth_throttle').select(['count', 'locked_until']).where('bucket_hash', '=', bucket).where('window_start', '=', '0').executeTakeFirst();
       lockedUntil = toSec(b?.locked_until);
       failuresBefore = Number(b?.count ?? 0);
     }
@@ -118,16 +119,17 @@ export const authLoginAction = defineAction({
       // Sai: đếm NGUYÊN TỬ (câu tự commit — giao dịch action bị huỷ khi ném lỗi), rồi quyết lại theo số thật (hai lần sai song song không mất lần nào).
       let n: number;
       if (user) {
-        const r = await db.updateTable('users').set({ failed_login_count: sql`failed_login_count + 1` }).where('id', '=', user.id).returning('failed_login_count').executeTakeFirstOrThrow();
+        // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — failure counter and lock commit on their own (the action rolls back when it throws) on the side pool, not a second runtime connection
+        const r = await sideDb.updateTable('users').set({ failed_login_count: sql`failed_login_count + 1` }).where('id', '=', user.id).returning('failed_login_count').executeTakeFirstOrThrow();
         n = Number(r.failed_login_count);
       } else {
-        n = Number((await sql<{ n: number }>`SELECT bizcity_auth_throttle_hit(${bucket}, 0) AS n`.execute(db)).rows[0]?.n ?? 0);
+        n = Number((await sql<{ n: number }>`SELECT bizcity_auth_throttle_hit(${bucket}, 0) AS n`.execute(sideDb)).rows[0]?.n ?? 0);
       }
       const fin = P.loginOutcome({ ...facts, passwordOk: false, failuresBefore: n - 1 });
       if (fin.http !== 200 && fin.lockSeconds) {
         const until = new Date((now + fin.lockSeconds) * 1000);
-        if (user) await db.updateTable('users').set({ locked_until: until }).where('id', '=', user.id).execute();
-        else await db.updateTable('auth_throttle').set({ locked_until: until }).where('bucket_hash', '=', bucket).where('window_start', '=', '0').execute();
+        if (user) await sideDb.updateTable('users').set({ locked_until: until }).where('id', '=', user.id).execute();
+        else await sideDb.updateTable('auth_throttle').set({ locked_until: until }).where('bucket_hash', '=', bucket).where('window_start', '=', '0').execute();
       }
       if (fin.http !== 200) throw authError(fin.reason, fin.retryAfterSec ? { retryAfter: fin.retryAfterSec } : undefined);
     }
@@ -187,7 +189,8 @@ export const authRefreshAction = defineAction({
     } : null, now);
     const reuse = async (): Promise<never> => {
       // Thu hồi cả họ + bằng chứng, commit riêng (lỗi ném ra huỷ giao dịch của action).
-      await db.transaction().execute(async (t) => {
+      // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — the revoke commits on its own, on the side pool
+      await sideDb.transaction().execute(async (t) => {
         await sql`SELECT set_config('bizcity.tenant_id', ${String(row!.tenant_id)}, true)`.execute(t);
         const n = await revokeSessions(t, { familyId: String(row!.family_id) }, 'refresh_reused');
         await writeEvidence(t, {
@@ -199,7 +202,8 @@ export const authRefreshAction = defineAction({
     };
     if (d.outcome === 'revoke_family') return reuse();
     if (d.outcome === 'reject') {
-      if (d.revoke && row) await revokeSessions(db, { id: String(row.id) }, d.revoke);
+      // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — side pool (commits on its own)
+      if (d.revoke && row) await revokeSessions(sideDb, { id: String(row.id) }, d.revoke);
       return fail(d.reason);
     }
     const r = row!;
