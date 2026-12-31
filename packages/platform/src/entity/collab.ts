@@ -8,6 +8,7 @@ import { sql, type Kysely } from 'kysely';
 import { defineAction } from '../core/actions.js';
 import type { Permission } from '../core/auth.js';
 import { documentSpine } from '../core/document-spine.js';
+import { SCOPE_ID_RE } from '../core/authz/engine.js';
 import { Errors } from '../core/errors.js';
 import { sendNotification } from '../core/notify.js';
 import { getEntity, logActivity, onTable, tableOf } from './entity.js';
@@ -47,7 +48,8 @@ async function logOn(tx: unknown, tenantId: string, t: RefTarget, actor: string,
 }
 
 // [2026-12-20 11:20 PM Johnny Chu - Chu Hoàng Anh] L1-07 (ADR-0022) — việc giao cho một người (assignee) HOẶC một ghế (seat = vai trò @ phạm vi); hạn theo giờ (dueAt)
-const Seat = z.object({ role: z.string().min(1).max(60), scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(/^\d{1,18}$/).optional() }) });
+// [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — id nơi của ghế dạng chữ (id số hoặc ULID của cây đơn vị, 0043)
+const Seat = z.object({ role: z.string().min(1).max(60), scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(SCOPE_ID_RE).optional() }) });
 const Task = z.object({ id: z.string(), ref: z.string(), title: z.string(), assignee: z.string().nullable(), seat: Seat.nullable(), due: z.string().nullable(), dueAt: z.string().nullable(), status: z.string(), createdBy: z.string(), overdue: z.boolean(),
   escalation: z.object({ role: z.string(), at: z.string().nullable(), level: z.string().nullable() }).nullable() });
 const toTask = (r: Record<string, unknown>) => {
