@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createServer as netServer } from 'node:net';
@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip as noDb } from '../../platform/test/_csdl.mjs';
+import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
 
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -123,7 +124,8 @@ test('local install in a clean node:24 bookworm: install the client tools, then 
 
 test('compose stopgap: the raw pg_dump block restores into a new database with the same tables and rows', { skip: noDocker, timeout: 1_800_000 }, async () => {
   const { tmp, app, vendor } = packApp('oc-bkc-');
-  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server)-/.test(f)) rmSync(path.join(vendor, f));
+  // [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 CATALOG-TARBALL (L-334) — keep the core tarballs the app needs, read from package.json (was a hand list without catalog)
+  keepCoreTarballs(vendor, JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8')).dependencies);
   fileDeps(app, false);
   const port = await new Promise((ok) => { const sv = netServer().listen(0, '127.0.0.1', () => { const { port: p } = sv.address(); sv.close(() => ok(p)); }); });
   const env = readFileSync(path.join(app, '.env.example'), 'utf8')
