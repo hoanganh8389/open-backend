@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 -->
+- **Instance state follows the database with no outside probe (L-345).** `createServer` now runs its bounded readiness check in the background every `READY_TICK_MS` (default 30000 ms, `0` = off), so `server.status().state` moves READY ⇄ DEGRADED even when nothing polls `/system/health/ready`. One tick at a time, unref'd, stopped by `close()`. LF-11 slice 11: `lf11-ready-tick.test.mjs` (OB15 check).
+
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 
