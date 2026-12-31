@@ -62,7 +62,29 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — backups with the release CLI (manifest, sha256, schema + row counts, scratch verify): never started by `up`.
+  #   docker compose run --rm backup instance backup | instance check --latest | instance verify --latest   (README › In containers)
+  #   It logs in as the migration (owner) role: a backup reads every tenant's rows. BACKUP_ADMIN_URL is used only for verify's scratch database.
+  backup:
+    profiles: ["backup"]
+    build:
+      context: .
+      target: backup
+    image: ${BACKUP_IMAGE:-my-app-backup:local}
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BACKUP_ADMIN_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/postgres
+    volumes:
+      - backups:/app/backups
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   pgdata:
   appdata:
   setup:
+  backups:

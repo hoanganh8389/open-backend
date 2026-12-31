@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 07:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP -->
+- **App template: backups from Docker Compose with the full flow (backup option B).** A `backup` service (profile `backup`, Dockerfile stage `backup` with the CLI and the PostgreSQL client tools of `PG_MAJOR`) runs `instance backup | check | verify` and restore against the `db` service, keeping backups in the `backups` volume. It replaces the raw `pg_dump` stopgap (no manifest, no sha256, no reconciliation). The README blocks are run as written against a real compose stack (`backup-guide.test.mjs`). Upgrade notes: `docs/UPGRADING-AFTER-0.9.18.md` §14.
 <!-- [2026-12-31 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 FR08 G22 -->
 - **A tool writes the G22 candidate review (FR08).** `tools/candidate-review.mjs --commit <sha>` runs on a clean checkout of the candidate and measures the three review areas: trust (`trust-scoreboard --run`, mandatory core blockers outside T09), T09 (the mandatory T09 core checks) and UAR (`api-surface --check` + `be-mat --check`), plus each connected app given by `--app name=<dir>@<ref>` (`migration-app-tren-ung-vien`). The receipt `docs/receipts/candidate/<sha12>.review.json` that the board reads is written only when lane R or the owner attests with `--reviewer`; otherwise, or when an area or app could not be measured, the tool writes `<sha12>.review.draft.json`, which never counts. `--status <file> --candidate <sha>` prints the G22 status. Test: `packages/platform/test/candidate-review.test.mjs`.
 <!-- [2026-12-31 10:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-389 sửa -->
