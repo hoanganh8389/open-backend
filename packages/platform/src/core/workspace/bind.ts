@@ -6,10 +6,11 @@ import { sql, type RawBuilder } from 'kysely';
 import type { Db } from '../../db/client.js';
 import type { ActionContext } from '../actions.js';
 import { listModulePermissions, type AuthContext, type Permission } from '../auth.js';
-import { AUTHZ_PURPOSES, type AuthzPurpose, type AuthzResourceContext } from '../authz/types.js';
+import { AUTHZ_PURPOSES, type AuthzPurpose, type AuthzResourceContext, type AuthzScope } from '../authz/types.js';
+import { masterdataFor } from '../masterdata-port.js';
 import { listLimits, localDayBefore, type ListSide } from '../authz/engine.js';
 import { permissionCatalog } from '../authz/scope.js';
-import { openWorkspace, requireSeatAccess, requireSeatOf, seatScope, seatWhere, workspaceError, type PlaceColumns, type ServerSeat, type Workspace } from './seats.js';
+import { openWorkspace, requireSeatAccess, requireSeatOf, seatScope, seatWhere, workspaceError, type PlaceColumns, type ServerSeat, type UnitIndex, type Workspace } from './seats.js';
 
 /**
  * The seat an action runs with, as seen by its handler.
@@ -96,6 +97,17 @@ export async function workspaceWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 
   return { empty: !parts.length, where: parts.length ? sql<boolean>`(${sql.join(parts, sql` OR `)})` : sql<boolean>`false` };
 }
 
+// [2026-12-31 03:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — mọi nút trong cây con của từng đường dẫn đơn vị người này giữ (cả lần gán Cấm), hỏi nhà cấp MASTERDATA một lần.
+//   Không có nhà cấp ⇒ chỉ mục rỗng (lần gán theo nút cũng không có phạm vi ⇒ không thấy gì); nhà cấp không nêu unitIds ⇒ seatWhere báo NOT_READY.
+async function unitIndex(ws: Workspace): Promise<UnitIndex> {
+  const scopes = ws.snapshot.assignments.flatMap((a) => a.scopes).filter((s): s is Extract<AuthzScope, { kind: 'org_unit' }> => s.kind === 'org_unit');
+  if (!scopes.length) return new Map();
+  const info = await masterdataFor(ws.conn, ws.tenantId, 'core.collection.list')?.orgScopes({ branch: [], warehouse: [], orgUnit: [...new Set(scopes.map((s) => s.id))] });
+  const out = new Map<string, string[]>();
+  for (const s of scopes) { const ids = info?.orgUnit[s.id]?.unitIds; if (ids) out.set(s.path, [...new Set([...(out.get(s.path) ?? []), ...ids])]); }
+  return out;
+}
+
 // [2026-12-29 03:42 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc danh sách collection: nơi (như workspaceWhere) VÀ người lập (creatorLimit của từng ghế)
 /**
  * Like `workspaceWhere`, and each seat also keeps only the rows its rules allow by creator (`creatorLimit`): a seat whose rule says `creator: self`
@@ -112,6 +124,7 @@ export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' |
   const ws = ctx.seat?.workspace ?? await openWorkspace(ctx.data.tx, auth);
   const seats = ctx.seat ? [requireSeatOf(ws)] : ws.seats, parts: RawBuilder<boolean>[] = [];
   const me = `user:${ws.userId}`, col = sql.ref(opts.creatorColumn);
+  const units = opts.place?.orgUnit ? await unitIndex(ws) : undefined; // [2026-12-31 03:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
   const base = { principal: { kind: 'user' as const, id: ws.userId }, permission, purpose, now: ws.now, authzVersion: ws.snapshot.authzVersion, catalog: await permissionCatalog(), roles: ws.snapshot.roles };
   for (const s of seats) {
     const scope = await seatScope(ws, s, permission, purpose);
@@ -126,7 +139,7 @@ export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' |
     const sideSql = (x: ListSide, who: RawBuilder<boolean>): RawBuilder<boolean> | null => { if (!x) return null; const d = dated(x); return d ? sql<boolean>`(${who} AND ${d})` : who; };
     const both = mine && others && mine.docMaxAgeDays === others.docMaxAgeDays ? sideSql(mine, sql<boolean>`true`) : null;
     const who = both ?? sql<boolean>`(${sql.join([sideSql(mine, sql<boolean>`${col} = ${me}`), sideSql(others, sql<boolean>`${col} IS DISTINCT FROM ${me}`)].filter((x): x is RawBuilder<boolean> => !!x), sql` OR `)})`;
-    parts.push(sql<boolean>`(${seatWhere(scope, opts.place ?? {})} AND ${who})`);
+    parts.push(sql<boolean>`(${seatWhere(scope, opts.place ?? {}, units)} AND ${who})`);
   }
   checked.add(ctx.data.tx);
   return parts.length ? sql<boolean>`(${sql.join(parts, sql` OR `)})` : sql<boolean>`false`;

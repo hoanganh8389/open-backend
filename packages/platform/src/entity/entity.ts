@@ -31,6 +31,7 @@ import { notifyMentions } from './mentions.js';
 import { asModuleRole, moduleRoles } from '../db/module-db.js';
 import type { Db } from '../db/client.js';
 import type { AuthzResourceContext } from '../core/authz/types.js';
+import { masterdataFor } from '../core/masterdata-port.js'; // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
 import { collectionWhere } from '../core/workspace/bind.js'; // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c
 import { refreshTableStats } from '../db/refresh-stats.js'; // [2026-12-19 03:21 PM Johnny Chu - Chu Hoàng Anh] PERF-PS01-R
 
@@ -136,7 +137,9 @@ export interface EntityAccess {
   list: Permission; view: Permission; create?: Permission; update?: Permission; delete?: Permission;
   // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b — nơi và giờ lập của một dòng, đọc từ dòng ĐÃ LƯU để bộ tính quyền kiểm theo dòng
   /** Fields that place a row, checked against scoped assignments (a branch-only role sees and edits only its branch). */
-  place?: { branch?: string; warehouse?: string };
+  // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — orgUnit: trường giữ id một nút cây đơn vị (đường dẫn hỏi qua cổng MASTERDATA)
+  /** `orgUnit`: field holding an org-unit id; the row sits at that unit's path (asked through the MASTERDATA port) and is seen by roles scoped to that unit or a parent. */
+  place?: { branch?: string; warehouse?: string; orgUnit?: string };
   /** Table column with the row's creation time, for `edit_window_days`. Without it a rule that has `edit_window_days` refuses (fail closed). */
   createdAt?: string;
   // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — ngày chứng từ của dòng, cho view_window_days
@@ -362,6 +365,18 @@ export async function listActivities(tx: unknown, tenantId: string, key: string,
   return list.map((a) => ({ kind: a.kind, body: a.body, data: a.data, actor: a.actor, actorName: names.get(a.actor) ?? null, at: new Date(a.created_at as string).toISOString() }));
 }
 /** Trường đổi giữa hai bản (đã qua toOut): { trường: [trước, sau] }. */
+// [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — nơi của một dòng đặt ở nút cây đơn vị: đường dẫn (+ chi nhánh nếu nút là chi nhánh).
+//   Không có nhà cấp / đơn vị lạ ⇒ nơi "không ở đâu" (UNKNOWN_UNIT_PATH): chỉ người toàn đơn vị qua; dòng không ghi đơn vị = không có nơi như branch rỗng. Nhà cấp lỗi ⇒ lỗi đi tiếp.
+// [2026-12-31 03:54 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — đơn vị lạ không được coi là "không có nơi" (bộ tính quyền cho qua dòng không có nơi) — dùng đường dẫn không phạm vi nào chứa
+const UNKNOWN_UNIT_PATH = '\\?'; // bắt đầu bằng dấu phân cách: không mã đơn vị nào tạo ra (không dùng NUL — jsonb của bằng chứng không nhận)
+/** What a row check needs from the action context: the authz gate, the transaction and the tenant. */
+type GateCtx = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> }; data: { tx: unknown }; tenant: { id: string } };
+async function unitPlace(tx: unknown, tenantId: string, unitId: string | null): Promise<Pick<AuthzResourceContext, 'orgPath' | 'branchId'>> {
+  if (!unitId) return {};
+  const u = (await masterdataFor(tx as Db, tenantId, 'entity.place')?.orgScopes({ branch: [], warehouse: [], orgUnit: [unitId] }))?.orgUnit[unitId];
+  return u ? { orgPath: u.path, ...(u.branchIds.includes(unitId) ? { branchId: unitId } : {}) } : { orgPath: UNKNOWN_UNIT_PATH };
+}
+
 const diff = (before: Record<string, unknown>, after: Record<string, unknown>, names: string[]) =>
   Object.fromEntries(names.filter((n) => JSON.stringify(before[n] ?? null) !== JSON.stringify(after[n] ?? null)).map((n) => [n, [before[n] ?? null, after[n] ?? null]]));
 
@@ -503,18 +518,19 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   const docDateCol = input.access?.docDate; // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — trường date đã khai, có sẵn trong COLS
   const READ_COLS = rowChecked ? [...COLS, 'created_by', ...(createdAtCol ? [createdAtCol] : [])] : COLS;
   const str = (x: unknown) => (x == null || x === '' ? null : String(x));
-  const resourceOf = (r: Record<string, unknown>): AuthzResourceContext => ({
+  // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — resourceOf bất đồng bộ: nơi theo nút đơn vị hỏi cổng MASTERDATA trong giao dịch của người gọi
+  const resourceOf = async (ctx: GateCtx, r: Record<string, unknown>): Promise<AuthzResourceContext> => ({
     type: input.key, ...(r.id != null ? { id: String(r.id) } : {}), createdBy: str(r.created_by),
+    ...(placeOf.orgUnit ? await unitPlace(ctx.data.tx, ctx.tenant.id, str(r[placeOf.orgUnit])) : {}),
     ...(createdAtCol ? { createdAt: r[createdAtCol] == null ? null : new Date(r[createdAtCol] as string).toISOString() } : {}),
     ...(placeOf.branch ? { branchId: str(r[placeOf.branch]) } : {}),
     ...(placeOf.warehouse ? { warehouseId: str(r[placeOf.warehouse]) } : {}),
     ...(docDateCol ? { docDate: str(r[docDateCol]) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
   });
-  type Gate = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> } };
-  const rowGate = async (ctx: Gate, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) await ctx.authz.require(perm, resourceOf(r)); };
+  const rowGate = async (ctx: GateCtx, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) await ctx.authz.require(perm, await resourceOf(ctx, r)); };
   /** Dòng sắp thêm: người lập = người gọi, giờ lập = bây giờ, nơi = giá trị đã kiểm. */
   const newRow = (actor: string, v: Record<string, unknown>) => ({ ...v, created_by: actor, ...(createdAtCol ? { [createdAtCol]: new Date().toISOString() } : {}) });
-  const placeKeys = [placeOf.branch, placeOf.warehouse].filter((x): x is string => !!x);
+  const placeKeys = [placeOf.branch, placeOf.warehouse, placeOf.orgUnit].filter((x): x is string => !!x); // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — + orgUnit
   // [2026-11-29 06:53 PM Johnny Chu - Chu Hoàng Anh] S005-F4-1 — che trường sensitive (TP-17)
   const seeing = (n: string): Permission | null => { const x = F[n]!.sensitive; return x === true ? perms.write! : x || null; };
   const sensitiveNames = names.filter((n) => seeing(n));
