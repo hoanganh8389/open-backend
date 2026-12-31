@@ -3550,9 +3550,9 @@
       "at": "2026-12-30T19:48:21.150Z"
     },
     "packages/server/test/lf11-app-kill.test.mjs": {
-      "sha": "8edd2182182cfcbc803ad85a2c397b479c202312833d44efe534eb2a600e3442",
+      "sha": "57c1810152c41707cddd50c3313c1f5b57509dc97525be03ceb85a054483de9e",
       "exit": 0,
-      "ms": 16708,
+      "ms": 48986,
       "tests": [
         {
           "name": "LF-11 guard: only processes this test started are killed",
@@ -3563,8 +3563,8 @@
           "status": "pass"
         }
       ],
-      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
-      "at": "2026-12-30T19:48:37.922Z"
+      "commit": "d0b7fd62a25f3dc82e44723a5019a9d192d72076",
+      "at": "2026-12-31T10:56:30.744Z"
     },
     "packages/server/test/lf11-host-profile.test.mjs": {
       "sha": "5bf4be310cd025fda8460abb7cfafda67e02d56fcd4d30b5ea7a57a8dcd9ab84",
