@@ -13,7 +13,8 @@
  *   await server.close();                        // DRAINING → đóng HTTP → đóng pool → STOPPED
  */
 import type { FastifyInstance } from 'fastify';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UarError, type UarCode } from './errors.js';
 import { computeLock, verifyLock, type AppLock } from './lock.js';
@@ -21,7 +22,8 @@ import { genReqId, registerObservability } from './observability.js';
 import type { AppLoop } from './lease.js';
 import type { InstallOptions, InstallReport, UninstallReport } from '@bizcity/platform/core/module-lifecycle';
 import type { ModuleMigrations, PlanHost } from '@bizcity/platform/core/module-plan';
-import { acceptsTraffic, decideInstance, type InstanceEvent, type InstanceState } from './state.js';
+// [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — readinessEvent: probes drive READY ⇄ DEGRADED (L-329)
+import { acceptsTraffic, decideInstance, readinessEvent, type InstanceEvent, type InstanceState } from './state.js';
 import { egressConfig, installEgressGuard, type EgressConfig, type EgressMode } from '@bizcity/platform/core/egress';
 import type { ConsoleOptions } from './console.js';
 
@@ -119,6 +121,10 @@ export interface CreateServerOptions {
   //   (they need users:write, are closed to keys / MCP / AI, and a key never exceeds its creator's rights); `apiKeys: false` turns them off
   /** With `auth: true`, mount the core API key actions (`API_KEY_ACTIONS`: `GET` / `POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/:id`; `users:write`, not for keys / MCP / AI). Default `true` when `auth` is on; `false` leaves them out. */
   apiKeys?: boolean;
+  // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — J05 (OB-L2) FAIL on 0.9.18: an app with sign-in could not add a user or give one a scoped role (POST /api/v1/users, GET /api/v1/roles → 404).
+  //   With auth on, the core's user-admin and role actions are mounted by default (users:read / users:write, closed to keys, MCP and AI); `userAdmin: false` turns them off
+  /** With `auth: true`, mount the core user administration (`USER_ADMIN_ACTIONS`: `/api/v1/users` list / get / create / update / lock / unlock / reset-password / sessions / export / invites) and role actions (`ROLE_ACTIONS`: `/api/v1/roles`, assignments `/api/v1/users/:id/roles`, rules, matrix, history). Not for keys / MCP / AI. Default `true` when `auth` is on; `false` leaves them out. An app action with the same id wins. */
+  userAdmin?: boolean;
   // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — máy chủ web tin cậy, tắt mặc định
   /**
    * Addresses of the reverse proxies in front of the app: exact IPs, or IPv4 CIDR ranges of at least /8. Requests arriving from them take the client address (`req.ip`)
@@ -132,6 +138,9 @@ export interface CreateServerOptions {
   // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G9 — nơi màn "tạo collection" ghi khai báo ở hồ sơ dev (chủ duyệt Q2 2026-12-30)
   /** Dev profile only: folder where the console's collection draft (`core.migrations.draft` with `write: true`) writes `<table>.collection.mjs`; the app imports it from its entities list and restarts. Unset ⇒ the code is returned to copy. Ignored in production. */
   collectionsDir?: string;
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — packed modules the app did not load (loadModuleArtifacts `skipped`), with the reason: core.module.list lists them as not loaded
+  /** Modules of `module-artifacts.lock.json` the app skipped at start (`skipped` of `loadModuleArtifacts`), each with its reason. `core.module.list` lists them under `notLoaded`. */
+  skippedModules?: readonly { key: string; reason: string }[];
   // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 (ngoại lệ chéo lane, điều phối chuyển): giới hạn tốc độ chung của lõi (core/rate-limit) — tắt mặc định như workspace / openapi / auth
   /** General request rate limit (`core/rate-limit`): per tenant, per caller (session / API key) and per IP for anonymous requests; 429 + Retry-After. Default off; `true` ⇒ defaults; an object ⇒ those options (trusted proxies, route groups, shared store). In-process counters unless a shared `store` is given. */
   rateLimit?: boolean | import('@bizcity/platform/core/rate-limit').RateLimitOptions;
@@ -204,6 +213,8 @@ export interface ServerStatus {
   egress?: EgressMode;
   // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — set while a migration is not applied: readiness is 503 and every write is refused until the migrate operation runs
   notReady?: 'UAR_SCHEMA_PENDING';
+  // [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT — the address the server is really bound to, set by start() (PORT=0 ⇒ the port the OS picked): http://host:port, IPv6 in brackets
+  url?: string;
 }
 
 /**
@@ -223,7 +234,27 @@ export interface ServerHandle {
 // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — methods that never write; the schema hold lets them through
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SCHEMA_RECHECK_MS = 5000;
+// [2026-12-31 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — OB-L0 2026-12-31: POST routes the hold lets through, matched on the exact route (never a prefix). The auth session routes, so an admin can
+//   sign in while a migration is pending, and the console's migration writes (core.migrations.draft / apply), the one path meant to clear the hold.
+//   Each keeps all its own checks (sign-in, devtools:write, step-up, dev-only apply, the plan signature).
+const SCHEMA_HOLD_ALLOW = new Set(['/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/auth/logout', '/api/v1/auth/change-password',
+  '/api/v1/signin/next', '/api/v1/signin/end', '/api/v1/migrations/draft', '/api/v1/migrations/apply']);
 
+// [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — readiness time limit (L-324): over DB_READY_TIMEOUT_MS ⇒ database: fail DB_TIMEOUT; the checks still running finish in the background.
+async function readyWithin(run: () => Promise<{ ok: boolean; checks: Record<string, string> }>): Promise<{ ok: boolean; checks: Record<string, string> }> {
+  const [{ env: penv }, { withDbTimeout }] = await Promise.all([import('@bizcity/platform/config/env'), import('@bizcity/platform/db/timeouts')]);
+  try {
+    return await withDbTimeout(run(), penv.DB_READY_TIMEOUT_MS, 'readiness');
+  } catch (e) {
+    if ((e as { code?: string }).code !== 'BIZCITY_DB_TIMEOUT') throw e;
+    return { ok: false, checks: { database: `fail: DB_TIMEOUT readiness did not finish in ${penv.DB_READY_TIMEOUT_MS} ms — the database is not answering` } };
+  }
+}
+// [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the readiness database check's label: a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT (L-324), anything else as its code or message
+function dbFailLabel(e: unknown): string {
+  const code = (e as { code?: string }).code;
+  return code === 'BIZCITY_DB_TIMEOUT' ? `fail: DB_TIMEOUT ${(e as Error).message}` : `fail: ${code ?? (e as Error).message}`;
+}
 const resolveProfile = (p?: 'production' | 'dev'): 'production' | 'dev' => p ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
 
 /**
@@ -256,6 +287,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const root = opts.root ?? process.env.OPENSILK_ROOT ?? undefined; // UAR-AT-05
   let state: InstanceState = 'CREATED';
   let startedAt: string | null = null;
+  let boundUrl: string | null = null;
   const move = (ev: InstanceEvent): void => {
     const next = decideInstance(state, ev);
     if (!next) throw new UarError('UAR_STATE', `invalid transition ${state} --${ev}-->`);
@@ -340,7 +372,33 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const okMods = (plan.order as ServerModule[]).filter((m) => moduleState[m.manifest.key]?.startsWith('loaded'));
   registerModules(okMods as never);
   // [2026-12-07 12:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-09 L-179 — module có mã nhưng không nạp ⇒ lõi coi như tắt ở mọi đơn vị: màn / menu / thực thể / tìm / snapshot không nêu nó.
-  core.markModulesUnloaded((plan.order as ServerModule[]).map((m) => m.manifest.key).filter((k) => !okMods.some((m) => m.manifest.key === k)));
+  const unloadedKeys = (plan.order as ServerModule[]).map((m) => m.manifest.key).filter((k) => !okMods.some((m) => m.manifest.key === k));  // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — kept for the server's module record below
+  core.markModulesUnloaded(unloadedKeys);
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — what did not load, for core.module.list: planned modules refused or not installed (an uninstalled one is intent, not listed), then lock entries
+  //   (`<root>/module-artifacts.lock.json`) the app did not hand over, with the app's reason when it gave one
+  {
+    const skippedWhy = new Map((opts.skippedModules ?? []).map((x) => [x.key, x.reason]));
+    const shaOf = (m: ServerModule): string | undefined => { const a = (m as { artifact?: { sha256?: unknown } }).artifact; return typeof a?.sha256 === 'string' ? a.sha256 : undefined; };
+    const notLoaded: { key: string; source: 'static' | 'artifact'; version?: string; sha256?: string; reason: string }[] = [];
+    for (const m of plan.order as ServerModule[]) {
+      const key = m.manifest.key; const state = moduleState[key] ?? '';
+      if (state.startsWith('loaded') || state === 'uninstalled') continue;
+      const sha = shaOf(m);
+      notLoaded.push({ key, source: sha ? 'artifact' : 'static', version: m.manifest.version, ...(sha ? { sha256: sha } : {}), reason: state });
+    }
+    const seen = new Set((plan.order as ServerModule[]).map((m) => m.manifest.key));
+    let lock: { modules?: { key?: unknown; version?: unknown; sha256?: unknown }[] } = {};
+    const lockFile = root ? path.join(root, 'module-artifacts.lock.json') : undefined;
+    if (lockFile && existsSync(lockFile)) { try { lock = JSON.parse(readFileSync(lockFile, 'utf8')); } catch { lock = {}; } }
+    for (const e of Array.isArray(lock.modules) ? lock.modules : []) {
+      if (typeof e?.key !== 'string' || seen.has(e.key)) continue;
+      seen.add(e.key);
+      notLoaded.push({ key: e.key, source: 'artifact', ...(typeof e.version === 'string' ? { version: e.version } : {}), ...(typeof e.sha256 === 'string' ? { sha256: e.sha256 } : {}),
+        reason: skippedWhy.get(e.key) ?? 'listed in module-artifacts.lock.json but not passed to createServer' });
+    }
+    for (const [key, reason] of skippedWhy) if (!seen.has(key)) { seen.add(key); notLoaded.push({ key, source: 'artifact', reason }); }
+    core.setModuleLoadReport({ notLoaded });
+  }
 
   // Bước 7–8 — lắp Fastify từ mảnh lõi.
   // [2026-12-06 01:10 AM Johnny Chu - Chu Hoàng Anh] UAR-01b — truy vết bật TRƯỚC khi tạo Fastify (undici gắn lúc initTracing); lỗi ở đây thì pool chưa mở thêm gì ngoài pool của lõi.
@@ -355,6 +413,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
   const quietRequests = opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
   const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
+  // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — this server's own module record: its registry index and lock digest leave out modules only another server in the process loaded
+  core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, registry ? [...registry.keys()] : []); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
+  app.addHook('onClose', async () => { core.releaseServerModules(app); });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
   if (tracingOff) { if (loggerOpt) app.log.warn({ tracing: 'off' }, tracingOff); else process.emitWarning(tracingOff, 'BizcityTracing'); }
@@ -369,6 +430,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     //   readiness after `migrate` lifts it. Start never migrates.
     app.addHook('onRequest', async (req) => {
       if (!schemaHold || SAFE_METHODS.has(req.method)) return;
+      if (req.method === 'POST' && SCHEMA_HOLD_ALLOW.has(req.routeOptions?.url ?? '')) return; // [2026-12-31 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW
       if (Date.now() - schemaCheckedAt > SCHEMA_RECHECK_MS) await recheckSchema();
       if (schemaHold) throw core.Errors.notReady(schemaHold, { reason: 'UAR_SCHEMA_PENDING' });
     });
@@ -381,6 +443,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     if (opts.console) (await import('@bizcity/platform/core/migration-console')).bindMigrationConsole(app as never,
       { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
       { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
+    const userAdminOn = opts.auth === true && opts.userAdmin !== false; // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles
     const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
     const actions = [aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
       ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read')),
@@ -389,9 +452,13 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — key management with sign-in (opt out: apiKeys: false); an app that mounts its own copy keeps it
       ...(opts.auth === true && opts.apiKeys !== false ? (await import('@bizcity/platform/core/api-key-actions')).API_KEY_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — users + roles with sign-in (opt out: userAdmin: false); an app that mounts its own copy keeps it
+      ...(userAdminOn ? (await import('@bizcity/platform/core/users-admin-actions')).USER_ADMIN_ACTIONS.filter((a) => !own.has(a.id)) : []),
+      ...(userAdminOn ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
       // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
       //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
-      ...(opts.console ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
+      // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — the console subset only when the full role set is not mounted (one copy of each action)
+      ...(opts.console && !userAdminOn ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
       // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
       // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
       ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
@@ -437,6 +504,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     try { holdFor(await pendingMigrations(undefined, { sources })); } catch { schemaCheckedAt = Date.now(); /* keep the hold; readiness reports the error */ }
   }
   let registryFindings: string[] = []; // UAR-AT-08 — điền ở bước 7 (sau extend)
+  // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the time limit (DB_READY_TIMEOUT_MS, L-324) lives in readyWithin() at module level; was 11 lines inside createServer (kiem-lean-code, no behaviour change)
+  // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — every probe (start, /ready, server.readiness()) moves READY ⇄ DEGRADED by its result (L-329); start() no longer does it on its own
+  const boundedReadiness = (): Promise<{ ok: boolean; checks: Record<string, string> }> => readyWithin(readiness).then((r) => { lastChecks = r.checks; const ev = readinessEvent(state, r.ok && !Object.values(r.checks).some((v) => v.startsWith('warn'))); if (ev) move(ev); return r; });
   async function readiness(): Promise<{ ok: boolean; checks: Record<string, string> }> {
     const checks: Record<string, string> = {};
     try {
@@ -465,7 +535,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         ].filter(Boolean);
         if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
       }
-    } catch (e) { checks.database = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+    // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — label from dbFailLabel() (checkout past DB_CONNECT_TIMEOUT_MS ⇒ DB_TIMEOUT, L-324); was an inline ternary
+    } catch (e) { checks.database = dbFailLabel(e); }
     // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
     //   with the fix, instead of every request answering a misleading error
     if (checks.database === 'pass') {
@@ -522,11 +593,17 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   app.get('/api/v1/system/health', { config: { public: true } }, async () => core.ok({ status: 'up', state, time: new Date().toISOString(), kernel: core.BUILD_VERSION.kernel, ...info() }));
   app.get('/api/v1/system/health/ready', { config: { public: true } }, async () => {
     if (!acceptsTraffic(state)) throw core.Errors.notReady(`instance is not accepting traffic (${state})`, { state });
-    const r = await readiness();
+    const r = await boundedReadiness();
     const checks = Object.fromEntries(Object.entries(r.checks).map(([k, v]) => [k, v.split(':')[0]]));
+    // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — a check that is not pass carries its reason code(s) under reasons (additive): a "warn" alone left the next
+    //   diagnosis to a guess (J01 --local: role warn). The code is the first word of each issue (after "warn:" / "fail:" or "; "). Codes only (UAR_ROLE_PRIVILEGED …), never the message text: the route is public and the text names roles / tables.
+    const reasons = Object.fromEntries(Object.entries(r.checks).filter(([, v]) => !v.startsWith('pass'))
+      .map(([k, v]) => [k, [...new Set([...v.matchAll(/(?:^(?:warn|fail):\s*|;\s*)([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)].map((m) => m[1]))]] as const).filter(([, c]) => c.length));
+    const withReasons = Object.keys(reasons).length ? { reasons } : {};
     // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — the reason code travels with the 503, so a caller does not have to read the checks
-    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}) });
-    return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...info() });
+    // [2026-12-31 04:09 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a readiness that ran out of time carries reason DB_TIMEOUT (L-324)
+    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...withReasons, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}), ...(r.checks.database?.startsWith('fail: DB_TIMEOUT') ? { reason: 'DB_TIMEOUT' } : {}) });
+    return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...withReasons, ...info() });
   });
 
   if (opts.extend) {
@@ -534,7 +611,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   }
 
   // [2026-12-05 11:30 PM Johnny Chu - Chu Hoàng Anh] UAR-02c — sau extend: chụp registry; lock có `registry` mà lệch ⇒ production dừng, dev cảnh báo.
-  const registryDigest = core.registrySnapshot().digest;
+  // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the lock digest and the findings cover the actions mounted on THIS server, not every createServer in the process
+  const servedActions = core.mountedActions(app);
+  const registryDigest = core.registrySnapshot({ ...(servedActions ? { actions: servedActions } : {}), server: app }).digest;
   if (opts.lock?.registry && opts.lock.registry !== registryDigest) {
     const d = `registry ${opts.lock.registry.slice(0, 19)}… locked, ${registryDigest.slice(0, 19)}… running (actions / entities / permissions changed)`;
     if (profile === 'production') {
@@ -546,7 +625,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   // [2026-12-06 08:15 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — bước 7 (docs/uar/20 §6): trùng khoá registry. Phần lớn registry đã NÉM lúc đăng ký (khác đối tượng
   //   cùng khoá); cổng và phép kiểm thì thay. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
   //   Phát hiện khác của facade (UAR_REGISTRY_FOREIGN / UNMOUNTED) chỉ cảnh báo.
-  registryFindings = core.checkRegistry();
+  registryFindings = core.checkRegistry({ ...(servedActions ? { actions: servedActions } : {}), server: app });
   // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
   const unguarded = registryFindings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
   if (unguarded.length) {
@@ -576,14 +655,17 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
         if (opts.events) stopEvents = core.startEventRuntime(app.log as never);
       } catch (e) { await stopEvents?.().catch(() => {}); stopEvents = null; move('start_failed'); throw e; }
       startedAt = new Date().toISOString();
+      // [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT — read the bound address back from the socket, not from the options (port 0 asks the OS for a free port)
+      const a = app.server.address();
+      boundUrl = a && typeof a === 'object' ? `http://${a.family === 'IPv6' || a.family === (6 as never) ? `[${a.address}]` : a.address}:${a.port}` : null;
       move('started');
-      const r = await readiness();
-      if (!r.ok || Object.values(r.checks).some((v) => v.startsWith('warn'))) move('degrade');
+      await boundedReadiness(); // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — sets READY / DEGRADED itself (readinessEvent)
       // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
       if (schemaHold) { if (loggerOpt) app.log.warn({ notReady: 'UAR_SCHEMA_PENDING' }, schemaHold); else process.emitWarning(schemaHold, 'BizcitySchema'); }
     },
-    status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}) }),
-    readiness,
+    status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}), ...(boundUrl ? { url: boundUrl } : {}) }),
+    // [2026-12-31 04:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — server.readiness() stays the bounded one (DB_READY_TIMEOUT_MS, L-324)
+    readiness: boundedReadiness,
     async close() {
       if (closed) return;
       closed = true;
@@ -745,6 +827,8 @@ export async function addUser(input: import('@bizcity/platform/core/first-owner'
 
 // [2026-12-29 11:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — app ngoài monorepo (tarball) đăng ký vai của nó (vd viewer = documents:read) mà không phải import @bizcity/platform
 export { registerRoles, type RoleDef } from '@bizcity/platform/core/roles';
+// [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 — app ngoài monorepo đăng ký phạm vi khoá API của nó (vd hello:write của mẫu tarball-app), cùng cách registerRoles
+export { registerApiScopes } from '@bizcity/platform/core/roles';
 
 /**
  * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.
@@ -867,9 +951,9 @@ async function loadCore() {
     Fastify, validatorCompiler: zp.validatorCompiler, serializerCompiler: zp.serializerCompiler, sql: kysely.sql,
     db: client.db, closeDb: client.closeDb, pendingMigrations: migrate.pendingMigrations, registerMigrationSources: migrate.registerMigrationSources, PLATFORM_MIGRATIONS_DIR: paths.PLATFORM_MIGRATIONS_DIR,
     registerRequestContext: rc.registerRequestContext, registerErrorHandler: http.registerErrorHandler, ok: http.ok, authPlugin: auth.authPlugin,
-    mountActions: actions.mountActions, aboutMetaAction: about.aboutMetaAction, screensMetaAction: screen.screensMetaAction, menuMetaAction: screen.menuMetaAction,
-    entitiesMetaAction: entity.entitiesMetaAction, registrySnapshot: ri.registrySnapshot, checkRegistry: ri.checkRegistry, registryMetaAction: ri.registryMetaAction, planModules: plan.planModules, registerModules: life.registerModules, MODULE_ACTIONS: life.MODULE_ACTIONS, REPAIR_ACTIONS: rep.REPAIR_ACTIONS, INSPECTOR_ACTIONS: insp.INSPECTOR_ACTIONS,
-    moduleHealth: life.moduleHealth, readRegistry: reg.readRegistry, markModulesUnloaded: reg.markModulesUnloaded, decideLoad: reg.decideLoad, hashModuleDir: reg.hashModuleDir, moduleDirEscapes: reg.moduleDirEscapes, BUILD_VERSION: version.BUILD_VERSION,
+    mountActions: actions.mountActions, mountedActions: actions.mountedActions, aboutMetaAction: about.aboutMetaAction, screensMetaAction: screen.screensMetaAction, menuMetaAction: screen.menuMetaAction,
+    entitiesMetaAction: entity.entitiesMetaAction, registrySnapshot: ri.registrySnapshot, checkRegistry: ri.checkRegistry, recordServerModules: ri.recordServerModules, releaseServerModules: ri.releaseServerModules, registryMetaAction: ri.registryMetaAction, planModules: plan.planModules, registerModules: life.registerModules, MODULE_ACTIONS: life.MODULE_ACTIONS, REPAIR_ACTIONS: rep.REPAIR_ACTIONS, INSPECTOR_ACTIONS: insp.INSPECTOR_ACTIONS,
+    moduleHealth: life.moduleHealth, setModuleLoadReport: life.setModuleLoadReport, readRegistry: reg.readRegistry, markModulesUnloaded: reg.markModulesUnloaded, decideLoad: reg.decideLoad, hashModuleDir: reg.hashModuleDir, moduleDirEscapes: reg.moduleDirEscapes, BUILD_VERSION: version.BUILD_VERSION,
     pool: client.pool, metrics: met.metrics, renderMetrics: met.renderMetrics, collect: met.collect,
     initTracing: tr.initTracing, tracingSdkMissing: tr.tracingSdkMissing, shutdownTracing: tr.shutdownTracing, startServerSpan: tr.startServerSpan, runInScope: tr.runInScope,
     endServerSpan: tr.endServerSpan, currentTraceId: tr.currentTraceId, Errors: err.Errors, loggerOptions: lg.loggerOptions,

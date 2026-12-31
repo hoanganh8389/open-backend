@@ -10,6 +10,9 @@ import { sql } from 'kysely';
 import type { Db } from '../db/client.js';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { Errors } from './errors.js';
+import { provideCapability } from './capabilities.js';
+// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): thông báo trong ứng dụng (ctx.notify.send)
+provideCapability('core/notify', 'notify.inapp');
 
 /**
  * Notification to send: recipient (a user id or everyone holding a permission), title, optional body, in-app link and dedupe key.

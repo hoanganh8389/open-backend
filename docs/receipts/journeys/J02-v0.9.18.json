@@ -2,7 +2,7 @@
   "schema": "journey-evidence@1",
   "journey": "J02",
   "stepsHash": "4f891ae48366a55388897d31b22df88a0c7b51249415b0e2813655e026233e20",
-  "measuredAt": "2026-12-30T16:43:08.793Z",
+  "measuredAt": "2026-12-30T17:12:53.179Z",
   "artifact": {
     "source": "github-release",
     "repo": "hoanganh8389/open-backend",
@@ -77,7 +77,7 @@
     ]
   },
   "source": {
-    "commit": "218bac1c08630dd6e524774c2cc45b61591e68ae",
+    "commit": "73076c10c02c6405f0f1e2f28943ecafb9893a13",
     "dirty": false,
     "runner": "tools/journey-run.mjs",
     "consumerScript": "tools/journey-consumer.mjs"
@@ -110,7 +110,7 @@
         "meAllowed": true
       },
       "detail": "login 200, mustChangePassword true, me 200",
-      "ms": 250
+      "ms": 291
     },
     {
       "id": "temp-limited",
@@ -120,7 +120,7 @@
         "everyOtherRouteRefused": true
       },
       "detail": "GET /api/v1/hello/notes?limit=1 → 403 AUTH_PASSWORD_CHANGE_REQUIRED; GET /api/v1/users → 403 AUTH_PASSWORD_CHANGE_REQUIRED; POST /api/v1/hello/notes → 403 AUTH_PASSWORD_CHANGE_REQUIRED",
-      "ms": 23
+      "ms": 31
     },
     {
       "id": "change-password",
@@ -129,7 +129,7 @@
         "changed200": true
       },
       "detail": "change-password 200",
-      "ms": 137
+      "ms": 333
     },
     {
       "id": "login",
@@ -140,17 +140,21 @@
         "temporaryPasswordGone": true
       },
       "detail": "login 200, a collection list 200, the temporary password again → 401",
-      "ms": 152
+      "ms": 284
     },
     {
       "id": "console",
       "status": "fail",
       "checks": {
+        "signinNextOffersConsole": false,
+        "consolePassIssued": false,
         "consoleServed": false,
-        "consoleReadsLiveApi": false
+        "liveApiForOwner": true,
+        "guestGets404": true,
+        "viewerGets404": false
       },
-      "detail": "failed: consoleServed, consoleReadsLiveApi — GET /console/ → 404 application/json; charset=utf-8 {\"ok\":false,\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Không có đường dẫn GET /console/\",\"requestId\":\"req-2db125a7-ae5c\"}}; GET /api/v1/meta/menu → 200",
-      "ms": 10
+      "detail": "failed: signinNextOffersConsole, consolePassIssued, consoleServed, viewerGets404 — v0.9.18 does not ship the console (no @bizcity/web-shell in the app, no /api/v1/signin/next); POST /api/v1/signin/next → 404 next -; pass cookie none; GET /console/ with it → not tried; guest → 404; GET /api/v1/meta/menu → 200; viewer: `node ops.mjs user add` exit 2: usage: node ops.mjs migrate|install|bootstrap",
+      "ms": 1507
     },
     {
       "id": "logout-revokes",
@@ -161,7 +165,7 @@
         "oldTokenRefused401": true
       },
       "detail": "logout 200, the old token on /auth/me → 401",
-      "ms": 17
+      "ms": 28
     }
   ],
   "result": "fail",

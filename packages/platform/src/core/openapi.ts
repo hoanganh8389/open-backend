@@ -19,7 +19,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { ERROR_CATALOG } from '@bizcity/contracts';
-import { defineAction, listActions, mountActions, runAction, SIGNED_IN, type AnyActionDef } from './actions.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { actionsOf, defineAction, listActions, mountActions, runAction, SIGNED_IN, type AnyActionDef } from './actions.js';
+// [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3) — the document lists the actions of the app that serves it (set per request by mountOpenApi); outside such a request, every registered action
+const docScope = new AsyncLocalStorage<() => AnyActionDef[]>();
 import { readAbout } from './about.js';
 import { disabledGatedModules } from './module-registry.js';
 import type { Permission } from './auth.js';
@@ -182,7 +185,7 @@ export const openApiMetaAction = defineAction({
     const signedIn = ctx.actor.id !== 'public' && ctx.actor.kind === 'user';
     // [2026-12-28 05:13 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB06 — ẩn action của module đã tắt / không nạp (như MCP, route: MODULE_DISABLED)
     const offModules = await disabledGatedModules(ctx.tenant.id || undefined, ctx.data.tx);
-    return buildOpenApi(listActions(), { can: (p) => ctx.can(p), signedIn, offModules, version: readAbout().openSilk.version });
+    return buildOpenApi((docScope.getStore() ?? listActions)(), { can: (p) => ctx.can(p), signedIn, offModules, version: readAbout().openSilk.version });
   },
 });
 
@@ -192,6 +195,9 @@ export const openApiMetaAction = defineAction({
  */
 export function mountOpenApi(app: FastifyInstance): void {
   mountActions(app, [openApiMetaAction as AnyActionDef]);
+  // [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3)
+  const pool = () => actionsOf(app);
+  app.addHook('onRequest', (_req, _reply, done) => { docScope.run(pool, done); });
   app.get('/api/v1/openapi.json', { config: { public: true } }, async (req, reply) => {
     const res = await runAction(openApiMetaAction as AnyActionDef, {}, { auth: req.auth, requestId: String(req.id) });
     return reply.header('cache-control', 'no-store').send(res.data);

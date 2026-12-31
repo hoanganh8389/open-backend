@@ -36,7 +36,11 @@ export interface EntityDiff { entity: string; table: string; create: boolean; st
 const DRAFT_CLASSES = new Set(['config', 'record', 'master']);
 const SYSTEM = ['id', 'tenant_id', 'archived_at', 'created_by', 'created_at', 'updated_at'];
 const lit = (v: string) => `'${v.replace(/'/g, "''")}'`;
-const q = (ident: string) => (/^[a-z_][a-z0-9_]*$/.test(ident) ? ident : `"${ident.replace(/"/g, '""')}"`);
+// [2026-12-31 05:36 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 — tên trùng từ khoá Postgres (không phải loại "unreserved") phải đặt trong nháy kép: defineEntity nhận
+//   trường `order` / `user` / `group` (COL_RE chỉ kiểm khuôn), trước đây bản nháp viết tên trần ⇒ lỗi cú pháp khi áp. Danh sách = pg_get_keywords()
+//   catcode <> 'U' của Postgres 16 (reserved · type/function name · column name), cố định trong mã vì bản nháp là hàm thuần.
+const SQL_KEYWORDS = new Set('all analyse analyze and any array as asc asymmetric authorization between bigint binary bit boolean both case cast char character check coalesce collate collation column concurrently constraint create cross current_catalog current_date current_role current_schema current_time current_timestamp current_user dec decimal default deferrable desc distinct do else end except exists extract false fetch float for foreign freeze from full grant greatest group grouping having ilike in initially inner inout int integer intersect interval into is isnull join json_array json_arrayagg json_object json_objectagg lateral leading least left like limit localtime localtimestamp national natural nchar none normalize not notnull null nullif numeric offset on only or order out outer overlaps overlay placing position precision primary real references returning right row select session_user setof similar smallint some substring symmetric system_user table tablesample then time timestamp to trailing treat trim true union unique user using values varchar variadic verbose when where window with xmlattributes xmlconcat xmlelement xmlexists xmlforest xmlnamespaces xmlparse xmlpi xmlroot xmlserialize xmltable'.split(' '));
+const q = (ident: string) => (/^[a-z_][a-z0-9_]*$/.test(ident) && !SQL_KEYWORDS.has(ident) ? ident : `"${ident.replace(/"/g, '""')}"`);
 
 /** Desired column type for a field: base type as information_schema names it, plus numeric precision / scale. */
 function typeOf(f: FieldDef): { sql: string; dataType: string; precision: number | null; scale: number | null } {
@@ -50,21 +54,33 @@ function typeOf(f: FieldDef): { sql: string; dataType: string; precision: number
   }
 }
 /** SQL literal of a field default; undefined when the default cannot be written as a constant (then the model owns it, a note says so). */
+// [2026-12-31 05:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 lean — tách theo loại trường, không đổi hành vi
+const DEFAULT_OF: Partial<Record<FieldDef['kind'], (d: unknown) => string | undefined>> = {
+  bool: (d) => (typeof d === 'boolean' ? String(d) : undefined),
+  number: (d) => numericDefault(d),
+  money: (d) => numericDefault(d),
+  date: (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${lit(d)}::date` : undefined),
+};
+function numericDefault(d: unknown): string | undefined {
+  return (typeof d === 'number' && Number.isFinite(d)) || (typeof d === 'string' && /^-?\d+(\.\d+)?$/.test(d)) ? String(d) : undefined;
+}
 function defaultSql(f: FieldDef): string | undefined {
   const d = f.default;
   if (d === undefined || d === null) return undefined;
-  if (f.kind === 'bool') return typeof d === 'boolean' ? String(d) : undefined;
-  if (f.kind === 'number' || f.kind === 'money') return (typeof d === 'number' && Number.isFinite(d)) || (typeof d === 'string' && /^-?\d+(\.\d+)?$/.test(d)) ? String(d) : undefined;
-  if (f.kind === 'date') return typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${lit(d)}::date` : undefined;
+  const of = DEFAULT_OF[f.kind];
+  if (of) return of(d);
   return typeof d === 'string' ? lit(d) : undefined;
 }
+const isNumeric = (f: FieldDef) => f.kind === 'number' || f.kind === 'money';
 function checksOf(n: string, f: FieldDef): string[] {
-  const c = q(n), out: string[] = [];
-  if ((f.kind === 'text' || f.kind === 'code') && typeof f.max === 'number') out.push(`length(${c}) <= ${f.max}`);
-  if (f.kind === 'enum' && f.values?.length) out.push(`${c} IN (${f.values.map(lit).join(', ')})`);
-  if ((f.kind === 'number' || f.kind === 'money') && typeof f.min === 'number') out.push(`${c} >= ${f.min}`);
-  if ((f.kind === 'number' || f.kind === 'money') && typeof f.max === 'number') out.push(`${c} <= ${f.max}`);
-  return out.map((x) => `CHECK (${x})`);
+  const c = q(n);
+  const enumCheck = f.kind === 'enum' && f.values?.length ? [`${c} IN (${f.values.map(lit).join(', ')})`] : [];
+  return [...textChecks(c, f), ...enumCheck, ...numericChecks(c, f)].map((x) => `CHECK (${x})`);
+}
+const textChecks = (c: string, f: FieldDef): string[] => ((f.kind === 'text' || f.kind === 'code') && typeof f.max === 'number' ? [`length(${c}) <= ${f.max}`] : []);
+function numericChecks(c: string, f: FieldDef): string[] {
+  if (!isNumeric(f)) return [];
+  return [...(typeof f.min === 'number' ? [`${c} >= ${f.min}`] : []), ...(typeof f.max === 'number' ? [`${c} <= ${f.max}`] : [])];
 }
 const required = (f: FieldDef) => !f.optional;
 function columnSql(n: string, f: FieldDef): string {
@@ -104,14 +120,17 @@ function widening(live: LiveColumn, want: ReturnType<typeof typeOf>): boolean {
   const lt = live.dataType;
   if (want.dataType === 'text') return lt === 'character varying' || lt === 'character';
   if (want.dataType === 'bigint') return lt === 'integer' || lt === 'smallint';
-  if (want.dataType === 'numeric') {
-    if (['integer', 'smallint', 'bigint'].includes(lt)) return want.precision === null || want.precision - (want.scale ?? 0) >= 19;
-    if (lt !== 'numeric') return false;
-    if (want.precision === null) return true; // numeric(p,s) ⇒ numeric
-    if (live.precision === null) return false; // unconstrained ⇒ constrained narrows
-    return want.scale! >= (live.scale ?? 0) && want.precision - want.scale! >= live.precision - (live.scale ?? 0);
-  }
+  if (want.dataType === 'numeric') return numericWidening(live, want);
   return false;
+}
+// [2026-12-31 05:50 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 lean — tệp đổi trong PR này nên trả nợ của nó: tách bước có sẵn thành hàm riêng, KHÔNG đổi hành vi (đầu ra SQL giữ nguyên)
+function numericWidening(live: LiveColumn, want: ReturnType<typeof typeOf>): boolean {
+  const lt = live.dataType;
+  if (['integer', 'smallint', 'bigint'].includes(lt)) return want.precision === null || want.precision - (want.scale ?? 0) >= 19;
+  if (lt !== 'numeric') return false;
+  if (want.precision === null) return true; // numeric(p,s) ⇒ numeric
+  if (live.precision === null) return false; // unconstrained ⇒ constrained narrows
+  return want.scale! >= (live.scale ?? 0) && want.precision - want.scale! >= live.precision - (live.scale ?? 0);
 }
 const sameType = (live: LiveColumn, want: ReturnType<typeof typeOf>) =>
   live.dataType === want.dataType && (want.dataType !== 'numeric' || (live.precision === want.precision && (live.scale ?? null) === (want.scale ?? null)));
@@ -131,63 +150,101 @@ export function diffEntity(def: EntityDef, live: LiveTable | undefined): EntityD
     return out;
   }
   const fields = Object.entries(def.fields);
-  if (!live) {
-    out.create = true;
-    // [2026-12-29 10:37 PM Johnny Chu - Chu Hoàng Anh] LF-09 (OB-L1) — nói rõ vai runtime có quyền gì trên bảng mới (chú thích, không phải câu SQL)
-    out.notes.push('runtime role: no GRANT in this file — `bizcity migrate apply` gives the role named in APP_RUNTIME_ROLE SELECT, INSERT, UPDATE, DELETE on new tables through default privileges (no TRUNCATE)');
-    out.statements.push([
-      `CREATE TABLE IF NOT EXISTS ${q(t)} (`,
-      [
-        '  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY',
-        '  tenant_id bigint NOT NULL REFERENCES tenants(id) ON DELETE CASCADE',
-        ...fields.map(([n, f]) => `  ${columnSql(n, f)}`),
-        ...(def.lifecycle === 'archive' ? [`  ${SYSTEM_DDL.archived_at}`] : []),
-        `  ${SYSTEM_DDL.created_by}`, `  ${SYSTEM_DDL.created_at}`, `  ${SYSTEM_DDL.updated_at}`,
-      ].join(',\n'),
-      ');',
-    ].join('\n'));
-    out.statements.push(...rlsSql(t), ...indexesOf(def).map((i) => i.sql));
-    return out;
-  }
-  // system columns: id / tenant_id cannot be added safely; the rest can
+  if (!live) { createDiff(def, out); return out; }
+  // [2026-12-31 05:50 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 lean — tệp đổi trong PR này nên trả nợ của nó: tách bước có sẵn thành hàm riêng, KHÔNG đổi hành vi (đầu ra SQL giữ nguyên)
+  systemColumnDiff(def, live, out, refuse);
+  for (const [n, f] of fields) fieldDiff({ t, out, refuse }, n, f, live.columns.get(n));
+  dropColumnRefusals(def, live, refuse);
+  out.statements.push(...rlsSql(t, live));
+  out.statements.push(...indexesOf(def).filter((i) => !live.indexes.has(i.name)).map((i) => i.sql));
+  return out;
+}
+type Refuse = (kind: DraftRefusal['kind'], reason: string, column?: string) => void;
+
+/** New table: CREATE TABLE with the system columns, then the RLS block and the indexes. */
+function createDiff(def: EntityDef, out: EntityDiff): void {
+  const t = def.storage.table, fields = Object.entries(def.fields);
+  out.create = true;
+  // [2026-12-29 10:37 PM Johnny Chu - Chu Hoàng Anh] LF-09 (OB-L1) — nói rõ vai runtime có quyền gì trên bảng mới (chú thích, không phải câu SQL)
+  out.notes.push('runtime role: no GRANT in this file — `bizcity migrate apply` gives the role named in APP_RUNTIME_ROLE SELECT, INSERT, UPDATE, DELETE on new tables through default privileges (no TRUNCATE)');
+  out.statements.push([
+    `CREATE TABLE IF NOT EXISTS ${q(t)} (`,
+    [
+      '  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY',
+      '  tenant_id bigint NOT NULL REFERENCES tenants(id) ON DELETE CASCADE',
+      ...fields.map(([n, f]) => `  ${columnSql(n, f)}`),
+      ...(def.lifecycle === 'archive' ? [`  ${SYSTEM_DDL.archived_at}`] : []),
+      `  ${SYSTEM_DDL.created_by}`, `  ${SYSTEM_DDL.created_at}`, `  ${SYSTEM_DDL.updated_at}`,
+    ].join(',\n'),
+    ');',
+  ].join('\n'));
+  out.statements.push(...rlsSql(t), ...indexesOf(def).map((i) => i.sql));
+}
+
+/** System columns of an existing table: id / tenant_id cannot be added safely (refused); the rest are added. */
+function systemColumnDiff(def: EntityDef, live: LiveTable, out: EntityDiff, refuse: Refuse): void {
+  const t = def.storage.table;
   for (const n of ['id', 'tenant_id']) if (!live.columns.has(n)) refuse('system-column', `column ${n} is missing: add the primary key / tenant column by hand (existing rows need values)`, n);
   for (const n of ['created_by', 'created_at', 'updated_at', ...(def.lifecycle === 'archive' ? ['archived_at'] : [])]) {
     if (!live.columns.has(n)) out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${SYSTEM_DDL[n]};`);
   }
-  for (const [n, f] of fields) {
-    const want = typeOf(f), c = live.columns.get(n), d = defaultSql(f);
-    if (f.default !== undefined && d === undefined) out.notes.push(`${n}: default ${JSON.stringify(f.default)} is not a constant the draft can write — the model applies it on create`);
-    if (!c) {
-      if (required(f) && d === undefined) {
-        out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${columnSql(n, { ...f, optional: true })};`);
-        out.statements.push(`-- REVIEW: ${n} is required but has no default; existing rows get NULL. Backfill, then uncomment:\n-- ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET NOT NULL;`);
-        out.notes.push(`${n}: added as nullable — backfill existing rows, then set NOT NULL (line left commented in the draft)`);
-      } else out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${columnSql(n, f)};`);
-      continue;
-    }
-    if (!sameType(c, want)) {
-      if (widening(c, want)) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} TYPE ${want.sql};`);
-      else { refuse('type-change', `${typeLabel(c)} → ${want.sql} can lose or reject existing values; write the conversion by hand (USING …) after checking the data`, n); continue; }
-    }
-    if (required(f) && c.nullable) {
-      out.statements.push(`-- REVIEW: fails if a row still has NULL in ${n}; backfill first (UPDATE … SET ${q(n)} = … WHERE ${q(n)} IS NULL).\nALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET NOT NULL;`);
-    }
-    if (!required(f) && !c.nullable) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} DROP NOT NULL;`);
-    const ld = normDefault(c.default), wd = normDefault(d);
-    if (ld !== wd) {
-      if (d !== undefined) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET DEFAULT ${d};`);
-      else if (f.default === undefined) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} DROP DEFAULT;`);
-    }
+}
+
+// [2026-12-31 05:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 lean — một trường: thêm cột · kiểu · nullable/mặc định thành bước riêng, không đổi hành vi
+/** Where one table's diff is written: its name, the diff, the refusal recorder. */
+interface DiffTarget { t: string; out: EntityDiff; refuse: Refuse }
+/** One declared field against its live column (undefined ⇒ the column does not exist). */
+function fieldDiff(to: DiffTarget, n: string, f: FieldDef, c: LiveColumn | undefined): void {
+  const { out } = to;
+  const d = defaultSql(f);
+  if (f.default !== undefined && d === undefined) out.notes.push(`${n}: default ${JSON.stringify(f.default)} is not a constant the draft can write — the model applies it on create`);
+  if (!c) { addColumnDiff(to, n, f, d); return; }
+  if (!typeDiff(to, n, f, c)) return;
+  nullDefaultDiff(to, n, f, c);
+}
+
+/** Column missing in the database: ADD COLUMN (a required field without default is added nullable, with a REVIEW line). */
+function addColumnDiff({ t, out }: DiffTarget, n: string, f: FieldDef, d: string | undefined): void {
+  if (required(f) && d === undefined) {
+    out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${columnSql(n, { ...f, optional: true })};`);
+    out.statements.push(`-- REVIEW: ${n} is required but has no default; existing rows get NULL. Backfill, then uncomment:\n-- ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET NOT NULL;`);
+    out.notes.push(`${n}: added as nullable — backfill existing rows, then set NOT NULL (line left commented in the draft)`);
+  } else out.statements.push(`ALTER TABLE ${q(t)} ADD COLUMN IF NOT EXISTS ${columnSql(n, f)};`);
+}
+
+/** Type of an existing column: same ⇒ nothing; widening ⇒ ALTER TYPE; otherwise refused (false: stop judging this column). */
+function typeDiff({ t, out, refuse }: DiffTarget, n: string, f: FieldDef, c: LiveColumn): boolean {
+  const want = typeOf(f);
+  if (!sameType(c, want)) {
+    if (widening(c, want)) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} TYPE ${want.sql};`);
+    else { refuse('type-change', `${typeLabel(c)} → ${want.sql} can lose or reject existing values; write the conversion by hand (USING …) after checking the data`, n); return false; }
   }
+  return true;
+}
+
+/** Nullability and default of an existing column. */
+function nullDefaultDiff({ t, out }: DiffTarget, n: string, f: FieldDef, c: LiveColumn): void {
+  const d = defaultSql(f);
+  if (required(f) && c.nullable) {
+    out.statements.push(`-- REVIEW: fails if a row still has NULL in ${n}; backfill first (UPDATE … SET ${q(n)} = … WHERE ${q(n)} IS NULL).\nALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET NOT NULL;`);
+  }
+  if (!required(f) && !c.nullable) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} DROP NOT NULL;`);
+  const ld = normDefault(c.default), wd = normDefault(d);
+  if (ld !== wd) {
+    if (d !== undefined) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} SET DEFAULT ${d};`);
+    else if (f.default === undefined) out.statements.push(`ALTER TABLE ${q(t)} ALTER COLUMN ${q(n)} DROP DEFAULT;`);
+  }
+}
+
+/** Live columns the model does not declare: refused (drop or rename is a person's decision). */
+function dropColumnRefusals(def: EntityDef, live: LiveTable, refuse: Refuse): void {
+  const fields = Object.entries(def.fields);
   const declared = new Set([...SYSTEM, ...fields.map(([n]) => n)]);
   const missing = fields.filter(([n]) => !live.columns.has(n)).map(([n]) => n);
   for (const [n, c] of live.columns) {
     if (declared.has(n)) continue;
     refuse('drop-column', `column ${n} (${typeLabel(c)}) is in the database but not in the model — dropping loses data, so the draft does not write DROP COLUMN${missing.length ? `; if it was renamed to ${missing.join(' / ')}, write ALTER TABLE … RENAME COLUMN by hand (the draft cannot tell a rename from drop + add)` : '; remove it by hand after a backup, or keep it'}`, n);
   }
-  out.statements.push(...rlsSql(t, live));
-  out.statements.push(...indexesOf(def).filter((i) => !live.indexes.has(i.name)).map((i) => i.sql));
-  return out;
 }
 
 /**
@@ -203,19 +260,22 @@ export async function introspectEntityTables(conn: Db, tables: readonly string[]
     WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname IN (${list})`.execute(conn)).rows;
   for (const r of rels) out.set(r.relname, { columns: new Map(), indexes: new Set(), rls: r.rls, forceRls: r.force, tenantPolicy: false });
   if (!out.size) return out;
-  const cols = (await sql<{ table_name: string; column_name: string; data_type: string; is_nullable: string; column_default: string | null; numeric_precision: number | null; numeric_scale: number | null }>`
+  const cols = (await sql<ColumnRow>`
     SELECT table_name, column_name, data_type, is_nullable, column_default, numeric_precision, numeric_scale FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name IN (${list}) ORDER BY table_name, ordinal_position`.execute(conn)).rows;
-  for (const c of cols) {
-    // information_schema reports precision 32/64 for integer types; keep it only where it means something (numeric(p,s))
-    const numericP = c.data_type === 'numeric' && c.numeric_precision !== null ? Number(c.numeric_precision) : null;
-    out.get(c.table_name)?.columns.set(c.column_name, { name: c.column_name, dataType: c.data_type, nullable: c.is_nullable === 'YES', default: c.column_default, precision: numericP, scale: numericP === null ? null : Number(c.numeric_scale ?? 0) });
-  }
+  for (const c of cols) out.get(c.table_name)?.columns.set(c.column_name, liveColumn(c));
   for (const i of (await sql<{ tablename: string; indexname: string }>`SELECT tablename, indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename IN (${list})`.execute(conn)).rows) out.get(i.tablename)?.indexes.add(i.indexname);
-  for (const p of (await sql<{ tablename: string }>`SELECT tablename FROM pg_policies WHERE schemaname = 'public' AND policyname = 'tenant_isolation' AND tablename IN (${list})`.execute(conn)).rows) {
-    const lt = out.get(p.tablename); if (lt) lt.tenantPolicy = true;
-  }
+  for (const p of (await sql<{ tablename: string }>`SELECT tablename FROM pg_policies WHERE schemaname = 'public' AND policyname = 'tenant_isolation' AND tablename IN (${list})`.execute(conn)).rows) markPolicy(out, p.tablename);
   return out;
+}
+// [2026-12-31 05:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 lean — đọc cột / chính sách thành hàm nhỏ, không đổi hành vi
+const markPolicy = (out: Map<string, LiveTable>, table: string): void => { const lt = out.get(table); if (lt) lt.tenantPolicy = true; };
+type ColumnRow = { table_name: string; column_name: string; data_type: string; is_nullable: string; column_default: string | null; numeric_precision: number | null; numeric_scale: number | null };
+/** One information_schema.columns row as a LiveColumn. */
+function liveColumn(c: ColumnRow): LiveColumn {
+  // information_schema reports precision 32/64 for integer types; keep it only where it means something (numeric(p,s))
+  const numericP = c.data_type === 'numeric' && c.numeric_precision !== null ? Number(c.numeric_precision) : null;
+  return { name: c.column_name, dataType: c.data_type, nullable: c.is_nullable === 'YES', default: c.column_default, precision: numericP, scale: numericP === null ? null : Number(c.numeric_scale ?? 0) };
 }
 
 // [2026-12-29 02:58 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OB05R2 — L-265: đọc schema bằng kết nối RIÊNG của chủ bảng (DATABASE_URL), chỉ đọc, không mượn pool

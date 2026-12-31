@@ -1,7 +1,7 @@
 <!-- [2026-11-30 08:41 PM Johnny Chu - Chu Hoàng Anh] LOI-DA-GAP L-68 — README của @bizcity/web-shell: dựng giao diện app bằng khung -->
 # @bizcity/web-shell
 
-Khung giao diện của OpenSilk: vẽ màn **danh sách / form / chi tiết** từ metadata máy chủ (`core.meta.screens`), cùng chân trang phiên bản, màn Tổng quan, thanh Bàn soi và khe mở rộng. React 18 là phụ thuộc ngang hàng; gói không kèm bundler (ADR-0005).
+Khung giao diện của Open Backend: vẽ màn **danh sách / form / chi tiết** từ metadata máy chủ (`core.meta.screens`), cùng chân trang phiên bản, màn Tổng quan, thanh Bàn soi và khe mở rộng. React 18 là phụ thuộc ngang hàng; gói không kèm bundler (ADR-0005).
 
 Ví dụ chạy được từ đầu tới cuối: [`examples/`](../../examples/README.md) (sổ tài sản, đơn xin nghỉ).
 
@@ -24,7 +24,7 @@ Ví dụ chạy được từ đầu tới cuối: [`examples/`](../../examples/
 | `/field-kinds` | sổ kiểu trường (`fieldKind`, `registerFieldKind`); số / tiền là chuỗi thập phân, không `Number` |
 | `/action-client` | `createHttpCall`, `buildRequest` |
 | `/slots` | khe mở rộng công khai (`Slot`, `registerSlotWidget`, `SlotRegistry`); danh sách khe ở `slots.lock.json` (chỉ thêm) |
-| `/footer` | `OpenSilkFooter` — "Open Silk phiên bản x" từ `core.meta.about` |
+| `/footer` | `OpenSilkFooter` — "Open Backend phiên bản x" từ `core.meta.about` |
 | `/dashboard`, `/dashboard-css` | `DashboardScreen` + CSS |
 | `/inspector-bar`, `/inspector-css` | thanh Bàn soi (`registerInspectorBar()` cắm vào khe `shell:footer:before`) |
 | `/screen-css` | `ScreenStyles` — CSS các màn, chỉ token |

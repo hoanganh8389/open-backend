@@ -33,7 +33,7 @@ import { ERROR_CATALOG, MCP_ERROR_CATALOG } from '@bizcity/contracts';
 import { db } from '../db/client.js';
 import { authOf, requireAuthenticated, type AuthContext } from './auth.js';
 import { AppError, Errors } from './errors.js';
-import { listActions, requestHash, runAction, type AnyActionDef } from './actions.js';
+import { mountedActions, requestHash, runAction, runWithActions, type AnyActionDef } from './actions.js';
 import { BUILD_VERSION } from './version.js';
 import { metrics } from './metrics.js';
 import { markError, withSpan } from './tracing.js';
@@ -83,7 +83,9 @@ const toolName = (a: AnyActionDef) => a.id.replace(/-/g, '_');
 const llmAlias = (a: AnyActionDef, prefix: string) => `${prefix}${a.id.split('.').slice(1).join('_').replace(/[^a-z0-9_]/g, '_')}`.slice(0, 64);
 const isTool = (a: AnyActionDef) => !!a.expose.mcp && (a.expose.ai === 'read' || a.expose.ai === 'propose');
 const canCall = (a: AnyActionDef, auth: AuthContext) => a.permission === 'public' || auth.permissions.has(a.permission);
-const visibleTools = (auth: AuthContext) => listActions().filter((a) => isTool(a) && canCall(a, auth));
+// [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3) — tools come from the actions mounted on THIS app (pool), never from the process-wide registry
+type Pool = () => AnyActionDef[];
+const visibleTools = (pool: Pool, auth: AuthContext) => pool().filter((a) => isTool(a) && canCall(a, auth));
 
 function descriptor(a: AnyActionDef, o: { mode: { read: string; write: string }; aliasPrefix: string }) {
   const read = a.effect === 'read';
@@ -145,10 +147,10 @@ function errorOf(err: unknown) {
 // ── tools/call ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 interface CallParams { name?: unknown; arguments?: unknown; _meta?: Record<string, unknown> }
 
-async function callTool(req: FastifyRequest, auth: AuthContext, params: CallParams) {
+async function callTool(pool: Pool, req: FastifyRequest, auth: AuthContext, params: CallParams) {
   const name = String(params.name ?? '');
   // [2026-12-08 08:23 PM Johnny Chu - Chu Hoàng Anh] S046-4 phần 3 — bí danh mã action: tên công cụ cũ (từ ActionDef.aliases) vẫn gọi được; tools/list chỉ liệt kê tên mới
-  const def = visibleTools(auth).find((a) => toolName(a) === name || (a.aliases ?? []).some((x) => x.replace(/-/g, '_') === name));
+  const def = visibleTools(pool, auth).find((a) => toolName(a) === name || (a.aliases ?? []).some((x) => x.replace(/-/g, '_') === name));
   if (!def) return toolError('NOT_FOUND', `Không có công cụ ${name}, hoặc tài khoản đang dùng không có quyền gọi`);
   const meta = params._meta ?? {};
   const args = { ...((params.arguments ?? {}) as Record<string, unknown>) };
@@ -207,7 +209,7 @@ async function callTool(req: FastifyRequest, auth: AuthContext, params: CallPara
 // ── Duyệt bởi người (OB14-R2) ──────────────────────────────────────────────────────────────────────────────────────────────
 // [2026-12-28 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB14-R2: người dùng đăng nhập duyệt một việc ghi MCP đang chờ (xem chú thích đầu tệp)
 const approveBody = z.object({ confirmToken: z.string().min(10).max(200), tool: z.string().min(1).max(200), arguments: z.record(z.string(), z.unknown()).default({}) });
-async function approve(auth: AuthContext, body: unknown): Promise<{ approved: true; tool: string; expiresAt: string }> {
+async function approve(pool: Pool, auth: AuthContext, body: unknown): Promise<{ approved: true; tool: string; expiresAt: string }> {
   if (auth.kind !== 'user' || !auth.sessionId) throw new AppError('FORBIDDEN', 'Chỉ người dùng đăng nhập (phiên) mới duyệt được thao tác của tác tử — khoá API / app không duyệt được', 403, { reason: 'MCP_CONFIRM_NOT_HUMAN' });
   const b = approveBody.parse(body ?? {});
   const tok = await db.selectFrom('mcp_confirm_tokens').selectAll().where('jti', '=', b.confirmToken).where('tenant_id', '=', auth.tenantId).executeTakeFirst();
@@ -215,7 +217,7 @@ async function approve(auth: AuthContext, body: unknown): Promise<{ approved: tr
   if (tok.tool !== b.tool) throw new AppError('NOT_FOUND', 'Token không thuộc công cụ này', 404, { reason: 'MCP_CONFIRM_INVALID' });
   if (b.confirmToken.split('.')[1] === credMark(auth)) throw new AppError('FORBIDDEN', 'Phiên đã gọi tác tử không tự duyệt được — duyệt từ một phiên đăng nhập khác của người dùng', 403, { reason: 'MCP_CONFIRM_SELF' });
   if (tok.actor.startsWith('user:') && tok.actor !== auth.actor) throw new AppError('FORBIDDEN', 'Chỉ người đã giao việc cho tác tử mới duyệt được', 403, { reason: 'MCP_CONFIRM_OTHER_USER' });
-  const def = listActions().find((a) => isTool(a) && toolName(a) === tok.tool);
+  const def = pool().find((a) => isTool(a) && toolName(a) === tok.tool);
   if (!def || !canCall(def, auth)) throw new AppError('FORBIDDEN', 'Người duyệt không có quyền của thao tác này', 403, { reason: 'MCP_CONFIRM_NO_PERMISSION' });
   if (requestHash(b.arguments) !== tok.args_hash) throw Errors.conflict('Tham số khác bản đã xem trước', { reason: 'MCP_CONFIRM_ARGS_CHANGED' });
   const ins = await db.insertInto('mcp_confirm_tokens').values({ jti: APPROVAL(b.confirmToken), tenant_id: auth.tenantId, tool: tok.tool, actor: auth.actor, args_hash: tok.args_hash, expires_at: tok.expires_at })
@@ -233,6 +235,14 @@ const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.
  */
 export async function mountMcpRoutes(app: FastifyInstance, opts: McpOptions = {}): Promise<void> {
   const o = { ...MCP_DEFAULTS, ...opts, mode: { ...MCP_DEFAULTS.mode, ...opts.mode } };
+  // [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server (L-314 đã dùng cho OB-L3) — fail closed: an app with no actions mounted through mountActions offers no tool (one warning names the fix)
+  let warned = false;
+  const pool: Pool = () => {
+    const m = mountedActions(app);
+    if (m) return m;
+    if (!warned) { warned = true; app.log.warn({ reason: 'MCP_NO_MOUNTED_ACTIONS' }, 'MCP: no action was mounted on this app with mountActions — /mcp offers no tool. Mount the app\'s actions with mountActions (createServer does) before mountMcpRoutes.'); }
+    return [];
+  };
   // @bizcity-route: giao thức MCP (JSON-RPC) — mỗi công cụ gọi bên trong đã chạy qua runAction
   app.post('/mcp', {
     preHandler: requireAuthenticated(),
@@ -261,11 +271,11 @@ export async function mountMcpRoutes(app: FastifyInstance, opts: McpOptions = {}
         case 'ping':
           return done({});
         case 'tools/list':
-          return done({ tools: visibleTools(auth).map((a) => descriptor(a, o)) });
+          return done({ tools: visibleTools(pool, auth).map((a) => descriptor(a, o)) });
         case 'tools/call': {
-          const r = await callTool(req, auth, params as CallParams);
+          const r = await runWithActions(pool(), () => callTool(pool, req, auth, params as CallParams), app); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — callAction inside the tool sees this server's actions only
           // Nhãn tool chỉ nhận tên công cụ có thật (R-OBS-4: client gửi tên lạ không làm nổ số chuỗi số đo).
-          const known = listActions().some((a) => isTool(a) && (toolName(a) === params.name || (a.aliases ?? []).some((x) => x.replace(/-/g, '_') === params.name)));
+          const known = pool().some((a) => isTool(a) && (toolName(a) === params.name || (a.aliases ?? []).some((x) => x.replace(/-/g, '_') === params.name)));
           const result = 'isError' in r ? 'error' : r.structuredContent.complete === false ? 'needs_confirmation' : 'ok';
           metrics.mcpCalls.inc({ tool: known ? String(params.name) : 'unknown', result });
           return done(r);
@@ -280,5 +290,5 @@ export async function mountMcpRoutes(app: FastifyInstance, opts: McpOptions = {}
   app.post('/api/v1/mcp/approve', {
     preHandler: requireAuthenticated(),
     schema: { tags: ['MCP'], summary: 'Người dùng (phiên đăng nhập, không phải khoá API, không phải phiên gọi MCP) duyệt một việc ghi MCP đang chờ' },
-  }, async (req) => ({ ok: true, data: await approve(authOf(req), req.body) }));
+  }, async (req) => ({ ok: true, data: await runWithActions(pool(), () => approve(pool, authOf(req), req.body), app) })); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
 }

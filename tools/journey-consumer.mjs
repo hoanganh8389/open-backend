@@ -3,7 +3,8 @@
 //   this one file into a fresh container (no repository, no core checkout) and runs it once per journey as its own process. It uses only Node built-ins,
 //   the published release assets it downloads itself, and the app it installs from them. It writes /work/out/<J>.json: one entry per journey step with
 //   status pass | fail | blocked. A step is pass only when every check of that step held; a step that could not run is blocked, never pass.
-//   Usage (inside the container): node consumer.mjs <J01|J02|J04|J05|J06|J07>
+// [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — or skip: a step that waits on an owner decision, with its reason and no check; never pass.
+//   Usage (inside the container): node consumer.mjs <J01|J02|J03|J04|J05|J06|J07>
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -16,6 +17,8 @@ const REPO = process.env.JOURNEY_REPO;
 const TAG = process.env.JOURNEY_TAG;
 const VERSION = TAG?.replace(/^v/, '');
 const REL = path.join(WORK, 'rel');
+// [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — the runner copied a pack of the working tree into REL: no GitHub fetch, no release digest, no signature
+const LOCAL = process.env.JOURNEY_LOCAL === '1';
 const OUT = path.join(WORK, 'out');
 const STATE = path.join(WORK, 'state.json');
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -50,6 +53,11 @@ function journey(id) {
         steps.push({ id: stepId, status: 'fail', detail: `error: ${tail(e?.message ?? e, 400)}`, ms: Date.now() - t0 });
         failed.add(stepId);
       }
+    },
+    // [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — a step that waits on an owner decision: status skip with the reason, no checks; never pass (journey-run keeps the record result fail)
+    skip(stepId, reason) {
+      if (!String(reason ?? '').trim()) throw new Error(`skip ${stepId}: a skip needs a reason`);
+      steps.push({ id: stepId, status: 'skip', detail: `skipped: ${reason}`, ms: 0 }); failed.add(stepId);
     },
   };
 }
@@ -93,6 +101,13 @@ const idOf = (j) => j?.id ?? j?.data?.id ?? j?.item?.id;
 // ---------------------------------------------------------------- J01
 async function j01(J) {
   await J.step('fetch', [], async () => {
+    if (LOCAL) { // [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL
+      const assets = readdirSync(REL).filter((f) => statSync(path.join(REL, f)).isFile()).map((name) => { const buf = readFileSync(path.join(REL, name)); return { name, sha256: sha256(buf), releaseDigest: null, bytes: buf.length, http: null }; });
+      state.release = { publishedAt: null, assets, local: true }; saveState();
+      const names = assets.map((a) => a.name);
+      const need = ['SHA256SUMS', 'release-manifest.json', `bizcity-cli-${VERSION}.tgz`, `bizcity-server-${VERSION}.tgz`, `bizcity-platform-${VERSION}.tgz`];
+      return { checks: { packPresent: assets.length > 0, needed: need.every((n) => names.includes(n)) }, detail: `LOCAL pack: ${assets.length} files copied by the runner (no GitHub fetch)` };
+    }
     const r = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${TAG}`, { headers: { 'user-agent': 'open-backend-journey-runner', accept: 'application/vnd.github+json' } });
     const rel = await r.json();
     mkdirSync(REL, { recursive: true });
@@ -120,8 +135,7 @@ async function j01(J) {
     const sig = rs.verifyReleaseSignature(REL, { version: VERSION });
     const m = JSON.parse(readFileSync(path.join(REL, 'release-manifest.json'), 'utf8'));
     const tgz = assets.filter((a) => a.name.endsWith('.tgz'));
-    return {
-      checks: {
+    const checks = {
         digestsMatch: assets.every((a) => /^[0-9a-f]{64}$/.test(a.releaseDigest) && a.sha256 === a.releaseDigest),
         sumsMatch: listed.length > 0 && listed.every((f) => assets.find((a) => a.name === f)?.sha256 === sums[f]),
         tarballsInSums: tgz.every((a) => sums[a.name] === a.sha256),
@@ -129,8 +143,12 @@ async function j01(J) {
         releaseCheckClean: errs.length === 0,
         signatureVerified: sig.state === 'VERIFIED',
         manifestListsEveryTarball: tgz.every((a) => (m.packages ?? []).some((p) => p.file === a.name && p.sha256 === a.sha256)),
-      },
-      detail: `checkRelease of the published CLI ${errs.length ? `errors: ${errs.slice(0, 3).join('; ')}` : 'clean'}; signature ${sig.state} (${sig.signer ?? sig.reason}); ${tgz.length} tarballs in the manifest`,
+    };
+    // [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — a local pack has no release digest and no signature: those two checks are left out, and the detail says so
+    if (LOCAL) { delete checks.digestsMatch; delete checks.signatureVerified; }
+    return {
+      checks,
+      detail: (LOCAL ? 'LOCAL pack — not applicable here: release digest, release signature; ' : '') + `checkRelease of the published CLI ${errs.length ? `errors: ${errs.slice(0, 3).join('; ')}` : 'clean'}; signature ${sig.state} (${sig.signer ?? sig.reason}); ${tgz.length} tarballs in the manifest`,
     };
   });
   await J.step('tampered-refused', ['verify'], async () => {
@@ -184,19 +202,76 @@ async function j01(J) {
   await J.step('start-ready', ['ops-migrate-install-bootstrap'], async () => {
     const log = path.join(WORK, 'server.log');
     const fd = (await import('node:fs')).openSync(log, 'a');
-    const child = spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
+    const se = startEnv();
+    const child = spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, env: se.env, detached: true, stdio: ['ignore', fd, fd] });
     child.unref();
     state.serverPid = child.pid; saveState();
     let ready = '';
     for (let i = 0; i < 180 && !ready; i++) { await new Promise((r) => setTimeout(r, 500)); ready = readFileSync(log, 'utf8').split('\n').find((l) => l.startsWith('READY')) ?? ''; }
     const h = ready ? await http('GET', `${base()}/api/v1/system/health/ready`) : { status: 0, json: null };
+    // [2026-12-31 02:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 — a 503 readiness carries its checks in error.details (not in data): name the failing check in the detail
+    const hd = h.json?.checks ? h.json : (h.body?.error?.details ?? {});
     const procs = sh('ps', ['-eo', 'pid,args', '--no-headers']).out.split('\n').map((l) => l.trim()).filter(Boolean)
       .filter((l) => !/\bps -eo\b|consumer\.mjs|sleep infinity|docker-init|tini|^\d+ (sh|bash)( |$)/.test(l));
     return {
       checks: { readyLine: Boolean(ready), health200: h.status === 200, statusReady: h.json?.status === 'ready', onlyTheAppRunsHere: procs.length === 1 && procs[0].includes('main.mjs') },
       health: h.json ?? null,
-      detail: `${ready || `no READY line: ${tail(readFileSync(log, 'utf8'), 300)}`}; health ${h.status} status ${JSON.stringify(h.json?.status ?? null)} state ${h.json?.state ?? '-'} checks ${JSON.stringify(h.json?.checks ?? {})}; long-running here: ${procs.map((p) => p.replace(/^\d+ /, '')).join(' | ')}; PostgreSQL in its own container`,
+      detail: `${ready || `no READY line: ${tail(readFileSync(log, 'utf8'), 300)}`}; health ${h.status} status ${JSON.stringify(h.json?.status ?? null)} state ${hd.state ?? '-'} checks ${JSON.stringify(hd.checks ?? {})}${hd.reasons ? ` reasons ${JSON.stringify(hd.reasons)}` : ''}${hd.reason ? ` reason ${hd.reason}` : ''}${h.body?.error?.code ? ` error ${h.body.error.code}` : ''}; started as ${se.followed}; long-running here: ${procs.map((p) => p.replace(/^\d+ /, '')).join(' | ')}; PostgreSQL in its own container`,
     };
+  });
+}
+
+// ---------------------------------------------------------------- J03
+// [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 — typed CRUD on the sample collection (hello.note) of the app J01 started, on its real PostgreSQL: create with an
+//   Idempotency-Key, the same request again (same response, one row), read · update · list, and a payload that breaks the type (typed error with a field,
+//   nothing stored). The row is read back from PostgreSQL under the tenant's row-level security. Leaves state.j03 for J06's restart. Later steps need
+//   only a record id, so a create answered with the wrong status still lets them run (the status is its own failed check).
+const dbRow = async (sqlText, params, tenantId) => {
+  let pg; try { pg = (await import('node:module')).createRequire(path.join(state.appDir, 'package.json'))('pg'); } catch { return { error: 'the app has no pg client' }; }
+  const c = new pg.Client({ connectionString: process.env.DATABASE_URL }); await c.connect();
+  try {
+    await c.query('BEGIN'); await c.query("SELECT set_config('bizcity.tenant_id', $1, true)", [String(tenantId)]);
+    const r = await c.query(sqlText, params); await c.query('ROLLBACK'); return { rows: r.rows };
+  } catch (e) { return { error: e.message }; } finally { await c.end(); }
+};
+async function j03(J) {
+  const ctx = {};
+  await J.step('create', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession(); ctx.token = token;
+    ctx.tenantId = (await http('GET', `${base()}/api/v1/auth/me`, { token })).json?.tenant?.id;
+    ctx.title = `j03-${Date.now()}`; ctx.key = `j03-create-${Date.now()}`;
+    const c = await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': ctx.key }, body: { title: ctx.title, body: 'typed' } });
+    ctx.first = c; ctx.id = idOf(c.json);
+    if (ctx.id) { state.j03 = { id: String(ctx.id), title: ctx.title }; saveState(); }
+    // [2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — J03 create: the documented status is 200 (OpenAPI of the generated create), not 201
+    return { checks: { created200: c.status === 200, hasId: Boolean(ctx.id), typedTitle: c.json?.title === ctx.title, typedBody: c.json?.body === 'typed' }, detail: `POST /api/v1/hello/notes → ${c.status}, id ${ctx.id ?? '-'}, fields ${Object.keys(c.json ?? {}).join(', ')}` };
+  });
+  await J.step('replay', [], async () => {
+    if (!ctx.id) throw new Error('create returned no record');
+    const again = await http('POST', `${base()}/api/v1/hello/notes`, { token: ctx.token, headers: { 'idempotency-key': ctx.key }, body: { title: ctx.title, body: 'typed' } });
+    const rows = await dbRow('SELECT count(*)::int AS n FROM hello_note WHERE title = $1', [ctx.title], ctx.tenantId);
+    return { checks: { sameStatus: again.status === ctx.first.status, sameId: idOf(again.json) === ctx.id, oneRowInPostgres: rows.rows?.[0]?.n === 1 }, detail: `replay → ${again.status}, id ${idOf(again.json) ?? '-'}; rows with that title in PostgreSQL: ${rows.rows?.[0]?.n ?? rows.error}` };
+  });
+  await J.step('read-update-list', [], async () => {
+    if (!ctx.id) throw new Error('create returned no record');
+    const g = await http('GET', `${base()}/api/v1/hello/notes/${ctx.id}`, { token: ctx.token });
+    const newTitle = `${ctx.title}-updated`;
+    const u = await http('PATCH', `${base()}/api/v1/hello/notes/${ctx.id}`, { token: ctx.token, headers: { 'idempotency-key': `j03-update-${Date.now()}` }, body: { title: newTitle } });
+    const l = await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: ctx.token });
+    const rows = await dbRow('SELECT title FROM hello_note WHERE id = $1', [ctx.id], ctx.tenantId);
+    if (u.status < 300) { state.j03 = { id: String(ctx.id), title: newTitle }; saveState(); }
+    return { checks: { read200: g.status === 200 && g.json?.title === ctx.title, updated: u.status === 200 && u.json?.title === newTitle, listed: itemsOf(l.json).some((n) => String(n.id) === String(ctx.id) && n.title === newTitle), storedInPostgres: rows.rows?.[0]?.title === newTitle }, detail: `GET → ${g.status}; PATCH → ${u.status} ${u.body?.error?.code ?? ''}; list → ${l.status}; PostgreSQL title: ${rows.rows?.[0]?.title ?? rows.error}`.trim() };
+  });
+  await J.step('invalid-refused', [], async () => {
+    if (!ctx.token) throw new Error('no owner session');
+    const marker = `j03-invalid-${Date.now()}`;
+    const bad = await http('POST', `${base()}/api/v1/hello/notes`, { token: ctx.token, headers: { 'idempotency-key': marker }, body: { title: 'x'.repeat(201), body: marker } });
+    const e = bad.body?.error ?? {};
+    const field = e.fields?.[0]?.path ?? e.details?.field ?? null; // the core's error carries fields: [{ path, message }]
+    const rows = await dbRow('SELECT count(*)::int AS n FROM hello_note WHERE body = $1', [marker], ctx.tenantId);
+    const refused = bad.status === 400 || bad.status === 422;
+    return { refused, checks: { refused4xx: refused, hasCode: Boolean(e.code), hasMessage: Boolean(e.message), namesTheField: field === 'title' || String(field ?? '').endsWith('title'), nothingStored: rows.rows?.[0]?.n === 0 }, detail: `title of 201 characters → ${bad.status} ${e.code ?? ''} field ${field ?? '-'}; rows stored: ${rows.rows?.[0]?.n ?? rows.error}` };
   });
 }
 
@@ -210,7 +285,8 @@ async function j04(J) {
     const api = await http('GET', `${base()}/api/v1/openapi.json`, { token });
     const paths = Object.keys(api.json?.paths ?? {});
     ran.push('POST /api/v1/api-keys');
-    const c = await http('POST', `${base()}/api/v1/api-keys`, { token, headers: { 'idempotency-key': 'j04-key-0001' }, body: { name: 'j04 notes', scopes: ['documents:read', 'documents:write'] } });
+    // [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — the scope the template registers for its sample collection (roles.mjs) and the README guide uses
+    const c = await http('POST', `${base()}/api/v1/api-keys`, { token, headers: { 'idempotency-key': 'j04-key-0001' }, body: { name: 'j04 notes', scopes: ['hello:write'] } });
     if (c.status === 201 && c.json?.key) { state.apiKey = c.json.key; saveState(); }
     return { checks: { routeInOpenApi: paths.includes('/api/v1/api-keys'), issued201: c.status === 201 && Boolean(c.json?.key), keyReturnedOnce: c.status === 201 && Boolean(c.json?.key) }, detail: `openapi.json has ${paths.length} paths, /api/v1/api-keys ${paths.includes('/api/v1/api-keys') ? 'present' : 'absent'}, other key/app paths: ${paths.filter((p) => /key|apps?\b|credential|token/i.test(p)).join(', ') || 'none'}; POST /api/v1/api-keys → HTTP ${c.status} ${c.json?.code ?? c.json?.error?.code ?? ''}`.trim() };
   });
@@ -228,7 +304,7 @@ async function j04(J) {
   });
   await J.step('guide-matches', [], async () => {
     const want = ['POST /api/v1/api-keys', 'POST /api/v1/hello/notes', 'GET /api/v1/hello/notes', 'GET /api/v1/api-keys'];
-    const documented = { 'POST /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'POST /api/v1/hello/notes': /hello\/notes|hello\.note\.create/.test(guide), 'GET /api/v1/hello/notes': /hello\/notes|hello\.note\.list/.test(guide), 'GET /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'x-api-key header': /x-api-key/i.test(guide) };
+    const documented = { 'POST /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'POST /api/v1/hello/notes': /hello\/notes|hello\.note\.create/.test(guide), 'GET /api/v1/hello/notes': /hello\/notes|hello\.note\.list/.test(guide), 'GET /api/v1/api-keys': /api\/v1\/api-keys/.test(guide), 'x-api-key header': /x-api-key/i.test(guide), 'scope hello:write': /hello:write/.test(guide) }; // [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — the guide names the scope the run used
     const missing = Object.entries(documented).filter(([, v]) => !v).map(([k]) => k);
     return { checks: { guidePresent: guide.length > 0, everyCommandInGuide: missing.length === 0, sameAsRun: want.every((w) => ran.includes(w)) }, detail: `public guide = the app README shipped in the ${TAG} CLI; not in it: ${missing.join(', ') || 'none'}; ran: ${ran.join(', ')}` };
   });
@@ -303,12 +379,37 @@ async function j02(J) {
     const old = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: s.email, password: s.password } });
     return { checks: { login200: l.status === 200 && Boolean(full), notLimited: l.json?.mustChangePassword !== true && n.status === 200, temporaryPasswordGone: old.status === 401 }, detail: `login ${l.status}, a collection list ${n.status}, the temporary password again → ${old.status}` };
   });
+  // [2026-12-31 12:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J02 console (OB-L0 / OB-L4) — the console answers 404 without its pass cookie (by design); the pass comes from
+  //   POST /api/v1/signin/next with the owner's Bearer token (set-cookie bizcity_console), as packages/server/test/at01-tarball-app.test.mjs does. A viewer
+  //   (`node ops.mjs user add … --role viewer`) gets no pass and 404. A release that ships no console fails here with that cause.
   await J.step('console', ['login'], async () => {
-    const c = await fetch(`${base()}/console/`, { headers: { authorization: `Bearer ${full}` } });
-    const html = await c.text();
-    const isHtml = (c.headers.get('content-type') ?? '').includes('text/html');
+    const shipsWebShell = existsSync(path.join(state.appDir, 'node_modules/@bizcity/web-shell'));
+    const nx = await fetch(`${base()}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${full}` } });
+    const nxJson = await nx.json().catch(() => null);
+    const cookie = (nx.headers.getSetCookie?.() ?? []).find((c) => c.startsWith('bizcity_console='))?.split(';')[0] ?? null;
+    const page = cookie ? await fetch(`${base()}/console/`, { headers: { cookie } }) : null;
+    const html = page ? await page.text() : '';
     const m = await http('GET', `${base()}/api/v1/meta/menu`, { token: full });
-    return { checks: { consoleServed: c.status === 200 && isHtml, consoleReadsLiveApi: c.status === 200 && isHtml && /\/api\/v1\//.test(html) && m.status === 200 }, detail: `GET /console/ → ${c.status} ${c.headers.get('content-type') ?? ''} ${c.status === 200 ? '' : tail(html, 160)}; GET /api/v1/meta/menu → ${m.status}` };
+    const guest = await fetch(`${base()}/console/`);
+    // a viewer: a limited user made by the app's own ops command, signed in, password changed
+    let viewer = { tried: false, status: null, why: '' };
+    const add = sh('node', ['ops.mjs', 'user', 'add', s.tenant, 'j02-viewer@main.local', '--role', 'viewer'], { cwd: state.appDir, env: appEnv() });
+    const vf = path.join(state.appDir, `.user-signin-${s.tenant}-j02-viewer@main.local.txt`);
+    if (add.status === 0 && existsSync(vf)) {
+      const v = Object.fromEntries(readFileSync(vf, 'utf8').split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+      const l1 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: 'j02-viewer@main.local', password: v.password } });
+      const vpw = `V-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 24)}`;
+      if (l1.json?.mustChangePassword) await http('POST', `${base()}/api/v1/auth/change-password`, { token: l1.json.accessToken, body: { currentPassword: v.password, newPassword: vpw } });
+      const l2 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: 'j02-viewer@main.local', password: l1.json?.mustChangePassword ? vpw : v.password } });
+      const vnx = l2.json?.accessToken ? await fetch(`${base()}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${l2.json.accessToken}` } }) : null;
+      const vcookie = (vnx?.headers.getSetCookie?.() ?? []).find((c) => c.startsWith('bizcity_console='))?.split(';')[0];
+      const vp = await fetch(`${base()}/console/`, { headers: vcookie ? { cookie: vcookie } : { authorization: `Bearer ${l2.json?.accessToken ?? ''}` } });
+      viewer = { tried: true, status: vp.status, why: `viewer login ${l2.status}, signin/next ${vnx?.status ?? '-'}, pass cookie ${vcookie ? 'issued' : 'none'}` };
+    } else viewer.why = `\`node ops.mjs user add\` exit ${add.status}: ${tail(add.out.split('\n').filter(Boolean).slice(-2).join(' / '), 160)}`;
+    return {
+      checks: { signinNextOffersConsole: nx.status === 200 && nxJson?.data?.next === '/console/', consolePassIssued: Boolean(cookie), consoleServed: page?.status === 200 && /<script type="importmap">/.test(html), liveApiForOwner: m.status === 200, guestGets404: guest.status === 404, viewerGets404: viewer.tried && viewer.status === 404 },
+      detail: `${shipsWebShell ? '' : `${TAG} does not ship the console (no @bizcity/web-shell in the app, no /api/v1/signin/next); `}POST /api/v1/signin/next → ${nx.status} next ${nxJson?.data?.next ?? '-'}; pass cookie ${cookie ? 'issued' : 'none'}; GET /console/ with it → ${page?.status ?? 'not tried'}; guest → ${guest.status}; GET /api/v1/meta/menu → ${m.status}; viewer: ${viewer.tried ? `GET /console/ → ${viewer.status} (${viewer.why})` : viewer.why}`,
+    };
   });
   await J.step('logout-revokes', ['login'], async () => {
     const o = await http('POST', `${base()}/api/v1/auth/logout`, { token: full });
@@ -320,48 +421,89 @@ async function j02(J) {
 // ---------------------------------------------------------------- J05
 // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — scope and protected data with what the app offers over HTTP: a second user, a role
 //   assignment scoped to a unit, one record per unit, then reads as that user. Each part the release cannot do is a failed check with its cause, never a skip.
-async function j05(J) {
-  const ctx = {};
-  await J.step('two-scopes', [], async () => {
-    if (!state.serverPid) throw new Error('no running app from J01');
-    const token = await ownerSession(); ctx.owner = token;
-    const roles = await http('GET', `${base()}/api/v1/roles`, { token });
+// [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — the unit steps (two-scopes, own-scope, other-scope-refused) wait on the owner's choice between (1) and (2) for org units
+//   (CLAIMS: OB-L1 J05 users-roles): they are SKIP with that reason, never pass and never a guessed run. protected-field-refused follows the app
+//   README (#1313): hello.note.secret is sensitive; a second user with a read-only role sees it masked in get and list and a write to it answers 403,
+//   while the owner reads it. The denials are kept in the state so J06 re-checks them after the restart.
+const UNITS_WAIT = "org units wait on the owner's choice between (1) and (2) (CLAIMS: OB-L1 J05 users-roles); not run, so never PASS";
+/** A second user with a read-only role (no documents:write), signed in with a password of its own; created once and kept in the state. */
+async function readerSession(ownerToken) {
+  const s = readSignin();
+  if (!state.j05?.password) {
+    const roles = await http('GET', `${base()}/api/v1/roles`, { token: ownerToken });
     const list = roles.json?.roles ?? [];
-    const pick = list.find((r) => !/owner|admin/i.test(r.key) && (r.permissions ?? []).some?.((p) => (p.key ?? p) === 'documents:read')) ?? list.find((r) => !/owner|admin/i.test(r.key)) ?? null;
-    const email = `j05-${Date.now()}@main.local`;
-    const u = state.ownerPassword ? await http('POST', `${base()}/api/v1/users`, { token, headers: { 'idempotency-key': `j05-user-${Date.now()}` }, body: { email, fullName: 'J05 unit A user', role: pick?.key ?? 'staff', confirmPassword: state.ownerPassword } }) : { status: 0 };
-    const uid = u.json?.user?.id;
-    if (uid) { state.j05 = { userId: uid, email, temp: u.json.temporaryPassword, role: pick?.key ?? 'staff' }; saveState(); }
-    // a unit to scope to: the app's HTTP surface lists no branch / warehouse / org unit; the role assignment names unit id 1
-    const a = uid ? await http('POST', `${base()}/api/v1/users/${uid}/roles`, { token, headers: { 'idempotency-key': `j05-assign-${Date.now()}` }, body: { role: pick?.key ?? 'staff', scope: { type: 'org_unit', id: '1' }, reason: 'journey J05: unit A', confirmPassword: state.ownerPassword } }) : { status: 0 };
-    const ent = await http('GET', `${base()}/api/v1/meta/entities`, { token });
-    const ents = ent.json?.entities ?? ent.json ?? [];
-    const unitField = JSON.stringify(ents).match(/"(branchId|orgUnitId|org_unit|branch_id|warehouseId|unitId)"/)?.[1] ?? null;
-    const paths = Object.keys((await http('GET', `${base()}/api/v1/openapi.json`, { token })).json?.paths ?? {});
-    const unitRoutes = paths.filter((p) => /branch|warehouse|org-?unit|\/units?\b/i.test(p));
-    return {
-      checks: { userCreated: u.status === 201 && Boolean(uid), roleScopedToUnitA: a.status === 201, unitsExist: unitRoutes.length > 0, recordsCarryAUnit: Boolean(unitField) },
-      detail: `GET /api/v1/roles → ${roles.status} (${list.length} roles), role used ${pick?.key ?? 'staff (no role list)'}; POST /api/v1/users → ${u.status} ${u.body?.error?.code ?? ''}; scoped assignment (org_unit 1) → ${a.status} ${a.body?.error?.message ?? ''}; user / role routes in openapi.json: ${paths.filter((p) => /\/(users|roles)\b/.test(p)).join(', ') || 'none'}; unit routes: ${unitRoutes.join(', ') || 'none'}; a unit field on any entity: ${unitField ?? 'none'} (${Array.isArray(ents) ? ents.length : '?'} entities)`.trim(),
-    };
-  });
-  await J.step('own-scope', ['two-scopes'], async () => { throw new Error('two-scopes passed, but this runner has no unit-scoped read written yet'); });
-  await J.step('other-scope-refused', ['two-scopes'], async () => { throw new Error('two-scopes passed, but this runner has no unit-scoped read written yet'); });
+    const keys = (r) => (r.permissions ?? []).map((p) => p.key ?? p);
+    const pick = list.find((r) => r.key === 'viewer') ?? list.find((r) => !/owner|admin/i.test(r.key) && !keys(r).some((k) => /:write$/.test(k)));
+    if (!pick) throw new Error(`no read-only role in GET /api/v1/roles (${roles.status}, ${list.map((r) => r.key).join(', ') || 'none'})`);
+    const email = `j05-reader-${Date.now()}@main.local`;
+    const u = await http('POST', `${base()}/api/v1/users`, { token: ownerToken, headers: { 'idempotency-key': `j05-user-${Date.now()}` }, body: { email, fullName: 'J05 reader', role: pick.key, confirmPassword: state.ownerPassword } });
+    if (u.status !== 201 || !u.json?.user?.id || !u.json?.temporaryPassword) throw new Error(`POST /api/v1/users → ${u.status} ${u.body?.error?.code ?? ''}`);
+    const l1 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email, password: u.json.temporaryPassword } });
+    const pw = `R-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 24)}`;
+    if (l1.json?.mustChangePassword) {
+      const ch = await http('POST', `${base()}/api/v1/auth/change-password`, { token: l1.json.accessToken, body: { currentPassword: u.json.temporaryPassword, newPassword: pw } });
+      if (ch.status >= 300) throw new Error(`reader change-password: HTTP ${ch.status}`);
+      state.j05 = { userId: u.json.user.id, email, role: pick.key, password: pw };
+    } else state.j05 = { userId: u.json.user.id, email, role: pick.key, password: u.json.temporaryPassword };
+    saveState();
+  }
+  const l = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email: state.j05.email, password: state.j05.password } });
+  if (l.status !== 200 || !l.json?.accessToken) throw new Error(`reader login: HTTP ${l.status}`);
+  return l.json.accessToken;
+}
+/** The J05 denials on one note: the reader sees the protected field masked in get and list, and a write to it answers 403; the owner still reads it. */
+async function protectedDenials(ownerToken, readerToken, d) {
+  const og = await http('GET', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: ownerToken });
+  const rg = await http('GET', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: readerToken });
+  const rl = await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: readerToken });
+  const rw = await http('PATCH', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: readerToken, headers: { 'idempotency-key': `j05-w-${Date.now()}` }, body: { secret: 'written by a reader' } });
+  const og2 = await http('GET', `${base()}/api/v1/hello/notes/${d.noteId}`, { token: ownerToken });
+  return {
+    checks: { ownerReads: og.status === 200 && og.json?.secret === d.secret, readerGetMasked: rg.status === 200 && !rg.text.includes(d.secret), readerListMasked: rl.status === 200 && !rl.text.includes(d.secret), readerWrite403: rw.status === 403, valueUnchanged: og2.json?.secret === d.secret },
+    detail: `owner GET → ${og.status} (value ${og.json?.secret === d.secret ? 'shown' : 'not shown'}); reader (${state.j05?.role}) GET → ${rg.status} (value ${rg.text.includes(d.secret) ? 'SHOWN' : 'masked'}), list → ${rl.status} (value ${rl.text.includes(d.secret) ? 'SHOWN' : 'absent'}), PATCH secret → ${rw.status} ${rw.body?.error?.code ?? ''}`.trim(),
+  };
+}
+async function j05(J) {
+  J.skip('two-scopes', UNITS_WAIT);
+  J.skip('own-scope', UNITS_WAIT);
+  J.skip('other-scope-refused', UNITS_WAIT);
   await J.step('protected-field-refused', [], async () => {
-    const token = ctx.owner ?? await ownerSession();
-    const ent = await http('GET', `${base()}/api/v1/meta/entities`, { token });
-    const sensitive = JSON.stringify(ent.json ?? {}).match(/"sensitive":(true|"[^"]+")/g) ?? [];
-    return { refused: false, checks: { secondUserExists: Boolean(state.j05?.userId), aProtectedFieldExists: sensitive.length > 0 }, detail: `second user: ${state.j05?.userId ? 'created' : 'none (two-scopes could not create one)'}; GET /api/v1/meta/entities → ${ent.status}; fields marked sensitive: ${sensitive.length}. The app the release creates has one collection (hello.note: title, body) and no protected field` };
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession();
+    const reader = await readerSession(token);
+    const secret = `j05-secret-${createHash('sha256').update(String(Math.random())).digest('hex').slice(0, 16)}`;
+    const c = await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': `j05-note-${Date.now()}` }, body: { title: 'J05 protected', secret } });
+    const noteId = idOf(c.json);
+    if (c.status >= 300 || !noteId) return { refused: false, checks: { ownerCreates: false }, detail: `POST /api/v1/hello/notes with a secret → ${c.status} ${c.body?.error?.code ?? ''}: the app has no protected field to test` };
+    const d = { noteId, secret };
+    const r = await protectedDenials(token, reader, d);
+    const ok = Object.values(r.checks).every(Boolean);
+    if (ok) { state.j05Denials = [d]; saveState(); }
+    return { refused: r.checks.readerGetMasked && r.checks.readerListMasked && r.checks.readerWrite403, checks: { ownerCreates: true, ...r.checks }, detail: `note ${noteId}; ${r.detail}` };
   });
 }
 
 // ---------------------------------------------------------------- J06
 // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06 — stop and start the app J01 started, from the same folder: READY, the records and the J05
 //   denials re-read; `bizcity doctor`; a migration added and the app started without migrating must refuse (UAR_SCHEMA_PENDING) and apply nothing.
+// [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-README — start the server the way the quick start of the version UNDER TEST says (the README the app was created with,
+//   copied by `bizcity init` from the release's template): after #1304 it runs `unset DATABASE_URL` before step 5, so the owner URL the runner
+//   exports does not win over the runtime login in .env.run; 0.9.18's README exports DATABASE_URL and keeps it. Version-aware by reading, not by number.
+const startEnv = () => {
+  const f = path.join(state.appDir, 'README.md');
+  const qs = existsSync(f) ? (/<!-- bizcity:quickstart:start -->([\s\S]*?)<!-- bizcity:quickstart:end -->/.exec(readFileSync(f, 'utf8'))?.[1] ?? '') : '';
+  const lines = qs.split('\n').map((l) => l.trim());
+  const at = lines.findIndex((l) => /^unset DATABASE_URL$/.test(l)); const start = lines.findIndex((l) => /main\.mjs$/.test(l) && !l.startsWith('#'));
+  const env = { ...process.env };
+  if (at >= 0 && (start < 0 || at < start)) { delete env.DATABASE_URL; return { env, followed: 'the README says (unset DATABASE_URL before step 5)' }; }
+  return { env, followed: qs ? 'the README says (DATABASE_URL stays exported)' : 'no quick start block in the app README (DATABASE_URL stays exported)' };
+};
 const appEnv = () => { const kv = (f) => (existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => /^[A-Z_][A-Z0-9_]*=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]) : []); return { ...process.env, ...Object.fromEntries([...kv(path.join(state.appDir, '.env')), ...kv(path.join(state.appDir, '.env.run'))]) }; };
-const startApp = async (how = 'up') => {
+// [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — extra env wins over .env / .env.run (J08 starts the app on the restored database)
+const startApp = async (how = 'up', extra = {}) => {
   const log = path.join(WORK, `server-${Date.now()}.log`);
   const fd = (await import('node:fs')).openSync(log, 'a');
-  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: appEnv(), detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, detached: true, stdio: ['ignore', fd, fd] });
+  const child = how === 'up' ? spawn('npm', ['run', 'up'], { cwd: state.appDir, env: { ...appEnv(), ...extra }, detached: true, stdio: ['ignore', fd, fd] }) : spawn('node', ['--env-file=.env', '--env-file=.env.run', 'main.mjs'], { cwd: state.appDir, env: { ...startEnv().env, ...extra }, detached: true, stdio: ['ignore', fd, fd] });
   let exit = null; child.on('exit', (c) => { exit = c; });
   child.unref();
   let ready = '';
@@ -385,9 +527,12 @@ async function j06(J) {
     const st = await startApp(); state.serverPid = st.pid; saveState();
     const t2 = st.ready ? await ownerSession() : null;
     const after = t2 ? itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token: t2 })).json).map((n) => `${n.id}:${n.title}`).sort() : [];
+    // [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET — the J05 denials are re-checked after the restart (the reader signs in again), not only counted
+    const re = t2 && denials.length ? await Promise.all(denials.map(async (d) => protectedDenials(t2, await readerSession(t2), d))) : [];
+    const deniedAgain = re.length > 0 && re.every((r) => Object.values(r.checks).every(Boolean));
     return {
-      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: false, j05DenialsUnchanged: denials.length > 0 },
-      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 has no runner, so no J03 record exists to re-check; J05 left ${denials.length} denial(s) to re-check`,
+      checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: Boolean(state.j03?.id) && after.some((x) => x === `${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: deniedAgain },
+      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? `${state.j03.id} ${after.some((x) => x === `${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing'} after the restart` : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check${re.length ? `: ${re.map((r) => r.detail).join(' | ')}` : ''}; the J05 unit denials are not re-checked: ${UNITS_WAIT}`,
     };
   });
   await J.step('doctor', [], async () => {
@@ -413,9 +558,136 @@ async function j06(J) {
   });
 }
 
+// [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — backup and restore keep state and access rules. The backup is the release's own CLI: `bizcity instance backup` (listed in
+//   `bizcity --help`; the step records whether the help lists it) writes <file>.dump + <file>.dump.manifest.json with the dump's sha256. The restore goes
+//   into an empty database the runner made (the operator's job: the app's owner role may not CREATE DATABASE), then `npm run up` on it, and the records
+//   must match what the app held before, J03's record included; J05's denials are re-checked when J05 left any. A dump changed by one byte, with its
+//   original manifest, must be refused before anything is written into a second empty database. The app is put back on its own database at the end.
+const bizcityBin = () => path.join(state.appDir, 'node_modules/.bin/bizcity');
+const notesOn = async (token) => itemsOf((await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token })).json).map((n) => `${n.id}:${n.title}`).sort();
+const tablesIn = async (url) => {
+  const pg = (await import('node:module')).createRequire(path.join(state.appDir, 'package.json'))('pg');
+  const c = new pg.Client({ connectionString: url }); await c.connect();
+  try { return (await c.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')")).rows[0].n; } finally { await c.end(); }
+};
+// [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE — a marked block of the app README (`<!-- bizcity:<name> -->` then a bash fence), or null
+const readmeBlock = (name) => {
+  const f = path.join(state.appDir, 'README.md');
+  if (!existsSync(f)) return null;
+  return new RegExp(`<!-- bizcity:${name} -->\\s*\`\`\`bash\\n([\\s\\S]*?)\`\`\``).exec(readFileSync(f, 'utf8'))?.[1] ?? null;
+};
+// Run a README block as written, in the app folder, one bash; stop at the first failing line. Before each command line it prints a marker (the line
+//   itself, from the README — never a value), so the record says which line ran last. No xtrace: `. ./.env` would print the secrets. Root with no
+//   sudo (the node image): sudo runs the command itself.
+const runBlock = (text) => {
+  const cmds = text.split('\n'); const asRoot = process.getuid?.() === 0 && sh('sh', ['-c', 'command -v sudo']).status !== 0;
+  const body = cmds.map((l) => (l.trim() && !l.trim().startsWith('#') ? `echo "@@J08@@ ${Buffer.from(l.trim()).toString('base64')}"\n${l}` : l)).join('\n');
+  const r = sh('bash', ['-eo', 'pipefail', '-c', `${asRoot ? 'sudo() { "$@"; }\n' : ''}${body}`], { cwd: state.appDir, env: startEnv().env });
+  const done = r.out.split('\n').filter((l) => l.startsWith('@@J08@@ ')).map((l) => Buffer.from(l.slice(8), 'base64').toString());
+  return { status: r.status, out: r.out.split('\n').filter((l) => !l.startsWith('@@J08@@ ')).join('\n'), done, last: done.at(-1) ?? '', asRoot };
+};
+const newestDump = () => { const d = path.join(state.appDir, 'backups'); if (!existsSync(d)) return null; const fs1 = readdirSync(d).filter((n) => n.endsWith('.dump')).map((n) => path.join(d, n)); fs1.sort((x, y) => statSync(y).mtimeMs - statSync(x).mtimeMs); return fs1[0] ?? null; };
+const appEnvFile = (name) => { const f = path.join(state.appDir, name); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter((l) => /^[A-Z_][A-Z0-9_]*=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]) : []; };
+async function j08(J) {
+  const ctx = {};
+  // [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE — follow the "Back up and restore" section of the README the app was created with,
+  //   block by block as written (#1306): install the PostgreSQL 16 client (bizcity:pg-client-debian), backup + check + verify (bizcity:backup-guide),
+  //   a changed dump refused, restore into a new database then migrate (bizcity:restore-guide). A README without those blocks (0.9.18) keeps the
+  //   earlier path: `bizcity instance backup` / `restore` straight, which needs pg_dump the image does not have.
+  const guide = { client: readmeBlock('pg-client-debian'), backup: readmeBlock('backup-guide'), restore: readmeBlock('restore-guide') };
+  const guided = Boolean(guide.backup && guide.restore);
+  await J.step('backup', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    ctx.before = await notesOn(await ownerSession());
+    const help = sh(bizcityBin(), ['--help'], { cwd: state.appDir, env: appEnv() });
+    const listed = /instance backup/.test(help.out);
+    if (!guided) {
+      const r = sh(bizcityBin(), ['instance', 'backup'], { cwd: state.appDir, env: appEnv() });
+      const named = /→ (\S+?\.dump)\b/.exec(r.out)?.[1];
+      const file = named ? path.resolve(state.appDir, named) : null;
+      const actual = file && existsSync(file) ? sha256(readFileSync(file)) : null;
+      const man = file && existsSync(`${file}.manifest.json`) ? JSON.parse(readFileSync(`${file}.manifest.json`, 'utf8')) : null;
+      if (actual) { ctx.file = file; state.j08 = { sha256: actual }; saveState(); }
+      return {
+        checks: { listedInHelp: listed, backedUp: r.status === 0 && Boolean(actual), sha256Recorded: Boolean(actual) && man?.dump?.sha256 === actual },
+        detail: `the app README has no backup guide: ran \`bizcity instance backup\` straight; \`bizcity --help\` lists instance backup: ${listed}; exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-3).join(' / '), 300)}; ${ctx.before.length} hello.note record(s) before; manifest sha256 ${man?.dump?.sha256?.slice(0, 12) ?? '-'}, file ${actual?.slice(0, 12) ?? '-'}`,
+      };
+    }
+    const client = guide.client ? runBlock(guide.client) : { status: null, out: '', last: '' };
+    const pgDump = sh('pg_dump', ['--version']).out.trim();
+    const b = runBlock(guide.backup);
+    const file = newestDump();
+    const actual = file ? sha256(readFileSync(file)) : null;
+    const man = file && existsSync(`${file}.manifest.json`) ? JSON.parse(readFileSync(`${file}.manifest.json`, 'utf8')) : null;
+    if (actual) { ctx.file = file; state.j08 = { sha256: actual }; saveState(); }
+    const ran = (cmd) => b.done.some((l) => l.startsWith(cmd));
+    return {
+      checks: { listedInHelp: listed, clientInstalled: client.status === 0 && /\b16\./.test(pgDump), backedUp: ran('npx bizcity instance check') && Boolean(actual), sha256Recorded: Boolean(actual) && man?.dump?.sha256 === actual,
+        checked: ran('npx bizcity instance verify'), verified: b.status === 0 }, // set -e: a later line ran ⇒ the earlier one passed
+      detail: `followed the README: pg-client-debian exit ${client.status}${client.status ? ` at \`${client.last}\`: ${tail(client.out, 200)}` : ''}${client.asRoot ? ' (root, no sudo: sudo runs the command itself)' : ''}; ${pgDump || 'no pg_dump'}; backup-guide exit ${b.status}${b.status ? ` at \`${b.last}\`: ${tail(b.out, 300)}` : ''}; ran ${b.done.length} line(s); ${ctx.before.length} hello.note record(s) before; dump ${file ? path.relative(state.appDir, file) : '-'}, manifest sha256 ${man?.dump?.sha256?.slice(0, 12) ?? '-'}, file ${actual?.slice(0, 12) ?? '-'}`,
+    };
+  });
+  await J.step('restore', ['backup'], async () => {
+    const denials = state.j05Denials ?? [];
+    if (!guided) {
+      const target = process.env.J08_RESTORE_DATABASE_URL;
+      if (!target) throw new Error('the runner made no empty database to restore into');
+      const emptyBefore = (await tablesIn(target)) === 0;
+      const stopped = await stopApp();
+      const r = sh(bizcityBin(), ['instance', 'restore', ctx.file], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
+      const st = r.status === 0 ? await startApp('up', { DATABASE_URL: target }) : { ready: '', exit: null, log: '' };
+      if (st.pid) { state.serverPid = st.pid; saveState(); }
+      const after = st.ready ? await notesOn(await ownerSession()) : [];
+      if (st.pid) await stopApp();
+      const home = await startApp('up'); state.serverPid = home.pid; saveState();
+      return {
+        checks: { emptyBefore, stopped, restored: r.status === 0, readyOnRestored: Boolean(st.ready), recordsSame: ctx.before.length > 0 && JSON.stringify(ctx.before) === JSON.stringify(after), j03RecordPresent: Boolean(state.j03?.id) && after.includes(`${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
+        detail: `the app README has no restore guide: \`bizcity instance restore\` into an empty database exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; \`npm run up\` on it: ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 160)}`}; ${ctx.before.length} record(s) before, ${after.length} after; back on its own database: ${home.ready ? 'READY' : `no READY (exit ${home.exit})`}`,
+      };
+    }
+    if (!ctx.file) throw new Error('backup made no dump to restore');
+    const stopped = await stopApp();
+    const r = runBlock(guide.restore);
+    // "Point DATABASE_URL (and .env.run) at the restored database and start the app": the runtime login of .env.run, on the database the block made
+    const dbName = /CREATE DATABASE (\w+)/.exec(guide.restore)?.[1];
+    const run = Object.fromEntries(appEnvFile('.env.run'));
+    const restoredRun = dbName && run.DATABASE_URL ? (() => { const u = new URL(run.DATABASE_URL); u.pathname = `/${dbName}`; return u.href; })() : null;
+    const st = r.status === 0 && restoredRun ? await startApp('main', { DATABASE_URL: restoredRun }) : { ready: '', exit: null, log: '' };
+    if (st.pid) { state.serverPid = st.pid; saveState(); }
+    const after = st.ready ? await notesOn(await ownerSession()) : [];
+    if (st.pid) await stopApp();
+    const home = await startApp('main'); state.serverPid = home.pid; saveState();
+    const ran = (cmd) => r.done.some((l) => l.startsWith(cmd));
+    return {
+      checks: { stopped, restored: ran('DATABASE_URL="$RESTORED_URL" node ops.mjs migrate'), migrated: r.status === 0, readyOnRestored: Boolean(st.ready),
+        recordsSame: ctx.before.length > 0 && JSON.stringify(ctx.before) === JSON.stringify(after), j03RecordPresent: Boolean(state.j03?.id) && after.includes(`${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: denials.length > 0 },
+      detail: `followed the README: restore-guide exit ${r.status}${r.status ? ` at \`${r.last}\`: ${tail(r.out, 300)}` : ''}; ran ${r.done.length} line(s); started as the runtime login on ${dbName ?? '-'} (.env.run pointed at it): ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 160)}`}; ${ctx.before.length} record(s) before, ${after.length} after, same ${JSON.stringify(ctx.before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? (after.includes(`${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing') : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check; back on its own database: ${home.ready ? 'READY' : `no READY (exit ${home.exit})`}`,
+    };
+  });
+  await J.step('foreign-backup-refused', ['backup'], async () => {
+    const target = process.env.J08_FOREIGN_DATABASE_URL;
+    if (!target) throw new Error('the runner made no second empty database');
+    if (!ctx.file) throw new Error('backup made no dump to change');
+    const bad = ctx.file.replace(/\.dump$/, '-changed.dump');
+    const buf = readFileSync(ctx.file); buf[buf.length >> 1] ^= 0xff; writeFileSync(bad, buf);
+    writeFileSync(`${bad}.manifest.json`, readFileSync(`${ctx.file}.manifest.json`));
+    // the README: "A dump changed after it was written fails check, verify and restore" — check needs no database, restore must leave the target empty
+    const ck = guided ? sh(bizcityBin(), ['instance', 'check', bad], { cwd: state.appDir, env: appEnv() }) : null;
+    const r = sh(bizcityBin(), ['instance', 'restore', bad], { cwd: state.appDir, env: { ...appEnv(), DATABASE_URL: target } });
+    const tables = await tablesIn(target);
+    const refused = r.status !== 0 && tables === 0 && (!ck || ck.status !== 0);
+    return {
+      refused,
+      checks: { ...(ck ? { checkRefused: ck.status !== 0 } : {}), refused: r.status !== 0, saysWhy: /sha256|mismatch|does not match|checksum/i.test(r.out), nothingWritten: tables === 0 },
+      detail: `a copy of the dump with one byte changed and the original manifest: ${ck ? `\`bizcity instance check\` exit ${ck.status}: ${tail(ck.out.trim().split('\n').slice(-1).join(''), 160)}; ` : ''}\`bizcity instance restore\` exit ${r.status}: ${tail(r.out.trim().split('\n').slice(-2).join(' / '), 240)}; tables in the target afterwards: ${tables}`,
+    };
+  });
+}
+
 const id = process.argv[2];
 const J = journey(id);
-const run = { J01: j01, J02: j02, J04: j04, J05: j05, J06: j06, J07: j07 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
+// [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — J08 in the run map
+const run = { J01: j01, J02: j02, J03: j03, J04: j04, J05: j05, J06: j06, J07: j07, J08: j08 }[id]; // [2026-12-30 11:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J02/J05/J06
 if (!run) { console.error(`unknown journey ${id}`); process.exit(2); }
 await run(J);
 mkdirSync(OUT, { recursive: true });

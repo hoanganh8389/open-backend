@@ -41,19 +41,25 @@ export function pidCuaCsdl(name, hauTo = HAU_TO) {
 }
 /** Tiến trình `pid` còn sống trên máy này không (EPERM = có, của người khác). */
 export function conSong(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } }
+// [2026-12-31 04:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — a database's system role (0042) lives on the whole server: it goes with the database, or every test run leaves one behind.
+//   Its name is fixed from the database name (bizcity_system_role()), so it is computed here without connecting to the database.
+export async function xoaCsdl(admin, name, force = false) {
+  await admin.query(`DROP DATABASE IF EXISTS ${name}${force ? ' WITH (FORCE)' : ''}`);
+  await admin.query("SELECT format('DROP ROLE IF EXISTS %I', 'bizcity_sys_' || left(md5('bizcity-system@1:' || $1::text), 12)) AS q", [name]).then((r) => admin.query(r.rows[0].q));
+}
 const daTao = new Set();
 let daQuet = false;
 let daHenXoa = false;
 /** Lần đầu trong tiến trình: xoá CSDL riêng của tiến trình ĐÃ CHẾT (cùng worktree); mỗi lần: xoá tên cũ chỉ theo worktree (trước L-292). Chỉ khi không ai nối — không FORCE. */
 async function quetCu(admin, logical) {
-  await admin.query(`DROP DATABASE IF EXISTS ${tenCsdl(logical)}`).catch(() => {}); // bản khác đang nối ⇒ Postgres từ chối ⇒ giữ
+  await xoaCsdl(admin, tenCsdl(logical)).catch(() => {}); // bản khác đang nối ⇒ Postgres từ chối ⇒ giữ
   if (daQuet) return;
   daQuet = true;
   const { rows } = await admin.query(String.raw`SELECT d.datname AS name, (SELECT count(*)::int FROM pg_stat_activity a WHERE a.datname = d.datname) AS conns FROM pg_database d WHERE d.datname LIKE 'oc\_t\_%'`);
   for (const r of rows) {
     const pid = pidCuaCsdl(r.name);
     if (pid === null || pid === process.pid || r.conns > 0 || conSong(pid)) continue;
-    await admin.query(`DROP DATABASE IF EXISTS ${r.name}`).catch(() => {});
+    await xoaCsdl(admin, r.name).catch(() => {});
   }
 }
 /** Ghi nhận CSDL vừa tạo; lần đầu hẹn xoá mọi CSDL đã tạo khi tiến trình kết thúc (beforeExit; chết bất thường ⇒ lần chạy sau quét). */
@@ -68,7 +74,7 @@ function henXoa(name) {
     const admin = new pg.Client({ connectionString: base });
     try {
       await admin.connect();
-      for (const n of daTao) await admin.query(`DROP DATABASE IF EXISTS ${n} WITH (FORCE)`).catch(() => {});
+      for (const n of daTao) await xoaCsdl(admin, n, true).catch(() => {});
     } catch { /* máy thử không nối được: lần sau quét */ } finally { daTao.clear(); await admin.end().catch(() => {}); }
   });
 }

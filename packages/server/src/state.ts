@@ -33,6 +33,18 @@ export function decideInstance(prev: InstanceState, ev: InstanceEvent): Instance
   return T[prev][ev] ?? null;
 }
 
+// [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — L-329: READY ⇄ DEGRADED (docs/uar/20-HOP-DONG.md) follows every readiness probe, not only the one at start. Before, `recover`
+//   was never sent: an instance started during a database outage stayed DEGRADED for life, and one that lost its database later stayed READY.
+/**
+ * Event a readiness result sends to the instance (`healthy` = ok and no warn), or `null` when the state already matches or is not READY / DEGRADED.
+ * @bizcity-role RNT
+ */
+export function readinessEvent(state: InstanceState, healthy: boolean): InstanceEvent | null {
+  if (state === 'READY' && !healthy) return 'degrade';
+  if (state === 'DEGRADED' && healthy) return 'recover';
+  return null;
+}
+
 /**
  * Nhận traffic nghiệp vụ được không (liveness luôn trả, readiness theo đây).
  * @bizcity-role RNT

@@ -19,7 +19,8 @@ import pg from 'pg';
 import { guardClient } from './site.js'; // [2026-12-10 07:37 PM Johnny Chu - Chu Hoàng Anh] L-204
 import { appliedSchemaVersion, requiredSchemaVersion, runMigrations } from './migrate.js';
 import { adminUrlFor, provisionerConfig } from './site-provisioner.js';
-import { controlPool, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
+import { controlPool, decryptSiteSecret, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
+import { ensureSystemLogin, ensureSystemRole } from './runtime-role.js'; // [2026-12-31 03:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1
 import { backupSite, pgToolsAvailable } from './site-backup.js';
 
 /**
@@ -101,7 +102,14 @@ export class SiteMigrateError extends Error {
 
 const DRAIN_MS = 35_000;
 
-interface Row { id: string; slug: string; status: string; db_name: string; schema_version: string | null }
+// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — migrations of one site database, then (after 0042) its own system role (owner a member) and the system login <app role>_sys.
+async function migrateSiteDb(log: (m: string) => void, url: string, dir: string | undefined, r: Row): Promise<string[]> {
+  const applied = await runMigrations(log, { connectionString: url, ...(dir ? { dir } : {}) });
+  if (await ensureSystemRole(url) && r.db_app_role && r.db_secrets_enc) await ensureSystemLogin(url, r.db_app_role, decryptSiteSecret(r.db_secrets_enc));
+  return applied;
+}
+
+interface Row { id: string; slug: string; status: string; db_name: string; schema_version: string | null; db_app_role?: string | null; db_secrets_enc?: string | null }
 
 /** Câu lỗi ngắn để lưu registry: bỏ chuỗi kết nối nếu lỡ có. */
 const shortError = (err: unknown): string => String((err as Error)?.message ?? err).replace(/postgres(ql)?:\/\/\S+/g, '<kết nối>').slice(0, 500);
@@ -138,7 +146,7 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
 
   // Chọn site
   const rows = (await ctl.query<Row>(
-    `SELECT id, slug, status, db_name, schema_version FROM sites WHERE status <> 'deleted' AND status <> 'provisioning' ORDER BY slug`,
+    `SELECT id, slug, status, db_name, schema_version, db_app_role, db_secrets_enc FROM sites WHERE status <> 'deleted' AND status <> 'provisioning' ORDER BY slug`,
   )).rows;
   const wanted = opts.slugs?.length ? opts.slugs : undefined;
   if (wanted) {
@@ -193,7 +201,7 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
         res.backup = await backup({ siteId: r.id, slug: r.slug, dbName: r.db_name, connectionString: url });
         log(`  ${r.slug}: đã sao lưu ${res.backup}`);
       }
-      res.applied = await runMigrations(log, { connectionString: url, ...(opts.dir ? { dir: opts.dir } : {}) });
+      res.applied = await migrateSiteDb(log, url, opts.dir, r); // [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — + the site's system role and system login
       if (opts.extra) res.applied.push(...await opts.extra(url, log));
       const c = guardClient(new pg.Client({ connectionString: url }));
       await c.connect();

@@ -8,7 +8,7 @@
  * A check is a plain object { id, title, run(ctx) → { status: 'pass' | 'warn' | 'fail' | 'skip', message, remedy? } } so the generic `bizcity doctor`
  * (PHASE-005 S005-BX-2, lane R) can lift the list as is. Checks never change anything: no migration, no CREATE, no write.
  */
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -22,13 +22,15 @@ const DEV_DB = /(^|_)(dev|demo|test)(_|$)/;
 /** Operations the failure ledger is asked about (docs/trust/fl-nang-luc.json). */
 export const LEDGER_OPS = ['start', 'migrate.apply', 'module.upgrade', 'action.write'];
 /** One operation → the tool's receipt fragment. Local, read-only, bounded; any problem ⇒ 'unavailable' (never a pass). */
+// [2026-12-31 03:02 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 — không chặn: bốn thao tác tra song song (trước: lần lượt, 4 × tới 30 s ⇒ doctor vượt 60 s của DX-AT-08 trên máy bận — đo 55 s cho riêng check này)
 function ledgerOperation(op) {
   const unavailable = (why) => ({ operation: op, search_status: 'unavailable', matched_cases: [], unresolved_blockers: [], gate: { blocked: false }, why });
-  try {
-    const r = spawnSync(process.execPath, [path.join(root, 'tools/kiem-loi-da-gap.mjs'), '--thao-tac', op], { cwd: root, encoding: 'utf8', timeout: 30000 });
-    if (r.error || !r.stdout) return unavailable(r.error?.message ?? 'no output');
-    const j = JSON.parse(r.stdout); return j.search_status ? { operation: op, ...j } : unavailable('unexpected output');
-  } catch (e) { return unavailable(e.message); }
+  return new Promise((ok) => {
+    execFile(process.execPath, [path.join(root, 'tools/kiem-loi-da-gap.mjs'), '--thao-tac', op], { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 16 << 20 }, (err, stdout) => {
+      if (!stdout) return ok(unavailable(err?.message ?? 'no output'));
+      try { const j = JSON.parse(stdout); ok(j.search_status ? { operation: op, ...j } : unavailable('unexpected output')); } catch (e) { ok(unavailable(e.message)); }
+    });
+  });
 }
 export const PORTS = { preview: 8140, app: 8141 };
 
@@ -149,9 +151,9 @@ export const CHECKS = [
   //   Danh sách check này là hợp đồng để `bizcity doctor` chung (lane R) nhấc nguyên.
   { id: 'ledger', title: 'Known failures for the risky operations (Failure Ledger)', run: async (ctx) => {
     const run = ctx.ledger ?? ledgerOperation;
-    const out = []; for (const op of LEDGER_OPS) out.push(await run(op));
+    const out = await Promise.all(LEDGER_OPS.map((op) => run(op))); // [2026-12-31 03:02 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 — song song, giữ thứ tự LEDGER_OPS
     const off = out.filter((r) => r.search_status === 'unavailable');
-    if (off.length) return { status: 'warn', message: 'failure ledger unavailable (' + off.map((r) => r.operation).join(', ') + ') — degraded, this is NOT a pass', remedy: 'run from the open-silk checkout so that tools/kiem-loi-da-gap.mjs and docs/trust/fl-nang-luc.json are readable' };
+    if (off.length) return { status: 'warn', message: 'failure ledger unavailable (' + off.map((r) => r.operation).join(', ') + ') — degraded, this is NOT a pass', remedy: 'run from the open-backend checkout so that tools/kiem-loi-da-gap.mjs and docs/trust/fl-nang-luc.json are readable' };
     const blocked = out.filter((r) => r.gate?.blocked);
     if (blocked.length) return { status: 'fail', message: blocked.map((r) => r.operation + ': ' + r.unresolved_blockers.map((b) => b.failureId + ' ' + b.text).join('; ')).join(' · '),
       remedy: 'a lesson relevant to a risky operation has stale or missing evidence and this cannot be waived — re-run the evidence (node tools/trust-scoreboard.mjs --run) or name the full test path in docs/LOI-DA-GAP.md, then re-run doctor' };

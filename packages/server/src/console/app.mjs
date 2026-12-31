@@ -14,14 +14,20 @@ import { ScreenRenderer } from '@bizcity/web-shell/components';
 // [2026-12-29 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L4 I18N-F1 — numbers go through the shared web-shell formatter (R-STD-I18N-10), not toLocaleString
 import { num, intlLocale, dateTime } from '@bizcity/web-shell/format';
 import { ScreenStyles } from '@bizcity/web-shell/screen-css';
+// [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users screen is the core's web-shell screen (u2 list, u4 one user, u3 add, u7 lock): no second copy in the console
+import { UsersScreen, UsersStyles } from '@bizcity/web-shell/users-screen';
+import { UserDetail, UserDetailStyles } from '@bizcity/web-shell/user-detail';
+import { InviteUserSheet, InviteStyles } from '@bizcity/web-shell/invite-sheet';
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the Roles screen is the core's web-shell screen (u5: list, permission matrix, edit, create, archive)
+import { RolesScreen, RolesStyles } from '@bizcity/web-shell/roles-screen';
 import { I18nProvider } from '@bizcity/web-shell/i18n';
 import { UiKitStyles, State, Btn, Locked, Badge, Chip, Search, Sheet, toUiError } from '@bizcity/web-shell/ui-kit';
-import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, apiRows, countCell, roleColumns,
+import { tr, parseRoute, routeHash, viewState, can, collectionRows, schemaRows, ruleRows, moduleRows, notLoadedRows, apiRows, countCell, roleColumns,
   opsAvailability, notMountedLock, deadRows, deadHref, recentRows, FIELD_KINDS, blankField, blankForm, tableOfKey, formFromEntity, specOf, previewCode, migCall, migMessage, planRows, verdictTone, draftTable, pollState, RECENT_POLL_MS, jobRows, cancelRequest, cancelError, consumerRows, runRequest, replayRequest, parseSse, liveStart, liveStep, liveChip, retryDelay, streamHeaders,
   logRows, modeText, sampleControl, sampleRequest, evidenceId, evidenceVerdict, traceFacts, evidenceFilters, evidenceListInput, evidenceListRows, actorText,
   playgroundOps, bodyFields, bodyTemplate, buildRequest, curlOf, writeSend, sendHeaders, prettyBody,
   sizeText, filesOpen, uploadError, LINK_TTLS, linkRequest, revokeRequest,
-  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
+  accessRows, ruleCols, ruleCell, cellLock, toggleMark, planChange, saveRules, lockReason, navVisible, NAV, callWithStepUp } from './model.mjs'; // [2026-12-29 11:07 AM Johnny Chu - Chu Hoàng Anh] OB-L1 OB03-R3 — rules editor
 
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo, createContext, useContext } = React;
@@ -297,17 +303,29 @@ function Modules() {
   return h('div', { className: 'oc-page' },
     h('div', { className: 'oc-h' }, h('h1', null, t('mod.title'))),
     h('p', { className: 'oc-hint' }, t('mod.hint')),
-    h(Block, { load, reload, perm: 'conformance:read', isEmpty: (d) => d.modules.length === 0 }, (d) => h('div', { className: 'oc-card' },
+    // [2026-12-31 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — a server whose only modules failed to load is not "empty": the not-loaded rows show
+    h(Block, { load, reload, perm: 'conformance:read', isEmpty: (d) => d.modules.length === 0 && !d.notLoaded?.length }, (d) => h('div', { className: 'oc-card' },
       h('table', { className: 'oc-tb oc-cards' }, h('thead', null, h('tr', null, ['module', 'source', 'code', 'installed', 'state', 'tenant'].map((k) => h('th', { key: k }, t(`mod.h.${k}`))), h('th', null))),
         h('tbody', null, moduleRows(locale, d.modules, perms).map((m) => h('tr', { key: m.key },
           h('td', { 'data-l': t('mod.h.module') }, h('b', null, m.label), small(mono(m.key))),
-          h('td', { 'data-l': t('mod.h.source') }, h('span', { title: t('mod.pendingHint') }, h(Badge, null, t('mod.pending')))),
+          // [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — Source: static, or packed with its short digest and lock date; an older core says it does not know
+          h('td', { 'data-l': t('mod.h.source') }, m.source === 'artifact' ? h(React.Fragment, null, h(Badge, { tone: 'info' }, t('mod.packed')), small(mono(`${m.digest ?? '—'}${m.lockedAt ? ` · ${t('mod.lock', { d: when(m.lockedAt, locale) })}` : ''}`)))
+            : m.source === 'static' ? h(Badge, null, t('mod.static')) : h('span', { title: t('mod.noSourceHint') }, h(Badge, null, t('mod.noSource')))),
           h('td', { 'data-l': t('mod.h.code') }, m.version), h('td', { 'data-l': t('mod.h.installed') }, m.installed),
           h('td', { 'data-l': t('mod.h.state') }, m.registry, ' ', m.health ? h(Badge, { tone: m.health === 'ok' ? 'success' : 'danger' }, t(m.health === 'ok' ? 'mod.healthy' : 'mod.unhealthy')) : null,
-            m.healthDetail ? small(m.healthDetail) : null, small(h('span', { title: t('mod.pendingHint') }, `${t('mod.pending')} (G1)`))),
+            m.healthDetail ? small(m.healthDetail) : null,
+            m.degraded.length ? h(React.Fragment, null, ' ', h(Badge, { tone: 'warning' }, t('mod.degraded')), m.degraded.map((w) => h('small', { key: w }, w))) : null),
           h('td', { 'data-l': t('mod.h.tenant') }, h(Badge, { tone: m.enabled ? 'success' : 'warning' }, t(m.enabled ? 'mod.on' : 'mod.off')), m.required ? ' ' : null, m.required ? h(Badge, null, t('mod.required')) : null),
           h('td', { className: 'oc-acts' }, m.lock ? h(Locked, { label: t(m.enabled ? 'mod.disable' : 'mod.enable'), why: m.lock.why, how: m.lock.how })
-            : h(Btn, { size: 'sm', tone: m.enabled ? 'danger' : 'primary', onClick: () => open(m) }, t(m.enabled ? 'mod.disable' : 'mod.enable'))))))))),
+            : h(Btn, { size: 'sm', tone: m.enabled ? 'danger' : 'primary', onClick: () => open(m) }, t(m.enabled ? 'mod.disable' : 'mod.enable'))))),
+          // [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — modules the server did not load at start: the reason under "not loaded" and how to fix it; no tenant switch (nothing runs)
+          notLoadedRows(locale, d.notLoaded).map((x) => h('tr', { key: `nl:${x.key}`, className: 'oc-notloaded' },
+            h('td', { 'data-l': t('mod.h.module') }, h('b', null, x.key), small(mono(x.key))),
+            h('td', { 'data-l': t('mod.h.source') }, x.source === 'artifact' ? h(React.Fragment, null, h(Badge, { tone: 'info' }, t('mod.packed')), x.digest ? small(mono(x.digest)) : null) : h(Badge, null, t('mod.static'))),
+            h('td', { 'data-l': t('mod.h.code') }, '—'), h('td', { 'data-l': t('mod.h.installed') }, x.version ?? '—'),
+            h('td', { 'data-l': t('mod.h.state') }, h(Badge, { tone: 'danger' }, t('mod.notLoaded')), small(x.reason), small(x.fix)),
+            h('td', { 'data-l': t('mod.h.tenant') }, '—'), h('td', null))))),
+        d.notLoaded?.length ? h('p', { className: 'oc-hint' }, t('mod.notLoadedHint')) : null)),
     h(Sheet, { open: !!sheet, title: sheet ? t(sheet.enabled ? 'mod.sheetDisable' : 'mod.sheetEnable', { m: sheet.label }) : '', onClose: () => setSheet(null), busy, error: err,
       footer: h(React.Fragment, null, h(Btn, { onClick: () => setSheet(null), disabled: busy }, t('cancel')), h(Btn, { tone: sheet?.enabled ? 'danger' : 'primary', busy, onClick: save }, sheet ? t(sheet.enabled ? 'mod.disable' : 'mod.enable').replace('…', '') : '')) },
       h('label', { className: 'oc-field' }, t('mod.reason'), h('textarea', { value: reason, onChange: (e) => setReason(e.target.value), rows: 3, maxLength: 500 }))));
@@ -995,6 +1013,59 @@ function Api() {
     h(Block, { load, reload, isEmpty: (d) => Object.keys(d).length === 0 }, (d) => h('div', { className: 'oc-card' }, h('table', { className: 'oc-tb oc-cards' },
       h('tbody', null, apiRows(d).map((r) => h('tr', { key: r.id }, h('td', { 'data-l': 'action' }, mono(r.id)), h('td', { 'data-l': 'HTTP' }, mono(`${r.method} ${r.path}`)))))))));
 }
+// [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users screen on core.users.* (mounted by createServer({ auth: true }), #1293). Admin only: the console itself is served only with
+//   the console pass, and the screen needs users:write (no users:write ⇒ the menu hides it and the page says why; the core refuses every call anyway).
+//   Writes go through the web-shell sheets, which ask for the admin's password when the core answers AUTH_STEP_UP_REQUIRED (create with a temporary
+//   password, lock, reset password). No unit scoping: the screens get no scope options, so a role is given for the whole tenant only (units wait on the owner).
+function Users({ route, me }) {
+  const { t, perms, signOut, locale } = useCtx();
+  const [load, reload] = useLoad(() => client.routes(), []);
+  const [add, setAdd] = useState(null); // 'invite' | 'create'
+  const [tick, setTick] = useState(0);
+  if (!can(perms, 'users:write')) return h('div', { className: 'oc-page' }, h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'users:write' }) }));
+  return h(Block, { load, reload, isEmpty: () => false, perm: 'users:write' }, (routes) => {
+    if (!routes['core.users.list']) return h(NotMounted, { actions: 'core.users.*' });
+    const format = { locale: intlLocale(locale) };
+    return h('div', { className: 'oc-page oc-users' }, h(UsersStyles), h(UserDetailStyles), h(InviteStyles),
+      route.id
+        ? h(UserDetail, { call, id: route.id, meId: me?.user?.id, onBack: () => go({ page: 'users' }), onSignIn: signOut, reloadKey: tick, format })
+        : h(UsersScreen, { call, search: route.search ?? '', onSearch: (s) => { const x = routeHash({ page: 'users', search: s }); if (location.hash !== x) history.replaceState(null, '', x); dispatchEvent(new HashChangeEvent('hashchange')); },
+          meId: me?.user?.id, onOpen: (id) => go({ page: 'users', id }), onSignIn: signOut, reloadKey: tick, format, viewsKey: false,
+          ...(routes['core.users.invite'] ? { onInvite: () => setAdd('invite') } : {}), ...(routes['core.users.create'] ? { onCreate: () => setAdd('create') } : {}) }),
+      h(InviteUserSheet, { open: !!add, call, mode: add ?? 'create', format, onClose: () => setAdd(null),
+        onDone: () => { setTick((n) => n + 1); }, onOpenExisting: () => setAdd(null) }));
+  });
+}
+
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the Roles screen on core.roles.* (mounted with auth, #1293). Admin only like Users (users:write gates every core.roles.*).
+//   The web-shell screen shows the core's answer but has no password field: when the core asks for step-up (a change that opens a high-risk permission,
+//   #1163), the console wraps `call`: it asks for the password here, sends core.auth.step-up, then the same call again (callWithStepUp). Roles only, whole
+//   tenant: role rules have no unit scope, and assignments stay on the Users screen.
+function StepUpSheet({ ask, onAnswer }) {
+  const { t } = useCtx();
+  const [pw, setPw] = useState('');
+  useEffect(() => { setPw(''); }, [ask]);
+  return h(Sheet, { open: !!ask, title: t('su.title'), onClose: () => onAnswer(null), error: ask?.wrong ? t('rr.wrongPw') : null,
+    footer: h(React.Fragment, null, h(Btn, { onClick: () => onAnswer(null) }, t('cancel')), h(Btn, { tone: 'primary', disabled: !pw, onClick: () => onAnswer(pw) }, t('su.go'))) },
+    h('p', { className: 'oc-hint' }, t('rr.passwordHint')),
+    h('label', { className: 'oc-field' }, t('rr.password'), h('input', { type: 'password', name: 'stepUpPassword', autoComplete: 'current-password', value: pw, onChange: (e) => setPw(e.target.value) })));
+}
+function Roles({ route }) {
+  const { t, perms, signOut } = useCtx();
+  const [load, reload] = useLoad(() => client.routes(), []);
+  const [ask, setAsk] = useState(null); // { wrong, resolve }
+  const askPw = useCallback((o) => new Promise((resolve) => setAsk({ ...o, resolve })), []);
+  const wrapped = useCallback((id, input) => callWithStepUp(call, id, input, askPw), [askPw]);
+  if (!can(perms, 'users:write')) return h('div', { className: 'oc-page' }, h(State, { kind: 'denied', title: t('st.denied'), desc: t('st.deniedHint', { p: 'users:write' }) }));
+  return h(Block, { load, reload, isEmpty: () => false, perm: 'users:write' }, (routes) => {
+    if (!routes['core.roles.list']) return h(NotMounted, { actions: 'core.roles.*' });
+    return h('div', { className: 'oc-page oc-roles' }, h(RolesStyles),
+      h(RolesScreen, { call: wrapped, search: route.search ?? '', hrefBase: '#/roles', onSignIn: signOut,
+        onSearch: (next, how) => { const x = routeHash({ page: 'roles', search: next }); if (location.hash === x) return; if (how === 'push') location.hash = x; else { history.replaceState(null, '', x); dispatchEvent(new HashChangeEvent('hashchange')); } } }),
+      h(StepUpSheet, { ask, onAnswer: (pw) => { const r = ask?.resolve; setAsk(null); r?.(pw); } }));
+  });
+}
+
 function NotMounted({ actions }) {
   const { t } = useCtx();
   return h('div', { className: 'oc-page' }, h(State, { kind: 'empty', title: t('na.title'), desc: t('na.hint', { a: actions }) }));
@@ -1171,25 +1242,21 @@ function Migrations({ route }) {
     sheet?.mode === 'apply' && plan ? h(ApplySheet, { plan, onClose: close }) : null);
 }
 
-const NAV = [['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]], // [2026-12-30 07:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — Migrations under Data ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
-  // [2026-12-29 11:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — Operate group of the ops mockup (p2 Jobs, p3 Events)
-  // [2026-12-30 12:52 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files first in Operate (mockup order)
-  ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]], // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 Playground
-  ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]]];
+// [2026-12-31 02:13 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — NAV moved to model.mjs (exported, so a test can hold the full menu: guard for L-312)
 
 function Shell({ me, route }) {
   const { t, signOut, toggleLang } = useCtx();
   const active = route.page === 'collection' ? (route.tab === 'rules' ? 'rules' : 'collections') : route.page;
   const body = route.page === 'collection' ? h(Collection, { route })
     : route.page === 'migrations' ? h(Migrations, { route }) : route.page === 'modules' ? h(Modules) : route.page === 'api' ? h(Api) : route.page === 'files' ? h(Files, { route }) : route.page === 'jobs' ? h(Jobs) : route.page === 'events' ? h(Events, { route }) : route.page === 'playground' ? h(Playground, { route, me }) : route.page === 'logs' ? h(Logs, { route })
-      : route.page === 'users' ? h(NotMounted, { actions: 'core.users.*' }) : route.page === 'roles' ? h(NotMounted, { actions: 'core.roles.*' })
+      : route.page === 'users' ? h(Users, { route, me }) : route.page === 'roles' ? h(Roles, { route })
         : route.page === 'settings' ? h(NotMounted, { actions: 'core.settings.*' }) : route.page === 'rules' ? h(Collections, { route: { ...route, q: route.q } }) : h(Collections, { route });
   return h('div', { className: 'oc-app' },
     h('header', { className: 'oc-top' }, h('b', null, 'Open Backend'), h('span', { className: 'oc-hint' }, `${t('title')} · ${t('tenant', { t: me.tenant?.code ?? me.tenantCode ?? '—' })}`),
       h('span', { className: 'oc-me' }, me.user?.email ?? ''), h(Btn, { size: 'sm', tone: 'ghost', onClick: toggleLang }, t('lang')), h(Btn, { size: 'sm', onClick: signOut }, t('signOut'))),
     h('div', { className: 'oc-body' },
       h('nav', { className: 'oc-nav' }, NAV.map(([g, items]) => h(React.Fragment, { key: g }, h('span', { className: 'oc-grp' }, t(g)),
-        items.map(([p, k]) => h('a', { key: p, href: `#/${p}`, className: active === p ? 'on' : undefined }, t(k)))))),
+        items.filter(([p]) => navVisible(p, me?.permissions)).map(([p, k]) => h('a', { key: p, href: `#/${p}`, className: active === p ? 'on' : undefined }, t(k)))))),
       h('main', { className: 'oc-main' }, body)));
 }
 

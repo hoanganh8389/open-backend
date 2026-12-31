@@ -13,9 +13,11 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import { db, type Db } from '../db/client.js';
 import { runModuleMigrations } from '../db/module-db.js';
-import { defineAction } from './actions.js';
+// [2026-12-31 04:59 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 — defineAction qua actions-capability: nạp phân hệ action là khai năng lực của nó
+import { defineAction } from './actions-capability.js';
 import { Errors } from './errors.js';
-import { degradationMode, dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
+import { readViewProblems } from './read-view-plan.js';
+import { dependentsOf, planModules, type DegradedModule, type LifecycleCtx, type ModuleLifecycle, type ModuleMigrations, type ModuleRequires, type PlanHost, type PlanManifestFields } from './module-plan.js';
 import { registerModuleLibraryDecls } from './libraries/context.js';
 import { withKnownTenant } from './security/tenant-bind.js';
 import { withSystemScope } from './security/system-scope.js';
@@ -140,6 +142,7 @@ export function decideInstall(row: { version: string; build_hash: string | null;
  * Lỗi của một module được báo trong `errors`, không ném — các module độc lập vẫn cài.
  * @bizcity-role RNT
  */
+// [2026-12-31 04:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 lean — trả nợ lean (luật chủ: lane đụng tệp thì trả): installModules tách thành các bước, KHÔNG đổi hành vi — cùng thứ tự kiểm, cùng chữ lỗi, cùng ghi sổ.
 export async function installModules(mods: readonly LifecycleModule[], opts: InstallOptions): Promise<InstallReport> {
   const log = opts.log ?? (() => {});
   const policy = opts.policy ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
@@ -149,78 +152,146 @@ export async function installModules(mods: readonly LifecycleModule[], opts: Ins
   const missingViews = opts.host ? await missingReadViews(order) : new Map<string, string[]>();
   // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 L-UAR-2 — tập module hỏng ở lượt này; trước đây `continue` chỉ bỏ module lỗi, module cần nó phía sau vẫn cài.
   const failed = new Set<string>();
-  const fail = (key: string, msg: string): void => { failed.add(key); rep.errors.push(`${key}: ${msg}`); };
-  const msgOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-  for (const m of order) {
-    const key = m.manifest.key, ver = m.manifest.version;
-    const views = missingViews.get(key);
-    if (views?.length) {
-      const mode = degradationMode(m, 'data.read-views');
-      if (!mode) { fail(key, `khung nhìn đọc khai mà CSDL đích không có: ${views.join(', ')} — host phải cấp (migration của host / adapter) (READ_VIEW_MISSING)`); continue; }
-      const d = rep.degraded!.find((x) => x.key === key) ?? (rep.degraded!.push({ key, reasons: [] }), rep.degraded![rep.degraded!.length - 1]!);
-      d.reasons.push({ need: 'data.read-views', mode, why: `khung nhìn đọc không có trên CSDL đích: ${views.join(', ')}` });
-    }
-    const by = Object.keys(m.requires?.modules ?? {}).filter((k) => failed.has(k));
-    if (by.length) { rep.blocked.push({ key, by }); fail(key, `bị chặn — module cần nó lỗi ở lượt cài này: ${by.join(', ')} (UAR_MODULE_BLOCKED)`); continue; }
-    // [2026-12-07 09:35 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-05 L-181 — băm không phủ mã ngoài thư mục (symlink thoát) ⇒ không ghi băm đó vào sổ
-    const esc = m.dir ? moduleDirEscapes(m.dir) : [];
-    if (esc.length) { fail(key, `mã module thoát khỏi thư mục được băm — ${esc.join("; ")} (UAR_MODULE_ESCAPE). Chép tệp vào thư mục module thay vì symlink.`); continue; }
-    const hash = m.dir ? hashModuleDir(m.dir) : opts.hashOf?.(m);
-    if (!hash || !/^sha256:[0-9a-f]{64}$/.test(hash)) { fail(key, 'thiếu băm thư mục mã (khai `dir` hoặc truyền hashOf) — không ghi băm giả'); continue; }
-    const row = await db.selectFrom('module_registry').selectAll().where('key', '=', key).executeTakeFirst(); // selectAll: a plan (dryRun, doctor) also runs on a database without 0040
-    const step = decideInstall(row, ver, hash, policy);
-    if (step === 'immutable') { fail(key, `cùng phiên bản ${ver} nhưng mã đã đổi (băm khác bản đã cài) — production không nhận; nâng phiên bản module (MODULE_IMMUTABLE)`); continue; }
-    // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới so với lần cài trước: ghi cùng dòng sổ, nêu trong báo cáo (cả khi chỉ lập kế hoạch)
-    const before = (row as { permissions_seen?: Record<string, string | null> | null } | undefined)?.permissions_seen ?? null;
-    const { seen, added } = mergeSeenPermissions(before, declaredPermissions(m), !row, (await sql<{ t: string }>`SELECT clock_timestamp()::text AS t`.execute(db)).rows[0]!.t);
-    if (added.length) {
-      (rep.newPermissions ??= []).push({ key, permissions: added });
-      if (row) log(`${key}: new permissions, not granted to any role except administrators until released: ${added.join(', ')}`);
-    }
-    const seenJson = JSON.stringify(seen);
-    if (opts.dryRun) { (rep.planned ??= []).push({ key, step }); continue; } // [2026-12-08 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-35 — dừng trước migration / hook / sổ
-    if (m.migrations) {
-      // [2026-11-29 04:22 PM Johnny Chu - Chu Hoàng Anh] S005-ML-2 (G-3, PHASE-004 · 40) — đi ĐƯỜNG CÓ SẴN của lõi (db/module-db.ts, ADR-0011 D4): schema mod_<khoá>,
-      //   vai trò mod_<khoá>_owner / _rw, mọi bảng phải có tenant_id + RLS + FORCE + chính sách (thiếu ⇒ quay lui cả tệp), sổ `<khoá>/<tệp>`.
-      //   Trước đây chạy vào public bằng runMigrations — bỏ qua lớp cách ly, khác cách ghi sổ module của open-ketoan.
-      try { await runModuleMigrations(key, (Array.isArray(m.migrations) ? m.migrations : [m.migrations]).map(dirOf), { log, connectionString: opts.connectionString, reads: m.reads }); }
-      catch (e) { fail(key, msgOf(e)); continue; }
-    }
-    const at = new Date().toISOString();
-    // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — nguồn khai phải khớp băm thật của thư mục (không ghi nguồn giả)
-    const src = opts.sources?.[key];
-    if (src && src.sha256 !== hash) { fail(key, `nguồn khai sha256 ${src.sha256} khác băm thư mục ${hash} (MODULE_SOURCE_MISMATCH)`); continue; }
-    const srcOf = src ? { source: src } : {};
-    // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 L-UAR-1 — hook chạy TRƯỚC khi ghi sổ: hook ném ⇒ sổ giữ nguyên ⇒ lần sau chạy lại hook (hook phải idempotent,
-    //   PHASE-005 · 50). Trước đây ghi sổ trước ⇒ hook lỗi để lại "đã cài" giả và không bao giờ chạy lại.
-    try {
-      if (step === 'install') {
-        await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
-        await sql`INSERT INTO module_registry (key, kind, version, build_hash, permissions_seen, history)
-          VALUES (${key}, 'module', ${ver}, ${hash}, ${seenJson}::jsonb, ${JSON.stringify([{ at, by: opts.by, action: 'install', to: ver, ...srcOf }])}::jsonb)`.execute(db);
-        rep.installed.push(key);
-      } else if (step === 'reinstall') {
-        // [2026-12-07 03:10 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 — cài lại module đã gỡ: hook trước, sổ sau (như install)
-        await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
-        await sql`UPDATE module_registry SET status = 'active', version = ${ver}, build_hash = ${hash}, permissions_seen = ${seenJson}::jsonb, updated_at = now(),
-          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'reinstall', from: row!.version, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
-        rep.reinstalled!.push(key);
-      } else if (step === 'upgrade') {
-        const from = row!.version;
-        await m.lifecycle?.onUpgrade?.(ctxOf(m, db, log), { from, to: ver });
-        await sql`UPDATE module_registry SET version = ${ver}, build_hash = ${hash}, permissions_seen = ${seenJson}::jsonb, updated_at = now(),
-          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'upgrade', from, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
-        rep.upgraded.push({ key, from, to: ver });
-      } else {
-        if (step === 'rehash') await sql`UPDATE module_registry SET build_hash = ${hash}, updated_at = now(),
-          history = history || ${JSON.stringify([{ at, by: opts.by, action: 'rehash' }])}::jsonb WHERE key = ${key}`.execute(db);
-        if (!before || Object.keys(seen).length !== Object.keys(before).length) await sql`UPDATE module_registry SET permissions_seen = ${seenJson}::jsonb WHERE key = ${key}`.execute(db);
-        rep.unchanged.push(key);
-      }
-      if (added.length) forgetAllRoles();
-    } catch (e) { fail(key, `hook vòng đời lỗi — sổ chưa ghi, lần cài sau chạy lại hook: ${msgOf(e)}`); }
-  }
+  const run: InstallRun = { rep, opts, log, failed, missingViews, fail: (key, msg) => { failed.add(key); rep.errors.push(`${key}: ${msg}`); } };
+  for (const m of order) await installOne(m, run, policy);
   return rep;
+}
+
+/** State shared by the steps of one installModules run. */
+interface InstallRun { rep: InstallReport; opts: InstallOptions; log: (s: string) => void; failed: Set<string>; missingViews: Map<string, string[]>; fail: (key: string, msg: string) => void }
+const msgOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** One module of installModules: checks, then (unless dry run) migrations, hook and registry entry. Failures are recorded in `run`, never thrown. */
+async function installOne(m: LifecycleModule, run: InstallRun, policy: 'dev' | 'production'): Promise<void> {
+  // [2026-12-31 05:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 lean — tách tiếp: di trú (migrateOne) và nguồn khai (sourceEntry) thành bước riêng, không đổi hành vi
+  const { rep, opts, fail } = run;
+  const key = m.manifest.key, ver = m.manifest.version;
+  const hash = preflight(m, run);
+  if (!hash) return;
+  const row = await db.selectFrom('module_registry').selectAll().where('key', '=', key).executeTakeFirst(); // selectAll: a plan (dryRun, doctor) also runs on a database without 0040
+  const step = decideInstall(row, ver, hash, policy);
+  if (step === 'immutable') { fail(key, `cùng phiên bản ${ver} nhưng mã đã đổi (băm khác bản đã cài) — production không nhận; nâng phiên bản module (MODULE_IMMUTABLE)`); return; }
+  const perms = await seenPermissions(m, row, run);
+  if (opts.dryRun) { (rep.planned ??= []).push({ key, step }); return; } // [2026-12-08 09:30 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-35 — dừng trước migration / hook / sổ
+  if (!(await migrateOne(m, run))) return;
+  const srcOf = sourceEntry(m, run, hash);
+  if (!srcOf) return;
+  // [2026-12-05 04:20 PM Johnny Chu - Chu Hoàng Anh] UAR-03 L-UAR-1 — hook chạy TRƯỚC khi ghi sổ: hook ném ⇒ sổ giữ nguyên ⇒ lần sau chạy lại hook (hook phải idempotent,
+  //   PHASE-005 · 50). Trước đây ghi sổ trước ⇒ hook lỗi để lại "đã cài" giả và không bao giờ chạy lại.
+  try {
+    await applyStep(m, step, { row, hash, srcOf, ...perms }, run);
+    if (perms.added.length) forgetAllRoles();
+  } catch (e) { fail(key, `hook vòng đời lỗi — sổ chưa ghi, lần cài sau chạy lại hook: ${msgOf(e)}`); }
+}
+
+/** The module's own migrations (schema mod_<key>, ADR-0011 D4). False after recording the failure. */
+async function migrateOne(m: LifecycleModule, run: InstallRun): Promise<boolean> {
+  const { opts, log, fail } = run;
+  const key = m.manifest.key;
+  if (m.migrations) {
+    // [2026-11-29 04:22 PM Johnny Chu - Chu Hoàng Anh] S005-ML-2 (G-3, PHASE-004 · 40) — đi ĐƯỜNG CÓ SẴN của lõi (db/module-db.ts, ADR-0011 D4): schema mod_<khoá>,
+    //   vai trò mod_<khoá>_owner / _rw, mọi bảng phải có tenant_id + RLS + FORCE + chính sách (thiếu ⇒ quay lui cả tệp), sổ `<khoá>/<tệp>`.
+    //   Trước đây chạy vào public bằng runMigrations — bỏ qua lớp cách ly, khác cách ghi sổ module của open-ketoan.
+    try { await runModuleMigrations(key, (Array.isArray(m.migrations) ? m.migrations : [m.migrations]).map(dirOf), { log, connectionString: opts.connectionString, reads: m.reads }); }
+    catch (e) { fail(key, msgOf(e)); return false; }
+  }
+  return true;
+}
+
+/** Source and degradation kept in the history entry. Undefined after recording a source whose hash does not match the folder. */
+function sourceEntry(m: LifecycleModule, run: InstallRun, hash: string): Record<string, unknown> | undefined {
+  const { rep, opts, fail } = run;
+  const key = m.manifest.key;
+  // [2026-12-28 06:47 PM Johnny Chu - Chu Hoàng Anh] CER-A4 — nguồn khai phải khớp băm thật của thư mục (không ghi nguồn giả)
+  const src = opts.sources?.[key];
+  if (src && src.sha256 !== hash) { fail(key, `nguồn khai sha256 ${src.sha256} khác băm thư mục ${hash} (MODULE_SOURCE_MISMATCH)`); return undefined; }
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — the degradation found at install (CER-A2) is kept in the history entry, so core.module.list can show it later
+  const degOf = rep.degraded?.find((x) => x.key === key)?.reasons;
+  return { ...(src ? { source: src } : {}), ...(degOf?.length ? { degraded: degOf } : {}) };
+}
+
+/** Checks that need no database row: read views (with degradation), failed dependencies, code escaping its folder, code hash. Returns the hash, or undefined after recording the failure. */
+function preflight(m: LifecycleModule, run: InstallRun): string | undefined {
+  // [2026-12-31 05:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 lean — khung nhìn đọc (viewsOk) và băm mã (codeHash) thành bước riêng, không đổi hành vi
+  const { rep, fail } = run;
+  const key = m.manifest.key;
+  if (!viewsOk(m, run)) return undefined;
+  const by = Object.keys(m.requires?.modules ?? {}).filter((k) => run.failed.has(k));
+  if (by.length) { rep.blocked.push({ key, by }); fail(key, `bị chặn — module cần nó lỗi ở lượt cài này: ${by.join(', ')} (UAR_MODULE_BLOCKED)`); return undefined; }
+  return codeHash(m, run);
+}
+
+/** Missing read views: degraded per view, or recorded as a failure (false). */
+function viewsOk(m: LifecycleModule, run: InstallRun): boolean {
+  const { rep, fail } = run;
+  const key = m.manifest.key;
+  const views = run.missingViews.get(key);
+  if (views?.length) {
+    // [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-336 host-capabilities-derived — từng khung nhìn một (readViewProblems), không còn tất-cả-hoặc-không
+    const vp = readViewProblems(m, views);
+    if (vp.errors.length) { fail(key, vp.errors.join('; ')); return false; }
+    const d = rep.degraded!.find((x) => x.key === key) ?? (rep.degraded!.push({ key, reasons: [] }), rep.degraded![rep.degraded!.length - 1]!);
+    d.reasons.push(...vp.degraded);
+  }
+  return true;
+}
+
+/** Hash of the module code; undefined after recording code that escapes its folder or a missing hash. */
+function codeHash(m: LifecycleModule, run: InstallRun): string | undefined {
+  const { fail } = run;
+  const key = m.manifest.key;
+  // [2026-12-07 09:35 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-05 L-181 — băm không phủ mã ngoài thư mục (symlink thoát) ⇒ không ghi băm đó vào sổ
+  const esc = m.dir ? moduleDirEscapes(m.dir) : [];
+  if (esc.length) { fail(key, `mã module thoát khỏi thư mục được băm — ${esc.join("; ")} (UAR_MODULE_ESCAPE). Chép tệp vào thư mục module thay vì symlink.`); return undefined; }
+  const hash = m.dir ? hashModuleDir(m.dir) : run.opts.hashOf?.(m);
+  if (!hash || !/^sha256:[0-9a-f]{64}$/.test(hash)) { fail(key, 'thiếu băm thư mục mã (khai `dir` hoặc truyền hashOf) — không ghi băm giả'); return undefined; }
+  return hash;
+}
+
+type RegistryRow = { version: string; build_hash: string | null; status?: string; permissions_seen?: Record<string, string | null> | null };
+type SeenPermissions = { before: Record<string, string | null> | null; seen: Record<string, string | null>; added: string[] };
+
+// [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền mới so với lần cài trước: ghi cùng dòng sổ, nêu trong báo cáo (cả khi chỉ lập kế hoạch)
+async function seenPermissions(m: LifecycleModule, row: RegistryRow | undefined, run: InstallRun): Promise<SeenPermissions> {
+  const key = m.manifest.key;
+  const before = row?.permissions_seen ?? null;
+  const { seen, added } = mergeSeenPermissions(before, declaredPermissions(m), !row, (await sql<{ t: string }>`SELECT clock_timestamp()::text AS t`.execute(db)).rows[0]!.t);
+  if (added.length) {
+    (run.rep.newPermissions ??= []).push({ key, permissions: added });
+    if (row) run.log(`${key}: new permissions, not granted to any role except administrators until released: ${added.join(', ')}`);
+  }
+  return { before, seen, added };
+}
+
+/** Run the hook of `step`, then write the registry entry (hook first: a hook that throws leaves the registry as it was). */
+async function applyStep(m: LifecycleModule, step: Exclude<InstallStep, 'immutable'>, w: { row: RegistryRow | undefined; hash: string; srcOf: Record<string, unknown> } & SeenPermissions, run: InstallRun): Promise<void> {
+  const { rep, opts, log } = run;
+  const key = m.manifest.key, ver = m.manifest.version, hash = w.hash, srcOf = w.srcOf;
+  const at = new Date().toISOString();
+  const seenJson = JSON.stringify(w.seen);
+  if (step === 'install') {
+    await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
+    await sql`INSERT INTO module_registry (key, kind, version, build_hash, permissions_seen, history)
+      VALUES (${key}, 'module', ${ver}, ${hash}, ${seenJson}::jsonb, ${JSON.stringify([{ at, by: opts.by, action: 'install', to: ver, ...srcOf }])}::jsonb)`.execute(db);
+    rep.installed.push(key);
+  } else if (step === 'reinstall') {
+    // [2026-12-07 03:10 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 — cài lại module đã gỡ: hook trước, sổ sau (như install)
+    await m.lifecycle?.onInstall?.(ctxOf(m, db, log));
+    await sql`UPDATE module_registry SET status = 'active', version = ${ver}, build_hash = ${hash}, permissions_seen = ${seenJson}::jsonb, updated_at = now(),
+      history = history || ${JSON.stringify([{ at, by: opts.by, action: 'reinstall', from: w.row!.version, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
+    rep.reinstalled!.push(key);
+  } else if (step === 'upgrade') {
+    const from = w.row!.version;
+    await m.lifecycle?.onUpgrade?.(ctxOf(m, db, log), { from, to: ver });
+    await sql`UPDATE module_registry SET version = ${ver}, build_hash = ${hash}, permissions_seen = ${seenJson}::jsonb, updated_at = now(),
+      history = history || ${JSON.stringify([{ at, by: opts.by, action: 'upgrade', from, to: ver, ...srcOf }])}::jsonb WHERE key = ${key}`.execute(db);
+    rep.upgraded.push({ key, from, to: ver });
+  } else {
+    if (step === 'rehash') await sql`UPDATE module_registry SET build_hash = ${hash}, updated_at = now(),
+      history = history || ${JSON.stringify([{ at, by: opts.by, action: 'rehash' }])}::jsonb WHERE key = ${key}`.execute(db);
+    if (!w.before || Object.keys(w.seen).length !== Object.keys(w.before).length) await sql`UPDATE module_registry SET permissions_seen = ${seenJson}::jsonb WHERE key = ${key}`.execute(db);
+    rep.unchanged.push(key);
+  }
 }
 
 // [2026-12-29 10:58 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A4 (ADR-0028) — quyền module khai trong manifest, cộng quyền nó tự đăng ký khi nạp (catalog, sync)
@@ -363,17 +434,57 @@ export async function moduleHealth(mods: readonly LifecycleModule[] = registered
 const ModuleRow = z.object({
   key: z.string(), label: z.string(), version: z.string(), installed: z.string().nullable(), registryStatus: z.string().nullable(),
   enabled: z.boolean(), required: z.boolean(), requires: z.record(z.string(), z.string()), requiredBy: z.array(z.string()), health: z.object({ ok: z.boolean(), detail: z.string().optional() }).nullable(),
+  // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — additive, optional: where the code came from (static import or an installed artifact: file, code digest, lock date) and the degradation recorded at install
+  source: z.enum(['static', 'artifact']).optional(),
+  artifact: z.object({ file: z.string(), sha256: z.string(), lockedAt: z.string().nullable() }).optional(),
+  degraded: z.array(z.object({ need: z.string(), mode: z.enum(['block', 'hide', 'readonly']), why: z.string() })).optional(),
 });
+// [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — a module the server did not load at start: planned but refused / not installed, or listed in module-artifacts.lock.json and skipped by the app
+const NotLoadedRow = z.object({ key: z.string(), source: z.enum(['static', 'artifact']), version: z.string().optional(), sha256: z.string().optional(), reason: z.string() });
+/**
+ * One module the server did not load at start, with the reason (shown by core.module.list as `notLoaded`).
+ * @bizcity-role CTR RNT
+ */
+export type NotLoadedModule = z.infer<typeof NotLoadedRow>;
+let notLoadedAtStart: NotLoadedModule[] = [];
+/**
+ * Record what the server did not load at start (createServer calls it once after registerModules). Replaces the previous report.
+ * @bizcity-role RNT
+ */
+export function setModuleLoadReport(report: { notLoaded: readonly NotLoadedModule[] }): void { notLoadedAtStart = report.notLoaded.map((x) => ({ ...x })); }
+/** Artifact lock entry a loaded module carries (`LoadedArtifact.artifact` of @bizcity/module-sdk/artifacts). */
+type CarriedArtifact = { file?: unknown; sha256?: unknown; installedAt?: unknown };
+type HistoryEntry = { at?: string; action?: string; source?: { kind?: string; file?: string; sha256?: string }; degraded?: { need: string; mode: 'block' | 'hide' | 'readonly'; why: string }[] };
+/** Source, artifact block and recorded degradation of one loaded module: the lock entry it carries first, else the last install / upgrade / reinstall entry of its history. */
+function originOf(m: LifecycleModule, history: unknown): Pick<z.infer<typeof ModuleRow>, 'source' | 'artifact' | 'degraded'> {
+  const last = (Array.isArray(history) ? (history as HistoryEntry[]) : []).filter((h) => h && ['install', 'upgrade', 'reinstall'].includes(String(h.action))).pop();
+  const degraded = last?.degraded?.length ? { degraded: last.degraded } : {};
+  const artifact = carriedArtifact(m) ?? historyArtifact(last); // [2026-12-31 04:54 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 lean — tách hai nguồn artifact (không đổi hành vi)
+  return artifact ? { source: 'artifact', artifact, ...degraded } : { source: 'static', ...degraded };
+}
+type OriginArtifact = { file: string; sha256: string; lockedAt: string | null };
+/** The artifact block the loaded module carries (lock entry), if any. */
+function carriedArtifact(m: LifecycleModule): OriginArtifact | undefined {
+  const a = (m as { artifact?: CarriedArtifact }).artifact;
+  if (!a || typeof a.sha256 !== 'string') return undefined;
+  return { file: String(a.file ?? ''), sha256: a.sha256, lockedAt: typeof a.installedAt === 'string' ? a.installedAt : null };
+}
+/** The artifact recorded by the last install / upgrade / reinstall entry, if any. */
+function historyArtifact(last: HistoryEntry | undefined): OriginArtifact | undefined {
+  if (last?.source?.kind !== 'artifact' || !last.source.sha256) return undefined;
+  return { file: last.source.file ?? '', sha256: last.source.sha256, lockedAt: last.at ?? null };
+}
 /**
  * Action `core.module.list` (`GET /api/v1/modules`) listing registered modules with installed version, registry status and whether each is enabled for the tenant.
  * @bizcity-role RNT TRS
  */
 export const moduleListAction = defineAction({
   id: 'core.module.list', title: 'Phân hệ', permission: 'conformance:read', effect: 'read', idempotency: 'natural',
-  input: z.object({}), output: z.object({ modules: z.array(ModuleRow) }), expose: { http: { method: 'GET', path: '/api/v1/modules' }, mcp: true, ai: 'read' },
+  input: z.object({}), output: z.object({ modules: z.array(ModuleRow), notLoaded: z.array(NotLoadedRow).optional() }), expose: { http: { method: 'GET', path: '/api/v1/modules' }, mcp: true, ai: 'read' },
   async handler(ctx) {
     const mods = registeredModules();
-    const reg = new Map((await ctx.data.tx.selectFrom('module_registry').select(['key', 'version', 'status']).execute()).map((r) => [r.key, r]));
+    // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — + history (source and degradation of the last install)
+    const reg = new Map((await ctx.data.tx.selectFrom('module_registry').select(['key', 'version', 'status', 'history']).execute()).map((r) => [r.key, r]));
     const off = await disabledModules(ctx.tenant.id, ctx.data.tx);
     const health = await moduleHealth(mods);
     const on = mods.filter((m) => !off.has(m.manifest.key));
@@ -381,7 +492,8 @@ export const moduleListAction = defineAction({
       key: m.manifest.key, label: m.manifest.label ?? m.manifest.key, version: m.manifest.version,
       installed: reg.get(m.manifest.key)?.version ?? null, registryStatus: reg.get(m.manifest.key)?.status ?? null,
       enabled: !off.has(m.manifest.key), required: m.required === true, requires: m.requires?.modules ?? {}, requiredBy: dependentsOf(m.manifest.key, on), health: health[m.manifest.key] ?? null,
-    })).sort((a, b) => a.key.localeCompare(b.key)) };
+      ...originOf(m, reg.get(m.manifest.key)?.history),
+    })).sort((a, b) => a.key.localeCompare(b.key)), notLoaded: [...notLoadedAtStart].sort((a, b) => a.key.localeCompare(b.key)) };
   },
 });
 const Toggle = z.object({ key: z.string().regex(/^[a-z][a-z0-9-]*$/), reason: z.string().trim().min(3).max(500) });

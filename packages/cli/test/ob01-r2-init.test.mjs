@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip, tenCsdl } from '../../platform/test/_csdl.mjs';
 // [2026-12-30 10:42 PM Johnny Chu - Chu Hoàng Anh] L-305 — app do init dựng chạy trên cổng trống: cổng bị giành (EADDRINUSE trước READY) ⇒ đổi PORT trong .env của app, thử lại, có dòng log
-import { freePort, startOnFreePort } from '../../platform/test/_port-retry.mjs';
+import { freePort, startOnPortZero } from '../../platform/test/_port-retry.mjs';
 
 const run = promisify(execFile);
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
@@ -107,7 +107,8 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
   assert.equal(rtUrl.username, role, '.env.run logs in as the runtime role');
   assert.equal(rtUrl.password, secrets.APP_RUNTIME_PASSWORD, 'with the password migrate gives it');
   assert.equal(rtUrl.pathname, new URL(dbUrl).pathname, 'same database');
-  assert.doesNotMatch(runEnv, /^DB_SET_ROLE=/m);
+  // [2026-12-31 02:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER — DB_SET_ROLE = the runtime role next to its login (SET ROLE to itself: no change)
+  assert.match(runEnv, new RegExp(`^DB_SET_ROLE=${role}$`, 'm'));
   assert.equal(r.res.data.runtimeLogin, true);
   // mẫu chép nguyên: mọi tệp của mẫu (trừ package.json đã ghim lõi, .gitignore đã thêm dòng) trùng byte với templates/tarball-app
   for (const f of ['main.mjs', 'ops.mjs', 'modules.mjs', 'README.md', 'migrations/0101_hello_note.sql', 'modules/hello/module.mjs']) assert.equal(readFileSync(path.join(app, f), 'utf8'), readFileSync(path.join(REPO, 'templates', 'tarball-app', f), 'utf8'), `${f} chép nguyên`);
@@ -122,10 +123,12 @@ test('init → các lệnh in ra → chủ đăng nhập → tạo + đọc hell
     assert.equal(exe, 'node', `lệnh lạ: ${cmd}`);
     if (args.at(-1) === 'main.mjs') {
       const envFile = path.join(app, '.env');
-      const s = await startOnFreePort((p) => {
-        if (p !== port) writeFileSync(envFile, readFileSync(envFile, 'utf8').replace(/^PORT=.*$/m, `PORT=${p}`));
+      // [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 — app init (mẫu tarball-app) trên lõi hiện tại: PORT=0, cổng đọc từ dòng READY (#1292), không còn chọn cổng trước; .env của app đặt PORT=0 trước khi chạy đúng lệnh init in ra
+      const s = await startOnPortZero((p) => {
+        writeFileSync(envFile, readFileSync(envFile, 'utf8').replace(/^PORT=.*$/m, `PORT=${p}`));
         return spawn(process.execPath, args, { cwd: app, env, stdio: ['ignore', 'pipe', 'pipe'] });
-      }, { port, ready: /READY /, label: 'ob01 init app', timeoutMs: 60_000 });
+      }, { ready: /READY /, label: 'ob01 init app', timeoutMs: 60_000 });
+      assert.ok(s.port, `the READY line carries the bound address:\n${s.out()}`);
       server = s.child; port = s.port;
       const log = s.out();
       assert.match(log, /READY /, `server không READY:\n${log}`);

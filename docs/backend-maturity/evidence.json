@@ -6,9 +6,9 @@
   "at": "2026-12-28T11:20:24.736Z",
   "files": {
     "packages/server/test/at16-isolation.test.mjs": {
-      "sha": "ef1bca6000b4d43b8512f0bbb28dff10d7783a923231f4e31fca968f70d3c68c",
+      "sha": "7a91b7c2d453474a0e75c02c8c635b0703df97e5179adb0cdaf6f0eef1d2971d",
       "exit": 0,
-      "ms": 124803,
+      "ms": 100384,
       "tests": [
         {
           "name": "AT-16 ca 1: hai đơn vị song song (400 yêu cầu, 40 cùng lúc, pool 10) ⇒ mỗi phản hồi chỉ thấy / ghi được đơn vị mình",
@@ -22,7 +22,9 @@
           "name": "AT-16 ca 3: việc nền — sự kiện của hai đơn vị xen kẽ, subscriber đọc KHÔNG lọc ⇒ mỗi lần giao chỉ thấy đơn vị của sự kiện",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "84749f3102871ee2f42c595ddbbb31ed0041966a",
+      "at": "2026-12-31T10:57:15.555Z"
     },
     "packages/platform/test/site-id-ulid.test.mjs": {
       "sha": "286049dded276478f2300b31bb346c59247744d47402426a59071744955388e0",
@@ -959,9 +961,9 @@
       ]
     },
     "packages/cli/test/doctor.test.mjs": {
-      "sha": "93ad9c0aa0d25ec6174f569b71dcdbbd442f8bf9dc3f052d71c82f47da567f51",
+      "sha": "1fb9923888ebd9acf9da68c346b35b41335673fe4de09ca65f2dc8bc873fa1d3",
       "exit": 0,
-      "ms": 82449,
+      "ms": 104594,
       "tests": [
         {
           "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
@@ -976,8 +978,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:06.639Z"
+      "commit": "c12e60090154b2ea3dfa0794853a968753a16ef5",
+      "at": "2026-12-30T21:22:48.736Z"
     },
     "packages/cli/test/module-new.test.mjs": {
       "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
@@ -1567,9 +1569,9 @@
       "at": "2026-12-28T12:28:46.711Z"
     },
     "packages/platform/test/ob12-job-timeout.test.mjs": {
-      "sha": "1816a9f01cf36e96662ab8b4643017ba49f35a32eb7019e128c3070daccd385c",
+      "sha": "f1160919d586d603a9f1bb54a8fc9d5234c01526b87aa6d60261288a208ebad9",
       "exit": 0,
-      "ms": 6642,
+      "ms": 10813,
       "tests": [
         {
           "name": "khai báo: timeoutMs ngoài 1 – 15 phút hoặc không nguyên ⇒ lỗi ngay",
@@ -1588,8 +1590,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:34.070Z"
+      "commit": "99c5a982de4ec6c8f2153770af0243650c8a8a7d",
+      "at": "2026-12-31T05:51:52.851Z"
     },
     "packages/platform/test/ob-l3-dispatcher-notify.test.mjs": {
       "sha": "dccb31cb54f1861de9ddba6564c6391369924e401fa015c14c53113fbb6cfc17",
@@ -1720,9 +1722,9 @@
       "at": "2026-12-28T12:33:00.162Z"
     },
     "packages/cli/test/ob01-r2-init.test.mjs": {
-      "sha": "f239786141f62b66003861cdd2990753021752897fb3a6c2b258be2641f4970e",
+      "sha": "5b237de8cf7a9f7f9dcd253e3ce89b07d89f6fabdad80dcd40f6ba2c01a467fe",
       "exit": 0,
-      "ms": 124462,
+      "ms": 72976,
       "tests": [
         {
           "name": "init: khoá mới mỗi lần, không in ra, quyền 600; thư mục có tệp ⇒ từ chối",
@@ -1733,8 +1735,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c98f2fade3cb8164ef3764bcb0e806e0a999886b",
-      "at": "2026-12-30T16:13:04.683Z"
+      "commit": "ce140efd3c70f902a303d24296dfb1a98af37747",
+      "at": "2026-12-30T19:43:50.112Z"
     },
     "packages/platform/test/ob03-r2a-access.test.mjs": {
       "sha": "4bb2242c105c8d23d7c828dc67e1f58da503f8b8bb559c20d845283a9db061c5",
@@ -1949,9 +1951,9 @@
       "at": "2026-12-28T19:53:44.140Z"
     },
     "packages/cli/test/ob09-r2-quickstart-readme.test.mjs": {
-      "sha": "4864375dbaa5d3ee80cebd9c65f925b88d271256b2a32a34f7bf1d22f925e2d9",
+      "sha": "0ac03562664a38f093e485bb47fbfb3913ac5b3ce60cbcfdf9c76df4ea46e7d6",
       "exit": 0,
-      "ms": 543,
+      "ms": 551,
       "tests": [
         {
           "name": "khối quick start: mọi dòng là bước đo được; curl đúng chuỗi phép đo chạy; init trỏ CLI cùng phiên bản",
@@ -1962,8 +1964,8 @@
           "status": "pass"
         }
       ],
-      "commit": "98192b05fd13a7cf072caf0c54f438ea7fbf56b4",
-      "at": "2026-12-28T19:55:07.228Z"
+      "commit": "ce140efd3c70f902a303d24296dfb1a98af37747",
+      "at": "2026-12-30T19:43:50.706Z"
     },
     "packages/cli/test/ob09-r2-receipt.test.mjs": {
       "sha": "0f6959d1295c24fc07e54b91e8056fcd3b0a28c22bd25dd107d652c0d37c582e",
@@ -2065,9 +2067,9 @@
       "at": "2026-12-29T16:10:55.192Z"
     },
     "packages/server/test/ob08-console.test.mjs": {
-      "sha": "a6cb270e1a9089b5417a05d251e1782210bbe3466571c777de8db4666961921f",
+      "sha": "41812a7988257ba6c652df9a1537174da6eba2888dbc6a2878a03e842bdfcdb7",
       "exit": 0,
-      "ms": 28798,
+      "ms": 30885,
       "tests": [
         {
           "name": "model: route ⇄ hash, the URL is the only source of where the user is",
@@ -2079,6 +2081,10 @@
         },
         {
           "name": "model: locked buttons say why and how; rows of o2 / o4 / o5 / o6",
+          "status": "pass"
+        },
+        {
+          "name": "model o6 (G1): static, packed with digest and lock date, degraded, not loaded with how to fix",
           "status": "pass"
         },
         {
@@ -2184,10 +2190,22 @@
         {
           "name": "p2 cancel on a real server: Run now gives an event id, the console cancels that waiting run once; again ⇒ not waiting; unknown ⇒ not found; a reader is refused",
           "status": "pass"
+        },
+        {
+          "name": "model LF-04: Users in the menu only with users:write; \\#/users routes",
+          "status": "pass"
+        },
+        {
+          "name": "model ROLES: NAV has every group and item (L-312); Roles needs users:write; \\#/roles keeps its query",
+          "status": "pass"
+        },
+        {
+          "name": "model ROLES: callWithStepUp — no step-up passes through; step-up asks, steps up, sends the same call again; a wrong password asks again; cancel throws the first error",
+          "status": "pass"
         }
       ],
-      "commit": "ed27cb92cd71225e01c7088ee5f0601dfd548dfe",
-      "at": "2026-12-30T16:47:32.818Z"
+      "commit": "cebccae11a93686794ebb58d7ccb6b5bd4d5e4c3",
+      "at": "2026-12-30T19:25:11.093Z"
     },
     "packages/platform/test/ob14-mcp-human-confirm.test.mjs": {
       "sha": "359f8cef45fec4d1eb8ff742d313805dd9cd585ea4f444d1b2f0c33f2504c88e",
@@ -2439,17 +2457,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "4e4168f56d47fcba7fcdf853d98b943bda8be183f1761035c848db0523020dc3",
+      "sha": "4c75ce3a8e0cfb7b1062f35056ff337b7234da0fd4643212756de64ef270775b",
       "exit": 0,
-      "ms": 125955,
+      "ms": 141667,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "7ac2695390468bc004381090c4dfe08a9ed1b1bc",
-      "at": "2026-12-30T16:46:30.391Z"
+      "commit": "11c445cc2ed8dac4f8ec54f0ee082af2270b16ce",
+      "at": "2026-12-30T20:17:30.581Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -2494,9 +2512,9 @@
       "at": "2026-12-29T04:19:00.584Z"
     },
     "packages/server/test/ob03-r3-rules-editor.test.mjs": {
-      "sha": "dd55cae9452c788cb98e84925ca4359f53aaa20e329a72680ecc7bb0baa1d3f7",
+      "sha": "f01a6cf48ce6647de0eaa2fe4ba33659f7208effa5c0070a8398a5aba34aa780",
       "exit": 0,
-      "ms": 12887,
+      "ms": 4734,
       "tests": [
         {
           "name": "model: rows from access (G4), legacy collections have none; columns are active roles, system roles locked",
@@ -2515,8 +2533,8 @@
           "status": "pass"
         }
       ],
-      "commit": "79bd7e6a1487d0ccfc3f776c3c3d01960eb4e60b",
-      "at": "2026-12-29T04:16:16.056Z"
+      "commit": "645958829aa8f910a96f0fb0ccf4419707530b12",
+      "at": "2026-12-30T18:38:39.827Z"
     },
     "packages/platform/test/lean09-runtime-denial.test.mjs": {
       "sha": "30b7b2f10549c92ac2a3bc6a90419a3f8c049a29228038b6c06326c66983f869",
@@ -2923,17 +2941,17 @@
       "at": "2026-12-29T15:58:01.618Z"
     },
     "packages/server/test/fr04-artifact-collection.test.mjs": {
-      "sha": "01a138c6bc1ec55acca6b0791ee510cf5490a8d874984e03cdc034e71f7047b7",
+      "sha": "39ea4a5e03c51773e8ef59a534a9a706a7931875810894acbb3d0af925084623",
       "exit": 0,
-      "ms": 67881,
+      "ms": 67199,
       "tests": [
         {
           "name": "FR04 trên artifact: CRUD hello.note, đơn vị B bị chặn, dữ liệu che, sai kiểu không ghi",
           "status": "pass"
         }
       ],
-      "commit": "7ac2695390468bc004381090c4dfe08a9ed1b1bc",
-      "at": "2026-12-30T16:43:03.697Z"
+      "commit": "b05b13eb013e272f482dfe94bf6ca82a69ef5b55",
+      "at": "2026-12-30T19:21:01.207Z"
     },
     "packages/server/test/ob08-files-list.test.mjs": {
       "sha": "7157b44c9ec0b3053ef074c897094108d27c72f2ce59f8be4fb40084f837d394",
@@ -2961,9 +2979,9 @@
       "at": "2026-12-29T18:22:59.295Z"
     },
     "packages/server/test/ob08-console-browser.test.mjs": {
-      "sha": "3034821c1c5a47a31901cb02e7ad87eaed00f82e1e0b33b35541d070f39cd082",
+      "sha": "49b9e8076196628c74c27cd15c3e831b602a8da52ebf0bb41442975af5cfc8b2",
       "exit": 0,
-      "ms": 80718,
+      "ms": 87133,
       "tests": [
         {
           "name": "p7 p1 Files: loading, then ready from the real server",
@@ -3046,22 +3064,6 @@
           "status": "pass"
         },
         {
-          "name": "p7 m2 Migrations: loading, then ready from the real server",
-          "status": "pass"
-        },
-        {
-          "name": "p7 m2 Migrations: empty — the screen's own empty text",
-          "status": "pass"
-        },
-        {
-          "name": "p7 m2 Migrations: error with code and request id, Retry loads it again",
-          "status": "pass"
-        },
-        {
-          "name": "p7 m2 Migrations: no permission — the server's 403 shows the denied state",
-          "status": "pass"
-        },
-        {
           "name": "p7 p4 Logs: loading, then ready from the real server",
           "status": "pass"
         },
@@ -3126,6 +3128,66 @@
           "status": "pass"
         },
         {
+          "name": "LF-04 users: the menu has Users and the screen lists the tenant's users from core.users.list (no \"not on this instance\")",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: empty, error with code and request id, no permission — on the real list read",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: one user's page from core.users.get, back to the list",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: lock asks for a reason and, when the core says so, the admin's password (step-up); the row turns locked; unlock needs a reason only",
+          "status": "pass"
+        },
+        {
+          "name": "LF-04 users: create with a temporary password — step-up asked, the password shown once, the new user listed; no unit scope offered",
+          "status": "pass"
+        },
+        {
+          "name": "L-312 guard: the built console menu has every group and every item, in order",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: the menu has Roles and the screen lists the roles from core.roles.list with the matrix of one role (no \"not on this instance\")",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: empty, error with code and request id, no permission — on the real list read",
+          "status": "pass"
+        },
+        {
+          "name": "Roles: a change that opens a high-risk permission — the core asks for step-up, the console asks for the password (wrong one said), then the same save goes through",
+          "status": "pass"
+        },
+        {
+          "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
+          "status": "pass"
+        },
+        {
+          "name": "m2 setup: one pending app migration, so the plan has a row",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: loading, then ready from the real server",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: empty — the screen's own empty text",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: error with code and request id, Retry loads it again",
+          "status": "pass"
+        },
+        {
+          "name": "p7 m2 Migrations: no permission — the server's 403 shows the denied state",
+          "status": "pass"
+        },
+        {
           "name": "m3 apply pending: typed confirmation; the server asks for the password (step-up) and the same call goes again with confirmPassword; applied",
           "status": "pass"
         },
@@ -3150,7 +3212,7 @@
           "status": "pass"
         },
         {
-          "name": "G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear",
+          "name": "G1 modules: static vs packed with digest and lock date, degraded, not loaded with the fix",
           "status": "pass"
         },
         {
@@ -3174,10 +3236,6 @@
           "status": "pass"
         },
         {
-          "name": "p8 m2 Migrations: phone width collapses as the mockup shows; desktop keeps the table",
-          "status": "pass"
-        },
-        {
           "name": "p8 p4 Logs: phone width collapses as the mockup shows; desktop keeps the table",
           "status": "pass"
         },
@@ -3190,12 +3248,16 @@
           "status": "pass"
         },
         {
+          "name": "p8 m2 Migrations: phone width collapses as the mockup shows; desktop keeps the table",
+          "status": "pass"
+        },
+        {
           "name": "p8 a sheet opens from the bottom at phone width, full width, 44 px footer buttons (Run now)",
           "status": "pass"
         }
       ],
-      "commit": "ed27cb92cd71225e01c7088ee5f0601dfd548dfe",
-      "at": "2026-12-30T16:48:53.594Z"
+      "commit": "cebccae11a93686794ebb58d7ccb6b5bd4d5e4c3",
+      "at": "2026-12-30T19:26:38.271Z"
     },
     "packages/cli/test/release-signature.test.mjs": {
       "sha": "e71f86fda7c996e198221e902d268ed792a1b3aefa3e7c527557b2aa84e961ec",
@@ -3469,6 +3531,234 @@
       ],
       "commit": "5d25285cdec0d7537771f096c69da9948ba6035b",
       "at": "2026-12-30T15:19:19.985Z"
+    },
+    "packages/server/test/lf11-db-fault.test.mjs": {
+      "sha": "b12c46a212be6e7a52d9dbbc108a385b4f429b814b81633b9fb3ce4371308482",
+      "exit": 0,
+      "ms": 6782,
+      "tests": [
+        {
+          "name": "LF-11 guard: faulting any database other than this test's own is refused",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: the database drops under a running server — no crash, readiness says so and recovers, writes resume, nothing lost",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:48:21.150Z"
+    },
+    "packages/server/test/lf11-app-kill.test.mjs": {
+      "sha": "57c1810152c41707cddd50c3313c1f5b57509dc97525be03ceb85a054483de9e",
+      "exit": 0,
+      "ms": 48986,
+      "tests": [
+        {
+          "name": "LF-11 guard: only processes this test started are killed",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 app kill: SIGKILL mid-traffic, start again — nothing acknowledged is lost, a pre-kill session still refreshes, ready and writable again",
+          "status": "pass"
+        }
+      ],
+      "commit": "d0b7fd62a25f3dc82e44723a5019a9d192d72076",
+      "at": "2026-12-31T10:56:30.744Z"
+    },
+    "packages/server/test/lf11-host-profile.test.mjs": {
+      "sha": "5bf4be310cd025fda8460abb7cfafda67e02d56fcd4d30b5ea7a57a8dcd9ab84",
+      "exit": 0,
+      "ms": 483,
+      "tests": [
+        {
+          "name": "LF-11 host profile: the runtime image runs as a non-root user",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 host profile: only the app publishes a port, bound to 127.0.0.1 by default; no privileged, host network or Docker socket",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 host profile: the app gets BIZCITY_TRUSTED_PROXIES from .env (empty = off), and the README and .env.example explain it next to the reverse proxy",
+          "status": "pass"
+        }
+      ],
+      "commit": "2df80ade86c514ab6345b93b7a1124f4d0edf3c3",
+      "at": "2026-12-30T20:55:18.035Z"
+    },
+    "packages/server/test/lf11-pg-restart.test.mjs": {
+      "sha": "699266a873c26876573ababd7323e54c3864821870e068170538487d5dcd1376",
+      "exit": 0,
+      "ms": 15845,
+      "tests": [
+        {
+          "name": "LF-11 guard: the test acts only on the container it created",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: the PostgreSQL server restarts under a running app — no crash, readiness says so and recovers, nothing acknowledged is lost, writes resume",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:48:54.424Z"
+    },
+    "packages/server/test/lf11-pg-crash.test.mjs": {
+      "sha": "dccafa4b746cdb88c343b8e7aee6eb6e27c8025feedf6a61472321318cc560de",
+      "exit": 0,
+      "ms": 14471,
+      "tests": [
+        {
+          "name": "LF-11 crash guard: the test acts only on the container it created",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 crash: PostgreSQL is killed (SIGKILL) under a running app — crash recovery runs, committed writes survive, nothing half-written appears, writes resume",
+          "status": "pass"
+        }
+      ],
+      "commit": "ee227a9b7ab241b19344ac466110c8ce940f5cb6",
+      "at": "2026-12-30T19:49:08.954Z"
+    },
+    "packages/server/test/lf11-disk-full.test.mjs": {
+      "sha": "abb09aecf644d97df0064b41349da4f6da213ebb17c6bd57be7a582f4ba23e0c",
+      "exit": 0,
+      "ms": 28929,
+      "tests": [
+        {
+          "name": "LF-11 disk-full guard: the test acts only on the container it created",
+          "status": "pass"
+        },
+        {
+          "name": "L-317: SQLSTATE 53100 maps to NOT_READY for traces, and DB_DISK_FULL is a catalogued reason (no Docker needed)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 disk full: writes are refused fast with 503 DB_DISK_FULL, reads and readiness keep working, no crash; space freed ⇒ writes resume, nothing committed lost",
+          "status": "pass"
+        }
+      ],
+      "commit": "5784e4d29773f2f5b91b82f11e39f852d30469ff",
+      "at": "2026-12-30T20:14:21.936Z"
+    },
+    "packages/server/test/ob07-r2-client-types.test.mjs": {
+      "sha": "8f28e266667ab985781f270dca580517014a282c1d1d42cfbf830a7d2118841a",
+      "exit": 0,
+      "ms": 91531,
+      "tests": [
+        {
+          "name": "README: the client-types block exists, runs `bizcity client types --url … --out actions.ts` and unsets the token",
+          "status": "pass"
+        },
+        {
+          "name": "schemaToTs: types, unions, enums, arrays, objects, unknown fallbacks",
+          "status": "pass"
+        },
+        {
+          "name": "actionTypesFromOpenApi: one entry per action id; input = path + query + body (not headers, not dryRun); types only, no URL or key",
+          "status": "pass"
+        },
+        {
+          "name": "tsc outside the repo: createClient<Actions>() accepts correct calls and rejects a wrong id, field, type or output use",
+          "status": "pass"
+        },
+        {
+          "name": "artifact: the app's CLI writes the types from the live document; the consumer type-checks against the real hello actions",
+          "status": "pass"
+        }
+      ],
+      "commit": "9b7a273c4afd0d21e5d60645de5df895f05e958d",
+      "at": "2026-12-30T20:49:55.565Z"
+    },
+    "packages/server/test/lf11-tls-proxy.test.mjs": {
+      "sha": "11c521275a0e3324d33976f7c189c47896debaf4f38f5f7fc1b62f36dc103359",
+      "exit": 0,
+      "ms": 7351,
+      "tests": [
+        {
+          "name": "LF-11 TLS proxy: cookies set over HTTPS are Secure, HttpOnly and SameSite=Strict (refresh cookie and console pass)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 TLS proxy: the session records the real client; X-Forwarded-For counts only from the listed proxy",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 TLS proxy: the IP rate limit counts the real client behind the proxy, and forged X-Forwarded-For does not reset it",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 TLS proxy guard: the core never reads X-Forwarded-Proto / X-Forwarded-Host or the request scheme, and does not turn on Fastify trustProxy",
+          "status": "pass"
+        }
+      ],
+      "commit": "2df80ade86c514ab6345b93b7a1124f4d0edf3c3",
+      "at": "2026-12-30T20:55:25.445Z"
+    },
+    "packages/server/test/lf11-pg-frozen.test.mjs": {
+      "sha": "3add6b8538686f8887d7b06d5eaa9dffb1ed58a5619664b102075a89bf38ef8a",
+      "exit": 0,
+      "ms": 21878,
+      "tests": [
+        {
+          "name": "LF-11 fault: the PostgreSQL server freezes (no answer, sockets open) — readiness and requests answer in bounded time, the app recovers when it thaws",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 unit: withDbTimeout rejects in time and hands back a late result; DB_TIMEOUT maps to NOT_READY; env defaults are stated",
+          "status": "pass"
+        }
+      ],
+      "commit": "62459c855f3b03c3f133fd84d5c9e816cc6df579",
+      "at": "2026-12-30T21:31:12.567Z"
+    },
+    "packages/server/test/lf11-db-down-start.test.mjs": {
+      "sha": "87d43e4636cb5cda5b6e4fce8411869192134d0c4bab3cba2e790eaa920759e2",
+      "exit": 0,
+      "ms": 24637,
+      "tests": [
+        {
+          "name": "LF-11 fault: the app starts while PostgreSQL is down — bounded start, 503 until the database is up, then ready and sign-in without a restart; a statement past DB_STATEMENT_TIMEOUT_MS answers 503 DB_TIMEOUT",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 unit: readinessEvent — READY ⇄ DEGRADED by the probe result, nothing else moves",
+          "status": "pass"
+        }
+      ],
+      "commit": "98dce99097df73a3e6c571a6180b920018a5c55c",
+      "at": "2026-12-31T05:45:46.907Z"
+    },
+    "packages/server/test/lf11-db-blackhole.test.mjs": {
+      "sha": "2d20921e9b40ed3c0683da9079332b800412fb497ce57285b18610a58cf44327",
+      "exit": 0,
+      "ms": 20985,
+      "tests": [
+        {
+          "name": "LF-11 fault: network black hole to PostgreSQL (packets dropped, nothing closed) — readiness and sign-in answer 503 DB_TIMEOUT in bounded time, recover after the heal",
+          "status": "pass"
+        }
+      ],
+      "commit": "004a9a87f4ad64e2a8e5d6359e8469235526e6b4",
+      "at": "2026-12-31T06:00:26.690Z"
+    },
+    "packages/server/test/lf11-pg-slots.test.mjs": {
+      "sha": "a787f0d32826748b722caf62eb06db02ff1e79135130c0ef1daea455035fa077",
+      "exit": 0,
+      "ms": 77034,
+      "tests": [
+        {
+          "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold pool answer 503 with a reason in bounded time, recover when slots free",
+          "status": "pass"
+        }
+      ],
+      "commit": "5f1161db055b5e9f7b4ae97294aa768e80be7e47",
+      "at": "2026-12-31T11:31:32.330Z"
     }
   }
 }

@@ -302,6 +302,8 @@ Then in `../my-business`: copy `.env.example` to `.env`, set `OPENSILK_CORE` and
 
 <!-- [2026-12-30 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys --> A program that calls your app (a script, an integration) gets a scoped API key instead of a password: create it with `POST /api/v1/api-keys`, call with the `x-api-key` header; calls outside its scopes are refused and the key never appears in logs. See [API keys](docs/guides/API-KEYS.md).
 
+<!-- [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles --> With sign-in on, the app also has user administration and roles: add a user with a temporary password, lock, reset, and give a role for the whole tenant or one branch (`POST /api/v1/users`, `POST /api/v1/users/:id/roles`). API keys, MCP and AI cannot call them. See [Users and roles](docs/guides/USERS-ROLES.md).
+
 ### For people — give AI your business document
 
 You do not need to start by learning a framework. Describe the work you want to manage: the people, data, daily workflows, approvals, reports and outcomes. Tell your coding agent:

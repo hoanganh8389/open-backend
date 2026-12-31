@@ -57,7 +57,7 @@ function run({ dbUrl, setRole, profile = 'production' }) {
       clearTimeout(timer); children.delete(child);
       const line = (k) => out.split('\n').find((l) => l.startsWith(`${k} `))?.slice(k.length + 1);
       const probes = Object.fromEntries(out.split('\n').filter((l) => l.startsWith('PROBE ')).map((l) => l.split(' ').slice(1)));
-      resolve({ code, out, ready: line('READY') ? JSON.parse(line('READY')) : null, probes, rows: Number(line('ROWS')), afterReset: line('AFTER_RESET') });
+      resolve({ code, out, ready: line('READY') ? JSON.parse(line('READY')) : null, http: line('HTTP') ? JSON.parse(line('HTTP')) : null, probes, rows: Number(line('ROWS')), afterReset: line('AFTER_RESET') });
     });
   });
 }
@@ -79,6 +79,11 @@ test('AT-17 superuser làm vai runtime ⇒ production: fail UAR_ROLE_PRIVILEGED,
   assert.equal(prod.ready.ok, false);
   assert.equal(prod.rows, 1, 'superuser thấy dòng của đơn vị khác — đúng là nguy hiểm');
   assert.equal(prod.probes.alter, 'ok', 'superuser tắt được RLS');
+  // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — the public route names the reason code, never the message text
+  assert.equal(prod.http?.error?.code, 'NOT_READY', prod.out);
+  assert.equal(prod.http.error.details.checks.role, 'fail');
+  assert.deepEqual(prod.http.error.details.reasons?.role, ['UAR_ROLE_PRIVILEGED']);
+  assert.ok(!JSON.stringify(prod.http).includes('is superuser'), 'mã lý do, không lộ câu báo (tên vai)');
   const dev = await run({ dbUrl: url, profile: 'dev' });
   assert.match(dev.ready?.checks.role ?? '', /^warn: UAR_ROLE_PRIVILEGED/);
   assert.equal(dev.ready.ok, true);
@@ -97,10 +102,14 @@ test('AT-17 production: vai đăng nhập đặc quyền + DB_SET_ROLE xuống v
   const r = await run({ dbUrl: url, setRole: APP });
   assert.match(r.ready?.checks.role ?? '', new RegExp(`^warn: UAR_ROLE_PRIVILEGED login role \\w+ is privileged — RESET ROLE leaves ${APP}`), r.out);
   assert.equal(r.ready.ok, true, 'cảnh báo, không chặn (mặc định cho phép, báo khi sai)');
+  // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — the public route names the reason code, never the message text
+  assert.equal(r.http?.data?.checks?.role, 'warn', r.out);
+  assert.deepEqual(r.http.data.reasons?.role, ['UAR_ROLE_PRIVILEGED']);
   assert.deepEqual(r.probes, DENIED, 'trong lúc ở vai sạch vẫn bị từ chối DDL');
   assert.notEqual(r.afterReset, APP, 'RESET ROLE lên lại vai đăng nhập');
   const dev = await run({ dbUrl: url, setRole: APP, profile: 'dev' });
   assert.equal(dev.ready?.checks.role, 'pass', 'dev / test: đăng nhập quản trị + DB_SET_ROLE là cách cố ý của freshDb — không cảnh báo');
+  assert.equal(dev.http?.data?.reasons?.role, undefined, 'pass ⇒ không có lý do');
 });
 
 test('AT-17 vai runtime là CHỦ một bảng ⇒ warn UAR_ROLE_DDL owns …; đối chứng: chủ xoá được bảng của mình', { skip, timeout: 60_000 }, async () => {

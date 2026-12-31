@@ -21,8 +21,10 @@ test('khối quick start: mọi dòng là bước đo được; curl đúng chu�
   assert.deepEqual(kinds.filter((c) => c.kind === 'curl').map((c) => c.call), CURLS);
   const init = commands.find((l) => classify(l).step === 'init');
   assert.ok(init.includes(`/releases/download/v${VER}/bizcity-cli-${VER}.tgz`), `init dùng CLI ${VER}: ${init}`);
-  assert.equal(kinds[0].kind, 'export', 'DATABASE_URL đặt trước init (init chép vào .env)');
-  assert.equal(kinds[0].name, 'DATABASE_URL');
+  // [2026-12-31 02:12 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER — DATABASE_URL chỉ cho lệnh init (không export): export thắng .env.run khi khởi động
+  assert.equal(kinds[0].step, 'init', 'dòng đầu là init');
+  assert.ok(kinds[0].env?.DATABASE_URL, 'DATABASE_URL đặt ngay trên lệnh init (init chép vào .env)');
+  assert.ok(!kinds.some((c) => c.kind === 'export' && c.name === 'DATABASE_URL'), 'không export DATABASE_URL');
   for (const s of ['init', 'install', 'migrate', 'install-modules', 'bootstrap', 'start-ready', 'first-crud']) assert.ok(kinds.some((c) => c.step === s), `có bước ${s}`);
 });
 

@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/minimal-app",
-    "commit": "00410194e2a891c37fbe0536d3da3073a7ae548f",
+    "commit": "c0b009c1f085d1544dd2113513310d0109790631",
     "tree": {
       "files": 17,
-      "sha256": "147228170f16c67c9e2e31e3a0a19f3151c7d0bdd8c9a5c038292116d85f4f31"
+      "sha256": "b0300575b543cb15bd0e1fa585b35876e4851361baad8e8d45ca01f469750ca4"
     }
   },
   "reused": {

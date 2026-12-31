@@ -5,12 +5,259 @@
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
 - **Preview limits stated in the README (draft for the owner).** A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
+<!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
+- **No free PostgreSQL connection slot answers 503 with a reason (L-380).** SQLSTATE 53300 (`too_many_connections`) now gives 503 `NOT_READY` `DB_TOO_MANY_CONNECTIONS` with what to do, instead of a bare 500 `INTERNAL_ERROR`. New `ERROR_REASONS.DB_TOO_MANY_CONNECTIONS`. LF-11 slice 12: `lf11-pg-slots.test.mjs` (OB15 check).
 
+
+<!-- [2026-12-31 06:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-342 LEAN-VS-BASE -->
+- **The lean-code gate blocks only new or worse debt (L-342).** `kiem-lean-code --changed <base>` compares each finding the ledger does not cover with the same file at the merge-base: it blocks a finding that is new there or worse than there, lists one that is exactly as it was ("như ở gốc") without blocking, and reports the ones the PR removed as paid. Old debt in a file you touch no longer blocks your PR; pay it when it is practical. The ledger is unchanged; a base that cannot be resolved is still never a pass.
+
+<!-- [2026-12-31 05:39 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 ob05-draft-reserved-word -->
+- **Migration drafts quote field names that are SQL keywords (L-337).** A collection with a field named `order`, `user`, `group`, `check` or `limit` (accepted by `defineEntity`) got a draft that failed with a syntax error when applied. Postgres keywords that are not unreserved are now written in double quotes.
+<!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
+- **Only members of the system role can open system scope (L-331, migration 0042).** The runtime role could set `bizcity.tenant_scope = 'all'` itself and see every tenant. Each database now has its own system role; row security honours `all` only for its members (the migrating owner, superusers, the `<runtime role>_sys` login that `migrate` creates). `withSystemScope` switches to a member for its own queries; without one it answers `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`. Runtime-login installs: keep `APP_RUNTIME_PASSWORD` where `migrate` reads it. See UPGRADING-AFTER-0.9.18, Security fixes.
+
+<!-- [2026-12-31 05:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-332 -->
+- **LF-11 app-kill test green again (L-332, test only).** It killed the app a fixed 150 ms after starting 30 sign-ins, but one sign-in takes about 270–350 ms on the dev machine, so none was answered before the kill and main was red. It now kills after the first answered sign-in (bounded 30 s), with every assert and count kept and one more: the kill comes mid-traffic.
+
+<!-- [2026-12-31 02:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 L-336 host-capabilities-derived -->
+<!-- [2026-12-31 05:12 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 — host không nạp phân hệ thì không khai năng lực; trả nợ lean trong tệp chạm -->
+- **A host now reports the capabilities its core provides, and a missing read view degrades on its own (L-335, L-336).** `hostDescription()` listed only registered port names as capabilities, so a module needing core-native capabilities (`data.tenant-tx`, `actions.runtime`, `events.clock`, `notify.inapp`, …) — the real HR module `nhan-su` asked for ten — was refused at install. Each core subsystem now registers what it provides (`provideCapability`, `core/capabilities.ts`) and `hostDescription()` reads that registry. A host that has not loaded a subsystem does not claim its capabilities. The same change pays down lean debt in the files it touches (`installModules`, `deliverInTenant`, module DB grants were split into their existing steps, with no behaviour change). A missing `bizcity_read.*` view is now judged one by one: degraded when `degradation` names the view, the capability that provides it (ledger views ⇒ `ledger.query`) or `data.read-views`; otherwise READ_VIEW_MISSING as before. The manifest contract is unchanged.
+<!-- [2026-12-31 12:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 bc03-template-helper -->
+- **personal-assets tests run on every core in the template's range again (L-328, STAB BC-03).** `ui.test.mjs` loaded the port-retry helper from the core, which published cores up to v0.9.18 do not have; the template now carries a minimal copy (`test/_port-retry.mjs`, kept compatible with the core's helper; a path outside the template folder is refused by TPL-5). DX-AT-03 reads the core version from its `packages/platform/package.json`: on ≥0.9.18 the core's RLS readiness check must pass; on older cores it may be absent, never anything but `pass` when present. Also: the doctor-ledger test still expected the old name "open-silk checkout" (red on every core since L-325), and the doctor's failure-ledger check asked its four operations one after another, so on a busy machine `run.mjs doctor` passed the 60 s the DX-AT-08 tests allow; the four lookups now run in parallel. Template digest and reuse receipt re-recorded.
+<!-- [2026-12-31 12:56 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slices 9–10 -->
+- **LF-11 slices 9–10 (tests only).** `lf11-compose-proxy.test.mjs` checks the template README's trusted-proxy advice on a running compose stack behind a TLS proxy: the gateway from the README command gives each client its own address in sessions and in the login throttle. `lf11-db-blackhole.test.mjs` (an OB15 check) drops traffic to PostgreSQL without closing connections: readiness and sign-in answer 503 `DB_TIMEOUT` in about 5 s with the defaults and recover after the heal. No code change: neither found a defect.
+
+<!-- [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED -->
+- **Cổng trước merge chặn nợ lean-code trong tệp PR đụng.** `kiem:truoc-merge` chạy thêm `kiem-lean-code --changed <gốc>` ở mức chặn (gốc = merge-base của HEAD với origin/main, hoặc `--base <ref>`): nợ mới hoặc nợ tăng trong tệp nhánh đổi ⇒ KHÔNG ĐẠT; không xác định được gốc / thiếu bizcity-platform ⇒ SKIP. Quét đủ toàn repo vẫn mức báo. Quy ước: lane đụng tệp nào trả nợ tệp đó (`tools/lean-code/README.md`, CONTRIBUTING). Test: `kiem-truoc-merge.test.mjs` (LEAN-CHANGED).
+
+<!-- [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 -->
+- **AT-01 xanh lại; luật "khuôn không trỏ vào mã lõi" vào cổng trước merge (L-341).** Một chú thích stamp trong README của khuôn tarball-app nhắc đường test của gói server nên AT-01 đỏ, trong khi `kiem:truoc-merge` vẫn ĐẠT. Sửa chữ stamp; `tools/kiem-khuon-tro-loi.mjs` (cùng luật của AT-01, vài ms) chạy trong cổng ở mức chặn.
+
+<!-- [2026-12-31 04:40 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE -->
+<!-- [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE — C4 bỏ khỏi PR (OB-L0 (b2)) -->
+- **Four of the five new import cycles cut (kiem-lean-code, L-322).** Each shared piece moved one layer down, with the old export names kept: `AuthzTraceStep` to `authz/types.ts`; `migrationChecksum` to `db/migration-checksum.ts`; `parseRuleConditions` to `authz/conditions.ts`; the app manifest registry to `core/app-registry.ts` so `auth.ts` no longer imports `apps.ts`. Circular edges in platform + web-shell: 25 → 19 (four targets plus `apps → auth`, `apps → peer-delivery`, `authz/store → authz/legacy`); the existing auth/authz cycle is now reported through `authz/legacy → auth`. The fifth, `workspace/bind ↔ actions`, stays open: the only cut found widens the first parameter of `workspaceWhere` (`ActionContext` → a narrower `SeatCallContext`), which changes the public API snapshot and needs a lane T/R snapshot + semver decision. No behaviour change. Test: `packages/platform/test/lean-cycles.test.mjs`.
+
+<!-- [2026-12-31 01:01 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 -->
+- **api-surface không còn báo phá vỡ khi kiểu suy ra chỉ đổi thứ tự in (L-340).** `describeFiles` băm dạng chuẩn của chữ kiểu (`canonType`, L-326): union và thành viên kiểu đối tượng được sắp; tuple, tham số, đối số generic, overload giữ nguyên. `docs/scoreboard/api-surface.json` được băm lại tại chỗ từ dist của main, không thêm hay bớt export / thành viên nào (128 đường con · 3124 export · 5209 thành viên trước và sau), consumers giữ nguyên.
+
+<!-- [2026-12-31 04:55 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE -->
+- **Gom ba bản chép mà bộ quét lean-code (jscpd) báo.** `ddl` và `connectAdmin` (mở client quản trị có guard) còn một bản ở `db/site-provisioner`, dùng chung cho `site-backup` và `site-lifecycle`; lượt "chạy ngay" của lịch giờ / ngày và lịch cron dùng một hàm `runManual` trong `core/jobs`; ba màn Chủ dữ liệu dùng `authorityUiError` từ `authority-model`. Hành vi không đổi (`packages/platform/test/lean-clones.test.mjs`).
+
+<!-- [2026-12-31 05:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 -->
+- **A long event delivery no longer stops the event clock (L-330).** `startEventRuntime` ran the dispatcher and the clock behind one busy flag, so while a subscriber was still running (up to 15 minutes, or without a limit) every clock tick was skipped and the hourly clock event of an hour that passed meanwhile was never written; cron slots ran late. Each loop now has its own busy flag, and stopping the runtime waits for every running pass. Test: `ob12-clock-not-starved.test.mjs`.
+
+<!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
+- **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
+
+<!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 -->
+- **Instance state follows readiness (L-329).** `server.status().state` and readiness `data.state` now move READY ⇄ DEGRADED on every readiness check, not only at start. An app started while PostgreSQL was down no longer stays DEGRADED after the database is back. LF-11 slice 8 (`lf11-db-down-start.test.mjs`, an OB15 check) also covers a start with the database down, and a statement cancelled by `DB_STATEMENT_TIMEOUT_MS` answering 503 `DB_TIMEOUT`.
+
+<!-- [2026-12-31 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 -->
+- **be-mat không còn báo ĐỔI giả khi chỉ đổi thứ tự in (L-326).** `tools/lib/type-order.mjs` đưa chữ ký về dạng chuẩn: sắp thành viên union và thành viên kiểu đối tượng, giữ nguyên tuple, tham số, đối số generic và thứ tự overload. `be-mat --check` so dạng chuẩn khi vân tay khác; sổ bề mặt không phải ghi lại.
+
+<!-- [2026-12-31 04:44 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-3 -->
+- **The sample apps in `examples/` name Open Backend too (L-325 follow-up).** `kiem-ten-cu` now scans `examples/`; fixed what it found in personal-assets, h2-reference-host and web: core-not-found errors, README (en, vi), page titles and headers, the doctor remedy, the lint debt-book note and the template owner. Digest and reuse receipts re-recorded with the tools.
+
+<!-- [2026-12-31 04:33 AM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 close-out -->
+- **LF-09 closed on the board.** All four parts of M2B (collection draft from the console, safe migration plan, SDK read, MCP read) are merged (#1188, #1198, #1203, #1207, #1210, #1244, #1252, #1277), and the five LF-09 test files pass 82/82 under the runtime role. The rubric marks LF-09 `merged`; its dependency LF-08 (candidate integration, signing, approval to publish) stays open, so this is merged, not released.
+
+<!-- [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME-2 -->
+- **The brand spelling "OpenSilk" is gone from user-facing text too (L-325 follow-up).** `tools/kiem-ten-cu.mjs` now also blocks "OpenSilk" and "Open Silk" (case-sensitive; the lowercase `opensilk` command, package names and topic stay), allowing the API name `OpenSilkFooter` and "formerly OpenSilk". Fixed what it found: the template owner metadata ("Open Backend core (lane I/T)", digests and reuse receipts re-recorded), template READMEs, the minimal-app page title and header, the lint debt-book note of six templates, the web-shell README, and the trust mockup. The connection-settings hint in web-shell now goes through the i18n key `sync.peer.firstPacketHint` ("ứng dụng Open Backend"), which pays off one entry of the i18n debt book (654 → 653).
+
+<!-- [2026-12-31 04:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 OLD-NAME -->
+- **The old repo name is gone from user-facing text (L-325).** `bizcity doctor` now says "no open-backend checkout (formerly open-silk; …)"; CLI help and errors say `--core <open-backend>` and `dev link-core ../open-backend`; the template apps, their READMEs, `.env.example` and CI sample name open-backend; the console trust layer reads "Technical · Open Backend". Stable identifiers are unchanged (`OPENSILK_*`, `opensilk:*`, `opensilk.lock.json`, Silk IDs `hoanganh8389/open-silk:…`, failure ids `open-silk:L-…`). A script that matched the old doctor text "no open-silk checkout" must match "no open-backend checkout". New gate check `tools/kiem-ten-cu.mjs` fails on a new user-facing "open-silk".
+
+<!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 -->
+- **Database time limits (L-324).** When PostgreSQL stops answering without closing its connections, requests and `/system/health/ready` now answer 503 `NOT_READY` with reason `DB_TIMEOUT` instead of waiting forever. New env limits, 0 = off: `DB_CONNECT_TIMEOUT_MS` (5000; pool wait plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` (60000; `statement_timeout` of runtime connections), `DB_QUERY_TIMEOUT_MS` (0, opt-in), `DB_READY_TIMEOUT_MS` (5000). SQLSTATE 57014 also maps to `DB_TIMEOUT`. LF-11 slice 7: `lf11-pg-frozen.test.mjs` (OB15 check). Upgrade note: SQL over 60 s in a handler needs `timeoutMs` or a higher limit.
+<!-- [2026-12-31 04:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 READINESS-LOCAL -->
+- **Readiness note for lane R (not evidence).** `docs/backend-maturity/READINESS-LOCAL-2026-12-31.md` records J01–J08 run with `journey-run --local` on a pack of main: J01–J04, J06, J07 pass; J05 skips three steps (owner decision on org units); J08 backup still fails because `pg_dump` refuses tables with FORCE ROW LEVEL SECURITY under the app owner role. The FR gates still read only published release records.
+
+<!-- [2026-12-31 04:00 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server -->
+- **Screens, menus and entity metadata follow the modules of the serving server (L-323).** The "planned but not loaded" module set was one per process, so a second `createServer` replaced the first server's set. The first server's screens, menu and entity metadata then showed a module it could not load, plus the other server's modules. Inside a request, `unloadedModules()`, `disabledGatedModules()` and `assertModuleKeyEnabled()` now read the serving server's set (the L-318 record, now in `module-registry`). Without a record, behaviour is unchanged. New: `serverOffModules`, `core/serving-scope`. Test `packages/server/test/modules-off-two-servers.test.mjs`.
+
+<!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE -->
+- **kiem-lean-code measured for real (L-322).** The analyzers pinned in `tools/lean-code` were installed and run: full scan of main is **KHÔNG ĐẠT** (279 new, 96 worse findings since the 2026-12-10 ledger), hidden until now because the gate reported SKIP when the analyzers were not installed. `packages/cli/src/client-types.mjs` (OB07-R2) is split into small functions with the same output, so it adds no debt (`--changed` ĐẠT). The gate now installs the analyzers itself (`npm ci` from the pinned `tools/lean-code/package-lock.json`, no new dependency) when `tools/lean-code/node_modules` is missing, so kiem-lean-code runs instead of SKIP; a failed install is still SKIP with its reason, never a pass, and the check stays report-only (báo hỏng, not blocking). The rest of the debt is listed for the owner (LOI-DA-GAP L-322).
+
+<!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
+- **Upgrade notes: L-318 placement.** The one case where L-318 changes `bizcity.lock.json` (and production refuses to start with `UAR_LOCK_DRIFT` until it is rebuilt) is now also in Breaking §9 and checklist item 10, not only under Security fixes; the entry names #1322; "Not in this draft yet" no longer lists L-318 as open.
+
+<!-- [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 6 -->
+- **Template app behind a TLS reverse proxy (L-320).** `compose.yaml` now passes `BIZCITY_TRUSTED_PROXIES` to the app, and `.env.example` and the README explain it. Before, as shipped, every client behind the proxy looked like the proxy: one login throttle and one rate-limit budget for everyone, and sessions recorded the proxy. LF-11 slice 6 (`lf11-tls-proxy.test.mjs`, an OB15 check) runs an in-process HTTPS proxy. It checks Secure / HttpOnly / SameSite cookies, X-Forwarded-For believed only from the listed proxy, and the real client in sessions and the IP rate limit. A guard checks that the core never reads a forwarded scheme or host.
+
+<!-- [2026-12-31 03:51 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J05-SECRET -->
+- **Journeys J05 / J06 (L-321).** J05 `protected-field-refused` now follows the app README: a second user with a read-only role sees `hello.note.secret` masked in get and list and gets 403 on a write, while the owner reads it. The three org-unit steps are recorded as `skip` with their reason (waiting on the owner's choice), never pass. J06 `stop-start` signs that user in again after the restart and re-checks the same denials instead of only counting them. `journey-run` accepts `skip` only with a reason and no checks, and a record with a skipped step never passes.
+
+<!-- [2026-12-31 03:46 AM Johnny Chu - Chu Hoàng Anh] OB07-R2b -->
+- **OpenAPI types collection fields and list rows (OB07-R2b).** A `defineEntity` collection now publishes each output field with its JSON type (string / number / boolean, enum values, `null` only when optional without a default or masked to `null`), and its list rows as `id` + the listed columns with their types (derived keys stay open). MCP `outputSchema` gets the same shapes. Documentation only: responses and output checks are unchanged. `bizcity client types` therefore gives `hello.note` `title: string`, `body: string` and typed list rows. New optional `ListColumn.nullable`. See UPGRADING §16.
+
+<!-- [2026-12-31 03:35 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-316 -->
+- **Upgrade notes: L-316 completed.** `docs/UPGRADING-AFTER-0.9.18.md` Security fixes: the L-315 debt line now points to #1317 and no longer names `/system/capabilities` (no such route); the L-316 entry names #1317, the `RegistryScope` export and its own test; "Not in this draft yet" lists L-318 instead of L-316.
+
+<!-- [2026-12-31 03:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 POOL-STATE-RESET (H0) -->
+- **Security: every pool checkout writes the RLS state from scratch (L-319).** A session-level `set_config` left on a pooled connection no longer carries into the next request. Before, `bizcity.tenant_scope` was never reset on checkout, and `bizcity.tenant_id` was re-set only when the cached key changed. One statement per checkout now sets the scope to `''`, sets the tenant and branch, and sets the role again when `DB_SET_ROLE` is set. This costs about one more database round trip on checkouts that used to hit the cache. `withSystemScope` and migrations are unchanged.
+
+<!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
+- **The lock and the registry index cover only the modules this server runs (L-318).** `createServer` records the modules it loaded, the planned ones it did not load, and the ones installed in its database. Its lock digest, `core.meta.registry` and the registry findings leave out the entries (module, entity, screen, permission, role, hook, job, port…) of a module it did not load. That covers a module another server in the process loaded, or an installed module that was not passed to it. Two servers in one process: each lock describes its own modules, whatever the start order. One server: byte-identical digest, except for an installed module whose code is imported but not passed to `createServer`. Its entries leave the lock once (see UPGRADING). Test `packages/server/test/registry-two-servers.test.mjs`.
+
+<!-- [2026-12-31 03:23 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 -->
+- **Typed action calls from TypeScript (OB07-R2).** New `bizcity client types --url <server> | --from <openapi.json> [--out actions.ts]` writes one `Actions` type (input and output per action id) from the app's own OpenAPI document; no new dependency, types only (no URL, token or key in the file). `createClient<Actions>()` from `@bizcity/web-shell/api-client` then rejects an unknown action id, an unknown or missing field and a wrong field type at compile time; `createClient()` without a type argument works as before. The tarball template README has a **Typed calls from TypeScript** block, run by the test on the packed app. Not typed yet: list rows (the core publishes them as open records) and columns built with `z.custom` stay `unknown`.
+
+<!-- [2026-12-31 03:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server -->
+- **callAction, the registry index and the lock digest are scoped to the serving server (L-316, rest of L-315).** Inside a request, `callAction` reaches only the actions mounted on the serving server (`NOT_FOUND` for another server's action). `core.meta.registry` and `createServer`'s lock digest and registry findings cover that server's actions. The per-app record is kept per HTTP server, so actions mounted in a child plugin context count for the server. New: `servingActions()`, `runWithActions(defs, fn)`, and an optional `actions` on `registrySnapshot` / `describeRegistry` / `checkRegistry`. One server per process: unchanged digest. Open as L-318: the digest's non-action entries are still process-wide. Test `packages/platform/test/l316-registry-per-server.test.mjs` (red 3/4 on the old code, green 4/4).
+
+<!-- [2026-12-31 03:17 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08-GUIDE -->
+- **J08 follows the "Back up and restore" section of the app's README as written.** The consumer runs the marked blocks in order:
+  - `pg-client-debian`: install the PostgreSQL 16 client;
+  - `backup-guide`: backup, then check, then verify;
+  - a changed dump must fail `check` and `restore`;
+  - `restore-guide`: restore into a new database, then migrate. It then starts the app as the runtime login on that database.
+
+  It records the last line that ran, never a value from `.env`. The runner passes `BACKUP_ADMIN_URL`. A README without these blocks (0.9.18) keeps the earlier direct path.
+
+<!-- [2026-12-31 03:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 -->
+- **A full database disk answers 503 `NOT_READY` / `DB_DISK_FULL`, not 500 (L-317).** A write refused with SQLSTATE 53100 now carries a reason and a remedy and is retryable. Reads and readiness keep working. LF-11 slice 5 (`lf11-disk-full.test.mjs`) proves it on the test's own PostgreSQL container with PGDATA on a size-limited tmpfs: the fill, the refusal, writes resuming once space is freed, nothing committed lost. It is an OB15 board check; without Docker it is SKIP.
+<!-- [2026-12-31 03:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Upgrade notes: the L-315 security entry is complete.** `docs/UPGRADING-AFTER-0.9.18.md` › Security fixes now says, from #1307: what was exposed (MCP list / call / approve across servers of one process; permission checks and write confirmation still applied; OpenAPI documentation only; HTTP routes never), what changed (`mountActions` records per app, MCP fails closed, `mountedActions` / `actionsOf`), and the known debt L-316 (`callAction`, `/system/capabilities`, registry index, lock digest still process-wide).
+
+<!-- [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS + J01-README -->
+- **`/system/health/ready` names the reason code of a check that is not pass.** Both the 200 and the 503 now carry `reasons` (additive), for example `reasons: { role: ['UAR_ROLE_PRIVILEGED'] }`. It holds only the codes; the message text, which names roles and tables, stays off this public route. A `warn` no longer leaves the cause to a guess. The J01 consumer now starts the server the way the quick start of the version under test says, read from the README the app was created with. On main that means `unset DATABASE_URL` before step 5. The 0.9.18 README keeps its exported `DATABASE_URL`. J01 --local on main now reaches `READY READY` with `role: pass`.
+
+<!-- [2026-12-31 03:09 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 hello-secret -->
+- **The tarball template has a protected field (J05).** `hello.note.secret` is a `field.text` with `sensitive: true` (column from `migrations/0102_hello_note_secret.sql`). A caller with `documents:write` (the owner, or an API key with `hello:write`) reads and writes it. A caller who can only read sees it masked in list and get, and a write to it answers 403. `at01-tarball-app.test.mjs` checks all three on the packed artifact. The README names the field. The reuse receipt for the template was re-recorded: tree hash 44a5bf05 → 68b466fc, reuse counts unchanged.
+
+<!-- [2026-12-31 03:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Upgrade notes: users and roles.** `docs/UPGRADING-AFTER-0.9.18.md` §15 and checklist item 8: `createServer({ auth: true })` mounts user administration and roles (#1293), with what needs `users:read` / `users:write` and a fresh password, `userAdmin: false`, the console Users and Roles screens (#1298, #1300), and units not resolved yet (fail closed). The page lists the coming security entry for the per-process action registry (OB-L1) as not yet written.
+
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE -->
+- **Back up and restore is documented and copy-tested in the tarball template (OB-L3 J08).** `instance backup` failed with `spawn pg_dump ENOENT` on `node:24` bookworm because the PostgreSQL client tools are not there. The template README has a new **Back up and restore** section:
+  - prerequisite: install `postgresql-client-16` (the compose server's major) from the PostgreSQL apt repository, with notes for macOS and Windows;
+  - backup → `instance check --latest` → `instance verify --latest`, then restore into a new empty database and `node ops.mjs migrate`;
+  - compose stopgap: a raw `pg_dump` / `pg_restore` in the `db` container, stated as a known gap (no manifest, no sha256, no reconciliation).
+  - both blocks end with `unset DATABASE_URL`: they export `.env`, and an exported owner URL would win over `.env.run` when the server starts (L-313, #1304).
+  New test `packages/server/test/backup-guide.test.mjs` runs the blocks as written: in a clean `node:24` bookworm container against the freshly packed core (also checks a changed dump is refused), and the compose block against the template stack. `docs/UPGRADING-AFTER-0.9.18.md` §14 adds the prerequisite and the compose gap.
+
+
+<!-- [2026-12-31 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L3 UIF-C16.retry -->
+- **UIF-C16.perf measures once more before it blocks, and the gate log keeps the failing numbers (L-314).** If the first measurement fails the median or rows-read check, the test records it in `attempts[0]` and measures once more. It blocks only when the second attempt also fails. The second attempt is also checked on the slope of rows read per call, so a full-table scan stays red even though the table is already large. The scan and const plants are red on both attempts. `kiem-uif` now prints the failing assertion message of any DB suite, and UIF-C15 names the check it is red because of.
+
+<!-- [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 4 -->
+- **LF-11 slice 4: a PostgreSQL crash, and the LF-11 tests on the board.**
+  - `lf11-pg-crash.test.mjs` kills the test's own PostgreSQL container with SIGKILL while sign-ins are in flight and a transaction is open, then starts it. PostgreSQL's log shows crash recovery and WAL replay. Committed rows and every acknowledged sign-in survive, nothing from the open transaction appears, and `amcheck` passes on the indexes. The app answers 503 while the server is down, then ready again, and writes resume.
+  - The restart and crash tests share one helper, `fixtures/lf11-own-pg.mjs`.
+  - The five LF-11 test files are OB15 board checks. Without Docker the two PostgreSQL tests are SKIP, so the board marks OB15 NOT_RUN, never PASS.
+<!-- [2026-12-31 02:18 AM Johnny Chu - Chu Hoàng Anh] OB-L2 QS-EXPORTED-OWNER -->
+- **Fix (release-blocking, from #1269): the quick start no longer comes up `READY DEGRADED` / 503 when `DATABASE_URL` is exported** (OB-L3 J01 --local, L-313). `--env-file` never overrides the environment, so an owner `DATABASE_URL` exported in step 1 won over the runtime login in `.env.run`, and with no `DB_SET_ROLE` the server ran as the owner (readiness `role` fail).
+  - `bizcity init`: `.env.run` keeps `DB_SET_ROLE` = the runtime role next to the runtime login (SET ROLE to itself: no change, readiness stays pass). Ships in the next release.
+  - Template README quick start: `DATABASE_URL` on the `init` line only (nothing exported), `unset DATABASE_URL` before the server starts; proven on v0.9.18 (OB09-R2 and LEAN-10 re-measured).
+  - `measure-quickstart` / `measure-footprint` are strict: the start must be `READY READY` with health/ready state READY. `--accept-pre-fix-role-warn` covers only a published release up to v0.9.18 (no runtime login yet) and only `role` warn.
+  - New test `packages/cli/test/qs-exported-owner.test.mjs`: exports the owner URL, runs the README block on the core packed from this tree, needs READY READY.
+
+<!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
+- **Security: one server's /mcp no longer runs another server's actions (L-315).** The action registry is shared by the whole process. When a host started two `createServer` instances in one process (tests, multi-app hosts), server B's `/mcp` listed and ran every MCP tool that server A had mounted, and B's OpenAPI documented A's routes.
+  - Each server now records the actions it mounts (`mountActions`). MCP and OpenAPI read only that list.
+  - Fail closed: `/mcp` on an app with no mounted actions offers no tool and logs one `MCP_NO_MOUNTED_ACTIONS` warning that names the fix.
+  - New exports: `mountedActions(app)` and `actionsOf(app)`.
+  - Not fixed yet (L-316, next PR): `callAction`, `/system/capabilities`, the registry index and the lock digest still read the process-wide list.
+  - Test: `packages/platform/test/l315-registry-per-server.test.mjs`.
+
+<!-- [2026-12-31 02:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 3 -->
+- **LF-11 slice 3: a PostgreSQL server restart under a running app.** `lf11-pg-restart.test.mjs` runs its own throwaway PostgreSQL container (unique name, label, free 127.0.0.1 port) and removes it at the end; it never touches the shared test server. While the server is stopped, readiness answers 503 and a write fails as 5xx; after it starts, readiness is 200, acknowledged sessions are all there, an old refresh token works, and writes resume. No Docker ⇒ SKIP with the reason. The LF-11 matrix has its own row for it.
+<!-- [2026-12-31 02:22 AM Johnny Chu - Chu Hoàng Anh] OB-L4 console Roles -->
+- **The console has a Roles screen.** `#/roles` mounts the web-shell Roles screen on `core.roles.*`:
+  - list of roles, the permission matrix of one role, rule changes with a reason;
+  - when a change opens a high-risk permission the core asks for step-up; the console asks for the admin's password in a sheet (a wrong password is said) and sends the same save again;
+  - only people with `users:write` see it; tenant-wide scope only.
+  - Guard for L-312: a unit test and a browser test check that the console menu has every group and item, in order.
+<!-- [2026-12-31 02:04 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users -->
+- **The console has a Users screen (LF-04 done).** `#/users` mounts the core's web-shell Users screen on `core.users.*`, which `createServer({ auth: true })` mounts (#1293):
+  - list, one user's page, create with a temporary password, invite, lock and unlock with a reason;
+  - the admin's password is asked when the core requires step-up (create, lock, reset password);
+  - only people with `users:write` see it in the menu, and the core refuses everyone else;
+  - no unit scope: roles are given for the whole tenant only.
+  - Fix (L-312): since #1277 the console menu had lost its Access group (Users, Roles, Rules), which had slipped into a line comment.
+<!-- [2026-12-31 02:06 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J01-503 -->
+- **J01 names the failing readiness check.** On a 503, `/api/v1/system/health/ready` carries its checks in `error.details`, not in `data`, so the start-ready step printed `checks {}`. It now prints the state, every check, the reason and the error code from the 503 body (on main: `role: fail`).
+
+<!-- [2026-12-31 01:49 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL -->
+- **`journey-run --local`: an early warning for the next release.** It packs the working tree and runs the journeys on those tarballs, in the same fresh containers. Every report carries a `local` marker (commit, dirty, version) and `artifact.source: local-pack`. `journey-evidence` refuses any report with the marker, and `--check` fails if one sits in `docs/receipts`. Reports go to `--out` or a temp folder, never `docs/receipts`, and `--local --write` is refused. Checks a local pack cannot have (release digest, signature) are left out and named in the step detail.
+
+
+<!-- [2026-12-31 01:45 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 2 -->
+- **LF-11 slice 2: killing the app process loses nothing acknowledged, and the template's host profile is checked without Docker.**
+  - `packages/server/test/lf11-app-kill.test.mjs`: SIGKILL the server process while sign-ins are in flight, then start it again. Every sign-in answered 200 left its session row, a refresh token from before the kill still works, and the new process is ready and takes writes. Only processes the test spawned are killed.
+  - `packages/server/test/lf11-host-profile.test.mjs`: the Lean template's runtime image runs as a non-root user; only the app publishes a port, bound to 127.0.0.1 by default; no privileged service, host network or Docker socket.
+  - The matrix rows in `docs/ops/LF-11-M4-ONE-HOST.md` are updated: app kill is covered; other faults and security stay partial, with the remaining gaps named.
+
+<!-- [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 -->
+- **Tests: template apps start on port 0 and read the port from the READY line (L-305).** Since #1292 the templates print `READY <state> http://127.0.0.1:<port>`. The new helper `startOnPortZero` starts the app with `PORT=0` and reads the bound port from that line, so a test no longer picks a port that another process can take first. If the READY line carries no address, the helper stops the app and reports it; it never guesses a port. Switched: at01, fr04, ob01-r2-init, and wsf-1 for its current-core app (its 0.9.8 start keeps the old helper). These keep the retrying `startOnFreePort`: at23 and at35 (their fixture app prints no address), at31 and at33 (they run cores older than #1292), and ob15 (docker publishes the port).
+<!-- [2026-12-31 01:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 -->
+- **J08 (backup and restore) has a consumer and a record on v0.9.18.**
+  - The consumer backs up with the release's own `bizcity instance backup` and checks the manifest's sha256 against the file. It restores with `bizcity instance restore` into an empty database, starts with `npm run up` on it, and compares the records (J03's included; J05's denials when there are any). A dump changed by one byte must be refused with nothing written.
+  - The runner makes the two empty databases.
+  - On v0.9.18 the backup step fails: `pg_dump` is not installed in the consumer container, and the release documents no such prerequisite and no backup flow for the app; restore and the refusal are blocked.
+
+
+<!-- [2026-12-31 01:38 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 -->
+- **LF-11 slice 1: the server keeps working when its database drops.** New test `packages/server/test/lf11-db-fault.test.mjs` on a real server and its own throwaway database. It ends every session, then refuses new connections for a while, and checks that:
+  - the process does not exit;
+  - readiness answers 503 with `checks.database: fail` and a write answers 5xx without hanging;
+  - after recovery, readiness and writes come back and nothing written before the fault is lost.
+  - It never faults another database: the target name is checked first, and the shared container is never restarted.
+  - `docs/ops/LF-11-M4-ONE-HOST.md` maps backup / restore / upgrade / fault / security / load to the tests that back them (covered / partial / missing). LF-11 is now in-progress on the board.
+  - LF-04 stays in-progress: the console has collections and API examples, and the external consumer is merged, but the Users screen is still not mounted on a Lean instance.
+<!-- [2026-12-31 01:06 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 -->
+- **`core.module.list` says where each module came from, and lists the ones that did not load (G1).** New optional fields (older clients ignore them):
+  - per module: `source` (`static` | `artifact`), `artifact` (`file`, `sha256`, `lockedAt`), `degraded[]` (`need`, `mode`, `why`);
+  - `notLoaded[]`: modules in the plan or in `module-artifacts.lock.json` that were not loaded, with the reason.
+  - `createServer` takes an optional `skippedModules` (the `skipped` list of `loadModuleArtifacts`); the tarball-app template passes it.
+  - The console's Modules screen shows Source (static / packed with short digest · lock date), a degraded badge, and "not loaded" rows with the reinstall command and no button.
+<!-- [2026-12-31 01:26 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES -->
+- **Draft upgrade notes for the release after 0.9.18 (docs only, for lane R).** [`docs/UPGRADING-AFTER-0.9.18.md`](docs/UPGRADING-AFTER-0.9.18.md) lists every change since `v0.9.18` that alters behaviour for an upgrading app, with the PR and what to do; breaking ones first (placeholder secrets, write hold while a migration is pending, destructive-migration marker, denies for every session, approval limits, new module permissions not auto-granted, step-up on role edits, refresh grace). Version, tag and wording stay with lane R.
+
+<!-- [2026-12-31 12:37 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) -->
+- **Tarball app: a program calls it with a scoped API key, and the guide is copy-tested (FR05 / J04).** `templates/tarball-app/roles.mjs` registers the API key scope `hello:write` (`documents:read` + `documents:write`, what the sample collection `hello.note` needs) through the new additive export `registerApiScopes` of `@bizcity/server` (feature check: older cores ignore it). The template README gains "Call it from a program with a scoped API key": the owner creates the key, the program creates and lists notes with `x-api-key` only, and the key-management route answers 403. `packages/server/test/fr05-api-key-guide.test.mjs` installs the template from the freshly packed core outside the repo, starts it in production as the runtime role and runs that README block as written (curl + node); without the scope registration the block fails.
+
+<!-- [2026-12-31 01:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT -->
+- **The templates' READY line says the address the app is bound to.** `server.status().url` is the address read back from the socket after `start()`, so `PORT=0` works and the OS-picked port shows up. All three templates print `READY <state> http://127.0.0.1:<port>`: READY is still first and the state second, so existing readers still match. With a migration pending, the line is `NOT READY UAR_SCHEMA_PENDING (<state>) <address>` and names both ways out: run the migrate operation, or sign in as an admin and apply it from the console (development only, through the sign-in path #1287 lets past the hold).
+
+<!-- [2026-12-31 12:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW -->
+- **While a migration is pending, admins can still sign in and apply it from the console (L-309).** The UAR_SCHEMA_PENDING write hold (#1279) now lets these exact POST routes through:
+  - sign-in and session: `/api/v1/auth/login`, `refresh`, `logout`, `change-password`, `/api/v1/signin/next`, `/api/v1/signin/end`;
+  - the console's migration writes: `/api/v1/migrations/draft` and `/api/v1/migrations/apply`.
+  - Each route keeps all of its own checks. Every other write still answers 503 `UAR_SCHEMA_PENDING`.
+  - The console browser test, red on main since #1279, passes again: its pending migration is now added just before the m tests.
+
+<!-- [2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 create status -->
+- **J03 create expects the documented 200.** The published OpenAPI gives the generated collection create a 200 (no README or doc says 201), so the journey step expected the wrong code; the step and the consumer check now expect 200. The J03 record is stale until it is rerun on v0.9.18.
+
+<!-- [2026-12-31 12:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 + J02 console -->
+- **J03 recorded on v0.9.18; J02 checks the console the way it is meant to be opened.** New J03 consumer (typed CRUD on hello.note, read back from PostgreSQL under row-level security): replay, read · update · list and the typed refusal pass; create fails only because it answers 200 where the journey expects 201 (the core answers 200 on main too). J02 now takes the console pass from `POST /api/v1/signin/next` (cookie `bizcity_console`) and checks that a viewer gets 404; on v0.9.18 it fails because that release does not ship the console. J06 now re-checks the J03 record after the restart (present); it still fails on the missing J05 denials. The runner falls back to its own /24 when Docker's default address pools are used up.
+
+<!-- [2026-12-31 12:42 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles -->
+- **Server: `createServer({ auth: true })` mounts user administration and roles (J05).** On 0.9.18, an app with sign-in could not add a user or give one a role: `POST /api/v1/users` and `GET /api/v1/roles` returned 404, so OB-L2's journey J05 failed at its first step.
+  - With auth on, the server now mounts the core's `core.users.*` and `core.roles.*` actions: the user list, create (with a temporary password and password step-up), update, lock and reset; roles; and role assignments scoped to a tenant, branch, warehouse or org unit.
+  - They need `users:read` or `users:write`, and keys, MCP and AI cannot call them.
+  - `userAdmin: false` leaves them out. If your app mounts an action with the same id, the app's copy is kept.
+  - Not in this change: the units that a branch or org-unit id points at. That waits on the owner's choice.
+  - Test: `packages/server/test/j05-users-roles.test.mjs`.
+
+<!-- [2026-12-31 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 -->
+- **OB08-R3 (console operations screens) is now present on the board.** G5 Dead (#1255), G6 Recent (#1265) and G7 Evidence list (#1273) are all in, on top of p1–p6. Each has the four states and the phone layout in the real-browser test. `CONSOLE-OPS.md` p8b is ticked.
+<!-- [2026-12-31 12:20 AM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG -->
+- **Test: a signed-in non-admin never gets the console (at01, J02 negative).** On the packed template app, a viewer (documents:read) signs in and changes the temporary password. Then:
+  - `POST /api/v1/signin/next` answers `next: null` and only clears the console pass;
+  - `/console/`, `/console/app.mjs` and `/console/web-shell/components.js` answer 404 with the viewer's token, and with a forged pass;
+  - the inspector (`/api/v1/system/inspect/traces`) is refused.
+  - Template and dependencies are unchanged: the console, with web-shell, ships inside `@bizcity/server` (prepack), and `main.mjs` already sets `console: true`. J02 on v0.9.18 fails because that release predates the console.
 <!-- [2026-12-30 11:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING -->
 - **A server started with a migration not applied no longer takes writes (L-307).** While a migration is pending, every write gets 503 `NOT_READY` with `reason: UAR_SCHEMA_PENDING` (reads and health still answer), readiness 503 carries the same reason, `status().notReady` names it, and the templates print `NOT READY UAR_SCHEMA_PENDING` instead of `READY`. The next readiness after `migrate` lifts the hold. Start still never migrates.
 
 <!-- [2026-12-31 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L2 RTO-LINUX -->
 - **RTO 1 GB on a dedicated, sized PostgreSQL container (receipt, not a release measurement).** `docs/receipts/RTO-linux-container.md` + two records: serial RTO median 392.2 s (max 467.9 s, 3/3) against 692.2 s in OB-L4's run on the shared `ob-baseline-pg`; the 300 s target is still not met. The restore-phase run shows which settings help (sync off, single transaction) but ran at 100% host CPU and its last step overlaps lane R, so it is marked not quiet. All runs: PostgreSQL in Docker on the dev laptop, not PostgreSQL on Windows. The j4 rerun waits for a quiet window.
+
+<!-- [2026-12-31 12:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-308 (L-307 đã dùng cho OB-L3) -->
+- **Test: the AT-28 upgrade drill no longer drops other runs' drill databases (L-308).** Its cleanup matched every `dt_at28%` database and dropped it `WITH (FORCE)`. That also took the drill databases of another worktree or process running AT-28 at the same time, and cut its connections mid-run. The drill label now carries the worktree and process suffix, and cleanup drops only the two names dien-tap made for the labels this process used.
 
 <!-- [2026-12-30 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 -->
 - **Console: create or change a collection from the screen (LF-09 m1–m5, owner approved 2026-12-30).** A new page, **Data › Migrations** (`#/migrations`), built on the server actions from #1244.

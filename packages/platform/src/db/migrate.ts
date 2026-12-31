@@ -22,7 +22,6 @@
  *   tệp đã áp bị sửa ⇒ dừng TRƯỚC khi áp bất cứ gì (MIGRATION_CHECKSUM_MISMATCH), nêu tên tệp. Dòng cũ chưa có dấu vân ⇒ ghi lần đầu, không chặn.
  *   Lối ra duy nhất: app khai hook `acceptChecksumChange` trả lý do (có review trong mã) — không có cờ bỏ qua.
  */
-import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -73,14 +72,9 @@ export interface MigrationHooks {
   acceptChecksumChange?(file: string, source: string): string | null | undefined;
 }
 
-// [2026-12-03 09:05 PM Johnny Chu - Chu Hoàng Anh] TE-1 (TE-AT-23) — dấu vân tệp migration: nội dung chuẩn hoá xuống dòng (L-46: CRLF / LF không phải "sửa")
-/**
- * sha256 (hex) của nội dung migration, CRLF ⇒ LF trước khi băm.
- * @bizcity-role DAT FND
- */
-export function migrationChecksum(sqlText: string): string {
-  return createHash('sha256').update(sqlText.replace(/\r\n/g, '\n')).digest('hex');
-}
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C2 — migrationChecksum nay ở migration-checksum.ts (lớp dưới); nhập dùng ở đây và xuất lại để API không đổi
+import { migrationChecksum } from './migration-checksum.js';
+export { migrationChecksum };
 
 /**
  * Result of `checkMigrationChecksums`: number of applied migrations checked, files whose content no longer matches the recorded checksum, and files with no checksum yet.
@@ -221,6 +215,29 @@ function deferralsOf(plan: readonly PlannedMigration[], hooks: MigrationHooks | 
   return out;
 }
 
+// [2026-12-31 04:49 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT migrate — đối chiếu dấu vân tách khỏi runMigrations (nguyên văn, cùng chỗ gọi: sau khi đọc `done`, trước mọi tệp)
+/** Dấu vân của tệp đã áp: tệp bị sửa ⇒ app chấp nhận có lý do (ghi lại) hoặc `MIGRATION_CHECKSUM_MISMATCH`; dòng cũ chưa có dấu vân ⇒ ghi lần đầu. */
+async function reconcileChecksums(client: pg.Client, opts: ReturnType<typeof withDefaults>, plan: ReturnType<typeof planMigrations>, log: (msg: string) => void): Promise<void> {
+  const sums = await checkMigrationChecksums(client, opts);
+  const refused: string[] = [];
+  for (const m of sums.mismatched) {
+    const why = opts.hooks?.acceptChecksumChange?.(m.file, m.source);
+    if (!why) { refused.push(m.file); continue; }
+    const full = plan.find((p) => p.file === m.file)!.full;
+    await client.query('UPDATE schema_migrations SET checksum = $2 WHERE name = $1', [m.file, migrationChecksum(await readFile(full, 'utf8'))]);
+    log(`→ ${m.file} (${m.source}) đổi nội dung sau khi áp — chấp nhận: ${why}`);
+  }
+  if (refused.length) {
+    throw Object.assign(new Error(`Migration đã áp bị sửa nội dung: ${refused.join(', ')} — không sửa tệp đã chạy; muốn đổi lược đồ thì thêm tệp mới (hoặc app khai acceptChecksumChange có lý do).`),
+      { code: 'MIGRATION_CHECKSUM_MISMATCH', files: refused });
+  }
+  for (const name of sums.unrecorded) {
+    const full = plan.find((p) => p.file === name)!.full;
+    await client.query('UPDATE schema_migrations SET checksum = $2 WHERE name = $1 AND checksum IS NULL', [name, migrationChecksum(await readFile(full, 'utf8'))]);
+  }
+  if (sums.unrecorded.length) log(`→ Ghi dấu vân lần đầu cho ${sums.unrecorded.length} migration đã áp trước đây`);
+}
+
 /**
  * Apply pending migrations on a dedicated connection under an advisory lock, recording name, source and checksum; throws `MIGRATION_CHECKSUM_MISMATCH` if an applied file was edited. Returns applied file names.
  * @bizcity-role DAT RNT
@@ -255,24 +272,7 @@ export async function runMigrations(log: (msg: string) => void = console.log, gi
     try {
       const done = new Set((await client.query<{ name: string }>('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
       // [2026-12-03 09:05 PM Johnny Chu - Chu Hoàng Anh] TE-1 (TE-AT-23) — đối chiếu dấu vân TRƯỚC khi áp bất cứ tệp nào: tệp đã áp bị sửa ⇒ dừng, không đổi gì
-      const sums = await checkMigrationChecksums(client, opts);
-      const refused: string[] = [];
-      for (const m of sums.mismatched) {
-        const why = opts.hooks?.acceptChecksumChange?.(m.file, m.source);
-        if (!why) { refused.push(m.file); continue; }
-        const full = plan.find((p) => p.file === m.file)!.full;
-        await client.query('UPDATE schema_migrations SET checksum = $2 WHERE name = $1', [m.file, migrationChecksum(await readFile(full, 'utf8'))]);
-        log(`→ ${m.file} (${m.source}) đổi nội dung sau khi áp — chấp nhận: ${why}`);
-      }
-      if (refused.length) {
-        throw Object.assign(new Error(`Migration đã áp bị sửa nội dung: ${refused.join(', ')} — không sửa tệp đã chạy; muốn đổi lược đồ thì thêm tệp mới (hoặc app khai acceptChecksumChange có lý do).`),
-          { code: 'MIGRATION_CHECKSUM_MISMATCH', files: refused });
-      }
-      for (const name of sums.unrecorded) {
-        const full = plan.find((p) => p.file === name)!.full;
-        await client.query('UPDATE schema_migrations SET checksum = $2 WHERE name = $1 AND checksum IS NULL', [name, migrationChecksum(await readFile(full, 'utf8'))]);
-      }
-      if (sums.unrecorded.length) log(`→ Ghi dấu vân lần đầu cho ${sums.unrecorded.length} migration đã áp trước đây`);
+      await reconcileChecksums(client, opts, plan, log);
       const applyOne = async (m: (typeof plan)[number]) => {
         const sql = await readFile(m.full, 'utf8');
         log(`→ Áp migration ${m.file}${m.source === 'app' ? '' : ` (${m.source})`}`);

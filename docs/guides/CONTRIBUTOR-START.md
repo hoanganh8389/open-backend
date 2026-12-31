@@ -44,7 +44,8 @@ node tools/kiem-lean-code.mjs               # no new or grown debt in the files 
 node ../bizcity-platform/tools/standard-check.mjs --repo .
 ```
 
-`kiem-lean-code` compares the whole repository with its debt file. Debt that is already on `main` shows up too: check that none of the listed files are yours. If you want to know what `main` gives, run it once with your changes stashed.
+<!-- [2026-12-31 03:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) -->
+`node tools/kiem-lean-code.mjs` compares the whole repository with its debt file (report-only in the gate). The gate also runs `kiem-lean-code --changed` on the files your branch touches, and that one **blocks new or worse** debt, compared with the same files at the merge-base. Old debt you leave as it was is listed, not blocking; pay it when it is practical ([tools/lean-code/README.md](../../tools/lean-code/README.md#who-pays-the-debt)). <!-- [2026-12-31 06:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-VS-BASE (owner: block new or worse, pay old debt gradually) -->
 
 Tests that need Postgres use a disposable test server only (`TEST_DATABASE_URL`, a container you started). Never point a test at a real or shared database. `bizcity-test` ([ADAPTIVE-TEST-RUNNER.md](ADAPTIVE-TEST-RUNNER.md)) runs the platform suite in parallel with one database per batch and keeps the evidence.
 

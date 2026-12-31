@@ -5,7 +5,7 @@
   "kind": "app",
   "version": "0.1.3",
   "description": "Khuôn cho nghiệp vụ viết thêm (kế toán, kho, POS…) đi theo Universal Item Framework: sáu hồ sơ vàng khai thành DỮ LIỆU, cổng ghi recordItemSteps, người nhận ghi SỔ CỦA APP từ sự kiện bước (tiền ở app, không ở lõi), luật AGENTS.md cho người và AI, sổ nợ, và cổng kiem-uif-ung-dung chạy trên chính app.",
-  "owner": "OpenSilk core (lane T)",
+  "owner": "Open Backend core (lane T)",
   "license": "GPL-2.0-or-later",
   "provenance": {
     "source": "hoanganh8389/open-silk",
@@ -52,5 +52,5 @@
     "test/*.test.mjs"
   ],
   "deploy": "local-dev",
-  "digest": "sha256:877a838d01c4054ba1a000ebb0869b554e6ed5e4f06272ca6dc741aaaaf70395"
+  "digest": "sha256:3b600d29cc8e7de743a9031a603a10d69ddb65503b4df965caefaad6b47505de"
 }

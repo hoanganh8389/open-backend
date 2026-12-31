@@ -60,9 +60,29 @@ test('model: locked buttons say why and how; rows of o2 / o4 / o5 / o6', () => {
   const mods = M.moduleRows('en', [{ key: 'core-x', label: 'X', version: '1', installed: '1', registryStatus: 'active', enabled: true, required: true, requiredBy: ['b'], health: null },
     { key: 'hello', label: 'Hello', version: '1', installed: null, registryStatus: null, enabled: false, required: false, requiredBy: [], health: { ok: false, detail: 'db' } }], []);
   assert.equal(mods[0].lock.why, 'Required module.'); assert.match(mods[0].lock.how, /b/);
-  assert.equal(mods[1].lock.why, 'Needs settings:write.'); assert.equal(mods[1].source, null, 'Source stays pending until core.module.list returns it (G1)');
+  assert.equal(mods[1].lock.why, 'Needs settings:write.'); assert.equal(mods[1].source, null, 'an older core returns no source: the cell says so');
   assert.equal(M.tr('en', 'tenant', { t: 'main' }), 'tenant main'); assert.equal(M.tr('xx', 'records'), 'Records');
   for (const k of Object.keys(M.MSG.en)) assert.ok(k in M.MSG.vi, `vi has ${k}`);
+});
+
+// [2026-12-31 12:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — o6 Source / State from core.module.list: static vs packed (short digest + lock date), degraded with its reasons, modules that did not load with the fix
+test('model o6 (G1): static, packed with digest and lock date, degraded, not loaded with how to fix', () => {
+  const sha = 'sha256:' + '9f3c'.padEnd(64, '0').slice(0, 62) + 'a1';
+  const [st, pk] = M.moduleRows('en', [
+    { key: 'hello', label: 'Hello', version: '1.0.0', installed: '1.0.0', registryStatus: 'active', enabled: true, required: false, requiredBy: [], health: null, source: 'static' },
+    { key: 'support', label: 'Support', version: '1.2.0', installed: '1.2.0', registryStatus: 'active', enabled: true, required: false, requiredBy: [], health: null, source: 'artifact',
+      artifact: { file: 'support-1.2.0.tgz', sha256: sha, lockedAt: '2026-12-28T10:00:00.000Z' }, degraded: [{ need: 'mail', mode: 'hide', why: 'no mail port' }] },
+  ], []);
+  assert.equal(st.source, 'static'); assert.equal(st.digest, null); assert.deepEqual(st.degraded, []);
+  assert.equal(pk.source, 'artifact'); assert.equal(pk.digest, 'sha256:9f3c…a1'); assert.equal(pk.lockedAt, '2026-12-28T10:00:00.000Z');
+  assert.deepEqual(pk.degraded, ['no mail port (mail: hide)']);
+  const nl = M.notLoadedRows('en', [
+    { key: 'reports', source: 'artifact', version: '0.3.0', sha256: sha, reason: 'folder changed after install' },
+    { key: 'x', source: 'static', version: '1.0.0', reason: 'not installed' },
+  ]);
+  assert.deepEqual(nl.map((r) => [r.key, r.source, r.digest, r.reason]), [['reports', 'artifact', 'sha256:9f3c…a1', 'folder changed after install'], ['x', 'static', null, 'not installed']]);
+  assert.match(nl[0].fix, /bizcity module install reports-0\.3\.0\.tgz/); assert.match(nl[1].fix, /install/);
+  assert.deepEqual(M.notLoadedRows('en', undefined), [], 'an older core has no notLoaded');
 });
 
 // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — o2 count cell (exact · estimate · capped · none) and o5 role columns (granted · denied by rule · not held · no permission)
@@ -89,7 +109,10 @@ test('model: o2 row count from list meta; o5 one column per active role', () => 
 
 // ---- real Fastify + Postgres -----------------------------------------------------------------------------------------------------
 const url = await csdlMoi('oc_t_console');
-const F = skip ? null : await import('./fixtures/console-fixture.mjs');
+// [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — the action registry is one per process: a server started with the new default (users + roles)
+//   would put core.roles.create in every later server's OpenAPI. This file tests the console path alone, so every server here starts with userAdmin: false
+const F0 = skip ? null : await import('./fixtures/console-fixture.mjs');
+const F = F0 && { ...F0, consoleServer: (x = {}) => F0.consoleServer({ userAdmin: false, ...x }) };
 const S = await import('../dist/index.js');
 const A = await import('../dist/console-assets.js');
 const handles = [];
@@ -312,7 +335,8 @@ test('production: INSPECTOR=sampled (the template default) boots with the inspec
 //   mounted with the console, admin only (users:write); the role WRITE actions are not mounted by the console
 test('o2 count + o5 roles: list meta.total with count=estimate; roles/effective for the owner only; no role write route', { skip }, async () => {
   await seed();
-  const s = await F.consoleServer();
+  // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — auth now mounts users + roles by default; userAdmin: false keeps this test on what the console path alone mounts
+  const s = await F.consoleServer({ userAdmin: false });
   handles.push(s);
   const owner = await login(s.app, who.owner);
   const get = async (h, u) => s.app.inject({ method: 'GET', url: u, headers: h });
@@ -930,4 +954,51 @@ test('p2 cancel on a real server: Run now gives an event id, the console cancels
   assert.equal(c4.statusCode, 404, 'a cron slot that is not due has no run');
   const reader = await login(s.app, who.reader);
   assert.equal((await post(reader, '/api/v1/jobs/obc.digest/cancel', req.input, `ob08-cancel-r-${Date.now()}`)).statusCode, 403, 'the server refuses a reader');
+});
+
+// [2026-12-31 02:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the Users page is in the menu only for users:write; its routes keep the list query and the opened user
+test('model LF-04: Users in the menu only with users:write; #/users routes', () => {
+  assert.equal(M.navVisible('users', ['users:write']), true);
+  assert.equal(M.navVisible('users', ['users:*']), true);
+  assert.equal(M.navVisible('users', ['documents:read', 'devtools:read']), false, 'no users:write ⇒ hidden');
+  assert.equal(M.navVisible('users', []), false);
+  assert.equal(M.navVisible('collections', []), true, 'other pages unchanged');
+  assert.deepEqual(M.parseRoute('#/users'), { page: 'users', q: '' });
+  assert.deepEqual(M.parseRoute('#/users?q=ann&sort=email'), { page: 'users', q: 'ann', search: '?q=ann&sort=email' });
+  assert.deepEqual(M.parseRoute('#/users/42'), { page: 'users', q: '', id: '42' });
+  assert.deepEqual(M.parseRoute('#/users/abc'), { page: 'users', q: '' }, 'not an id ⇒ the list');
+  for (const h of ['#/users', '#/users?q=ann&sort=email', '#/users/42']) assert.equal(M.routeHash(M.parseRoute(h)), h);
+});
+
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — L-312 guard on the source: the full menu, written out here; Roles visibility and route; step-up around a call
+test('model ROLES: NAV has every group and item (L-312); Roles needs users:write; #/roles keeps its query', () => {
+  assert.deepEqual(M.NAV, [
+    ['nav.data', [['collections', 'nav.collections'], ['modules', 'nav.modules'], ['migrations', 'nav.migrations']]],
+    ['nav.access', [['users', 'nav.users'], ['roles', 'nav.roles'], ['rules', 'nav.rules']]],
+    ['nav.operate', [['files', 'nav.files'], ['jobs', 'nav.jobs'], ['events', 'nav.events'], ['logs', 'nav.logs'], ['playground', 'nav.playground']]],
+    ['nav.instance', [['settings', 'nav.settings'], ['api', 'nav.api']]],
+  ]);
+  for (const [g, items] of M.NAV) { assert.notEqual(M.tr('en', g), g, `${g} has a label`); for (const [, k] of items) assert.notEqual(M.tr('en', k), k, `${k} has a label`); }
+  assert.equal(M.navVisible('roles', ['users:write']), true);
+  assert.equal(M.navVisible('roles', ['documents:read']), false);
+  assert.deepEqual(M.parseRoute('#/roles'), { page: 'roles', q: '' });
+  assert.deepEqual(M.parseRoute('#/roles?role=r-support&view=diff'), { page: 'roles', q: '', search: '?role=r-support&view=diff' });
+  for (const h of ['#/roles', '#/roles?role=r-support&view=diff']) assert.equal(M.routeHash(M.parseRoute(h)), h);
+});
+
+test('model ROLES: callWithStepUp — no step-up passes through; step-up asks, steps up, sends the same call again; a wrong password asks again; cancel throws the first error', async () => {
+  const stepUp = Object.assign(new Error('step up'), { code: 'FORBIDDEN', details: { reason: 'AUTH_STEP_UP_REQUIRED' } });
+  const mk = (good) => { const log = []; let up = false;
+    const call = async (id, input) => { log.push([id, input]); if (id === 'core.auth.step-up') { if (input.password !== good) throw stepUp; up = true; return { ok: true }; } if (!up) throw stepUp; return { saved: input.v }; };
+    return { call, log }; };
+  { const log = []; const out = await M.callWithStepUp(async (id, i) => { log.push(id); return { ok: i.v }; }, 'core.roles.update', { v: 1 }, () => { throw new Error('not asked'); });
+    assert.deepEqual(out, { ok: 1 }); assert.deepEqual(log, ['core.roles.update']); }
+  { const x = mk('pw'); const asks = [];
+    const out = await M.callWithStepUp(x.call, 'core.roles.update', { v: 2 }, async (o) => { asks.push(o.wrong); return asks.length === 1 ? 'bad' : 'pw'; });
+    assert.deepEqual(out, { saved: 2 }); assert.deepEqual(asks, [false, true], 'a wrong password asks again, marked wrong');
+    assert.deepEqual(x.log.map(([id]) => id), ['core.roles.update', 'core.auth.step-up', 'core.auth.step-up', 'core.roles.update']); }
+  { const x = mk('pw'); await assert.rejects(M.callWithStepUp(x.call, 'core.roles.update', { v: 3 }, async () => null), (e) => e === stepUp, 'cancel throws the first error');
+    assert.deepEqual(x.log.map(([id]) => id), ['core.roles.update']); }
+  { const other = Object.assign(new Error('x'), { code: 'CONFLICT', details: { reason: 'VERSION_STALE' } });
+    await assert.rejects(M.callWithStepUp(async () => { throw other; }, 'core.roles.update', {}, () => { throw new Error('not asked'); }), (e) => e === other); }
 });

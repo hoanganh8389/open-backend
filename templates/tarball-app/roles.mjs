@@ -8,3 +8,9 @@ export const APP_ROLES = [
   { key: 'viewer', label: 'Viewer', permissions: ['documents:read'] },
 ];
 if (typeof server.registerRoles === 'function') server.registerRoles('tarball-app', APP_ROLES);
+
+// [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 (J04) — an API key scope for a program that works with the sample collection:
+//   hello:write carries what hello.note needs (documents:read + documents:write, the permissions of the collection; in this template no other collection uses them). A key never manages keys,
+//   users or roles, whatever its scopes. registerApiScopes comes from @bizcity/server on a core newer than 0.9.18 (feature check, no crash).
+export const API_SCOPES = { 'hello:write': ['documents:read', 'documents:write'] };
+if (typeof server.registerApiScopes === 'function') server.registerApiScopes('tarball-app', API_SCOPES);

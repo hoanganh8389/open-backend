@@ -2,15 +2,15 @@
 
 <!-- [2026-12-04 06:40 PM Johnny Chu - Chu Hoàng Anh] TPL-0.1 — README of the minimal-app template; the app-name placeholder is replaced when an app is created from it. -->
 
-A small OpenSilk app created from the `minimal-app` template (`bizcity_template@1`). It has one entity (`minimal.item`: name + note) with list, form, detail and activity screens. Data is stored in a real PostgreSQL database, isolated per workspace by row-level security.
+A small Open Backend app created from the `minimal-app` template (`bizcity_template@1`). It has one entity (`minimal.item`: name + note) with list, form, detail and activity screens. Data is stored in a real PostgreSQL database, isolated per workspace by row-level security.
 
 `bizcity.template.lock.json` records which template and version this app came from.
 
 ## Run it
 
-You need Node 22.12+, PostgreSQL 15+, and a built open-silk checkout (`pnpm install && pnpm run build` in that folder).
+You need Node 22.12+, PostgreSQL 15+, and a built open-backend checkout (`pnpm install && pnpm run build` in that folder).
 
-1. If this folder is not inside the open-silk checkout, tell the app where the core is: `OPENSILK_CORE=<folder of your open-silk clone>`.
+1. If this folder is not inside the open-backend checkout, tell the app where the core is: `OPENSILK_CORE=<folder of your open-backend clone>`.
 2. Copy `.env.example` to `.env` and set `DATABASE_URL`. The database name must contain `_dev`, `_demo` or `_test`.
 3. Start the app:
 
@@ -44,7 +44,7 @@ Declare your own text in Vietnamese and English with the core's `defineMessages`
 
 <!-- [2026-12-14 11:09 PM Johnny Chu - Chu Hoàng Anh] LINT-12 -->
 
-This app starts with [OpenSilk Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-silk (after `pnpm install`) next to the app, then run this before each pull request:
+This app starts with [Open Backend Lint](https://github.com/hoanganh8389/open-backend/blob/main/docs/guides/LINT.md): five rules, warnings only, no findings at the start. Keep [bizcity-platform](https://github.com/hoanganh8389/bizcity-platform) and open-backend (after `pnpm install`) next to the app, then run this before each pull request:
 
 ```bash
 node ../bizcity-platform/tools/lint.mjs check --repo . --changed origin/main

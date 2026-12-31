@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] L-305 — app thật trên cổng trống: thử lại khi cổng bị giành (EADDRINUSE trước READY), có dòng log mỗi lần
-import { startOnFreePort } from '../../platform/test/_port-retry.mjs';
+import { startOnPortZero } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +90,8 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
   assert.ok(Number(/APPLIED (\d+)/.exec(mig.stdout)?.[1]) > 1, `migrate áp lõi + app: ${mig.stdout}`);
 
   const start = async (extra = {}) => { // [2026-12-28 05:03 PM Johnny Chu - Chu Hoàng Anh] LF-01 — thêm biến môi trường cho lượt chạy bằng vai runtime
-    return startOnFreePort((port) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } }), { label: 'at01 app' });
+    // [2026-12-31 01:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-305 cổng 0 — app mẫu trên lõi hiện tại: PORT=0, cổng đọc từ dòng READY (#1292), không còn chọn cổng trước
+    return startOnPortZero((port) => spawn(process.execPath, ['main.mjs'], { cwd: app, env: { ...env, ...extra, PORT: String(port) } }), { label: 'at01 app' });
   };
   const refused = await start();
   const code = await Promise.race([refused.done, new Promise((ok) => setTimeout(() => ok('still running'), 30_000))]);
@@ -231,8 +232,48 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     assert.equal(page.status, 200);
     assert.match(await page.text(), /<script type="importmap">/);
     assert.equal((await fetch(`${B}/console/web-shell/components.js`, { headers: { cookie } })).status, 200, 'web-shell đi trong gói server');
+    // [2026-12-30 11:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 J02-NEG — chủ 2026-12-28 Q3: console + Bàn soi chỉ cho vai cao nhất. Viewer đã đăng nhập (documents:read):
+    //   /signin/next không cấp vé console (next null, cookie bị xoá), /console/ ⇒ 404 như console tắt (kể cả với Bearer), Bàn soi bị từ chối
+    const vPw0 = /^password=(.*)$/m.exec(uSign)[1];
+    const vl1 = await (await post('/auth/login', { tenantCode: 'main', email: 'viewer@main.local', password: vPw0 })).json();
+    assert.equal(vl1.data?.mustChangePassword, true, JSON.stringify(vl1).slice(0, 300));
+    const vPw = 'Lean-preview-viewer-2026!';
+    const vch = await post('/auth/change-password', { currentPassword: vPw0, newPassword: vPw }, vl1.data.accessToken);
+    assert.equal(vch.status, 200, JSON.stringify(await vch.clone().json()).slice(0, 300));
+    const vtk = (await (await post('/auth/login', { tenantCode: 'main', email: 'viewer@main.local', password: vPw })).json()).data.accessToken;
+    assert.equal((await get('/hello/notes?limit=1', vtk)).status, 200, 'viewer đọc được dữ liệu (vé đầy đủ)');
+    const vnx = await fetch(`${B}/api/v1/signin/next`, { method: 'POST', headers: { authorization: `Bearer ${vtk}` } });
+    assert.equal(vnx.status, 200);
+    assert.equal((await vnx.json()).data.next, null, 'viewer: không được đưa vào console');
+    const vck = vnx.headers.getSetCookie().filter((c) => c.startsWith('bizcity_console='));
+    assert.ok(vck.every((c) => /^bizcity_console=;/.test(c) && /Max-Age=0/.test(c)), 'viewer: không có vé console, chỉ có lệnh xoá: ' + vck.join(' | '));
+    for (const u of ['/console/', '/console/app.mjs', '/console/web-shell/components.js']) assert.equal((await fetch(B + u, { headers: { authorization: `Bearer ${vtk}` } })).status, 404, `viewer: ${u} ⇒ 404`);
+    assert.equal((await fetch(`${B}/console/`, { headers: { authorization: `Bearer ${vtk}`, cookie: 'bizcity_console=forged.value' } })).status, 404, 'viewer: vé giả ⇒ 404');
+    const vins = await get('/system/inspect/traces', vtk);
+    assert.ok([403, 404].includes(vins.status), `viewer: Bàn soi bị từ chối (${vins.status})`);
     const ins = await (await fetch(`${B}/api/v1/system/inspect/traces`, { headers: { authorization: `Bearer ${tk}` } })).json();
     assert.equal(typeof ins.data?.enabled, 'boolean', 'Bàn soi gắn sẵn cho chủ: ' + JSON.stringify(ins).slice(0, 200));
+    // [2026-12-31 02:28 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 secret — hello.note.secret is sensitive: the owner reads it, the viewer (documents:read only) reads it masked and cannot write it,
+    //   a key with hello:write (documents:write) reads and writes it — what the README says
+    const SECRET = 'door code 4711-J05-protected';
+    const withIdem = (h) => ({ ...h, 'content-type': 'application/json', 'idempotency-key': `at01-j05-${Math.random()}` });
+    const mk = await fetch(`${base}/hello/notes`, { method: 'POST', headers: withIdem({ authorization: `Bearer ${tk}` }), body: JSON.stringify({ title: 'J05 protected', secret: SECRET }) });
+    assert.equal(mk.status, 200, await mk.clone().text());
+    const nid = (await mk.json()).data.id;
+    assert.equal((await (await get(`/hello/notes/${nid}`, tk)).json()).data.secret, SECRET, 'the owner reads the protected field');
+    const vGet = await (await get(`/hello/notes/${nid}`, vtk)).json();
+    assert.ok(vGet.data && vGet.data.secret !== SECRET && !JSON.stringify(vGet).includes(SECRET), 'viewer: the protected field is masked: ' + JSON.stringify(vGet).slice(0, 300));
+    const vList = await (await get('/hello/notes?limit=50', vtk)).text();
+    assert.ok(!vList.includes(SECRET), 'viewer: the list never carries the value');
+    const vW = await fetch(`${base}/hello/notes/${nid}`, { method: 'PATCH', headers: withIdem({ authorization: `Bearer ${vtk}` }), body: JSON.stringify({ secret: 'x' }) });
+    assert.equal(vW.status, 403, 'viewer: writing the protected field is refused');
+    const kc = await fetch(`${base}/api-keys`, { method: 'POST', headers: withIdem({ authorization: `Bearer ${tk}` }), body: JSON.stringify({ name: 'j05 hello', scopes: ['hello:write'] }) });
+    assert.equal(kc.status, 201, await kc.clone().text());
+    const K = { 'x-api-key': (await kc.json()).data.key };
+    assert.equal((await (await fetch(`${base}/hello/notes/${nid}`, { headers: K })).json()).data.secret, SECRET, 'key with hello:write reads the protected field');
+    const kW = await fetch(`${base}/hello/notes/${nid}`, { method: 'PATCH', headers: withIdem(K), body: JSON.stringify({ secret: 'rotated by a key' }) });
+    assert.equal(kW.status, 200, await kW.clone().text());
+    assert.equal((await (await get(`/hello/notes/${nid}`, tk)).json()).data.secret, 'rotated by a key', 'the key wrote it');
     const scr = await (await fetch(`http://127.0.0.1:${s2.port}/api/v1/meta/screens`, { headers: { authorization: `Bearer ${tk}` } })).json();
     assert.ok(scr.data.screens.some((x) => (x.entity ?? x.key) === 'hello.note'), JSON.stringify(scr).slice(0, 300));
   } finally { s2.child.kill(); await s2.done; }

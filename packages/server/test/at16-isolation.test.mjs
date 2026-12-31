@@ -49,7 +49,7 @@ async function seed(u, tenants) {
 
 before(async () => {
   if (skip) return;
-  await q(url, `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${APP}') THEN EXECUTE 'DROP OWNED BY ${APP}'; EXECUTE 'DROP ROLE ${APP}'; END IF; END $$`);
+  await q(url, `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${APP}') THEN EXECUTE 'DROP OWNED BY ${APP}'; EXECUTE 'DROP ROLE ${APP}'; END IF; IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${APP}_sys') THEN EXECUTE 'DROP OWNED BY ${APP}_sys'; EXECUTE 'DROP ROLE ${APP}_sys'; END IF; END $$`);
   await q(url, `CREATE ROLE ${APP} LOGIN PASSWORD '${PASS}' NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`);
   await q(url, 'CREATE TABLE at16_su_kien (event_id uuid PRIMARY KEY, event_tenant text NOT NULL, seen_tenants text[] NOT NULL, seen_n int NOT NULL)'); // ca 3, không RLS
   await seed(url, [[T1, 3], [T2, 5]]);
@@ -67,12 +67,15 @@ before(async () => {
     await q(ctl, 'INSERT INTO site_domains (domain, site_id) VALUES ($1, $2)', [host, id]);
   }
   await Reg.configureSiteRegistryForTest(undefined);
+  // [2026-12-31 04:27 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — a runtime login needs its system login (<role>_sys) for the dispatcher, as `migrate` with APP_RUNTIME_PASSWORD makes it
+  const { ensureSystemLogin } = await import('@bizcity/platform/db/runtime-role');
+  for (const u of [url, siteA, siteB]) await ensureSystemLogin(u, APP, PASS);
 });
 after(async () => {
   for (const c of children) c.kill('SIGKILL');
   if (skip) return;
-  for (const u of [url, siteA, siteB]) await q(u, `DROP OWNED BY ${APP}`).catch(() => {});
-  await q(url, `DROP ROLE IF EXISTS ${APP}`).catch(() => {});
+  for (const u of [url, siteA, siteB]) await q(u, `DROP OWNED BY ${APP}, ${APP}_sys`).catch(() => {});
+  await q(url, `DROP ROLE IF EXISTS ${APP}_sys, ${APP}`).catch(() => {});
 });
 
 /** Khởi động server con với `env`; trả { port, child }. */

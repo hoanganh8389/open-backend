@@ -32,6 +32,7 @@ import { registerSitePool, unregisterSitePool, withSite, guardClient } from './s
 import { controlPool, encryptSiteSecret, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
 // [2026-11-22 11:19 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B3 (R-SITE-9): site mới ghi schema_version (lược đồ của database mẫu) ngay khi tạo
 import { appliedSchemaVersion } from './migrate.js';
+import { ensureSystemLogin, ensureSystemRole, systemLoginName } from './runtime-role.js'; // [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331)
 
 /**
  * Fixed error code of a site provisioning failure: invalid or taken slug / domain, missing template database, or generic failure.
@@ -146,10 +147,31 @@ export function newSiteId(now = Date.now()): string {
   return ulidFrom(now, randomBytes(10));
 }
 
-/** Chạy một câu DDL có tên định danh / giá trị: PostgreSQL trích dẫn bằng format(%I tên, %L giá trị); mẫu câu là hằng số trong mã. */
-async function ddl(c: pg.Client, template: string, ...args: string[]): Promise<void> {
+// [2026-12-31 04:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K1 — một bản ddl + mở client quản trị cho site-provisioner / site-backup / site-lifecycle (trước: ba bản chép ddl, hai nơi chép khối mở client — jscpd)
+/**
+ * Run one DDL statement whose identifiers / values PostgreSQL quotes with `format` (%I name, %L value); the template is a constant in code.
+ * @bizcity-role DAT TRS
+ */
+export async function ddl(c: pg.Client, template: string, ...args: string[]): Promise<void> {
   const r = await c.query<{ q: string }>('SELECT format($1, VARIADIC $2::text[]) AS q', [template, args]);
   await c.query(r.rows[0]!.q);
+}
+// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — a new site database: CONNECT for the app role, its OWN system role (its own name, not the template's) and the system login <app role>_sys
+//   (password derived from the site password, rights of the app role): withSystemScope of this site runs on it; the app role is never a member.
+async function grantSiteAccess(admin: pg.Client, dbName: string, appRole: string, password: string): Promise<void> {
+  await ddl(admin, 'GRANT CONNECT ON DATABASE %I TO %I', dbName, appRole);
+  await ensureSystemRole(adminUrlFor(dbName)); // [2026-12-31 05:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the role of the new database name (the function computes it)
+  await ensureSystemLogin(adminUrlFor(dbName), appRole, password);
+}
+
+/**
+ * Open an admin connection (guarded like every site client) to database `dbName`; the caller ends it.
+ * @bizcity-role DAT TRS
+ */
+export async function connectAdmin(dbName: string): Promise<pg.Client> {
+  const c = guardClient(new pg.Client({ connectionString: adminUrlFor(dbName) }));
+  await c.connect();
+  return c;
 }
 
 function adminClient(): pg.Client {
@@ -222,7 +244,7 @@ export async function createSite<T = undefined>(input: CreateSiteInput, initiali
     dbCreated = true;
     await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', dbName);
     await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', dbName, cfg.parentRole);
-    await ddl(admin, 'GRANT CONNECT ON DATABASE %I TO %I', dbName, appRole);
+    await grantSiteAccess(admin, dbName, appRole, password); // [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — CONNECT + the site's own system role and system login
     await step('create_database', 'done');
 
     // 4b. khởi tạo dữ liệu (lớp gọi truyền vào): pool tạm bằng kết nối quản trị tới database mới
@@ -274,7 +296,7 @@ export async function createSite<T = undefined>(input: CreateSiteInput, initiali
   } catch (err) {
     // dọn ngược; lỗi khi dọn không che lỗi gốc
     if (dbCreated) await ddl(admin, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', dbName).catch(() => undefined);
-    if (roleCreated) await ddl(admin, 'DROP ROLE IF EXISTS %I', appRole).catch(() => undefined);
+    if (roleCreated) await ddl(admin, 'DROP ROLE IF EXISTS %I, %I', systemLoginName(appRole), appRole).catch(() => undefined); // [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — its system login too
     await ctl.query('DELETE FROM sites WHERE id = $1', [siteId]).catch(() => undefined);
     if (err instanceof SiteProvisionError) throw err;
     throw new SiteProvisionError('SITE_PROVISION_FAILED', 'Không tạo được database hoặc vai trò của site', { cause: err });

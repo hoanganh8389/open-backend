@@ -11,7 +11,8 @@ import { listEntities } from '../entity/entity.js';
 import { listScreens } from '../entity/screen.js';
 import { listCaches } from '../cache/cache.js';
 import { diagnosticOverrides, listDiagnostics } from '../system/diagnostics.js';
-import { listActions, defineAction } from './actions.js';
+import { listActions, defineAction, servingActions, servingServer, type AnyActionDef } from './actions.js';
+import type { FastifyInstance } from 'fastify';
 import { listModulePermissions } from './auth.js';
 import { listAxes } from './axes.js';
 import { listDocumentTypes } from './document-spine.js';
@@ -21,7 +22,7 @@ import { listItemTypes } from './item-types.js';
 import { listItemStepEventTypes } from './item-events.js';
 import { listJobDefs } from './jobs.js';
 import { registeredModules } from './module-lifecycle.js';
-import { unloadedModules } from './module-registry.js';
+import { serverOffModules, unloadedModules } from './module-registry.js';
 import { listPorts, portOverrides } from './ports.js';
 import { listRoles } from './roles.js';
 import { unguardedRoutes } from './route-guards.js';
@@ -60,14 +61,36 @@ export interface RegistryDescriptor {
 }
 
 const ownerOf = (key: string): string => key.split('.')[0] ?? key;
+// [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the action part of the index belongs to one server: `actions` given (createServer passes the actions mounted on its app), else the
+//   actions of the server running the current request (core.meta.registry), else every registered action (boot / CLI / one server per process).
+/**
+ * Scope of a registry read: which kinds, and which server's actions (`actions`; default: the serving server's, else all registered).
+ * @bizcity-role TRS
+ */
+export interface RegistryScope { kinds?: readonly RegistryKind[]; actions?: readonly AnyActionDef[]; /** The server whose modules count (default: the serving one). */ server?: FastifyInstance }
+const actionsIn = (opts: Pick<RegistryScope, 'actions'>): readonly AnyActionDef[] => opts.actions ?? servingActions() ?? listActions();
+
+// [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — the module registries (module, entity, screen, permission, role, hook, job, port …) are one per process. createServer records which modules
+//   it loaded and which it planned but did not load; an entry owned by a module that ANOTHER live server loaded and this one did not is not this server's.
+//   Entries of modules no server recorded (registered outside createServer) stay, as before. One server per process ⇒ nothing is foreign ⇒ same digest.
+// [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a) — plus the modules INSTALLED in this database (module_registry): one installed but not loaded by this server is not this server's,
+//   whatever the start order of other servers (a lock must not depend on it), and even with one server (its imported code is not running).
+// [2026-12-31 03:58 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-323 modules-off-per-server — the per-server module record lives in module-registry (screens, menus and entity metadata read it too); re-exported here.
+export { recordServerModules, releaseServerModules } from './module-registry.js';
+/** Modules to leave out for one server: its own planned-but-unloaded ones, installed ones it did not load, and those only other servers loaded. Without a record: the process-wide unloaded set. */
+const moduleScope = (opts: Pick<RegistryScope, 'server'>): { skip: (owner: string) => boolean } => {
+  const off = serverOffModules(opts.server?.server ?? servingServer()) ?? unloadedModules();
+  return { skip: (o) => off.has(o) };
+};
 const sortStr = (a: string[]): string[] => [...new Set(a)].sort();
 
 /**
  * Mô tả mọi mục của các registry đang nạp trong tiến trình (thứ tự ổn định: kind theo REGISTRY_KINDS, rồi key).
  * @bizcity-role TRS
  */
-export function describeRegistry(opts: { kinds?: readonly RegistryKind[] } = {}): RegistryDescriptor[] {
-  const mods = new Map(registeredModules().map((m) => [m.manifest.key, m]));
+export function describeRegistry(opts: RegistryScope = {}): RegistryDescriptor[] {
+  const scope = moduleScope(opts); // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server
+  const mods = new Map(registeredModules().filter((m) => !scope.skip(m.manifest.key)).map((m) => [m.manifest.key, m]));
   const core = BUILD_VERSION.kernel;
   const d = (kind: RegistryKind, key: string, extra: Partial<RegistryDescriptor> = {}): RegistryDescriptor => {
     const owner = extra.ownerModule ?? ownerOf(key);
@@ -84,7 +107,7 @@ export function describeRegistry(opts: { kinds?: readonly RegistryKind[] } = {})
   add('module', () => [...mods.values()].map((m) => d('module', m.manifest.key, {
     ownerModule: m.manifest.key, dependencies: sortStr(Object.keys(m.requires?.modules ?? {})), lifecycleScope: 'tenant',
   })));
-  add('action', () => listActions().map((a) => d('action', a.id, {
+  add('action', () => actionsIn(opts).map((a) => d('action', a.id, {
     visibility: a.expose?.http || a.expose?.mcp ? 'public' : 'internal',
     requiredPermissions: a.permission === 'public' ? [] : [String(a.permission)],
   })));
@@ -109,8 +132,7 @@ export function describeRegistry(opts: { kinds?: readonly RegistryKind[] } = {})
   const rank = new Map(REGISTRY_KINDS.map((k, i) => [k, i]));
   // [2026-12-07 12:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-09 L-179 — snapshot mô tả cái ĐANG CHẠY: mục của module có mã nhưng Runner không nạp (thực thể / màn / nguồn khai lúc import) bị bỏ.
   //   Trước đây snapshot nêu thực thể + màn của module chưa cài mà không có module / action của nó ⇒ digest phụ thuộc thứ được import, không phải thứ được gắn.
-  const skip = unloadedModules();
-  return out.filter((x) => x.key && !skip.has(x.ownerModule)).sort((a, b) => (rank.get(a.kind)! - rank.get(b.kind)!) || a.key.localeCompare(b.key));
+  return out.filter((x) => x.key && !scope.skip(x.ownerModule)).sort((a, b) => (rank.get(a.kind)! - rank.get(b.kind)!) || a.key.localeCompare(b.key));
 }
 
 /**
@@ -133,7 +155,7 @@ export interface RegistrySnapshot { schema: 'bizcity_registry_snapshot@1'; diges
  * Ảnh chụp registry: đưa vào artifact / lockfile (`registry` = digest), so hai bản bằng diffRegistry.
  * @bizcity-role TRS
  */
-export function registrySnapshot(opts: { kinds?: readonly RegistryKind[] } = {}): RegistrySnapshot {
+export function registrySnapshot(opts: RegistryScope = {}): RegistrySnapshot {
   const items = describeRegistry(opts);
   const counts: Record<string, number> = {};
   for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
@@ -160,15 +182,17 @@ export function diffRegistry(a: RegistrySnapshot, b: RegistrySnapshot): { added:
  * Trả danh sách phát hiện (rỗng = sạch); Runner quyết định chặn hay cảnh báo.
  * @bizcity-role TRS GRD
  */
-export function checkRegistry(): string[] {
+export function checkRegistry(opts: Pick<RegistryScope, 'actions' | 'server'> = {}): string[] {
   const out: string[] = [];
-  const mods = new Map(registeredModules().map((m) => [m.manifest.key, m as { actions?: readonly { id: string }[] }]));
-  for (const a of listActions()) {
+  const acts = actionsIn(opts); // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server
+  const scope = moduleScope(opts); // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — findings about the modules of this server only
+  const mods = new Map(registeredModules().filter((m) => !scope.skip(m.manifest.key)).map((m) => [m.manifest.key, m as { actions?: readonly { id: string }[] }]));
+  for (const a of acts) {
     const m = mods.get(ownerOf(a.id));
     if (m && m.actions && !m.actions.some((x) => x.id === a.id)) out.push(`UAR_REGISTRY_FOREIGN action ${a.id}: prefix of module "${ownerOf(a.id)}" but not declared by it`);
   }
   for (const [key, m] of mods) for (const x of m.actions ?? []) {
-    if (!listActions().some((a) => a.id === x.id)) out.push(`UAR_REGISTRY_UNMOUNTED action ${x.id}: declared by module "${key}" but not registered`);
+    if (!acts.some((a) => a.id === x.id)) out.push(`UAR_REGISTRY_UNMOUNTED action ${x.id}: declared by module "${key}" but not registered`);
   }
   // [2026-12-06 08:10 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — hai registry còn THAY (không ném) khi trùng khoá: cổng (providePort) và phép kiểm (registerDiagnostics).
   //   Thay mà không khai lý do (replaces) ⇒ UAR_REGISTRY_COLLISION. Các registry khác ném ngay lúc đăng ký (khác đối tượng cùng khoá).
@@ -176,7 +200,7 @@ export function checkRegistry(): string[] {
   for (const o of diagnosticOverrides()) if (!o.reason) out.push(`UAR_REGISTRY_COLLISION diagnostic ${o.code}: "${o.title}" replaced "${o.replacedTitle}" without replaces`);
   // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — route tự mở và màn chưa khai quyền đọc
   for (const x of unguardedRoutes()) out.push(`UAR_ROUTE_UNGUARDED ${x.method} ${x.url}${x.at ? ` at ${x.at}` : ''}: any signed-in caller can use it — add preHandler: requirePermission('<module>:<verb>'), turn it into an action, or wrap its own check in routeGuard()`);
-  for (const s of listScreens()) if (!(s.kind === 'document' ? s.permission : s.entity.permissions.read)) out.push(`UAR_SCREEN_UNGUARDED ${s.key}: no read permission — declare one on the ${s.kind === 'document' ? 'screen' : 'entity'}`);
+  for (const s of listScreens()) if (!scope.skip(s.key.split('.')[0]!) && !(s.kind === 'document' ? s.permission : s.entity.permissions.read)) out.push(`UAR_SCREEN_UNGUARDED ${s.key}: no read permission — declare one on the ${s.kind === 'document' ? 'screen' : 'entity'}`);
   return [...new Set(out)].sort();
 }
 

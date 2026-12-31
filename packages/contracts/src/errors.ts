@@ -112,6 +112,12 @@ export const ERROR_REASONS = {
   DB_IN_USE: 'Xoá một mã còn dữ liệu khác trỏ tới',
   DB_REFERENCE_MISSING: 'Tham chiếu tới mã chưa khai báo',
   // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — vai chạy không có quyền trên bảng nào (sau khôi phục, chưa migrate apply với APP_RUNTIME_ROLE)
+  // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — PostgreSQL hết chỗ đĩa (SQLSTATE 53100): trước đây ra 500 INTERNAL_ERROR không lý do (L-317)
+  DB_DISK_FULL: 'Đĩa của CSDL đã đầy (SQLSTATE 53100): giải phóng hoặc mở rộng đĩa của PostgreSQL rồi thử lại; đọc vẫn chạy',
+  // [2026-12-31 04:07 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — CSDL không trả lời trong hạn (treo, mạng đen): trước đây yêu cầu và readiness chờ mãi (L-324)
+  DB_TIMEOUT: 'CSDL không trả lời trong hạn (DB_CONNECT_TIMEOUT_MS / DB_STATEMENT_TIMEOUT_MS / DB_READY_TIMEOUT_MS): kiểm PostgreSQL còn chạy và tới được, rồi thử lại',
+  // [2026-12-31 06:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — L-380 — PostgreSQL hết chỗ kết nối (SQLSTATE 53300 too_many_connections): trước đây ra 500 INTERNAL_ERROR không lý do
+  DB_TOO_MANY_CONNECTIONS: 'CSDL hết chỗ kết nối (SQLSTATE 53300, max_connections): tìm chương trình đang giữ kết nối (pg_stat_activity), giảm pool hoặc tăng max_connections, rồi thử lại',
   RUNTIME_ROLE_NO_GRANTS: 'Vai chạy của app chưa có quyền trên bảng nào (sau khôi phục): chạy bizcity migrate apply với APP_RUNTIME_ROLE',
   // [2026-11-09 10:44 PM Johnny Chu - Chu Hoàng Anh] PHASE-022 — S022-21 (BIZCITY-ERRORS 1.6.0 §4c, chủ dự án duyệt): mã chi tiết theo vùng; nối chỗ ném ở PR của chủ tệp
   // Chứng từ, phiên bản

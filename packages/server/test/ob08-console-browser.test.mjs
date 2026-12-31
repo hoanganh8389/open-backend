@@ -13,6 +13,7 @@ import { findBrowser, launch, guardFile } from './fixtures/cdp.mjs';
 import { mkdtempSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module'; // [2026-12-31 01:58 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — pg for the step-up reset
 
 const BIN = findBrowser();
 const skip = noDb || (BIN ? false : 'no Chromium browser found (set BROWSER to Edge or Chrome)');
@@ -33,8 +34,7 @@ before(async () => {
   const F = await import('./fixtures/console-fixture.mjs');
   const who = await F.seedConsoleApp(url);
   dbUrl = url; owner = who.owner;
-  // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — one pending app migration, so the plan screen has a row from the start
-  writeFileSync(path.join(migDir, '0001_obc_g7.sql'), 'CREATE TABLE IF NOT EXISTS obc_g7 (id int);\n');
+  // [2026-12-31 12:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — no pending migration here: since L-307 a pending one holds every other write, so the m tests add it themselves, after the other writes
   // [2026-12-30 06:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — dead deliveries of the job obc.export (2) and the subscriber obc.audit-copy (1), so p3b and the Jobs badge have rows
   await F.seedDead(url, { consumer: 'obc.export', type: 'core.jobs.run', n: 2, error: `boom-g5 ${'x'.repeat(300)} tail-g5` });
   await F.seedDead(url, { consumer: 'obc.audit-copy', n: 1, error: 'boom-g5-audit' });
@@ -78,8 +78,6 @@ const SCREENS = [
     empty: (d) => ({ ...d, items: [], nextCursor: null }), emptyText: 'No domain event yet' },
   // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — m2 plan (m4 states)
   // [2026-12-30 07:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — intercepts follow the route move to /api/v1/migrations/* (#1252)
-  { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
-    empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' },
   { frame: 'p4 Logs', hash: '#/logs', url: '*/api/v1/system/inspect/traces*', perm: 'devtools:read', ready: text('Inspector mode'),
     empty: (d) => ({ ...d, enabled: false, traces: [] }), emptyText: 'The inspector is off on this server' },
   // [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b evidence list
@@ -97,7 +95,8 @@ async function open(s, stage, handler) {
   return off;
 }
 
-for (const s of SCREENS) {
+// [2026-12-31 12:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — the four states of one screen, as a function: SCREENS here, the Migrations screen (M2) later with its pending file
+function p7Tests(s) {
   test(`p7 ${s.frame}: loading, then ready from the real server`, { skip, timeout: TEST_MS }, async () => {
     const held = [];
     const off = await open(s, 'Request', (p, api) => { held.push(api); });
@@ -134,6 +133,7 @@ for (const s of SCREENS) {
     } finally { await off(); }
   });
 }
+for (const s of SCREENS) p7Tests(s);
 
 // [2026-12-30 01:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 cancel — p2 in the browser: Run now names the event; "Cancel this run…" opens the cancel sheet with it; the button stays off until ticked; a mistake is said in the sheet
 const btn = (scope, label) => `[...document.querySelectorAll('${scope} button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
@@ -243,6 +243,189 @@ test('G6 recent: polled every 5 s, new events appear; Pause / Resume, hidden tab
   await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('Type: core.jobs.run')} && ${main('td[data-l="From module"]')}`, 'F5 keeps the filter');
   await b.js(`(location.hash = '#/api', true)`);
 });
+
+// [2026-12-31 01:58 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — the console's Users screen is the core's web-shell screen on core.users.* (createServer({ auth: true }) mounts
+//   them, #1293): the list from the real server, the four states of its read, one user's page, lock with a reason and the admin's password (step-up), unlock, create with a
+//   temporary password (step-up, shown once). The admin's step-up time is cleared in the database first, so the core really asks for the password. Runs before the m tests
+//   (their pending migration holds every other write).
+const usersUrl = '*/api/v1/users?*';
+const pgc = async (q, v = []) => { const c = new (createRequire(new URL('../../platform/package.json', import.meta.url))('pg').Client)({ connectionString: dbUrl }); await c.connect(); try { return (await c.query(q, v)).rows; } finally { await c.end(); } };
+const noStepUp = () => pgc("UPDATE user_sessions s SET step_up_at = NULL FROM users u WHERE u.id = s.user_id AND u.email = 'owner@main.local'");
+const uval = (sel, v) => b.js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true })); return true; })()`);
+const inDialog = (s2) => `(document.querySelector('[role=dialog]')?.innerText ?? '').includes(${JSON.stringify(s2)})`;
+const dialogBtn = (label) => `[...document.querySelectorAll('[role=dialog] button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
+const openUsers = async () => { await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page'); await b.js(`(location.hash = '#/users', true)`); };
+const rowBtn = (email, label) => `[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes(${JSON.stringify(email)}))?.querySelectorAll('button') && [...[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes(${JSON.stringify(email)})).querySelectorAll('button')].find((x) => x.innerText.trim() === ${JSON.stringify(label)})`;
+
+test('LF-04 users: the menu has Users and the screen lists the tenant\'s users from core.users.list (no "not on this instance")', { skip, timeout: TEST_MS }, async () => {
+  assert.ok(await b.js(`!!document.querySelector('.oc-nav a[href="#/users"]')`), 'Users in the menu for the admin');
+  await openUsers();
+  await b.until(`${text('reader@main.local')} && ${text('owner@main.local')}`, 'users list');
+  assert.ok(!(await b.js(text('Not on this instance'))), 'the placeholder is gone');
+});
+
+test('LF-04 users: empty, error with code and request id, no permission — on the real list read', { skip, timeout: TEST_MS }, async () => {
+  const s = { url: usersUrl, hash: '#/users' };
+  let off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: [] }); });
+  try { await b.until(`${main('.bz-state-empty')} || ${text('No other users yet')}`, 'users empty'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-lf04-500' } }));
+  try { await b.until(`${text('INTERNAL_ERROR')} && ${text('req-lf04-500')}`, 'users error'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-lf04-403' } }));
+  try { await b.until(`${main('.bz-state-denied')} || ${text('req-lf04-403')}`, 'users denied'); assert.ok(!(await b.js(text('reader@main.local'))), 'no row on a refusal'); } finally { await off(); }
+  await openUsers(); await b.until(text('reader@main.local'), 'ready again');
+});
+
+test('LF-04 users: one user\'s page from core.users.get, back to the list', { skip, timeout: TEST_MS }, async () => {
+  const [reader] = await pgc("SELECT id::text AS id FROM users WHERE email = 'reader@main.local'");
+  await b.js(`(location.hash = '#/users/${reader.id}', true)`);
+  await b.until(`location.hash === '#/users/${reader.id}' && ${text('reader@main.local')} && !!document.querySelector('.oc-main .bz-udetail, .oc-main [class*=udetail]')`, 'user page');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${text('reader@main.local')} && location.hash === '#/users/${reader.id}'`, 'F5 keeps the user page');
+});
+
+test('LF-04 users: lock asks for a reason and, when the core says so, the admin\'s password (step-up); the row turns locked; unlock needs a reason only', { skip, timeout: TEST_MS }, async () => {
+  await noStepUp();
+  await openUsers(); await b.until(text('reader@main.local'), 'list');
+  await b.js(`(${rowBtn('reader@main.local', 'Lock…')}.click(), true)`);
+  await b.until(`!!document.querySelector('#bz-lock-reason')`, 'lock sheet');
+  await uval('#bz-lock-reason', 'LF-04 browser test lock');
+  await b.js(`(${dialogBtn('Lock account')}.click(), true)`);
+  await b.until(`!!document.querySelector('#bz-lock-pw')`, 'the core asked for the password (step-up)');
+  await uval('#bz-lock-pw', owner.password);
+  await b.js(`(${dialogBtn('Lock account')}.click(), true)`);
+  await b.until(`!document.querySelector('#bz-lock-reason')`, 'sheet closed after lock');
+  const [r1] = await pgc("SELECT is_active FROM users WHERE email = 'reader@main.local'");
+  assert.equal(r1.is_active, false, 'locked in the database');
+  await b.until(`${rowBtn('reader@main.local', 'Unlock…')} !== undefined || [...document.querySelectorAll('.oc-main tr')].some((r) => r.innerText.includes('reader@main.local') && /Unlock/.test(r.innerText))`, 'row offers unlock');
+  await b.js(`([...[...document.querySelectorAll('.oc-main tr')].find((r) => r.innerText.includes('reader@main.local')).querySelectorAll('button')].find((x) => /^Unlock/.test(x.innerText.trim())).click(), true)`);
+  await b.until(`!!document.querySelector('#bz-lock-reason')`, 'unlock sheet');
+  assert.ok(!(await b.js(`!!document.querySelector('#bz-lock-pw')`)), 'no password field for unlock');
+  await uval('#bz-lock-reason', 'LF-04 browser test unlock');
+  await b.js(`(${dialogBtn('Unlock')}.click(), true)`);
+  await b.until(`!document.querySelector('#bz-lock-reason')`, 'sheet closed after unlock');
+  const [r2] = await pgc("SELECT is_active FROM users WHERE email = 'reader@main.local'");
+  assert.equal(r2.is_active, true, 'unlocked in the database');
+});
+
+test('LF-04 users: create with a temporary password — step-up asked, the password shown once, the new user listed; no unit scope offered', { skip, timeout: TEST_MS }, async () => {
+  await noStepUp();
+  await openUsers(); await b.until(text('reader@main.local'), 'list');
+  await b.js(`([...document.querySelectorAll('.oc-main button')].find((x) => x.innerText.trim() === '＋ Create user').click(), true)`);
+  await b.until(`!!document.querySelector('#bz-inv-email') && !!document.querySelector('#bz-inv-role option[value="obc_reader"]')`, 'create sheet with roles');
+  await uval('#bz-inv-email', 'lf04-new@main.local'); await uval('#bz-inv-name', 'LF04 New'); await uval('#bz-inv-role', 'obc_reader');
+  await b.js(`(${dialogBtn('Create user')}.click(), true)`);
+  await b.until(`!!document.querySelector('#bz-inv-pw')`, 'the core asked for the password (step-up)');
+  const scopes = await b.js(`[...document.querySelectorAll('[role=dialog] select')].filter((s) => /scope|phạm vi/i.test(s.getAttribute('aria-label') ?? '')).flatMap((s) => [...s.options].map((o) => o.value)).filter(Boolean)`);
+  assert.deepEqual(scopes, ['tenant'], 'only the whole tenant: no unit to pick');
+  await uval('#bz-inv-pw', owner.password);
+  await b.js(`(${dialogBtn('Create user')}.click(), true)`);
+  await b.until(inDialog('Temporary password — shown once'), 'temporary password shown once');
+  await b.js(`(${dialogBtn('Done')}.click(), true)`);
+  await b.until(text('lf04-new@main.local'), 'the new user in the list');
+  const [n] = await pgc("SELECT must_change_password FROM users WHERE email = 'lf04-new@main.local'");
+  assert.equal(n.must_change_password, true, 'must change the temporary password');
+  await b.js(`(location.hash = '#/api', true)`);
+});
+
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — the console's Roles screen is the core's web-shell screen on core.roles.* (mounted with auth, #1293): the list and matrix from
+//   the real server, the states of its read, and a change that opens a high-risk permission: the core asks for step-up (#1163), the console asks for the password
+//   (a wrong one is said and asked again), sends core.auth.step-up, then the same save again. The admin's step-up time is cleared first. Before the m tests.
+// L-312 guard: every group and item of the console menu, written out here (not read from NAV), is in the built menu for the owner.
+const MENU = [['Data', ['Collections', 'Modules', 'Migrations']], ['Access', ['Users', 'Roles', 'Rules']], ['Operate', ['Files', 'Jobs', 'Events', 'Logs', 'API Playground']],
+  ['Instance', ['Settings', 'API (OpenAPI)']]];
+test('L-312 guard: the built console menu has every group and every item, in order', { skip, timeout: TEST_MS }, async () => {
+  const got = await b.js(`(() => { const out = []; for (const el of document.querySelector('.oc-nav').children) { if (el.classList.contains('oc-grp')) out.push([el.innerText.trim(), []]); else if (el.tagName === 'A') out.at(-1)?.[1].push(el.innerText.trim()); } return out; })()`);
+  assert.deepEqual(got.map(([g, items]) => [g.toLowerCase(), items]), MENU.map(([g, items]) => [g.toLowerCase(), items]));
+});
+
+const rolesUrl = '*/api/v1/roles';
+test('Roles: the menu has Roles and the screen lists the roles from core.roles.list with the matrix of one role (no "not on this instance")', { skip, timeout: TEST_MS }, async () => {
+  await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page');
+  await b.js(`(location.hash = '#/roles?role=r-support', true)`);
+  await b.until(`${text('Support agent')} && !!document.querySelector('.oc-main .bz-roles-matrix tr[data-perm]')`, 'roles list + matrix');
+  assert.ok(!(await b.js(text('Not on this instance'))), 'the placeholder is gone');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && location.hash === '#/roles?role=r-support' && !!document.querySelector('.oc-main .bz-roles-detail[data-role="r-support"]')`, 'F5 keeps the role');
+});
+
+test('Roles: empty, error with code and request id, no permission — on the real list read', { skip, timeout: TEST_MS }, async () => {
+  const s = { url: rolesUrl, hash: '#/roles' };
+  let off = await open(s, 'Response', async (p, api) => { const real = await api.body(); await api.fulfill(200, { ...real, data: { ...real.data, roles: [] } }); });
+  try { await b.until(text('No roles yet.'), 'roles empty'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(500, { ok: false, error: { code: 'INTERNAL_ERROR', message: 'Something broke on the server', requestId: 'req-roles-500' } }));
+  try { await b.until(`${text('INTERNAL_ERROR')} && ${text('req-roles-500')}`, 'roles error'); } finally { await off(); }
+  off = await open(s, 'Request', (p, api) => api.fulfill(403, { ok: false, error: { code: 'FORBIDDEN', message: 'Not allowed', requestId: 'req-roles-403' } }));
+  try { await b.until(`${main('.bz-state-denied')} || ${text('req-roles-403')}`, 'roles denied'); assert.ok(!(await b.js(text('Support agent'))), 'no role on a refusal'); } finally { await off(); }
+});
+
+test('Roles: a change that opens a high-risk permission — the core asks for step-up, the console asks for the password (wrong one said), then the same save goes through', { skip, timeout: TEST_MS }, async () => {
+  await noStepUp();
+  await b.js(`(location.hash = '#/api', true)`); await b.until(text('action'), 'neutral page');
+  await b.js(`(location.hash = '#/roles?role=r-support', true)`);
+  await b.until(`!!document.querySelector('.oc-main .bz-roles-detail[data-role="r-support"] tr[data-perm] [data-cell=allow] button')`, 'editable matrix');
+  const perm = await b.js(`(() => { const r = [...document.querySelectorAll('.oc-main .bz-roles-detail tr[data-perm]')].find((tr) => /\\bhigh\\b/i.test(tr.innerText) && tr.querySelector('[data-cell=allow] button:not([disabled])[aria-pressed=false]')); return r ? r.dataset.perm : null; })()`);
+  assert.ok(perm, 'a high-risk permission the owner holds and r-support does not');
+  await b.js(`(document.querySelector('.oc-main tr[data-perm="${perm}"] [data-cell=allow] button').click(), true)`);
+  await b.js(`(document.querySelector('.oc-main [data-act=review]').click(), true)`);
+  await b.until(`!!document.querySelector('#bz-roles-reason')`, 'save sheet');
+  await uval('#bz-roles-reason', 'ROLES browser test: open a high-risk permission');
+  await b.js(`(document.querySelector('[data-act=save]').click(), true)`);
+  await b.until(`!!document.querySelector('input[name=stepUpPassword]')`, 'the console asks for the password (the core asked for step-up)');
+  await uval('input[name=stepUpPassword]', 'not-the-password');
+  await b.js(`(${dialogBtn('Continue')}.click(), true)`);
+  await b.until(`${text('Wrong password')} && !!document.querySelector('input[name=stepUpPassword]')`, 'a wrong password is said, asked again');
+  await uval('input[name=stepUpPassword]', owner.password);
+  await b.js(`(${dialogBtn('Continue')}.click(), true)`);
+  await b.until(`!document.querySelector('input[name=stepUpPassword]') && !document.querySelector('#bz-roles-reason')`, 'saved, sheets closed');
+  const rows = await pgc("SELECT r.permission FROM tenant_role_rules r JOIN tenant_roles t ON t.id = r.tenant_role_id AND t.tenant_id = r.tenant_id WHERE t.code = 'r-support' AND r.effect = 'allow' AND r.removed_at IS NULL AND r.permission = $1", [perm]);
+  assert.equal(rows.length, 1, `r-support now allows ${perm} in the database`);
+  await pgc("UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE email = 'owner@main.local'");
+  await b.js(`(location.hash = '#/api', true)`);
+});
+
+// ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
+// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
+//   a row opens below with its changes (never in the list), Clear filters
+test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
+  // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — count list rows only (the opened record has its own tables)
+  const rows = `document.querySelectorAll('.oc-main table.oc-evlist tbody tr').length`;
+  const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
+  const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
+  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/logs?tab=evidence', true)`);
+  await b.until(`${text('obc.g7.probe')} && ${rows} === 50`, 'first page of 50');
+  assert.ok(!(await b.js(text('g7-after-value'))), 'the written value is not in the list');
+  await b.js(`(${btn('.oc-main', 'Load 50 more')}.click(), true)`);
+  await b.until(`${rows} > 50`, 'the next page appended');
+  // a filter replaces the history entry and lives in the URL
+  const h0 = await b.js('history.length');
+  await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
+  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main table.oc-evlist tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
+  assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
+  assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
+  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
+  assert.equal(await b.js(`document.querySelector('.oc-evf [name=ok]').value`), 'false');
+  // "From" after "To" is said in place, nothing is listed
+  await setVal('from', '2026-12-31T00:00'); await setVal('to', '2026-12-30T00:00'); await apply();
+  await b.until(text('"From" must be before "To".'), 'from/to said in place');
+  await setVal('from', ''); await setVal('to', ''); await apply();
+  await b.until(`!location.hash.includes('from=') && ${rows} === 2`, 'back to the refused rows');
+  // open a row: the URL keeps the filters, the record shows its changes with the hash check
+  await b.js(`(document.querySelector('.oc-main a.oc-evopen').click(), true)`);
+  await b.until(`/ev=\\d+/.test(location.hash) && location.hash.includes('ok=false') && ${text('g7-after-value')} && ${text('Changes')}`, 'the record opened below the list');
+  assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-sel')`), 'the opened row is marked');
+  // clear filters keeps the opened record, lists everything again
+  await b.js(`(${btn('.oc-evf', 'Clear filters')}.click(), true)`);
+  await b.until(`!location.hash.includes('ok=') && !location.hash.includes('action=') && /ev=\\d+/.test(location.hash) && ${rows} === 50`, 'filters cleared');
+});
+
+// [2026-12-31 12:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 SCHEMA-HOLD-ALLOW — the Migrations screen and the m1–m5 flows run after every other write: from here one app migration is pending (L-307 holds other writes;
+//   login and core.migrations.* still pass). M2 is checked for its four states here, and at phone width with the rest.
+const M2 = { frame: 'm2 Migrations', hash: '#/migrations', url: '*/api/v1/migrations/plan*', perm: 'devtools:read', ready: `(${text('0001_obc_g7.sql')} || ${text('0099_obc_g7z.sql')})`, // 0001 until the m3 flow applies it, then 0099
+    empty: (d) => ({ ...d, pending: [], drafts: [], blocked: false }), emptyText: 'Nothing to change' };
+test('m2 setup: one pending app migration, so the plan has a row', { skip }, () => {
+  writeFileSync(path.join(migDir, '0001_obc_g7.sql'), 'CREATE TABLE IF NOT EXISTS obc_g7 (id int);\n');
+});
+p7Tests(M2);
 
 // [2026-12-30 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5 — the flows of m1–m5 on the real server (dev profile): typed confirmation + step-up (the server's 403 answered once, then the password goes inline),
 //   a stale plan (a file added while the sheet is open), a new collection end to end (draft → files written → promoted → applied), the field errors, production and read-only, Q4 from Schema
@@ -359,40 +542,25 @@ test('m5 phone: the draft sheet from the bottom; each field a labelled card; inp
   } finally { await b.viewport(1400, 900); }
 });
 
-// ---- p8 phone ---------------------------------------------------------------------------------------------------------------------------------
-// [2026-12-30 08:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: filters live in the URL (a change replaces the history entry, F5 keeps it), 50 per page + "Load 50 more", "From" after "To" is said in place,
-//   a row opens below with its changes (never in the list), Clear filters
-test('G7 evidence list: filters in the URL, F5, Load 50 more, from/to check, open a row, clear', { skip, timeout: TEST_MS }, async () => {
-  // [2026-12-30 11:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — count list rows only (the opened record has its own tables)
-  const rows = `document.querySelectorAll('.oc-main table.oc-evlist tbody tr').length`;
-  const setVal = (name, v) => b.js(`(() => { const el = document.querySelector('.oc-evf [name=${name}]'); const P = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(P, 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; })()`);
-  const apply = () => b.js(`(${btn('.oc-evf', 'Apply')}.click(), true)`);
-  await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = '#/logs?tab=evidence', true)`);
-  await b.until(`${text('obc.g7.probe')} && ${rows} === 50`, 'first page of 50');
-  assert.ok(!(await b.js(text('g7-after-value'))), 'the written value is not in the list');
-  await b.js(`(${btn('.oc-main', 'Load 50 more')}.click(), true)`);
-  await b.until(`${rows} > 50`, 'the next page appended');
-  // a filter replaces the history entry and lives in the URL
-  const h0 = await b.js('history.length');
-  await setVal('action', 'obc.g7.refused'); await setVal('ok', 'false'); await apply();
-  await b.until(`location.hash.includes('ok=false') && ${rows} === 2 && [...document.querySelectorAll('.oc-main table.oc-evlist tbody tr')].every((r) => r.innerText.includes('FORBIDDEN'))`, 'refused only');
-  assert.equal(await b.js('history.length'), h0, 'a filter change does not push history');
-  assert.ok(await b.js(text('apikey:2')) && !(await b.js(text('apikey:apikey:2'))), 'the actor as written');
-  await b.cdp('Page.reload'); await b.until(`!!document.querySelector('.oc-nav') && ${rows} === 2`, 'F5 keeps the filter');
-  assert.equal(await b.js(`document.querySelector('.oc-evf [name=ok]').value`), 'false');
-  // "From" after "To" is said in place, nothing is listed
-  await setVal('from', '2026-12-31T00:00'); await setVal('to', '2026-12-30T00:00'); await apply();
-  await b.until(text('"From" must be before "To".'), 'from/to said in place');
-  await setVal('from', ''); await setVal('to', ''); await apply();
-  await b.until(`!location.hash.includes('from=') && ${rows} === 2`, 'back to the refused rows');
-  // open a row: the URL keeps the filters, the record shows its changes with the hash check
-  await b.js(`(document.querySelector('.oc-main a.oc-evopen').click(), true)`);
-  await b.until(`/ev=\\d+/.test(location.hash) && location.hash.includes('ok=false') && ${text('g7-after-value')} && ${text('Changes')}`, 'the record opened below the list');
-  assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-sel')`), 'the opened row is marked');
-  // clear filters keeps the opened record, lists everything again
-  await b.js(`(${btn('.oc-evf', 'Clear filters')}.click(), true)`);
-  await b.until(`!location.hash.includes('ok=') && !location.hash.includes('action=') && /ev=\\d+/.test(location.hash) && ${rows} === 50`, 'filters cleared');
+// [2026-12-31 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — o6 Source / State from core.module.list: the real answer with the G1 fields filled in (a static and a packed module, one degraded, one not loaded)
+test('G1 modules: static vs packed with digest and lock date, degraded, not loaded with the fix', { skip, timeout: TEST_MS }, async () => {
+  const sha = 'sha256:' + '9f3c' + '0'.repeat(58) + 'a1';
+  const s = { url: '*/api/v1/modules', hash: '#/modules' };
+  const off = await open(s, 'Response', async (p, api) => {
+    const real = await api.body();
+    const mods = real.data.modules.map((m, i) => (i === 0 ? { ...m, source: 'artifact', artifact: { file: `${m.key}-${m.version}.tgz`, sha256: sha, lockedAt: '2026-12-28T10:00:00.000Z' },
+      degraded: [{ need: 'mail', mode: 'hide', why: 'no mail port: email notifications off' }] } : { ...m, source: 'static' }));
+    await api.fulfill(200, { ...real, data: { ...real.data, modules: mods, notLoaded: [{ key: 'reports', source: 'artifact', version: '0.3.0', sha256: sha, reason: 'folder changed after install' }] } });
+  });
+  try {
+    await b.until(`${text('reports')} && ${text('not loaded')}`, 'not-loaded row');
+    assert.ok(await b.js(text('packed')) && await b.js(text('sha256:9f3c…a1')), 'packed with the short digest');
+    assert.ok(await b.js(text('degraded')) && await b.js(text('no mail port: email notifications off (mail: hide)')), 'degraded with its reason');
+    assert.ok(await b.js(text('folder changed after install')) && await b.js(text('bizcity module install reports-0.3.0.tgz')), 'the reason and how to fix it');
+    assert.ok(!(await b.js(text('pending (G1)'))), 'no placeholder left');
+    assert.ok(await b.js(`!!document.querySelector('.oc-main tr.oc-notloaded') && !document.querySelector('.oc-main tr.oc-notloaded button')`), 'nothing to switch on a module that did not load');
+  } finally { await off(); }
+  await b.js(`(location.hash = '#/api', true)`);
 });
 
 const layout = `(() => {
@@ -407,7 +575,7 @@ const layout = `(() => {
     minBtn: btns.length ? Math.min(...btns.map((x) => x.getBoundingClientRect().height)) : null, btns: btns.length };
 })()`;
 
-for (const s of SCREENS) {
+for (const s of [...SCREENS, M2]) {
   test(`p8 ${s.frame}: phone width collapses as the mockup shows; desktop keeps the table`, { skip, timeout: TEST_MS }, async () => {
     await b.viewport(1400, 900);
     await b.js(`(location.hash = '#/api', true)`); await b.js(`(location.hash = ${JSON.stringify(s.hash)}, true)`); await b.until(s.ready, `${s.frame} desktop`);

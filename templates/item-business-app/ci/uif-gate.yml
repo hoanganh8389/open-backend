@@ -8,9 +8,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: hoanganh8389/open-silk
-          path: .open-silk
+          repository: hoanganh8389/open-backend
+          path: .open-backend
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       # New app: --strict (no debt). Existing app: drop --strict and keep bizcity.uif-no.json (debt may only go down).
-      - run: node .open-silk/tools/kiem-uif-ung-dung.mjs --app . --strict
+      - run: node .open-backend/tools/kiem-uif-ung-dung.mjs --app . --strict

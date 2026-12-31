@@ -2,7 +2,7 @@
   "schema": "journey-evidence@1",
   "journey": "J05",
   "stepsHash": "aabcbfc8c718a6567f083c1d44e1aa62ad72773930ea0e544d5de1cff3808fb5",
-  "measuredAt": "2026-12-30T16:43:09.463Z",
+  "measuredAt": "2026-12-30T17:12:57.482Z",
   "artifact": {
     "source": "github-release",
     "repo": "hoanganh8389/open-backend",
@@ -77,7 +77,7 @@
     ]
   },
   "source": {
-    "commit": "218bac1c08630dd6e524774c2cc45b61591e68ae",
+    "commit": "73076c10c02c6405f0f1e2f28943ecafb9893a13",
     "dirty": false,
     "runner": "tools/journey-run.mjs",
     "consumerScript": "tools/journey-consumer.mjs"
@@ -111,7 +111,7 @@
         "recordsCarryAUnit": false
       },
       "detail": "failed: userCreated, roleScopedToUnitA, unitsExist, recordsCarryAUnit — GET /api/v1/roles → 404 (0 roles), role used staff (no role list); POST /api/v1/users → 404 NOT_FOUND; scoped assignment (org_unit 1) → 0 ; user / role routes in openapi.json: none; unit routes: none; a unit field on any entity: none (1 entities)",
-      "ms": 215
+      "ms": 749
     },
     {
       "id": "own-scope",
@@ -137,7 +137,7 @@
         "aProtectedFieldExists": false
       },
       "detail": "failed: secondUserExists, aProtectedFieldExists — second user: none (two-scopes could not create one); GET /api/v1/meta/entities → 200; fields marked sensitive: 0. The app the release creates has one collection (hello.note: title, body) and no protected field",
-      "ms": 7
+      "ms": 19
     }
   ],
   "result": "fail",

@@ -2,7 +2,7 @@
 //   (chuỗi `&&` cũ của test:chuoi cho qua — đỏ trước), không nhầm "0 FAIL" là lỗi, SKIP khi thiếu bizcity-platform không phải ĐẠT (--strict ⇒ hỏng).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -183,4 +183,95 @@ test('L-301 (2): máy kiểm cần CSDL — không có TEST_DATABASE_URL ⇒ SKI
   const r = spawnSync(process.execPath, [fileURLToPath(new URL('../../../tools/kiem-console-csdl.mjs', import.meta.url))], { encoding: 'utf8', env });
   assert.equal(r.status, C.MA_SKIP, r.stdout);
   assert.match(r.stdout, /SKIP — không có TEST_DATABASE_URL/);
+});
+
+// [2026-12-31 04:03 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CODE (a, OB-L0 duyệt) — thiếu node_modules của bộ phân tích ⇒ cổng tự `npm ci` theo lockfile rồi chạy (trước: SKIP mãi, L-322);
+//   cài hỏng ⇒ SKIP kèm lý do (không ĐẠT; --strict ⇒ hỏng); đã cài ⇒ không cài lại. Phụ thuộc giả là `file:` (không cần mạng).
+/** Thư mục công cụ giả: package.json + lockfile (một phụ thuộc file:), máy kiểm in "ĐẠT" khi đã cài, "dep: missing" khi chưa. */
+function dungCongCu(lockHong = false) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'kiem-tm-cai-'));
+  const tools = path.join(dir, 'tools-gia');
+  mkdirSync(path.join(tools, 'dep'), { recursive: true });
+  writeFileSync(path.join(tools, 'dep', 'package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }));
+  writeFileSync(path.join(tools, 'package.json'), JSON.stringify({ name: 'tools-gia', private: true, devDependencies: { dep: 'file:./dep' } }));
+  const lock = spawnSync('npm install --package-lock-only --offline --no-audit --no-fund', { cwd: tools, shell: true, encoding: 'utf8' });
+  assert.equal(lock.status, 0, `${lock.stdout}${lock.stderr}`);
+  if (lockHong) writeFileSync(path.join(tools, 'package-lock.json'), '{ hỏng');
+  writeFileSync(path.join(dir, 'may.mjs'), `import { existsSync } from 'node:fs';\nconsole.log(existsSync(${JSON.stringify(path.join(tools, 'node_modules', 'dep', 'package.json'))}) ? 'đo xong — ĐẠT' : 'dep: missing');\n`);
+  writeFileSync(path.join(dir, 'ds.json'), JSON.stringify([{ ten: 'lean-gia', tep: 'may.mjs', muc: 'bao', caiNpm: 'tools-gia' }]));
+  return { tools, ds: path.join(dir, 'ds.json') };
+}
+
+test('LEAN-CODE (a): thiếu node_modules ⇒ cổng npm ci theo lockfile rồi chạy (không SKIP); lần sau không cài lại', { timeout: 300_000 }, () => {
+  const { tools, ds } = dungCongCu();
+  assert.equal(existsSync(path.join(tools, 'node_modules')), false);
+  const r = chayCong(ds);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /cài bộ phân tích theo lockfile: npm ci --prefix/);
+  assert.match(r.stdout, /✓ lean-gia .*ĐẠT/);
+  assert.match(r.stdout, /FAIL chặn 0 · SKIP 0 · PASS 1/);
+  assert.ok(existsSync(path.join(tools, 'node_modules', 'dep', 'package.json')), 'đã cài theo lockfile');
+  const lai = chayCong(ds);
+  assert.doesNotMatch(lai.stdout, /npm ci --prefix/, 'đã có node_modules ⇒ không cài lại');
+  assert.match(lai.stdout, /FAIL chặn 0 · SKIP 0 · PASS 1/);
+});
+
+test('LEAN-CODE (a): cài hỏng ⇒ SKIP kèm lý do, không ĐẠT; --strict ⇒ hỏng', { timeout: 300_000 }, () => {
+  const { ds } = dungCongCu(true);
+  const r = chayCong(ds);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /· lean-gia .*SKIP · npm ci hỏng \(thoát \d+\)/);
+  assert.match(r.stdout, /FAIL chặn 0 · SKIP 1 · PASS 0/);
+  assert.equal(chayCong(ds, '--strict').status, 1);
+});
+
+test('LEAN-CODE (a): kiem-lean-code trong danh sách thật tự cài tools/lean-code, vẫn mức báo', async () => {
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const m = DANH_SACH.find((x) => x.ten === 'kiem-lean-code --check');
+  assert.equal(m?.muc, 'bao', 'chủ chưa cho chặn: KHÔNG ĐẠT chỉ báo');
+  assert.equal(path.relative(fileURLToPath(new URL('../../../', import.meta.url)), m.caiNpm).replace(/\\/g, '/'), 'tools/lean-code');
+  assert.ok(existsSync(path.join(m.caiNpm, 'package-lock.json')), 'cài theo lockfile đã ghim, không thêm phụ thuộc');
+});
+
+// [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) — `kiem-lean-code --changed <gốc>` CHẶN: nợ mới / nợ tăng trong tệp PR đụng ⇒ cổng KHÔNG ĐẠT;
+//   quét đủ toàn repo (`--check`) vẫn mức báo (nợ cũ). Gốc = merge-base của HEAD với origin/main (hoặc `--base <ref>`); không xác định được ⇒ SKIP, không bao giờ ĐẠT.
+test('LEAN-CHANGED: kiem-lean-code --changed trong danh sách thật ở mức chặn, cần bizcity-platform, tự cài tools/lean-code; --check vẫn mức báo', async () => {
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const m = DANH_SACH.find((x) => x.ten === 'kiem-lean-code --changed');
+  assert.ok(m, 'đỏ trước: cổng chưa chạy --changed (PR thêm nợ trong tệp nó đụng vẫn ĐẠT)');
+  assert.equal(m.muc ?? 'chan', 'chan');
+  assert.equal(m.canNen, true);
+  assert.deepEqual(m.doi, ['--changed', '{base}']);
+  assert.equal(path.relative(fileURLToPath(new URL('../../../', import.meta.url)), m.caiNpm).replace(/\\/g, '/'), 'tools/lean-code');
+  assert.equal(DANH_SACH.find((x) => x.ten === 'kiem-lean-code --check')?.muc, 'bao');
+});
+
+test('LEAN-CHANGED: {base} thay bằng gốc đã xác định; máy kiểm in KHÔNG ĐẠT ⇒ FAIL chặn 1; gốc không có ⇒ SKIP (không ĐẠT, --strict hỏng)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'kiem-tm-base-'));
+  writeFileSync(path.join(dir, 'may.mjs'), `const b = process.argv[3]; console.log('goc=' + b); console.log(process.env.NO_MOI ? 'mới 0 — ĐẠT' : 'mới 1 — KHÔNG ĐẠT');\n`);
+  writeFileSync(path.join(dir, 'ds.json'), JSON.stringify([{ ten: 'lean-doi', tep: 'may.mjs', doi: ['--changed', '{base}'] }]));
+  const ds = path.join(dir, 'ds.json');
+  const sha = spawnSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', cwd: fileURLToPath(new URL('../../../', import.meta.url)) }).stdout.trim();
+  const hong = chayCong(ds, '--base', 'HEAD');
+  assert.equal(hong.status, 1, hong.stdout);
+  assert.match(hong.stdout, /✗ lean-doi .*KHÔNG ĐẠT/);
+  assert.match(hong.stdout, new RegExp(`goc=${sha}`), 'gốc là sha đã phân giải, không phải chữ {base}');
+  assert.match(hong.stdout, /FAIL chặn 1 · SKIP 0 · PASS 0/);
+  const khong = chayCong(ds, '--base', 'khong-co-ref-ob-l2-xyz');
+  assert.equal(khong.status, 0, khong.stdout);
+  assert.match(khong.stdout, /· lean-doi .*SKIP · không xác định được gốc so sánh/);
+  assert.equal(chayCong(ds, '--base', 'khong-co-ref-ob-l2-xyz', '--strict').status, 1);
+});
+
+test('LEAN-CHANGED: gốc mặc định = merge-base của HEAD với origin/main (main nếu thiếu origin/main)', async () => {
+  const { gocSoSanh } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const repo = mkdtempSync(path.join(tmpdir(), 'kiem-tm-goc-'));
+  const g = (...a) => { const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  g('init', '-q', '-b', 'main'); writeFileSync(path.join(repo, 'a.txt'), '1'); g('add', '-A'); g('commit', '-qm', 'a');
+  const goc = g('rev-parse', 'HEAD');
+  g('checkout', '-qb', 'nhanh'); writeFileSync(path.join(repo, 'a.txt'), '2'); g('commit', '-qam', 'b');
+  g('checkout', '-q', 'main'); writeFileSync(path.join(repo, 'b.txt'), '3'); g('add', '-A'); g('commit', '-qm', 'c'); g('checkout', '-q', 'nhanh');
+  assert.equal(gocSoSanh(repo), goc, 'không có origin/main ⇒ merge-base với main');
+  assert.equal(gocSoSanh(repo, 'main'), g('rev-parse', 'main'), '--base <ref> ⇒ sha của ref (bộ kiểm so ba chấm base...HEAD)');
+  assert.equal(gocSoSanh(repo, 'khong-co'), null);
 });
