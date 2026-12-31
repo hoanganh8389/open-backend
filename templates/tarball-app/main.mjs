@@ -2,7 +2,7 @@
 // [2026-12-07 11:50 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-01 — the whole bootstrap of an app on the released core. No copy of the core, no Fastify setup.
 import { createServer } from '@bizcity/server';
 import { fileURLToPath } from 'node:url';
-import { allModules, migrations } from './modules.mjs';
+import { allModules, migrations, orgUnits } from './modules.mjs';
 // [2026-12-29 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OPS-TENANT — the app's limited roles (viewer) before the server starts
 import './roles.mjs';
 
@@ -17,6 +17,8 @@ for (const x of skipped) console.error(`module ${x.key}: NOT LOADED — ${x.reas
 const server = await createServer({
   modules,
   migrations,
+  // [2026-12-31 05:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — actions of the unit tree (catalog.org-unit.*), none on a core without @bizcity/server/org-units
+  ...(orgUnits ? { actions: orgUnits.actions } : {}),
   root: fileURLToPath(new URL('.', import.meta.url)), // module code must live inside this folder (UAR-AT-05)
   service: 'tarball-app',
   openapi: true, // [2026-12-28 06:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — GET /api/v1/openapi.json: the actions a caller may call (core newer than 0.9.17; older cores ignore it)

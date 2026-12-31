@@ -21,10 +21,30 @@ import { DB_TIMEOUT_REMEDY } from '../db/timeouts.js';
 const DB_DISK_FULL_REMEDY = 'free or grow the disk of the PostgreSQL data directory (PGDATA), then retry; reads keep working while it is full';
 // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — answer of a database that cannot take the request now (503 NOT_READY, retryable), or null.
 //   53100: disk full; the transaction is already rolled back. BIZCITY_DB_TIMEOUT: checkout past DB_CONNECT_TIMEOUT_MS. 57014: cancelled by statement_timeout.
-function dbUnavailable(pgCode: string | undefined): { message: string; details: { reason: string; remedy: string; context: { step: string } } } | null {
-  if (pgCode === '53100') return { message: 'The database disk is full: writes are refused until space is freed', details: { reason: 'DB_DISK_FULL', remedy: DB_DISK_FULL_REMEDY, context: { step: 'db-disk' } } };
-  if (pgCode === 'BIZCITY_DB_TIMEOUT' || pgCode === '57014') return { message: 'The database did not answer in time', details: { reason: 'DB_TIMEOUT', remedy: DB_TIMEOUT_REMEDY, context: { step: 'db-timeout' } } };
-  return null;
+// [2026-12-31 06:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — L-380: 53300 too_many_connections (no connection slot left on the server) was a bare 500 INTERNAL_ERROR; now 503 NOT_READY DB_TOO_MANY_CONNECTIONS.
+//   One table instead of one branch per code (kiem-lean-code): code ⇒ answer.
+const DB_TOO_MANY_CONNECTIONS_REMEDY = 'PostgreSQL has no free connection slot (max_connections): find what holds the connections (pg_stat_activity), lower the pools or raise max_connections, then retry';
+type DbDown = { message: string; details: { reason: string; remedy: string; context: { step: string } } };
+const DISK_FULL: DbDown = { message: 'The database disk is full: writes are refused until space is freed', details: { reason: 'DB_DISK_FULL', remedy: DB_DISK_FULL_REMEDY, context: { step: 'db-disk' } } };
+const TIMED_OUT: DbDown = { message: 'The database did not answer in time', details: { reason: 'DB_TIMEOUT', remedy: DB_TIMEOUT_REMEDY, context: { step: 'db-timeout' } } };
+const NO_SLOT: DbDown = { message: 'The database has no free connection slot', details: { reason: 'DB_TOO_MANY_CONNECTIONS', remedy: DB_TOO_MANY_CONNECTIONS_REMEDY, context: { step: 'db-connections' } } };
+const DB_DOWN: ReadonlyMap<string, DbDown> = new Map([['53100', DISK_FULL], ['BIZCITY_DB_TIMEOUT', TIMED_OUT], ['57014', TIMED_OUT], ['53300', NO_SLOT]]);
+function dbUnavailable(pgCode: string | undefined): DbDown | null {
+  return (pgCode && DB_DOWN.get(pgCode)) || null;
+}
+// [2026-12-31 06:40 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — SQLSTATE with a fixed answer (database cannot take it now, check, unique, reference), out of the error handler (kiem-lean-code, no behaviour change)
+type PgAnswer = { code: ErrorCode; message: string; details: unknown; status?: number };
+const DB_TRIGGER_STEP = { context: { step: 'db-trigger' } };
+function pgAnswer(pgCode: string | undefined, message: string): PgAnswer | null {
+  const down = dbUnavailable(pgCode);
+  if (down) return { code: ERROR_CODES.NOT_READY, message: down.message, details: down.details };
+  if (pgCode === '23514') return { code: ERROR_CODES.POSTING_FAILED, message, details: withRemedy(ERROR_CODES.POSTING_FAILED, DB_TRIGGER_STEP) };
+  if (pgCode === '23505') return { code: ERROR_CODES.CONFLICT, message: 'Dữ liệu bị trùng (mã đã tồn tại)', details: { reason: 'DB_UNIQUE_VIOLATION' } };
+  if (pgCode !== '23503') return null;
+  // Xoá một mã còn dữ liệu khác trỏ tới.
+  return /update or delete/i.test(message)
+    ? { code: ERROR_CODES.CONFLICT, message: 'Mã đang được dùng ở dữ liệu khác nên không xoá được: bỏ tích theo dõi / đang dùng để ngừng', details: { reason: 'DB_IN_USE' } }
+    : { code: ERROR_CODES.VALIDATION, message: 'Tham chiếu tới mã chưa khai báo trong danh mục', details: { reason: 'DB_REFERENCE_MISSING' }, status: 422 };
 }
 
 /**
@@ -152,14 +172,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — L-317: disk full (53100) was a bare 500 INTERNAL_ERROR. Now 503 NOT_READY (retryable) with
     //   reason DB_DISK_FULL and what to do; the transaction is already rolled back by PostgreSQL, nothing half-written.
     // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — database disk full (L-317) and database timeout (L-324) in one helper; was two branches here (kiem-lean-code, no behaviour change)
-    { const down = dbUnavailable(pgCode); if (down) return send(ERROR_CODES.NOT_READY, down.message, down.details); }
-    if (pgCode === '23514') return send(ERROR_CODES.POSTING_FAILED, err.message, withRemedy(ERROR_CODES.POSTING_FAILED, dbStep));
-    if (pgCode === '23505') return send(ERROR_CODES.CONFLICT, 'Dữ liệu bị trùng (mã đã tồn tại)', withReason('DB_UNIQUE_VIOLATION'));
-    if (pgCode === '23503' && /update or delete/i.test(err.message)) {
-      // Xoá một mã còn dữ liệu khác trỏ tới.
-      return send(ERROR_CODES.CONFLICT, 'Mã đang được dùng ở dữ liệu khác nên không xoá được: bỏ tích theo dõi / đang dùng để ngừng', withReason('DB_IN_USE'));
-    }
-    if (pgCode === '23503') return send(ERROR_CODES.VALIDATION, 'Tham chiếu tới mã chưa khai báo trong danh mục', withReason('DB_REFERENCE_MISSING'), 422);
+    { const a = pgAnswer(pgCode, err.message); if (a) return send(a.code, a.message, a.details, a.status); }
     if (pgCode === 'P0001') {
       // RAISE EXCEPTION của trigger bảo vệ sổ / bằng chứng: câu đã viết cho người dùng, không phải lỗi hệ thống.
       return /không cân/i.test(err.message)

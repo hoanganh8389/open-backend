@@ -28,6 +28,9 @@ import { sql } from 'kysely';
 import type { Db } from './client.js';
 import { Errors } from '../core/errors.js';
 import { assertMigrationsReviewed } from './migration-safety.js'; // [2026-12-29 11:39 AM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04
+import { provideCapability } from '../core/capabilities.js';
+// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): migration riêng của module (schema mod_<khoá>) + quyền đọc khung nhìn bizcity_read.*
+provideCapability('db/module-db', 'data.read-views', 'data.migrations.module');
 
 const KEY_RE = /^[a-z][a-z0-9-]{1,31}$/;
 
@@ -131,6 +134,14 @@ async function ensureModuleDbFixed(c: Q, key: string, reads: string[] = []): Pro
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'S') AND c.relacl IS NULL`, [r.schema, r.rw]);
   for (const g of noAcl.rows) await c.query(g.q);
+  // [2026-12-31 05:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 lean — quyền khung nhìn đọc và quyền vai ứng dụng thành hai bước riêng (tệp đổi trong #1344), không đổi hành vi
+  await grantReadViews(c, r, reads);
+  await grantAppRoles(c, r);
+  return fixed;
+}
+
+/** Quyền đọc bizcity_read cho vai của module: USAGE + SELECT trên từng khung nhìn khai + SELECT đúng các cột khung nhìn dùng ở bảng gốc. */
+async function grantReadViews(c: Q, r: ReturnType<typeof moduleRoles>, reads: string[]): Promise<void> {
   const hasRead = (await c.query(`SELECT 1 FROM pg_namespace WHERE nspname = 'bizcity_read'`)).rowCount;
   if (hasRead) {
     await ddl(c, 'GRANT USAGE ON SCHEMA bizcity_read TO %I, %I', r.owner, r.rw);
@@ -150,13 +161,16 @@ async function ensureModuleDbFixed(c: Q, key: string, reads: string[] = []): Pro
       }
     }
   }
+}
+
+/** Vai ứng dụng (cấu hình) được SET ROLE sang vai rw của module; vai chưa có trên máy chủ ⇒ bỏ qua. */
+async function grantAppRoles(c: Q, r: ReturnType<typeof moduleRoles>): Promise<void> {
   // [2026-12-03 08:38 PM Johnny Chu - Chu Hoàng Anh] DX-P1 — vai ứng dụng lấy từ cấu hình, không viết cứng 'ketoan_app' (R-PLAT-1): SITE_APP_PARENT_ROLE (mặc định ketoan_app ⇒ open-ketoan
   //   như cũ) + DB_SET_ROLE khi app chạy dưới vai đó. Vai chưa có trên máy chủ ⇒ bỏ qua như trước.
   for (const appRole of new Set([env.SITE_APP_PARENT_ROLE, env.DB_SET_ROLE].filter((x): x is string => !!x))) {
     const has = (await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [appRole])).rowCount;
     if (has) await ddl(c, 'GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', r.rw, appRole);
   }
-  return fixed;
 }
 
 /**
