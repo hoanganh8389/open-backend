@@ -88,6 +88,9 @@ test('câu SQL treo ⇒ PostgreSQL huỷ theo statement_timeout, lượt hỏng 
 });
 
 test('trong giờ ⇒ xong bình thường; không khai timeoutMs ⇒ như cũ (không trần)', { skip }, async () => {
+  // [2026-12-31 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — the pool now has its own statement_timeout (DB_STATEMENT_TIMEOUT_MS, default 60 s, L-324):
+  //   the check compares with that pool value, not with '0'; what it proves is unchanged — the job's local 5 s limit does not stay on the connection.
+  const truoc = await db.transaction().execute(async (trx) => (await sql`SELECT current_setting('statement_timeout') AS v`.execute(trx)).rows[0].v);
   await xep(nhanh); await xep(khongTran);
   const r = await EV.dispatchOnce({ tenantId: t, consumers: ['ob12.nhanh', 'ob12.khong-tran'] });
   assert.equal(r.done, 2, JSON.stringify(r));
@@ -95,5 +98,6 @@ test('trong giờ ⇒ xong bình thường; không khai timeoutMs ⇒ như cũ (
   assert.equal(await hieuUng('khong-tran'), 1);
   // statement_timeout chỉ cục bộ giao dịch: kết nối trả về pool không mang trần
   const st = await db.transaction().execute(async (trx) => (await sql`SELECT current_setting('statement_timeout') AS v`.execute(trx)).rows[0].v);
-  assert.equal(st, '0');
+  assert.equal(st, truoc);
+  assert.notEqual(st, '5s');
 });
