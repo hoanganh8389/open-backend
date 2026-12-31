@@ -8,6 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { guardClient } from './site.js';
+import { systemRoleFor } from './runtime-role.js';
 
 /**
  * Temporary database handle: generated name, connection URL and a `drop` function.
@@ -38,6 +39,8 @@ export async function createScratchDatabase(adminUrl: string, prefix = 'bizcity_
     async drop() {
       if (dropped) return true;
       dropped = await run(`DROP DATABASE IF EXISTS ${quoteIdent(name)} WITH (FORCE)`).then(() => true, () => false);
+      // [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) — a restore by a non-superuser made this database's system role (0042): roles live on the whole server, drop it with the database
+      if (dropped) await run(`DROP ROLE IF EXISTS ${quoteIdent(systemRoleFor(name))}`).catch(() => {}); // nuot-loi: the database is gone; a role made by another login stays (admin option)
       return dropped;
     },
   };
