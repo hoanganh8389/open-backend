@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { tapErrors } from './lib/tap-errors.mjs';
+import { runSuite } from './lib/db-suite.mjs';
 
 const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const asJson = process.argv.includes('--json');
@@ -158,16 +158,11 @@ const rejected = (fn) => { try { fn(); return null; } catch (e) { return e; } };
 /* UIF-C8 [UIF-OS-4b], UIF-C9 [UIF-OS-4c] — cần CSDL: chạy bộ test thật, không tự dựng lại */
 // [2026-12-31 02:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — UIF-C16.retry (L-314): bộ test CSDL đỏ ⇒ in câu báo của assertion đỏ (có số đo) vào log cổng.
 //   Hàm đọc ở tools/lib/tap-errors.mjs. Trước chỉ in "bộ test thoát 1, fail=1" ⇒ ca đỏ của OB-L4 mất số đo khi log bị ghi đè. Đọc khối YAML "error:" của TAP; tối đa 3 lỗi, mỗi lỗi 600 ký tự.
+// [2026-12-31 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 — chấm ở tools/lib/db-suite.mjs: hết giờ là lỗi riêng có tên, mọi FAIL để lại tệp bằng chứng (đường dẫn in trong findings).
 function runDbSuite(id, file, minTests, what, { env = {}, timeout = 240000, after } = {}) {
   if (!process.env.TEST_DATABASE_URL) { add(id, 'SKIP', `không có TEST_DATABASE_URL — chưa chứng minh ${what} chạy thật trên PostgreSQL`); return; }
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', path.join(CORE, file)], { env: { ...process.env, ...env }, encoding: 'utf8', timeout });
-  const n = (k) => Number(new RegExp('^# ' + k + ' ([0-9]+)', 'm').exec(r.stdout ?? '')?.[1] ?? NaN);
-  const pass = n('pass'), fail = n('fail'), skip = n('skipped'), tests = n('tests');
-  const f = [];
-  if (r.status !== 0 || fail !== 0) f.push(`bộ test thoát ${r.status}, fail=${fail}${r.error ? ` (${r.error.code ?? r.error.message})` : ''}`, ...tapErrors(r.stdout).map((x) => `assertion đỏ: ${x}`));
-  if (!(tests >= minTests)) f.push(`chỉ chạy ${tests} test (cần ≥ ${minTests})`);
-  if (skip) f.push(`${skip} test bị bỏ qua — không tính là PASS`);
-  add(id, f.length ? 'FAIL' : 'PASS', f.length ? f.join('; ') : `${pass}/${tests} test PostgreSQL thật qua — ${what}${after ? after() : ''}`, f);
+  const r = runSuite({ id, file: path.join(CORE, file), minTests, what, env, timeout, after });
+  add(id, r.status, r.summary, r.findings);
 }
 runDbSuite('UIF-C8.record', 'packages/platform/test/item-record.test.mjs', 12, 'cổng ghi: AT04/05/06/07/08/10/11/12/15, dry-run, huỷ giao dịch, tách lô');
 runDbSuite('UIF-C10.guide', 'packages/platform/test/item-guide.test.mjs', 4, 'bốn mẫu của docs/guides/ITEM-LIFECYCLE.md chạy được: hàng hoá có đảo, CCDC có người giữ + serial, bảo toàn số lượng');
