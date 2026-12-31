@@ -43,6 +43,9 @@ export const DANH_SACH = [
   { ten: 'kiem-tien --check', tep: T('kiem-tien.mjs'), doi: ['--check'] },
   { ten: 'kiem-dem --check', tep: T('kiem-dem.mjs'), doi: ['--check'] },
   { ten: 'kiem-dau', tep: T('kiem-dau.mjs') },
+  // [2026-12-31 07:51 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 — thứ tự `build` gốc theo phụ thuộc workspace (#1350: server dựng trước catalog ⇒ cây sạch gãy); chặn, vài ms
+  { ten: 'kiem-thu-tu-build --self-test', tep: T('kiem-thu-tu-build.mjs'), doi: ['--self-test'] },
+  { ten: 'kiem-thu-tu-build', tep: T('kiem-thu-tu-build.mjs') },
   // [2026-12-30 07:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-299 — dấu xung đột merge (`<<<<<<<` / `>>>>>>>` / `|||||||` đầu dòng) trong tệp chữ được git theo dõi; chặn.
   //   #1245: một lần merge main để sót dấu trong CHANGELOG.md, đã commit + push mà cổng vẫn ĐẠT
   { ten: 'kiem-dau-xung-dot', tep: T('kiem-dau-xung-dot.mjs') },
