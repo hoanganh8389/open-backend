@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 12:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 bc03-template-helper -->
+- **personal-assets tests run on every core in the template's range again (L-328, STAB BC-03).** `ui.test.mjs` loaded the port-retry helper from the core, which published cores up to v0.9.18 do not have; the template now carries a minimal copy (`test/_port-retry.mjs`, kept compatible with the core's helper; a path outside the template folder is refused by TPL-5). DX-AT-03 reads the core version from its `packages/platform/package.json`: on ≥0.9.18 the core's RLS readiness check must pass; on older cores it may be absent, never anything but `pass` when present. Also: the doctor-ledger test still expected the old name "open-silk checkout" (red on every core since L-325), and the doctor's failure-ledger check asked its four operations one after another, so on a busy machine `run.mjs doctor` passed the 60 s the DX-AT-08 tests allow; the four lookups now run in parallel. Template digest and reuse receipt re-recorded.
+<!-- [2026-12-31 12:56 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slices 9–10 -->
+- **LF-11 slices 9–10 (tests only).** `lf11-compose-proxy.test.mjs` checks the template README's trusted-proxy advice on a running compose stack behind a TLS proxy: the gateway from the README command gives each client its own address in sessions and in the login throttle. `lf11-db-blackhole.test.mjs` (an OB15 check) drops traffic to PostgreSQL without closing connections: readiness and sign-in answer 503 `DB_TIMEOUT` in about 5 s with the defaults and recover after the heal. No code change: neither found a defect.
+
 <!-- [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED -->
 - **Cổng trước merge chặn nợ lean-code trong tệp PR đụng.** `kiem:truoc-merge` chạy thêm `kiem-lean-code --changed <gốc>` ở mức chặn (gốc = merge-base của HEAD với origin/main, hoặc `--base <ref>`): nợ mới hoặc nợ tăng trong tệp nhánh đổi ⇒ KHÔNG ĐẠT; không xác định được gốc / thiếu bizcity-platform ⇒ SKIP. Quét đủ toàn repo vẫn mức báo. Quy ước: lane đụng tệp nào trả nợ tệp đó (`tools/lean-code/README.md`, CONTRIBUTING). Test: `kiem-truoc-merge.test.mjs` (LEAN-CHANGED).
 
