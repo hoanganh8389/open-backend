@@ -282,7 +282,7 @@ export const dutySignAction = defineAction({
 export const dutyCarryAction = defineAction({
   id: 'core.duty.carry', title: 'Chuyển tiếp phần còn lại', permission: SIGNED_IN, effect: 'write', idempotency: 'required', sideEffects: ['documents'],
   input: DutyIn.extend({ revision: Version, reason: z.string().trim().min(3).max(500), dueAt: z.string().datetime({ offset: true }),
-    // [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — id nơi của ghế nhận dạng chữ (0041)
+    // [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — id nơi của ghế nhận dạng chữ (0043)
     to: z.object({ role: z.string().min(1).max(60), scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(SCOPE_ID_RE).optional() }) }).optional() }),
   output: DutyOut, expose: { http: { method: 'POST', path: '/api/v1/workspace/duties/:id/carry' } }, evidence: dutyEvidence,
   async handler(ctx, { id, seat, ...o }) {

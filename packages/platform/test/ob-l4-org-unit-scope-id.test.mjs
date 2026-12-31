@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Johnny Chu (Chu Hoàng Anh) / BizCity. GPL-2.0-or-later. See LICENSE.
-// [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — 0041: định danh phạm vi của lần gán vai / ghế là CHỮ (id số cũ và ULID của cây đơn vị catalog cùng đi được).
-//   Bản cài đang có dữ liệu (ở 0040, cột bigint) nâng lên 0041: giá trị cũ ra đúng chữ ('5' vẫn là '5'); chỉ mục "một lần gán đang mở" và trigger chỉ-thêm vẫn giữ;
+// [2026-12-31 03:23 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — 0043: định danh phạm vi của lần gán vai / ghế là CHỮ (id số cũ và ULID của cây đơn vị catalog cùng đi được).
+//   Bản cài đang có dữ liệu (ở 0040, cột bigint) nâng lên 0043: giá trị cũ ra đúng chữ ('5' vẫn là '5'); chỉ mục "một lần gán đang mở" và trigger chỉ-thêm vẫn giữ;
 //   quay lui khi còn id không phải số ⇒ dừng, nêu lý do (không cắt dữ liệu); quay lui rồi áp lại ⇒ như cũ.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,8 +9,8 @@ import pg from 'pg';
 import { csdlMoi, skip } from './_csdl.mjs';
 
 const url = await csdlMoi('oc_t_org_scope_id');
-const UP = readFileSync(new URL('../db/migrations/0041_platform_pham_vi_chu.sql', import.meta.url), 'utf8');
-const DOWN = readFileSync(new URL('../db/migrations/down/0041_platform_pham_vi_chu.sql', import.meta.url), 'utf8');
+const UP = readFileSync(new URL('../db/migrations/0043_platform_pham_vi_chu.sql', import.meta.url), 'utf8');
+const DOWN = readFileSync(new URL('../db/migrations/down/0043_platform_pham_vi_chu.sql', import.meta.url), 'utf8');
 const ULID = '01JH0000000000000000000ABC';
 let c;
 const q = (s, v) => c.query(s, v);
@@ -27,7 +27,7 @@ before(async () => {
 });
 after(async () => { await c?.end(); });
 
-test('0041: scope_id và seat_scope_id là chữ; id số và ULID đều nhận, khuôn lạ bị chặn', { skip }, async () => {
+test('0043: scope_id và seat_scope_id là chữ; id số và ULID đều nhận, khuôn lạ bị chặn', { skip }, async () => {
   assert.equal(await typeOf('user_role_assignments', 'scope_id'), 'text');
   assert.equal(await typeOf('entity_tasks', 'seat_scope_id'), 'text');
   assert.equal(await err(assign(2, 'org_unit', ULID)), 'OK');
@@ -37,10 +37,10 @@ test('0041: scope_id và seat_scope_id là chữ; id số và ULID đều nhận
   assert.equal(await err(seatTask('branch', 'a/b')), '23514', 'khuôn id ghế');
 });
 
-test('bản cài có dữ liệu ở 0040 nâng lên 0041: giá trị cũ ra đúng chữ, chỉ mục mở + trigger chỉ-thêm vẫn giữ', { skip }, async () => {
+test('bản cài có dữ liệu ở 0040 nâng lên 0043: giá trị cũ ra đúng chữ, chỉ mục mở + trigger chỉ-thêm vẫn giữ', { skip }, async () => {
   await q("DELETE FROM entity_tasks WHERE seat_scope_id !~ '^[0-9]+$'");
   // còn id ULID ⇒ quay lui dừng, nêu lý do; dữ liệu nguyên vẹn
-  await q('BEGIN'); await assert.rejects(q(DOWN), /0041 down.*không phải số/); await q('ROLLBACK');
+  await q('BEGIN'); await assert.rejects(q(DOWN), /0043 down.*không phải số/); await q('ROLLBACK');
   assert.equal(await typeOf('user_role_assignments', 'scope_id'), 'text');
   // bỏ dòng ULID (thu hồi không đủ: quay lui nhìn cả lịch sử) — chỉ trong CSDL thử, bỏ trigger chỉ-thêm tạm thời
   await q('ALTER TABLE user_role_assignments DISABLE TRIGGER USER'); await q("DELETE FROM user_role_assignments WHERE scope_id !~ '^[0-9]+$'"); await q('ALTER TABLE user_role_assignments ENABLE TRIGGER USER');
@@ -59,7 +59,7 @@ test('bản cài có dữ liệu ở 0040 nâng lên 0041: giá trị cũ ra đ�
   assert.equal(await err(assign(2, 'branch', '05')), 'OK', 'chữ khác ⇒ lần gán khác');
   assert.equal(await err(q("UPDATE user_role_assignments SET scope_id = '6' WHERE scope_id = '5'")), '23000', 'trigger chỉ-thêm');
   const before = (await q('SELECT count(*)::int n FROM user_role_assignments')).rows[0].n;
-  // áp lại 0041 vô hại; quay lui rồi áp lại vẫn đúng dữ liệu
+  // áp lại 0043 vô hại; quay lui rồi áp lại vẫn đúng dữ liệu
   await q(UP);
   await q('ALTER TABLE user_role_assignments DISABLE TRIGGER USER'); await q("DELETE FROM user_role_assignments WHERE scope_id = '05'"); await q('ALTER TABLE user_role_assignments ENABLE TRIGGER USER');
   await q(DOWN); await q(UP);

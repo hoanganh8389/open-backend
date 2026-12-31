@@ -54,7 +54,7 @@ after(async () => { clearPorts(); await db.destroy(); });
 const test = (name, opts, fn) => nodeTest(name, opts, () => withKnownTenant(db, t, fn));
 
 /** Câu SQL lõi dùng TRƯỚC S004-W2-9 (đọc thẳng branches / warehouses) — mốc để so. */
-// [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — scope_id là chữ từ 0041: mốc so id bảng app (bigint) dạng chữ, như app phải làm sau khi nâng
+// [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — scope_id là chữ từ 0043: mốc so id bảng app (bigint) dạng chữ, như app phải làm sau khi nâng
 const cauCu = async () => (await sql`
   WITH a AS (SELECT a.user_id::text AS user_id, a.scope_type, a.scope_id FROM user_role_assignments a WHERE a.tenant_id = ${t} AND a.revoked_at IS NULL AND a.scope_type IN ('branch', 'warehouse', 'org_unit'))
   SELECT a.user_id, b.code, a.scope_type, NULL::text AS nut FROM a JOIN branches b ON a.scope_type = 'branch' AND b.tenant_id = ${t} AND b.id::text = a.scope_id

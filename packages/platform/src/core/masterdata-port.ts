@@ -9,7 +9,7 @@ import type { Db } from '../db/client.js';
 import { definePort, findPort } from './ports.js';
 
 /**
- * Định danh (chữ: id số cũ hoặc ULID của cây đơn vị, 0041) cần tra, theo loại phạm vi của lần gán vai.
+ * Định danh (chữ: id số cũ hoặc ULID của cây đơn vị, 0043) cần tra, theo loại phạm vi của lần gán vai.
  * @bizcity-role CTR GRD
  */
 export interface OrgScopeIds { branch: readonly string[]; warehouse: readonly string[]; orgUnit: readonly string[] }

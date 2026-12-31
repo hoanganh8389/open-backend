@@ -25,7 +25,7 @@ copy of production before you switch.
 
 11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
 
-12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0041 on large `user_role_assignments` / `entity_tasks` tables, and, **before** taking this core, release your app with casts wherever its SQL compares `scope_id` or `seat_scope_id` with a bigint — on a fresh install core 0041 runs before your migrations (§9a; open-ketoan has seven spots listed there).
+12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0043 on large `user_role_assignments` / `entity_tasks` tables, and, **before** taking this core, release your app with casts wherever its SQL compares `scope_id` or `seat_scope_id` with a bigint — on a fresh install core 0043 runs before your migrations (§9a; open-ketoan has seven spots listed there).
 
 ## Breaking: what can stop working
 
@@ -121,7 +121,10 @@ login. No migration.
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
 
-### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0041, OB-L4 ORG-UNITS)
+### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0043, OB-L4 ORG-UNITS)
+
+<!-- [2026-12-31 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — renumbered 0041 ⇒ 0043 -->
+> **Number:** this file was drafted as 0041 and lands as **0043**, after H1's 0042, because a database built from main already has 0042. In multi-site mode, a file numbered below the newest applied one would be skipped without a word (L-381). Proof: `packages/platform/test/ob-l4-0043-after-0042.test.mjs` (`migrate apply` and `migrateSites` both apply exactly 0043 to a main database).
 
 <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS -->
 Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
@@ -132,10 +135,10 @@ Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
   `COALESCE(scope_id, '')`; the guard that refuses changing `scope_id` keeps working.
 - **Lock and time.** `ALTER COLUMN … TYPE` rewrites both tables under an `ACCESS EXCLUSIVE` lock: reads and writes of role assignments and
   tasks wait until it finishes. On a large table, run `migrate` in a maintenance window.
-- **⚠ YOUR OWN SQL BREAKS — FIX IT BEFORE YOU TAKE A CORE WITH 0041.** <!-- [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — mục phá vỡ nói rõ chỗ app phải sửa trước khi nâng lõi -->
+- **⚠ YOUR OWN SQL BREAKS — FIX IT BEFORE YOU TAKE A CORE WITH 0043.** <!-- [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — mục phá vỡ nói rõ chỗ app phải sửa trước khi nâng lõi -->
   Any SQL that compares `user_role_assignments.scope_id` or `entity_tasks.seat_scope_id` with a bigint column or a `::bigint` parameter
-  fails after 0041 with `operator does not exist: bigint = text` (or `text = bigint`). Postgres does not cast between them on its own.
-  **On a fresh install, core 0041 runs before every app migration**, so an app migration or trigger written against the bigint column
+  fails after 0043 with `operator does not exist: bigint = text` (or `text = bigint`). Postgres does not cast between them on its own.
+  **On a fresh install, core 0043 runs before every app migration**, so an app migration or trigger written against the bigint column
   fails the install itself, not only a later request. Add the casts in the app first, release it, then take the new core.
 
   The cast to use:
@@ -159,7 +162,7 @@ Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
   - `apps/api/src/modules/access/role-assignment.service.ts:131`: `scope_id IS NOT DISTINCT FROM ${scopeId}::bigint`.
   - Migration `db/migrations/0150_pham_vi_so_do_to_chuc.sql:36` and `0174_bo_cay_cu.sql:158`: triggers with `a.scope_id = OLD.id`.
   - Migration `db/migrations/0174_bo_cay_cu.sql:140`: `SET scope_id = b.id … b.org_mirror_id = a.scope_id`. On a fresh install this runs
-    after core 0041 and fails; an already-applied 0174 is not run again, but its triggers are (they fire on every delete of a unit).
+    after core 0043 and fails; an already-applied 0174 is not run again, but its triggers are (they fire on every delete of a unit).
 
   Search your app with `rg -n "scope_id|seat_scope_id"` and check every hit that is not already `::text` (L-347).
 - **Going back.** The down file converts back to `bigint` and refuses, naming the counts, while any id is not a number (an org-unit ULID).
