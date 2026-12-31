@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 gap -->
+- **Readiness names a full or broken database (L-380 follow-up).** When PostgreSQL has no free connection slot, `/ready` answered 503 with a bare `database: fail`. It now carries `details.reason` `DB_TOO_MANY_CONNECTIONS` and `details.reasons.database`, like requests already did; 53100 reads `DB_DISK_FULL` and 57014 `DB_TIMEOUT`. Test: `packages/server/test/lf11-pg-slots.test.mjs`.
 <!-- [2026-12-31 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 FR08 G22 -->
 - **A tool writes the G22 candidate review (FR08).** `tools/candidate-review.mjs --commit <sha>` runs on a clean checkout of the candidate and measures the three review areas: trust (`trust-scoreboard --run`, mandatory core blockers outside T09), T09 (the mandatory T09 core checks) and UAR (`api-surface --check` + `be-mat --check`), plus each connected app given by `--app name=<dir>@<ref>` (`migration-app-tren-ung-vien`). The receipt `docs/receipts/candidate/<sha12>.review.json` that the board reads is written only when lane R or the owner attests with `--reviewer`; otherwise, or when an area or app could not be measured, the tool writes `<sha12>.review.draft.json`, which never counts. `--status <file> --candidate <sha>` prints the G22 status. Test: `packages/platform/test/candidate-review.test.mjs`.
 <!-- [2026-12-31 08:59 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 -->
