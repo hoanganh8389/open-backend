@@ -111,6 +111,9 @@ export type {
 // [2026-12-28 07:29 PM Johnny Chu - Chu Hoàng Anh] CER-L1 — mặt hợp đồng Mua hàng di động: cổng accounting.intake / masterdata.read (khoá cổng dùng với ctx.port / providePort) + sự kiện mua-hang.purchase.approved@1
 export { ACCOUNTING_INTAKE_PORT, MASTERDATA_READ_PORT, PURCHASE_APPROVED_EVENT, PURCHASE_DOC_KEY_RE, purchaseApprovedV1Schema, purchaseApprovedDedupeKey } from '@bizcity/contracts';
 export type { AccountingIntakePort, AccountingIntakeReceipt, MasterdataReadPort, MasterdataRecord, PurchaseApprovedV1, ContractPortKey } from '@bizcity/contracts';
+// [2026-12-31 01:06 PM Johnny Chu - Chu Hoàng Anh] APR100-B2 — cổng danh mục nhân viên (đọc, tạo, đổi tên, đổi trạng thái) do chủ danh mục cấp
+export { MASTERDATA_EMPLOYEE_PORT } from '@bizcity/contracts';
+export type { MasterdataEmployeePort, EmployeeMasterRecord, EmployeeMasterChange, EmployeeMasterSaved } from '@bizcity/contracts';
 
 // ── Tiện ích thuần ────────────────────────────────────────────────────────────────────────────────────────────────────────
 export { z } from 'zod';
