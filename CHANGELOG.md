@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
+- **Only members of the system role can open system scope (L-331, migration 0041).** The runtime role could set `bizcity.tenant_scope = 'all'` itself and see every tenant. Each database now has its own system role; row security honours `all` only for its members (the migrating owner, superusers, the `<runtime role>_sys` login that `migrate` creates). `withSystemScope` switches to a member for its own queries; without one it answers `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`. Runtime-login installs: keep `APP_RUNTIME_PASSWORD` where `migrate` reads it. See UPGRADING-AFTER-0.9.18, Security fixes.
+
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 

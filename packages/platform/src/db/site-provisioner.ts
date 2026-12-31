@@ -32,6 +32,7 @@ import { registerSitePool, unregisterSitePool, withSite, guardClient } from './s
 import { controlPool, encryptSiteSecret, ensureControlSchema, invalidateSiteCache } from './site-registry.js';
 // [2026-11-22 11:19 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B3 (R-SITE-9): site mới ghi schema_version (lược đồ của database mẫu) ngay khi tạo
 import { appliedSchemaVersion } from './migrate.js';
+import { ensureSystemLogin, ensureSystemRole, systemLoginName } from './runtime-role.js'; // [2026-12-31 03:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1
 
 /**
  * Fixed error code of a site provisioning failure: invalid or taken slug / domain, missing template database, or generic failure.
@@ -206,6 +207,7 @@ export async function createSite<T = undefined>(input: CreateSiteInput, initiali
   const admin = adminClient();
   let roleCreated = false;
   let dbCreated = false;
+  let sysLogin: string | undefined;
   try {
     await admin.connect();
     await step('create_database', 'running');
@@ -223,6 +225,11 @@ export async function createSite<T = undefined>(input: CreateSiteInput, initiali
     await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM PUBLIC', dbName);
     await ddl(admin, 'REVOKE CONNECT, TEMPORARY ON DATABASE %I FROM %I', dbName, cfg.parentRole);
     await ddl(admin, 'GRANT CONNECT ON DATABASE %I TO %I', dbName, appRole);
+    // [2026-12-31 03:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the site's own system role (not the template's), and the
+    //   system login <app role>_sys (password derived from the site password, rights of the app role): withSystemScope of this site runs on it; the app role is never a member
+    sysLogin = systemLoginName(appRole);
+    await ensureSystemRole(adminUrlFor(dbName), { renew: true });
+    await ensureSystemLogin(adminUrlFor(dbName), appRole, password);
     await step('create_database', 'done');
 
     // 4b. khởi tạo dữ liệu (lớp gọi truyền vào): pool tạm bằng kết nối quản trị tới database mới
@@ -274,6 +281,7 @@ export async function createSite<T = undefined>(input: CreateSiteInput, initiali
   } catch (err) {
     // dọn ngược; lỗi khi dọn không che lỗi gốc
     if (dbCreated) await ddl(admin, 'DROP DATABASE IF EXISTS %I WITH (FORCE)', dbName).catch(() => undefined);
+    if (sysLogin) await ddl(admin, 'DROP ROLE IF EXISTS %I', sysLogin).catch(() => undefined); // [2026-12-31 03:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1
     if (roleCreated) await ddl(admin, 'DROP ROLE IF EXISTS %I', appRole).catch(() => undefined);
     await ctl.query('DELETE FROM sites WHERE id = $1', [siteId]).catch(() => undefined);
     if (err instanceof SiteProvisionError) throw err;

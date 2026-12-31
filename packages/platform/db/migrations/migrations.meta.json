@@ -269,6 +269,13 @@
       "reversible": true,
       "sha256": "de18a6beb378a76689d74a4f7cfedcf78819bbfe7fb9b1fabbf3254c55cc4dc7",
       "down": "down/0040_platform_quyen_moi_cho_duyet.sql"
+    },
+    {
+      "file": "0041_platform_vai_pham_vi_he_thong.sql",
+      "since": "0.9.19",
+      "reversible": true,
+      "sha256": "4ac62e47e6760363cbb378b637edd04bba4e13ae0aa37703d113533a45eac186",
+      "down": "down/0041_platform_vai_pham_vi_he_thong.sql"
     }
   ]
 }

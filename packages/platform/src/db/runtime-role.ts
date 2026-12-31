@@ -154,6 +154,94 @@ export async function ensureRuntimeRole(connectionString: string, role: string, 
   } finally { await c.end(); }
 }
 
+// [2026-12-31 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the system role of the database (0041) and the system login next to the runtime login.
+/** SQL giving the name of this database's system role (migration 0041); NULL before 0041. */
+const SYSTEM_ROLE_SQL = "SELECT CASE WHEN to_regproc('public.bizcity_system_role') IS NULL THEN NULL ELSE public.bizcity_system_role() END AS r";
+
+/**
+ * Name of the system login that goes with runtime role `role`: `<role>_sys`. It is a member of the database's system role and of the runtime role (table rights), nothing else.
+ * Too long for PostgreSQL (63 bytes) ⇒ RuntimeRoleError RUNTIME_ROLE_INVALID.
+ * @bizcity-role GRD
+ */
+export function systemLoginName(role: string): string {
+  assertRuntimeRoleName(role);
+  const name = `${role}_sys`;
+  if (name.length > 63) throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `runtime role "${role}" is too long for its system login "${name}" (63 characters at most): pick a runtime role of 59 characters or fewer`);
+  return name;
+}
+
+/**
+ * Password of the system login, derived from the runtime login password (HMAC-SHA-256, 64 hex characters). The server derives the same value from its own
+ * DATABASE_URL, so no second secret is stored; SQL running on the runtime connection never sees either password.
+ * @bizcity-role GRD
+ */
+export function systemLoginPassword(runtimePassword: string): string {
+  return createHmac('sha256', runtimePassword).update('bizcity-system-scope@1').digest('hex');
+}
+
+/**
+ * The database's system role (0041): create it again if it is missing (a restore onto another server), and make the connecting owner a member. The role
+ * itself has no table rights: its members do (the owner, the system login, which is also in the runtime role). Returns the role name, or null before
+ * core migration 0041. Call with the owner connection after migrations.
+ * `renew`: give this database a NEW system role name first — a database cloned from a template (site provisioner) must not share the template's role.
+ * @bizcity-role GRD DAT RNT
+ */
+export async function ensureSystemRole(connectionString: string, opts: { renew?: boolean } = {}): Promise<string | null> {
+  const c = guardClient(new pg.Client({ connectionString }));
+  await c.connect();
+  try {
+    // [2026-12-31 03:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — a clone gets its own role name (same body shape as migration 0041)
+    if (opts.renew && (await c.query<{ r: string | null }>(SYSTEM_ROLE_SQL)).rows[0]!.r) {
+      // [2026-12-31 04:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — name from the (new) database name only, no clock: reproducible
+      await c.query("DO $$ BEGIN EXECUTE format('CREATE OR REPLACE FUNCTION public.bizcity_system_role() RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS %L', format('SELECT %L::text', 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12))); END $$");
+    }
+    const sys = (await c.query<{ r: string | null }>(SYSTEM_ROLE_SQL)).rows[0]!.r;
+    if (!sys) return null;
+    const st = (await c.query<{ has: boolean; sup: boolean; v: number }>("SELECT to_regrole($1) IS NOT NULL AS has, (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS sup, current_setting('server_version_num')::int AS v", [sys])).rows[0]!;
+    if (!st.has) {
+      try { await ddl(c, 'CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE', sys); }
+      catch (e) { if ((e as { code?: string }).code !== '42710' && (e as { code?: string }).code !== '23505') throw e; } // nuot-loi: tiến trình khác vừa tạo — đã có là đủ
+    }
+    if (!st.sup) {
+      try { await ddl(c, st.v >= 160000 ? 'GRANT %I TO CURRENT_USER WITH INHERIT FALSE, SET TRUE' : 'GRANT %I TO CURRENT_USER', sys); }
+      catch (e) { // the role was made by another login (a superuser): already a member that may SET ROLE is enough; otherwise say what to run
+        if ((e as { code?: string }).code !== '42501') throw e;
+        if (!(await c.query<{ ok: boolean }>("SELECT pg_has_role(current_user, $1, 'MEMBER') AS ok", [sys])).rows[0]!.ok) {
+          throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', `the migrate login cannot grant itself the system role "${sys}": as a superuser run GRANT ${sys} TO <migrate login> WITH ADMIN OPTION, then migrate again`);
+        }
+      }
+    }
+    return sys;
+  } finally { await c.end(); }
+}
+
+/**
+ * Create or rotate the system login `<role>_sys` (LOGIN, member of the database's system role and of `role`) with the password derived from `runtimePassword`.
+ * Call with the owner connection after ensureSystemRole. Only the SCRAM verifier reaches PostgreSQL. Null before core migration 0041.
+ * @bizcity-role GRD DAT RNT
+ */
+export async function ensureSystemLogin(connectionString: string, role: string, runtimePassword: string, log: (msg: string) => void = () => {}): Promise<{ login: string } | null> {
+  if (!runtimePassword) throw new RuntimeRoleError('RUNTIME_ROLE_INVALID', 'system login: the runtime login password is empty');
+  const login = systemLoginName(role);
+  const c = guardClient(new pg.Client({ connectionString }));
+  await c.connect();
+  try {
+    const sys = (await c.query<{ r: string | null }>(SYSTEM_ROLE_SQL)).rows[0]!.r;
+    if (!sys) return null;
+    const cur = await c.query<{ rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean }>('SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = $1', [login]);
+    if (cur.rows[0] && (cur.rows[0].rolsuper || cur.rows[0].rolbypassrls || cur.rows[0].rolcreaterole)) throw new RuntimeRoleError('RUNTIME_ROLE_PRIVILEGED', `role "${login}" is privileged — a system login must be a plain role`);
+    const verifier = scramVerifier(systemLoginPassword(runtimePassword));
+    if (!cur.rowCount) {
+      try { await ddl(c, 'CREATE ROLE %I LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD %L', login, verifier); }
+      catch (e) { if ((e as { code?: string }).code !== '42710' && (e as { code?: string }).code !== '23505') throw e; await ddl(c, 'ALTER ROLE %I LOGIN PASSWORD %L', login, verifier); } // nuot-loi: tiến trình khác vừa tạo — đổi mật khẩu là đủ
+    } else await ddl(c, 'ALTER ROLE %I LOGIN PASSWORD %L', login, verifier);
+    for (const r of [sys, role]) if (!(await c.query<{ ok: boolean }>("SELECT pg_has_role($1, $2, 'MEMBER') AS ok", [login, r])).rows[0]!.ok) await ddl(c, 'GRANT %I TO %I', r, login);
+    await ddl(c, 'GRANT CONNECT ON DATABASE %I TO %I', (await c.query<{ d: string }>('SELECT current_database() AS d')).rows[0]!.d, login); // [2026-12-31 03:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 — a site database revokes CONNECT from PUBLIC
+    log(`Đăng nhập hệ thống ${login}: thành viên ${sys} + ${role} — chỉ withSystemScope dùng`);
+    return { login };
+  } finally { await c.end(); }
+}
+
 // [2026-12-30 10:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — be-mat: ensureRuntimeRole keeps its exact signature; the login is a separate, additive export
 /**
  * Give the runtime role its own LOGIN with `password` (separate migrate and runtime logins, owner 2026-12-30 option 3). Call after ensureRuntimeRole, with the

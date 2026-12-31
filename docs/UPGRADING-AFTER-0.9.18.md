@@ -264,8 +264,23 @@ such a client will reject the row; fix the data or declare the field optional. R
   - *What was exposed:* the checkout of `db` never reset `bizcity.tenant_scope`, and it re-set `bizcity.tenant_id` only when its cached key changed. A session-level `set_config(…, false)` left on a pooled connection therefore survived into the next request on that connection. That request could belong to another tenant, so it would see every tenant (`tenant_scope = 'all'`) or the wrong one. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. No core code path did it.
   - *Now:* one statement per checkout sets `tenant_scope` to `''`, sets `tenant_id` and the working branch to this request's values, and sets the role again when `DB_SET_ROLE` is set. `withSystemScope` and migrations are unchanged.
   - *Cost:* one more database round trip on checkouts that used to hit the cache, about +1 ms per checkout on a Windows host talking to Docker (median of 2000 checkouts). Nothing to change in your app.
-  - The wider question, whether the runtime role should be able to open system scope at all, is waiting on the owner (draft #1314).
+  - The wider question, whether the runtime role should be able to open system scope at all, is settled by L-331, below. <!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1: no longer open -->
   - Test: `packages/platform/test/pool-state-reset.test.mjs`.
+
+<!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
+- **Only members of the system role can open system scope (L-331, core migration 0041).**
+  - *What was exposed:* `bizcity.tenant_scope` is a user setting, so any login could run `set_config('bizcity.tenant_scope', 'all', …)` and read or write every tenant. The runtime role (`oc_app`, or the runtime login of §10) was one of them. Reaching it needs SQL run on the runtime connection: an injection or a module's own SQL. L-319 cleared the setting on every checkout but could not stop it being set.
+  - *Now:* migration 0041 gives each database its own system role (`bizcity_sys_<12 hex>`, no login, no table rights; the name is kept in `bizcity_system_role()`). Row security honours `'all'` only when the current role is a member. The migrating login and superusers are members. The runtime role never is: setting `'all'` there shows its own tenant and the system rows, nothing else.
+  - `withSystemScope` keeps working in each mode:
+    - with `DB_SET_ROLE` from the owner login, it switches to that login for its own queries inside the transaction, then switches back;
+    - with a separate runtime login (§10), it runs on a second small pool (2 connections) as `<runtime role>_sys`. `migrate` creates that login when it runs with `APP_RUNTIME_ROLE` and `APP_RUNTIME_PASSWORD`; its password is derived from the runtime password. Or set `DB_SYSTEM_URL` to a login that is a member of the system role;
+    - multi-site: the site provisioner and the per-site migrate create the role and the `_sys` login of each site.
+  - **What to do:**
+    - Run `migrate` with the owner login, as for every upgrade. The owner needs `CREATEROLE`, as it already does for the runtime role: the migration creates the system role and grants it to the owner. If it stops with `BIZCITY_SYSTEM_ROLE_GRANT`, run the `GRANT … WITH ADMIN OPTION` it prints, as a superuser, once.
+    - Separate runtime login (§10): keep `APP_RUNTIME_PASSWORD` in the `.env` that `migrate` reads. Without it, `migrate` cannot create `<runtime role>_sys`, and every system-scope path answers `503 NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`: sign-in refresh, API keys, event delivery and the clock. The message names both ways out.
+    - Your own SQL that sets `bizcity.tenant_scope = 'all'` under the runtime role now sees one tenant. Use `withSystemScope(conn, reason, fn)` with a registered reason instead.
+  - *Limit:* with `DB_SET_ROLE` from the owner login, the runtime connection is still the owner's session, so injected SQL can `RESET ROLE` back to the owner. Only a separate runtime login closes that, as §10 already says.
+  - Test: `packages/platform/test/rls-system-role.test.mjs` (Postgres as `oc_app`, a separate runtime login, and its `_sys` login).
 
   <!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
 - **The lock covers only the modules this server runs (L-318, #1322, 45ed0e4c).**

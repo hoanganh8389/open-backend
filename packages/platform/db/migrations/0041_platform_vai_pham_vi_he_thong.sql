@@ -1,0 +1,60 @@
+-- [2026-12-31 03:12 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331, owner approved 2026-12-31) — only members of the system role open the RLS system scope.
+-- =============================================================================
+-- 0041 the system role of this database: only its members may use bizcity.tenant_scope = 'all'.
+--   Before (0038/0039): bizcity.tenant_scope is a user setting (USERSET), so ANY login — the runtime role included — could set 'all' for itself
+--   (SQL injection, or a module's own SQL) and read every tenant. RLS trusted the session's own word.
+--   Now the policy honours 'all' only when current_user is a member of bizcity_system_role():
+--     · the migrating owner (granted below): migrate, module migrations, backup;
+--     · superusers (always members);
+--     · the system login `<runtime role>_sys` that `migrate` creates next to the runtime login (APP_RUNTIME_PASSWORD);
+--     (withSystemScope under DB_SET_ROLE from the owner login switches back to that login for its fixed queries.)
+--   The runtime role is never a member: setting 'all' there gives nothing beyond its tenant.
+--   One role PER DATABASE: `bizcity_sys_<12 hex>`, picked here from the database name and then FIXED in bizcity_system_role() (a rename or a restore keeps it;
+--   a site cloned from the template gets its own name from the site provisioner). Two installs on one PostgreSQL server never share it. The role has no
+--   table rights of its own and no login; membership is the whole point. Needs CREATEROLE, as the runtime role does. A restore onto another server: `migrate` creates the role again (ensureSystemRole).
+-- =============================================================================
+DO $$ BEGIN
+-- [2026-12-31 04:01 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the name comes only from the database name (no clock): migrating the same database again gives the same schema (AT-28 B4).
+  IF to_regproc('public.bizcity_system_role') IS NULL THEN
+    EXECUTE format('CREATE FUNCTION public.bizcity_system_role() RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE AS %L',
+                   format('SELECT %L::text', 'bizcity_sys_' || left(md5('bizcity-system@1:' || current_database()), 12)));
+  END IF;
+END $$;
+COMMENT ON FUNCTION public.bizcity_system_role() IS 'Tên vai hệ thống của database này: thành viên của nó mới mở được bizcity.tenant_scope = ''all'' (0041, H1).';
+
+DO $$
+DECLARE r text := public.bizcity_system_role();
+BEGIN
+  IF to_regrole(r) IS NULL THEN
+    BEGIN
+      EXECUTE format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE', r);
+    EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; -- a parallel migrate of the same database created it at the same moment
+    END;
+  END IF;
+  IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+    -- PG16: the creator's own automatic grant has SET FALSE; grant again so the owner can SET ROLE to it (withSystemScope under DB_SET_ROLE)
+    BEGIN
+      IF current_setting('server_version_num')::int >= 160000 THEN EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', r, current_user);
+      ELSIF NOT pg_has_role(current_user, r, 'MEMBER') THEN EXECUTE format('GRANT %I TO %I', r, current_user);
+      END IF;
+    EXCEPTION WHEN insufficient_privilege THEN
+      -- the role was made by another login (e.g. a superuser): already a member is enough; otherwise say what to run
+      IF NOT pg_has_role(current_user, r, 'MEMBER') THEN
+        RAISE EXCEPTION 'BIZCITY_SYSTEM_ROLE_GRANT: % cannot grant itself the system role %', current_user, r
+          USING HINT = format('as a superuser run: GRANT %I TO %I WITH ADMIN OPTION; then migrate again', r, current_user);
+      END IF;
+    END;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.bizcity_tenant_visible(row_tenant bigint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE PARALLEL SAFE
+AS $function$
+  SELECT CASE WHEN COALESCE(current_setting('bizcity.tenant_scope', true) = 'all', false) AND to_regrole(public.bizcity_system_role()) IS NOT NULL
+              THEN pg_has_role(current_user, public.bizcity_system_role(), 'MEMBER') ELSE false END
+      OR row_tenant IS NULL
+      OR COALESCE(NULLIF(current_setting('bizcity.tenant_id', true), '')::bigint = row_tenant, false)
+$function$;
+COMMENT ON FUNCTION public.bizcity_tenant_visible(bigint) IS 'RLS theo đơn vị, đóng khi thiếu đơn vị: bizcity.tenant_id = đơn vị của dòng; dòng hệ thống (tenant_id NULL) luôn thấy; bizcity.tenant_scope = ''all'' thấy mọi đơn vị CHỈ khi current_user là thành viên vai hệ thống bizcity_system_role() (0041, H1).';
