@@ -166,6 +166,7 @@ Same requirement, same model, same acceptance checks, five starting points: from
 <!-- [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 1 (OB-L0): RTO from the dedicated sized container receipt (#1283), shared vs dedicated container, parallel run pending -->
 ## Preview limits
 <!-- [2026-12-31 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 re-check against main: item 5 split by version, item 7 compose backup gap -->
+<!-- [2027-01-01 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — compose backup item dropped: #1382 (a53a14d5) added the backup service with the full flow -->
 
 Open Backend is a preview. What it does not do yet, each with its evidence:
 
@@ -175,7 +176,6 @@ Open Backend is a preview. What it does not do yet, each with its evidence:
 - v0.9.18 does not ship the console; main does (journey J02). The evidence list (gap G7) is on main (#1273) but not in v0.9.18; browsing server logs is not offered (`docs/ui/CONSOLE-OPS.md`).
 - On v0.9.18, start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06). On main the server itself reports not ready and refuses writes until `migrate` runs.
 - Runtime memory stability under sustained load (RS-01) has no passing run on the Linux reference machine yet (`docs/trust/STABILITY-MATURITY.md`).
-- A compose install has no CLI and no PostgreSQL client tools in its image, so it backs up with a raw `pg_dump` in the `db` container: no manifest, no sha256 check and no row-count reconciliation (`docs/UPGRADING-AFTER-0.9.18.md`, section 14).
 
 [Quick start](#quick-start) · [Business Silks](#business-silks) · [Benchmarks](#public-benchmarks) · [Capabilities](#the-foundation-is-already-built-ai-does-not-rebuild-it) · [Architecture](#architecture) · [For AI agents](#for-ai-agents) · [Releases](https://github.com/hoanganh8389/open-backend/releases)
 

@@ -166,6 +166,7 @@ Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuấ
 <!-- [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 1 (OB-L0): RTO from the dedicated sized container receipt (#1283), shared vs dedicated container, parallel run pending -->
 ## Giới hạn bản xem trước
 <!-- [2026-12-31 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 re-check against main: item 5 split by version, item 7 compose backup gap -->
+<!-- [2027-01-01 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — compose backup item dropped: #1382 (a53a14d5) added the backup service with the full flow -->
 
 Open Backend đang ở bản xem trước. Những gì chưa làm được, kèm bằng chứng:
 
@@ -175,7 +176,6 @@ Open Backend đang ở bản xem trước. Những gì chưa làm được, kèm
 - v0.9.18 không có console; main có (hành trình J02). Danh sách bằng chứng (chỗ thiếu G7) đã có trên main (#1273) nhưng không có trong v0.9.18; chưa có chỗ duyệt log máy chủ (`docs/ui/CONSOLE-OPS.md`).
 - Trên v0.9.18, khởi động app bằng `npm run up`: lệnh này từ chối khi còn migration chưa áp dụng (`UAR_SCHEMA_PENDING`), còn `node main.mjs` chạy trần vẫn khởi động (hành trình J06). Trên main, chính server báo chưa sẵn sàng và từ chối ghi cho tới khi chạy `migrate`.
 - Độ ổn định bộ nhớ khi chạy tải dài (RS-01) chưa có lượt đạt nào trên máy tham chiếu Linux (`docs/trust/STABILITY-MATURITY.md`).
-- Bản cài compose không có CLI và công cụ PostgreSQL trong image, nên sao lưu bằng `pg_dump` trần trong container `db`: không manifest, không kiểm sha256, không đối soát số dòng (`docs/UPGRADING-AFTER-0.9.18.md`, mục 14).
 
 [Bắt đầu ngay](#bắt-đầu-ngay) · [Business Silks](#business-silks) · [Benchmark](#benchmark-công-khai) · [Năng lực](#nền-móng-có-sẵn-ai-không-cần-xây-lại) · [Kiến trúc](#kiến-trúc) · [Dành cho AI Agent](#dành-cho-ai-agent) · [Bản phát hành](https://github.com/hoanganh8389/open-backend/releases)
 

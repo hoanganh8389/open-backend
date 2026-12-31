@@ -3,7 +3,7 @@
 ## [Chưa phát hành]
 
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
-- **Preview limits stated in the README (owner approved 2026-12-31).** A "Preview limits" section in README.md and README.vi.md lists seven limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
+- **Preview limits stated in the README (pending owner approval).** <!-- [2027-01-01 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — six limits, approval pending --> A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
 <!-- [2026-12-31 07:19 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP -->
 - **App template: backups from Docker Compose with the full flow (backup option B).** A `backup` service (profile `backup`, Dockerfile stage `backup` with the CLI and the PostgreSQL client tools of `PG_MAJOR`) runs `instance backup | check | verify` and restore against the `db` service, keeping backups in the `backups` volume. It replaces the raw `pg_dump` stopgap (no manifest, no sha256, no reconciliation). The README blocks are run as written against a real compose stack (`backup-guide.test.mjs`). Upgrade notes: `docs/UPGRADING-AFTER-0.9.18.md` §14.
