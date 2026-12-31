@@ -161,6 +161,22 @@ Cùng yêu cầu, cùng model, cùng tiêu chí nghiệm thu, năm điểm xuấ
 <sub>Bắt đầu với 90% đã hoàn tất: mục tiêu thiết kế cho phần nền móng dùng lại được.</sub>
 <!-- opensilk:pitch:end -->
 
+<!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft for the owner) -->
+<!-- [2026-12-31 12:02 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 4 (OB-L0): 0.9.18 does not ship the console, main does; the evidence list is on main (#1273), not in 0.9.18 -->
+<!-- [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits — item 1 (OB-L0): RTO from the dedicated sized container receipt (#1283), shared vs dedicated container, parallel run pending -->
+## Giới hạn bản xem trước
+<!-- [2026-12-31 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 re-check against main: item 5 split by version, item 7 compose backup gap -->
+<!-- [2027-01-01 12:16 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — compose backup item dropped: #1382 (a53a14d5) added the backup service with the full flow -->
+
+Open Backend đang ở bản xem trước. Những gì chưa làm được, kèm bằng chứng:
+
+- Khôi phục một cơ sở dữ liệu khoảng 1 GB chưa đạt mục tiêu 5 phút. Trong container PostgreSQL riêng có cấu hình 8 CPU, 16 GB và 1 GB bộ nhớ chia sẻ, 3 lần chạy tuần tự cho trung vị 392,2 giây và tối đa 467,9 giây. Trong container dùng chung với giới hạn mặc định, trên cùng máy xách tay, trung vị là 692,2 giây và tối đa 1.126,8 giây. Khôi phục chiếm 99% thời gian đó. Lần chạy khôi phục song song chưa đo xong ([`docs/receipts/RTO-linux-container.md`](docs/receipts/RTO-linux-container.md)).
+- Đường bắt đầu nhanh trong README cần script setup có sau v0.9.18; trên v0.9.18 hãy chạy ba bước `node ops.mjs` (migrate, install, bootstrap) (hành trình J01).
+- App do v0.9.18 tạo chưa có route HTTP cho khoá API, người dùng, vai hay đơn vị, nên client ngoài có phạm vi và người dùng theo đơn vị cần bản phát hành sau (hành trình J04, J05).
+- v0.9.18 không có console; main có (hành trình J02). Danh sách bằng chứng (chỗ thiếu G7) đã có trên main (#1273) nhưng không có trong v0.9.18; chưa có chỗ duyệt log máy chủ (`docs/ui/CONSOLE-OPS.md`).
+- Trên v0.9.18, khởi động app bằng `npm run up`: lệnh này từ chối khi còn migration chưa áp dụng (`UAR_SCHEMA_PENDING`), còn `node main.mjs` chạy trần vẫn khởi động (hành trình J06). Trên main, chính server báo chưa sẵn sàng và từ chối ghi cho tới khi chạy `migrate`.
+- Độ ổn định bộ nhớ khi chạy tải dài (RS-01) chưa có lượt đạt nào trên máy tham chiếu Linux (`docs/trust/STABILITY-MATURITY.md`).
+
 [Bắt đầu ngay](#bắt-đầu-ngay) · [Business Silks](#business-silks) · [Benchmark](#benchmark-công-khai) · [Năng lực](#nền-móng-có-sẵn-ai-không-cần-xây-lại) · [Kiến trúc](#kiến-trúc) · [Dành cho AI Agent](#dành-cho-ai-agent) · [Bản phát hành](https://github.com/hoanganh8389/open-backend/releases)
 
 ## Nỗi đau, và vì sao cần Dual Trust
