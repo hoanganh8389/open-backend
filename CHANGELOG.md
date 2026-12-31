@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 02:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off -->
+- **Modules an app loads itself in `extend` are no longer reported off (L-393, regression of L-318 / L-323).** A module installed in `module_registry` that the server did not load counted as off for that server, so a UAR app that loads its own modules in `createServer({ extend })` (open-ketoan's phân hệ) got 403 `MODULE_DISABLED` on every request. With `extend`, installed modules the server did not load are no longer off; a module the server planned but could not load, and a module only another server in the process loaded, are still off. A server without `extend` is unchanged. Test: `packages/server/test/extend-modules-off.test.mjs`.
 <!-- [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY -->
 - **App keys accept `<app>.<type>:<id>` document keys (APP-DOC-KEY).** `ownDocument` used to accept only `<app>:…`, although the core convention for references is `<module>.<type>:<id>`. An app may now submit `kiot.sale:01…`; the owner is the part before the first dot or colon, so look-alike prefixes (`kiot2.sale:`, `crm.kiot:`) are still refused.
 <!-- [2026-12-31 05:26 PM Johnny Chu - Chu Hoàng Anh] APP-WRITE-DOOR -->
