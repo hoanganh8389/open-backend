@@ -14,6 +14,7 @@ copy of production before you switch.
 
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
+2b. <!-- [2026-12-31 09:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 --> Multi-site apps with `migrateExtras`: pass `migratePending` too, or every `site migrate` run takes every site through backup and the upgrading window (§2b).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
 3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
@@ -61,6 +62,17 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 2b. Multi-site: `site migrate` runs every site until the app passes `extraPending` (L-381)
+
+<!-- [2026-12-31 09:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) -->
+> **Breaking for every multi-site app that passes `migrateExtras` / `extra`.** Until you add the probe, **each** `site migrate` run takes **every** site through backup, the upgrading window (503 `SITE_UPGRADING` for the drain time) and your `extra` step, even when nothing is pending.
+
+- **Why.** `migrateSites` used to call a site up to date when its newest applied core file had the newest file's name. A module migration your app added (core unchanged) never ran on any site, and a core file numbered below the newest one was skipped too, without a word.
+- **Now.** Each site's own database is asked what is pending. For core files that needs nothing from you. For module files, core cannot see inside `extra`, so without a probe it treats them as unknown: the site result carries `reason: 'MODULE_PENDING_UNKNOWN'` and the report has `notes: [{ code: 'MODULE_PENDING_UNKNOWN', hint }]` (the CLI prints it).
+- **What to do.** Pass the probe next to the step: `runSiteCli(argv, { migrateExtras, migratePending })`, or `migrateSites({ extra, extraPending })`. `migratePending(url)` returns the module files still pending on that database; build it from `pendingModuleMigrations(key, dir, { connectionString: url })` (read-only, same names and order as `runModuleMigrations`) for each module your `extra` runs.
+- **Also.** Number a new migration above the newest file of its folder on main; the gate (`kiem-so-migration`) refuses a lower number.
+- Test: `packages/platform/test/l381-site-late-migration.test.mjs`.
 
 ### 3a. A module migration may not switch role (L-344)
 
@@ -243,11 +255,16 @@ have them, and the command then fails with `UAR_STATE pg_dump failed (exit -1)` 
 has a **Back up and restore** section: the exact install commands for the client tools of the server's major version, then backup, check,
 verify and restore, copy-tested in a clean `node:24` bookworm container (`packages/server/test/backup-guide.test.mjs`).
 
-**Known gap (compose):** the compose image has neither the CLI nor the PostgreSQL client tools. Until a backup service ships, the README
-gives a raw `pg_dump` / `pg_restore` inside the `db` container. That dump has no manifest, no sha256 check and no schema or row-count
-reconciliation; for those, run `instance backup` from a machine with the CLI and the client tools.
+**Compose: the `backup` service (OB-L2 COMPOSE-BACKUP).**
+<!-- [2026-12-31 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP — the compose known gap is closed by a backup service (backup option B) -->
+The template now has a `backup` service in the `backup` profile, built from a new Dockerfile stage `backup` (the CLI plus the PostgreSQL
+client tools of the compose server's major, `ARG PG_MAJOR`). `docker compose run --rm backup instance backup | check | verify` gives the
+full flow (manifest, sha256 check, restore + reconciliation) with no tools on the host; backups live in the named volume `backups`. The raw
+`pg_dump` stopgap is gone. The README blocks are run as written against a real compose stack by `packages/server/test/backup-guide.test.mjs`.
 
-**What to do:** install the client tools where backups run, or use the compose stopgap knowing what it does not check.
+**What to do:** on a host, install the client tools where backups run. Apps made from an older template that run in compose: copy the
+`backup` stage of `Dockerfile`, the `backup` service and `backups` volume of `compose.yaml`, and add `backups/` to `.gitignore` and
+`.dockerignore`. Keep `PG_MAJOR` equal to the major of the `db` image.
 
 ### 15. User administration and roles are mounted with sign-in (#1293); console Users and Roles screens (#1298, #1300)
 
@@ -338,6 +355,14 @@ re-save them from the screen.
 
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 `createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
+
+### 20. Apps that load modules in `extend`: installed modules stay on (L-393)
+
+<!-- [2027-01-01 02:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off -->
+Since L-318 / L-323 a server treated a module installed in `module_registry` that it did not load itself as off: its screens, menu and entities were hidden and its actions answered 403 `MODULE_DISABLED`. An app that loads its own modules inside `createServer({ extend })` (open-ketoan's phân hệ) was hit on every request. A server with `extend` no longer does that, as in 0.9.18. Still off: a module you passed in `modules` that could not load (not installed, hash mismatch), and a module only another `createServer` in the same process loaded. Nothing to change in an app. A server without `extend` keeps the L-318 rule: an installed module whose code you import but do not pass to `createServer` is off.
+
+<!-- [2027-01-01 02:54 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 — khoảng hở còn lại (OB-L0) -->
+**Remaining gap.** With `extend`, a module that is installed but that your app does not load is no longer reported off: if its code is imported, its screens and entities may still show, and its actions are not refused as `MODULE_DISABLED`. If you use `extend`, load every installed module or uninstall it (`bizcity module uninstall <key>`). Open follow-up: `extend` apps tell the core which modules they loaded, so the core can switch the rest off again.
 
 ## Security fixes
 
