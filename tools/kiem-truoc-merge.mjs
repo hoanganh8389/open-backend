@@ -67,6 +67,8 @@ export const DANH_SACH = [
   { ten: 'kiem-action-mot-lan --self-test', tep: T('kiem-action-mot-lan.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-action-mot-lan', tep: T('kiem-action-mot-lan.mjs') },
   { ten: 'opensilk-template list', tep: T('opensilk-template.mjs'), doi: ['list'] },
+  // [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 — luật 'không vendor lõi' của AT-01 trên khuôn tarball-app (vài ms; AT-01 cần tarball nên ở ngoài cổng); chặn
+  { ten: 'kiem-khuon-tro-loi', tep: T('kiem-khuon-tro-loi.mjs') },
   { ten: 'kiem-chu-thanh-phan --strict', tep: T('kiem-chu-thanh-phan.mjs'), doi: ['--strict'], muc: 'bao', ghiChu: 'chủ chưa cho chặn (ADR-0025 Q-0025-2)' },
   // [2026-12-29 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — kiem-i18n CHẶN (OB-L0, sau #1146 trả 2 phát hiện); thiếu bộ kiểm ⇒ SKIP, không bao giờ ĐẠT
   { ten: 'kiem-i18n --check', tep: T('kiem-i18n.mjs'), doi: ['--check'], canNen: true, ghiChu: 'cần bộ kiểm của bizcity-platform: BIZCITY_PLATFORM_DIR=<bản sao bizcity-platform main>' },

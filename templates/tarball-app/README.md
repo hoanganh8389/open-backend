@@ -156,7 +156,8 @@ The same steps run as a script in the open-backend repository, `examples/lean-cl
 
 On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `export`, and `APP_RUNTIME_ROLE=… pnpm run migrate` becomes two commands.
 
-<!-- [2026-12-31 03:15 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 — typed calls; packages/server/test/ob07-r2-client-types.test.mjs runs this command against the template and type-checks a consumer -->
+<!-- [2026-12-31 03:15 AM Johnny Chu - Chu Hoàng Anh] OB07-R2 — typed calls; the ob07-r2-client-types test of the server package runs this command against the template and type-checks a consumer -->
+<!-- [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 — stamp above names the test without its monorepo path (AT-01: a template never names core paths) -->
 #### Typed calls from TypeScript (release after 0.9.18)
 
 Write the types of your app's actions once from its OpenAPI document, then give them to the client: TypeScript then rejects an unknown action id, a missing or misspelt input field, and a wrong use of the output, before the program runs.
