@@ -30,7 +30,9 @@ async function q(url, text, values = []) {
   try { return (await c.query(text, values)).rows; } finally { await c.end(); }
 }
 const dropRoles = async () => {
-  for (const r of [RT, OLD, OWN]) await q(base, `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${r}') THEN EXECUTE 'DROP ROLE ${r}'; END IF; END $$`).catch(() => {});
+  // [2026-12-31 04:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — migrate also made the system logins <role>_sys and the database's system role (owner a member): they go first
+  const sysRoles = (await q(base, "SELECT r.rolname FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE u.rolname = $1 AND r.rolname LIKE 'bizcity\\_sys\\_%'", [OWN]).catch(() => [])).map((x) => x.rolname);
+  for (const r of [`${RT}_sys`, `${OLD}_sys`, ...sysRoles, RT, OLD, OWN]) await q(base, `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${r}') THEN EXECUTE 'DROP ROLE ${r}'; END IF; END $$`).catch(() => {});
 };
 
 function child(file, env) {
