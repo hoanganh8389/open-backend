@@ -349,6 +349,9 @@ function unitIdsIn(s: { branchIds: readonly string[]; orgPaths: readonly string[
   }
   return [...out];
 }
+// [2026-12-31 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — tách khỏi seatWhere (trả nợ lean-code): lần gán Cấm ở nơi mà cột của truy vấn không lọc được
+const untestableDeny = (except: { branchIds: readonly string[]; warehouseIds: readonly string[] }, c: PlaceColumns): boolean =>
+  (except.warehouseIds.length > 0 && !c.warehouse) || (except.branchIds.length > 0 && !c.branch && !c.orgUnit);
 const under = (path: string, root: string): boolean => path === root || path.startsWith(`${root}${ORG_PATH_SEP}`);
 /**
  * SQL condition for a scope, to put in the WHERE of every query BEFORE totals, paging or export. Ids travel as parameters. With two sides, seeing either side is enough,
@@ -369,7 +372,7 @@ export function seatWhere(scope: WorkspaceScope, columns: PlaceColumns | readonl
   };
   const any = (parts: RawBuilder<boolean>[]) => (parts.length ? sql<boolean>`(${sql.join(parts, sql` OR `)})` : sql<boolean>`false`);
   // A deny on a place the query cannot test must not be dropped silently.
-  for (const c of sides) if ((scope.except.warehouseIds.length && !c.warehouse) || (scope.except.branchIds.length && !c.branch && !c.orgUnit)) throw Errors.validation('seatWhere: người này bị cấm ở một nơi mà truy vấn không có cột để lọc — khai thêm cột branch / warehouse');
+  for (const c of sides) if (untestableDeny(scope.except, c)) throw Errors.validation('seatWhere: người này bị cấm ở một nơi mà truy vấn không có cột để lọc — khai thêm cột branch / warehouse');
   const inside = scope.kind === 'all' ? sql<boolean>`true` : any(sides.flatMap((c) => test(scope, c)));
   const out = sides.flatMap((c) => test(scope.except, c));
   return out.length ? sql<boolean>`(${inside} AND NOT ${any(out)})` : inside;

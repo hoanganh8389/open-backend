@@ -377,6 +377,25 @@ async function unitPlace(tx: unknown, tenantId: string, unitId: string | null): 
   return u ? { orgPath: u.path, ...(u.branchIds.includes(unitId) ? { branchId: unitId } : {}) } : { orgPath: UNKNOWN_UNIT_PATH };
 }
 
+// [2026-12-31 05:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — kiểm dòng của một collection có access, tách khỏi buildEntity (giữ hàm đó không lớn thêm)
+const str = (x: unknown) => (x == null || x === '' ? null : String(x));
+/**
+ * Row check of a collection: its `resourceOf` reads where a stored row sits and who made it (an org-unit place is asked through the MASTERDATA port in the
+ * caller's transaction), `rowGate` asks the authz gate for one row and marks the action as limited to a place, `seatOpt` makes the generated actions
+ * accept a right held only at a place. Without `access` the gate is a no-op and actions keep the tenant-wide permission.
+ */
+function rowAccess(type: string, access: EntityAccess | undefined) {
+  const placeOf = access?.place ?? {}, createdAtCol = access?.createdAt, docDateCol = access?.docDate;
+  const at = (r: Record<string, unknown>, col: string | undefined, key: string) => (col ? { [key]: str(r[col]) } : {});
+  const resourceOf = async (ctx: GateCtx, r: Record<string, unknown>): Promise<AuthzResourceContext> => ({
+    type, ...(r.id != null ? { id: String(r.id) } : {}), createdBy: str(r.created_by),
+    ...(placeOf.orgUnit ? await unitPlace(ctx.data.tx, ctx.tenant.id, str(r[placeOf.orgUnit])) : {}),
+    ...(createdAtCol ? { createdAt: r[createdAtCol] == null ? null : new Date(r[createdAtCol] as string).toISOString() } : {}),
+    ...at(r, placeOf.branch, 'branchId'), ...at(r, placeOf.warehouse, 'warehouseId'), ...at(r, docDateCol, 'docDate'),
+  });
+  const rowGate = async (ctx: GateCtx, perm: Permission, r: Record<string, unknown>) => { if (access) { await ctx.authz.require(perm, await resourceOf(ctx, r)); markPlaceChecked(ctx.data.tx as object); } };
+  return { rowGate, seatOpt: access ? { seat: 'optional' as const } : {} };
+}
 const diff = (before: Record<string, unknown>, after: Record<string, unknown>, names: string[]) =>
   Object.fromEntries(names.filter((n) => JSON.stringify(before[n] ?? null) !== JSON.stringify(after[n] ?? null)).map((n) => [n, [before[n] ?? null, after[n] ?? null]]));
 
@@ -517,19 +536,8 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   const createdAtCol = input.access?.createdAt;
   const docDateCol = input.access?.docDate; // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — trường date đã khai, có sẵn trong COLS
   const READ_COLS = rowChecked ? [...COLS, 'created_by', ...(createdAtCol ? [createdAtCol] : [])] : COLS;
-  const str = (x: unknown) => (x == null || x === '' ? null : String(x));
-  // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — resourceOf bất đồng bộ: nơi theo nút đơn vị hỏi cổng MASTERDATA trong giao dịch của người gọi
-  const resourceOf = async (ctx: GateCtx, r: Record<string, unknown>): Promise<AuthzResourceContext> => ({
-    type: input.key, ...(r.id != null ? { id: String(r.id) } : {}), createdBy: str(r.created_by),
-    ...(placeOf.orgUnit ? await unitPlace(ctx.data.tx, ctx.tenant.id, str(r[placeOf.orgUnit])) : {}),
-    ...(createdAtCol ? { createdAt: r[createdAtCol] == null ? null : new Date(r[createdAtCol] as string).toISOString() } : {}),
-    ...(placeOf.branch ? { branchId: str(r[placeOf.branch]) } : {}),
-    ...(placeOf.warehouse ? { warehouseId: str(r[placeOf.warehouse]) } : {}),
-    ...(docDateCol ? { docDate: str(r[docDateCol]) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
-  });
-  // [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — có access ⇒ action là seat 'optional': quyền có thể chỉ đến từ lần gán theo nơi; kiểm dòng xong = action đã tự giới hạn theo nơi
-  const seatOpt = rowChecked ? { seat: 'optional' as const } : {};
-  const rowGate = async (ctx: GateCtx, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) { await ctx.authz.require(perm, await resourceOf(ctx, r)); markPlaceChecked(ctx.data.tx as object); } };
+  // [2026-12-31 05:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — resourceOf / rowGate / seatOpt dời ra rowAccess (cấp module): trả nợ lean-code của buildEntity
+  const { rowGate, seatOpt } = rowAccess(input.key, input.access);
   /** Dòng sắp thêm: người lập = người gọi, giờ lập = bây giờ, nơi = giá trị đã kiểm. */
   const newRow = (actor: string, v: Record<string, unknown>) => ({ ...v, created_by: actor, ...(createdAtCol ? { [createdAtCol]: new Date().toISOString() } : {}) });
   const placeKeys = [placeOf.branch, placeOf.warehouse, placeOf.orgUnit].filter((x): x is string => !!x); // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — + orgUnit

@@ -114,6 +114,12 @@ async function unitIndex(ws: Workspace): Promise<UnitIndex> {
   return out;
 }
 
+// [2026-12-31 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — hai hàm phụ của collectionWhere (giữ hàm đó nhỏ)
+/** Units of the caller's org-unit seats, only when the collection places rows at a unit. */
+const unitsFor = (ws: Workspace, place: PlaceColumns | undefined): Promise<UnitIndex> | undefined => (place?.orgUnit ? unitIndex(ws) : undefined);
+/** A seat whose scope is the whole tenant with no exception: it needs no row filter. */
+const wholeTenant = (scope: Awaited<ReturnType<typeof seatScope>>): boolean => scope.kind === 'all' && !scope.except.branchIds.length && !scope.except.warehouseIds.length && !scope.except.orgPaths.length;
+
 // [2026-12-29 03:42 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — lọc danh sách collection: nơi (như workspaceWhere) VÀ người lập (creatorLimit của từng ghế)
 /**
  * Like `workspaceWhere`, and each seat also keeps only the rows its rules allow by creator (`creatorLimit`): a seat whose rule says `creator: self`
@@ -130,7 +136,7 @@ export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' |
   const ws = ctx.seat?.workspace ?? await openWorkspace(ctx.data.tx, auth);
   const seats = ctx.seat ? [requireSeatOf(ws)] : ws.seats, parts: RawBuilder<boolean>[] = [];
   const me = `user:${ws.userId}`, col = sql.ref(opts.creatorColumn);
-  const units = opts.place?.orgUnit ? await unitIndex(ws) : undefined; // [2026-12-31 03:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
+  const units = await unitsFor(ws, opts.place); // [2026-12-31 03:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
   const base = { principal: { kind: 'user' as const, id: ws.userId }, permission, purpose, now: ws.now, authzVersion: ws.snapshot.authzVersion, catalog: await permissionCatalog(), roles: ws.snapshot.roles };
   for (const s of seats) {
     const scope = await seatScope(ws, s, permission, purpose);
@@ -140,7 +146,8 @@ export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' |
     if (!mine && !others) continue;
     const open = (x: ListSide) => !!x && x.docMaxAgeDays === null;
     // A seat that sees every row of the tenant needs no filter: the list stays as before (and a background export can run).
-    if (open(mine) && open(others) && scope.kind === 'all' && !scope.except.branchIds.length && !scope.except.warehouseIds.length && !scope.except.orgPaths.length) { checked.add(ctx.data.tx); return null; }
+    // [2026-12-31 05:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — tách wholeTenant ra ngoài: trả nợ lean-code của hàm này
+    if (open(mine) && open(others) && wholeTenant(scope)) { checked.add(ctx.data.tx); return null; }
     const dated = (x: NonNullable<ListSide>) => (x.docMaxAgeDays === null || !opts.docDate ? null : sql<boolean>`${sql.ref(opts.docDate)} >= ${localDayBefore(ws.now, x.docMaxAgeDays)}::date`);
     const sideSql = (x: ListSide, who: RawBuilder<boolean>): RawBuilder<boolean> | null => { if (!x) return null; const d = dated(x); return d ? sql<boolean>`(${who} AND ${d})` : who; };
     const both = mine && others && mine.docMaxAgeDays === others.docMaxAgeDays ? sideSql(mine, sql<boolean>`true`) : null;
