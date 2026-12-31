@@ -5,6 +5,8 @@
 <!-- [2027-01-01 01:35 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-11 -->
 - **Console routing split into one reader and one writer per page.** `parseRoute` / `routeHash` in the console model were two functions of cognitive complexity 63 and 69. Same routes and hashes (K0); no export added or removed.
 
+<!-- [2027-01-01 12:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 (OB-L0 cấp số) -->
+- **A web-shell test failure in the gate keeps its error text (L-391).** `kiem-web-shell-test` used to print only `not ok <n> - <file>`, so two failures under gate load (`loc-cot`, `tim-ban-ghi`) could not be diagnosed. On a failure it now writes the full TAP of every failing file, plus stderr, to `<OS temp>/kiem-web-shell-test-*/hong.tap` and prints the path. No time limit changed. Test: `packages/platform/test/l391-web-shell-test-tap.test.mjs`.
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
 - **Preview limits stated in the README (owner approved 2027-01-01).** <!-- [2027-01-01 12:22 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — six limits, owner approved 2027-01-01 --> A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
