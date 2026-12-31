@@ -15,6 +15,7 @@ copy of production before you switch.
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
+3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
 5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
 6. Optional but recommended: give the runtime role its own login (§10).
@@ -24,6 +25,8 @@ copy of production before you switch.
 10. If your app imports an installed module but does not pass it to `createServer`, rebuild `bizcity.lock.json` once, or production refuses to start with `UAR_LOCK_DRIFT` (§9, Security fixes L-318). <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement -->
 
 11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
+
+12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0043 on large `user_role_assignments` / `entity_tasks` tables, and, **before** taking this core, release your app with casts wherever its SQL compares `scope_id` or `seat_scope_id` with a bigint — on a fresh install core 0043 runs before your migrations (§9a; open-ketoan has seven spots listed there).
 
 ## Breaking: what can stop working
 
@@ -58,6 +61,21 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 3a. A module migration may not switch role (L-344)
+
+<!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — module migration role switch refused (owner 2026-12-31) -->
+`runModuleMigrations` applies a module's files as `mod_<key>_owner`. Before applying the first pending file it now refuses the run with
+`MODULE_MIGRATION_ROLE_SWITCH` when a pending file of the module has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION`,
+or `set_config('role' | 'session_authorization', …)`, naming file, line and statement; no file of the run is applied. Such a statement took the
+session back to the installer's role (the database owner) and out of the module's permission bounds. Statements inside `DO` blocks and
+function bodies count, and so do the string literals after `EXECUTE`; comments, string literals and a column named `role`
+(`UPDATE … SET role = …`) do not. There is no marker, flag or variable that skips it. Core and app migrations (`runMigrations`) are not affected.
+`kiem:truoc-merge` runs the same check over the repo's module, example and template migrations (`tools/kiem-module-doi-vai.mjs`).
+
+**What to do:** nothing for the modules known today. A check of open-backend, open-ketoan, open-kiot and open-cake `origin/main` found no such
+statement in a migration (only comments, and `UPDATE users SET role = …` in an app migration, which is not a role switch). A module that needs
+rights outside its schema moves that step to a core or app migration.
 
 ### 4. A tenant deny now applies to every session, administrators and SSO included (#1209)
 
@@ -115,7 +133,64 @@ login. No migration.
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
 | <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
+| <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 --> When PostgreSQL has no free connection slot (SQLSTATE 53300 `too_many_connections`), a request answers 503 `NOT_READY` with reason `DB_TOO_MANY_CONNECTIONS` and a remedy instead of 500 `INTERNAL_ERROR` (L-380). Readiness answers 503 `database: fail` as before. | this PR | a client or monitor that treated 500 as "database full of connections": read 503 `DB_TOO_MANY_CONNECTIONS`; a retry is safe |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
+
+
+### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0043, OB-L4 ORG-UNITS)
+
+<!-- [2026-12-31 07:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — renumbered 0041 ⇒ 0043 -->
+> **Number:** this file was drafted as 0041 and lands as **0043**, after H1's 0042, because a database built from main already has 0042. In multi-site mode, a file numbered below the newest applied one would be skipped without a word (L-381). Proof: `packages/platform/test/ob-l4-0043-after-0042.test.mjs` (`migrate apply` and `migrateSites` both apply exactly 0043 to a main database).
+
+<!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS -->
+Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
+
+- **Column type.** `user_role_assignments.scope_id` and `entity_tasks.seat_scope_id` change from `bigint` to `text`, so a role or a seat can
+  be given for an org unit of the catalog tree, whose ids are ULIDs. Existing values come out as the same digits (`5` stays `'5'`). A new
+  check allows only `^[A-Za-z0-9_-]{1,64}$` (or NULL for a tenant-wide assignment). The unique index of open assignments is rebuilt with
+  `COALESCE(scope_id, '')`; the guard that refuses changing `scope_id` keeps working.
+- **Lock and time.** `ALTER COLUMN … TYPE` rewrites both tables under an `ACCESS EXCLUSIVE` lock: reads and writes of role assignments and
+  tasks wait until it finishes. On a large table, run `migrate` in a maintenance window.
+- **⚠ YOUR OWN SQL BREAKS — FIX IT BEFORE YOU TAKE A CORE WITH 0043.** <!-- [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — mục phá vỡ nói rõ chỗ app phải sửa trước khi nâng lõi -->
+  Any SQL that compares `user_role_assignments.scope_id` or `entity_tasks.seat_scope_id` with a bigint column or a `::bigint` parameter
+  fails after 0043 with `operator does not exist: bigint = text` (or `text = bigint`). Postgres does not cast between them on its own.
+  **On a fresh install, core 0043 runs before every app migration**, so an app migration or trigger written against the bigint column
+  fails the install itself, not only a later request. Add the casts in the app first, release it, then take the new core.
+
+  The cast to use:
+
+  | Where | Before | After |
+  |---|---|---|
+  | join to a bigint id column | `b.id = a.scope_id` | `b.id::text = a.scope_id` |
+  | list of ids | `a.scope_id = ANY(${ids}::bigint[])` | `a.scope_id = ANY(${ids}::text[])` (pass the ids as strings) |
+  | one id parameter | `scope_id IS NOT DISTINCT FROM ${id}::bigint` | `scope_id IS NOT DISTINCT FROM ${id}::text` |
+  | trigger on a bigint row id | `a.scope_id = OLD.id` | `a.scope_id = OLD.id::text` |
+  | write a bigint id | `SET scope_id = b.id` | `SET scope_id = b.id::text` |
+
+  Cast the **bigint side to text**, never `scope_id::bigint`: that fails on the first ULID id of the unit tree. Use `scope_id::bigint`
+  only in a query that already filters to a scope type whose ids are known to be numbers, and say so in a comment.
+
+  **open-ketoan** (checked on its `origin/main` at c854ec70e) has these spots, each needing the cast above:
+
+  - `apps/api/src/modules/access/quyen-chi-nhanh.ts:762-763`: `b.id = a.scope_id`, `w.id = a.scope_id`.
+  - `apps/api/src/modules/co-cau/anh-huong-doi-cap.ts:94-108`: `n.id = a.scope_id`, `a.scope_id = ANY(${nut}::bigint[])`,
+    `b.id = t.seat_scope_id`, `t.seat_scope_id = ANY(${ids}::bigint[])`.
+  - `apps/api/src/modules/access/role-assignment.service.ts:131`: `scope_id IS NOT DISTINCT FROM ${scopeId}::bigint`.
+  - Migration `db/migrations/0150_pham_vi_so_do_to_chuc.sql:36` and `0174_bo_cay_cu.sql:158`: triggers with `a.scope_id = OLD.id`.
+  - Migration `db/migrations/0174_bo_cay_cu.sql:140`: `SET scope_id = b.id … b.org_mirror_id = a.scope_id`. On a fresh install this runs
+    after core 0043 and fails; an already-applied 0174 is not run again, but its triggers are (they fire on every delete of a unit).
+
+  Search your app with `rg -n "scope_id|seat_scope_id"` and check every hit that is not already `::text` (L-347).
+- **Going back.** The down file converts back to `bigint` and refuses, naming the counts, while any id is not a number (an org-unit ULID).
+- **Ids accepted.** `POST /api/v1/users/:id/roles` `scope.id`, the role history filter `scopeId`, a task's seat `scope.id` and a duty hand-over
+  `to` accept the same text shape instead of digits only.
+- **Collections with `access`.** Their list, get, activities, note, create, update and archive are now seat `'optional'` actions: a person whose
+  right comes only from a role given for a branch, warehouse or org unit can call them, and the row check (`requireDocument` per row,
+  `collectionWhere` for the list) limits them to their places. Before, the gate asked for the right over the whole tenant, so such a person was
+  refused everything (L-346). A person with no seat that carries the right gets 403 with the seat-gate message (`WS-NO-SEAT` /
+  `WS-NOT-ALLOWED`) instead of the "missing permission" sentence. Export and import keep the tenant-wide gate.
+
+**What to do:** schedule the migration; search your SQL for `scope_id` and `seat_scope_id`; nothing to do for collections.
 
 ## Not breaking, but you probably want to act
 
@@ -223,6 +298,40 @@ database holds `NULL` in a column the collection declares required or with a def
 such a client will reject the row; fix the data or declare the field optional. Re-run `bizcity client types` to get typed rows
 (`createClient<Actions>()`).
 
+### 17. Migration drafts: quoted keyword fields and index names over 63 bytes (#1355, L-337 · L-338)
+
+<!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 L-338 -->
+`bizcity migrate draft` changed in two places. Neither changes a migration that has already run.
+
+- **Keyword field names are quoted (L-337).** A field named `order`, `user`, `group`, `check`, `limit` (any Postgres keyword that is
+  not "unreserved") is now written in double quotes. Before, the draft for such a field failed with a syntax error, so nothing of it ran.
+- **Long index names (L-338).** Postgres keeps only the first 63 bytes of a name. An index name `<table>_<field>_key` / `_idx` of
+  63 bytes or fewer is unchanged, byte for byte. A longer one is now written as a prefix, 8 hex characters of a sha256 of
+  `<table>_<field>`, and the suffix, so it fits, stays the same on every run and differs per field. Before, two fields with the same
+  long prefix were cut to the same name and `CREATE UNIQUE INDEX IF NOT EXISTS` silently skipped the second one: that field had no
+  unique index.
+
+**How to tell whether an old draft ran under a truncated name:** run `bizcity migrate draft` again. For each such index the draft writes
+the `CREATE INDEX` under the new name and a note: `index <old name> was created under a name Postgres truncated (draft before L-338)`.
+Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE indexname = '<old name>'`. Keep the new one; when the
+old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
+them had an index; the new draft creates both.
+
+### 18. List links: a backslash right before a comma in `in` / `nin` values (L-339)
+
+<!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 -->
+A list filter `f.<column>.in=…` / `.nin=…` separates values with `,` and writes a comma inside a value as `\,`. A value ending in a
+backslash, followed by another value, did not survive the trip: `['a\\', 'b']` came back as `['a,b']`. Exports re-read the saved query this
+way, so an export could filter differently from the screen.
+
+The rule now applies to a run of backslashes **directly before a comma** only: an odd run of *n* is (n−1)/2 backslashes and a comma inside the
+value, an even run of *n* is n/2 backslashes and a separator. `formatListQuery` writes values that way, and every value round-trips.
+
+**Old links:** a link made before this change parses exactly as before unless a list value had a backslash directly before a comma (a value
+such as `a\,b` with a literal backslash-comma, or a value ending in a backslash). Those were the values the old format could not carry or
+carried ambiguously. Backslashes anywhere else (for example `C:\x\y`) mean what they meant. Nothing to do unless you stored such links;
+re-save them from the screen.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
@@ -329,7 +438,7 @@ such a client will reject the row; fix the data or declare the field optional. R
 
 Console (`createServer({ console: true })`, admins only, #1100), general rate limit (`rateLimit`, #1088), client address behind a proxy
 (`trustedProxies` / `BIZCITY_TRUSTED_PROXIES`, #1098), `users:grant-any` (only administrator roles get it on upgrade, #1263),
-`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2),
+`node ops.mjs tenant add` / `user add` in the template (#1225), per-operation and per-row access for `defineCollection` (OB03-R2), <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> `access.place.orgUnit` (a row sits at an org unit; roles for that unit or a parent see it) and the catalog's organization part providing the `masterdata` port and checking role scope ids (OB-L4 ORG-UNITS, see [USERS-ROLES](guides/USERS-ROLES.md); <!-- [2026-12-31 05:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 --> apps that depend only on `@bizcity/server` load it from `@bizcity/server/org-units`, as the tarball template does),
 parallel restore (`--jobs N`), cron schedules, domain-event SSE (experimental). See CHANGELOG.
 
 ## Not in this draft yet

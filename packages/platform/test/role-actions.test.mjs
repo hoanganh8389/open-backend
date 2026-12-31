@@ -433,3 +433,25 @@ test('users:grant-any: tạo vai, thêm quyền, gán, thu hồi vượt quyền
   assert.equal((await call('POST', `/api/v1/users/22/roles/${assignment}/revoke`, { token: tok.chuD, body: { reason: 'Thu lại' } })).statusCode, 200);
   assert.deepEqual(errOf(await call('PATCH', '/api/v1/roles/r-thu-kho', { token: tok.uyD, body: { addRules: allow('documents:edit-all'), reason: 'Thử lại' } })), exceeds);
 });
+
+// [2026-12-31 03:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — phạm vi theo nút cây đơn vị catalog (ULID chữ): gán, gán lại không thêm dòng, lọc lịch sử theo id chữ;
+//   bộ kiểm phạm vi của app (registerRoleScopeCheck) từ chối id không có ở đơn vị ⇒ 404, không ghi gì.
+test('phạm vi org_unit id chữ (ULID): gán / gán lại / lịch sử; bộ kiểm phạm vi từ chối id lạ', { skip }, async () => {
+  const U = '01JH00000000000000000UNIT1', body = { role: 'doc_bao_cao', scope: { type: 'org_unit', id: U }, purpose: 'report', reason: 'Báo cáo của một đơn vị' };
+  const a = await call('POST', '/api/v1/users/4/roles', { token: tok.an, body });
+  assert.equal(a.statusCode, 201, a.body);
+  assert.deepEqual(a.json().data.scope, { type: 'org_unit', id: U });
+  const again = await call('POST', '/api/v1/users/4/roles', { token: tok.an, body });
+  assert.deepEqual([again.json().data.id, again.json().data.created], [a.json().data.id, false], 'cùng dòng đang mở');
+  const h = await call('GET', `/api/v1/roles/history?scopeId=${U}`, { token: tok.an });
+  assert.equal(h.statusCode, 200, h.body);
+  assert.ok(h.json().data.data.length >= 1 && h.json().data.data.every((it) => it.scope?.id === U));
+  assert.equal(errOf(await call('POST', '/api/v1/users/4/roles', { token: tok.an, body: { ...body, scope: { type: 'org_unit', id: 'có dấu cách' } } })).code, 'VALIDATION_ERROR');
+  R.registerRoleScopeCheck(async (_tx, _t, type, id) => type === 'org_unit' && id === U);
+  try {
+    const n0 = (await q('SELECT count(*)::int n FROM user_role_assignments WHERE user_id = 4')).rows[0].n;
+    assert.equal(errOf(await call('POST', '/api/v1/users/4/roles', { token: tok.an, body: { ...body, scope: { type: 'org_unit', id: '01JH00000000000000000NOPE1' } } })).status, 404);
+    assert.equal((await q('SELECT count(*)::int n FROM user_role_assignments WHERE user_id = 4')).rows[0].n, n0, 'không ghi gì');
+  } finally { R.registerRoleScopeCheck(null); }
+  assert.equal((await call('POST', `/api/v1/users/4/roles/${a.json().data.id}/revoke`, { token: tok.an, body: { reason: 'Hết việc ở đơn vị' } })).statusCode, 200);
+});

@@ -2457,17 +2457,17 @@
       "at": "2026-12-29T03:45:37.031Z"
     },
     "packages/server/test/at01-tarball-app.test.mjs": {
-      "sha": "4c75ce3a8e0cfb7b1062f35056ff337b7234da0fd4643212756de64ef270775b",
+      "sha": "6064df8dfddeb58dd4b9bd60d0c88c8ba691cbd953141aa5cf6856a877079fdc",
       "exit": 0,
-      "ms": 141667,
+      "ms": 425079,
       "tests": [
         {
           "name": "AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài module, chạy production; không vendor lõi",
           "status": "pass"
         }
       ],
-      "commit": "11c445cc2ed8dac4f8ec54f0ee082af2270b16ce",
-      "at": "2026-12-30T20:17:30.581Z"
+      "commit": "822c6d2ce24bed1868203bbebe43c7e12b02238e",
+      "at": "2026-12-31T12:35:24.264Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
       "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
@@ -3742,6 +3742,23 @@
       ],
       "commit": "004a9a87f4ad64e2a8e5d6359e8469235526e6b4",
       "at": "2026-12-31T06:00:26.690Z"
+    },
+    "packages/server/test/lf11-pg-slots.test.mjs": {
+      "sha": "a787f0d32826748b722caf62eb06db02ff1e79135130c0ef1daea455035fa077",
+      "exit": 0,
+      "ms": 77034,
+      "tests": [
+        {
+          "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
+          "status": "pass"
+        },
+        {
+          "name": "LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold pool answer 503 with a reason in bounded time, recover when slots free",
+          "status": "pass"
+        }
+      ],
+      "commit": "5f1161db055b5e9f7b4ae97294aa768e80be7e47",
+      "at": "2026-12-31T11:31:32.330Z"
     }
   }
 }
