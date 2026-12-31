@@ -364,6 +364,22 @@ Since L-318 / L-323 a server treated a module installed in `module_registry` tha
 <!-- [2027-01-01 02:54 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 — khoảng hở còn lại (OB-L0) -->
 **Remaining gap.** With `extend`, a module that is installed but that your app does not load is no longer reported off: if its code is imported, its screens and entities may still show, and its actions are not refused as `MODULE_DISABLED`. If you use `extend`, load every installed module or uninstall it (`bizcity module uninstall <key>`). Open follow-up: `extend` apps tell the core which modules they loaded, so the core can switch the rest off again.
 
+### 21. Sync pull no longer waits on transactions of other databases on the same server (L-390)
+
+<!-- [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 -->
+The pull feed (`/api/v1/sync/:axis`, `pullAxis`) sends only change-log rows that can no longer be overtaken. It used to decide that with the
+snapshot xmin, which PostgreSQL computes over the **whole server**: an open transaction in any other database (another site of a multi-site
+install, a migration, a forgotten `psql` session) held every site's feed, and the change-log clean-up, until it ended. Nothing was lost; sync
+just stood still.
+
+The feed now uses a floor per database (`SETTLED_FLOOR_SQL` in `core/sync/pull.ts`): the oldest transaction still running in the
+statement's snapshot, ignoring transactions that a session of another database holds. A transaction of this database still holds the feed,
+exactly as before, so no row can be skipped.
+
+**Nothing to change.** The floor reads `pg_locks`, `pg_stat_activity.datname` and `pg_prepared_xacts`, which every role can read in
+a default PostgreSQL. If your server hides them (custom `REVOKE` on those views), the other databases' transactions are not recognised and the
+feed simply waits for them, as it did before this change.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
