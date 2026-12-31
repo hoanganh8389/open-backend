@@ -18,6 +18,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { canonType } from './lib/type-order.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -74,7 +75,9 @@ export function describeFiles(root, specs) {
   const files = Object.fromEntries(specs.map((s) => [s, dtsOf(root, s)]));
   const program = ts.createProgram(Object.values(files).filter(Boolean), { noEmit: true, skipLibCheck: true, noResolve: false, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, target: ts.ScriptTarget.ES2022 });
   const checker = program.getTypeChecker();
-  const T = (n) => (n ? norm(n.getText()) : '');
+  // [2026-12-31 12:53 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 — băm DẠNG CHUẨN của chữ kiểu (canonType: union + thành viên đối tượng sắp lại; tuple, tham số, đối số generic, overload giữ nguyên):
+  //   tsc in kiểu suy ra trong .d.ts theo thứ tự nó tạo literal ⇒ dời kiểu sang tệp khác làm băm đổi dù API không đổi. API_SURFACE_RAW_ORDER=1 ⇒ băm chữ thô như trước (chỉ để chứng minh khi ghi lại bản chụp).
+  const T = (n) => (n ? (process.env.API_SURFACE_RAW_ORDER ? norm(n.getText()) : canonType(norm(n.getText()))) : '');
   const tparams = (d) => (d.typeParameters ? `<${d.typeParameters.map(T).join(',')}>` : '');
   const params = (d) => d.parameters.map((p) => `${p.questionToken || p.initializer ? '?' : '!'}${h(`${p.dotDotDotToken ? '...' : ''}${T(p.type)}`)}`);
   const isPrivate = (m) => m.modifiers?.some((x) => x.kind === ts.SyntaxKind.PrivateKeyword) || (m.name && ts.isPrivateIdentifier(m.name));

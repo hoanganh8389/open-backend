@@ -147,10 +147,23 @@ export function newSiteId(now = Date.now()): string {
   return ulidFrom(now, randomBytes(10));
 }
 
-/** Chạy một câu DDL có tên định danh / giá trị: PostgreSQL trích dẫn bằng format(%I tên, %L giá trị); mẫu câu là hằng số trong mã. */
-async function ddl(c: pg.Client, template: string, ...args: string[]): Promise<void> {
+// [2026-12-31 04:42 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K1 — một bản ddl + mở client quản trị cho site-provisioner / site-backup / site-lifecycle (trước: ba bản chép ddl, hai nơi chép khối mở client — jscpd)
+/**
+ * Run one DDL statement whose identifiers / values PostgreSQL quotes with `format` (%I name, %L value); the template is a constant in code.
+ * @bizcity-role DAT TRS
+ */
+export async function ddl(c: pg.Client, template: string, ...args: string[]): Promise<void> {
   const r = await c.query<{ q: string }>('SELECT format($1, VARIADIC $2::text[]) AS q', [template, args]);
   await c.query(r.rows[0]!.q);
+}
+/**
+ * Open an admin connection (guarded like every site client) to database `dbName`; the caller ends it.
+ * @bizcity-role DAT TRS
+ */
+export async function connectAdmin(dbName: string): Promise<pg.Client> {
+  const c = guardClient(new pg.Client({ connectionString: adminUrlFor(dbName) }));
+  await c.connect();
+  return c;
 }
 
 function adminClient(): pg.Client {
