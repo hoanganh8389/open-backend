@@ -1,5 +1,5 @@
 {
- "_note": "Sổ nợ OpenSilk Lint (bizcity_lint@1): phát hiện đã biết, CHƯA chắc là lỗi. Chỉ được giảm (debt --shrink); lập lại cần PR có người duyệt.",
+ "_note": "Sổ nợ Open Backend Lint (bizcity_lint@1): phát hiện đã biết, CHƯA chắc là lỗi. Chỉ được giảm (debt --shrink); lập lại cần PR có người duyệt.",
  "schema": "bizcity_lint_debt@1",
  "repo": "{{appName}}",
  "policy_hash": "388055a32b4d1dbac2dc9d496a2b76a8dbffef3759575916bf91416d003e6787",

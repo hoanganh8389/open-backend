@@ -7,8 +7,8 @@
   "estimate": 44.7,
   "stage": "M1",
   "m1Missing": [],
-  "checksPass": 104,
-  "checksTotal": 104,
+  "checksPass": 105,
+  "checksTotal": 105,
   "pillars": [
     {
       "id": "OB01",
@@ -790,6 +790,12 @@
           "status": "PASS",
           "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
           "tests": 2
+        },
+        {
+          "file": "packages/server/test/lf11-db-down-start.test.mjs",
+          "status": "PASS",
+          "reason": "2 ca: 2 qua · 0 trượt · 0 bỏ qua",
+          "tests": 2
         }
       ]
     },
@@ -1200,8 +1206,8 @@
     },
     {
       "id": "LF-09",
-      "status": "in-progress",
-      "ref": "slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; slice safe migration plan: packages/cli/test/lf09-collection-migration-plan.test.mjs — migrate draft of a collection = new table + RLS (ENABLE / FORCE / tenant_isolation), plan ignores the draft until renamed, apply with APP_RUNTIME_ROLE gives oc_app DML through default privileges; drop / rename refused by the draft, a hand-written DROP COLUMN shown refused by plan and stopped by apply --dry-run / apply until it carries the review marker; after apply REST = MCP = SDK under oc_app, tenant B NOT_FOUND; collection draft from UI: server #1244 (packages/server/test/lf09-console-migrations.test.mjs), console screen m1–m5 (OB-L4) in packages/server/test/ob08-console-browser.test.mjs against the real dev server — m2 plan four states + phone; m3 apply with typed confirmation and step-up (server 403 AUTH_STEP_UP_REQUIRED, then the same call with confirmPassword; password not sent ⇒ red); stale plan from a file added while the sheet is open (real MIGRATION_PLAN_STALE, nothing applied); m1 → m3 new collection: field errors, draft SQL + server code, nothing written before ③, then the draft promoted and applied and <table>.collection.mjs written; m4 production (command instead of Apply) and read-only (locked with devtools:write); Q4 Change fields from Schema; m5 bottom sheet, fields as labelled cards, 44 px; model: the code preview equals the server's collectionModuleText and CollectionSpec accepts the form's spec"
+      "status": "merged",
+      "ref": "#1188, #1198, #1203, #1207, #1210, #1244, #1252, #1277 — all four parts merged; closed 2026-12-31 with the five LF-09 test files 82/82 under oc_app. Dependency LF-08 (candidate integration, signing, approval to publish) stays open: LF-09 is merged, not released. slice MCP read: packages/platform/test/lf09-mcp-collection-read.test.mjs — MCP list / get of a collection = REST for the same caller (place + creator rules, tenant B NOT_FOUND, oc_app); slice SDK read: packages/platform/test/lf09-sdk-collection-read.test.mjs — external JS/TS client (createClient, generic list / listAll / call over real HTTP, routes from OpenAPI) = REST for the same caller, denials as ApiError NOT_FOUND / FORBIDDEN, oc_app; slice safe migration plan: packages/cli/test/lf09-collection-migration-plan.test.mjs — migrate draft of a collection = new table + RLS (ENABLE / FORCE / tenant_isolation), plan ignores the draft until renamed, apply with APP_RUNTIME_ROLE gives oc_app DML through default privileges; drop / rename refused by the draft, a hand-written DROP COLUMN shown refused by plan and stopped by apply --dry-run / apply until it carries the review marker; after apply REST = MCP = SDK under oc_app, tenant B NOT_FOUND; collection draft from UI: server #1244 (packages/server/test/lf09-console-migrations.test.mjs), console screen m1–m5 (OB-L4) in packages/server/test/ob08-console-browser.test.mjs against the real dev server — m2 plan four states + phone; m3 apply with typed confirmation and step-up (server 403 AUTH_STEP_UP_REQUIRED, then the same call with confirmPassword; password not sent ⇒ red); stale plan from a file added while the sheet is open (real MIGRATION_PLAN_STALE, nothing applied); m1 → m3 new collection: field errors, draft SQL + server code, nothing written before ③, then the draft promoted and applied and <table>.collection.mjs written; m4 production (command instead of Apply) and read-only (locked with devtools:write); Q4 Change fields from Schema; m5 bottom sheet, fields as labelled cards, 44 px; model: the code preview equals the server's collectionModuleText and CollectionSpec accepts the form's spec"
     },
     {
       "id": "LF-10",
@@ -1211,7 +1217,7 @@
     {
       "id": "LF-11",
       "status": "in-progress",
-      "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker); slice 4: lf11-pg-crash.test.mjs (PostgreSQL SIGKILL, crash recovery from WAL, committed rows kept, open transaction absent, amcheck) and all five LF-11 test files in the OB15 board checks (no Docker ⇒ SKIP ⇒ OB15 NOT_RUN, never PASS); slice 5: lf11-disk-full.test.mjs (PGDATA on a 160 MB tmpfs filled to SQLSTATE 53100: writes 503 NOT_READY DB_DISK_FULL, reads + readiness 200, writes resume once freed, nothing lost; fix L-317) also an OB15 check; slice 6: lf11-tls-proxy.test.mjs (in-process TLS proxy: Secure/HttpOnly/SameSite cookies, X-Forwarded-For only from the listed proxy, sessions + IP rate limit see the real client, no forwarded scheme/host read) and the template passes BIZCITY_TRUSTED_PROXIES (L-320), OB15 check; slice 7: lf11-pg-frozen.test.mjs (paused PostgreSQL: readiness and requests answer 503 DB_TIMEOUT in bounded time, recover after the thaw; pool limits in env, L-324), OB15 check"
+      "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker); slice 4: lf11-pg-crash.test.mjs (PostgreSQL SIGKILL, crash recovery from WAL, committed rows kept, open transaction absent, amcheck) and all five LF-11 test files in the OB15 board checks (no Docker ⇒ SKIP ⇒ OB15 NOT_RUN, never PASS); slice 5: lf11-disk-full.test.mjs (PGDATA on a 160 MB tmpfs filled to SQLSTATE 53100: writes 503 NOT_READY DB_DISK_FULL, reads + readiness 200, writes resume once freed, nothing lost; fix L-317) also an OB15 check; slice 6: lf11-tls-proxy.test.mjs (in-process TLS proxy: Secure/HttpOnly/SameSite cookies, X-Forwarded-For only from the listed proxy, sessions + IP rate limit see the real client, no forwarded scheme/host read) and the template passes BIZCITY_TRUSTED_PROXIES (L-320), OB15 check; slice 7: lf11-pg-frozen.test.mjs (paused PostgreSQL: readiness and requests answer 503 DB_TIMEOUT in bounded time, recover after the thaw; pool limits in env, L-324), OB15 check; slice 8: lf11-db-down-start.test.mjs (app starts with PostgreSQL down: bounded start, 503 then ready without restart, instance state READY ⇄ DEGRADED follows readiness (L-329); a statement past DB_STATEMENT_TIMEOUT_MS answers 503 DB_TIMEOUT), OB15 check"
     },
     {
       "id": "LF-12",

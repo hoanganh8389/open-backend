@@ -32,7 +32,7 @@ function App({ call }) {
   const meta = screens[screen];
   const go = (r) => { history.pushState(null, '', hashOf(screen, r)); setLoc(parseHash()); };
   return h('div', { className: 'vd-app' }, h(UiKitStyles), h(ScreenStyles),
-    h('header', { className: 'vd-top' }, h('b', null, '{{appName}}'), h('span', { className: 'vd-sub' }, 'OpenSilk · dev')),
+    h('header', { className: 'vd-top' }, h('b', null, '{{appName}}'), h('span', { className: 'vd-sub' }, 'Open Backend · dev')),
     h('nav', { className: 'vd-nav', 'aria-label': 'Menu' },
       menu === null ? h('span', { className: 'bz-hint' }, 'Đang tải…')
         : menu.map((g) => h('div', { key: g.group }, g.items.map((it) => h('a', { key: it.screen, href: hashOf(it.screen, { view: 'list' }), className: it.screen === screen ? 'vd-on' : undefined }, it.label))))),
