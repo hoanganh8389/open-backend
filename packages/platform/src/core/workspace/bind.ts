@@ -4,6 +4,7 @@
 import { WORKSPACE_REASONS as R } from '@bizcity/contracts';
 import { sql, type RawBuilder } from 'kysely';
 import type { Db } from '../../db/client.js';
+import type { ActionContext } from '../actions.js';
 import { listModulePermissions, type AuthContext, type Permission } from '../auth.js';
 import { AUTHZ_PURPOSES, type AuthzPurpose, type AuthzResourceContext } from '../authz/types.js';
 import { listLimits, localDayBefore, type ListSide } from '../authz/engine.js';
@@ -21,17 +22,6 @@ export interface BoundSeat {
   can(p: Permission): boolean;
   require(p: Permission, resource: AuthzResourceContext, purpose?: AuthzPurpose): Promise<void>;
   readonly workspace: Workspace;
-}
-// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE C4 — phần ngữ cảnh action mà bộ lọc theo chỗ ngồi đọc, khai ở đây thay vì nhập ActionContext từ actions.ts
-//   (actions.ts nhập bind.ts ⇒ vòng). ActionContext thoả kiểu này theo cấu trúc, nên mọi nơi gọi workspaceWhere / collectionWhere(ctx, …) không đổi.
-/**
- * The part of an action context the seat-scoped filters read: the bound seat, the action's transaction and the caller's authentication.
- * @bizcity-role CTR GRD
- */
-export interface SeatCallContext {
-  readonly seat?: BoundSeat | null;
-  readonly data: { readonly tx: Db };
-  readonly legacyAuth: AuthContext;
 }
 
 const checked = new WeakSet<object>();
@@ -96,7 +86,7 @@ export async function sittingSeat(trx: Db, auth: AuthContext, asked: string): Pr
  * `empty` means the person may see nothing here. When the scope cannot be computed it throws `NOT_READY` instead of answering with an empty list.
  * @bizcity-role GRD DAT
  */
-export async function workspaceWhere(ctx: SeatCallContext, permission: Permission, columns: PlaceColumns | readonly PlaceColumns[], purpose: AuthzPurpose = 'operate'): Promise<{ empty: boolean; where: RawBuilder<boolean> }> {
+export async function workspaceWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 'legacyAuth'>, permission: Permission, columns: PlaceColumns | readonly PlaceColumns[], purpose: AuthzPurpose = 'operate'): Promise<{ empty: boolean; where: RawBuilder<boolean> }> {
   // An API key has no seats: its right covers the whole tenant or nothing, as everywhere else in the core.
   if (ctx.legacyAuth.kind !== 'user') { if (!ctx.legacyAuth.permissions.has(permission)) throw workspaceError('forbidden', R.NOT_ALLOWED, `Khoá này không có quyền ${permission}`); return { empty: false, where: sql<boolean>`true` }; }
   const ws = ctx.seat?.workspace ?? await openWorkspace(ctx.data.tx, ctx.legacyAuth);
@@ -116,7 +106,7 @@ export async function workspaceWhere(ctx: SeatCallContext, permission: Permissio
  * `createdAt` says the rows carry a creation time, so the probes match what `get` sees.
  * @bizcity-role GRD DAT
  */
-export async function collectionWhere(ctx: SeatCallContext, permission: Permission, opts: { place?: PlaceColumns; creatorColumn: string; docDate?: string; createdAt?: boolean }, purpose: AuthzPurpose = 'operate'): Promise<RawBuilder<boolean> | null> {
+export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 'legacyAuth'>, permission: Permission, opts: { place?: PlaceColumns; creatorColumn: string; docDate?: string; createdAt?: boolean }, purpose: AuthzPurpose = 'operate'): Promise<RawBuilder<boolean> | null> {
   const auth = ctx.legacyAuth;
   if (auth.kind !== 'user' || !auth.roles) return null;
   const ws = ctx.seat?.workspace ?? await openWorkspace(ctx.data.tx, auth);

@@ -1,4 +1,5 @@
-// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE — năm vòng import mới mà kiem-lean-code (depcruise no-circular) bắt (L-322): mỗi cạnh đã cắt
+// [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE — bỏ C4 khỏi PR này (OB-L0 2026-12-31: (b2)).
+// [2026-12-31 04:14 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CYCLE — bốn trong năm vòng import mới mà kiem-lean-code (depcruise no-circular) bắt (L-322): mỗi cạnh đã cắt
 //   bằng cách chuyển phần dùng chung xuống lớp dưới. Test giữ từng cạnh không quay lại (đọc dòng import, cả `import type`) và nạp từng mô-đun trong
 //   một tiến trình mới (thứ tự nạp đầu tiên khác nhau, không lỗi TDZ / undefined lúc nạp). depcruise đầy đủ vẫn ở kiem-lean-code.
 import { test } from 'node:test';
@@ -14,11 +15,11 @@ const CUT = [
   ['C1 authz/types → authz/engine', 'core/authz/types.ts', './engine.js'],
   ['C2 migration-safety → migrate', 'db/migration-safety.ts', './migrate.js'],
   ['C3 role-assignments → authz/store', 'core/security/role-assignments.ts', '../authz/store.js'],
-  ['C4 workspace/bind → actions', 'core/workspace/bind.ts', '../actions.js'],
+  // C4 workspace/bind → actions: để mở — cách cắt duy nhất tìm được nới kiểu tham số của workspaceWhere (đổi bề mặt API, cần lane T/R quyết chụp + semver).
   ['C5 auth → apps', 'core/auth.ts', './apps.js'],
 ];
 
-test('LEAN-CYCLE: the five cut edges stay cut (value and type imports)', () => {
+test('LEAN-CYCLE: the four cut edges stay cut (value and type imports)', () => {
   for (const [name, file, target] of CUT) assert.ok(!imports(file).includes(target), `${name}: ${file} imports ${target} again`);
   // the moved pieces are still reachable under their old names (no API change)
   assert.match(src('core/authz/engine.ts'), /export type \{ AuthzTraceStep \}/);
