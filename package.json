@@ -10,7 +10,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "pnpm --filter @bizcity/contracts run build && pnpm --filter @bizcity/platform run build && pnpm --filter @bizcity/module-sdk run build && pnpm --filter @bizcity/server run build && pnpm --filter @bizcity/testing run build && pnpm --filter @bizcity/catalog run build && pnpm --filter @bizcity/web-shell run build",
+    "build": "pnpm --filter @bizcity/contracts run build && pnpm --filter @bizcity/platform run build && pnpm --filter @bizcity/module-sdk run build && pnpm --filter @bizcity/catalog run build && pnpm --filter @bizcity/server run build && pnpm --filter @bizcity/testing run build && pnpm --filter @bizcity/web-shell run build",
     "typecheck": "pnpm run build && pnpm --filter @bizcity/platform run typecheck",
     "test": "pnpm --filter @bizcity/testing run build:evidence && node tools/ghi-bang-chung.mjs --kind test --name pnpm-test -- pnpm run test:chuoi",
     "kiem": "node tools/kiem-khung.mjs",

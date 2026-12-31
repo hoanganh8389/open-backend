@@ -15,6 +15,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./org-units": {
+      "types": "./dist/org-units.d.ts",
+      "import": "./dist/org-units.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -24,6 +28,7 @@
     "postpack": "node scripts/bundle-console.mjs clean"
   },
   "dependencies": {
+    "@bizcity/catalog": "workspace:*",
     "@bizcity/platform": "workspace:*",
     "fastify-type-provider-zod": "7.0.0"
   },
