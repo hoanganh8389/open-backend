@@ -32,6 +32,20 @@ const DB_DOWN: ReadonlyMap<string, DbDown> = new Map([['53100', DISK_FULL], ['BI
 function dbUnavailable(pgCode: string | undefined): DbDown | null {
   return (pgCode && DB_DOWN.get(pgCode)) || null;
 }
+// [2026-12-31 06:40 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — SQLSTATE with a fixed answer (database cannot take it now, check, unique, reference), out of the error handler (kiem-lean-code, no behaviour change)
+type PgAnswer = { code: ErrorCode; message: string; details: unknown; status?: number };
+const DB_TRIGGER_STEP = { context: { step: 'db-trigger' } };
+function pgAnswer(pgCode: string | undefined, message: string): PgAnswer | null {
+  const down = dbUnavailable(pgCode);
+  if (down) return { code: ERROR_CODES.NOT_READY, message: down.message, details: down.details };
+  if (pgCode === '23514') return { code: ERROR_CODES.POSTING_FAILED, message, details: withRemedy(ERROR_CODES.POSTING_FAILED, DB_TRIGGER_STEP) };
+  if (pgCode === '23505') return { code: ERROR_CODES.CONFLICT, message: 'Dữ liệu bị trùng (mã đã tồn tại)', details: { reason: 'DB_UNIQUE_VIOLATION' } };
+  if (pgCode !== '23503') return null;
+  // Xoá một mã còn dữ liệu khác trỏ tới.
+  return /update or delete/i.test(message)
+    ? { code: ERROR_CODES.CONFLICT, message: 'Mã đang được dùng ở dữ liệu khác nên không xoá được: bỏ tích theo dõi / đang dùng để ngừng', details: { reason: 'DB_IN_USE' } }
+    : { code: ERROR_CODES.VALIDATION, message: 'Tham chiếu tới mã chưa khai báo trong danh mục', details: { reason: 'DB_REFERENCE_MISSING' }, status: 422 };
+}
 
 /**
  * Phản hồi thành công.
@@ -158,14 +172,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     // [2026-12-31 02:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — L-317: disk full (53100) was a bare 500 INTERNAL_ERROR. Now 503 NOT_READY (retryable) with
     //   reason DB_DISK_FULL and what to do; the transaction is already rolled back by PostgreSQL, nothing half-written.
     // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — database disk full (L-317) and database timeout (L-324) in one helper; was two branches here (kiem-lean-code, no behaviour change)
-    { const down = dbUnavailable(pgCode); if (down) return send(ERROR_CODES.NOT_READY, down.message, down.details); }
-    if (pgCode === '23514') return send(ERROR_CODES.POSTING_FAILED, err.message, withRemedy(ERROR_CODES.POSTING_FAILED, dbStep));
-    if (pgCode === '23505') return send(ERROR_CODES.CONFLICT, 'Dữ liệu bị trùng (mã đã tồn tại)', withReason('DB_UNIQUE_VIOLATION'));
-    if (pgCode === '23503' && /update or delete/i.test(err.message)) {
-      // Xoá một mã còn dữ liệu khác trỏ tới.
-      return send(ERROR_CODES.CONFLICT, 'Mã đang được dùng ở dữ liệu khác nên không xoá được: bỏ tích theo dõi / đang dùng để ngừng', withReason('DB_IN_USE'));
-    }
-    if (pgCode === '23503') return send(ERROR_CODES.VALIDATION, 'Tham chiếu tới mã chưa khai báo trong danh mục', withReason('DB_REFERENCE_MISSING'), 422);
+    { const a = pgAnswer(pgCode, err.message); if (a) return send(a.code, a.message, a.details, a.status); }
     if (pgCode === 'P0001') {
       // RAISE EXCEPTION của trigger bảo vệ sổ / bằng chứng: câu đã viết cho người dùng, không phải lỗi hệ thống.
       return /không cân/i.test(err.message)

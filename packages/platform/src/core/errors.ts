@@ -159,18 +159,21 @@ export function classifyDbError(err: unknown): { code: ErrorCode; reason?: Error
  */
 // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — SQLSTATE / core codes that mean "the database cannot take this now" ⇒ NOT_READY (retryable): 53100 disk full, 57014 statement cancelled, BIZCITY_DB_TIMEOUT
 // [2026-12-31 06:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — L-380: 53300 too_many_connections joins the set
-const DB_UNAVAILABLE_CODES: ReadonlySet<string> = new Set(['53100', '53300', '57014', 'BIZCITY_DB_TIMEOUT']);
+// [2026-12-31 06:40 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 — SQLSTATE with one fixed code, one table (was || + three branches; kiem-lean-code pays errorCodeOf back to the ledger, no behaviour change)
+const PG_FIXED_CODE: ReadonlyMap<string, ErrorCode> = new Map<string, ErrorCode>([
+  ['23514', ERROR_CODES.POSTING_FAILED], ['42501', ERROR_CODES.POSTING_FAILED], ['23505', ERROR_CODES.CONFLICT],
+  ...['53100', '53300', '57014', 'BIZCITY_DB_TIMEOUT'].map((c): [string, ErrorCode] => [c, ERROR_CODES.NOT_READY]),
+]);
 export function errorCodeOf(err: unknown): ErrorCode {
   if (err instanceof AppError) return err.code;
   if (err instanceof ZodError || (err as { validation?: unknown } | null)?.validation) return ERROR_CODES.VALIDATION;
   const trigger = classifyDbError(err);
   if (trigger) return trigger.code;
   const pg = (err as { code?: unknown } | null)?.code;
-  if (pg === '23514' || pg === '42501') return ERROR_CODES.POSTING_FAILED;
-  if (pg === 'P0001') return /không cân/i.test(String((err as Error).message)) ? ERROR_CODES.UNBALANCED : ERROR_CODES.CONFLICT;
-  if (pg === '23505') return ERROR_CODES.CONFLICT;
   // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — disk full (L-317) and a database timeout (L-324): one set, same code as core/http.ts; was two branches (kiem-lean-code, no behaviour change)
-  if (DB_UNAVAILABLE_CODES.has(pg as string)) return ERROR_CODES.NOT_READY;
+  const fixed = PG_FIXED_CODE.get(pg as string);
+  if (fixed) return fixed;
+  if (pg === 'P0001') return /không cân/i.test(String((err as Error).message)) ? ERROR_CODES.UNBALANCED : ERROR_CODES.CONFLICT;
   if (pg === '23503') return /update or delete/i.test(String((err as Error).message)) ? ERROR_CODES.CONFLICT : ERROR_CODES.VALIDATION;
   return ERROR_CODES.INTERNAL;
 }
