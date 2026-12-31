@@ -224,6 +224,25 @@ database holds `NULL` in a column the collection declares required or with a def
 such a client will reject the row; fix the data or declare the field optional. Re-run `bizcity client types` to get typed rows
 (`createClient<Actions>()`).
 
+### 17. Migration drafts: quoted keyword fields and index names over 63 bytes (#1355, L-337 · L-338)
+
+<!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-337 L-338 -->
+`bizcity migrate draft` changed in two places. Neither changes a migration that has already run.
+
+- **Keyword field names are quoted (L-337).** A field named `order`, `user`, `group`, `check`, `limit` (any Postgres keyword that is
+  not "unreserved") is now written in double quotes. Before, the draft for such a field failed with a syntax error, so nothing of it ran.
+- **Long index names (L-338).** Postgres keeps only the first 63 bytes of a name. An index name `<table>_<field>_key` / `_idx` of
+  63 bytes or fewer is unchanged, byte for byte. A longer one is now written as a prefix, 8 hex characters of a sha256 of
+  `<table>_<field>`, and the suffix, so it fits, stays the same on every run and differs per field. Before, two fields with the same
+  long prefix were cut to the same name and `CREATE UNIQUE INDEX IF NOT EXISTS` silently skipped the second one: that field had no
+  unique index.
+
+**How to tell whether an old draft ran under a truncated name:** run `bizcity migrate draft` again. For each such index the draft writes
+the `CREATE INDEX` under the new name and a note: `index <old name> was created under a name Postgres truncated (draft before L-338)`.
+Check which column the old index covers: `SELECT indexdef FROM pg_indexes WHERE indexname = '<old name>'`. Keep the new one; when the
+old one covers the same column, drop it in a reviewed migration (`DROP INDEX <old name>`). When two fields share the old name, only one of
+them had an index; the new draft creates both.
+
 ## Security fixes
 
 <!-- [2026-12-31 02:51 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-315 registry-per-server -->
