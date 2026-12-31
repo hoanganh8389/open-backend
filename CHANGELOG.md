@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY -->
+- **App keys accept `<app>.<type>:<id>` document keys (APP-DOC-KEY).** `ownDocument` used to accept only `<app>:…`, although the core convention for references is `<module>.<type>:<id>`. An app may now submit `kiot.sale:01…`; the owner is the part before the first dot or colon, so look-alike prefixes (`kiot2.sale:`, `crm.kiot:`) are still refused.
 <!-- [2026-12-31 05:26 PM Johnny Chu - Chu Hoàng Anh] APP-WRITE-DOOR -->
 - **A host app can open its own intake door for external app keys (APP-WRITE-DOOR).** `registerAppWriteRoute({ owner, path, ownsBody })` adds one POST route that app keys may call, so a new intake contract no longer needs a core change. It stays closed by default: core paths, patterns and duplicate paths are refused at startup, and `ownsBody` must return exactly `true` for the calling app or the request gets `FORBIDDEN` before the handler runs. `APP_WRITE_ROUTES` is unchanged.
 <!-- [2027-01-01 12:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 (OB-L0 cấp số) -->
