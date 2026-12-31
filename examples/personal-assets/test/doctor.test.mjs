@@ -10,12 +10,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { core } from '../core.mjs'; // TPL-5: the core is located by core.mjs
 const { base, csdlTrong, skip } = await import(core('platform/test/_csdl.mjs'));
+// [2026-12-31 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L1 DX-AT-08 — giới hạn chờ theo phiên bản lõi (đọc từ package.json của lõi)
+import { coreAtLeast } from './_core-version.mjs';
+export const doctorTimeoutMs = coreAtLeast(0, 9, 18) ? 60000 : 180000;
 
 const RUN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'run.mjs');
 const doctor = (env) => {
   const e = { ...process.env, PA_NO_ENV_FILE: '1', ...env }; for (const [k, v] of Object.entries(env)) if (v === undefined) delete e[k];
   // [2026-12-31 03:31 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 — 60 s ⇒ 180 s: giới hạn này chặn treo, không đo tốc độ; doctor tra sổ lỗi bằng công cụ của lõi (tới 30 s / thao tác), trên máy bận một lần gọi vượt 60 s (stdout rỗng, đo 2026-12-31 trên v0.9.17)
-  const r = spawnSync(process.execPath, [RUN, 'doctor', '--json'], { env: e, encoding: 'utf8', timeout: 180000 });
+  // [2026-12-31 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L1 DX-AT-08 — 180 s chỉ cho lõi < 0.9.18 (bản phát hành cũ chậm khi tra sổ lỗi); lõi ≥ 0.9.18 giữ 60 s để treo thật vẫn bị bắt sớm
+  const r = spawnSync(process.execPath, [RUN, 'doctor', '--json'], { env: e, encoding: 'utf8', timeout: doctorTimeoutMs });
   let json; try { json = JSON.parse(r.stdout); } catch { assert.fail(`stdout is not one JSON object:\n${r.stdout}\n${r.stderr}`); }
   return { code: r.status, json, check: (id) => json.checks.find((c) => c.id === id) };
 };
@@ -51,4 +55,12 @@ test('DX-AT-08 wrong password / missing database / working database (real Postgr
   assert.equal(ok.check('role').status, 'warn', 'app role not created yet ⇒ warn, created by dev');
   assert.equal(ok.check('migrations').status, 'warn'); assert.match(ok.check('migrations').message, /migration\(s\) not applied yet/);
   for (const c of ok.json.checks) assert.ok(['pass', 'warn', 'fail', 'skip'].includes(c.status) && c.title && c.message, c.id);
+});
+
+// [2026-12-31 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L1 DX-AT-08 — giới hạn chờ của doctor: 60 s trên lõi ≥ 0.9.18, 180 s chỉ cho lõi cũ hơn (chạy main trên tag cũ, stab-bc03)
+test('DX-AT-08 giới hạn chờ doctor theo phiên bản lõi: ≥ 0.9.18 ⇒ 60 s, cũ hơn ⇒ 180 s', async () => {
+  const { coreVersion } = await import('./_core-version.mjs');
+  const [x, y, z] = coreVersion.split('-')[0].split('.').map(Number);
+  const moi = x > 0 || y > 9 || (y === 9 && z >= 18 && !coreVersion.includes('-'));
+  assert.equal(doctorTimeoutMs, moi ? 60000 : 180000, `core ${coreVersion}`);
 });

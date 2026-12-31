@@ -9,10 +9,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { core, coreRoot, fromCore } from '../core.mjs'; // TPL-5: the core is located by core.mjs
+import { core, fromCore } from '../core.mjs'; // TPL-5: the core is located by core.mjs
 // [2026-12-31 12:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 DX-AT-03 — the core's version, read from its package.json (not guessed). A prerelease of x.y.z counts as older than x.y.z.
-const coreVersion = JSON.parse(readFileSync(path.join(coreRoot, 'packages', 'platform', 'package.json'), 'utf8')).version;
-const coreAtLeast = (...want) => { const [n, pre] = coreVersion.split('-'); const v = n.split('.').map(Number); for (let i = 0; i < 3; i += 1) if (v[i] !== want[i]) return v[i] > want[i]; return !pre; };
+// [2026-12-31 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L1 DX-AT-08 — helper moved to ./_core-version.mjs (shared with doctor.test.mjs)
+import { coreAtLeast, coreVersion } from './_core-version.mjs';
 const { csdlMoi, skip } = await import(core('platform/test/_csdl.mjs'));
 
 const here = path.dirname(fileURLToPath(import.meta.url));

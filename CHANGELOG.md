@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L1 DX-AT-08 version gate -->
+- **personal-assets DX-AT-08: the doctor time limit depends on the core version.** 60 s on cores ≥0.9.18 (a real hang is still caught early); 180 s only on older cores, where the doctor looked up the failure ledger one operation at a time (L-328). The core version is read from the core's `packages/platform/package.json` by the shared `test/_core-version.mjs` (also used by DX-AT-03). Template digest and reuse receipt re-recorded.
 <!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->
 - **Migration drafts give every index a name that fits in 63 bytes (L-338).** Postgres cuts names to 63 bytes, so two unique fields with the same long prefix got one index between them (`IF NOT EXISTS` skipped the second) and the draft never came back empty. Names of 63 bytes or fewer are unchanged; longer ones become a prefix plus a short hash. A draft that already ran under a truncated name is reported for review (UPGRADING-AFTER-0.9.18 §17).
 <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->

@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "examples/personal-assets",
-    "commit": "e5553f332686f00d757141a6eb73b944c58945eb",
+    "commit": "f1697e796dcb46e559310ba28866c55a51dbf4f1",
     "tree": {
-      "files": 43,
-      "sha256": "a8170622ec5ae1f2f79693ce42da0aef6af73f4886f068c788aa92b0e16c5f4a"
+      "files": 44,
+      "sha256": "a4720dbb26380e41bd0a4dd47678521b239a48a6d9045fbef73ffa043bad868c"
     }
   },
   "reused": {
