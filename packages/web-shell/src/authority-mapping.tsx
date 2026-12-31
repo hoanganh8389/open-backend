@@ -8,9 +8,10 @@
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import type { Call } from './components.js';
 import { Btn, Chip, Confirm, Locked, Tabs, UI_TEXT, type UiError } from './ui-kit.js';
-import { ambiguousKey, authorityError, checkRecordsFile, mappingResult, type AmbiguousChoice, type AxisDef, type GiverOffer, type ProposeMapping, type RecordItem, type RecordsFile, type ScreenError } from './authority-model.js';
+import { ambiguousKey, authorityUiError, checkRecordsFile, mappingResult, type AmbiguousChoice, type AxisDef, type GiverOffer, type ProposeMapping, type RecordItem, type RecordsFile } from './authority-model.js';
 
-const uiErr = (e: unknown): UiError => { const x = authorityError((e ?? {}) as ScreenError); return { message: x.message, ...(x.hint ? { hint: x.hint } : {}), code: x.code, ...(x.requestId ? { requestId: x.requestId } : {}) }; };
+// [2026-12-31 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K3 — dùng authorityUiError chung.
+const uiErr = authorityUiError;
 
 /**
  * Đọc hết danh sách bản ghi của trục (theo trang).

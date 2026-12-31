@@ -7,10 +7,11 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Call } from './components.js';
 import { Btn, PinDisplay, PinInput, PIN_LENGTH, Sheet, type UiError } from './ui-kit.js';
-import { authorityError, deliveryView, giverView, receiverView, type AxisDef, type OfferDelivery, type GiverOffer, type ProposeMapping, type ReceiverOffer, type ScreenError, type Tone } from './authority-model.js';
+import { authorityUiError, deliveryView, giverView, receiverView, type AxisDef, type OfferDelivery, type GiverOffer, type ProposeMapping, type ReceiverOffer, type Tone } from './authority-model.js';
 import { MappingStep, RecordsDownload } from './authority-mapping.js';
 
-const uiErr = (e: unknown): UiError => { const x = authorityError((e ?? {}) as ScreenError); return { message: x.message, ...(x.hint ? { hint: x.hint } : {}), code: x.code, ...(x.requestId ? { requestId: x.requestId } : {}) }; };
+// [2026-12-31 04:45 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE K3 — dùng authorityUiError chung.
+const uiErr = authorityUiError;
 const ErrLine = ({ err }: { err: UiError | null }) => err ? <p className="bz-auth-cerr" role="alert"><b>{err.message}</b>{err.hint ? ` Cách sửa: ${err.hint}` : ''} <code>{[err.code, err.requestId].filter(Boolean).join(' · ')}</code></p> : null;
 const Status = ({ tone, title, detail }: { tone: Tone; title: string; detail: string }) => <div className={`bz-auth-st bz-auth-st-${tone}`} role="status"><b>{title}</b>{detail && <span>{detail}</span>}</div>;
 
