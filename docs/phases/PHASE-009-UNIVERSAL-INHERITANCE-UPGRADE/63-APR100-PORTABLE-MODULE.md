@@ -31,6 +31,7 @@ Bản đọc: open-ketoan `f41037403` (= snapshot trong đặc tả), open-backe
 - Hồ sơ (đồ thị gọi theo hàm): **HR-S 139 · HR-A 34 · UNKNOWN 0**. HR-A = 31 ghi sổ + 3 chỉ đọc sổ. Tính lương là HR-S; chỉ ghi sổ, chi trả, đối soát sổ là HR-A.
 - **HR-P0** (lát mỏng): 27 action, đều HR-S — hồ sơ 6, hợp đồng 5, chấm công 16 (bảng công, ca, đơn nghỉ).
 - Phụ thuộc ẩn: `@ketoan/ledger-port` import ở 9 tệp nhưng không khai trong package.json; `@ketoan/ui-kit`, `@ketoan/ledger-port` đều private.
+- <!-- [2026-12-31 03:07 PM Johnny Chu - Chu Hoàng Anh] OB-L1 READ-VIEW-CONTRACT --> Năm khung nhìn `bizcity_read.*` nhan-su đọc hiện chỉ có vì migration của open-ketoan tạo; nháp hợp đồng lõi giữ tên + cột, host cấp nguồn: [63-apr100/read-view-contract.md](63-apr100/read-view-contract.md) (chờ lane T duyệt).
 - DM04 (nhân viên) đọc từ view host `bizcity_read.dimensions`; tạo nhân viên đi qua route host `PUT /api/v1/dimensions/employee/:code` — không thuộc lõi.
 - Thư viện `vn.tham-so-phap-ly` ở gốc repo open-ketoan (1.0.0, `sha256:bebd1894…`), manifest không ghim phiên bản / hash.
 - Trên open-kiot: không có view `bizcity_read.*`, không `libraries/`, không `@ketoan/ui-kit`, không provider sổ cái. 96 action HR-S không phụ thuộc mấy thứ đó (ứng viên, chưa xác minh); trong HR-P0 chỉ 12/27.
