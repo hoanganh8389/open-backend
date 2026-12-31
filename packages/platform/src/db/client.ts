@@ -114,7 +114,8 @@ function sidePoolOf(): pg.Pool {
   if (got) return got;
   const cs = (poolOf(id) as unknown as { options?: { connectionString?: string } }).options?.connectionString;
   if (!cs) return poolOf(id); // a pool registered without an address (tests, provisioning): borrow from it as before
-  const p = new pg.Pool({ connectionString: cs, max: 2, ...runtimePoolTimeouts(), connectionTimeoutMillis: sideConnectMs() });
+  // [2026-12-31 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — a quiet site drops its side connections after 10 s; named so pg_stat_activity can count them
+  const p = new pg.Pool({ connectionString: cs, max: 2, ...runtimePoolTimeouts(), idleTimeoutMillis: 10_000, connectionTimeoutMillis: sideConnectMs(), application_name: 'bizcity-side' });
   watchPoolErrors(p);
   sides.set(id, p);
   return p;

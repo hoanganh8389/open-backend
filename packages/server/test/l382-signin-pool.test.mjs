@@ -19,12 +19,17 @@ const S = skip ? null : await import('../dist/index.js');
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
 const handles = [];
 after(async () => { for (const h of handles) await h.close().catch(() => {}); });
+// [2026-12-31 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — side connections of this database, counted by name: a quiet site holds none
+const sideConns = async () => Number((await q("SELECT count(*) AS n FROM pg_stat_activity WHERE application_name = 'bizcity-side' AND datname = current_database()"))[0].n);
 async function q(sql) { const c = new pg.Client({ connectionString: url }); await c.connect(); try { return (await c.query(sql)).rows; } finally { await c.end(); } }
 
 test(`L-382: ${N} sign-ins at once on a healthy database (pool ${POOL_MAX}) all answer 200, none waits for the connect timeout`, { skip, timeout: 120_000 }, async (t) => {
   const s = await S.createServer({ profile: 'dev', auth: true });
   handles.push(s);
   await s.start({ port: 0, host: '127.0.0.1' });
+  const sideAtStart = await sideConns();
+  t.diagnostic(`side connections after start(): ${sideAtStart}`);
+  assert.equal(sideAtStart, 0, 'no side connection before the first sign-in');
   await q("INSERT INTO tenants (id, code, name) VALUES ((SELECT coalesce(max(id), 0) + 1 FROM tenants), 'main', 'main') ON CONFLICT DO NOTHING");
   await S.createFirstOwner({ tenantCode: 'main', email: 'owner@main.local', password: PASSWORD, by: 'test' });
   const body = { tenantCode: 'main', email: 'owner@main.local', password: PASSWORD, refreshTransport: 'body' };
@@ -36,6 +41,9 @@ test(`L-382: ${N} sign-ins at once on a healthy database (pool ${POOL_MAX}) all 
   const slowest = Math.max(...res.map((r) => r.ms));
   t.diagnostic(`${N} at once: ${ok} × 200, others ${JSON.stringify(res.filter((r) => r.code !== 200).map((r) => `${r.code} ${JSON.parse(r.body).error?.details?.reason ?? JSON.parse(r.body).error?.code}`).slice(0, 4))}, slowest ${slowest} ms`);
   assert.equal(ok, N, `every sign-in succeeds on a healthy database (${ok}/${N})`);
+  const sideAfter = await sideConns();
+  t.diagnostic(`side connections after the sign-ins: ${sideAfter}`);
+  assert.ok(sideAfter >= 1 && sideAfter <= 2, `the sign-ins opened the side pool, at most 2 (${sideAfter})`);
   assert.ok(slowest < CONNECT_MS, `none waited for the connect timeout (${slowest} ms ≥ ${CONNECT_MS} ms means the pool starved itself)`);
 });
 
@@ -80,4 +88,8 @@ test('L-382: the side pool — wrong password counts though the action rolls bac
   t.diagnostic(`runtime pool full: ${r.code} in ${r.ms} ms`);
   assert.ok(named503(r, 'DB_TIMEOUT'), `no free runtime connection ⇒ named 503 DB_TIMEOUT, not 500: ${r.code} ${r.body.slice(0, 200)}`);
   assert.equal((await call(body, 6)).code, 200, 'runtime pool free again ⇒ sign-in works');
+  await new Promise((res) => setTimeout(res, 11_000));
+  const sideIdle = await sideConns();
+  t.diagnostic(`side connections 11 s after the last sign-in: ${sideIdle}`);
+  assert.equal(sideIdle, 0, 'idle side connections close after 10 s');
 });
