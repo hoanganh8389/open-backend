@@ -3,21 +3,15 @@
 <!-- SINH TỰ ĐỘNG bởi tools/stability-maturity.mjs — không sửa tay; sửa catalog ở docs/trust/stability-properties.json rồi chạy lại -->
 
 Catalog **0.10-draft** · thước đo **M0-M5 0.1-draft** (**chưa duyệt**) · cổng **NOT_CONFIGURED**.
-Đích: `main@ad2ff5a7e5` · node v24.15.0 · CSDL thử có · đo lúc 2026-12-29T04:09:28.826Z. Bản phát hành: **chưa đo** (chưa có lượt nào trên artifact phát hành) ⇒ UNKNOWN.
+Đích: `main@ee9911a079` · node v24.15.0 · CSDL thử có · đo lúc 2026-12-31T21:24:11.486Z. Bản phát hành: **chưa đo** (chưa có lượt nào trên artifact phát hành) ⇒ UNKNOWN.
 Mức bằng chứng: **LOCAL_REPORTED** — run_id trỏ sổ bằng chứng cục bộ của máy đo (`.bizcity/evidence`, không công khai); CI GitHub không chạy. Không phải CI_VERIFIED.
-Ngân sách lượt đo: **deep** (seed: mặc định, 7, 99, 3, 20270101) · chữ ký ảnh chụp: **UNSIGNED** (`docs/trust/stability-evidence-latest.json.sig`, người ký `docs/trust/stability-signers`).
+Ngân sách lượt đo: **pr** · chữ ký ảnh chụp: **UNSIGNED** (`docs/trust/stability-evidence-latest.json.sig`, người ký `docs/trust/stability-signers`).
 
-Lượt bổ sung (`--only`): **DI-03** · deep · win32 · node v24.15.0 · `ad2ff5a7e5` · 2026-12-29T08:29Z.
-Lượt bổ sung (`--only`): **SM-02, SM-03** · deep · win32 · node v24.15.0 · `ad2ff5a7e5` · 2026-12-29T08:29Z.
-Lượt bổ sung (`--only`): **PS-03** · deep · win32 · node v24.15.0 · `ad2ff5a7e5` · 2026-12-29T08:31Z.
-Lượt bổ sung (`--only`): **BC-03** · deep · win32 · node v24.15.0 · `ad2ff5a7e5` · 2026-12-29T09:41Z.
-Lượt bổ sung (`--only`): **SM-02, SM-03** · deep · win32 · node v24.15.0 · `ad2ff5a7e5` · 2026-12-29T13:55Z.
-Lượt bổ sung (`--only`): **PS-03** · deep · win32 · node v24.15.0 · `ad2ff5a7e5` · 2026-12-29T13:57Z.
 Stability Maturity KHÔNG phải Trust Score và không đổi trọng số T01–T09. Mức phản ánh độ kiểm chứng, không phải xác suất không có lỗi.
 
 **Maturity 0.0 / 100 · Ready 0.0 / 100 · có kết quả hợp lệ 27 / 30 · cổng NOT_CONFIGURED**
 
-Health: PASS 26 · FAIL 1 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng chứng chờ duyệt: DI-01 (M3), DI-02 (M3), DI-03 (M3), TS-01 (M3), TS-02 (M3), TS-03 (M3), RS-02 (M3), RS-03 (M3), BC-01 (M3), BC-02 (M3), SM-01 (M3), SM-02 (M3), SM-03 (M3), RC-01 (M3), RC-02 (M3), RC-03 (M3), SI-01 (M3), SI-02 (M3), SI-03 (M3), PS-02 (M3), RL-01 (M3), RL-02 (M3), RL-03 (M3), FP-01 (M3), FP-02 (M3), FP-03 (M3)
+Health: PASS 27 · FAIL 0 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng chứng chờ duyệt: DI-01 (M3), DI-02 (M3), DI-03 (M3), TS-01 (M3), TS-02 (M3), TS-03 (M3), RS-02 (M3), RS-03 (M3), BC-01 (M3), BC-02 (M3), BC-03 (M3), SM-01 (M3), SM-02 (M3), SM-03 (M3), RC-01 (M3), RC-02 (M3), RC-03 (M3), SI-01 (M3), SI-02 (M3), SI-03 (M3), PS-02 (M3), RL-01 (M3), RL-02 (M3), RL-03 (M3), FP-01 (M3), FP-02 (M3), FP-03 (M3)
 
 ## 10 nhóm
 
@@ -26,7 +20,7 @@ Health: PASS 26 · FAIL 1 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng ch�
 | DI Data Integrity | T02 | 0.0 | 0.0 | 3 / 3 | DI-01 M0 PASS · DI-02 M0 PASS · DI-03 M0 PASS |
 | TS Transaction Safety | T02, T06 | 0.0 | 0.0 | 3 / 3 | TS-01 M0 PASS · TS-02 M0 PASS · TS-03 M0 PASS |
 | RS Runtime Stability | T07 | 0.0 | 0.0 | 2 / 3 | RS-01 M0 BLOCKED · RS-02 M0 PASS · RS-03 M0 PASS |
-| BC Backward Compatibility | T01, T04 | 0.0 | 0.0 | 3 / 3 | BC-01 M0 PASS · BC-02 M0 PASS · BC-03 M0 FAIL |
+| BC Backward Compatibility | T01, T04 | 0.0 | 0.0 | 3 / 3 | BC-01 M0 PASS · BC-02 M0 PASS · BC-03 M0 PASS |
 | SM Safe Migration | T05 | 0.0 | 0.0 | 3 / 3 | SM-01 M0 PASS · SM-02 M0 PASS · SM-03 M0 PASS |
 | RC Recovery | T05, T06 | 0.0 | 0.0 | 3 / 3 | RC-01 M0 PASS · RC-02 M0 PASS · RC-03 M0 PASS |
 | SI Security & Isolation | T03 | 0.0 | 0.0 | 3 / 3 | SI-01 M0 PASS · SI-02 M0 PASS · SI-03 M0 PASS |
@@ -38,29 +32,29 @@ Health: PASS 26 · FAIL 1 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng ch�
 
 | ID | Mức | Bằng chứng | Health | Bắt buộc | Reuse | Delta | Thiếu để lên mức |
 |---|---:|---:|---|---|---|---|---|
-| `DI-01` Giao dịch đã commit và được xác nhận bền vững còn tồn tại trong phạm vi failure model cam kết | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `DI-02` Một thao tác nghiệp vụ không tạo hơn một hiệu ứng đã commit trong phạm vi định danh | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `DI-03` Dữ liệu được nhận thoả ràng buộc, quan hệ và bất biến đã khai | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `DI-01` Giao dịch đã commit và được xác nhận bền vững còn tồn tại trong phạm vi failure model cam kết | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `DI-02` Một thao tác nghiệp vụ không tạo hơn một hiệu ứng đã commit trong phạm vi định danh | M0 | M3 | PASS | chưa | REUSE | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `DI-03` Dữ liệu được nhận thoả ràng buộc, quan hệ và bất biến đã khai | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `TS-01` Giao dịch bị huỷ không để lại hiệu ứng nào thuộc giao dịch đó | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `TS-02` Thao tác đồng thời không phá bất biến / chuyển trạng thái được bảo vệ | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `TS-02` Thao tác đồng thời không phá bất biến / chuyển trạng thái được bảo vệ | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `TS-03` Thử lại sau lỗi / hết giờ / sập không nhân đôi hiệu ứng nghiệp vụ | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `RS-01` Heap / RSS không tăng ngoài ngân sách đã duyệt trong tải và thời lượng xác định | M0 | M0 | BLOCKED | chưa | NEW | = | verifier positive chưa PASS trên đích |
+| `RS-01` Heap / RSS không tăng ngoài ngân sách đã duyệt trong tải và thời lượng xác định | M0 | M0 | BLOCKED | chưa | NEW | 0/UNKNOWN → 0/BLOCKED | verifier positive chưa PASS trên đích |
 | `RS-02` Kết nối / cursor / handle trở về mức đã định sau khi lặng; không cạn pool | M0 | M3 | PASS | chưa | NEW | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `RS-03` Worker sập được cô lập; việc bền vững xử lý theo chính sách sau khởi động lại | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `RS-03` Worker sập được cô lập; việc bền vững xử lý theo chính sách sau khởi động lại | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `BC-01` Hành vi API công khai tương thích với cặp phiên bản đã tuyên bố, trừ thay đổi đã duyệt | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `BC-02` Payload sự kiện phiên bản được hỗ trợ cho kết quả đúng; phiên bản không hỗ trợ bị từ chối rõ | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `BC-03` App đã chứng nhận qua smoke runtime / nghiệp vụ khi dùng artifact lõi tương thích | M0 | M0 | FAIL | chưa | EXTEND | 0/PASS → 0/FAIL | verifier positive chưa PASS trên đích |
+| `BC-02` Payload sự kiện phiên bản được hỗ trợ cho kết quả đúng; phiên bản không hỗ trợ bị từ chối rõ | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `BC-03` App đã chứng nhận qua smoke runtime / nghiệp vụ khi dùng artifact lõi tương thích | M0 | M3 | PASS | chưa | EXTEND | 0/FAIL → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `SM-01` Migration chỉ đổi phần được duyệt, giữ nguyên dữ liệu cần bảo toàn | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `SM-02` Chạy lại migration đã áp không lặp hiệu ứng và không đổi checksum trái phép | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `SM-03` Migration lỗi dừng an toàn và có đường khôi phục / tiến tiếp đã kiểm chứng | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `RC-01` Khôi phục giữ bất biến tại điểm khôi phục | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `RC-02` Khởi động lại không mất việc bền vững trong failure model đã khai | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `RC-03` Đồng bộ sau phục hồi hội tụ đúng hợp đồng, không nhân đôi hiệu ứng | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `SI-01` Đơn vị không đọc / ghi được đối tượng của đơn vị khác ngoài quyền chia sẻ tường minh | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `SI-02` Action không được cấp quyền bị từ chối và không có hiệu ứng | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `SI-03` Quyền bị thu hồi không dùng được sau hạn thu hồi đã duyệt | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
-| `PS-01` Độ trễ / tỉ lệ lỗi trong SLO cho tải, máy và cỡ dữ liệu đã khai | M0 | M0 | BLOCKED | chưa | NEW | = | verifier positive chưa PASS trên đích |
-| `PS-02` Số câu / chi phí truy vấn tăng theo ngân sách đã duyệt, không N+1 ngoài dự kiến | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `RC-02` Khởi động lại không mất việc bền vững trong failure model đã khai | M0 | M3 | PASS | chưa | REUSE | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `RC-03` Đồng bộ sau phục hồi hội tụ đúng hợp đồng, không nhân đôi hiệu ứng | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `SI-01` Đơn vị không đọc / ghi được đối tượng của đơn vị khác ngoài quyền chia sẻ tường minh | M0 | M3 | PASS | chưa | REUSE | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `SI-02` Action không được cấp quyền bị từ chối và không có hiệu ứng | M0 | M3 | PASS | chưa | REUSE | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `SI-03` Quyền bị thu hồi không dùng được sau hạn thu hồi đã duyệt | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
+| `PS-01` Độ trễ / tỉ lệ lỗi trong SLO cho tải, máy và cỡ dữ liệu đã khai | M0 | M0 | BLOCKED | chưa | NEW | 0/UNKNOWN → 0/BLOCKED | verifier positive chưa PASS trên đích |
+| `PS-02` Số câu / chi phí truy vấn tăng theo ngân sách đã duyệt, không N+1 ngoài dự kiến | M0 | M3 | PASS | chưa | EXTEND | 0/UNKNOWN → 0/PASS | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `PS-03` Độ sâu hàng đợi, tỉ lệ thử lại, tài nguyên trong ngân sách; tồn đọng xả trong hạn sau phục hồi | M0 | M0 | BLOCKED | chưa | EXTEND | = | verifier positive chưa PASS trên đích |
 | `RL-01` Artifact phát hành trùng digest với artifact đã chạy kiểm bắt buộc, chữ ký hợp lệ | M0 | M3 | PASS | chưa | EXTEND | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
 | `RL-02` Mọi phép kiểm bắt buộc được chạy và có bằng chứng hợp lệ; bỏ qua / một phần / rỗng không thành PASS đủ | M0 | M3 | PASS | chưa | REUSE | = | đủ bằng chứng M3, chờ chủ duyệt phạm vi / oracle (review) |
@@ -108,7 +102,7 @@ Health: PASS 26 · FAIL 1 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng ch�
 | BC-02 | negative | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | BC-02 | limit | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | BC-03 | positive | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
-| BC-03 | systematic | FAIL | 1 ca: 0 qua · 1 trượt · 0 bỏ qua |
+| BC-03 | systematic | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | BC-03 | negative | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | SM-01 | positive | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
 | SM-01 | systematic | PASS | 1 ca: 1 qua · 0 trượt · 0 bỏ qua |
@@ -173,31 +167,31 @@ Health: PASS 26 · FAIL 1 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng ch�
 
 | Tệp | run_id | Trạng thái lượt | Ca qua / tổng | sha256 tệp |
 |---|---|---|---:|---|
-| `packages/cli/test/stab-rl01-rl02-release.test.mjs` | `20261229T040928906Z-7eb38495ccc17cbc` | PASS | 6 / 6 | `fed359d28107` |
-| `packages/platform/test/stab-bc01-public-surface.test.mjs` | `20261229T041044515Z-ab0269e2416a9cf2` | PASS | 3 / 3 | `255e32af4bf8` |
-| `packages/platform/test/stab-bc03-app-smoke.test.mjs` | `20261229T094110382Z-467c3de42185081f` | FAIL | 2 / 3 | `7a3e97759897` |
-| `packages/platform/test/stab-crash-durability.test.mjs` | `20261229T051003992Z-9f0640d853b147f0` | PASS | 6 / 6 | `0aaf9308b78e` |
-| `packages/platform/test/stab-di02-idempotency.test.mjs` | `20261229T051348227Z-4435414e49de5457` | PASS | 3 / 3 | `bfb8cc4ff3be` |
-| `packages/platform/test/stab-di03-data-invariants.test.mjs` | `20261229T082905897Z-228e60d4e82eea5a` | PASS | 3 / 3 | `15c03eaf1152` |
-| `packages/platform/test/stab-fp01-failure-ledger.test.mjs` | `20261229T051505778Z-ecaa8ebdc53bc302` | PASS | 3 / 3 | `d628947b3af3` |
-| `packages/platform/test/stab-fp03-selffix-scope.test.mjs` | `20261229T051511662Z-6cc903cc2ff04e66` | PASS | 4 / 4 | `1db14249c421` |
-| `packages/platform/test/stab-ps01-latency-slo.test.mjs` | `20261229T051558215Z-87bc114793d5d3f9` | PASS | 1 / 3 | `a3b65d61e948` |
-| `packages/platform/test/stab-ps02-query-budget.test.mjs` | `20261229T051844798Z-7846fde369de5421` | PASS | 3 / 3 | `1bcfb8dc43ad` |
-| `packages/platform/test/stab-ps03-queue-drain.test.mjs` | `20261229T135734819Z-023e060375928fdb` | PASS | 1 / 3 | `86c2246c5bc1` |
-| `packages/platform/test/stab-rc01-restore.test.mjs` | `20261229T075429241Z-dcd859097844a804` | PASS | 3 / 3 | `0e83b448ed34` |
-| `packages/platform/test/stab-rs01-memory-budget.test.mjs` | `20261229T075945888Z-7df6ad68abe9f46e` | PASS | 1 / 3 | `659b04894892` |
-| `packages/platform/test/stab-rs02-connection-hygiene.test.mjs` | `20261229T080920114Z-1d49f9a5e9120377` | PASS | 3 / 3 | `97220e0c9ebf` |
-| `packages/platform/test/stab-rs03-worker-isolation.test.mjs` | `20261229T081025496Z-554e6b7fe58821d9` | PASS | 3 / 3 | `9282cc76725c` |
-| `packages/platform/test/stab-si01-tenant-isolation.test.mjs` | `20261229T081746883Z-7663170699ae2fce` | PASS | 4 / 4 | `4538aaa8e8c6` |
-| `packages/platform/test/stab-si02-authorization.test.mjs` | `20261229T081849135Z-9c066e7073bc0f7c` | PASS | 3 / 3 | `9e831b921f0c` |
-| `packages/platform/test/stab-si03-revocation.test.mjs` | `20261229T081946125Z-0ca654f1fcfb2532` | PASS | 4 / 4 | `de9412a9febc` |
-| `packages/platform/test/stab-sm01-migration-integrity.test.mjs` | `20261229T082013476Z-cc8666acf734ea81` | PASS | 3 / 3 | `3a0fadb92a14` |
-| `packages/platform/test/stab-sm02-sm03-migration-runner.test.mjs` | `20261229T135530608Z-c657e932834714bb` | PASS | 6 / 6 | `031147d15a68` |
-| `packages/platform/test/stab-sync-recovery-contract.test.mjs` | `20261229T082311363Z-437fc0eeb847bece` | PASS | 7 / 7 | `edab86bee684` |
-| `packages/platform/test/stab-ts-transaction.test.mjs` | `20261229T082404717Z-33129048ee8992a8` | PASS | 6 / 6 | `f26f43f29da9` |
-| `packages/platform/test/stab-ts02-concurrent-transition.test.mjs` | `20261229T082459624Z-3c720949c8a1ab58` | PASS | 3 / 3 | `de674143cf1d` |
-| `packages/testing/test/stab-fp02-evidence-integrity.test.mjs` | `20261229T082544437Z-6a722b5ffa5b7b17` | PASS | 4 / 4 | `436e65b3af59` |
-| `packages/testing/test/stab-rl03-regression-gate.test.mjs` | `20261229T082613601Z-9380ea52406a4793` | PASS | 3 / 3 | `10f6d46aeb53` |
+| `packages/cli/test/stab-rl01-rl02-release.test.mjs` | `20261231T212411562Z-fa46ba3a694c89ec` | PASS | 6 / 6 | `fed359d28107` |
+| `packages/platform/test/stab-bc01-public-surface.test.mjs` | `20261231T212422067Z-f3ec6516d0b62ea2` | PASS | 3 / 3 | `255e32af4bf8` |
+| `packages/platform/test/stab-bc03-app-smoke.test.mjs` | `20261231T212435387Z-836f1170a786cc42` | PASS | 3 / 3 | `7a3e97759897` |
+| `packages/platform/test/stab-crash-durability.test.mjs` | `20261231T213229044Z-938c6ae1a7207743` | PASS | 6 / 6 | `00cda96fa5ad` |
+| `packages/platform/test/stab-di02-idempotency.test.mjs` | `20261231T213310316Z-ef6b43c727ef5ad9` | PASS | 3 / 3 | `a1cb7a10ebde` |
+| `packages/platform/test/stab-di03-data-invariants.test.mjs` | `20261231T213317143Z-7f23361291faf816` | PASS | 3 / 3 | `8473c5d3d27b` |
+| `packages/platform/test/stab-fp01-failure-ledger.test.mjs` | `20261231T213323005Z-36eabd3739e27de7` | PASS | 3 / 3 | `d628947b3af3` |
+| `packages/platform/test/stab-fp03-selffix-scope.test.mjs` | `20261231T213324278Z-18dcb8e925d265a5` | PASS | 4 / 4 | `1db14249c421` |
+| `packages/platform/test/stab-ps01-latency-slo.test.mjs` | `20261231T213331086Z-7d4debda6bc0ec34` | PASS | 1 / 3 | `928b6f230a1c` |
+| `packages/platform/test/stab-ps02-query-budget.test.mjs` | `20261231T213412179Z-a55c6929b72106cc` | PASS | 3 / 3 | `fde32598f62c` |
+| `packages/platform/test/stab-ps03-queue-drain.test.mjs` | `20261231T213422517Z-7f81b39d9520f8af` | PASS | 1 / 3 | `86c2246c5bc1` |
+| `packages/platform/test/stab-rc01-restore.test.mjs` | `20261231T213615811Z-e4b6d6696fe29a99` | PASS | 3 / 3 | `0e83b448ed34` |
+| `packages/platform/test/stab-rs01-memory-budget.test.mjs` | `20261231T213734752Z-97da6742ada3cea3` | PASS | 1 / 3 | `334b73724b31` |
+| `packages/platform/test/stab-rs02-connection-hygiene.test.mjs` | `20261231T214005950Z-de7ebb94ed9e946d` | PASS | 3 / 3 | `97220e0c9ebf` |
+| `packages/platform/test/stab-rs03-worker-isolation.test.mjs` | `20261231T214023436Z-8eb608a75c48603e` | PASS | 3 / 3 | `9282cc76725c` |
+| `packages/platform/test/stab-si01-tenant-isolation.test.mjs` | `20261231T214200497Z-566c6e3aee4b38d0` | PASS | 4 / 4 | `bb89f57e67fa` |
+| `packages/platform/test/stab-si02-authorization.test.mjs` | `20261231T214214045Z-919f2d49bda8c261` | PASS | 3 / 3 | `55f12ecea81a` |
+| `packages/platform/test/stab-si03-revocation.test.mjs` | `20261231T214225678Z-c3571a6f2d45e795` | PASS | 4 / 4 | `3704030579b4` |
+| `packages/platform/test/stab-sm01-migration-integrity.test.mjs` | `20261231T214232734Z-75bf6683d4486057` | PASS | 3 / 3 | `3a0fadb92a14` |
+| `packages/platform/test/stab-sm02-sm03-migration-runner.test.mjs` | `20261231T214239209Z-8c2e5b831cb1f3da` | PASS | 6 / 6 | `031147d15a68` |
+| `packages/platform/test/stab-sync-recovery-contract.test.mjs` | `20261231T214308760Z-2fd68edba418e3aa` | PASS | 7 / 7 | `e40444abfd32` |
+| `packages/platform/test/stab-ts-transaction.test.mjs` | `20261231T214325297Z-8018b6d9f0503680` | PASS | 6 / 6 | `f26f43f29da9` |
+| `packages/platform/test/stab-ts02-concurrent-transition.test.mjs` | `20261231T214342265Z-8de3982bae6e342a` | PASS | 3 / 3 | `9aed9a020ceb` |
+| `packages/testing/test/stab-fp02-evidence-integrity.test.mjs` | `20261231T214352558Z-57afb4c028add2a1` | PASS | 4 / 4 | `436e65b3af59` |
+| `packages/testing/test/stab-rl03-regression-gate.test.mjs` | `20261231T214359435Z-019437d2c80de214` | PASS | 3 / 3 | `10f6d46aeb53` |
 
 ## Giới hạn đã biết (không tính PASS cho phần này)
 

@@ -2,6 +2,26 @@
 
 ## [Chưa phát hành]
 
+## [0.9.19] — 2027-01-01 — preview candidate (pre-release)
+
+<!-- [2027-01-01 12:35 AM Johnny Chu - Chu Hoàng Anh] OB-R RC-0.9.19 — mục phát hành ứng viên, danh sách phá vỡ -->
+**Preview candidate, not for production.** Published as a GitHub pre-release (not Latest); 0.9.18 stays the latest release. Whether the stable Lean Preview promotes this tag or gets its own number is decided later by the owner. The number has no `-rc` suffix on purpose: a prerelease core version (for example `0.9.19-rc.1`) satisfies no module's `requires.core` range under the L-188 rule, so modules made by `bizcity module new` (`>=0.9.0-0 <0.10.0`), the example modules and the templates would be refused at load.
+
+Over 0.9.18. **Three new core migrations since 0.9.18: 0040** (a permission a module adds waits for approval, UPGRADING §6), **0042** (a system role per database) **and 0043** (`scope_id` columns from `bigint` to `text`). There is no 0041. Read `docs/UPGRADING-AFTER-0.9.18.md` before upgrading. **Breaking:**
+
+1. **Only members of the system role open system scope (H1, L-331, core migration 0042, #1351).** 0042 creates a role per database (`bizcity_sys_<12 hex>`), so the migrating login needs `CREATEROLE`. With a separate runtime login, `withSystemScope` uses a second small pool as `<runtime role>_sys` (created by `migrate` with `APP_RUNTIME_ROLE` and `APP_RUNTIME_PASSWORD`), or the new `DB_SYSTEM_URL` pointing at a login that is a member of the system role. UPGRADING, Security fixes.
+2. **Role and seat scope ids are text (core migration 0043, #1350).** App SQL that compares `scope_id` with a `bigint` fails with `operator does not exist: bigint = text` until it casts; on a fresh install 0043 runs before every app migration. open-ketoan needs casts (L-347). UPGRADING §9a.
+3. **A module migration may not switch role (L-344, #1366).** `MODULE_MIGRATION_ROLE_SWITCH`, nothing applied. UPGRADING §3a.
+4. **Multi-site migrate decides by each site's pending set (L-381, #1372).** `extra` without `extraPending` ⇒ every site runs the migrate path, reported as `MODULE_PENDING_UNKNOWN`. UPGRADING §2b.
+5. **Instance backup under FORCE row security (L-333, #1361).** Only the owner or a member of the system role may back up (`BACKUP_SYSTEM_SCOPE`); counts that do not match the dump refuse the backup (`UAR_BACKUP_INVALID BACKUP_ROW_COUNT`). The app template gets a compose `backup` service (#1382, UPGRADING §14).
+6. **Sign-ins use a per-site side pool (L-382, L-383, #1368).** Throttles, failure counters, locks and refresh revokes take 2 extra connections per site; count them in your connection budget. A pool wait past the limit answers 503 `DB_TIMEOUT`.
+7. **Readiness names the database reason (#1383).** `/ready` 503 carries `details.reason` (`DB_TOO_MANY_CONNECTIONS`, `DB_DISK_FULL`, `DB_TIMEOUT`); monitors that matched only `database: fail` still work, but see the new fields.
+
+<!-- [2027-01-01 03:44 AM Johnny Chu - Chu Hoàng Anh] OB-R RC-0.9.19 — L-393 sửa trước khi phát hành -->
+Fixed before this candidate: **L-393 (#1390)**. After 0.9.18, #1322 (L-318) and L-323 counted a module installed in `module_registry` but not loaded by the server as off, so a UAR app that loads its own modules in `createServer({ extend })` answered `MODULE_DISABLED` for them (seen in open-ketoan: phân hệ `kho`). 0.9.18 never had this; 0.9.19 ships the fix, so it is not a breaking change. Additive since 0.9.18 and not breaking: `registerAppWriteRoute` (APP-WRITE-DOOR, #1385) and `<app>.<type>:<id>` document keys for app keys (APP-DOC-KEY, #1386).
+
+The entries below were collected since 0.9.18.
+
 <!-- [2027-01-01 02:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off -->
 - **Modules an app loads itself in `extend` are no longer reported off (L-393, regression of L-318 / L-323).** A module installed in `module_registry` that the server did not load counted as off for that server, so a UAR app that loads its own modules in `createServer({ extend })` (open-ketoan's phân hệ) got 403 `MODULE_DISABLED` on every request. With `extend`, installed modules the server did not load are no longer off; a module the server planned but could not load, and a module only another server in the process loaded, are still off. A server without `extend` is unchanged. Test: `packages/server/test/extend-modules-off.test.mjs`.
 <!-- [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY -->
