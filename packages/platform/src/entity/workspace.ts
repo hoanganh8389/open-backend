@@ -11,7 +11,7 @@ import { CoverageSchema, DayCountSchema, dutyKey, DutyViewSchema, overallSourceS
   type Coverage, type DeskTemplate, type QueueItem, type WorkspaceBlockResult, type WorkspacePlace, type WorkspaceReason } from '@bizcity/contracts';
 import { defineAction, SIGNED_IN, type ActionContext, type AnyActionDef } from '../core/actions.js';
 import type { Permission } from '../core/auth.js';
-import { explain, scopeContains } from '../core/authz/engine.js';
+import { explain, SCOPE_ID_RE, scopeContains } from '../core/authz/engine.js';
 import { permissionCatalog } from '../core/authz/scope.js';
 import type { AuthzResourceContext, AuthzRole } from '../core/authz/types.js';
 import { maskFields } from '../core/field-mask.js';
@@ -282,7 +282,8 @@ export const dutySignAction = defineAction({
 export const dutyCarryAction = defineAction({
   id: 'core.duty.carry', title: 'Chuyển tiếp phần còn lại', permission: SIGNED_IN, effect: 'write', idempotency: 'required', sideEffects: ['documents'],
   input: DutyIn.extend({ revision: Version, reason: z.string().trim().min(3).max(500), dueAt: z.string().datetime({ offset: true }),
-    to: z.object({ role: z.string().min(1).max(60), scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(/^\d{1,18}$/).optional() }) }).optional() }),
+    // [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — id nơi của ghế nhận dạng chữ (0041)
+    to: z.object({ role: z.string().min(1).max(60), scope: z.object({ type: z.enum(['tenant', 'branch', 'warehouse', 'org_unit']), id: z.string().regex(SCOPE_ID_RE).optional() }) }).optional() }),
   output: DutyOut, expose: { http: { method: 'POST', path: '/api/v1/workspace/duties/:id/carry' } }, evidence: dutyEvidence,
   async handler(ctx, { id, seat, ...o }) {
     await identify(ctx, 'core.duty.carry');

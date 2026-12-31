@@ -91,6 +91,12 @@ function ruleCovers(rule: AuthzRule, entry: AuthzCatalogEntry): boolean {
  * @bizcity-role GRD FND
  */
 export const ORG_PATH_SEP = '\\';
+// [2026-12-31 03:30 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — một khuôn cho id nơi của lần gán vai / ghế (0041): id số cũ và ULID của cây đơn vị catalog cùng qua
+/**
+ * Shape of a place id in a role assignment or a task seat (branch, warehouse, org unit): numeric ids and catalog ULIDs alike, matching the 0041 column check.
+ * @bizcity-role GRD CTR
+ */
+export const SCOPE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const located = (r?: AuthzResourceContext): boolean => !!(r && (r.branchId || r.warehouseId || r.orgPath));
 
 /**
