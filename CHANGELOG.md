@@ -5,6 +5,9 @@
 <!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 -->
 - **Instance state follows the database with no outside probe (L-345).** `createServer` now runs its bounded readiness check in the background every `READY_TICK_MS` (default 30000 ms, `0` = off), so `server.status().state` moves READY ⇄ DEGRADED even when nothing polls `/system/health/ready`. One tick at a time, unref'd, stopped by `close()`. LF-11 slice 11: `lf11-ready-tick.test.mjs` (OB15 check).
 
+<!-- [2026-12-31 12:56 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slices 9–10 -->
+- **LF-11 slices 9–10 (tests only).** `lf11-compose-proxy.test.mjs` checks the template README's trusted-proxy advice on a running compose stack behind a TLS proxy: the gateway from the README command gives each client its own address in sessions and in the login throttle. `lf11-db-blackhole.test.mjs` (an OB15 check) drops traffic to PostgreSQL without closing connections: readiness and sign-in answer 503 `DB_TIMEOUT` in about 5 s with the defaults and recover after the heal. No code change: neither found a defect.
+
 <!-- [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED -->
 - **Cổng trước merge chặn nợ lean-code trong tệp PR đụng.** `kiem:truoc-merge` chạy thêm `kiem-lean-code --changed <gốc>` ở mức chặn (gốc = merge-base của HEAD với origin/main, hoặc `--base <ref>`): nợ mới hoặc nợ tăng trong tệp nhánh đổi ⇒ KHÔNG ĐẠT; không xác định được gốc / thiếu bizcity-platform ⇒ SKIP. Quét đủ toàn repo vẫn mức báo. Quy ước: lane đụng tệp nào trả nợ tệp đó (`tools/lean-code/README.md`, CONTRIBUTING). Test: `kiem-truoc-merge.test.mjs` (LEAN-CHANGED).
 
