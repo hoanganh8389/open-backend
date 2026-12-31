@@ -407,56 +407,69 @@ const MIG_PERM = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
 const MIG_RESERVED = new Set(['id', 'tenant_id', 'archived_at', 'created_by', 'created_at', 'updated_at']);
 // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: an event type as event_outbox accepts it (module.entity.verb, at least three parts)
 const EVENT_TYPE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){2,}$/;
+// [2027-01-01 01:29 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-11 — one reader and one writer per page (parseRoute / routeHash were single functions of cognitive complexity 63 / 69); same routes and hashes
+const TRACE_ID = /^[0-9a-f]{32}$/;
+const EVIDENCE_ID = /^\d{1,19}$/;
+/** `{ [key]: value }` when the value has the shape, else nothing. */
+const only = (key, value, shape) => (shape.test(value) ? { [key]: value } : {});
+
+/** The record part of `#/c/<entity>/records/…`: list, new, edit or detail. */
+function recordsView(id, last) {
+  if (id === 'new') return { view: 'form' };
+  if (id && last === 'edit') return { view: 'form', id };
+  return id ? { view: 'detail', id } : { view: 'list' };
+}
+function collectionRoute({ parts, q }) {
+  const [, entity = '', tab = 'records', id, last] = parts;
+  if (!KEY.test(entity) || !TABS.has(tab)) return null;
+  const r = { page: 'collection', entity, tab };
+  return tab === 'records' ? { ...r, ...recordsView(id, last), q } : r;
+}
+// [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: the picked operation lives in the URL (`op`)
+function playgroundRoute({ q, u }) {
+  const op = u.get('op') ?? '';
+  return { page: 'playground', q, ...(op ? { op } : {}) };
+}
+// [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the tab, the opened trace and the evidence id live in the URL
+// [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the list filters live in the URL too (action, actor, ok, from, to as typed in the date-time boxes)
+function logsRoute({ q, u }) {
+  if (u.get('tab') !== 'evidence') return { page: 'logs', q, tab: 'requests', ...only('trace', u.get('trace') ?? '', TRACE_ID) };
+  return { page: 'logs', q, tab: 'evidence', ...only('ev', u.get('ev') ?? '', EVIDENCE_ID), ...evidenceFiltersOf(u) };
+}
+// [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: the picked target and record live in the URL
+function filesRoute({ u }) {
+  const target = u.get('target') ?? '';
+  if (!FILE_TARGET.test(target)) return { page: 'files' };
+  return { page: 'files', target, ...only('id', u.get('id') ?? '', FILE_RECORD) };
+}
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: #/events?tab=dead&consumer=<receiver>; any other tab is the receivers list (#/events)
+// [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: #/events?tab=recent&type=<event type>
+function eventsRoute({ q, u }) {
+  const tab = u.get('tab');
+  if (tab === 'recent') return { page: 'events', q, tab, ...only('type', u.get('type') ?? '', EVENT_TYPE) };
+  if (tab === 'dead') return { page: 'events', q, tab, ...only('consumer', u.get('consumer') ?? '', CONSUMER) };
+  return { page: 'events', q };
+}
+// [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: #/migrations?collection=<key> opens the draft sheet on an existing collection (Q4)
+const migrationsRoute = ({ q, u }) => ({ page: 'migrations', q, ...only('collection', u.get('collection') ?? '', MIG_KEY) });
+// [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — #/users?<list query of core.users.list> (the web-shell Users screen keeps its own query) and #/users/<id> (one user)
+function usersRoute({ parts, q, query }) {
+  if (USER_ID.test(parts[1] ?? '')) return { page: 'users', q, id: parts[1] };
+  return { page: 'users', q, ...(query ? { search: `?${query}` } : {}) };
+}
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — #/roles?role=…&view=…&q=… (the web-shell Roles screen keeps its own query)
+const rolesRoute = ({ q, query }) => ({ page: 'roles', q, ...(query ? { search: `?${query}` } : {}) });
+
+/** First path segment ⇒ reader; a reader answers null when the rest of the path is not its shape. */
+const READERS = new Map([['c', collectionRoute], ['playground', playgroundRoute], ['logs', logsRoute], ['files', filesRoute],
+  ['events', eventsRoute], ['migrations', migrationsRoute], ['users', usersRoute], ['roles', rolesRoute]]);
+
 export function parseRoute(hash) {
-  const raw = String(hash ?? '').replace(/^#\/?/, '');
-  const [pathPart, query = ''] = raw.split('?');
-  const q = new URLSearchParams(query).get('q') ?? '';
+  const [pathPart, query = ''] = String(hash ?? '').replace(/^#\/?/, '').split('?');
+  const u = new URLSearchParams(query);
+  const q = u.get('q') ?? '';
   const parts = pathPart.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
-  if (parts[0] === 'c' && KEY.test(parts[1] ?? '') && TABS.has(parts[2] ?? 'records')) {
-    const tab = parts[2] ?? 'records';
-    const r = { page: 'collection', entity: parts[1], tab };
-    if (tab === 'records') {
-      if (parts[3] === 'new') return { ...r, view: 'form', q };
-      if (parts[3] && parts[4] === 'edit') return { ...r, view: 'form', id: parts[3], q };
-      if (parts[3]) return { ...r, view: 'detail', id: parts[3], q };
-      return { ...r, view: 'list', q };
-    }
-    return r;
-  }
-  // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: the picked operation lives in the URL (`op`)
-  if (parts[0] === 'playground') { const op = new URLSearchParams(query).get('op') ?? ''; return { page: 'playground', q, ...(op ? { op } : {}) }; }
-  // [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the tab, the opened trace and the evidence id live in the URL
-  if (parts[0] === 'logs') {
-    const u = new URLSearchParams(query); const tab = u.get('tab') === 'evidence' ? 'evidence' : 'requests';
-    const trace = /^[0-9a-f]{32}$/.test(u.get('trace') ?? '') ? u.get('trace') : null; const ev = /^\d{1,19}$/.test(u.get('ev') ?? '') ? u.get('ev') : null;
-    // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the list filters live in the URL too (action, actor, ok, from, to as typed in the date-time boxes)
-    const fl = tab === 'evidence' ? evidenceFiltersOf(u) : {};
-    return { page: 'logs', q, tab, ...(tab === 'requests' && trace ? { trace } : {}), ...(tab === 'evidence' && ev ? { ev } : {}), ...fl };
-  }
-  // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: the picked target and record live in the URL
-  if (parts[0] === 'files') {
-    const u = new URLSearchParams(query); const target = u.get('target') ?? ''; const id = u.get('id') ?? '';
-    return { page: 'files', ...(FILE_TARGET.test(target) ? { target } : {}), ...(FILE_TARGET.test(target) && FILE_RECORD.test(id) ? { id } : {}) };
-  }
-  // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: #/events?tab=dead&consumer=<receiver>; any other tab is the receivers list (#/events)
-  if (parts[0] === 'events') {
-    const u = new URLSearchParams(query);
-    // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: #/events?tab=recent&type=<event type>
-    if (u.get('tab') === 'recent') { const ty = u.get('type') ?? ''; return { page: 'events', q, tab: 'recent', ...(EVENT_TYPE.test(ty) ? { type: ty } : {}) }; }
-    if (u.get('tab') !== 'dead') return { page: 'events', q };
-    const c = u.get('consumer') ?? ''; return { page: 'events', q, tab: 'dead', ...(CONSUMER.test(c) ? { consumer: c } : {}) };
-  }
-  // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: #/migrations?collection=<key> opens the draft sheet on an existing collection (Q4)
-  if (parts[0] === 'migrations') { const c = new URLSearchParams(query).get('collection') ?? ''; return { page: 'migrations', q, ...(MIG_KEY.test(c) ? { collection: c } : {}) }; }
-  // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — #/users?<list query of core.users.list> (the web-shell Users screen keeps its own query) and #/users/<id> (one user)
-  if (parts[0] === 'users') {
-    const id = USER_ID.test(parts[1] ?? '') ? parts[1] : null;
-    return { page: 'users', q, ...(id ? { id } : {}), ...(!id && query ? { search: `?${query}` } : {}) };
-  }
-  // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — #/roles?role=…&view=…&q=… (the web-shell Roles screen keeps its own query)
-  if (parts[0] === 'roles') return { page: 'roles', q, ...(query ? { search: `?${query}` } : {}) };
-  if (PAGES.has(parts[0])) return { page: parts[0], q };
-  return { page: 'collections', q };
+  return READERS.get(parts[0])?.({ parts, q, query, u }) ?? { page: PAGES.has(parts[0]) ? parts[0] : 'collections', q };
 }
 
 const USER_ID = /^[0-9]{1,19}$/;
@@ -496,28 +509,49 @@ export async function callWithStepUp(call, id, input, ask) {
   }
 }
 
-/** Route ⇒ hash (inverse of parseRoute). */
-export function routeHash(r) {
-  const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
-  if (r.page === 'logs') {
-    const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace);
-    if (r.tab === 'evidence') for (const k of EV_FILTERS) if (r[k]) u.set(k, r[k]); // // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7
-    if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`;
-  }
-  if (r.page === 'users') return r.id ? `#/users/${encodeURIComponent(r.id)}` : `#/users${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users
-  if (r.page === 'roles') return `#/roles${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES
-  if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
-  // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
-  if (r.page === 'migrations' && r.collection) return `#/migrations?${new URLSearchParams({ collection: r.collection })}`; // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
-  if (r.page === 'events' && r.tab === 'recent') { const u = new URLSearchParams({ tab: 'recent' }); if (r.type) u.set('type', r.type); return `#/events?${u}`; } // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
-  if (r.page === 'events' && r.tab === 'dead') { const u = new URLSearchParams({ tab: 'dead' }); if (r.consumer) u.set('consumer', r.consumer); return `#/events?${u}`; }
-  if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
-  if (r.page !== 'collection') return `#/${r.page}${qs}`;
-  const base = `#/c/${encodeURIComponent(r.entity)}/${r.tab ?? 'records'}`;
-  if ((r.tab ?? 'records') !== 'records') return base;
+/** `?a=b` from the pairs that have a value, or nothing. */
+function queryOf(pairs) {
+  const x = new URLSearchParams(pairs.filter(([, v]) => v)).toString();
+  return x ? `?${x}` : '';
+}
+/** The query a web-shell screen keeps, with its leading `?`. */
+function searchTail(search) {
+  if (!search || search === '?') return '';
+  return search.startsWith('?') ? search : `?${search}`;
+}
+function collectionHash(r, qs) {
+  const tab = r.tab ?? 'records';
+  const base = `#/c/${encodeURIComponent(r.entity)}/${tab}`;
+  if (tab !== 'records') return base;
   if (r.view === 'form') return `${base}/${r.id ? `${encodeURIComponent(r.id)}/edit` : 'new'}${qs}`;
   if (r.view === 'detail' && r.id) return `${base}/${encodeURIComponent(r.id)}${qs}`;
   return `${base}${qs}`;
+}
+function logsHash(r) {
+  const filters = r.tab === 'evidence' ? [['tab', 'evidence'], ['trace', r.trace], ...EV_FILTERS.map((k) => [k, r[k]])] : [['trace', r.trace]];
+  return `#/logs${queryOf([...filters, ['ev', r.ev]])}`;
+}
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab · [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] G6 — p3c Recent tab
+function eventsHash(r) {
+  if (r.tab === 'recent') return `#/events${queryOf([['tab', 'recent'], ['type', r.type]])}`;
+  return r.tab === 'dead' ? `#/events${queryOf([['tab', 'dead'], ['consumer', r.consumer]])}` : null;
+}
+/** Page ⇒ writer; a writer answers null when the route is the plain `#/<page>`. */
+const WRITERS = new Map([
+  ['collection', collectionHash],
+  ['logs', logsHash],
+  ['events', eventsHash],
+  ['users', (r) => (r.id ? `#/users/${encodeURIComponent(r.id)}` : `#/users${searchTail(r.search)}`)], // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users
+  ['roles', (r) => `#/roles${searchTail(r.search)}`], // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES
+  ['files', (r) => `#/files${queryOf([['target', r.target], ['id', r.target && r.id]])}`],
+  ['migrations', (r) => (r.collection ? `#/migrations${queryOf([['collection', r.collection]])}` : null)], // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
+  ['playground', (r) => `#/playground${queryOf([['q', r.q], ['op', r.op]])}`],
+]);
+
+/** Route ⇒ hash (inverse of parseRoute). */
+export function routeHash(r) {
+  const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
+  return WRITERS.get(r.page)?.(r, qs) ?? `#/${r.page}${qs}`;
 }
 
 /**
