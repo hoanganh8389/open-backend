@@ -31,6 +31,12 @@ const checked = new WeakSet<object>();
  * @bizcity-role GRD
  */
 export const placeChecked = (trx: object): boolean => checked.has(trx);
+// [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — một handler tự kiểm nơi bằng requireDocument (không ghế) hoặc bộ lọc dòng có thể null (khoá API, phiên không có danh sách vai)
+/**
+ * Record that the handler running in `trx` has limited itself to a place by its own row check, and pass `value` through.
+ * @bizcity-role GRD
+ */
+export function markPlaceChecked<T>(trx: object, value?: T): T { checked.add(trx); return value as T; }
 
 /**
  * Look the named seat up among the caller's own live seats and check that THIS seat carries the action's permission. `more` are further permissions the handler may ask about with `can`.

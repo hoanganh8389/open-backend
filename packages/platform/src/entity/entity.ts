@@ -32,7 +32,7 @@ import { asModuleRole, moduleRoles } from '../db/module-db.js';
 import type { Db } from '../db/client.js';
 import type { AuthzResourceContext } from '../core/authz/types.js';
 import { masterdataFor } from '../core/masterdata-port.js'; // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
-import { collectionWhere } from '../core/workspace/bind.js'; // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c
+import { collectionWhere, markPlaceChecked } from '../core/workspace/bind.js'; // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c
 import { refreshTableStats } from '../db/refresh-stats.js'; // [2026-12-19 03:21 PM Johnny Chu - Chu Hoàng Anh] PERF-PS01-R
 
 // [2026-11-30 07:00 PM Johnny Chu - Chu Hoàng Anh] S005-F1-2 — 'ref': trường tham chiếu tới bản ghi của một thực thể khác (lưu id); ô chọn ở giao diện gọi đúng <to>.list (tải lười, phân trang, theo quyền)
@@ -527,7 +527,9 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
     ...(placeOf.warehouse ? { warehouseId: str(r[placeOf.warehouse]) } : {}),
     ...(docDateCol ? { docDate: str(r[docDateCol]) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
   });
-  const rowGate = async (ctx: GateCtx, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) await ctx.authz.require(perm, await resourceOf(ctx, r)); };
+  // [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — có access ⇒ action là seat 'optional': quyền có thể chỉ đến từ lần gán theo nơi; kiểm dòng xong = action đã tự giới hạn theo nơi
+  const seatOpt = rowChecked ? { seat: 'optional' as const } : {};
+  const rowGate = async (ctx: GateCtx, perm: Permission, r: Record<string, unknown>) => { if (rowChecked) { await ctx.authz.require(perm, await resourceOf(ctx, r)); markPlaceChecked(ctx.data.tx as object); } };
   /** Dòng sắp thêm: người lập = người gọi, giờ lập = bây giờ, nơi = giá trị đã kiểm. */
   const newRow = (actor: string, v: Record<string, unknown>) => ({ ...v, created_by: actor, ...(createdAtCol ? { [createdAtCol]: new Date().toISOString() } : {}) });
   const placeKeys = [placeOf.branch, placeOf.warehouse, placeOf.orgUnit].filter((x): x is string => !!x); // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — + orgUnit
@@ -578,7 +580,8 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
     defaultSort: [{ field: sortField, dir: 'asc' }], ...(archive ? { defaultWhere: [{ unlessField: 'archived_at', sql: 'archived_at IS NULL' }] } : {}), http: { path },
     ...(decorate ? { decorate } : {}),
     // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — collection khai access: danh sách / xuất / tìm chỉ trả dòng người gọi xem được theo nơi + người lập (cùng bộ tính với get)
-    ...(rowChecked ? { rowWhere: (ctx) => collectionWhere(ctx, acc.list!, { ...(placeKeys.length ? { place: placeOf } : {}), creatorColumn: 'created_by', ...(docDateCol ? { docDate: docDateCol } : {}), createdAt: !!createdAtCol }) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
+    ...seatOpt, // [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
+    ...(rowChecked ? { rowWhere: async (ctx) => markPlaceChecked(ctx.data.tx, await collectionWhere(ctx, acc.list!, { ...(placeKeys.length ? { place: placeOf } : {}), creatorColumn: 'created_by', ...(docDateCol ? { docDate: docDateCol } : {}), createdAt: !!createdAtCol })) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW
   });
 
   // [2026-12-02 10:35 PM Johnny Chu - Chu Hoàng Anh] KHUNG-SEARCH-1 — thực thể có cột search ⇒ tự là một nguồn tìm (core.search.query): dòng chính = cột "name" nếu tìm được, không thì cột search đầu
@@ -625,7 +628,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   }
 
   const get = defineAction({
-    id: `${input.key}.get`, title: `Xem ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural',
+    id: `${input.key}.get`, title: `Xem ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural', ...seatOpt,
     input: z.object({ id: z.string() }), output, expose: { http: { method: 'GET', path: `${path}/:id` }, mcp: true, ai: 'read' },
     async handler(ctx, { id }) {
       const r = await findById(ctx.data.tx, ctx.tenant.id, id);
@@ -636,12 +639,12 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   // [2026-11-29 02:48 PM Johnny Chu - Chu Hoàng Anh] S005-F7-1 — <key>.activities (đọc) + <key>.note (ghi chú; chỉ thêm dòng hoạt động, không đổi dữ liệu thực thể ⇒ có cả ở lớp master)
   const Activity = z.object({ kind: z.string(), body: z.string(), data: z.record(z.string(), z.unknown()), actor: z.string(), actorName: z.string().nullable(), at: z.string() }); // DX-UI-DETAIL: actorName
   const activities = defineAction({
-    id: `${input.key}.activities`, title: `Hoạt động của ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural',
+    id: `${input.key}.activities`, title: `Hoạt động của ${input.label.toLowerCase()}`, permission: acc.view!, effect: 'read', idempotency: 'natural', ...seatOpt,
     input: z.object({ id: z.string() }), output: z.object({ activities: z.array(Activity) }), expose: { http: { method: 'GET', path: `${path}/:id/activities` }, mcp: true, ai: 'read' },
     async handler(ctx, { id }) { await rowGate(ctx, acc.view!, await findById(ctx.data.tx, ctx.tenant.id, id)); /* [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b */ return { activities: await listActivities(ctx.data.tx, ctx.tenant.id, input.key, id) }; },
   });
   const note = defineAction({
-    id: `${input.key}.note`, title: `Ghi chú ${input.label.toLowerCase()}`, permission: perms.write ?? perms.read, effect: 'write', idempotency: 'required',
+    id: `${input.key}.note`, title: `Ghi chú ${input.label.toLowerCase()}`, permission: perms.write ?? perms.read, effect: 'write', idempotency: 'required', ...seatOpt,
     sideEffects: ['documents'], input: z.object({ id: z.string(), body: z.string().trim().min(1).max(2000) }), output: z.object({ ok: z.boolean() }),
     expose: { http: { method: 'POST', path: `${path}/:id/notes` }, mcp: true },
     async handler(ctx, { id, body }) { await rowGate(ctx, perms.write ?? perms.read, await findById(ctx.data.tx, ctx.tenant.id, id)); /* [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b */ await logActivity(ctx.data.tx, ctx.tenant.id, input.key, id, 'note', ctx.actor.id, { body }); await notifyMentions(ctx.data.tx, ctx.tenant.id, `${input.key}:${id}`, body, ctx.actor.id, `${input.label} ${id}`); return { ok: true }; }, // [2026-11-29 03:06 PM Johnny Chu - Chu Hoàng Anh] S005-F7-2 — @nhắc ⇒ thông báo
@@ -658,7 +661,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
       (await run(tx, (tx) => any(tx).insertInto(table).values({ tenant_id: tenantId, ...v, created_by: actor }).returning(COLS).executeTakeFirstOrThrow())) as Record<string, unknown>;
 
     if (acc.create) actions.create = defineAction({
-      id: `${input.key}.create`, title: `Thêm ${input.label.toLowerCase()}`, permission: acc.create, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true,
+      id: `${input.key}.create`, title: `Thêm ${input.label.toLowerCase()}`, permission: acc.create, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true, ...seatOpt,
       input: create, output, expose: { http: { method: 'POST', path }, mcp: true },
       async handler(ctx, v) {
         assertMayWrite(v, ctx.can);
@@ -673,7 +676,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
       },
     });
     if (acc.update) actions.update = defineAction({
-      id: `${input.key}.update`, title: `Sửa ${input.label.toLowerCase()}`, permission: acc.update, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true,
+      id: `${input.key}.update`, title: `Sửa ${input.label.toLowerCase()}`, permission: acc.update, effect: 'write', idempotency: 'required', sideEffects: ['documents'], dryRun: true, ...seatOpt,
       input: patch, output, expose: { http: { method: 'PATCH', path: `${path}/:id` }, mcp: true },
       // [2026-11-29 01:30 AM Johnny Chu - Chu Hoàng Anh] S005-F1-2 — sửa: tham số tên `body` (trước là `input`, đè biến khai báo ⇒ câu báo in "undefined")
       async handler(ctx, body) {
@@ -699,7 +702,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
     });
     if (archive && acc.delete) {
       actions.archive = defineAction({
-        id: `${input.key}.archive`, title: `Lưu trữ / khôi phục ${input.label.toLowerCase()}`, permission: acc.delete, effect: 'write', idempotency: 'natural', sideEffects: ['documents'],
+        id: `${input.key}.archive`, title: `Lưu trữ / khôi phục ${input.label.toLowerCase()}`, permission: acc.delete, effect: 'write', idempotency: 'natural', sideEffects: ['documents'], ...seatOpt,
         input: z.object({ id: z.string(), restore: z.boolean().default(false) }), output, expose: { http: { method: 'POST', path: `${path}/:id/archive` }, mcp: true },
         async handler(ctx, { id, restore }) {
           await rowGate(ctx, acc.delete!, await findById(ctx.data.tx, ctx.tenant.id, id)); // [2026-12-29 02:18 AM Johnny Chu - Chu Hoàng Anh] OB03-R2b

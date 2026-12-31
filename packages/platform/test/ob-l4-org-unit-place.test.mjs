@@ -99,3 +99,19 @@ test('nhà cấp không nêu unitIds ⇒ danh sách theo nút báo NOT_READY (kh
     providePort(MASTERDATA, () => ({ orgScopes: async (i) => ({ branch: pick(i.branch, W.tree.branch), warehouse: pick(i.warehouse, W.tree.warehouse), orgUnit: pick(i.orgUnit, W.tree.orgUnit) }) }));
   }
 });
+
+// [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — như bản thật: quyền của collection CHỈ đến từ lần gán theo nút (vai chính 'staff' không có obou:*).
+//   Trước: cổng action đòi quyền toàn đơn vị ⇒ người theo nút không gọi được list / get (vai theo phạm vi vô dụng với collection). Nay: action có access là seat 'optional'.
+test('quyền chỉ từ lần gán theo nút: list / get / create được trong cây của mình, ngoài cây bị từ chối', { skip: !W.url }, async () => {
+  const chi = W.auth(51, W.t1, 'staff', ['documents:read']);
+  assert.deepEqual(await ten(chi), ['Phiếu A', 'Phiếu A1', 'Vào A1']); // 'Vào A1': dòng test tạo / chuyển đã thêm
+  assert.equal(await loi(goi(ent.actions.get, { id: ids.A1 }, chi)), 'OK');
+  assert.equal(await loi(goi(ent.actions.get, { id: ids.B }, chi)), 'FORBIDDEN');
+  assert.equal(await loi(goi(ent.actions.get, { id: ids['lạ'] }, chi)), 'FORBIDDEN');
+  assert.equal(await loi(goi(ent.actions.create, { title: 'Chỉ A1', don_vi: 'U-A1' }, chi)), 'OK');
+  const rong = String((await W.c.query("INSERT INTO obou_phieu (tenant_id, title, don_vi, created_by) VALUES ($1, 'Không nút', NULL, 'user:50') RETURNING id", [W.t1])).rows[0].id);
+  assert.equal(await loi(goi(ent.actions.get, { id: rong }, chi)), 'FORBIDDEN', 'dòng không có nơi: người chỉ có quyền theo nút không được lợi (NO_LOCATION)');
+  assert.ok(!(await ten(chi)).includes('Không nút'));
+  const khong = W.auth(52, W.t1, 'staff', ['documents:read']);
+  assert.equal(await loi(goi(ent.actions.get, { id: ids.A }, khong)), 'FORBIDDEN');
+});
