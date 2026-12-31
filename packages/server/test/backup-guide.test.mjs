@@ -6,6 +6,8 @@
 //      (only the restored database name is made unique, the shared test server is used by other runs). Plus the README's claim that a changed
 //      dump is refused: one byte flipped in a copy ⇒ `instance check` fails;
 //   3. compose: the raw-dump stopgap block as written against the template stack, restored copy has the same tables and row count.
+// [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — 3. is now the compose `backup` service: the compose-backup-guide and
+//   compose-restore-guide blocks as written (backup, check, scratch verify, restore into a new database, migrate), same tables and users; the raw dump is gone.
 //   Needs Docker and TEST_DATABASE_URL; without them SKIP (not a PASS). The local-install case needs the network (apt, npm registry).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,14 +40,18 @@ const README = () => readFileSync(path.join(TPL, 'README.md'), 'utf8');
 
 test('README "Back up and restore": blocks present, client major = compose server major, every CLI command exists', () => {
   const r = README();
-  for (const b of ['pg-client-debian', 'backup-guide', 'restore-guide', 'compose-dump-guide']) assert.ok(guideBlock(r, b), `block ${b}`);
+  for (const b of ['pg-client-debian', 'backup-guide', 'restore-guide', 'compose-backup-guide', 'compose-restore-guide']) assert.ok(guideBlock(r, b), `block ${b}`);
   const major = /image: postgres:(\d+)/.exec(readFileSync(path.join(TPL, 'compose.yaml'), 'utf8'))[1];
   assert.match(guideBlock(r, 'pg-client-debian'), new RegExp(`postgresql-client-${major}\\b`));
   const cli = readFileSync(path.join(REPO, 'packages', 'cli', 'src', 'cli.mjs'), 'utf8');
   const used = [...(guideBlock(r, 'backup-guide') + guideBlock(r, 'restore-guide')).matchAll(/npx bizcity (instance \w+)/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(used)].sort(), ['instance backup', 'instance check', 'instance restore', 'instance verify']);
   for (const c of used) assert.ok(cli.includes(`'${c}'`), `CLI has ${c}`);
-  assert.match(r, /Known gap:\*\* this is a raw dump/);
+  // [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — the compose stack backs up with the same CLI (no raw-dump stopgap left); its client tools are the compose server's major
+  assert.doesNotMatch(r, /bizcity:compose-dump-guide|Known gap:\*\* this is a raw dump/);
+  assert.match(readFileSync(path.join(TPL, 'Dockerfile'), 'utf8'), new RegExp(`AS backup[\\s\\S]*ARG PG_MAJOR=${major}\\b`));
+  const composeUsed = [...guideBlock(r, 'compose-backup-guide').matchAll(/run --rm backup (instance \w+)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(composeUsed)].sort(), ['instance backup', 'instance check', 'instance verify']);
   // [2026-12-31 02:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 BACKUP-GUIDE — the blocks export .env (owner URL); they must unset it, or it wins over .env.run at start (L-313, #1304)
   for (const b of ['backup-guide', 'restore-guide']) assert.match(guideBlock(r, b), /\nunset DATABASE_URL\b[^\n]*$/, `${b} ends with unset DATABASE_URL`);
 });
@@ -121,31 +127,40 @@ test('local install in a clean node:24 bookworm: install the client tools, then 
   }
 });
 
-test('compose stopgap: the raw pg_dump block restores into a new database with the same tables and rows', { skip: noDocker, timeout: 1_800_000 }, async () => {
+// [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — the compose `backup` service (profile backup): the README blocks as written against the template stack
+test('compose backup service: back up, check, verify and restore as the README says; the restored copy has the same tables and users', { skip: noDocker, timeout: 2_400_000 }, async () => {
   const { tmp, app, vendor } = packApp('oc-bkc-');
-  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server)-/.test(f)) rmSync(path.join(vendor, f));
-  fileDeps(app, false);
+  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server|cli)-/.test(f)) rmSync(path.join(vendor, f));
+  fileDeps(app, true);
   const port = await new Promise((ok) => { const sv = netServer().listen(0, '127.0.0.1', () => { const { port: p } = sv.address(); sv.close(() => ok(p)); }); });
   const env = readFileSync(path.join(app, '.env.example'), 'utf8')
     .replace(/^POSTGRES_PASSWORD=.*$/m, `POSTGRES_PASSWORD=${randomBytes(18).toString('hex')}`).replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${randomBytes(32).toString('hex')}`).replace(/^APP_PORT=.*$/m, `APP_PORT=${port}`);
   writeFileSync(path.join(app, '.env'), env);
   const project = `bkc${randomBytes(3).toString('hex')}`;
-  const image = `${project}-app:local`;
-  const dc = (args, timeout = 900_000) => spawnSync('docker', ['compose', '-p', project, ...args], { cwd: app, encoding: 'utf8', timeout, env: { ...process.env, APP_IMAGE: image, COMPOSE_PROJECT_NAME: project } });
+  const image = `${project}-app:local`; const bimage = `${project}-backup:local`;
+  const penv = { ...process.env, APP_IMAGE: image, BACKUP_IMAGE: bimage, COMPOSE_PROJECT_NAME: project };
+  const dc = (args, timeout = 900_000) => spawnSync('docker', ['compose', '-p', project, ...args], { cwd: app, encoding: 'utf8', timeout, env: penv });
   try {
     const up = dc(['up', '-d', '--build', '--wait', 'app']);
     assert.equal(up.status, 0, (up.stdout + up.stderr).slice(-3000));
-    const block = guideBlock(readFileSync(path.join(app, 'README.md'), 'utf8'), 'compose-dump-guide');
-    const r = spawnSync('sh', ['-c', `set -e\n${block}`], { cwd: app, encoding: 'utf8', timeout: 300_000, env: { ...process.env, COMPOSE_PROJECT_NAME: project, APP_IMAGE: image } });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const readme = readFileSync(path.join(app, 'README.md'), 'utf8');
+    const run = (name) => { const r = spawnSync('sh', ['-c', `set -e\n${guideBlock(readme, name)}`], { cwd: app, encoding: 'utf8', timeout: 1_500_000, env: penv }); const out = r.stdout + r.stderr; assert.equal(r.status, 0, out.slice(-4000)); return out; };
+    const out = run('compose-backup-guide');
+    assert.match(out, /backed up \d+ table\(s\), \d+ row\(s\)/);
+    assert.match(out, /✓ .*dump matches its manifest/);
+    assert.match(out, /✓ restored \d+ table\(s\), \d+ row\(s\) into a scratch database; schema and row counts match the backup/);
+    const rest = run('compose-restore-guide');
+    assert.match(rest, /restored \d+ table\(s\), \d+ row\(s\); schema and row counts match the export/);
     const q = (db, sql) => { const x = dc(['exec', '-T', 'db', 'sh', '-c', `psql -U "$POSTGRES_USER" -d ${db} -Atc "${sql}"`], 60_000); assert.equal(x.status, 0, x.stdout + x.stderr); return x.stdout.trim(); };
     const tables = "SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')";
     const myDb = /^POSTGRES_DB=(.*)$/m.exec(env)[1];
     assert.equal(q('myapp_restored', tables), q(myDb, tables), 'same number of tables');
     assert.equal(q('myapp_restored', 'SELECT count(*) FROM users'), q(myDb, 'SELECT count(*) FROM users'), 'same users');
+    const role = /^APP_RUNTIME_ROLE=(.*)$/m.exec(env)[1];
+    assert.equal(q('myapp_restored', `SELECT has_table_privilege('${role}', 'users', 'SELECT')`), 't', 'migrate gave the runtime role its grants on the restored copy');
   } finally {
-    dc(['down', '-v'], 300_000);
-    spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' });
+    dc(['--profile', 'backup', 'down', '-v'], 300_000);
+    spawnSync('docker', ['image', 'rm', '-f', image, bimage], { encoding: 'utf8' });
     rmSync(tmp, { recursive: true, force: true });
   }
 });

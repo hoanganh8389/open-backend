@@ -368,19 +368,36 @@ unset DATABASE_URL   # .env is exported above; an exported owner URL would win o
 
 Point `DATABASE_URL` (and `.env.run`) at the restored database and start the app. `--jobs N` restores a large dump in parallel.
 
-### In containers (Docker Compose): a raw dump only, for now
+### In containers (Docker Compose): the `backup` service
 
-The image carries neither the CLI nor the PostgreSQL client tools, and compose does not publish the database port, so `instance backup`
-does not run against the compose stack. Until that is added, use `pg_dump` inside the `db` container:
+<!-- [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — the same CLI flow as above, from a backup image of the release (the CLI + PostgreSQL client tools of the server's major); replaces the raw pg_dump stopgap. Both blocks are run as written by the open-backend test backup-guide -->
 
-<!-- bizcity:compose-dump-guide -->
+`compose.yaml` has a `backup` service in the `backup` profile, so `docker compose up` never starts it. Its image (the Dockerfile stage
+`backup`) carries the CLI and the PostgreSQL client tools of the compose server's major version; the app image stays without them. It logs
+in as the migration role, because a backup reads every tenant's rows, and keeps the backups in the named volume `backups`
+(`down -v` deletes it). The first `run` builds the image.
+
+<!-- bizcity:compose-backup-guide -->
 ```bash
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > myapp.dump
-docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" myapp_restored && pg_restore -U "$POSTGRES_USER" --no-owner --no-acl --exit-on-error -d myapp_restored' < myapp.dump
+# a dump of one snapshot + .manifest.json (release, schema fingerprints, row counts, sha256); keeps the newest 14
+docker compose run --rm backup instance backup
+# the dump is complete and its sha256 matches the manifest
+docker compose run --rm backup instance check --latest
+# restore the newest backup into a NEW scratch database, compare schema and row counts, then drop it
+docker compose run --rm backup instance verify --latest
 ```
 
-**Known gap:** this is a raw dump. It has no manifest, no sha256 check and no schema or row-count reconciliation, and nothing refuses a
-changed or partial file. For the full flow, run the CLI commands above from an app folder on a host that can reach the database.
+Keep a copy off the host, for example `docker compose run --rm --entrypoint sh backup -c 'tar -C backups -cf - .' > backups.tar`.
+To restore, create an empty database, restore the newest backup into it, then run `migrate` on it so the runtime role gets its grants:
+
+<!-- bizcity:compose-restore-guide -->
+```bash
+docker compose exec -T db sh -c 'createdb -U "$POSTGRES_USER" myapp_restored'
+docker compose run --rm --entrypoint sh backup -c 'F=$(ls -t backups/*.dump | head -1); DATABASE_URL="${DATABASE_URL%/*}/myapp_restored" node_modules/.bin/bizcity instance restore "$F"'
+docker compose run --rm setup sh -c 'DATABASE_URL="${DATABASE_URL%/*}/myapp_restored" node ops.mjs migrate'
+```
+
+Then point `POSTGRES_DB` in `.env` at `myapp_restored` and `docker compose up -d` again.
 
 ## Runtime role and idempotency
 

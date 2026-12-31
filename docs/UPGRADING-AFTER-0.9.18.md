@@ -167,11 +167,16 @@ have them, and the command then fails with `UAR_STATE pg_dump failed (exit -1)` 
 has a **Back up and restore** section: the exact install commands for the client tools of the server's major version, then backup, check,
 verify and restore, copy-tested in a clean `node:24` bookworm container (`packages/server/test/backup-guide.test.mjs`).
 
-**Known gap (compose):** the compose image has neither the CLI nor the PostgreSQL client tools. Until a backup service ships, the README
-gives a raw `pg_dump` / `pg_restore` inside the `db` container. That dump has no manifest, no sha256 check and no schema or row-count
-reconciliation; for those, run `instance backup` from a machine with the CLI and the client tools.
+**Compose: the `backup` service (OB-L2 COMPOSE-BACKUP).**
+<!-- [2026-12-31 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP — the compose known gap is closed by a backup service (backup option B) -->
+The template now has a `backup` service in the `backup` profile, built from a new Dockerfile stage `backup` (the CLI plus the PostgreSQL
+client tools of the compose server's major, `ARG PG_MAJOR`). `docker compose run --rm backup instance backup | check | verify` gives the
+full flow (manifest, sha256 check, restore + reconciliation) with no tools on the host; backups live in the named volume `backups`. The raw
+`pg_dump` stopgap is gone. The README blocks are run as written against a real compose stack by `packages/server/test/backup-guide.test.mjs`.
 
-**What to do:** install the client tools where backups run, or use the compose stopgap knowing what it does not check.
+**What to do:** on a host, install the client tools where backups run. Apps made from an older template that run in compose: copy the
+`backup` stage of `Dockerfile`, the `backup` service and `backups` volume of `compose.yaml`, and add `backups/` to `.gitignore` and
+`.dockerignore`. Keep `PG_MAJOR` equal to the major of the `db` image.
 
 ### 15. User administration and roles are mounted with sign-in (#1293); console Users and Roles screens (#1298, #1300)
 
