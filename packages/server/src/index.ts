@@ -738,9 +738,6 @@ export async function migrate(opts: { migrations?: readonly { name: string; dir:
   const applied = await runMigrations(log, { sources: [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])] });
   if (role) await rr!.ensureRuntimeRole(process.env.DATABASE_URL!, role, log);
   if (role && password) await rr!.ensureRuntimeLogin(process.env.DATABASE_URL!, role, password, log); // [2026-12-30 10:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-RTLOGIN — be-mat: ensureRuntimeRole keeps its exact signature; the login is a separate, additive export
-  // [2026-12-31 03:26 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — the database's system role (0041) exists and the owner is a member; with the runtime login also the system login <role>_sys
-  if (role) await rr!.ensureSystemRole(process.env.DATABASE_URL!);
-  if (role && password) await rr!.ensureSystemLogin(process.env.DATABASE_URL!, role, password, log);
   return applied;
 }
 

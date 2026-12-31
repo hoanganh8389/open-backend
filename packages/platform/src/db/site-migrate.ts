@@ -102,6 +102,13 @@ export class SiteMigrateError extends Error {
 
 const DRAIN_MS = 35_000;
 
+// [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — migrations of one site database, then (after 0041) its own system role (owner a member) and the system login <app role>_sys.
+async function migrateSiteDb(log: (m: string) => void, url: string, dir: string | undefined, r: Row): Promise<string[]> {
+  const applied = await runMigrations(log, { connectionString: url, ...(dir ? { dir } : {}) });
+  if (await ensureSystemRole(url) && r.db_app_role && r.db_secrets_enc) await ensureSystemLogin(url, r.db_app_role, decryptSiteSecret(r.db_secrets_enc));
+  return applied;
+}
+
 interface Row { id: string; slug: string; status: string; db_name: string; schema_version: string | null; db_app_role?: string | null; db_secrets_enc?: string | null }
 
 /** Câu lỗi ngắn để lưu registry: bỏ chuỗi kết nối nếu lỡ có. */
@@ -194,10 +201,8 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
         res.backup = await backup({ siteId: r.id, slug: r.slug, dbName: r.db_name, connectionString: url });
         log(`  ${r.slug}: đã sao lưu ${res.backup}`);
       }
-      res.applied = await runMigrations(log, { connectionString: url, ...(opts.dir ? { dir: opts.dir } : {}) });
+      res.applied = await migrateSiteDb(log, url, opts.dir, r); // [2026-12-31 04:33 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — + the site's system role and system login
       if (opts.extra) res.applied.push(...await opts.extra(url, log));
-      // [2026-12-31 03:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 (L-331) — after 0041 the site has its own system role (owner a member) and the system login <app role>_sys
-      if (await ensureSystemRole(url) && r.db_app_role && r.db_secrets_enc) await ensureSystemLogin(url, r.db_app_role, decryptSiteSecret(r.db_secrets_enc));
       const c = guardClient(new pg.Client({ connectionString: url }));
       await c.connect();
       try { res.schemaVersion = await appliedSchemaVersion(c); } finally { await c.end(); }
