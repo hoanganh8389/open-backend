@@ -639,6 +639,17 @@
       ],
       "mat": [],
       "goi": "platform"
+    },
+    {
+      "date": "2026-12-31",
+      "reason": "OB-L4 L-381: SiteMigrateReport thêm notes tuỳ chọn (MODULE_PENDING_UNKNOWN kèm cách sửa) — chỉ cộng thêm trường tuỳ chọn, client cũ không đổi; chỉ ghi lại mục này",
+      "them": 0,
+      "doi": 1,
+      "doiVD": [
+        "platform/db/site-migrate#SiteMigrateReport"
+      ],
+      "mat": [],
+      "goi": "platform"
     }
   ],
   "entries": [
@@ -4555,8 +4566,8 @@
       "usedBy": [
         "open-ketoan"
       ],
-      "sig": "{ failed: number; required: string; sites: SiteMigrateResult[]; template: { db: string; applied: string[]; } }",
-      "fp": "2e6863097cc9"
+      "sig": "{ failed: number; notes?: { code: string; hint: string; }[]; required: string; sites: SiteMigrateResult[]; template: { db: string; applied: string[]; } }",
+      "fp": "e867e6728b83"
     },
     {
       "key": "platform/db/site-provisioner#adminUrlFor",
