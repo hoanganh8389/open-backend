@@ -250,6 +250,16 @@ async function readyWithin(run: () => Promise<{ ok: boolean; checks: Record<stri
     return { ok: false, checks: { database: `fail: DB_TIMEOUT readiness did not finish in ${penv.DB_READY_TIMEOUT_MS} ms — the database is not answering` } };
   }
 }
+// [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: background readiness tick. A setTimeout chain (the next tick is armed only after the previous one settles ⇒ never two at once),
+//   unref'd (never keeps the process alive), stopped by the returned function. Errors are swallowed: the probe itself maps a failure to DEGRADED via readinessEvent.
+function startReadyTick(everyMs: number, probe: () => Promise<unknown>): () => void {
+  if (!(everyMs > 0)) return () => {};
+  let timer: NodeJS.Timeout | null = null;
+  let stopped = false;
+  const arm = (): void => { if (stopped) return; timer = setTimeout(() => { timer = null; probe().catch(() => {}).finally(arm); }, everyMs); timer.unref(); };
+  arm();
+  return () => { stopped = true; if (timer) clearTimeout(timer); timer = null; };
+}
 // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the readiness database check's label: a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT (L-324), anything else as its code or message
 function dbFailLabel(e: unknown): string {
   const code = (e as { code?: string }).code;
@@ -453,6 +463,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
 
   let closed = false;
   let stopEvents: (() => Promise<void>) | null = null;
+  let stopTick: () => void = () => {}; // [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: background readiness tick, stopped first in close()
   const handle: ServerHandle = {
     app,
     async start({ port = Number(process.env.PORT ?? 4100), host = process.env.HOST ?? '127.0.0.1' } = {}) {
@@ -466,6 +477,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       boundUrl = boundUrlOf(app);
       move('started');
       await boundedReadiness(); // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — sets READY / DEGRADED itself (readinessEvent)
+      // [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: READY_TICK_MS (default 30000, 0 = off) keeps state() following the database with no outside probe
+      if (!closed) stopTick = startReadyTick((await import('@bizcity/platform/config/env')).env.READY_TICK_MS, () => (closed ? Promise.resolve() : boundedReadiness()));
       // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
       if (schemaHold) warnSchemaHold(app, loggerOpt, schemaHold);
     },
@@ -475,6 +488,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     async close() {
       if (closed) return;
       closed = true;
+      stopTick(); // [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: no readiness tick after close
       if (state === 'READY' || state === 'DEGRADED') move('drain');
       // [2026-12-06 01:10 AM Johnny Chu - Chu Hoàng Anh] UAR-01b — thứ tự đóng (rút từ open-ketoan main.ts): thôi nhận việc ⇒ dừng sự kiện và chờ việc đang chạy ⇒ đóng HTTP ⇒ gửi nốt span ⇒ đóng pool.
       await stopEvents?.().catch(() => {}); stopEvents = null;
