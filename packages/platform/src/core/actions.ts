@@ -342,18 +342,19 @@ export type AnyActionDef = ActionDef<any, any>;
 export function unknownActionPermissions(): { action: string; permission: string }[] {
   return [...registry.values()].filter((d) => d.permission !== 'public' && d.permission !== SIGNED_IN && !isKnownPermission(d.permission)).map((d) => ({ action: d.id, permission: d.permission }));
 }
-/** Mã chứng từ của module: `<module>:<phần còn lại>`. */
-const SUBMIT_KEY_RE = /^([a-z][a-z0-9-]*):\S+$/;
+// [2026-12-31 04:53 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY — nhận thêm dạng doc_ref chuẩn `<chủ>.<loại>:<id>`; chủ là đoạn trước dấu chấm (khoá module / app không chứa dấu chấm)
+/** Mã chứng từ của một chủ: `<chủ>:<phần còn lại>` hoặc `<chủ>.<loại>:<id>`. */
+const SUBMIT_KEY_RE = /^([a-z][a-z0-9-]*)(?:\.[a-z][a-z0-9_-]*)?:\S+$/;
 
 // [2026-11-02 10:43 AM Johnny Chu - Chu Hoàng Anh] PHASE-011 — 3.14: luật chủ chứng từ dùng chung cho module (ctx.ledger.submit) và app ngoài tiến trình (Kernel, khoá app)
 /**
  * Chứng từ do một chủ nộp (module mức 1 qua ctx.ledger.submit, app mức 2 qua khoá app — ADR-0011 D5): docKey phải
- * `<chủ>:…`; sourceSystem = chủ (bỏ trống hoặc mặc định 'external' → đặt bằng chủ, khác → từ chối).
+ * `<chủ>:…` hoặc `<chủ>.<loại>:…`; sourceSystem = chủ (bỏ trống hoặc mặc định 'external' → đặt bằng chủ, khác → từ chối).
  * @bizcity-role GRD
  */
 export function ownDocument<T extends { docKey?: unknown; sourceSystem?: unknown }>(owner: string, doc: T, who: 'module' | 'app'): T & { sourceSystem: string } {
   const k = SUBMIT_KEY_RE.exec(String(doc?.docKey ?? ''));
-  if (k?.[1] !== owner) throw Errors.validation(`docKey "${String(doc?.docKey)}" phải bắt đầu "${owner}:" — ${who} chỉ nộp chứng từ của mình (ADR-0011 D5)`);
+  if (k?.[1] !== owner) throw Errors.validation(`docKey "${String(doc?.docKey)}" phải bắt đầu "${owner}:" hoặc "${owner}.<loại>:" — ${who} chỉ nộp chứng từ của mình (ADR-0011 D5)`);
   if (doc.sourceSystem !== undefined && doc.sourceSystem !== 'external' && doc.sourceSystem !== owner) throw Errors.validation(`sourceSystem của chứng từ ${who} ${owner} phải là "${owner}"`);
   return { ...doc, sourceSystem: owner };
 }

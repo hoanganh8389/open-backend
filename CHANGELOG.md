@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 05:01 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY -->
+- **App keys accept `<app>.<type>:<id>` document keys (APP-DOC-KEY).** `ownDocument` used to accept only `<app>:…`, although the core convention for references is `<module>.<type>:<id>`. An app may now submit `kiot.sale:01…`; the owner is the part before the first dot or colon, so look-alike prefixes (`kiot2.sale:`, `crm.kiot:`) are still refused.
+
 <!-- [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED -->
 - **Cổng trước merge chặn nợ lean-code trong tệp PR đụng.** `kiem:truoc-merge` chạy thêm `kiem-lean-code --changed <gốc>` ở mức chặn (gốc = merge-base của HEAD với origin/main, hoặc `--base <ref>`): nợ mới hoặc nợ tăng trong tệp nhánh đổi ⇒ KHÔNG ĐẠT; không xác định được gốc / thiếu bizcity-platform ⇒ SKIP. Quét đủ toàn repo vẫn mức báo. Quy ước: lane đụng tệp nào trả nợ tệp đó (`tools/lean-code/README.md`, CONTRIBUTING). Test: `kiem-truoc-merge.test.mjs` (LEAN-CHANGED).
 
