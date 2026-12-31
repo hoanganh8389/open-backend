@@ -25,7 +25,7 @@ copy of production before you switch.
 
 11. <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> Long database work in a request or a job handler: the runtime pool now has time limits. A statement over 60 s is cancelled unless the handler sets `timeoutMs` or you raise `DB_STATEMENT_TIMEOUT_MS` (§9, L-324).
 
-12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0041 on large `user_role_assignments` / `entity_tasks` tables, and fix any SQL of your own that compares `scope_id` or `seat_scope_id` with a bigint (§9a).
+12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0041 on large `user_role_assignments` / `entity_tasks` tables, and, **before** taking this core, release your app with casts wherever its SQL compares `scope_id` or `seat_scope_id` with a bigint — on a fresh install core 0041 runs before your migrations (§9a; open-ketoan has seven spots listed there).
 
 ## Breaking: what can stop working
 
@@ -131,10 +131,36 @@ Owner decision 2026-12-31 (org units for role scopes, (a1) and (b)).
   `COALESCE(scope_id, '')`; the guard that refuses changing `scope_id` keeps working.
 - **Lock and time.** `ALTER COLUMN … TYPE` rewrites both tables under an `ACCESS EXCLUSIVE` lock: reads and writes of role assignments and
   tasks wait until it finishes. On a large table, run `migrate` in a maintenance window.
-- **Your own SQL.** A query that compares `scope_id` / `seat_scope_id` with a bigint column or parameter now fails with
-  `operator does not exist: bigint = text`. Cast the other side: `b.id::text = a.scope_id`, `a.scope_id = ANY(${ids}::text[])`. Seen in
-  open-ketoan (`quyen-chi-nhanh.ts`, `anh-huong-doi-cap.ts` and the triggers of its migrations 0150 and 0174); on a fresh install core 0041
-  runs before those app migrations (L-347).
+- **⚠ YOUR OWN SQL BREAKS — FIX IT BEFORE YOU TAKE A CORE WITH 0041.** <!-- [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — mục phá vỡ nói rõ chỗ app phải sửa trước khi nâng lõi -->
+  Any SQL that compares `user_role_assignments.scope_id` or `entity_tasks.seat_scope_id` with a bigint column or a `::bigint` parameter
+  fails after 0041 with `operator does not exist: bigint = text` (or `text = bigint`). Postgres does not cast between them on its own.
+  **On a fresh install, core 0041 runs before every app migration**, so an app migration or trigger written against the bigint column
+  fails the install itself, not only a later request. Add the casts in the app first, release it, then take the new core.
+
+  The cast to use:
+
+  | Where | Before | After |
+  |---|---|---|
+  | join to a bigint id column | `b.id = a.scope_id` | `b.id::text = a.scope_id` |
+  | list of ids | `a.scope_id = ANY(${ids}::bigint[])` | `a.scope_id = ANY(${ids}::text[])` (pass the ids as strings) |
+  | one id parameter | `scope_id IS NOT DISTINCT FROM ${id}::bigint` | `scope_id IS NOT DISTINCT FROM ${id}::text` |
+  | trigger on a bigint row id | `a.scope_id = OLD.id` | `a.scope_id = OLD.id::text` |
+  | write a bigint id | `SET scope_id = b.id` | `SET scope_id = b.id::text` |
+
+  Cast the **bigint side to text**, never `scope_id::bigint`: that fails on the first ULID id of the unit tree. Use `scope_id::bigint`
+  only in a query that already filters to a scope type whose ids are known to be numbers, and say so in a comment.
+
+  **open-ketoan** (checked on its `origin/main` at c854ec70e) has these spots, each needing the cast above:
+
+  - `apps/api/src/modules/access/quyen-chi-nhanh.ts:762-763`: `b.id = a.scope_id`, `w.id = a.scope_id`.
+  - `apps/api/src/modules/co-cau/anh-huong-doi-cap.ts:94-108`: `n.id = a.scope_id`, `a.scope_id = ANY(${nut}::bigint[])`,
+    `b.id = t.seat_scope_id`, `t.seat_scope_id = ANY(${ids}::bigint[])`.
+  - `apps/api/src/modules/access/role-assignment.service.ts:131`: `scope_id IS NOT DISTINCT FROM ${scopeId}::bigint`.
+  - Migration `db/migrations/0150_pham_vi_so_do_to_chuc.sql:36` and `0174_bo_cay_cu.sql:158`: triggers with `a.scope_id = OLD.id`.
+  - Migration `db/migrations/0174_bo_cay_cu.sql:140`: `SET scope_id = b.id … b.org_mirror_id = a.scope_id`. On a fresh install this runs
+    after core 0041 and fails; an already-applied 0174 is not run again, but its triggers are (they fire on every delete of a unit).
+
+  Search your app with `rg -n "scope_id|seat_scope_id"` and check every hit that is not already `::text` (L-347).
 - **Going back.** The down file converts back to `bigint` and refuses, naming the counts, while any id is not a number (an org-unit ULID).
 - **Ids accepted.** `POST /api/v1/users/:id/roles` `scope.id`, the role history filter `scopeId`, a task's seat `scope.id` and a duty hand-over
   `to` accept the same text shape instead of digits only.
