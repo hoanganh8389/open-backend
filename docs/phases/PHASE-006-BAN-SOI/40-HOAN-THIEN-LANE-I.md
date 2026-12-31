@@ -338,10 +338,10 @@ Ngoài phạm vi lane I, chỉ gửi yêu cầu: B6, B7, G4, G5, K3, K4, D3 (rep
 
 | # | Mục | Ghi chú | Trạng thái |
 |---|---|---|---|
-| B1 | Kho lỗi gần nhất vào lõi (web-shell): ghi `LoiTraCuu` từ `docMaTuPhanHoi` ở action-client / api-client, giữ 5 lỗi của tab, đếm "chưa xem" theo `loaiLoi === 'ky-thuat'` | huy hiệu đọc ở đây, không đọc từ trace của Bàn soi (lỗi có trước khi Bàn soi bật vẫn đếm) | [ ] |
+| B1 | Kho lỗi gần nhất vào lõi (web-shell): ghi `LoiTraCuu` từ `docMaTuPhanHoi` ở action-client / api-client, giữ 5 lỗi của tab, đếm "chưa xem" theo `loaiLoi === 'ky-thuat'` | huy hiệu đọc ở đây, không đọc từ trace của Bàn soi (lỗi có trước khi Bàn soi bật vẫn đếm) | [x] <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 --> `ma-tra-cuu-model.ts` (`khoMaTraCuu`: 5 lỗi, chưa xem = lỗi kỹ thuật còn trong danh sách ghi sau lần mở gần nhất), action-client ghi mọi phản hồi lỗi (api-client đi qua action-client) + `CallError.traceId`; test `web-shell/test/ma-tra-cuu.test.mjs` 6/6. Chủ chọn phương án 1: web-shell không phụ thuộc contracts ⇒ bản sao gọn, bảng mã sinh tự động `ma-tra-cuu-map.ts`, cổng `kiem-ma-tra-cuu` (bảng = sinh lại; hàm khớp contracts) |
 | B2 | `openInspector(traceId, 'errors')` khi bấm huy hiệu; lượt không có traceId ⇒ mở thẻ Lỗi với mục Mã tra cứu, không chọn lượt | hàm có sẵn ở inspector-bar.tsx | [ ] |
 | B3 | Mục Mã tra cứu trong `TabBody` thẻ `errors`; nút theo quyền (`devtools:read`) và `enabled` của `core.inspect.traces` | | [ ] |
 | B4 | Huy hiệu + khay nhỏ khi không có thanh: một khe chân trang riêng, không kéo mã thanh Bàn soi vào gói khi `INSPECTOR` tắt | giữ luật "tắt ⇒ không có mã khối trong gói" (i4) | [ ] |
-| B5 | Riêng tư: Chép / Báo lỗi chỉ gồm mã (D019-6), dùng `noiDungChep` / `noiDungBaoLoi` của hợp đồng | không thêm trường | [ ] |
+| B5 | Riêng tư: Chép / Báo lỗi chỉ gồm mã (D019-6), dùng `noiDungChep` / `noiDungBaoLoi` của hợp đồng | không thêm trường | [~] <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 --> hàm cùng tên ở `ma-tra-cuu-model.ts`, cổng `kiem-ma-tra-cuu` buộc cho đúng chữ như contracts (15 mã × 10 status + 400 bản ghi); nút Chép / Báo lỗi trên giao diện ở PR B |
 | B6 | Test: đếm chưa xem (đỏ đếm, cam không), bấm ⇒ tab errors, không quyền ⇒ khay nhỏ không có Mở lượt; self-check trình duyệt cho huy hiệu | | [ ] |
 | B7 | open-ketoan: sau bản lõi có B1–B6, bỏ `MaTraCuu.tsx` và `lib/maTraCuu.ts`, dùng huy hiệu của lõi | PR riêng ở open-ketoan, sau phát hành | [ ] |
