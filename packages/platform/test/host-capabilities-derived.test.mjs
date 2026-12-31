@@ -23,7 +23,8 @@ await import('../dist/core/settings.js');
 await import('../dist/core/audit.js');
 await import('../dist/db/module-db.js');
 const L = await import('../dist/core/module-lifecycle.js');
-const P = await import('../dist/core/read-view-plan.js'); // [2026-12-31 05:00 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-336 lean — readViewProblems ở read-view-plan.ts
+const P = await import('../dist/core/module-plan.js');
+const R = await import('../dist/core/read-view-plan.js'); // [2026-12-31 05:00 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-336 lean — readViewProblems ở read-view-plan.ts
 const H = await import('../dist/core/host-description.js');
 const { db } = await import('../dist/db/client.js');
 after(async () => { L.resetModules(); await db.destroy(); });
@@ -72,16 +73,16 @@ test('L-335: HR-A declared in `degradation` ⇒ nhan-su is planned, degraded on 
 test('L-336: missing read views are judged one by one — own key, then the providing capability (ledger views ⇒ ledger.query), then data.read-views', () => {
   const m = nhanSu({ degradation: hrA });
   const ledgerViews = ['bizcity_read.ledger_entries', 'bizcity_read.ledger_lines'];
-  const a = P.readViewProblems(m, ledgerViews);
+  const a = R.readViewProblems(m, ledgerViews);
   assert.deepEqual(a.errors, []);
   assert.deepEqual(a.degraded.map((x) => `${x.need}:${x.mode}`), ['bizcity_read.ledger_entries:readonly', 'bizcity_read.ledger_lines:readonly']);
-  const b = P.readViewProblems(m, ['bizcity_read.branches', ...ledgerViews]);
+  const b = R.readViewProblems(m, ['bizcity_read.branches', ...ledgerViews]);
   assert.equal(b.errors.length, 1); assert.match(b.errors[0], /bizcity_read\.branches.*READ_VIEW_MISSING/);
-  const own = P.readViewProblems(nhanSu({ degradation: { 'bizcity_read.partners': 'hide' } }), ['bizcity_read.partners']);
+  const own = R.readViewProblems(nhanSu({ degradation: { 'bizcity_read.partners': 'hide' } }), ['bizcity_read.partners']);
   assert.deepEqual(own.degraded.map((x) => `${x.need}:${x.mode}`), ['bizcity_read.partners:hide']);
-  const blanket = P.readViewProblems(nhanSu({ degradation: { 'data.read-views': 'readonly' } }), ['bizcity_read.branches']);
+  const blanket = R.readViewProblems(nhanSu({ degradation: { 'data.read-views': 'readonly' } }), ['bizcity_read.branches']);
   assert.deepEqual(blanket.errors, []); assert.equal(blanket.degraded[0].need, 'data.read-views', 'the old blanket key still works');
-  const none = P.readViewProblems(nhanSu(), ledgerViews);
+  const none = R.readViewProblems(nhanSu(), ledgerViews);
   assert.equal(none.errors.length, 1); assert.match(none.errors[0], /ledger_entries, bizcity_read\.ledger_lines.*READ_VIEW_MISSING/, 'nothing declared ⇒ the missing views are an error (one line, as before)');
 });
 
