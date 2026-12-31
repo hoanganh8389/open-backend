@@ -15,6 +15,7 @@ copy of production before you switch.
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
+3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
 5. Clients that keep the refresh token themselves: drop it when a refresh answer has none (§8).
 6. Optional but recommended: give the runtime role its own login (§10).
@@ -58,6 +59,21 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 3a. A module migration may not switch role (L-344)
+
+<!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — module migration role switch refused (owner 2026-12-31) -->
+`runModuleMigrations` applies a module's files as `mod_<key>_owner`. Before applying the first pending file it now refuses the run with
+`MODULE_MIGRATION_ROLE_SWITCH` when a pending file of the module has `SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `SET | RESET SESSION AUTHORIZATION`,
+or `set_config('role' | 'session_authorization', …)`, naming file, line and statement; no file of the run is applied. Such a statement took the
+session back to the installer's role (the database owner) and out of the module's permission bounds. Statements inside `DO` blocks and
+function bodies count, and so do the string literals after `EXECUTE`; comments, string literals and a column named `role`
+(`UPDATE … SET role = …`) do not. There is no marker, flag or variable that skips it. Core and app migrations (`runMigrations`) are not affected.
+`kiem:truoc-merge` runs the same check over the repo's module, example and template migrations (`tools/kiem-module-doi-vai.mjs`).
+
+**What to do:** nothing for the modules known today. A check of open-backend, open-ketoan, open-kiot and open-cake `origin/main` found no such
+statement in a migration (only comments, and `UPDATE users SET role = …` in an app migration, which is not a role switch). A module that needs
+rights outside its schema moves that step to a core or app migration.
 
 ### 4. A tenant deny now applies to every session, administrators and SSO included (#1209)
 
