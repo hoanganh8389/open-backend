@@ -68,3 +68,23 @@ Bắt đầu với **5 worktree thật**; chỉ tăng 10 / 25 / 50 / 100 khi cla
 | E1 | Mở rộng theo đồ thị: hoa-don-dien-tu, voucher, de-nghi-dieu-chuyen trước | open-ketoan | theo module | PM-01…04 | A1–A4 |
 
 B1–B3, C1 phía open-kiot là việc repo khác, theo CLAIMS và chủ của repo đó; lane T chỉ ghi yêu cầu. Mỗi đơn vị việc: một claim, một worktree, một DB test, một PR.
+
+## 7. Tiến độ <!-- [2026-12-31 05:56 PM Johnny Chu - Chu Hoàng Anh] APR100 — tiến độ hội tụ -->
+
+| Việc | Trạng thái (31/12/2026) | Bằng chứng / còn thiếu |
+|---|---|---|
+| A1–A5 | xong | xem CLAIMS (CER-L1, CER-A2, CER-L2, CER-A5) |
+| B1, B3 | đã vào main open-ketoan | open-ketoan #3007 |
+| B2 | nửa lõi ở #1341, chờ lane T soát | nửa open-ketoan chờ bản lõi có cổng `masterdata.employee` |
+| C1 trên H2 | **đạt cục bộ**: module nhân sự thật của open-ketoan (gói từ main sau #3007) cài và chạy đủ 27 action HR-P0 trên Postgres thật, vai `oc_app`, host không có sổ | `packages/cli/test/c1-nhan-su-h2.test.mjs` 4/4; cần `C1_NHAN_SU_ARTIFACT`, thiếu thì SKIP |
+| C1 trên open-kiot (H3) | chưa chạy | chờ bản phát hành có L-335, L-336, L-350; open-kiot còn thiếu khung nhìn `branches` / `dimensions` / `partners`, cổng `approval`, thư viện pháp lý |
+| D1, E1 | chưa bắt đầu | |
+
+**Cài thật cho thấy gì** (kiểm lập kế hoạch không thấy được):
+
+1. **Lỗi lõi L-350**: kế hoạch nhận suy giảm khung nhìn thiếu nhưng lúc cài vẫn GRANT trên khung nhìn đó nên hỏng. Đã sửa.
+2. Gói module phải tự mang bốn thứ mà host open-ketoan đang làm thay: tệp vào `module.mjs`, trường `migrations`, tệp quyền + vòng đời duyệt của module `phan-quyen`, bản chép `@ketoan/ledger-port`. Script đóng gói ở open-ketoan (`scripts/dong-goi-module.mjs`) lo phần này, không sửa mã module.
+3. Khoá cấu hình (`settings.registry.json`) do host gộp lúc khởi động; bộ cài của lõi chưa làm.
+4. Cổng `approval` chưa có hợp đồng ở lõi: H2 khai theo tên. Muốn nhiều host cùng cấp thì nên đưa kiểu của cổng vào `@bizcity/contracts`.
+
+**Chưa chứng minh:** màn hình web của module (dùng `@ketoan/ui-kit`), 146 action còn lại, cùng băm trên H1 và H3, nâng phiên bản có dữ liệu.

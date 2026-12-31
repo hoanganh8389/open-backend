@@ -7,13 +7,15 @@
 // [2026-12-29 01:57 AM Johnny Chu - Chu Hoàng Anh] CER-A5b — lõi đã có ctx.port cho subscriber (#1102, subscriberPort): cầu outbox → intake DỜI vào subscriber của chính module (mua-hang.accounting-intake);
 //   H2 chỉ còn CẤP hai cổng. Bỏ h2IntakeBridge.
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { core, fromCore } from './core.mjs';
 
-const { providePort } = await import(core('platform/dist/core/ports.js'));
+const { definePort, providePort } = await import(core('platform/dist/core/ports.js'));
 const { hostDescription } = await import(core('platform/dist/core/host-description.js'));
 const { Errors } = await import(core('platform/dist/core/errors.js'));
+const { registerModuleSettings } = await import(core('platform/dist/core/settings.js'));
 const C = await import(core('contracts/dist/index.js'));
 const { sql } = await fromCore('kysely');
 
@@ -57,6 +59,19 @@ export function h2Masterdata(call) {
   return { partner: read('partner'), product: read('product'), branch: read('branch') };
 }
 
+// [2026-12-31 05:47 PM Johnny Chu - Chu Hoàng Anh] APR100 C1 — cổng `approval` mẫu cho module nhân sự. Lõi chưa có hợp đồng cổng này nên khoá khai theo tên ở đây.
+const APPROVAL_PORT = definePort('approval');
+/** `approval` mẫu: H2 không phát hành chính sách cấp duyệt ⇒ levels trả null (module dùng số cấp ở cài đặt của nó). Không có khung quy trình ⇒ flow từ chối, không trả trạng thái giả. */
+export function h2Approval() {
+  return { levels: async () => null, flow: async () => { throw Errors.capabilityMissing('port:approval.flow'); } };
+}
+
+/** Gộp khoá cấu hình của module đã cài (settings.registry.json trong gói) vào sổ khoá — việc của host lúc khởi động, bộ cài của lõi chưa làm. */
+export function registerInstalledSettings(mod) {
+  const file = path.join(mod.dir, 'settings.registry.json');
+  if (existsSync(file)) registerModuleSettings(mod.manifest.key, JSON.parse(readFileSync(file, 'utf8')).settings, mod.manifest.settings ?? []);
+}
+
 /** Gieo danh mục mẫu cho một đơn vị (chạy lại được). rows: [{ kind, code, name, taxCode?, unit?, active? }]. */
 export async function seedMasterdata(tx, tenantId, rows) {
   for (const r of rows) {
@@ -68,11 +83,13 @@ export async function seedMasterdata(tx, tenantId, rows) {
 
 /**
  * Khởi động phần host của H2: CHỈ gắn cổng (mặc định cả hai) — subscriber của module tự gọi cổng qua subscriberPort (CER-A5b); trả host DẪN XUẤT (hostDescription của lõi) để truyền vào installModules.
+ * `{ approval: true }` ⇒ thêm cổng `approval` mẫu (module nhân sự cần).
  * `{ intake: false }` ⇒ host không có accounting.intake (dùng để chứng minh cùng gói bị từ chối).
  */
-export function startH2({ intake = true, masterdata = true } = {}) {
+export function startH2({ intake = true, masterdata = true, approval = false } = {}) {
   if (masterdata) providePort(C.MASTERDATA_READ_PORT, h2Masterdata);
   // [2026-12-29 01:57 AM Johnny Chu - Chu Hoàng Anh] CER-A5b — chỉ cấp cổng
   if (intake) providePort(C.ACCOUNTING_INTAKE_PORT, h2Intake);
+  if (approval) providePort(APPROVAL_PORT, h2Approval);
   return hostDescription();
 }

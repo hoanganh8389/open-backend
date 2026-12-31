@@ -192,10 +192,19 @@ async function migrateOne(m: LifecycleModule, run: InstallRun): Promise<boolean>
     // [2026-11-29 04:22 PM Johnny Chu - Chu Hoàng Anh] S005-ML-2 (G-3, PHASE-004 · 40) — đi ĐƯỜNG CÓ SẴN của lõi (db/module-db.ts, ADR-0011 D4): schema mod_<khoá>,
     //   vai trò mod_<khoá>_owner / _rw, mọi bảng phải có tenant_id + RLS + FORCE + chính sách (thiếu ⇒ quay lui cả tệp), sổ `<khoá>/<tệp>`.
     //   Trước đây chạy vào public bằng runMigrations — bỏ qua lớp cách ly, khác cách ghi sổ module của open-ketoan.
-    try { await runModuleMigrations(key, (Array.isArray(m.migrations) ? m.migrations : [m.migrations]).map(dirOf), { log, connectionString: opts.connectionString, reads: m.reads }); }
+    try { await runModuleMigrations(key, (Array.isArray(m.migrations) ? m.migrations : [m.migrations]).map(dirOf), { log, connectionString: opts.connectionString, reads: grantableReads(m, run) }); }
     catch (e) { fail(key, msgOf(e)); return false; }
   }
   return true;
+}
+
+// [2026-12-31 05:50 PM Johnny Chu - Chu Hoàng Anh] L-350 — kế hoạch đã nhận suy giảm khung nhìn thiếu (L-336) thì lúc cài không được GRANT trên khung nhìn đó; khung nhìn chỉ khai ở manifest (data.reads) cũng phải được cấp quyền.
+//   Host có thêm khung nhìn sau này ⇒ cài lại là được cấp.
+/** Read views to grant at install: with a host description, every declared view that exists on the target; without one, `reads` as given (unchanged). */
+function grantableReads(m: LifecycleModule, run: InstallRun): string[] | undefined {
+  if (!run.opts.host) return m.reads;
+  const missing = new Set(run.missingViews.get(m.manifest.key));
+  return declaredReads(m).filter((v) => !missing.has(v));
 }
 
 /** Source and degradation kept in the history entry. Undefined after recording a source whose hash does not match the folder. */
@@ -302,10 +311,12 @@ function declaredPermissions(m: LifecycleModule): { key: string; aliases?: strin
 }
 
 // [2026-12-28 05:54 PM Johnny Chu - Chu Hoàng Anh] CER-A2 — khung nhìn đọc của module: `reads` (mã) ∪ `data.reads` (manifest), chỉ dạng bizcity_read.<tên>; trả module ⇒ các khung nhìn không có trên CSDL đích (chỉ đọc catalog)
+const declaredReads = (m: LifecycleModule): string[] =>
+  [...new Set([...(m.reads ?? []), ...(m.manifest.data?.reads ?? [])])].filter((v) => /^bizcity_read\.[a-z_][a-z0-9_]*$/.test(v));
 async function missingReadViews(mods: readonly LifecycleModule[]): Promise<Map<string, string[]>> {
   const want = new Map<string, string[]>();
   for (const m of mods) {
-    const all = [...new Set([...(m.reads ?? []), ...(m.manifest.data?.reads ?? [])])].filter((v) => /^bizcity_read\.[a-z_][a-z0-9_]*$/.test(v));
+    const all = declaredReads(m);
     if (all.length) want.set(m.manifest.key, all);
   }
   const out = new Map<string, string[]>();
