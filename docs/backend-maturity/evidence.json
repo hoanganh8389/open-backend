@@ -3744,9 +3744,9 @@
       "at": "2026-12-31T06:00:26.690Z"
     },
     "packages/server/test/lf11-pg-slots.test.mjs": {
-      "sha": "a787f0d32826748b722caf62eb06db02ff1e79135130c0ef1daea455035fa077",
+      "sha": "377a9a267e5f0117afa4fe4b87136a7db07db0960485ae3a624d6f6adad426b0",
       "exit": 0,
-      "ms": 77034,
+      "ms": 79838,
       "tests": [
         {
           "name": "L-380: SQLSTATE 53300 maps to NOT_READY, and DB_TOO_MANY_CONNECTIONS is a catalogued reason (no Docker needed)",
@@ -3757,8 +3757,25 @@
           "status": "pass"
         }
       ],
-      "commit": "5f1161db055b5e9f7b4ae97294aa768e80be7e47",
-      "at": "2026-12-31T11:31:32.330Z"
+      "commit": "10627c82fa6bc533ebf51973039c68f33a84efe2",
+      "at": "2026-12-31T13:33:54.517Z"
+    },
+    "packages/server/test/l382-signin-pool.test.mjs": {
+      "sha": "ae11a69ad150a5b3c8e11582e1d517e760b080829a0409bb665a1f05b06abbc1",
+      "exit": 0,
+      "ms": 76744,
+      "tests": [
+        {
+          "name": "L-382: 14 sign-ins at once on a healthy database (pool 10) all answer 200, none waits for the connect timeout",
+          "status": "pass"
+        },
+        {
+          "name": "L-382: the side pool — wrong password counts though the action rolls back; no free side connection ⇒ named 503, never 200; no free runtime connection ⇒ named 503 (L-383)",
+          "status": "pass"
+        }
+      ],
+      "commit": "10627c82fa6bc533ebf51973039c68f33a84efe2",
+      "at": "2026-12-31T13:35:11.396Z"
     }
   }
 }
