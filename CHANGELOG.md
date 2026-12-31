@@ -5,6 +5,9 @@
 <!-- [2026-12-31 04:50 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-327 list-cursor-micros -->
 - **List paging over a timestamp column no longer skips or repeats rows (L-327).** The cursor stored the last row's key as a JavaScript `Date` (milliseconds), but PostgreSQL keeps microseconds. Sorted descending, rows that shared the last row's timestamp were skipped on the next page; sorted ascending, `nextCursor` looped forever. The cursor now takes the key from the database as ISO 8601 text at full precision. Returned columns are unchanged, and old cursors are still accepted.
 
+<!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 -->
+- **Instance state follows readiness (L-329).** `server.status().state` and readiness `data.state` now move READY ⇄ DEGRADED on every readiness check, not only at start. An app started while PostgreSQL was down no longer stays DEGRADED after the database is back. LF-11 slice 8 (`lf11-db-down-start.test.mjs`, an OB15 check) also covers a start with the database down, and a statement cancelled by `DB_STATEMENT_TIMEOUT_MS` answering 503 `DB_TIMEOUT`.
+
 <!-- [2026-12-31 04:51 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 -->
 - **be-mat không còn báo ĐỔI giả khi chỉ đổi thứ tự in (L-326).** `tools/lib/type-order.mjs` đưa chữ ký về dạng chuẩn: sắp thành viên union và thành viên kiểu đối tượng, giữ nguyên tuple, tham số, đối số generic và thứ tự overload. `be-mat --check` so dạng chuẩn khi vân tay khác; sổ bề mặt không phải ghi lại.
 
