@@ -29,6 +29,10 @@ test('a failing file: its full TAP is saved under the OS temp dir and the path p
     assert.match(tap, /BOOM-detail-l391/);
     assert.match(tap, /b-hong\.test\.mjs/);
     assert.doesNotMatch(tap, /a-ok\.test\.mjs/);
+    // [2027-01-01 12:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 — the whole output is kept next to it (a file that dies with no failing case has no detail in its block)
+    const full = readFileSync(path.join(path.dirname(f), 'day-du.tap'), 'utf8');
+    assert.match(full, /a-ok\.test\.mjs|fine/);
+    assert.match(r.stdout, /toàn bộ đầu ra: .+day-du\.tap/);
     rmSync(path.dirname(f), { recursive: true, force: true });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

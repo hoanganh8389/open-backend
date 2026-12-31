@@ -48,7 +48,10 @@ function main() {
     // [2027-01-01 12:01 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 — giữ TAP đầy đủ của tệp hỏng (không có khối nào ⇒ giữ cả đầu ra)
     const k = khoiHong(r.stdout); const tep = path.join(mkdtempSync(path.join(os.tmpdir(), 'kiem-web-shell-test-')), 'hong.tap');
     writeFileSync(tep, `${k.length ? k.join('\n\n') : r.stdout ?? ''}\n\n# stderr\n${r.stderr ?? ''}`);
+    // [2027-01-01 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L4 L-391 — lần đỏ đầu có tệp này: một tệp chết cả tiến trình (exitCode 1, không ca nào hỏng) có khối không kèm chi tiết ⇒ giữ thêm toàn bộ đầu ra cạnh hong.tap
+    writeFileSync(path.join(path.dirname(tep), 'day-du.tap'), `${r.stdout ?? ''}\n\n# stderr\n${r.stderr ?? ''}`);
     console.log(`  TAP đầy đủ của tệp hỏng: ${tep}`);
+    console.log(`  toàn bộ đầu ra: ${path.join(path.dirname(tep), 'day-du.tap')}`);
     console.log(`kiem-web-shell-test: ${tom} — KHÔNG ĐẠT (thoát ${r.status})`);
     return 1;
   }
