@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 list-query-backslash-roundtrip -->
+- **List filter links keep `in` / `nin` values that end in a backslash (L-339).** `['a\\', 'b']` used to come back as `['a,b']` after `formatListQuery` ⇒ `parseListQuery`, so an export could filter differently from the screen. Only a run of backslashes directly before a comma changes meaning; older links without one parse as before (UPGRADING-AFTER-0.9.18 §18).
 <!-- [2026-12-31 07:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 -->
 - **`pnpm run build` works again on a clean checkout (L-385).** Since #1350 the server imports `@bizcity/catalog`, but the root `build` still built server before catalog, so a tree without `dist` failed with TS2307. Catalog now builds before server, and the new gate step `kiem-thu-tu-build` fails whenever the root build order puts a package before a workspace package it depends on.
 <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 -->
