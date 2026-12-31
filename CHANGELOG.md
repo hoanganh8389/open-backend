@@ -4,6 +4,8 @@
 
 <!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 -->
 - **Instance state follows the database with no outside probe (L-345).** `createServer` now runs its bounded readiness check in the background every `READY_TICK_MS` (default 30000 ms, `0` = off), so `server.status().state` moves READY ⇄ DEGRADED even when nothing polls `/system/health/ready`. One tick at a time, unref'd, stopped by `close()`. LF-11 slice 11: `lf11-ready-tick.test.mjs` (OB15 check).
+<!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 -->
+- **Sign-ins at once no longer starve the database pool (L-382, L-383).** Each sign-in held its action's connection and took a second one for the IP throttle, so about 10 at once (the pool size) failed on a healthy database — 0 × 200 with a 3 s wait limit. Throttles, failure counters, locks and the reused-refresh revoke now use a per-site side pool (`sideDb`, 2 connections, bounded wait, fails closed with 503); a pool wait past the limit answers 503 `DB_TIMEOUT` instead of a bare 500. Test: `packages/server/test/l382-signin-pool.test.mjs` (14 at once: 14 × 200). Remaining nested checkouts tracked as L-384.
 <!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 list-query-backslash-roundtrip -->
 - **List filter links keep `in` / `nin` values that end in a backslash (L-339).** `['a\\', 'b']` used to come back as `['a,b']` after `formatListQuery` ⇒ `parseListQuery`, so an export could filter differently from the screen. Only a run of backslashes directly before a comma changes meaning; older links without one parse as before (UPGRADING-AFTER-0.9.18 §18).
 <!-- [2026-12-31 07:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 -->

@@ -12,7 +12,7 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { ERROR_CODES } from '@bizcity/contracts';
-import { db, type Db } from '../db/client.js';
+import { sideDb, type Db } from '../db/client.js'; // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — side pool
 import { defineAction } from './actions.js';
 import type { AuthContext } from './auth.js';
 import { authError, caller, iso, toSec } from './auth-session.js';
@@ -39,10 +39,11 @@ async function proveOwnPassword(tx: Db, me: AuthContext & { userId: string }, pa
     if (Number(u!.failed_login_count) > 0) await tx.updateTable('users').set({ failed_login_count: 0 }).where('id', '=', me.userId).execute();
     return;
   }
-  const r = await db.updateTable('users').set({ failed_login_count: sql`failed_login_count + 1` }).where('id', '=', me.userId).returning('failed_login_count').executeTakeFirst();
+  // [2026-12-31 07:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — failure counter and lock on the side pool (commit on their own; the caller's action holds a runtime connection)
+  const r = await sideDb.updateTable('users').set({ failed_login_count: sql`failed_login_count + 1` }).where('id', '=', me.userId).returning('failed_login_count').executeTakeFirst();
   const lock = r ? P.lockoutSeconds(Number(r.failed_login_count), { threshold: await lockoutThresholdOf(tx, me.tenantId) }) : 0;
   if (lock) {
-    await db.updateTable('users').set({ locked_until: new Date((now + lock) * 1000) }).where('id', '=', me.userId).execute();
+    await sideDb.updateTable('users').set({ locked_until: new Date((now + lock) * 1000) }).where('id', '=', me.userId).execute();
     throw authError('AUTH_TEMPORARILY_LOCKED', { retryAfter: lock });
   }
   throw stepUpRequired('Mật khẩu xác nhận không đúng — nhập lại mật khẩu của bạn');
