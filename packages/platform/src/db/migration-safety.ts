@@ -58,19 +58,29 @@ const LEGACY = new Map(REVIEWED_LEGACY_DESTRUCTIVE.map((e) => [e.checksum, e]));
 /** Comments and single-quoted strings replaced by spaces (newlines kept), so offsets and line numbers stay the same. Dollar-quoted bodies are kept: a DO block runs now.
  *  `strings` = every single-quoted literal (offset + unescaped text), for the EXECUTE heuristic. */
 function mask(sql: string, strings: { at: number; text: string }[] = []): string {
+  // [2026-12-31 04:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT migration-safety — mask: tìm cuối chú thích / chuỗi tách thành hàm (cùng vị trí, cùng chữ; vi phân diff-msafety)
   let out = '';
   for (let i = 0; i < sql.length;) {
-    const c = sql[i]!, n = sql[i + 1];
-    if (c === '-' && n === '-') { const e = sql.indexOf('\n', i); const end = e < 0 ? sql.length : e; out += ' '.repeat(end - i); i = end; continue; }
-    if (c === '/' && n === '*') { const e = sql.indexOf('*/', i + 2); const end = e < 0 ? sql.length : e + 2; out += sql.slice(i, end).replace(/[^\n]/g, ' '); i = end; continue; }
-    if (c === "'") {
-      let j = i + 1;
-      while (j < sql.length) { if (sql[j] === "'") { if (sql[j + 1] === "'") { j += 2; continue; } break; } j += 1; }
-      const end = Math.min(j + 1, sql.length); strings.push({ at: i, text: sql.slice(i + 1, j).replace(/''/g, "'") }); out += sql.slice(i, end).replace(/[^\n]/g, ' '); i = end; continue;
-    }
-    out += c; i += 1;
+    const end = commentEnd(sql, i) ?? stringEnd(sql, i, strings);
+    if (end === null) { out += sql[i]; i += 1; continue; }
+    out += sql.slice(i, end).replace(/[^\n]/g, ' '); i = end;
   }
   return out;
+}
+/** Cuối (không gồm) chú thích `--` (tới trước xuống dòng) hoặc `/* *\/` bắt đầu ở i; null nếu i không mở chú thích. */
+function commentEnd(sql: string, i: number): number | null {
+  const two = sql.slice(i, i + 2);
+  if (two === '--') { const e = sql.indexOf('\n', i); return e < 0 ? sql.length : e; }
+  if (two === '/*') { const e = sql.indexOf('*/', i + 2); return e < 0 ? sql.length : e + 2; }
+  return null;
+}
+/** Chuỗi nháy đơn bắt đầu ở i (`''` là nháy thoát): ghi vào `strings`, trả cuối (không gồm); null nếu i không mở chuỗi. */
+function stringEnd(sql: string, i: number, strings: { at: number; text: string }[]): number | null {
+  if (sql[i] !== "'") return null;
+  let j = i + 1;
+  while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
+  strings.push({ at: i, text: sql.slice(i + 1, j).replace(/''/g, "'") });
+  return Math.min(j + 1, sql.length);
 }
 
 const ident = (s: string) => s.replace(/"/g, '').replace(/^public\./i, '').toLowerCase();
@@ -87,35 +97,42 @@ export function findDestructiveStatements(sql: string): DestructiveStatement[] {
   const temp = new Set<string>();
   for (const m of t.matchAll(/\bCREATE\s+(?:LOCAL\s+|GLOBAL\s+)?TEMP(?:ORARY)?\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[\w.]+"?)/gi)) temp.add(ident(m[1]!));
   const out: DestructiveStatement[] = [];
+  const pos: Pos = { lineAt, textAt };
   // Statement start: file start, after `;`, or after a PL/pgSQL keyword that opens a statement inside a DO block.
   const re = /(^|;|\bBEGIN\b|\bTHEN\b|\bELSE\b|\bLOOP\b)(\s*)(DROP\s+(TABLE|SCHEMA|DATABASE)\b([^;]*)|TRUNCATE\b[^;]*|ALTER\s+TABLE\b[^;]*)/gi;
-  for (const m of t.matchAll(re)) {
-    const at = m.index! + m[1]!.length + m[2]!.length;
-    const st = m[3]!;
-    if (/^ALTER/i.test(st)) {
-      for (const d of st.matchAll(/\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\b|EXPRESSION\b|IDENTITY\b)(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?(?:"?[a-z_][\w]*"?|%[Iis])/gi)) {
-        out.push({ line: lineAt(at + d.index!), kind: 'DROP COLUMN', text: textAt(at + d.index!) });
-      }
-      continue;
-    }
-    if (/^TRUNCATE/i.test(st)) { out.push({ line: lineAt(at), kind: 'TRUNCATE', text: textAt(at) }); continue; }
-    const kind = `DROP ${m[4]!.toUpperCase()}` as DestructiveStatement['kind'];
-    if (kind === 'DROP TABLE') {
-      const names = m[5]!.replace(/^\s*IF\s+EXISTS\s+/i, '').replace(/\s+(CASCADE|RESTRICT)\s*$/i, '').split(',').map((s) => ident(s.trim())).filter(Boolean);
-      if (names.length && names.every((n) => temp.has(n))) continue;
-    }
-    out.push({ line: lineAt(at), kind, text: textAt(at) });
-  }
+  // [2026-12-31 04:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT migration-safety — một câu khớp ⇒ statementFindings (cùng thứ tự đẩy vào out)
+  for (const m of t.matchAll(re)) out.push(...statementFindings(m, temp, pos));
   // [2026-12-29 12:02 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LEAN-04 — SQL động: không phân tích biểu thức, chỉ xét các CHUỖI LITERAL nằm trong biểu thức sau EXECUTE
   //   (không phải EXECUTE FUNCTION / PROCEDURE của trigger) bằng cùng luật: 'DROP TABLE ' || t, format('ALTER TABLE %I DROP COLUMN %I', …), 'TRUNCATE ' || t ⇒ bị tính.
   //   Câu xây từ biến ở chỗ khác thì không thấy (giới hạn ghi trong tài liệu cổng).
-  for (const m of t.matchAll(/\bEXECUTE\b(?!\s+(?:FUNCTION|PROCEDURE)\b)/gi)) {
-    const end = t.indexOf(';', m.index!);
-    const lits = strings.filter((x) => x.at > m.index! && (end < 0 || x.at < end)).map((x) => x.text).join(' ');
-    if (!lits.trim()) continue;
-    for (const d of findDestructiveStatements(lits)) out.push({ line: lineAt(m.index!), kind: d.kind, text: textAt(m.index!) });
-  }
+  for (const m of t.matchAll(/\bEXECUTE\b(?!\s+(?:FUNCTION|PROCEDURE)\b)/gi)) out.push(...executeFindings(t, m.index!, strings, pos));
   return out.sort((a, b) => a.line - b.line);
+}
+
+// [2026-12-31 04:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT migration-safety — phần thân vòng lặp của findDestructiveStatements, nguyên văn
+interface Pos { lineAt: (i: number) => number; textAt: (i: number) => string }
+/** Câu phá huỷ trong một câu đã khớp (ALTER ⇒ từng DROP COLUMN; TRUNCATE; DROP TABLE|SCHEMA|DATABASE trừ DROP bảng tạm). */
+function statementFindings(m: RegExpMatchArray, temp: Set<string>, { lineAt, textAt }: Pos): DestructiveStatement[] {
+  const at = m.index! + m[1]!.length + m[2]!.length;
+  const st = m[3]!;
+  if (/^ALTER/i.test(st)) {
+    return [...st.matchAll(/\bDROP\s+(?!CONSTRAINT\b|DEFAULT\b|NOT\b|EXPRESSION\b|IDENTITY\b)(?:COLUMN\s+)?(?:IF\s+EXISTS\s+)?(?:"?[a-z_][\w]*"?|%[Iis])/gi)]
+      .map((d) => ({ line: lineAt(at + d.index!), kind: 'DROP COLUMN' as const, text: textAt(at + d.index!) }));
+  }
+  if (/^TRUNCATE/i.test(st)) return [{ line: lineAt(at), kind: 'TRUNCATE', text: textAt(at) }];
+  const kind = `DROP ${m[4]!.toUpperCase()}` as DestructiveStatement['kind'];
+  if (kind === 'DROP TABLE') {
+    const names = m[5]!.replace(/^\s*IF\s+EXISTS\s+/i, '').replace(/\s+(CASCADE|RESTRICT)\s*$/i, '').split(',').map((s) => ident(s.trim())).filter(Boolean);
+    if (names.length && names.every((n) => temp.has(n))) return [];
+  }
+  return [{ line: lineAt(at), kind, text: textAt(at) }];
+}
+/** SQL động: câu phá huỷ trong các chuỗi literal giữa EXECUTE ở `idx` và `;` kế tiếp. */
+function executeFindings(t: string, idx: number, strings: { at: number; text: string }[], { lineAt, textAt }: Pos): DestructiveStatement[] {
+  const end = t.indexOf(';', idx);
+  const lits = strings.filter((x) => x.at > idx && (end < 0 || x.at < end)).map((x) => x.text).join(' ');
+  if (!lits.trim()) return [];
+  return findDestructiveStatements(lits).map((d) => ({ line: lineAt(idx), kind: d.kind, text: textAt(idx) }));
 }
 
 /**

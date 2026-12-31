@@ -458,76 +458,82 @@ export function touchApiKeyLastUsed(id: string): Promise<void> {
   return withSystemScope(db, 'auth.api-key', (tx) => tx.updateTable('api_keys').set({ last_used_at: new Date() }).where('id', '=', id).execute()).then(() => undefined, () => undefined);
 }
 
+// [2026-12-31 04:34 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-DEBT auth — resolveAuth tách hai đường (khoá API / vé Bearer) thành hai hàm; thân giữ nguyên, thứ tự giữ nguyên
+/** Đường khoá API (`x-api-key`) của resolveAuth. */
+async function resolveApiKeyAuth(req: FastifyRequest, apiKey: string): Promise<AuthContext | null> {
+  // [2026-11-23 09:10 AM Johnny Chu - Chu Hoàng Anh] OKT-SET-1 — ADR-0037: khoá cài đặt open-pos (okti_) — (khoá, X-OKT-Blog đã nối) → đúng một tenant; không có blog → chỉ route của bản cài
+  const custom = apiKeyResolvers.find((r) => apiKey.startsWith(r.prefix)); // [2026-11-28 11:54 PM Johnny Chu - Chu Hoàng Anh] S004-W2-2 — móc của app (trước: resolveInstallation cứng)
+  if (custom) return custom.resolve(req, apiKey);
+  // [2026-12-28 05:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chưa biết đơn vị: tra theo băm khoá ⇒ phạm vi hệ thống, chỉ cho câu tra này
+  const row = await withSystemScope(db, 'auth.api-key', (tx) => tx
+    .selectFrom('api_keys as k')
+    .leftJoin('app_installations as i', (j) => j.onRef('i.tenant_id', '=', 'k.tenant_id').onRef('i.app_key', '=', 'k.app_key'))
+    .select(['k.id', 'k.tenant_id', 'k.name', 'k.scopes', 'k.app_key', 'k.expires_at', 'i.status as app_status', 'i.permissions as app_permissions'])
+    .where('k.key_hash', '=', hashApiKey(apiKey))
+    .where('k.revoked_at', 'is', null)
+    .executeTakeFirst());
+  if (!row) return null;
+  // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — khoá quá hạn ⇒ 401 với lý do ổn định (khác khoá sai / đã thu hồi: null ⇒ 401 chung, không lộ khoá có hay không)
+  if (row.expires_at !== null && new Date(row.expires_at).getTime() <= Date.now()) {
+    throw new AppError(ERROR_CODES.UNAUTHORIZED, 'Khoá API đã quá hạn dùng — tạo khoá mới', 401, { reason: 'AUTH_API_KEY_EXPIRED' });
+  }
+  // Khoá app: kết nối phải đang bật và app còn cài trong bản này; quyền chỉ trong danh sách Permission của Core.
+  if (row.app_key && (row.app_status !== 'active' || !getAppManifest(row.app_key))) return null;
+  // Ghi lần dùng cuối, không chặn request. [2026-12-09 10:31 PM Johnny Chu - Chu Hoàng Anh] L-200 — qua touchApiKeyLastUsed: lỗi ghi nền không thành unhandled rejection
+  void touchApiKeyLastUsed(row.id);
+  // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): khoá API / app có documents:write giữ nguyên khả năng nộp mọi loại phiếu (kéo theo quyền chi tiết)
+  // [2026-11-25 11:32 PM Võ Hoàng] FLOW — platform.secrets: khoá app / khoá API mang được secrets:read:<module> (module đã khai bí mật) (đóng góp)
+  const perms = withImplied(row.app_key
+    // [2026-11-24 06:20 PM Johnny Chu - Chu Hoàng Anh] P2b-3 — khoá app: quyền đã đồng ý còn trong sổ (Core + module), trừ quyền rủi ro cao
+    // [2026-11-28 12:18 AM Johnny Chu - Chu Hoàng Anh] C3 — cộng quyền secrets:read:<module> của open-ketoan (platform.secrets)
+    ? new Set<Permission>((row.app_permissions ?? []).filter((p): p is Permission => (isKnownPermission(p) && !isHighRiskPermission(p)) || isSecretsReadPermission(p)))
+    : new Set<Permission>(row.scopes.flatMap(scopeToPermissions)));
+  return {
+    tenantId: row.tenant_id, actor: `apikey:${row.id}`, actorName: row.name, kind: 'apikey', role: null, permissions: perms,
+    ...(row.app_key ? { app: row.app_key } : {}),
+  };
+}
+
+/** Đường vé phiên (`Authorization: Bearer …`) của resolveAuth. */
+async function resolveBearerAuth(token: string): Promise<AuthContext | null> {
+  const claims = await verifySession(token);
+  if (!claims) return null;
+  // Vé đã bị thu hồi: đổi / đặt lại mật khẩu, đổi vai trò, khoá tài khoản, đăng xuất các thiết bị khác (core/security/session-state.ts).
+  // Vé cấp trước khi có cơ chế không ghi sv → 0 = mặc định users.session_version (0029): dùng được tới lần thu hồi đầu.
+  // [2026-11-09 02:30 PM kiennt] PHASE-028 — S028-16: kiểm phiên không đệm + authz_version làm khoá đệm quyền (thu hồi có hiệu lực từ yêu cầu kế tiếp)
+  // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B5 (R-USER-19): vé có ssn ⇒ phiên phải còn (cùng truy vấn, không đệm); vé không ssn đi đường cũ tới hết hạn
+  // [2026-12-28 05:32 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — kiểm phiên / vai bổ sung chạy TRƯỚC khi yêu cầu gắn đơn vị: chạy trong đơn vị của vé (đã ký) — ngữ cảnh con, không lộ ra ngoài nếu vé hỏng
+  const inTenant = <T>(fn: () => Promise<T>): Promise<T> => withRequestContext({ ...(currentRequest() ?? { requestId: 'auth', correlationId: 'auth' }), tenantId: claims.tid }, fn);
+  const session = await inTenant(() => checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn));
+  if (!session.valid) return null;
+  const sess = claims.ssn ? { sessionId: claims.ssn, ...(session.mustChangePassword ? { mustChangePassword: true } : {}) } : {};
+  const role = claims.role as Role;
+  // Đăng nhập qua hệ thống quản trị: quyền theo phân quyền bên đó (trong phiên); còn lại theo vai trò chính + vai trò bổ sung.
+  // [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — đọc luật Cấm cho mọi loại phiên; trước đây phiên SSO trả về trước khi đọc
+  const extra = await inTenant(() => extraAuthz(claims.sub, db, session.authzVersion));
+  if (claims.perms) {
+    // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): phiên SSO mang documents:write cũng kéo theo quyền chứng từ chi tiết
+    return { tenantId: claims.tid, actor: `user:${claims.sub}`, actorName: claims.name, kind: 'user', role, permissions: externalSessionPermissions(claims.perms, role, extra.deny), ...sess };
+  }
+  // [2026-11-05 06:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-028 — W1: quyền hiệu lực = vai trò chính ∪ vai trò bổ sung còn hiệu lực (đệm 15 giây, xoá khi gán / thu hồi)
+  const roles = [...new Set<Role>([role, ...extra.roles])];
+  return {
+    tenantId: claims.tid,
+    actor: `user:${claims.sub}`,
+    actorName: claims.name,
+    kind: 'user',
+    role,
+    roles,
+    permissions: effectivePermissionsWithTenantRoles(roles, extra),
+    ...sess,
+  };
+}
+
 async function resolveAuth(req: FastifyRequest): Promise<AuthContext | null> {
   const apiKey = req.headers['x-api-key'];
-  if (typeof apiKey === 'string' && apiKey.length > 10) {
-    // [2026-11-23 09:10 AM Johnny Chu - Chu Hoàng Anh] OKT-SET-1 — ADR-0037: khoá cài đặt open-pos (okti_) — (khoá, X-OKT-Blog đã nối) → đúng một tenant; không có blog → chỉ route của bản cài
-    const custom = apiKeyResolvers.find((r) => apiKey.startsWith(r.prefix)); // [2026-11-28 11:54 PM Johnny Chu - Chu Hoàng Anh] S004-W2-2 — móc của app (trước: resolveInstallation cứng)
-    if (custom) return custom.resolve(req, apiKey);
-    // [2026-12-28 05:20 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — chưa biết đơn vị: tra theo băm khoá ⇒ phạm vi hệ thống, chỉ cho câu tra này
-    const row = await withSystemScope(db, 'auth.api-key', (tx) => tx
-      .selectFrom('api_keys as k')
-      .leftJoin('app_installations as i', (j) => j.onRef('i.tenant_id', '=', 'k.tenant_id').onRef('i.app_key', '=', 'k.app_key'))
-      .select(['k.id', 'k.tenant_id', 'k.name', 'k.scopes', 'k.app_key', 'k.expires_at', 'i.status as app_status', 'i.permissions as app_permissions'])
-      .where('k.key_hash', '=', hashApiKey(apiKey))
-      .where('k.revoked_at', 'is', null)
-      .executeTakeFirst());
-    if (!row) return null;
-    // [2026-12-28 06:35 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB02R4 — khoá quá hạn ⇒ 401 với lý do ổn định (khác khoá sai / đã thu hồi: null ⇒ 401 chung, không lộ khoá có hay không)
-    if (row.expires_at !== null && new Date(row.expires_at).getTime() <= Date.now()) {
-      throw new AppError(ERROR_CODES.UNAUTHORIZED, 'Khoá API đã quá hạn dùng — tạo khoá mới', 401, { reason: 'AUTH_API_KEY_EXPIRED' });
-    }
-    // Khoá app: kết nối phải đang bật và app còn cài trong bản này; quyền chỉ trong danh sách Permission của Core.
-    if (row.app_key && (row.app_status !== 'active' || !getAppManifest(row.app_key))) return null;
-    // Ghi lần dùng cuối, không chặn request. [2026-12-09 10:31 PM Johnny Chu - Chu Hoàng Anh] L-200 — qua touchApiKeyLastUsed: lỗi ghi nền không thành unhandled rejection
-    void touchApiKeyLastUsed(row.id);
-    // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): khoá API / app có documents:write giữ nguyên khả năng nộp mọi loại phiếu (kéo theo quyền chi tiết)
-    // [2026-11-25 11:32 PM Võ Hoàng] FLOW — platform.secrets: khoá app / khoá API mang được secrets:read:<module> (module đã khai bí mật) (đóng góp)
-    const perms = withImplied(row.app_key
-      // [2026-11-24 06:20 PM Johnny Chu - Chu Hoàng Anh] P2b-3 — khoá app: quyền đã đồng ý còn trong sổ (Core + module), trừ quyền rủi ro cao
-      // [2026-11-28 12:18 AM Johnny Chu - Chu Hoàng Anh] C3 — cộng quyền secrets:read:<module> của open-ketoan (platform.secrets)
-      ? new Set<Permission>((row.app_permissions ?? []).filter((p): p is Permission => (isKnownPermission(p) && !isHighRiskPermission(p)) || isSecretsReadPermission(p)))
-      : new Set<Permission>(row.scopes.flatMap(scopeToPermissions)));
-    return {
-      tenantId: row.tenant_id, actor: `apikey:${row.id}`, actorName: row.name, kind: 'apikey', role: null, permissions: perms,
-      ...(row.app_key ? { app: row.app_key } : {}),
-    };
-  }
-
+  if (typeof apiKey === 'string' && apiKey.length > 10) return resolveApiKeyAuth(req, apiKey);
   const header = req.headers.authorization;
-  if (header?.startsWith('Bearer ')) {
-    const claims = await verifySession(header.slice(7));
-    if (!claims) return null;
-    // Vé đã bị thu hồi: đổi / đặt lại mật khẩu, đổi vai trò, khoá tài khoản, đăng xuất các thiết bị khác (core/security/session-state.ts).
-    // Vé cấp trước khi có cơ chế không ghi sv → 0 = mặc định users.session_version (0029): dùng được tới lần thu hồi đầu.
-    // [2026-11-09 02:30 PM kiennt] PHASE-028 — S028-16: kiểm phiên không đệm + authz_version làm khoá đệm quyền (thu hồi có hiệu lực từ yêu cầu kế tiếp)
-    // [2026-12-05 12:22 PM Johnny Chu - Chu Hoàng Anh] USERS-CORE — B5 (R-USER-19): vé có ssn ⇒ phiên phải còn (cùng truy vấn, không đệm); vé không ssn đi đường cũ tới hết hạn
-    // [2026-12-28 05:32 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — kiểm phiên / vai bổ sung chạy TRƯỚC khi yêu cầu gắn đơn vị: chạy trong đơn vị của vé (đã ký) — ngữ cảnh con, không lộ ra ngoài nếu vé hỏng
-    const inTenant = <T>(fn: () => Promise<T>): Promise<T> => withRequestContext({ ...(currentRequest() ?? { requestId: 'auth', correlationId: 'auth' }), tenantId: claims.tid }, fn);
-    const session = await inTenant(() => checkSession(claims.sub, claims.sv ?? 0, db, claims.ssn));
-    if (!session.valid) return null;
-    const sess = claims.ssn ? { sessionId: claims.ssn, ...(session.mustChangePassword ? { mustChangePassword: true } : {}) } : {};
-    const role = claims.role as Role;
-    // Đăng nhập qua hệ thống quản trị: quyền theo phân quyền bên đó (trong phiên); còn lại theo vai trò chính + vai trò bổ sung.
-    // [2026-12-29 10:13 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A2 — đọc luật Cấm cho mọi loại phiên; trước đây phiên SSO trả về trước khi đọc
-    const extra = await inTenant(() => extraAuthz(claims.sub, db, session.authzVersion));
-    if (claims.perms) {
-      // [2026-11-09 04:30 PM kiennt] PHASE-028 — giai đoạn 3.1 (80 D-AUTH-19): phiên SSO mang documents:write cũng kéo theo quyền chứng từ chi tiết
-      return { tenantId: claims.tid, actor: `user:${claims.sub}`, actorName: claims.name, kind: 'user', role, permissions: externalSessionPermissions(claims.perms, role, extra.deny), ...sess };
-    }
-    // [2026-11-05 06:40 PM Johnny Chu - Chu Hoàng Anh] PHASE-028 — W1: quyền hiệu lực = vai trò chính ∪ vai trò bổ sung còn hiệu lực (đệm 15 giây, xoá khi gán / thu hồi)
-    const roles = [...new Set<Role>([role, ...extra.roles])];
-    return {
-      tenantId: claims.tid,
-      actor: `user:${claims.sub}`,
-      actorName: claims.name,
-      kind: 'user',
-      role,
-      roles,
-      permissions: effectivePermissionsWithTenantRoles(roles, extra),
-      ...sess,
-    };
-  }
+  if (header?.startsWith('Bearer ')) return resolveBearerAuth(header.slice(7));
   return null;
 }
 

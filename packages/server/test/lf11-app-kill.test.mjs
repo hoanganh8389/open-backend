@@ -63,14 +63,16 @@ test('LF-11 guard: only processes this test started are killed', { skip }, () =>
   assert.throws(() => kill({ kill() {} }), /only processes it started/);
 });
 
-test('LF-11 app kill: SIGKILL mid-traffic, start again — nothing acknowledged is lost, a pre-kill session still refreshes, ready and writable again', { skip, timeout: 240_000 }, async () => {
+test('LF-11 app kill: SIGKILL mid-traffic, start again — nothing acknowledged is lost, a pre-kill session still refreshes, ready and writable again', { skip, timeout: 240_000 }, async (tt) => {
   const t = new pg.Client({ connectionString: url }); await t.connect();
   try { await t.query("INSERT INTO tenants (id, code, name) VALUES ((SELECT coalesce(max(id), 0) + 1 FROM tenants), 'main', 'main') ON CONFLICT DO NOTHING"); } finally { await t.end(); }
   await S.createFirstOwner({ tenantCode: 'main', email: 'owner@main.local', password: PASSWORD, by: 'test' });
 
   const a = await startApp();
   assert.equal(await untilReady(a.base), 200, 'first process ready');
+  const t1 = Date.now();
   const first = await login(a.base);
+  tt.diagnostic(`one sign-in on this machine: ${Date.now() - t1} ms`); // [2026-12-31 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-332 — measured: longer than the old fixed 150 ms before the kill
   assert.equal(first.status, 200, await first.clone().text());
   const refreshToken = (await first.json()).data.refreshToken;
   assert.ok(refreshToken, 'a refresh token in the body');
@@ -78,13 +80,20 @@ test('LF-11 app kill: SIGKILL mid-traffic, start again — nothing acknowledged 
   // traffic in flight, then SIGKILL: count only the sign-ins that were answered 200
   const base0 = await sessions();
   let acked = 0;
-  const inFlight = Array.from({ length: 30 }, (_, i) => sleep(i * 15).then(() => login(a.base)).then((r) => { if (r.status === 200) acked++; }, () => {}));
-  await sleep(150);
+  // [2026-12-31 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-332 — kill after the FIRST answered sign-in (bounded), not after a fixed 150 ms: one sign-in here takes longer than 150 ms, so the
+  //   old test killed before any answer (acked 0, red 3/3 on clean main). The rest of the 30 are still in flight, so the kill is still mid-traffic.
+  let firstAck; const answered = new Promise((ok) => { firstAck = ok; });
+  const t0 = Date.now();
+  const inFlight = Array.from({ length: 30 }, (_, i) => sleep(i * 15).then(() => login(a.base)).then((r) => { if (r.status === 200) { acked++; firstAck(); } }, () => {}));
+  const gotOne = await Promise.race([answered.then(() => true), sleep(30_000).then(() => false)]);
+  assert.ok(gotOne, 'no sign-in was answered within 30 s of starting the traffic — the app is not serving, the kill would prove nothing');
+  tt.diagnostic(`first answered sign-in after ${Date.now() - t0} ms; killing with ${30 - acked} of 30 not yet answered`);
   kill(a.child);
   const gone = await a.exited;
   await Promise.all(inFlight);
   assert.ok(gone.signal === 'SIGKILL' || gone.code !== 0, `the first process is gone (${JSON.stringify(gone)})`);
   assert.ok(acked >= 1, `some sign-ins were answered before the kill (${acked})`);
+  assert.ok(acked < 30, `the kill came mid-traffic: not every sign-in was answered (${acked} of 30)`); // [2026-12-31 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-332
   const after1 = await sessions();
   assert.ok(after1 - base0 >= acked, `every acknowledged sign-in left its session row (${after1 - base0} rows ≥ ${acked} answered)`);
 

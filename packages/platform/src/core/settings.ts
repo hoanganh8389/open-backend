@@ -24,6 +24,9 @@ import { writeAudit } from './audit.js';
 import { Errors } from './errors.js';
 import { appRoot } from './app-root.js';
 import { masterdataFor } from './masterdata-port.js';
+import { provideCapability } from './capabilities.js';
+// [2026-12-31 02:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-335 host-capabilities-derived — năng lực lõi khai ở phân hệ cấp nó (hostDescription đọc sổ): cấu hình đơn vị theo registry (ctx.settings.get)
+provideCapability('core/settings', 'settings.registry');
 
 /**
  * Registry entry of a setting key: label, owner, allowed scopes, storage, default, class (A ledger-affecting, B operational, C display), write permission, value type, basis and usages.

@@ -279,6 +279,13 @@
       "after": [
         "0030_platform_viec_cho_ngoi.sql"
       ]
+    },
+    {
+      "file": "0042_platform_vai_pham_vi_he_thong.sql",
+      "since": "0.9.19",
+      "reversible": true,
+      "sha256": "9cb699d65c7d5868c783c2e80bbe2296ef4179f90207b6fa7b6007ab17c35691",
+      "down": "down/0042_platform_vai_pham_vi_he_thong.sql"
     }
   ]
 }
