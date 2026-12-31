@@ -104,6 +104,8 @@ Tổng cộng 21 mục ☑ ở CHECKLIST PHASE-006.
 | B6 | `doc_ref` ⇒ phiên bản + liên kết chứng từ; sổ nhận / feed / đối soát trên Bàn soi | S006-I4-2 · I4-3 ⛔ | chờ lane T |
 | B7 | Span yêu cầu HTTP ở máy chủ lõi | S006-I6-3 ⛔ | chờ `@bizcity/server` (lane R) |
 
+**Ghi chú PR B <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B -->:** (1) Bàn điều tra không ở lõi: app đưa `errorActions` (Q của chủ: thiết kế có nút này cho người có quyền ⇒ B7 chỉ là việc của app, không cần sửa lõi thêm). (2) Ngoài phản hồi lỗi, lời gọi không tới được máy chủ (fetch ném lỗi, status 0) cũng ghi là lỗi kỹ thuật. (3) Thanh báo cho khay riêng khi nó đang vẽ (`baoThanhBanSoi`) và khi người xem có quyền (`baoQuyenBanSoi`) — hai hàm nội bộ, app không gọi.
+
 **Phương án (4 bước, mỗi bước một PR):**
 1. **Gắn vào app mẫu.** `examples/web` đặt `<Slot name="shell:footer:before" ctx={{ call }} />` và gọi `registerInspectorBar()`. Máy chủ mẫu bật `INSPECTOR=dev` khi không phải production. Test: tải trang thật ⇒ thanh hiện, mở một trace.
 2. **Self-check** `docs/tools/ban-soi.selfcheck.js` (chỉ đọc). Kiểm: `core.inspect.traces` trả `enabled`, môi trường, một trace có nhóm SQL, gói `core.inspect.pack` qua tự quét (không email / số điện thoại / token). Bảng PASS / FAIL / SKIP; Bàn soi tắt ⇒ SKIP có lý do.
@@ -320,18 +322,18 @@ Ngoài phạm vi lane I, chỉ gửi yêu cầu: B6, B7, G4, G5, K3, K4, D3 (rep
 
 | # | Mục | Khung | Tầng | Trạng thái |
 |---|---|---|---|---|
-| A1 | Huy hiệu "⚠ N lỗi kỹ thuật" trên thanh, cạnh nút Bàn soi; có chữ, không chỉ màu (U2) | i6 · i6s ② | 1 | [ ] |
-| A2 | Bấm huy hiệu ⇒ Bàn soi mở ở lượt lỗi kỹ thuật mới nhất, thẻ Lỗi, dòng đó được chọn; N về 0 | i6 | 1 | [ ] |
-| A3 | Mục "Mã tra cứu" trong thẻ Lỗi: 5 lỗi gần nhất (loại · mã · lý do · mã tra cứu · API · màn · lúc), dòng "mới" | i6 | 1 | [ ] |
-| A4 | Nút Chép (mã + thời điểm + màn) | i6 · i6s ③④ | 1 | [ ] |
-| A5 | Nút Báo lỗi (nội dung bao-loi.yml, chỉ mã) | i6 · i6s ③④ | 1 | [ ] |
-| A6 | Nút Bàn điều tra — chỉ `devtools:read` | i6 · i6s ④ | 1 | [ ] |
-| A7 | Nút Mở lượt; mờ + lý do khi không có traceId hoặc lượt đã rơi khỏi bộ đệm | i6 | 1 | [ ] |
-| A8 | Trạng thái chưa có lỗi: không có huy hiệu; mục ghi "Chưa có lỗi nào ở tab này." | i6s ① | 1 | [ ] |
-| A9 | Trạng thái không có quyền: huy hiệu đứng một mình + khay nhỏ (mã · Chép · Báo lỗi · ◀ ▶ 1/N) | i6s ③ | 1 | [ ] |
-| A10 | Trạng thái Bàn soi tắt (production): như A9, thêm Bàn điều tra cho người có quyền, không có Mở lượt | i6s ④ | 1 | [ ] |
-| A11 | Không chép được (http LAN): báo CLIPBOARD_BLOCKED với cách sửa, trợ giúp | i6s ⑥ | 1 | [ ] |
-| A12 | Điện thoại: sheet thẻ Lỗi với danh sách thẻ Mã tra cứu; khay nhỏ là sheet đáy | i6m | 1 | [ ] |
+| A1 | Huy hiệu "⚠ N lỗi kỹ thuật" trên thanh, cạnh nút Bàn soi; có chữ, không chỉ màu (U2) | i6 · i6s ② | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A2 | Bấm huy hiệu ⇒ Bàn soi mở ở lượt lỗi kỹ thuật mới nhất, thẻ Lỗi, dòng đó được chọn; N về 0 | i6 | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A3 | Mục "Mã tra cứu" trong thẻ Lỗi: 5 lỗi gần nhất (loại · mã · lý do · mã tra cứu · API · màn · lúc), dòng "mới" | i6 | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A4 | Nút Chép (mã + thời điểm + màn) | i6 · i6s ③④ | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A5 | Nút Báo lỗi (nội dung bao-loi.yml, chỉ mã) | i6 · i6s ③④ | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A6 | Nút Bàn điều tra — chỉ `devtools:read` | i6 · i6s ④ | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> lõi không vẽ Bàn điều tra (màn của open-ketoan, LANES 953); có cửa cho app: `errorActions` (nhãn + việc làm, `when` tuỳ chọn) trên `OpenSilkFooter` / `InspectorBar` ⇒ nút thêm trên mỗi dòng Mã tra cứu, chỉ người có `devtools:read`. B7 chỉ còn là việc của app |
+| A7 | Nút Mở lượt; mờ + lý do khi không có traceId hoặc lượt đã rơi khỏi bộ đệm | i6 | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A8 | Trạng thái chưa có lỗi: không có huy hiệu; mục ghi "Chưa có lỗi nào ở tab này." | i6s ① | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A9 | Trạng thái không có quyền: huy hiệu đứng một mình + khay nhỏ (mã · Chép · Báo lỗi · ◀ ▶ 1/N) | i6s ③ | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A10 | Trạng thái Bàn soi tắt (production): như A9, thêm Bàn điều tra cho người có quyền, không có Mở lượt | i6s ④ | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> như A9; `errorActions` hiện trong khay khi lõi trả lời `core.inspect.traces` (người xem có quyền, Bàn soi tắt), không có Mở lượt |
+| A11 | Không chép được (http LAN): báo CLIPBOARD_BLOCKED với cách sửa, trợ giúp | i6s ⑥ | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
+| A12 | Điện thoại: sheet thẻ Lỗi với danh sách thẻ Mã tra cứu; khay nhỏ là sheet đáy | i6m | 1 | [~] <!-- [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B --> mã + test render (`web-shell/test/ban-soi-huy-hieu.test.mjs`) + ảnh mã thật `that-i6*.png`; self-check trình duyệt chưa chạy |
 | A13 | Bỏ khay nổi cũ ở open-ketoan (sau bản phát hành) | i6s ⑤ | — | [ ] |
 
 ### Checklist B — mã (viết sau khi mockup được duyệt)
