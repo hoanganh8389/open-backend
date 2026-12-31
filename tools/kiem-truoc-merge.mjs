@@ -76,7 +76,7 @@ export const DANH_SACH = [
   { ten: 'kiem-lean-code --check', tep: T('kiem-lean-code.mjs'), doi: ['--check'], canNen: true, muc: 'bao', caiNpm: path.join(ROOT, 'tools', 'lean-code'), ghiChu: 'mức báo: nợ cũ toàn repo; cổng tự npm ci tools/lean-code khi thiếu' },
   // [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED (chủ duyệt 2026-12-31) — chỉ tệp PR đụng (so với gốc = merge-base với origin/main): nợ mới / nợ tăng ⇒ CHẶN.
   //   Nợ đã có trong tệp đụng tới mà sổ chưa ghi cũng tính: lane đụng tệp nào trả nợ tệp đó (tools/lean-code/README.md). Quét đủ (--check) ở trên vẫn mức báo.
-  { ten: 'kiem-lean-code --changed', tep: T('kiem-lean-code.mjs'), doi: ['--changed', '{base}'], canNen: true, caiNpm: path.join(ROOT, 'tools', 'lean-code'), ghiChu: 'chặn: nợ mới / tăng trong tệp PR đụng; trả trong PR (tools/lean-code/README.md)' },
+  { ten: 'kiem-lean-code --changed', tep: T('kiem-lean-code.mjs'), doi: ['--changed', '{base}'], canNen: true, caiNpm: path.join(ROOT, 'tools', 'lean-code'), ghiChu: 'chặn: nợ mới / tăng so với bản ở gốc trong tệp PR đụng; nợ cũ như ở gốc không chặn, trả dần (tools/lean-code/README.md)' }, // [2026-12-31 06:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-VS-BASE
   // Cần dist (sau `pnpm run build`).
   { ten: 'kiem-css --check', tep: T('kiem-css.mjs'), doi: ['--check'], nhom: 'sau' },
   { ten: 'kiem-uif', tep: T('kiem-uif.mjs'), nhom: 'sau' },
