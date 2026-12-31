@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
+- **web-shell records the last API errors of the tab (S006-I6-MTC B1).** `createHttpCall` writes every error response into `khoMaTraCuu` (`ma-tra-cuu-model.ts`: last 5, codes only, unseen count of technical errors) for the Bàn soi error badge; `CallError` gains optional `traceId`. web-shell does not depend on `@bizcity/contracts`, so it keeps a small copy of the lookup-code functions with a generated code table (`ma-tra-cuu-map.ts`); the new gate step `kiem-ma-tra-cuu` fails when the table differs from regenerating it or when any function gives a different result than contracts. Response handling of `createHttpCall` moved to a helper (complexity debt paid, same behaviour).
+<!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 -->
+- **Sign-ins at once no longer starve the database pool (L-382, L-383).** Each sign-in held its action's connection and took a second one for the IP throttle, so about 10 at once (the pool size) failed on a healthy database — 0 × 200 with a 3 s wait limit. Throttles, failure counters, locks and the reused-refresh revoke now use a per-site side pool (`sideDb`, 2 connections, bounded wait, fails closed with 503); a pool wait past the limit answers 503 `DB_TIMEOUT` instead of a bare 500. Test: `packages/server/test/l382-signin-pool.test.mjs` (14 at once: 14 × 200). Remaining nested checkouts tracked as L-384.
 <!-- [2026-12-31 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 list-query-backslash-roundtrip -->
 - **List filter links keep `in` / `nin` values that end in a backslash (L-339).** `['a\\', 'b']` used to come back as `['a,b']` after `formatListQuery` ⇒ `parseListQuery`, so an export could filter differently from the screen. Only a run of backslashes directly before a comma changes meaning; older links without one parse as before (UPGRADING-AFTER-0.9.18 §18).
 <!-- [2026-12-31 07:53 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-385 -->
