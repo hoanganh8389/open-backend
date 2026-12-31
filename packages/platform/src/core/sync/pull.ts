@@ -18,7 +18,7 @@
  * [2026-12-04 10:23 AM Johnny Chu - Chu Hoàng Anh] SYNC-BUCKETS — đối chiếu theo vùng (§5c): `GET /api/v1/sync/:axis/digest/buckets?tenant=&bits=` ⇒ DigestBuckets;
  *   `GET /api/v1/sync/:axis/digest?tenant=&bucket=<hex>` ⇒ DigestPage của một vùng. tableAxisServe tính cả hai trong SQL; peerDigestSource gọi cả hai có ký.
  */
-import { sql } from 'kysely';
+import { sql, type RawBuilder } from 'kysely';
 import type { FastifyInstance } from 'fastify';
 import { ERROR_CATALOG, ERROR_CODES, type ChangeRow, type ErrorCode } from '@bizcity/contracts';
 import { db, type Db } from '../../db/client.js';
@@ -189,7 +189,49 @@ export async function mountSyncPull(app: FastifyInstance): Promise<void> {
 //     c2.<xid>.<id>                       đang theo thay đổi từ vị trí đó
 //   Con trỏ s1 / c1 (bản #264) ⇒ hết hạn ⇒ bản chiếu chụp lại. Vị trí cũ hơn mốc đã dọn (hạn giữ) hoặc trỏ vào dòng không có (CSDL khác / khôi phục) ⇒ SYNC_CURSOR_EXPIRED.
 //   xmin tính trên CẢ cụm Postgres ⇒ một giao dịch dài (kể cả ở CSDL khác) làm feed chậm lại cho tới khi nó xong — chậm, không mất.
+// [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — nhiều site chung một máy chủ: giao dịch dài ở CSDL của site B làm feed của site A đứng tới khi nó xong.
+//   Nay mốc chốt tính THEO CSDL (SETTLED_FLOOR_SQL): giao dịch nhỏ nhất còn chạy trong ảnh chụp của câu lệnh, bỏ những xid mà một phiên của CSDL KHÁC đang giữ
+//   (giao dịch ở CSDL khác không ghi được nhật ký của CSDL này). Bỏ theo kiểu "loại cái chắc chắn của nơi khác", không "giữ cái thấy được ở đây": giao dịch
+//   của CSDL này xong giữa lúc chụp và lúc đọc pg_locks vẫn còn trong mốc ⇒ không bao giờ vượt mất dòng; giao dịch của nơi khác xong giữa chừng chỉ làm chậm.
 const IDENT = /^[a-z_][a-z0-9_]{0,62}$/;
+// [2026-12-31 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — mọi tên của catalog / hàm / toán tử ghi kèm pg_catalog: ai tạo được đối tượng trong một schema của search_path cũng không che được
+//   pg_locks / pg_stat_activity để mốc bỏ nhầm xid của CSDL này (bỏ dòng âm thầm). Nguồn gán xid ⇒ CSDL đổi được qua settledFloorSql() cho test (chỉ pg_catalog / pg_temp).
+/**
+ * Ba nguồn cho biết xid nào thuộc CSDL khác: phiên (pid, datname), khoá (locktype, transactionid, pid, granted), giao dịch đã PREPARE (transaction, database).
+ * @bizcity-role EVT DAT
+ */
+export interface SettledFloorSources { activity: string; locks: string; prepared: string }
+const CATALOG_SOURCES: SettledFloorSources = { activity: 'pg_catalog.pg_stat_activity', locks: 'pg_catalog.pg_locks', prepared: 'pg_catalog.pg_prepared_xacts' };
+const SOURCE_RE = /^(pg_catalog|pg_temp)\.[a-z_][a-z0-9_]{0,62}$/;
+/**
+ * Mốc chốt của nhật ký thay đổi cho CSDL đang nối (xid8): xid nhỏ nhất còn chạy trong ảnh chụp của câu lệnh, trừ xid do phiên của CSDL khác giữ
+ * (khoá transactionid đã cấp, giao dịch PREPARE của CSDL khác); không còn ⇒ xmax của ảnh chụp. Dòng có txid nhỏ hơn mốc đã chốt.
+ * Chỉ bỏ xid khi CHẮC nó của CSDL khác: không thấy phiên, datname rỗng, khoá chưa cấp ⇒ giữ. pg_locks và pg_stat_activity.datname đọc được với mọi vai.
+ * `src` chỉ dành cho test (view tạm trong pg_temp); mã chạy thật dùng catalog.
+ * @bizcity-role EVT DAT
+ */
+// [2027-01-01 01:01 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — mốc là mảnh sql`` của kysely (nguồn qua sql.table, không sql.raw — SEC-1); chuỗi SQL chỉ để đọc / test
+export function settledFloor(src: SettledFloorSources = CATALOG_SOURCES): RawBuilder<unknown> {
+  for (const v of [src.activity, src.locks, src.prepared]) if (!SOURCE_RE.test(v)) throw new Error(`settledFloorSql: nguồn "${v}" phải là pg_catalog.<tên> hoặc pg_temp.<tên>`);
+  return sql`coalesce((SELECT pg_catalog.min(s.x) FROM pg_catalog.pg_snapshot_xip(pg_catalog.pg_current_snapshot()) AS s(x)
+   WHERE NOT EXISTS (SELECT 1 FROM ${sql.table(src.locks)} l JOIN ${sql.table(src.activity)} a ON a.pid OPERATOR(pg_catalog.=) l.pid
+                      WHERE l.locktype OPERATOR(pg_catalog.=) 'transactionid' AND l.granted AND l.transactionid OPERATOR(pg_catalog.=) pg_catalog.xid(s.x)
+                        AND a.datname IS NOT NULL AND a.datname OPERATOR(pg_catalog.<>) pg_catalog.current_database())
+     AND NOT EXISTS (SELECT 1 FROM ${sql.table(src.prepared)} p WHERE p.transaction OPERATOR(pg_catalog.=) pg_catalog.xid(s.x) AND p.database OPERATOR(pg_catalog.<>) pg_catalog.current_database())),
+  pg_catalog.pg_snapshot_xmax(pg_catalog.pg_current_snapshot()))`;
+}
+/**
+ * Câu SQL của settledFloor() (không tham số) — để đọc và cho test ghép vào câu thử.
+ * @bizcity-role EVT DAT
+ */
+export function settledFloorSql(src: SettledFloorSources = CATALOG_SOURCES): string {
+  return settledFloor(src).compile(db).sql;
+}
+/**
+ * Mốc chốt theo CSDL trên catalog thật, dạng chuỗi (settledFloorSql()). So với txid bằng `OPERATOR(pg_catalog.<)`.
+ * @bizcity-role EVT DAT
+ */
+export const SETTLED_FLOOR_SQL = settledFloorSql();
 const SNAP_RE = /^s2\.(\d{1,20})\.(\d{1,19})\.(.{0,64})$/s;
 const CHG_RE = /^c2\.(\d{1,20})\.(\d{1,19})$/;
 const OLD_RE = /^[sc]1\./;
@@ -265,7 +307,7 @@ export function tableAxisServe(o: TableAxisServeOpts): AxisServe {
     data: JSON.parse(JSON.stringify(Object.fromEntries(o.columns.map((c) => [c, x[c] ?? null])))) as Record<string, unknown>,
   });
   const select = sql`SELECT ${ID}::text AS _id, ${VER} AS _v, ${DEL} AS _d, ${TS} AS _ts${cols.length ? sql`, ${sql.join(cols)}` : sql``} FROM ${T}`;
-  const SETTLED = sql`txid < pg_snapshot_xmin(pg_current_snapshot())`;
+  const SETTLED = sql`txid OPERATOR(pg_catalog.<) ${settledFloor()}`; // [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — mốc chốt theo CSDL, không theo cả cụm
   /** Vị trí đã chốt cao nhất của trục (không thấp hơn mốc đã dọn). */
   const settledHigh = async (tx: Db, tenantId: string): Promise<Pos> => {
     const r = await sql<{ t: string; i: string }>`SELECT txid::text AS t, id::text AS i FROM sync_changelog
@@ -502,9 +544,10 @@ export async function prunedThrough(tx: Db, tenantId: string, axis: string): Pro
  */
 export async function pruneChangelog(tx: Db, tenantId: string, opts: { keepDays?: number } = {}): Promise<Record<string, number>> {
   const keep = opts.keepDays ?? Number((await getSetting(tx, tenantId, CHANGELOG_KEEP_DAYS_KEY)).value);
+  // [2026-12-31 10:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — dọn dùng cùng mốc chốt theo CSDL (không theo cả cụm)
   const gone = await sql<{ axis: string; t: string; i: string }>`
     DELETE FROM sync_changelog WHERE tenant_id = ${tenantId} AND at < clock_timestamp() - make_interval(days => ${keep})
-       AND txid < pg_snapshot_xmin(pg_current_snapshot())
+       AND txid OPERATOR(pg_catalog.<) ${settledFloor()}
     RETURNING axis, txid::text AS t, id::text AS i`.execute(tx);
   if (!gone.rows.length) return {};
   const marks = marksOf((await getSetting(tx, tenantId, CHANGELOG_PRUNED_KEY)).value);

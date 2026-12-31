@@ -17,9 +17,12 @@ export const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
 
 /** Plans one own container for this process. Nothing is started yet; call start() when skip is false. */
 // [2026-12-31 02:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 5 — tmpfs: PGDATA on a size-limited tmpfs (disk-full test; the host disk can never fill). Needs a Linux engine, else skip.
-export function ownPg({ prefix, label, tmpfs }) {
+// [2026-12-31 10:20 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — pgArgs: tham số dòng lệnh cho postgres (chỉ -c tên=giá trị), vd max_prepared_transactions cho ca 2PC
+export function ownPg({ prefix, label, tmpfs, pgArgs = [] }) {
+  for (const a of pgArgs) if (a !== "-c" && !/^[a-z_]+=[A-Za-z0-9_]+$/.test(a)) throw new Error(`bad postgres arg "${a}" (only -c name=value)`);
   if (tmpfs !== undefined && !/^\d+m$/.test(tmpfs)) throw new Error(`bad tmpfs size "${tmpfs}" (e.g. 96m)`);
-  if (!/^oc-lf11-[a-z]+$/.test(prefix)) throw new Error(`bad prefix "${prefix}"`);
+  // [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — sync-pull.test.mjs (platform) dùng chung helper với tiền tố oc-t-syncpull
+  if (!/^oc-(lf11|t)-[a-z]+$/.test(prefix)) throw new Error(`bad prefix "${prefix}"`);
   const NAME = `${prefix}-p${process.pid}-${randomBytes(3).toString('hex')}`;
   const shape = new RegExp(`^${prefix}-p\\d+-[0-9a-f]{6}$`);
   const ownCt = (name) => {
@@ -58,7 +61,7 @@ export function ownPg({ prefix, label, tmpfs }) {
       await new Promise((res) => srv.close(res));
       const pw = randomBytes(12).toString('hex');
       const run = docker(['run', '-d', '--name', NAME, '--label', `${label}=1`, '--shm-size=256m', '-e', 'POSTGRES_USER=octest', '-e', `POSTGRES_PASSWORD=${pw}`,
-        '-p', `127.0.0.1:${port}:5432`, ...(tmpfs ? ['--tmpfs', `/var/lib/postgresql/data:rw,size=${tmpfs}`] : []), IMAGE]);
+        '-p', `127.0.0.1:${port}:5432`, ...(tmpfs ? ['--tmpfs', `/var/lib/postgresql/data:rw,size=${tmpfs}`] : []), IMAGE, ...(pgArgs.length ? ['postgres', ...pgArgs] : [])]);
       if (run.status !== 0) throw new Error(`docker run failed: ${run.stderr}`);
       created = true;
       self.adminUrl = `postgres://octest:${pw}@127.0.0.1:${port}/postgres`;

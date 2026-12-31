@@ -5,6 +5,9 @@
 <!-- [2027-01-01 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2 + hypothesis) -->
 - **Compose tests no longer leave a stack when the run is cut short (L-388, second finding).** `rtlogin-compose`, `ob15-compose` and the compose part of `backup-guide` took their stack down only in `finally`, so a stopped gate left it running. Every compose test now uses `packages/server/test/fixtures/compose-stack.mjs` (moved from `lf11-compose-proxy`): teardown from `finally` or from the exit / signal hook, and a sweep of the test's own stacks older than 2 h at the next start (project prefix AND the test's temp dir; nothing else is touched).
 
+<!-- [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 -->
+- **Sync pull does not stall on another database's transaction (L-390).** The feed's "settled" floor was the server-wide snapshot xmin, so an open transaction in another database on the same PostgreSQL server (another site of a multi-site install) held every site's pull feed and change-log clean-up until it ended. The floor is now per database (`SETTLED_FLOOR_SQL`): the oldest running transaction of the snapshot, minus those held by sessions of other databases. A transaction of the same database still holds the feed, so no row is skipped. `sync-pull.test.mjs` runs on its own throwaway PostgreSQL server when Docker is there. UPGRADING §21.
+
 ## [0.9.19] — 2027-01-01 — preview candidate (pre-release)
 
 <!-- [2027-01-01 12:35 AM Johnny Chu - Chu Hoàng Anh] OB-R RC-0.9.19 — mục phát hành ứng viên, danh sách phá vỡ -->
