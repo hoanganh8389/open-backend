@@ -35,8 +35,8 @@
     "build:evidence": "tsc -p tsconfig.evidence.json"
   },
   "dependencies": {
-    "@bizcity/platform": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr04-p5o5Hz/tgz/bizcity-platform-0.9.18.tgz",
-    "@bizcity/server": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr04-p5o5Hz/tgz/bizcity-server-0.9.18.tgz",
+    "@bizcity/platform": "workspace:*",
+    "@bizcity/server": "workspace:*",
     "pg": "8.13.1"
   },
   "devDependencies": {

@@ -24,7 +24,7 @@
     "postpack": "node scripts/bundle-console.mjs clean"
   },
   "dependencies": {
-    "@bizcity/platform": "file:C:/Users/Admin/AppData/Local/Temp/oc-fr04-p5o5Hz/tgz/bizcity-platform-0.9.18.tgz",
+    "@bizcity/platform": "workspace:*",
     "fastify-type-provider-zod": "7.0.0"
   },
   "devDependencies": {
