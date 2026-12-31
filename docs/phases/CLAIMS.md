@@ -37,6 +37,7 @@
 
 | Lane | Việc | Phạm vi (tệp / bảng chính) | Nhánh / PR | Trạng thái | Từ ngày |
 |---|---|---|---|---|---|
+| OB-L2 | L-340: api-surface băm dạng chuẩn của chữ kiểu + băm lại bản chụp tại chỗ (không ghi sự thật API mới) <!-- [2026-12-31 01:01 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 --> | tools/api-surface.mjs, docs/scoreboard/api-surface.json, packages/platform/test/api-surface.test.mjs | fix/ob-l2-api-surface-order | xong (PR này) | 2026-12-31 |
 | OB-L2 | LEAN-CLONE K1–K3: gom ba bản chép jscpd (ddl/connectAdmin, runManual, authorityUiError) <!-- [2026-12-31 04:55 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE --> | packages/platform/src/db/site-{provisioner,backup,lifecycle}.ts, packages/platform/src/core/jobs.ts, packages/web-shell/src/authority-*.ts(x) | fix/ob-l2-lean-clones | xong (PR này) | 2026-12-31 |
 | OB-L3 | Lỗi thật trong events (OB-L0 giao 2026-12-31): đồng hồ sự kiện bị dispatcher đang bận chặn — mỗi vòng một cờ bận — L-330 <!-- [2026-12-31 05:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 --> | packages/platform/src/core/events.ts, packages/platform/test/ob12-clock-not-starved.test.mjs | `fix/clock-shares-dispatch-busy` · #1335 | xong trong #1335 | 2026-12-31 |
 | OB-L3 | ob12-job-timeout ca "trong giờ" hỏng trên main từ khi pool có statement_timeout mặc định 60 s (L-324): so với giá trị của pool thay cho '0' <!-- [2026-12-31 05:05 AM Johnny Chu - Chu Hoàng Anh] OB-L3 --> | packages/platform/test/ob12-job-timeout.test.mjs | `fix/job-timeout-test-pool-default` · #1337 | xong trong #1337 | 2026-12-31 |

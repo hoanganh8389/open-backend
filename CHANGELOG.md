@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 01:01 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 -->
+- **api-surface không còn báo phá vỡ khi kiểu suy ra chỉ đổi thứ tự in (L-340).** `describeFiles` băm dạng chuẩn của chữ kiểu (`canonType`, L-326): union và thành viên kiểu đối tượng được sắp; tuple, tham số, đối số generic, overload giữ nguyên. `docs/scoreboard/api-surface.json` được băm lại tại chỗ từ dist của main, không thêm hay bớt export / thành viên nào (128 đường con · 3124 export · 5209 thành viên trước và sau), consumers giữ nguyên.
+
 <!-- [2026-12-31 04:55 AM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CLONE -->
 - **Gom ba bản chép mà bộ quét lean-code (jscpd) báo.** `ddl` và `connectAdmin` (mở client quản trị có guard) còn một bản ở `db/site-provisioner`, dùng chung cho `site-backup` và `site-lifecycle`; lượt "chạy ngay" của lịch giờ / ngày và lịch cron dùng một hàm `runManual` trong `core/jobs`; ba màn Chủ dữ liệu dùng `authorityUiError` từ `authority-model`. Hành vi không đổi (`packages/platform/test/lean-clones.test.mjs`).
 

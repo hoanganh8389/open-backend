@@ -82,6 +82,36 @@ test('AT-10 gói giả: thêm không phải phá vỡ (export mới, thành viê
   assert.deepEqual(T.diffSurface(before, snap(BASE)), { breaking: [], added: [] }, 'cùng mã ⇒ cùng bản chụp (tất định)');
 });
 
+// [2026-12-31 12:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-340 — tsc in kiểu suy ra trong .d.ts theo thứ tự nó tạo literal: đảo thứ tự thành viên union / khoá đối tượng
+//   không phải đổi API ⇒ cùng băm; thay đổi thật (đổi tên / thêm / bớt thành viên, đảo tham số, tuple, đối số generic, overload) vẫn khác băm.
+test('L-340 gói giả: đảo thứ tự union / khoá đối tượng trong kiểu ⇒ không phá vỡ, không thêm', () => {
+  for (const [file, from, to] of [
+    ['core/a.d.ts', "export type Mode = 'a' | 'b';", "export type Mode = 'b' | 'a';"],
+    ['core/a.d.ts', 'export declare const LIMIT: number;', 'export declare const LIMIT: Z<{ x: "x"; y: "y"; }>;'],
+  ]) {
+    const base = { ...BASE, [file]: BASE[file].replace(from, to) };
+    const b0 = snap(base);
+    const swapped = { ...base, [file]: base[file].replace("'b' | 'a'", "'a' | 'b'").replace('{ x: "x"; y: "y"; }', '{ y: "y"; x: "x"; }') };
+    assert.deepEqual(T.diffSurface(b0, snap(swapped)), { breaking: [], added: [] }, to);
+  }
+  const o = { ...BASE, 'core/a.d.ts': BASE['core/a.d.ts'].replace('export declare function make(o: Opts): string;', 'export declare function make(o: { a: string; b: number; } | null): string;') };
+  const o2 = { ...BASE, 'core/a.d.ts': BASE['core/a.d.ts'].replace('export declare function make(o: Opts): string;', 'export declare function make(o: null | { b: number; a: string; }): string;') };
+  assert.deepEqual(T.diffSurface(snap(o), snap(o2)), { breaking: [], added: [] }, 'tham số: đảo union + khoá đối tượng');
+});
+test('L-340 gói giả: thay đổi thật trong kiểu vẫn là phá vỡ', () => {
+  const L = (t) => ({ ...BASE, 'core/a.d.ts': BASE['core/a.d.ts'].replace('export declare const LIMIT: number;', `export declare const LIMIT: ${t};`) });
+  for (const [was, now] of [
+    ['Z<{ x: "x"; y: "y"; }>', 'Z<{ x: "x"; z: "z"; }>'],
+    ['Z<{ x: "x"; y: "y"; }>', 'Z<{ x: "x"; }>'],
+    ['Z<{ x: "x"; y: "y"; }>', 'Z<{ x: "x"; y: "y"; w: "w"; }>'],
+    ['[string, number]', '[number, string]'],
+    ['Map<string, number>', 'Map<number, string>'],
+    ['(a: string, b: number) => void', '(b: number, a: string) => void'],
+    ['{ m(a: string): void; m(b: number): void; }', '{ m(b: number): void; m(a: string): void; }'],
+    ['"a|b"', '"a" | "b"'],
+  ]) assert.ok(T.diffSurface(snap(L(was)), snap(L(now))).breaking.length > 0, `${was} ⇒ ${now}`);
+});
+
 test('AT-10 lõi thật: bản chụp đã ghi khớp dist; mọi đường con app import đều có; --check thoát 0', { timeout: 300_000 }, () => {
   const s = JSON.parse(readFileSync(path.join(ROOT, 'docs/scoreboard/api-surface.json'), 'utf8'));
   assert.equal(s.schema, 'bizcity_api_surface@1');
