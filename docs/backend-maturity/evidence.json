@@ -3727,6 +3727,19 @@
       ],
       "commit": "98dce99097df73a3e6c571a6180b920018a5c55c",
       "at": "2026-12-31T05:45:46.907Z"
+    },
+    "packages/server/test/lf11-db-blackhole.test.mjs": {
+      "sha": "2d20921e9b40ed3c0683da9079332b800412fb497ce57285b18610a58cf44327",
+      "exit": 0,
+      "ms": 20985,
+      "tests": [
+        {
+          "name": "LF-11 fault: network black hole to PostgreSQL (packets dropped, nothing closed) — readiness and sign-in answer 503 DB_TIMEOUT in bounded time, recover after the heal",
+          "status": "pass"
+        }
+      ],
+      "commit": "004a9a87f4ad64e2a8e5d6359e8469235526e6b4",
+      "at": "2026-12-31T06:00:26.690Z"
     }
   }
 }
