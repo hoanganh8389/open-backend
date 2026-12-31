@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED -->
+- **Cổng trước merge chặn nợ lean-code trong tệp PR đụng.** `kiem:truoc-merge` chạy thêm `kiem-lean-code --changed <gốc>` ở mức chặn (gốc = merge-base của HEAD với origin/main, hoặc `--base <ref>`): nợ mới hoặc nợ tăng trong tệp nhánh đổi ⇒ KHÔNG ĐẠT; không xác định được gốc / thiếu bizcity-platform ⇒ SKIP. Quét đủ toàn repo vẫn mức báo. Quy ước: lane đụng tệp nào trả nợ tệp đó (`tools/lean-code/README.md`, CONTRIBUTING). Test: `kiem-truoc-merge.test.mjs` (LEAN-CHANGED).
+
 <!-- [2026-12-31 04:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-341 -->
 - **AT-01 xanh lại; luật "khuôn không trỏ vào mã lõi" vào cổng trước merge (L-341).** Một chú thích stamp trong README của khuôn tarball-app nhắc đường test của gói server nên AT-01 đỏ, trong khi `kiem:truoc-merge` vẫn ĐẠT. Sửa chữ stamp; `tools/kiem-khuon-tro-loi.mjs` (cùng luật của AT-01, vài ms) chạy trong cổng ở mức chặn.
 
