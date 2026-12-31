@@ -612,18 +612,19 @@ async function bindConsoleMigrations(app: FastifyInstance, opts: CreateServerOpt
     { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
 }
 
+// [2026-12-31 07:24 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 — helpers named *ActionList (not *Actions): tools/kiem-action-mot-lan follows them and checks their bodies
 // The actions this server mounts, in the order they always had: core meta, module / repair / inspector, then the opt-in sets, then the app's and the modules' own.
 async function serverActions(opts: CreateServerOptions, core: Core, okMods: ServerModule[]): Promise<unknown[]> {
   const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
-  return [...baseActions(opts, core), ...await signInActions(opts, own), ...await consoleActions(opts, own), ...await serviceActions(opts, own),
+  return [...baseActionList(opts, core), ...await signInActionList(opts, own), ...await consoleActionList(opts, own), ...await serviceActionList(opts, own),
     ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
 }
-function baseActions(opts: CreateServerOptions, core: Core): unknown[] {
+function baseActionList(opts: CreateServerOptions, core: Core): unknown[] {
   return [core.aboutMetaAction, core.screensMetaAction, core.menuMetaAction, core.entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : core.MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
     ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read'))];
 }
 const userAdminOn = (opts: CreateServerOptions): boolean => opts.auth === true && opts.userAdmin !== false; // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles
-async function signInActions(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
+async function signInActionList(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
   return [
     ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
     // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
@@ -635,7 +636,7 @@ async function signInActions(opts: CreateServerOptions, own: Set<string>): Promi
     ...(userAdminOn(opts) ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
   ];
 }
-async function consoleActions(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
+async function consoleActionList(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
   if (!opts.console) return [];
   return [
     // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
@@ -650,7 +651,7 @@ async function consoleActions(opts: CreateServerOptions, own: Set<string>): Prom
     ...(await import('@bizcity/platform/core/events-actions')).EVENTS_READ_ACTIONS.filter((a) => !own.has(a.id)),
   ];
 }
-async function serviceActions(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
+async function serviceActionList(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
   return [
     // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
     ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),

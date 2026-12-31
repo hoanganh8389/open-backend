@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 07:26 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 -->
+- **The one-action-set check follows helpers (L-343).** `kiem-action-mot-lan` finds the action list in `const actions = [` or in the list `serverActions` returns, and checks every local helper that list calls the same way, so a `*Actions(` factory moved into a helper is still blocked.
 <!-- [2026-12-31 06:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-338 ob05-draft-long-index-name -->
 - **Migration drafts give every index a name that fits in 63 bytes (L-338).** Postgres cuts names to 63 bytes, so two unique fields with the same long prefix got one index between them (`IF NOT EXISTS` skipped the second) and the draft never came back empty. Names of 63 bytes or fewer are unchanged; longer ones become a prefix plus a short hash. A draft that already ran under a truncated name is reported for review (UPGRADING-AFTER-0.9.18 §17).
 <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->

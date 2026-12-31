@@ -159,6 +159,21 @@ test('L-301 (1): factory *Actions( trong mảng actions ⇒ KHÔNG ĐẠT; hằn
     assert.ok(m && (m.muc ?? 'chan') === 'chan' && !m.canNen && !m.canCsdl, JSON.stringify(m));
   }
 });
+// [2026-12-31 07:26 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-343 — the action list built by helpers of `serverActions` (LEAN-SERVER-INDEX): the checker finds the
+//   returned list and follows local helpers, so a factory moved into a helper is still caught; the real index.ts passes.
+test('L-343: serverActions + hàm phụ — factory trong hàm phụ ⇒ KHÔNG ĐẠT; hàm phụ chỉ trải hằng ⇒ ĐẠT; index.ts thật ĐẠT', async () => {
+  const K = await import(new URL('../../../tools/kiem-action-mot-lan.mjs', import.meta.url).href);
+  const red = `function consoleList(o) { return [...(await import('x')).migrationConsoleActions({ profile }, S)]; }\nasync function serverActions(o) { return [a, ...await consoleList(o)]; }`;
+  const r = K.kiem(red, new Map());
+  assert.equal(r.loi.length, 1, JSON.stringify(r.loi));
+  assert.match(r.loi[0].ly, /migrationConsoleActions.*consoleList.*Trùng mã action/);
+  assert.equal(K.kiem(`function deep(o) { return [...M.fooActions(o)]; }\nfunction mid(o) { return [...deep(o)]; }\nasync function serverActions(o) { return [...mid(o)]; }`, new Map()).loi.length, 1, 'hàm phụ lồng');
+  assert.equal(K.kiem(`function helper(o) { return [defineAction({ id: 'x' })]; }\nasync function serverActions(o) { return [...helper(o)]; }`, new Map()).loi.length, 1, 'defineAction trong hàm phụ');
+  assert.equal(K.kiem(`function baseList(o, c) { return [c.aboutMetaAction, ...c.MODULE_ACTIONS]; }\nasync function serverActions(o, c) { return [...baseList(o, c), ...(o.actions ?? [])]; }`, new Map()).loi.length, 0);
+  const real = spawnSync(process.execPath, [fileURLToPath(new URL('../../../tools/kiem-action-mot-lan.mjs', import.meta.url))], { encoding: 'utf8' });
+  assert.equal(real.status, 0, real.stdout);
+});
+
 
 test('L-301 (2): máy kiểm cần CSDL — không có TEST_DATABASE_URL ⇒ SKIP (không ĐẠT, --strict hỏng); thoát 3 ⇒ SKIP; thoát 0 ⇒ ĐẠT; thoát 1 ⇒ chặn', async () => {
   const { ds } = dung([{ chu: 'x: tests 3 · pass 3 — ĐẠT', extra: { canCsdl: true } }, { chu: 'x: SKIP: còn test bị bỏ qua', ma: 3, extra: { canCsdl: true } }, { chu: 'x: fail 2 — KHÔNG ĐẠT', ma: 1, extra: { canCsdl: true } }]);
