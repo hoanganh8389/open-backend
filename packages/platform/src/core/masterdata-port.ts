@@ -9,7 +9,7 @@ import type { Db } from '../db/client.js';
 import { definePort, findPort } from './ports.js';
 
 /**
- * Định danh (bigint dạng chuỗi) cần tra, theo loại phạm vi của lần gán vai.
+ * Định danh (chữ: id số cũ hoặc ULID của cây đơn vị, 0043) cần tra, theo loại phạm vi của lần gán vai.
  * @bizcity-role CTR GRD
  */
 export interface OrgScopeIds { branch: readonly string[]; warehouse: readonly string[]; orgUnit: readonly string[] }
@@ -23,7 +23,9 @@ export interface OrgScopeInfo {
   branch: Record<string, { code: string; path?: string }>;
   warehouse: Record<string, { branchId: string; branchCode: string }>;
   /** `path` nối bằng `\` (ORG_PATH_SEP của bộ máy quyền); `branchIds` / `branchCodes`: chính nút + mọi chi nhánh trong cây con. */
-  orgUnit: Record<string, { code: string; path: string; branchIds: string[]; branchCodes: string[] }>;
+  // [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — unitIds (tuỳ chọn, thêm vào): chính nút + mọi nút trong cây con, để lọc danh sách theo cột id đơn vị (access.place.orgUnit)
+  /** `unitIds` (optional): the node itself and every node in its subtree; needed to filter a list by a unit-id column (`access.place.orgUnit`). */
+  orgUnit: Record<string, { code: string; path: string; branchIds: string[]; branchCodes: string[]; unitIds?: string[] }>;
 }
 
 /**
