@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 05:26 PM Johnny Chu - Chu Hoàng Anh] APP-WRITE-DOOR -->
+- **A host app can open its own intake door for external app keys (APP-WRITE-DOOR).** `registerAppWriteRoute({ owner, path, ownsBody })` adds one POST route that app keys may call, so a new intake contract no longer needs a core change. It stays closed by default: core paths, patterns and duplicate paths are refused at startup, and `ownsBody` must return exactly `true` for the calling app or the request gets `FORBIDDEN` before the handler runs. `APP_WRITE_ROUTES` is unchanged.
+
 <!-- [2026-12-31 12:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-328 bc03-template-helper -->
 - **personal-assets tests run on every core in the template's range again (L-328, STAB BC-03).** `ui.test.mjs` loaded the port-retry helper from the core, which published cores up to v0.9.18 do not have; the template now carries a minimal copy (`test/_port-retry.mjs`, kept compatible with the core's helper; a path outside the template folder is refused by TPL-5). DX-AT-03 reads the core version from its `packages/platform/package.json`: on ≥0.9.18 the core's RLS readiness check must pass; on older cores it may be absent, never anything but `pass` when present. Also: the doctor-ledger test still expected the old name "open-silk checkout" (red on every core since L-325), and the doctor's failure-ledger check asked its four operations one after another, so on a busy machine `run.mjs doctor` passed the 60 s the DX-AT-08 tests allow; the four lookups now run in parallel. Template digest and reuse receipt re-recorded.
 <!-- [2026-12-31 12:56 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slices 9–10 -->
