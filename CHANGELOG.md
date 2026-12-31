@@ -5,6 +5,9 @@
 <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 -->
 - **No free PostgreSQL connection slot answers 503 with a reason (L-380).** SQLSTATE 53300 (`too_many_connections`) now gives 503 `NOT_READY` `DB_TOO_MANY_CONNECTIONS` with what to do, instead of a bare 500 `INTERNAL_ERROR`. New `ERROR_REASONS.DB_TOO_MANY_CONNECTIONS`. LF-11 slice 12: `lf11-pg-slots.test.mjs` (OB15 check).
 
+<!-- [2026-12-31 04:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 H1 RLS-SYSTEM-ROLE (L-331) -->
+- **Only members of the system role can open system scope (L-331, migration 0042).** The runtime role could set `bizcity.tenant_scope = 'all'` itself and see every tenant. Each database now has its own system role; row security honours `all` only for its members (the migrating owner, superusers, the `<runtime role>_sys` login that `migrate` creates). `withSystemScope` switches to a member for its own queries; without one it answers `NOT_READY` / `SYSTEM_SCOPE_NOT_MEMBER`. Runtime-login installs: keep `APP_RUNTIME_PASSWORD` where `migrate` reads it. See UPGRADING-AFTER-0.9.18, Security fixes.
+
 <!-- [2026-12-31 05:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-332 -->
 - **LF-11 app-kill test green again (L-332, test only).** It killed the app a fixed 150 ms after starting 30 sign-ins, but one sign-in takes about 270–350 ms on the dev machine, so none was answered before the kill and main was red. It now kills after the first answered sign-in (bounded 30 s), with every assert and count kept and one more: the kill comes mid-traffic.
 

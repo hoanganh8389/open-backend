@@ -585,6 +585,18 @@
     },
     {
       "date": "2026-12-31",
+      "reason": "H1 / L-331 (OB-L3, owner-approved 2026-12-31): env thêm DB_SYSTEM_URL (tuỳ chọn) — đăng nhập hệ thống cho withSystemScope; chỉ cộng thêm khoá, client cũ không đổi; chỉ ghi lại hai mục này",
+      "them": 0,
+      "doi": 2,
+      "doiVD": [
+        "platform/config/env#checkEnv",
+        "platform/config/env#env"
+      ],
+      "mat": [],
+      "goi": "platform"
+    },
+    {
+      "date": "2026-12-31",
       "reason": "LF-11 slice 12 / L-380 (OB-L4, OB-L0 2026-12-31): ERROR_REASONS thêm DB_TOO_MANY_CONNECTIONS (SQLSTATE 53300) — chỉ cộng thêm khoá, client cũ không đổi; chỉ ghi lại mục này",
       "them": 0,
       "doi": 1,
@@ -753,8 +765,8 @@
       "usedBy": [
         "open-ketoan"
       ],
-      "sig": "(source: ProcessEnv): ZodSafeParseResult<{ NODE_ENV: \"development\" | \"test\" | \"production\"; PORT: number; AUTO_MIGRATE: \"0\" | \"1\"; ENABLED_MODULES: string; BIZCITY_DEV_MODULES: boolean; HOST: string; DATABASE_URL: string; DB_CONNECT_TIMEOUT_MS: number; DB_STATEMENT_TIMEOUT_MS: number; DB_QUERY_TIMEOUT_MS: number; DB_READY_TIMEOUT_MS: number; JWT_SECRET: string; JWT_TTL_HOURS: number; CORS_ORIGINS: string; ADDINS: string; ENV_LABEL: string; LOG_LEVEL: \"info\" | \"warn\" | \"error\" | \"fatal\" | \"debug\" | \"trace\"; LOG_DIR: string; LOG_FILE_LEVEL: \"info\" | \"warn\" | \"error\" | \"fatal\"; METRICS_TOKEN: string; OTEL_EXPORTER_OTLP_ENDPOINT: string; OTEL_SDK_DISABLED: \"\" | \"true\" | \"false\"; OTEL_SERVICE_NAME: string; INSPECTOR: \"\" | \"off\" | \"dev\" | \"sampled\"; INSPECTOR_DUP_MIN: number; CACHE: \"\" | \"off\" | \"on\"; DEVTOOLS_TEMPO_URL: string; DEVTOOLS_LOKI_URL: string; DEVTOOLS_PROMETHEUS_URL: string; DEVTOOLS_ALERTMANAGER_URL: string; DEVTOOLS_GRAFANA_URL: string; DEVTOOLS_OPS: \"\" | \"true\" | \"false\"; BUG_REPORT_URL: string; WP_SSO_SECRET: string; WP_SSO_TENANT: string; WP_SSO_LOGIN_URL: string; WP_SSO_AUD: string; WP_SSO_REQUIRE_SUB: \"0\" | \"1\"; WP_EMBED_URL: string; WP_ADMIN_URL: string; DOANHNGHIEP_API_KEY: string; TAX_LOOKUP: \"off\" | \"on\"; SITE_MODE: \"single\" | \"multi\"; SITE_TEMPLATE_DB: string; SITE_APP_PARENT_ROLE: string; BIZCITY_SECRETS_KEY: string; BIZCITY_INSTANCE: string; BIZCITY_MODULES_DIR?: string; DB_SET_ROLE?: string; CONTROL_DATABASE_URL?: string; SITE_SECRET_KEY?: string; PROVISION_DATABASE_URL?: string; SITE_ADMIN_HOST?: string; SITE_BACKUP_DIR?: string; }>",
-      "fp": "d79f1b814b46"
+      "sig": "(source: ProcessEnv): ZodSafeParseResult<{ NODE_ENV: \"development\" | \"test\" | \"production\"; PORT: number; AUTO_MIGRATE: \"0\" | \"1\"; ENABLED_MODULES: string; BIZCITY_DEV_MODULES: boolean; HOST: string; DATABASE_URL: string; DB_CONNECT_TIMEOUT_MS: number; DB_STATEMENT_TIMEOUT_MS: number; DB_QUERY_TIMEOUT_MS: number; DB_READY_TIMEOUT_MS: number; JWT_SECRET: string; JWT_TTL_HOURS: number; CORS_ORIGINS: string; ADDINS: string; ENV_LABEL: string; LOG_LEVEL: \"error\" | \"fatal\" | \"warn\" | \"info\" | \"debug\" | \"trace\"; LOG_DIR: string; LOG_FILE_LEVEL: \"error\" | \"fatal\" | \"warn\" | \"info\"; METRICS_TOKEN: string; OTEL_EXPORTER_OTLP_ENDPOINT: string; OTEL_SDK_DISABLED: \"\" | \"true\" | \"false\"; OTEL_SERVICE_NAME: string; INSPECTOR: \"\" | \"off\" | \"dev\" | \"sampled\"; INSPECTOR_DUP_MIN: number; CACHE: \"\" | \"off\" | \"on\"; DEVTOOLS_TEMPO_URL: string; DEVTOOLS_LOKI_URL: string; DEVTOOLS_PROMETHEUS_URL: string; DEVTOOLS_ALERTMANAGER_URL: string; DEVTOOLS_GRAFANA_URL: string; DEVTOOLS_OPS: \"\" | \"true\" | \"false\"; BUG_REPORT_URL: string; WP_SSO_SECRET: string; WP_SSO_TENANT: string; WP_SSO_LOGIN_URL: string; WP_SSO_AUD: string; WP_SSO_REQUIRE_SUB: \"0\" | \"1\"; WP_EMBED_URL: string; WP_ADMIN_URL: string; DOANHNGHIEP_API_KEY: string; TAX_LOOKUP: \"off\" | \"on\"; SITE_MODE: \"single\" | \"multi\"; SITE_TEMPLATE_DB: string; SITE_APP_PARENT_ROLE: string; BIZCITY_SECRETS_KEY: string; BIZCITY_INSTANCE: string; BIZCITY_MODULES_DIR?: string; DB_SET_ROLE?: string; DB_SYSTEM_URL?: string; CONTROL_DATABASE_URL?: string; SITE_SECRET_KEY?: string; PROVISION_DATABASE_URL?: string; SITE_ADMIN_HOST?: string; SITE_BACKUP_DIR?: string; }>",
+      "fp": "aa0ce8e1a73e"
     },
     {
       "key": "platform/config/env#decodeSecretsKey",
@@ -771,8 +783,8 @@
         "open-cake",
         "open-ketoan"
       ],
-      "sig": "{ NODE_ENV: \"development\" | \"test\" | \"production\"; PORT: number; AUTO_MIGRATE: \"0\" | \"1\"; ENABLED_MODULES: string; HOST: string; DATABASE_URL: string; DB_CONNECT_TIMEOUT_MS: number; DB_STATEMENT_TIMEOUT_MS: number; DB_QUERY_TIMEOUT_MS: number; DB_READY_TIMEOUT_MS: number; JWT_SECRET: string; JWT_TTL_HOURS: number; CORS_ORIGINS: string; ADDINS: string; ENV_LABEL: string; LOG_LEVEL: \"info\" | \"warn\" | \"error\" | \"fatal\" | \"debug\" | \"trace\"; LOG_DIR: string; LOG_FILE_LEVEL: \"info\" | \"warn\" | \"error\" | \"fatal\"; METRICS_TOKEN: string; OTEL_EXPORTER_OTLP_ENDPOINT: string; OTEL_SDK_DISABLED: \"\" | \"true\" | \"false\"; OTEL_SERVICE_NAME: string; INSPECTOR: \"\" | \"off\" | \"dev\" | \"sampled\"; INSPECTOR_DUP_MIN: number; CACHE: \"\" | \"off\" | \"on\"; DEVTOOLS_TEMPO_URL: string; DEVTOOLS_LOKI_URL: string; DEVTOOLS_PROMETHEUS_URL: string; DEVTOOLS_ALERTMANAGER_URL: string; DEVTOOLS_GRAFANA_URL: string; DEVTOOLS_OPS: \"\" | \"true\" | \"false\"; BUG_REPORT_URL: string; WP_SSO_SECRET: string; WP_SSO_TENANT: string; WP_SSO_LOGIN_URL: string; WP_SSO_AUD: string; WP_SSO_REQUIRE_SUB: \"0\" | \"1\"; WP_EMBED_URL: string; WP_ADMIN_URL: string; DOANHNGHIEP_API_KEY: string; TAX_LOOKUP: \"off\" | \"on\"; SITE_MODE: \"single\" | \"multi\"; SITE_TEMPLATE_DB: string; SITE_APP_PARENT_ROLE: string; BIZCITY_DEV_MODULES?: boolean; BIZCITY_MODULES_DIR?: string; DB_SET_ROLE?: string; CONTROL_DATABASE_URL?: string; SITE_SECRET_KEY?: string; PROVISION_DATABASE_URL?: string; SITE_ADMIN_HOST?: string; SITE_BACKUP_DIR?: string; BIZCITY_SECRETS_KEY?: string; BIZCITY_INSTANCE?: string; } & AppEnv",
-      "fp": "1f04b0ad86c7"
+      "sig": "{ NODE_ENV: \"development\" | \"test\" | \"production\"; PORT: number; AUTO_MIGRATE: \"0\" | \"1\"; ENABLED_MODULES: string; HOST: string; DATABASE_URL: string; DB_CONNECT_TIMEOUT_MS: number; DB_STATEMENT_TIMEOUT_MS: number; DB_QUERY_TIMEOUT_MS: number; DB_READY_TIMEOUT_MS: number; JWT_SECRET: string; JWT_TTL_HOURS: number; CORS_ORIGINS: string; ADDINS: string; ENV_LABEL: string; LOG_LEVEL: \"error\" | \"fatal\" | \"warn\" | \"info\" | \"debug\" | \"trace\"; LOG_DIR: string; LOG_FILE_LEVEL: \"error\" | \"fatal\" | \"warn\" | \"info\"; METRICS_TOKEN: string; OTEL_EXPORTER_OTLP_ENDPOINT: string; OTEL_SDK_DISABLED: \"\" | \"true\" | \"false\"; OTEL_SERVICE_NAME: string; INSPECTOR: \"\" | \"off\" | \"dev\" | \"sampled\"; INSPECTOR_DUP_MIN: number; CACHE: \"\" | \"off\" | \"on\"; DEVTOOLS_TEMPO_URL: string; DEVTOOLS_LOKI_URL: string; DEVTOOLS_PROMETHEUS_URL: string; DEVTOOLS_ALERTMANAGER_URL: string; DEVTOOLS_GRAFANA_URL: string; DEVTOOLS_OPS: \"\" | \"true\" | \"false\"; BUG_REPORT_URL: string; WP_SSO_SECRET: string; WP_SSO_TENANT: string; WP_SSO_LOGIN_URL: string; WP_SSO_AUD: string; WP_SSO_REQUIRE_SUB: \"0\" | \"1\"; WP_EMBED_URL: string; WP_ADMIN_URL: string; DOANHNGHIEP_API_KEY: string; TAX_LOOKUP: \"off\" | \"on\"; SITE_MODE: \"single\" | \"multi\"; SITE_TEMPLATE_DB: string; SITE_APP_PARENT_ROLE: string; BIZCITY_DEV_MODULES?: boolean; BIZCITY_MODULES_DIR?: string; DB_SET_ROLE?: string; DB_SYSTEM_URL?: string; CONTROL_DATABASE_URL?: string; SITE_SECRET_KEY?: string; PROVISION_DATABASE_URL?: string; SITE_ADMIN_HOST?: string; SITE_BACKUP_DIR?: string; BIZCITY_SECRETS_KEY?: string; BIZCITY_INSTANCE?: string; } & AppEnv",
+      "fp": "f962fd30daa3"
     },
     {
       "key": "platform/config/env#EnvError",
