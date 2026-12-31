@@ -2,6 +2,8 @@
 
 ## [Chưa phát hành]
 
+<!-- [2026-12-31 09:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 -->
+- **The web-shell test suite runs in the merge gate (L-386).** #1329 added the i18n key `sync.peer.firstPacketHint`, which breaks the snake_case key rule, so `i18n-shell.test` went red on main while the gate stayed green: the gate ran no web-shell node tests. The key is now `sync.peer.first_packet_hint` (vi, en, sync-peers), and the new gate step `kiem-web-shell-test` runs all of `packages/web-shell/test` on the test database (673 tests, ~150 s); missing `TEST_DATABASE_URL` or skipped tests give SKIP, never PASS.
 <!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 -->
 - **Instance state follows the database with no outside probe (L-345).** `createServer` now runs its bounded readiness check in the background every `READY_TICK_MS` (default 30000 ms, `0` = off), so `server.status().state` moves READY ⇄ DEGRADED even when nothing polls `/system/health/ready`. One tick at a time, unref'd, stopped by `close()`. LF-11 slice 11: `lf11-ready-tick.test.mjs` (OB15 check).
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
