@@ -2,6 +2,9 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2 + hypothesis) -->
+- **Compose tests no longer leave a stack when the run is cut short (L-388, second finding).** `rtlogin-compose`, `ob15-compose` and the compose part of `backup-guide` took their stack down only in `finally`, so a stopped gate left it running. Every compose test now uses `packages/server/test/fixtures/compose-stack.mjs` (moved from `lf11-compose-proxy`): teardown from `finally` or from the exit / signal hook, and a sweep of the test's own stacks older than 2 h at the next start (project prefix AND the test's temp dir; nothing else is touched).
+
 <!-- [2026-12-31 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 -->
 - **A failed database suite in `kiem-uif` leaves its output behind (L-388).** `runDbSuite` kept only the TAP counts, so a gate run where `item-business-app` stopped after one test gave no reason. The scoring now lives in `tools/lib/db-suite.mjs`: a timeout kill is its own named failure ("hết giờ sau N s"), never a red test, and every FAIL writes a JSON file (stdout, stderr, status, signal, error, elapsed time) to the machine's temp dir `kiem-uif-bang-chung/` and prints its path. The 240 s cap is unchanged.
 
