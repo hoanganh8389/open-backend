@@ -120,15 +120,7 @@ export async function siteCommand(argv: string[], o: SiteCliOptions = {}): Promi
     if (drain !== undefined && !(Number.isFinite(drain) && drain >= 0)) { console.error('--drain-seconds phải là số giây ≥ 0'); return 2; }
     let report: SiteMigrateReport;
     try {
-      report = await migrateSites({
-        ...(slugs.length ? { slugs } : {}),
-        ...(o.migrateExtras ? { extra: o.migrateExtras } : {}),
-        ...(o.migratePending ? { extraPending: o.migratePending } : {}), // [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
-        ...(typeof args['backup-dir'] === 'string' ? { backupDir: args['backup-dir'] } : {}),
-        skipBackup: args['skip-backup'] === true,
-        ...(drain !== undefined ? { drainMs: drain * 1000 } : {}),
-        log: json ? () => {} : (m) => console.log(m),
-      });
+      report = await migrateSites(migrateOptions(args, o, { slugs, drain, json }));
     } catch (err) {
       if (err instanceof SiteMigrateError) { console.error(`✗ ${err.code}: ${err.message}`); return 1; }
       throw err;
@@ -232,6 +224,19 @@ export async function siteCommand(argv: string[], o: SiteCliOptions = {}): Promi
   }
   console.error('Lệnh: site create --slug <ten> --domain <ten.mien> [--name …] [--email …] [--json] | site list [--json] | site key-create --label … [--ips …] [--json] | site migrate (--all | --slug a,b) [--skip-backup] [--json] | site backup (--all | --slug a,b) [--keep N] [--json] | site backups [--slug a] | site restore --slug a --backup <mã> --yes');
   return 2;
+}
+
+// [2026-12-31 09:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 — lean: the options of `site migrate`, out of the command switch (no behaviour change)
+function migrateOptions(args: Args, o: SiteCliOptions, { slugs, drain, json }: { slugs: string[]; drain: number | undefined; json: boolean }): Parameters<typeof migrateSites>[0] {
+  return {
+    ...(slugs.length ? { slugs } : {}),
+    ...(o.migrateExtras ? { extra: o.migrateExtras } : {}),
+    ...(o.migratePending ? { extraPending: o.migratePending } : {}), // [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
+    ...(typeof args['backup-dir'] === 'string' ? { backupDir: args['backup-dir'] } : {}),
+    skipBackup: args['skip-backup'] === true,
+    ...(drain !== undefined ? { drainMs: drain * 1000 } : {}),
+    log: json ? () => {} : (m) => console.log(m),
+  };
 }
 
 function printReport(r: SiteMigrateReport): void {

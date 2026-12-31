@@ -145,6 +145,41 @@ async function freshness(r: Row, required: string, opts: MigrateSitesOptions): P
 }
 const MODULE_PENDING_HINT = 'migrateSites was given extra without extraPending, so pending module migrations cannot be seen: every site ran backup + upgrading + extra. Pass extraPending (site CLI: migratePending), e.g. built from pendingModuleMigrations, so up-to-date sites are left alone.';
 
+// [2026-12-31 09:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 — lean: out of migrateSites, no behaviour change
+async function migrateTemplate(templateDb: string | undefined, opts: MigrateSitesOptions, log: (m: string) => void): Promise<string[]> {
+  if (!templateDb) return [];
+  try {
+    const url = adminUrlFor(templateDb);
+    const applied = await runMigrations(log, { connectionString: url, ...(opts.dir ? { dir: opts.dir } : {}) });
+    if (opts.extra) applied.push(...await opts.extra(url, log));
+    log(`Database mẫu ${templateDb}: ${applied.length ? `áp ${applied.length} migration` : 'đã mới nhất'}`);
+    return applied;
+  } catch (err) {
+    throw new SiteMigrateError('SITE_TEMPLATE_MIGRATION_FAILED', `Database mẫu ${templateDb} nâng lỗi — không site nào bị chạm: ${shortError(err)}`, { cause: err });
+  }
+}
+// [2026-12-31 09:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 — lean: out of migrateSites, no behaviour change
+async function sortByFreshness(chosen: Row[], required: string, opts: MigrateSitesOptions): Promise<{ results: SiteMigrateResult[]; todo: Row[]; unknown: Set<string> }> {
+  const results: SiteMigrateResult[] = [];
+  const todo: Row[] = [];
+  const unknown = new Set<string>();
+  for (const r of chosen) {
+    const f = await freshness(r, required, opts);
+    if (f === 'up-to-date') results.push({ slug: r.slug, siteId: r.id, outcome: 'up-to-date', applied: [], schemaVersion: r.schema_version });
+    else { todo.push(r); if (f === 'MODULE_PENDING_UNKNOWN') unknown.add(r.id); }
+  }
+  return { results, todo, unknown };
+}
+const startResult = (r: Row, unknown: ReadonlySet<string>): SiteMigrateResult =>
+  ({ slug: r.slug, siteId: r.id, outcome: 'failed', applied: [], schemaVersion: r.schema_version, ...(unknown.has(r.id) ? { reason: 'MODULE_PENDING_UNKNOWN' as const } : {}) });
+function finalReport(results: SiteMigrateResult[], unknown: ReadonlySet<string>, { required, template, log }: { required: string; template: SiteMigrateReport['template']; log: (m: string) => void }): SiteMigrateReport {
+  invalidateSiteCache();
+  results.sort((a, b) => a.slug.localeCompare(b.slug));
+  const notes = unknown.size ? [{ code: 'MODULE_PENDING_UNKNOWN', hint: MODULE_PENDING_HINT }] : [];
+  if (notes.length) log(`MODULE_PENDING_UNKNOWN: ${MODULE_PENDING_HINT}`);
+  return { required, template, sites: results, failed: results.filter((x) => x.outcome === 'failed').length, ...(notes.length ? { notes } : {}) };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -181,27 +216,10 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
 
   // 1. database mẫu
   const { templateDb } = provisionerConfig();
-  let templateApplied: string[] = [];
-  if (templateDb) {
-    try {
-      const url = adminUrlFor(templateDb);
-      templateApplied = await runMigrations(log, { connectionString: url, ...(opts.dir ? { dir: opts.dir } : {}) });
-      if (opts.extra) templateApplied.push(...await opts.extra(url, log));
-      log(`Database mẫu ${templateDb}: ${templateApplied.length ? `áp ${templateApplied.length} migration` : 'đã mới nhất'}`);
-    } catch (err) {
-      throw new SiteMigrateError('SITE_TEMPLATE_MIGRATION_FAILED', `Database mẫu ${templateDb} nâng lỗi — không site nào bị chạm: ${shortError(err)}`, { cause: err });
-    }
-  }
+  const templateApplied = await migrateTemplate(templateDb, opts, log);
 
   // 2–3. site cần nâng → upgrading
-  const results: SiteMigrateResult[] = [];
-  const todo: Row[] = [];
-  const unknown = new Set<string>(); // [2026-12-31 09:33 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
-  for (const r of chosen) {
-    const f = await freshness(r, required, opts);
-    if (f === 'up-to-date') results.push({ slug: r.slug, siteId: r.id, outcome: 'up-to-date', applied: [], schemaVersion: r.schema_version });
-    else { todo.push(r); if (f === 'MODULE_PENDING_UNKNOWN') unknown.add(r.id); }
-  }
+  const { results, todo, unknown } = await sortByFreshness(chosen, required, opts); // [2026-12-31 09:33 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case)
   if (todo.length) {
     await ctl.query(
       `UPDATE sites SET resume_status = CASE WHEN status IN ('active', 'suspended') THEN status ELSE coalesce(resume_status, 'active') END,
@@ -219,7 +237,7 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
 
   // 4. từng site
   for (const r of todo) {
-    const res: SiteMigrateResult = { slug: r.slug, siteId: r.id, outcome: 'failed', applied: [], schemaVersion: r.schema_version, ...(unknown.has(r.id) ? { reason: 'MODULE_PENDING_UNKNOWN' as const } : {}) };
+    const res = startResult(r, unknown);
     const url = adminUrlFor(r.db_name);
     try {
       if (backup) {
@@ -250,9 +268,5 @@ export async function migrateSites(opts: MigrateSitesOptions = {}): Promise<Site
     }
     results.push(res);
   }
-  invalidateSiteCache();
-  results.sort((a, b) => a.slug.localeCompare(b.slug));
-  const notes = unknown.size ? [{ code: 'MODULE_PENDING_UNKNOWN', hint: MODULE_PENDING_HINT }] : [];
-  if (notes.length) log(`MODULE_PENDING_UNKNOWN: ${MODULE_PENDING_HINT}`);
-  return { required, template: { db: templateDb ?? '', applied: templateApplied }, sites: results, failed: results.filter((x) => x.outcome === 'failed').length, ...(notes.length ? { notes } : {}) };
+  return finalReport(results, unknown, { required, template: { db: templateDb ?? '', applied: templateApplied }, log });
 }
