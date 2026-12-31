@@ -11,6 +11,7 @@ try {
   let data;
   if (arg.op === 'create') data = await S.createBackup({ dir: arg.dir, keep: arg.keep, prefix: arg.prefix, lock: arg.lock ?? null, tools, ...(arg.now ? { now: () => new Date(arg.now) } : {}) });
   else if (arg.op === 'check') data = await S.checkBackup(arg.file);
+  else if (arg.op === 'migrate') data = await S.migrate(); // [2026-12-31 05:43 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C — migrate as this DATABASE_URL (the README owner)
   else data = await S.verifyBackup({ file: arg.file, adminUrl: arg.adminUrl, verify: arg.verify ?? null, lock: arg.lock ?? null, toolsModule: TOOLS, keepDatabase: !!arg.keepDatabase });
   out = { ok: true, data };
 } catch (e) {

@@ -20,6 +20,8 @@
 import type { Call } from './components.js';
 // [2026-12-03 12:04 AM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-2 — câu lỗi phía trình khách qua khoá `shell` (HttpCallOptions.t / tham số `t`, mặc định tiếng Việt)
 import { shellT, type ShellT } from './i18n-core.js';
+// [2026-12-31 08:26 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 — mỗi lỗi máy chủ trả về được ghi vào kho mã tra cứu của tab (huy hiệu lỗi kỹ thuật trên thanh Bàn soi đọc ở đó)
+import { docMaLoi, khoMaTraCuu } from './ma-tra-cuu-model.js';
 
 /**
  * HTTP route of one action: method, path template with `:param` placeholders, and optional `write` flag overriding the method-based default.
@@ -47,12 +49,36 @@ export interface HttpCallOptions {
   t?: ShellT;
 }
 /**
- * Error shape thrown by the HTTP action client: `code`, `message`, optional `details` and `requestId`, and HTTP `status` (0 for client-side errors).
+ * Error shape thrown by the HTTP action client: `code`, `message`, optional `details`, `requestId` and `traceId`, and HTTP `status` (0 for client-side errors).
  * @bizcity-role CTR INT
  */
-export interface CallError { code: string; message: string; details?: Record<string, unknown>; requestId?: string; status: number }
+// [2026-12-31 08:26 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 — traceId (tuỳ chọn) của phong bì lỗi — trước đây bị bỏ, nên "Mở lượt" của Bàn soi không có lượt để mở
+export interface CallError { code: string; message: string; details?: Record<string, unknown>; requestId?: string; traceId?: string; status: number }
 
 const PARAM = /:([A-Za-z_][A-Za-z0-9_]*)/g;
+
+// [2026-12-31 08:26 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 — chỉ mã (D019-6): đường dẫn API + màn đã làm sạch, không câu máy chủ
+function ghiMaLoi(req: { method: string; url: string }, res: Response, error: unknown): void {
+  let headerRequestId: string | null = null;
+  try { headerRequestId = res.headers?.get?.('x-request-id') ?? null; } catch { /* header không đọc được: bỏ */ }
+  const path = new URL(req.url, 'http://x.invalid').pathname;
+  khoMaTraCuu.ghi(docMaLoi({ status: res.status, method: req.method, path, screen: globalThis.location?.pathname ?? '/', error: error as Parameters<typeof docMaLoi>[0]['error'], headerRequestId }));
+}
+
+type Envelope = { ok?: boolean; data?: unknown; error?: Partial<CallError> };
+// [2026-12-31 08:26 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 — đọc phong bì tách khỏi createHttpCall (trả nợ độ phức tạp của hàm trả về; hành vi như cũ)
+async function unwrapResponse(req: { method: string; url: string }, res: Response, t: ShellT): Promise<unknown> {
+  let env: Envelope | null = null;
+  try { env = await res.json(); } catch { env = null; }
+  if (!env || typeof env !== 'object') {
+    ghiMaLoi(req, res, null);
+    throw Object.assign(new Error(t('client.not_json', { status: res.status })), { code: 'NETWORK_ERROR', status: res.status } satisfies Partial<CallError>);
+  }
+  if (env.ok !== false && res.ok) return env.data;
+  const e = env.error ?? {};
+  ghiMaLoi(req, res, e);
+  throw Object.assign(new Error(e.message ?? t('client.http_error', { status: res.status })), { code: e.code ?? 'INTERNAL_ERROR', details: e.details, requestId: e.requestId, ...(e.traceId ? { traceId: e.traceId } : {}), status: res.status });
+}
 
 /**
  * Dựng yêu cầu HTTP cho một lời gọi action (hàm thuần — test được không cần mạng).
@@ -91,15 +117,6 @@ export function createHttpCall(routes: ActionRoutes, opts: HttpCallOptions = {})
     const write = route.write ?? route.method !== 'GET';
     const headers: Record<string, string> = { accept: 'application/json', ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(write ? { 'idempotency-key': key() } : {}), ...opts.headers?.() };
     const res = await f(req.url, { method: req.method, headers, ...(req.body !== undefined ? { body: req.body } : {}) });
-    let env: { ok?: boolean; data?: unknown; error?: Partial<CallError> } | null = null;
-    try { env = await res.json(); } catch { env = null; }
-    if (!env || typeof env !== 'object') {
-      throw Object.assign(new Error(t('client.not_json', { status: res.status })), { code: 'NETWORK_ERROR', status: res.status } satisfies Partial<CallError>);
-    }
-    if (env.ok === false || !res.ok) {
-      const e = env.error ?? {};
-      throw Object.assign(new Error(e.message ?? t('client.http_error', { status: res.status })), { code: e.code ?? 'INTERNAL_ERROR', details: e.details, requestId: e.requestId, status: res.status });
-    }
-    return env.data;
+    return unwrapResponse(req, res, t);
   };
 }
