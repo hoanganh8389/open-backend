@@ -6,7 +6,7 @@ Mỗi việc: giữ chỗ ở CLAIMS trước, một PR ngắn. Effort: S (một
 
 | # | Việc | File | Lane | Baseline → nghiệm thu | Test | Rủi ro / lùi | Effort |
 |---|---|---|---|---|---|---|---|
-| SW-1 | Gộp vòng đọc tar — **đã làm, chưa mở PR** | `cli/src/release-check.mjs` | R | 2 vòng chép → 1; −5 dòng | 58 ca trước = sau (55 qua, 3 bỏ qua); 196 tar cho kết quả giống hệt | thấp; revert một tệp | S |
+| SW-1 | Gộp vòng đọc tar — **đã làm, PR #1387** | `cli/src/release-check.mjs` | R | 2 vòng chép → 1; −5 dòng | 58 ca trước = sau (55 qua, 3 bỏ qua); 196 tar cho kết quả giống hệt | thấp; revert một tệp | S |
 | SW-2 | jscpd đọc thêm `javascript,jsx` (**đổi chính sách ⇒ chủ duyệt**) | `bizcity.code-quality.json`, `tools/lean-code/no.json` | R / OB-L2 | clone JS production 0 sau SW-1; `policy_hash` đổi ⇒ dựng lại sổ có review, không thêm mục clone | `probe.mjs`: JS↔JS phải bị bắt | cổng BỊ CHẶN nếu sổ không dựng lại | S |
 | SW-3 | Cổng chặn quét cả clone / vòng **mới** so merge-base (hiện bỏ qua ở `--changed`) | scanner ở bizcity-platform, `tools/kiem-lean-code.mjs` | platform + OB-L2 | clone / vòng mới ⇒ thoát 1; nợ cũ không chặn | fail-before: một clone, một vòng | chậm thêm khoảng 2 phút mỗi lần quét đủ (đo lượt này) | M |
 | SW-4 | Thu sổ nợ 50 mục đã trả (`debt --shrink`) | `tools/lean-code/no.json` | R | 877 → nhỏ hơn, chỉ bớt | `kiem-lean-code` | đụng tệp chung, làm lúc không PR nào sửa sổ | S |
@@ -21,3 +21,11 @@ Chuyển JS → TS: chưa đề xuất. Console được trình duyệt tải th
 
 **Cần chủ quyết:** (a) SW-2 đổi chính sách; (b) SW-3 sửa scanner ở bizcity-platform; (c) 247 nợ mới — giữ cách "trả dần" đã chốt 31/12 (đề xuất), không lập lại sổ để qua cổng.
 **Đề xuất thêm một dòng sổ lỗi** (chưa ghi, cần giữ chỗ): cổng `--changed` và `formats` chỉ TS khiến trùng lặp JS / mới không bị chặn.
+
+## Cập nhật sau lượt đầu
+
+<!-- [2027-01-01 01:43 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
+
+- **SW-2 bị chặn bởi công cụ.** Đổi chính sách ⇒ `policy_hash` đổi ⇒ cổng BỊ CHẶN (R-STD-LCQ-7), mà scanner chỉ có `debt --init` (từ chối khi đã có sổ; xoá sổ rồi init sẽ nuốt nợ mới) và `--shrink`. Cần chủ quyết: thêm ở bizcity-platform một lệnh ghim lại chính sách, giữ nguyên danh sách nợ và chỉ chạy khi chính sách mới không sinh thêm phát hiện so với chính sách cũ.
+- **SW-4 bị chặn.** `debt --shrink` chỉ chạy khi cổng quét đủ ĐẠT; hiện còn nợ mới ngoài sổ.
+- **SW-11 (mới, PR #1388):** tách `parseRoute` / `routeHash` của console — `model.mjs` từ 38 còn 33 phát hiện; 105/105 test console; 600.000 đầu vào đối chiếu giống hệt.
