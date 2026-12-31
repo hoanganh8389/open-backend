@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (lean audit SW-1: one tar walk in `@bizcity/cli`) <!-- [2027-01-01 12:55 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
+
+- `release-check.mjs`: `tarEntries` and `tarListing` share one tar walk (they were a copied loop that the clone check could not see, because it only read TypeScript). Exports and output unchanged (K0).
+
 <!-- [2026-12-30 11:40 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 preview limits (draft) -->
 - **Preview limits stated in the README (owner approved 2027-01-01).** <!-- [2027-01-01 12:22 AM Johnny Chu - Chu Hoàng Anh] OB-L3 G24 — six limits, owner approved 2027-01-01 --> A "Preview limits" section in README.md and README.vi.md lists six limits, each pointing to its evidence; the same list is declared in G24's readme-section source, so that part of G24 checks the README against it.
 
