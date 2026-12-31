@@ -310,17 +310,12 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     throw e;
   }
   const { Fastify, validatorCompiler, serializerCompiler, sql, db, closeDb, pendingMigrations, registerMigrationSources, PLATFORM_MIGRATIONS_DIR,
-    registerRequestContext, registerErrorHandler, authPlugin, mountActions, aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction,
-    planModules, registerModules, MODULE_ACTIONS, moduleHealth, readRegistry, decideLoad, hashModuleDir, moduleDirEscapes } = core;
+    registerRequestContext, registerErrorHandler,
+    planModules, registerModules, moduleHealth, readRegistry, decideLoad, hashModuleDir, moduleDirEscapes } = core;
 
   // [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — khai sai (tên miền, "*", dải quá rộng) ⇒ không khởi động, không đoán
-  const proxies = (() => {
-    const env = process.env.BIZCITY_TRUSTED_PROXIES?.trim();
-    const rate = typeof opts.rateLimit === 'object' ? opts.rateLimit.trustedProxies : undefined; // một danh sách cho cả req.ip lẫn giới hạn tốc độ (OB15-R2)
-    try { return core.parseTrustedProxies(opts.trustedProxies ?? rate ?? (env ? env.split(',') : [])); } catch (e) {
-      throw new UarError('UAR_CONFIG_MISSING', 'trusted proxies are invalid', [(e as Error).message], 'List the IP address or IPv4 CIDR range of each reverse proxy in trustedProxies / BIZCITY_TRUSTED_PROXIES, or leave it empty.');
-    }
-  })();
+  // [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-SERVER-INDEX — the steps of createServer live in module-level helpers below (moved verbatim, same order); behaviour unchanged
+  const proxies = trustedProxiesOf(opts, core);
 
   // Bước 3 — kế hoạch module (thiếu / sai bản / vòng / trùng) ⇒ dừng, không đoán.
   const mods = [...(opts.modules ?? [])];
@@ -328,41 +323,16 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   if (plan.errors.length) throw new UarError('UAR_MODULE_PLAN', 'module plan has errors', plan.errors, 'Fix requires / versions in the listed modules.');
 
   // [2026-12-05 09:10 PM Johnny Chu - Chu Hoàng Anh] UAR-02a — bước 1b: so lockfile (mã module, dấu vân migration, bản lõi) trước khi chạm sổ module.
-  let lockDrift: string[] = [];
-  if (opts.lock) {
-    const actual = await computeLock({ app: opts.lock.app, modules: mods as never, migrations: opts.migrations, ...(opts.distribution !== undefined ? { distribution: opts.distribution } : {}) });
-    lockDrift = verifyLock(opts.lock, actual);
-    if (lockDrift.length && profile === 'production') {
-      await closeDb().catch(() => {});
-      throw new UarError('UAR_LOCK_DRIFT', 'the running code does not match bizcity.lock.json', lockDrift, 'Rebuild the lock (computeLock) from reviewed sources, or deploy the artifact that matches the lock.');
-    }
-  }
+  const lockDrift: string[] = await lockDriftOf(opts, mods, profile, closeDb);
 
   // Bước 6 — module phải ĐÃ CÀI (sổ module_registry) và đúng băm ở production; start không cài.
   const registry = await readRegistry();
   const moduleState: Record<string, string> = {};
   const refused: string[] = [];
   for (const m of plan.order as ServerModule[]) {
-    const key = m.manifest.key;
-    if (!registry?.get(key)) { moduleState[key] = 'not installed'; refused.push(`${key}: not installed`); continue; }
-    // [2026-12-07 03:20 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 — module đã GỠ (status 'disabled', uninstallModules) là ý định của bản cài: không nạp, không phải lỗi
-    //   ⇒ production vẫn khởi động. Trước đây trạng thái chỉ được xét khi module khai `dir` (decideLoad); module không `dir` nạp dù đã tắt ở sổ.
-    const st = registry.get(key)!.status;
-    if (st === 'disabled') { moduleState[key] = 'uninstalled'; continue; }
-    if (st !== 'active') { moduleState[key] = `refused: status ${st}`; refused.push(`${key}: status ${st}`); continue; }
-    // [2026-12-07 09:40 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-05 L-181 — mã module phải nằm trọn trong phần được băm (và trong gốc artifact nếu khai): symlink thoát / thư mục ngoài gốc
-    //   ⇒ production từ chối module đó (băm + lock không phủ phần mã ấy), dev nạp kèm cảnh báo.
-    // [2026-12-26 10:35 PM Johnny Chu - Chu Hoàng Anh] LANES 142 — mọi thư mục migration khai đều phải nằm trong gốc (không chỉ thư mục đầu).
-    const migDirs = (Array.isArray(m.migrations) ? m.migrations : m.migrations === undefined ? [] : [m.migrations]).map((x: URL | string) => (typeof x === 'string' ? x : fileURLToPath(x)));
-    const esc = [...(m.dir ? moduleDirEscapes(m.dir, root) : []), ...migDirs.flatMap((d: string) => (existsSync(d) ? moduleDirEscapes(d, root) : []))];
-    const escWhy = esc.length ? `UAR_MODULE_ESCAPE ${esc.join('; ')}` : null;
-    if (escWhy && profile === 'production') { moduleState[key] = `refused: ${escWhy}`; refused.push(`${key}: ${escWhy}`); continue; }
-    if (m.dir) {
-      const d = decideLoad(key, hashModuleDir(m.dir), registry, profile === 'production');
-      const warn = [d.warning, escWhy].filter(Boolean).join('; ');
-      moduleState[key] = d.load ? (warn ? `loaded (warning: ${warn})` : 'loaded') : `refused: ${d.warning ?? d.result}`;
-      if (!d.load) refused.push(`${key}: ${d.warning ?? d.result}`);
-    } else moduleState[key] = escWhy ? `loaded (warning: ${escWhy})` : 'loaded';
+    const v = moduleVerdict(m, registry, { root, production: profile === 'production', decideLoad, hashModuleDir, moduleDirEscapes });
+    moduleState[m.manifest.key] = v.state;
+    if (v.refused) refused.push(v.refused);
   }
   if (refused.length && profile === 'production') {
     await closeDb().catch(() => {});
@@ -376,42 +346,17 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   core.markModulesUnloaded(unloadedKeys);
   // [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — what did not load, for core.module.list: planned modules refused or not installed (an uninstalled one is intent, not listed), then lock entries
   //   (`<root>/module-artifacts.lock.json`) the app did not hand over, with the app's reason when it gave one
-  {
-    const skippedWhy = new Map((opts.skippedModules ?? []).map((x) => [x.key, x.reason]));
-    const shaOf = (m: ServerModule): string | undefined => { const a = (m as { artifact?: { sha256?: unknown } }).artifact; return typeof a?.sha256 === 'string' ? a.sha256 : undefined; };
-    const notLoaded: { key: string; source: 'static' | 'artifact'; version?: string; sha256?: string; reason: string }[] = [];
-    for (const m of plan.order as ServerModule[]) {
-      const key = m.manifest.key; const state = moduleState[key] ?? '';
-      if (state.startsWith('loaded') || state === 'uninstalled') continue;
-      const sha = shaOf(m);
-      notLoaded.push({ key, source: sha ? 'artifact' : 'static', version: m.manifest.version, ...(sha ? { sha256: sha } : {}), reason: state });
-    }
-    const seen = new Set((plan.order as ServerModule[]).map((m) => m.manifest.key));
-    let lock: { modules?: { key?: unknown; version?: unknown; sha256?: unknown }[] } = {};
-    const lockFile = root ? path.join(root, 'module-artifacts.lock.json') : undefined;
-    if (lockFile && existsSync(lockFile)) { try { lock = JSON.parse(readFileSync(lockFile, 'utf8')); } catch { lock = {}; } }
-    for (const e of Array.isArray(lock.modules) ? lock.modules : []) {
-      if (typeof e?.key !== 'string' || seen.has(e.key)) continue;
-      seen.add(e.key);
-      notLoaded.push({ key: e.key, source: 'artifact', ...(typeof e.version === 'string' ? { version: e.version } : {}), ...(typeof e.sha256 === 'string' ? { sha256: e.sha256 } : {}),
-        reason: skippedWhy.get(e.key) ?? 'listed in module-artifacts.lock.json but not passed to createServer' });
-    }
-    for (const [key, reason] of skippedWhy) if (!seen.has(key)) { seen.add(key); notLoaded.push({ key, source: 'artifact', reason }); }
-    core.setModuleLoadReport({ notLoaded });
-  }
+  core.setModuleLoadReport({ notLoaded: notLoadedReport(plan.order as ServerModule[], moduleState, root, opts.skippedModules ?? []) });
 
   // Bước 7–8 — lắp Fastify từ mảnh lõi.
   // [2026-12-06 01:10 AM Johnny Chu - Chu Hoàng Anh] UAR-01b — truy vết bật TRƯỚC khi tạo Fastify (undici gắn lúc initTracing); lỗi ở đây thì pool chưa mở thêm gì ngoài pool của lõi.
   for (const l of opts.loops ?? []) core.registerEventLoop(l); // trước start: startEventRuntime chụp danh sách vòng lúc khởi động
   if (opts.tracing !== false) core.initTracing();
   const service = opts.service ?? opts.lock?.app.id ?? 'app';
-  const loggerOpt = opts.logger === true
-    ? (() => { const lo = core.loggerOptions({ service, level: process.env.LOG_LEVEL ?? 'info', dir: process.env.LOG_DIR }); return opts.version && 'base' in lo && lo.base ? { ...lo, base: { ...lo.base, version: opts.version } } : lo; })()
-    : (opts.logger ?? false);
+  const loggerOpt = loggerOptionOf(opts, core, service);
   // [2026-12-29 09:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 FSTDEP023 — tắt log yêu cầu của Fastify (lõi tự ghi 'xong yêu cầu') qua logController, không qua tuỳ chọn gốc
   //   disableRequestLogging (Fastify 5.12 cảnh báo FSTDEP023, Fastify 6 bỏ). Hành vi như cũ; Fastify không có LogController (bản cũ hơn) ⇒ quay về tuỳ chọn cũ.
-  const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
-  const quietRequests = opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
+  const quietRequests = quietRequestsOf(opts, Fastify);
   const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
   // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — this server's own module record: its registry index and lock digest leave out modules only another server in the process loaded
   core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, registry ? [...registry.keys()] : []); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
@@ -434,59 +379,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       if (Date.now() - schemaCheckedAt > SCHEMA_RECHECK_MS) await recheckSchema();
       if (schemaHold) throw core.Errors.notReady(schemaHold, { reason: 'UAR_SCHEMA_PENDING' });
     });
-    if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
-    // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 — gắn TRƯỚC authPlugin: kiểm IP của khách chạy trước xác thực, kiểm người gọi / đơn vị chạy sau
-    if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
-    await app.register(authPlugin);
-    // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
-    // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — bind THIS server's profile / migrations / collectionsDir before the console migration actions are mounted
-    if (opts.console) (await import('@bizcity/platform/core/migration-console')).bindMigrationConsole(app as never,
-      { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
-      { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
-    const userAdminOn = opts.auth === true && opts.userAdmin !== false; // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles
-    const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
-    const actions = [aboutMetaAction, screensMetaAction, menuMetaAction, entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
-      ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read')),
-      ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
-      ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — key management with sign-in (opt out: apiKeys: false); an app that mounts its own copy keeps it
-      ...(opts.auth === true && opts.apiKeys !== false ? (await import('@bizcity/platform/core/api-key-actions')).API_KEY_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — users + roles with sign-in (opt out: userAdmin: false); an app that mounts its own copy keeps it
-      ...(userAdminOn ? (await import('@bizcity/platform/core/users-admin-actions')).USER_ADMIN_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      ...(userAdminOn ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
-      //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
-      // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — the console subset only when the full role set is not mounted (one copy of each action)
-      ...(opts.console && !userAdminOn ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
-      // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
-      // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
-      ...(opts.console ? (await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-30 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — console on ⇒ the core's READ event inspection set (core.events.dead, core.events.recent; reports:read, no MCP / assistant),
-      //   mounted on purpose (OB-L3 #1242 / #1243); EVENTS_ACTIONS (status / replay) stays the app's choice; an app action with the same id wins
-      ...(opts.console ? (await import('@bizcity/platform/core/events-actions')).EVENTS_READ_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
-      ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)
-      ...(opts.files ? (await import('@bizcity/platform/core/file-links-upload')).FILE_LIST_ACTIONS.filter((a) => !own.has(a.id)) : []),
-      ...(opts.notifications ? await notificationActions(own) : []),
-      ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
-    // [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) the file targets + default quota of THIS server, bound before the actions (core.files.targets / core.files.list read them per request)
-    // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — resolved once here, then the same value goes to bindFileList (now) and mountFileUploads (below)
-    const fileCfg = opts.files ? await fileConfigOf(opts.files) : null;
-    if (fileCfg) (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, fileCfg);
-    // [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG (owner 2026-12-30) — auth on ⇒ register the core session cleanup (core.auth-cleanup) so expired sessions
-    //   are pruned and "Run now" queues without the app calling registerJobs(AUTH_JOBS) (L-294). Same object already registered ⇒ no-op; an app subscriber with the same id wins
-    if (opts.auth === true) await registerAuthCleanup();
-    mountActions(app, actions as never);
-    // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
-    if (fileCfg) await mountFiles(app, fileCfg);
-    if (opts.streams) await mountStreams(app, opts.streams);
-    // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
-    if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
-    // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console off ⇒ no route under /console/ at all
-    // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the console pass is signed with a key derived from JWT_SECRET (admin-only console, hidden for others)
-    if (opts.console) (await import('./console.js')).mountConsole(app, opts.console === true ? {} : opts.console, (await import('@bizcity/platform/config/env')).env.JWT_SECRET);
+    await mountBeforeActions(app, opts, core, { profile, proxies });
+    await mountActionsAndRoutes(app, opts, core, await serverActions(opts, core, okMods));
   } catch (e) { await app.close().catch(() => {}); await closeDb().catch(() => {}); throw e; }
 
   const sources = [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])];
@@ -509,61 +403,14 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const boundedReadiness = (): Promise<{ ok: boolean; checks: Record<string, string> }> => readyWithin(readiness).then((r) => { lastChecks = r.checks; const ev = readinessEvent(state, r.ok && !Object.values(r.checks).some((v) => v.startsWith('warn'))); if (ev) move(ev); return r; });
   async function readiness(): Promise<{ ok: boolean; checks: Record<string, string> }> {
     const checks: Record<string, string> = {};
-    try {
-      const r = (await sql<{ rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean; role: string }>`SELECT r.rolsuper, r.rolbypassrls, r.rolcreaterole, current_user AS role
-        FROM pg_roles r WHERE r.rolname = current_user`.execute(db)).rows[0];
-      checks.database = 'pass';
-      const priv = r && [r.rolsuper && 'superuser', r.rolbypassrls && 'bypassrls', r.rolcreaterole && 'createrole'].filter(Boolean);
-      checks.role = !priv?.length ? 'pass' : `${profile === 'production' ? 'fail' : 'warn'}: UAR_ROLE_PRIVILEGED role ${r!.role} is ${priv.join(', ')} — set DB_SET_ROLE to a non-privileged role`;
-      // [2026-12-06 05:10 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-17 — vai runtime còn quyền DDL (chủ bảng / CREATE trên schema / CREATEDB) hoặc vai ĐĂNG NHẬP đặc quyền
-      //   (SET ROLE xuống vẫn RESET ROLE lên lại được) trước đây không bị báo. Chỉ cảnh báo (mặc định cho phép, báo khi sai) — app cũ chạy bằng chủ bảng không bị chặn deploy.
-      if (r && !priv?.length) {
-        const d = (await sql<{ owns: string | null; creates: string | null; createdb: boolean; sess: string; sess_priv: boolean }>`SELECT
-            (SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-              WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S') AND left(n.nspname, 3) <> 'pg_' AND n.nspname <> 'information_schema'
-                AND pg_has_role(current_user, c.relowner, 'USAGE') ORDER BY 1 LIMIT 1) AS owns,
-            (SELECT n.nspname FROM pg_namespace n WHERE left(n.nspname, 3) <> 'pg_' AND n.nspname <> 'information_schema'
-                AND has_schema_privilege(current_user, n.oid, 'CREATE') ORDER BY 1 LIMIT 1) AS creates,
-            (SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user) AS createdb,
-            session_user AS sess,
-            (SELECT rolsuper OR rolbypassrls OR rolcreaterole FROM pg_roles WHERE rolname = session_user) AS sess_priv`.execute(db)).rows[0];
-        const ddlRights = d ? [d.owns && `owns ${d.owns}`, d.creates && `CREATE on schema ${d.creates}`, d.createdb && 'CREATEDB'].filter(Boolean) : [];
-        const issues = [
-          ddlRights.length > 0 && `UAR_ROLE_DDL role ${r.role} can change the schema (${ddlRights.join(', ')}) — run migrations with a separate owner role and grant the runtime role DML only`,
-          // vai đăng nhập: chỉ production — test / CI cố ý đăng nhập quản trị rồi DB_SET_ROLE xuống (freshDb của @bizcity/testing)
-          profile === 'production' && d && d.sess !== r.role && d.sess_priv && `UAR_ROLE_PRIVILEGED login role ${d.sess} is privileged — RESET ROLE leaves ${r.role}; log in as a non-privileged role`,
-        ].filter(Boolean);
-        if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
-      }
-    // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — label from dbFailLabel() (checkout past DB_CONNECT_TIMEOUT_MS ⇒ DB_TIMEOUT, L-324); was an inline ternary
-    } catch (e) { checks.database = dbFailLabel(e); }
+    await dbAndRoleChecks(checks, sql, db, profile);
     // [2026-12-29 03:27 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-05-F1 — the runtime role may read no table (restored database, grant not run yet) ⇒ readiness FAIL
     //   with the fix, instead of every request answering a misleading error
-    if (checks.database === 'pass') {
-      const g = await import('@bizcity/platform/db/runtime-grants');
-      const s = await g.runtimeGrantState();
-      checks.grants = !s ? 'warn: could not read the runtime role\'s grants'
-        : s.tables > 0 && s.readable === 0 ? `fail: RUNTIME_ROLE_NO_GRANTS ${g.RUNTIME_ROLE_NO_GRANTS_REMEDY}` : 'pass';
-    }
-    if (checks.database === 'pass') {
-      try {
-        const pending = await pendingMigrations(undefined, { sources });
-        holdFor(pending); // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING
-        checks.schema = pending.length ? `fail: UAR_SCHEMA_PENDING ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''}) — run the migrate operation` : 'pass';
-      } catch (e) { checks.schema = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
-    }
+    if (checks.database === 'pass') checks.grants = await grantsCheck();
+    if (checks.database === 'pass') checks.schema = await schemaCheck(pendingMigrations, sources, holdFor);
     // [2026-12-28 10:17 PM Johnny Chu - Chu Hoàng Anh] OB-B1 — RLS phải ĐÓNG khi thiếu đơn vị (0039). Kiểm hành vi trên một kết nối, đơn vị + phạm vi đặt rỗng cục bộ rồi ROLLBACK:
     //   migration app định nghĩa lại bizcity_tenant_visible kiểu mở (chạy sau 0039) ⇒ readiness FAIL ở MỌI hồ sơ (lộ chéo đơn vị không phải cảnh báo).
-    if (checks.database === 'pass' && checks.schema === 'pass') {
-      try {
-        const { checkRlsFailClosed } = await import('@bizcity/platform/core/security/rls-guard');
-        const { pool } = await import('@bizcity/platform/db/client');
-        const c = await pool.connect(); // kết nối của pool lõi (DB_SET_ROLE như runtime); kiểm tự đặt đơn vị rỗng cục bộ rồi ROLLBACK
-        let g: { ok: boolean; detail: string; hint?: string };
-        try { g = await checkRlsFailClosed(c); } finally { c.release(); }
-        checks.rls = g.ok ? 'pass' : `fail: ${g.detail} — ${g.hint}`;
-      } catch (e) { checks.rls = `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
-    }
+    if (checks.database === 'pass' && checks.schema === 'pass') checks.rls = await rlsCheck();
     if (egress.mode === 'neutral') checks.egress = `pass: neutral${egress.staging ? ' (staging)' : ''} — outbound mail, notifications, peer deliveries and HTTP are blocked; allowed: ${egress.allow.join(', ') || 'none'}`;
     if (opts.lock) checks.lock = lockDrift.length ? `warn: UAR_LOCK_DRIFT ${lockDrift.join('; ')}` : 'pass';
     checks.modules = refused.length ? `warn: ${refused.join('; ')}` : 'pass';
@@ -571,17 +418,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     const health = await moduleHealth(okMods as never);
     for (const [k, h] of Object.entries(health as Record<string, { ok: boolean; detail?: string }>)) if (!h.ok) checks[`module:${k}`] = `warn: unhealthy ${h.detail ?? ''}`.trim();
     // [2026-12-06 12:37 AM Johnny Chu - Chu Hoàng Anh] UAR-05B V1 — kiểm của app chạy song song, có hạn giờ; lỗi / quá hạn = không đạt
-    await Promise.all((opts.readinessChecks ?? []).map(async (c) => {
-      let t: NodeJS.Timeout | undefined;
-      let r: { ok: boolean; detail?: string };
-      try {
-        r = await Promise.race([
-          Promise.resolve(c.run()),
-          new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error(`timeout ${c.timeoutMs ?? 3000} ms`)), c.timeoutMs ?? 3000); }),
-        ]);
-      } catch (e) { r = { ok: false, detail: e instanceof Error ? e.message : String(e) }; } finally { if (t) clearTimeout(t); }
-      checks[`app:${c.name}`] = r.ok ? 'pass' : `${c.level ?? 'fail'}: ${r.detail ?? 'not ready'}`.trim();
-    }));
+    await Promise.all((opts.readinessChecks ?? []).map(async (c) => { checks[`app:${c.name}`] = await appCheck(c); }));
     lastChecks = checks;
     return { ok: Object.values(checks).every((v) => !v.startsWith('fail')), checks };
   }
@@ -597,12 +434,10 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     const checks = Object.fromEntries(Object.entries(r.checks).map(([k, v]) => [k, v.split(':')[0]]));
     // [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — a check that is not pass carries its reason code(s) under reasons (additive): a "warn" alone left the next
     //   diagnosis to a guess (J01 --local: role warn). The code is the first word of each issue (after "warn:" / "fail:" or "; "). Codes only (UAR_ROLE_PRIVILEGED …), never the message text: the route is public and the text names roles / tables.
-    const reasons = Object.fromEntries(Object.entries(r.checks).filter(([, v]) => !v.startsWith('pass'))
-      .map(([k, v]) => [k, [...new Set([...v.matchAll(/(?:^(?:warn|fail):\s*|;\s*)([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)].map((m) => m[1]))]] as const).filter(([, c]) => c.length));
-    const withReasons = Object.keys(reasons).length ? { reasons } : {};
+    const withReasons = readyReasons(r.checks);
     // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — the reason code travels with the 503, so a caller does not have to read the checks
     // [2026-12-31 04:09 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — a readiness that ran out of time carries reason DB_TIMEOUT (L-324)
-    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...withReasons, ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}), ...(r.checks.database?.startsWith('fail: DB_TIMEOUT') ? { reason: 'DB_TIMEOUT' } : {}) });
+    if (!r.ok) throw core.Errors.notReady(`not ready: ${Object.entries(checks).filter(([, v]) => v === 'fail').map(([k]) => k).join(', ')}`, { state, checks, ...withReasons, ...notReadyReason(schemaHold, r.checks) });
     return core.ok({ status: 'ready', state, time: new Date().toISOString(), checks, ...withReasons, ...info() });
   });
 
@@ -612,37 +447,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
 
   // [2026-12-05 11:30 PM Johnny Chu - Chu Hoàng Anh] UAR-02c — sau extend: chụp registry; lock có `registry` mà lệch ⇒ production dừng, dev cảnh báo.
   // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the lock digest and the findings cover the actions mounted on THIS server, not every createServer in the process
-  const servedActions = core.mountedActions(app);
-  const registryDigest = core.registrySnapshot({ ...(servedActions ? { actions: servedActions } : {}), server: app }).digest;
-  if (opts.lock?.registry && opts.lock.registry !== registryDigest) {
-    const d = `registry ${opts.lock.registry.slice(0, 19)}… locked, ${registryDigest.slice(0, 19)}… running (actions / entities / permissions changed)`;
-    if (profile === 'production') {
-      await app.close().catch(() => {}); await closeDb().catch(() => {});
-      throw new UarError('UAR_LOCK_DRIFT', 'the running code does not match bizcity.lock.json', [d], 'Rebuild the lock with computeLock({ registry: server.status().registry }) from reviewed sources.');
-    }
-    lockDrift.push(d);
-  }
-  // [2026-12-06 08:15 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — bước 7 (docs/uar/20 §6): trùng khoá registry. Phần lớn registry đã NÉM lúc đăng ký (khác đối tượng
-  //   cùng khoá); cổng và phép kiểm thì thay. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
-  //   Phát hiện khác của facade (UAR_REGISTRY_FOREIGN / UNMOUNTED) chỉ cảnh báo.
-  registryFindings = core.checkRegistry({ ...(servedActions ? { actions: servedActions } : {}), server: app });
-  // [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
-  const unguarded = registryFindings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
-  if (unguarded.length) {
-    if (opts.unguardedRoutes === 'refuse') {
-      await app.close().catch(() => {}); await closeDb().catch(() => {});
-      // The code is not in the `UarCode` union yet: widening a public type is a breaking change for the API gate, so it joins the union at the next minor.
-      throw new UarError('UAR_ROUTE_UNGUARDED' as UarCode, 'routes or screens without a permission', unguarded, "Declare the permission at the source line shown, or set unguardedRoutes: 'warn' while you fix them.");
-    }
-    for (const f of unguarded) if (loggerOpt) app.log.warn({ registry: f.split(' ')[0] }, f); else process.emitWarning(f, 'BizcityRegistry');
-    registryFindings = registryFindings.filter((f) => !unguarded.includes(f));
-  }
-  const collisions = registryFindings.filter((f) => f.startsWith('UAR_REGISTRY_COLLISION'));
-  if (collisions.length && profile === 'production') {
-    await app.close().catch(() => {}); await closeDb().catch(() => {});
-    throw new UarError('UAR_REGISTRY_COLLISION', 'two providers claim the same registry key', collisions,
-      'Remove one of them, or declare { replaces: "<reason>" } on the one that replaces the other on purpose.');
-  }
+  const served = await checkServedRegistry(app, opts, core, { production: profile === 'production', lockDrift, loggerOpt });
+  const registryDigest = served.digest;
+  registryFindings = served.findings;
 
   let closed = false;
   let stopEvents: (() => Promise<void>) | null = null;
@@ -656,12 +463,11 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       } catch (e) { await stopEvents?.().catch(() => {}); stopEvents = null; move('start_failed'); throw e; }
       startedAt = new Date().toISOString();
       // [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT — read the bound address back from the socket, not from the options (port 0 asks the OS for a free port)
-      const a = app.server.address();
-      boundUrl = a && typeof a === 'object' ? `http://${a.family === 'IPv6' || a.family === (6 as never) ? `[${a.address}]` : a.address}:${a.port}` : null;
+      boundUrl = boundUrlOf(app);
       move('started');
       await boundedReadiness(); // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — sets READY / DEGRADED itself (readinessEvent)
       // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
-      if (schemaHold) { if (loggerOpt) app.log.warn({ notReady: 'UAR_SCHEMA_PENDING' }, schemaHold); else process.emitWarning(schemaHold, 'BizcitySchema'); }
+      if (schemaHold) warnSchemaHold(app, loggerOpt, schemaHold);
     },
     status: () => ({ state, startedAt, modules: { ...moduleState }, checks: { ...lastChecks }, registry: registryDigest, egress: egress.mode, ...(schemaHold ? { notReady: 'UAR_SCHEMA_PENDING' as const } : {}), ...(boundUrl ? { url: boundUrl } : {}) }),
     // [2026-12-31 04:43 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — server.readiness() stays the bounded one (DB_READY_TIMEOUT_MS, L-324)
@@ -680,6 +486,336 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     },
   };
   return handle;
+}
+
+// [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-SERVER-INDEX — the steps createServer used to hold inline (kiem-lean-code: createServer / readiness / start / migrate over their ledger lines).
+//   Each body is moved verbatim; the order of side effects (imports, closeDb, throws, warnings) is the same as before.
+type Core = Awaited<ReturnType<typeof loadCore>>;
+type Registry = Awaited<ReturnType<Core['readRegistry']>>;
+type Checks = Record<string, string>;
+type NotLoaded = { key: string; source: 'static' | 'artifact'; version?: string; sha256?: string; reason: string };
+interface ModuleCtx { root?: string; production: boolean; decideLoad: Core['decideLoad']; hashModuleDir: Core['hashModuleDir']; moduleDirEscapes: Core['moduleDirEscapes'] }
+
+// [2026-12-28 10:27 PM Johnny Chu - Chu Hoàng Anh] AUTH-GRACE (ADR-0027) — khai sai (tên miền, "*", dải quá rộng) ⇒ không khởi động, không đoán
+function trustedProxiesOf(opts: CreateServerOptions, core: Core): ReturnType<Core['parseTrustedProxies']> {
+  const env = process.env.BIZCITY_TRUSTED_PROXIES?.trim();
+  const rate = typeof opts.rateLimit === 'object' ? opts.rateLimit.trustedProxies : undefined; // một danh sách cho cả req.ip lẫn giới hạn tốc độ (OB15-R2)
+  try { return core.parseTrustedProxies(opts.trustedProxies ?? rate ?? (env ? env.split(',') : [])); } catch (e) {
+    throw new UarError('UAR_CONFIG_MISSING', 'trusted proxies are invalid', [(e as Error).message], 'List the IP address or IPv4 CIDR range of each reverse proxy in trustedProxies / BIZCITY_TRUSTED_PROXIES, or leave it empty.');
+  }
+}
+
+// [2026-12-05 09:10 PM Johnny Chu - Chu Hoàng Anh] UAR-02a — bước 1b: so lockfile (mã module, dấu vân migration, bản lõi) trước khi chạm sổ module.
+async function lockDriftOf(opts: CreateServerOptions, mods: ServerModule[], profile: 'production' | 'dev', closeDb: Core['closeDb']): Promise<string[]> {
+  if (!opts.lock) return [];
+  const actual = await computeLock({ app: opts.lock.app, modules: mods as never, migrations: opts.migrations, ...(opts.distribution !== undefined ? { distribution: opts.distribution } : {}) });
+  const lockDrift = verifyLock(opts.lock, actual);
+  if (lockDrift.length && profile === 'production') {
+    await closeDb().catch(() => {});
+    throw new UarError('UAR_LOCK_DRIFT', 'the running code does not match bizcity.lock.json', lockDrift, 'Rebuild the lock (computeLock) from reviewed sources, or deploy the artifact that matches the lock.');
+  }
+  return lockDrift;
+}
+
+// Bước 6 — one module: installed and active in the registry, its code inside the hashed folder (and the artifact root), its hash as installed.
+function moduleVerdict(m: ServerModule, registry: Registry, ctx: ModuleCtx): { state: string; refused?: string } {
+  const key = m.manifest.key;
+  if (!registry?.get(key)) return { state: 'not installed', refused: `${key}: not installed` };
+  // [2026-12-07 03:20 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-15 Q-UAR-7 — module đã GỠ (status 'disabled', uninstallModules) là ý định của bản cài: không nạp, không phải lỗi
+  //   ⇒ production vẫn khởi động. Trước đây trạng thái chỉ được xét khi module khai `dir` (decideLoad); module không `dir` nạp dù đã tắt ở sổ.
+  const st = registry.get(key)!.status;
+  if (st === 'disabled') return { state: 'uninstalled' };
+  if (st !== 'active') return { state: `refused: status ${st}`, refused: `${key}: status ${st}` };
+  const escWhy = moduleEscape(m, ctx);
+  if (escWhy && ctx.production) return { state: `refused: ${escWhy}`, refused: `${key}: ${escWhy}` };
+  if (m.dir) return dirVerdict(m, registry, escWhy, ctx);
+  return { state: escWhy ? `loaded (warning: ${escWhy})` : 'loaded' };
+}
+// [2026-12-07 09:40 AM Johnny Chu - Chu Hoàng Anh] UAR-AT-05 L-181 — mã module phải nằm trọn trong phần được băm (và trong gốc artifact nếu khai): symlink thoát / thư mục ngoài gốc
+//   ⇒ production từ chối module đó (băm + lock không phủ phần mã ấy), dev nạp kèm cảnh báo.
+// [2026-12-26 10:35 PM Johnny Chu - Chu Hoàng Anh] LANES 142 — mọi thư mục migration khai đều phải nằm trong gốc (không chỉ thư mục đầu).
+function moduleEscape(m: ServerModule, ctx: ModuleCtx): string | null {
+  const { root, moduleDirEscapes } = ctx;
+  const migDirs = (Array.isArray(m.migrations) ? m.migrations : m.migrations === undefined ? [] : [m.migrations]).map((x: URL | string) => (typeof x === 'string' ? x : fileURLToPath(x)));
+  const esc = [...(m.dir ? moduleDirEscapes(m.dir, root) : []), ...migDirs.flatMap((d: string) => (existsSync(d) ? moduleDirEscapes(d, root) : []))];
+  return esc.length ? `UAR_MODULE_ESCAPE ${esc.join('; ')}` : null;
+}
+function dirVerdict(m: ServerModule, registry: Registry, escWhy: string | null, ctx: ModuleCtx): { state: string; refused?: string } {
+  const key = m.manifest.key;
+  const d = ctx.decideLoad(key, ctx.hashModuleDir(m.dir!), registry, ctx.production);
+  const warn = [d.warning, escWhy].filter(Boolean).join('; ');
+  if (!d.load) return { state: `refused: ${d.warning ?? d.result}`, refused: `${key}: ${d.warning ?? d.result}` };
+  return { state: warn ? `loaded (warning: ${warn})` : 'loaded' };
+}
+
+// [2026-12-31 12:44 AM Johnny Chu - Chu Hoàng Anh] OB-L4 G1 — what did not load, for core.module.list: planned modules refused or not installed (an uninstalled one is intent, not listed), then lock entries
+//   (`<root>/module-artifacts.lock.json`) the app did not hand over, with the app's reason when it gave one
+function notLoadedReport(order: ServerModule[], moduleState: Record<string, string>, root: string | undefined, skipped: readonly { key: string; reason: string }[]): NotLoaded[] {
+  const skippedWhy = new Map(skipped.map((x) => [x.key, x.reason]));
+  const notLoaded = plannedNotLoaded(order, moduleState);
+  const seen = new Set(order.map((m) => m.manifest.key));
+  notLoaded.push(...lockedNotLoaded(root, seen, skippedWhy));
+  for (const [key, reason] of skippedWhy) if (!seen.has(key)) { seen.add(key); notLoaded.push({ key, source: 'artifact', reason }); }
+  return notLoaded;
+}
+function plannedNotLoaded(order: ServerModule[], moduleState: Record<string, string>): NotLoaded[] {
+  const shaOf = (m: ServerModule): string | undefined => { const a = (m as { artifact?: { sha256?: unknown } }).artifact; return typeof a?.sha256 === 'string' ? a.sha256 : undefined; };
+  const notLoaded: NotLoaded[] = [];
+  for (const m of order) {
+    const key = m.manifest.key; const state = moduleState[key] ?? '';
+    if (state.startsWith('loaded') || state === 'uninstalled') continue;
+    const sha = shaOf(m);
+    notLoaded.push({ key, source: sha ? 'artifact' : 'static', version: m.manifest.version, ...(sha ? { sha256: sha } : {}), reason: state });
+  }
+  return notLoaded;
+}
+function lockedNotLoaded(root: string | undefined, seen: Set<string>, skippedWhy: Map<string, string>): NotLoaded[] {
+  const out: NotLoaded[] = [];
+  for (const e of readArtifactLock(root)) {
+    if (typeof e?.key !== 'string' || seen.has(e.key)) continue;
+    seen.add(e.key);
+    out.push({ key: e.key, source: 'artifact', ...(typeof e.version === 'string' ? { version: e.version } : {}), ...(typeof e.sha256 === 'string' ? { sha256: e.sha256 } : {}),
+      reason: skippedWhy.get(e.key) ?? 'listed in module-artifacts.lock.json but not passed to createServer' });
+  }
+  return out;
+}
+function readArtifactLock(root: string | undefined): { key?: unknown; version?: unknown; sha256?: unknown }[] {
+  let lock: { modules?: { key?: unknown; version?: unknown; sha256?: unknown }[] } = {};
+  const lockFile = root ? path.join(root, 'module-artifacts.lock.json') : undefined;
+  if (lockFile && existsSync(lockFile)) { try { lock = JSON.parse(readFileSync(lockFile, 'utf8')); } catch { lock = {}; } }
+  return Array.isArray(lock.modules) ? lock.modules : [];
+}
+
+function loggerOptionOf(opts: CreateServerOptions, core: Core, service: string): boolean | object {
+  if (opts.logger !== true) return opts.logger ?? false;
+  const lo = core.loggerOptions({ service, level: process.env.LOG_LEVEL ?? 'info', dir: process.env.LOG_DIR });
+  return opts.version && 'base' in lo && lo.base ? { ...lo, base: { ...lo.base, version: opts.version } } : lo;
+}
+function quietRequestsOf(opts: CreateServerOptions, Fastify: Core['Fastify']): Record<string, unknown> {
+  const LogCtl = (Fastify as unknown as { LogController?: new (o: { disableRequestLogging: boolean }) => unknown }).LogController;
+  return opts.observability === false ? {} : LogCtl ? { logController: new LogCtl({ disableRequestLogging: true }) as never } : { disableRequestLogging: true };
+}
+
+// Bước 7–8 (first half): observability, rate limit, auth, the console's migration binding — before the actions are built.
+async function mountBeforeActions(app: FastifyInstance, opts: CreateServerOptions, core: Core, { profile, proxies }: { profile: 'production' | 'dev'; proxies: ReturnType<Core['parseTrustedProxies']> }): Promise<void> {
+  if (opts.observability !== false) registerObservability(app, core as never, { metricsRoute: typeof opts.observability === 'object' ? opts.observability.metricsRoute : undefined });
+  // [2026-12-28 08:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB15-R2 — gắn TRƯỚC authPlugin: kiểm IP của khách chạy trước xác thực, kiểm người gọi / đơn vị chạy sau
+  if (opts.rateLimit) (await import('@bizcity/platform/core/rate-limit')).registerRateLimit(app, { ...(opts.rateLimit === true ? {} : opts.rateLimit), trustedProxies: proxies });
+  await app.register(core.authPlugin);
+  // [2026-12-21 10:17 PM Johnny Chu - Chu Hoàng Anh] BA-1 (ADR-0024) — an app that already mounts one of the workspace's actions itself keeps its own (core.task.escalate existed before the workspace)
+  // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — bind THIS server's profile / migrations / collectionsDir before the console migration actions are mounted
+  if (opts.console) await bindConsoleMigrations(app, opts, profile);
+}
+async function bindConsoleMigrations(app: FastifyInstance, opts: CreateServerOptions, profile: 'production' | 'dev'): Promise<void> {
+  (await import('@bizcity/platform/core/migration-console')).bindMigrationConsole(app as never,
+    { profile, sources: opts.migrations ?? [], ...(profile === 'dev' && opts.collectionsDir ? { collectionsDir: opts.collectionsDir } : {}) },
+    { pendingMigrationReview, draftEntityMigration, renderMigrationDraft, migrate });
+}
+
+// The actions this server mounts, in the order they always had: core meta, module / repair / inspector, then the opt-in sets, then the app's and the modules' own.
+async function serverActions(opts: CreateServerOptions, core: Core, okMods: ServerModule[]): Promise<unknown[]> {
+  const own = new Set([...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])].map((a) => (a as { id: string }).id));
+  return [...baseActions(opts, core), ...await signInActions(opts, own), ...await consoleActions(opts, own), ...await serviceActions(opts, own),
+    ...(opts.actions ?? []), ...okMods.flatMap((m) => m.actions ?? [])];
+}
+function baseActions(opts: CreateServerOptions, core: Core): unknown[] {
+  return [core.aboutMetaAction, core.screensMetaAction, core.menuMetaAction, core.entitiesMetaAction, core.registryMetaAction, ...(opts.moduleActions === false ? [] : core.MODULE_ACTIONS), ...(opts.repairActions === false ? [] : core.REPAIR_ACTIONS),
+    ...(opts.inspectorActions === false ? [] : core.INSPECTOR_ACTIONS.filter((a: { effect: string }) => a.effect === 'read'))];
+}
+const userAdminOn = (opts: CreateServerOptions): boolean => opts.auth === true && opts.userAdmin !== false; // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles
+async function signInActions(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
+  return [
+    ...(opts.workspace ? (await import('@bizcity/platform/entity/workspace')).WORKSPACE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+    // [2026-12-28 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04a — AUTH_ACTIONS trước action của app (app gắn cùng mã thì giữ bản của app)
+    ...(opts.auth === true ? (await import('@bizcity/platform/core/auth-actions')).AUTH_ACTIONS.filter((a) => !own.has(a.id)) : []),
+    // [2026-12-30 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L1 J04 API keys — key management with sign-in (opt out: apiKeys: false); an app that mounts its own copy keeps it
+    ...(opts.auth === true && opts.apiKeys !== false ? (await import('@bizcity/platform/core/api-key-actions')).API_KEY_ACTIONS.filter((a) => !own.has(a.id)) : []),
+    // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — users + roles with sign-in (opt out: userAdmin: false); an app that mounts its own copy keeps it
+    ...(userAdminOn(opts) ? (await import('@bizcity/platform/core/users-admin-actions')).USER_ADMIN_ACTIONS.filter((a) => !own.has(a.id)) : []),
+    ...(userAdminOn(opts) ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+  ];
+}
+async function consoleActions(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
+  if (!opts.console) return [];
+  return [
+    // [2026-12-29 02:30 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2b — console on ⇒ the three READ role actions of the core (list, matrix, effective; users:write, admin
+    //   only) for the o5 per-role column. Never a role write action from this path; an app action with the same id wins
+    // [2026-12-31 12:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 J05 users-roles — the console subset only when the full role set is not mounted (one copy of each action)
+    ...(!userAdminOn(opts) ? (await import('@bizcity/platform/core/role-actions')).ROLE_ACTIONS.filter((a) => ((CONSOLE_ROLE_READS.has(a.id) && a.effect === 'read') || CONSOLE_ROLE_EDIT.has(a.id)) && !own.has(a.id)) : []),
+    // [2026-12-30 05:48 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 G7–G10 — console on ⇒ plan / draft / apply of the collection screen (m1…m5); same functions as `bizcity migrate`; apply + file writes only in the dev profile (Q1, Q2)
+    // [2026-12-30 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — one set of actions per process; this server's options are bound per request (bindMigrationConsole above)
+    ...(await import('@bizcity/platform/core/migration-console')).MIGRATION_CONSOLE_ACTIONS.filter((a) => !own.has(a.id)),
+    // [2026-12-30 06:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — console on ⇒ the core's READ event inspection set (core.events.dead, core.events.recent; reports:read, no MCP / assistant),
+    //   mounted on purpose (OB-L3 #1242 / #1243); EVENTS_ACTIONS (status / replay) stays the app's choice; an app action with the same id wins
+    ...(await import('@bizcity/platform/core/events-actions')).EVENTS_READ_ACTIONS.filter((a) => !own.has(a.id)),
+  ];
+}
+async function serviceActions(opts: CreateServerOptions, own: Set<string>): Promise<unknown[]> {
+  return [
+    // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — files / notifications on ⇒ the core's existing actions; an app action with the same id wins
+    ...(opts.files ? (await import('@bizcity/platform/core/file-links')).FILE_ACTIONS.filter((a) => !own.has(a.id)) : []),
+    // [2026-12-30 12:47 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — files on ⇒ also the two READ actions core.files.targets / core.files.list (console p1; OB-L0 2026-12-30)
+    ...(opts.files ? (await import('@bizcity/platform/core/file-links-upload')).FILE_LIST_ACTIONS.filter((a) => !own.has(a.id)) : []),
+    ...(opts.notifications ? await notificationActions(own) : []),
+  ];
+}
+
+// Bước 7–8 (second half): the file list binding, the auth cleanup schedule, the actions, then the routes outside defineAction.
+async function mountActionsAndRoutes(app: FastifyInstance, opts: CreateServerOptions, core: Core, actions: unknown[]): Promise<void> {
+  // [2026-12-30 01:03 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 review OB-L3 — (1) the file targets + default quota of THIS server, bound before the actions (core.files.targets / core.files.list read them per request)
+  // [2026-12-30 01:15 AM Johnny Chu - Chu Hoàng Anh] OB-L4 FILES-ONE-CONFIG — resolved once here, then the same value goes to bindFileList (now) and mountFileUploads (below)
+  const fileCfg = opts.files ? await fileConfigOf(opts.files) : null;
+  if (fileCfg) (await import('@bizcity/platform/core/file-links-upload')).bindFileList(app as never, fileCfg);
+  // [2026-12-30 05:41 PM Johnny Chu - Chu Hoàng Anh] OB-L3 AUTH-CLEANUP-REG (owner 2026-12-30) — auth on ⇒ register the core session cleanup (core.auth-cleanup) so expired sessions
+  //   are pruned and "Run now" queues without the app calling registerJobs(AUTH_JOBS) (L-294). Same object already registered ⇒ no-op; an app subscriber with the same id wins
+  if (opts.auth === true) await registerAuthCleanup();
+  core.mountActions(app, actions as never);
+  // [2026-12-29 03:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 LF-10 slice B — routes outside defineAction (binary body, SSE); off ⇒ nothing mounted
+  if (fileCfg) await mountFiles(app, fileCfg);
+  if (opts.streams) await mountStreams(app, opts.streams);
+  // [2026-12-28 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-01b — gắn SAU mountActions: tài liệu sinh từ registry đã đủ action của lõi + app
+  if (opts.openapi === true) (await import('@bizcity/platform/core/openapi')).mountOpenApi(app as never);
+  // [2026-12-28 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 — console off ⇒ no route under /console/ at all
+  // [2026-12-28 11:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R2 Q3 — the console pass is signed with a key derived from JWT_SECRET (admin-only console, hidden for others)
+  if (opts.console) (await import('./console.js')).mountConsole(app, opts.console === true ? {} : opts.console, (await import('@bizcity/platform/config/env')).env.JWT_SECRET);
+}
+
+// Readiness: database + runtime role (privileged / DDL rights), grants, schema, RLS, the app's own checks.
+async function dbAndRoleChecks(checks: Checks, sql: Core['sql'], db: Core['db'], profile: 'production' | 'dev'): Promise<void> {
+  try {
+    const r = (await sql<{ rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean; role: string }>`SELECT r.rolsuper, r.rolbypassrls, r.rolcreaterole, current_user AS role
+      FROM pg_roles r WHERE r.rolname = current_user`.execute(db)).rows[0];
+    checks.database = 'pass';
+    const priv = privilegesOf(r);
+    checks.role = privilegedLabel(r, priv, profile);
+    // [2026-12-06 05:10 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-17 — vai runtime còn quyền DDL (chủ bảng / CREATE trên schema / CREATEDB) hoặc vai ĐĂNG NHẬP đặc quyền
+    //   (SET ROLE xuống vẫn RESET ROLE lên lại được) trước đây không bị báo. Chỉ cảnh báo (mặc định cho phép, báo khi sai) — app cũ chạy bằng chủ bảng không bị chặn deploy.
+    if (r && !priv?.length) {
+      const issues = await roleRightsIssues(sql, db, r.role, profile);
+      if (issues.length) checks.role = `warn: ${issues.join('; ')}`;
+    }
+  // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — label from dbFailLabel() (checkout past DB_CONNECT_TIMEOUT_MS ⇒ DB_TIMEOUT, L-324); was an inline ternary
+  } catch (e) { checks.database = dbFailLabel(e); }
+}
+type RoleRow = { rolsuper: boolean; rolbypassrls: boolean; rolcreaterole: boolean; role: string } | undefined;
+function privilegesOf(r: RoleRow): (string | false)[] | undefined {
+  return r && [r.rolsuper && 'superuser', r.rolbypassrls && 'bypassrls', r.rolcreaterole && 'createrole'].filter(Boolean);
+}
+function privilegedLabel(r: RoleRow, priv: (string | false)[] | undefined, profile: 'production' | 'dev'): string {
+  return !priv?.length ? 'pass' : `${profile === 'production' ? 'fail' : 'warn'}: UAR_ROLE_PRIVILEGED role ${r!.role} is ${priv.join(', ')} — set DB_SET_ROLE to a non-privileged role`;
+}
+async function roleRightsIssues(sql: Core['sql'], db: Core['db'], role: string, profile: 'production' | 'dev'): Promise<unknown[]> {
+  const d = (await sql<{ owns: string | null; creates: string | null; createdb: boolean; sess: string; sess_priv: boolean }>`SELECT
+      (SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S') AND left(n.nspname, 3) <> 'pg_' AND n.nspname <> 'information_schema'
+          AND pg_has_role(current_user, c.relowner, 'USAGE') ORDER BY 1 LIMIT 1) AS owns,
+      (SELECT n.nspname FROM pg_namespace n WHERE left(n.nspname, 3) <> 'pg_' AND n.nspname <> 'information_schema'
+          AND has_schema_privilege(current_user, n.oid, 'CREATE') ORDER BY 1 LIMIT 1) AS creates,
+      (SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user) AS createdb,
+      session_user AS sess,
+      (SELECT rolsuper OR rolbypassrls OR rolcreaterole FROM pg_roles WHERE rolname = session_user) AS sess_priv`.execute(db)).rows[0];
+  const ddlRights = d ? [d.owns && `owns ${d.owns}`, d.creates && `CREATE on schema ${d.creates}`, d.createdb && 'CREATEDB'].filter(Boolean) : [];
+  return [
+    ddlRights.length > 0 && `UAR_ROLE_DDL role ${role} can change the schema (${ddlRights.join(', ')}) — run migrations with a separate owner role and grant the runtime role DML only`,
+    // vai đăng nhập: chỉ production — test / CI cố ý đăng nhập quản trị rồi DB_SET_ROLE xuống (freshDb của @bizcity/testing)
+    profile === 'production' && d && d.sess !== role && d.sess_priv && `UAR_ROLE_PRIVILEGED login role ${d.sess} is privileged — RESET ROLE leaves ${role}; log in as a non-privileged role`,
+  ].filter(Boolean);
+}
+async function grantsCheck(): Promise<string> {
+  const g = await import('@bizcity/platform/db/runtime-grants');
+  const s = await g.runtimeGrantState();
+  return !s ? 'warn: could not read the runtime role\'s grants'
+    : s.tables > 0 && s.readable === 0 ? `fail: RUNTIME_ROLE_NO_GRANTS ${g.RUNTIME_ROLE_NO_GRANTS_REMEDY}` : 'pass';
+}
+async function schemaCheck(pendingMigrations: Core['pendingMigrations'], sources: readonly { name: string; dir: string }[], holdFor: (pending: string[]) => void): Promise<string> {
+  try {
+    const pending = await pendingMigrations(undefined, { sources: sources as never });
+    holdFor(pending); // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING
+    return pending.length ? `fail: UAR_SCHEMA_PENDING ${pending.length} migration(s) not applied (${pending.slice(0, 3).join(', ')}${pending.length > 3 ? ', …' : ''}) — run the migrate operation` : 'pass';
+  } catch (e) { return `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+}
+async function rlsCheck(): Promise<string> {
+  try {
+    const { checkRlsFailClosed } = await import('@bizcity/platform/core/security/rls-guard');
+    const { pool } = await import('@bizcity/platform/db/client');
+    const c = await pool.connect(); // kết nối của pool lõi (DB_SET_ROLE như runtime); kiểm tự đặt đơn vị rỗng cục bộ rồi ROLLBACK
+    let g: { ok: boolean; detail: string; hint?: string };
+    try { g = await checkRlsFailClosed(c); } finally { c.release(); }
+    return g.ok ? 'pass' : `fail: ${g.detail} — ${g.hint}`;
+  } catch (e) { return `fail: ${(e as { code?: string }).code ?? (e as Error).message}`; }
+}
+// [2026-12-06 12:37 AM Johnny Chu - Chu Hoàng Anh] UAR-05B V1 — kiểm của app chạy song song, có hạn giờ; lỗi / quá hạn = không đạt
+async function appCheck(c: AppReadinessCheck): Promise<string> {
+  let t: NodeJS.Timeout | undefined;
+  let r: { ok: boolean; detail?: string };
+  try {
+    r = await Promise.race([
+      Promise.resolve(c.run()),
+      new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error(`timeout ${c.timeoutMs ?? 3000} ms`)), c.timeoutMs ?? 3000); }),
+    ]);
+  } catch (e) { r = { ok: false, detail: e instanceof Error ? e.message : String(e) }; } finally { if (t) clearTimeout(t); }
+  return r.ok ? 'pass' : `${c.level ?? 'fail'}: ${r.detail ?? 'not ready'}`.trim();
+}
+
+// [2026-12-31 03:00 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-REASONS — a check that is not pass carries its reason code(s) under reasons (additive). Codes only, never the message text (public route).
+function readyReasons(checks: Checks) {
+  const reasons = Object.fromEntries(Object.entries(checks).filter(([, v]) => !v.startsWith('pass'))
+    .map(([k, v]) => [k, [...new Set([...v.matchAll(/(?:^(?:warn|fail):\s*|;\s*)([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b/g)].map((m) => m[1]))]] as const).filter(([, c]) => c.length));
+  return Object.keys(reasons).length ? { reasons } : {};
+}
+// [2026-12-31 04:09 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — the reason of a 503: a pending schema, then a readiness that ran out of time (L-324); the later key wins as before
+function notReadyReason(schemaHold: string | null, checks: Checks): { reason?: string } {
+  return { ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}), ...(checks.database?.startsWith('fail: DB_TIMEOUT') ? { reason: 'DB_TIMEOUT' } : {}) };
+}
+
+// [2026-12-05 11:30 PM Johnny Chu - Chu Hoàng Anh] UAR-02c / UAR-AT-08 / AUTHZ-A5 — after extend: the registry digest of THIS server, its lock check, unguarded routes and key collisions.
+async function checkServedRegistry(app: FastifyInstance, opts: CreateServerOptions, core: Core, ctx: { production: boolean; lockDrift: string[]; loggerOpt: boolean | object }): Promise<{ digest: string; findings: string[] }> {
+  // [2026-12-31 03:24 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-316 registry-per-server — the lock digest and the findings cover the actions mounted on THIS server, not every createServer in the process
+  const servedActions = core.mountedActions(app);
+  const scope = () => ({ ...(servedActions ? { actions: servedActions } : {}), server: app });
+  const digest = core.registrySnapshot(scope()).digest;
+  await lockRegistryDrift(app, opts, core, { ...ctx, digest });
+  // [2026-12-06 08:15 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-08 L-176 — bước 7 (docs/uar/20 §6): trùng khoá registry. Thay không khai `replaces` ⇒ UAR_REGISTRY_COLLISION: production dừng, dev cảnh báo ở readiness.
+  const findings = await withoutUnguarded(app, core, core.checkRegistry(scope()), { refuse: opts.unguardedRoutes === 'refuse', loggerOpt: ctx.loggerOpt });
+  const collisions = findings.filter((f) => f.startsWith('UAR_REGISTRY_COLLISION'));
+  if (collisions.length && ctx.production) {
+    await app.close().catch(() => {}); await core.closeDb().catch(() => {});
+    throw new UarError('UAR_REGISTRY_COLLISION', 'two providers claim the same registry key', collisions,
+      'Remove one of them, or declare { replaces: "<reason>" } on the one that replaces the other on purpose.');
+  }
+  return { digest, findings };
+}
+async function lockRegistryDrift(app: FastifyInstance, opts: CreateServerOptions, core: Core, ctx: { production: boolean; lockDrift: string[]; digest: string }): Promise<void> {
+  const { digest } = ctx;
+  if (!opts.lock?.registry || opts.lock.registry === digest) return;
+  const d = `registry ${opts.lock.registry.slice(0, 19)}… locked, ${digest.slice(0, 19)}… running (actions / entities / permissions changed)`;
+  if (ctx.production) {
+    await app.close().catch(() => {}); await core.closeDb().catch(() => {});
+    throw new UarError('UAR_LOCK_DRIFT', 'the running code does not match bizcity.lock.json', [d], 'Rebuild the lock with computeLock({ registry: server.status().registry }) from reviewed sources.');
+  }
+  ctx.lockDrift.push(d);
+}
+// [2026-12-29 10:36 PM Johnny Chu - Chu Hoàng Anh] AUTHZ-A5 — không đưa vào readiness: nâng cấp không được làm máy chủ thành DEGRADED, và trang đó công khai. Chi tiết ở log khởi động và core.meta.registry
+async function withoutUnguarded(app: FastifyInstance, core: Core, findings: string[], { refuse, loggerOpt }: { refuse: boolean; loggerOpt: boolean | object }): Promise<string[]> {
+  const unguarded = findings.filter((f) => /^UAR_(ROUTE|SCREEN)_UNGUARDED /.test(f));
+  if (!unguarded.length) return findings;
+  if (refuse) {
+    await app.close().catch(() => {}); await core.closeDb().catch(() => {});
+    // The code is not in the `UarCode` union yet: widening a public type is a breaking change for the API gate, so it joins the union at the next minor.
+    throw new UarError('UAR_ROUTE_UNGUARDED' as UarCode, 'routes or screens without a permission', unguarded, "Declare the permission at the source line shown, or set unguardedRoutes: 'warn' while you fix them.");
+  }
+  for (const f of unguarded) if (loggerOpt) app.log.warn({ registry: f.split(' ')[0] }, f); else process.emitWarning(f, 'BizcityRegistry');
+  return findings.filter((f) => !unguarded.includes(f));
+}
+
+// [2026-12-31 01:23 AM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-PORT — read the bound address back from the socket, not from the options (port 0 asks the OS for a free port)
+function boundUrlOf(app: FastifyInstance): string | null {
+  const a = app.server.address();
+  return a && typeof a === 'object' ? `http://${a.family === 'IPv6' || a.family === (6 as never) ? `[${a.address}]` : a.address}:${a.port}` : null;
+}
+// [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
+function warnSchemaHold(app: FastifyInstance, loggerOpt: boolean | object, schemaHold: string): void {
+  if (loggerOpt) app.log.warn({ notReady: 'UAR_SCHEMA_PENDING' }, schemaHold); else process.emitWarning(schemaHold, 'BizcitySchema');
 }
 
 // [2026-12-06 12:37 AM Johnny Chu - Chu Hoàng Anh] UAR-05B V1 — kiểm sẵn sàng của app: tên hợp lệ, duy nhất, có run, level / timeoutMs đúng kiểu.
@@ -714,6 +850,21 @@ function validateLoops(opts: CreateServerOptions): void {
   if (bad.length) throw new UarError('UAR_LOOP_INVALID', 'invalid background loops', bad, 'Name loops <module>.<name>, give a period of at least 100 ms, and set events: true.');
 }
 
+// [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-SERVER-INDEX — migrate()'s runtime role reading + checks, before any connection (D3)
+async function runtimeRoleOf(runtimeRole?: string): Promise<{ role?: string; password?: string; rr?: typeof import('@bizcity/platform/db/runtime-role') }> {
+  const role = runtimeRole ?? (process.env.APP_RUNTIME_ROLE?.trim() || undefined);
+  const password = process.env.APP_RUNTIME_PASSWORD?.trim() || undefined;
+  if (!role && !password) return { role, password };
+  const rr = await import('@bizcity/platform/db/runtime-role');
+  assertRuntimeRole(rr, role, password);
+  return { role, password, rr };
+}
+function assertRuntimeRole(rr: typeof import('@bizcity/platform/db/runtime-role'), role: string | undefined, password: string | undefined): void {
+  if (password && !role) throw new rr.RuntimeRoleError('RUNTIME_ROLE_INVALID', 'APP_RUNTIME_PASSWORD is set but APP_RUNTIME_ROLE is not: set the runtime role name too');
+  if (role) rr.assertRuntimeRoleName(role); // D3: trước mọi kết nối
+  if (password) rr.assertRuntimePassword(password);
+}
+
 /**
  * Apply pending core and app migrations under an advisory lock with checksums, then grant data privileges to the runtime role. Run it from the CLI or a deploy job with the migration role; `createServer` never calls it.
  * [2026-12-05 06:10 PM Johnny Chu - Chu Hoàng Anh] UAR-01 (ADR-0012 D5) — thao tác MIGRATE riêng: lõi + nguồn của app, khoá advisory + checksum của runMigrations.
@@ -727,12 +878,8 @@ function validateLoops(opts: CreateServerOptions): void {
  */
 export async function migrate(opts: { migrations?: readonly { name: string; dir: string }[]; log?: (msg: string) => void; runtimeRole?: string } = {}): Promise<string[]> {
   await preflightCore();
-  const role = opts.runtimeRole ?? (process.env.APP_RUNTIME_ROLE?.trim() || undefined);
-  const password = process.env.APP_RUNTIME_PASSWORD?.trim() || undefined;
-  const rr = role || password ? await import('@bizcity/platform/db/runtime-role') : undefined;
-  if (password && !role) throw new rr!.RuntimeRoleError('RUNTIME_ROLE_INVALID', 'APP_RUNTIME_PASSWORD is set but APP_RUNTIME_ROLE is not: set the runtime role name too');
-  if (role) rr!.assertRuntimeRoleName(role); // D3: trước mọi kết nối
-  if (password) rr!.assertRuntimePassword(password);
+  // [2026-12-31 05:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-SERVER-INDEX — the runtime role checks moved to runtimeRoleOf() (same order: read env, import, refuse, assert); behaviour unchanged
+  const { role, password, rr } = await runtimeRoleOf(opts.runtimeRole);
   const [{ runMigrations }, { PLATFORM_MIGRATIONS_DIR }] = await Promise.all([import('@bizcity/platform/db/migrate'), import('@bizcity/platform/db/paths')]);
   const log = opts.log ?? (() => {});
   const applied = await runMigrations(log, { sources: [{ name: 'core', dir: PLATFORM_MIGRATIONS_DIR }, ...(opts.migrations ?? [])] });
