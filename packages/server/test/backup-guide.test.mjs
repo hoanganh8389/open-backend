@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { csdlTrong, skip as noDb } from '../../platform/test/_csdl.mjs';
 import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
+import { runGuideContainer } from './fixtures/guide-container.mjs';
 
 const pg = createRequire(new URL('../../platform/package.json', import.meta.url))('pg');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -102,9 +103,11 @@ test('local install in a clean node:24 bookworm: install the client tools, then 
   writeFileSync(path.join(app, 'guide.sh'), script);
   const admin = new pg.Client({ connectionString: url.href }); await admin.connect();
   try {
-    const r = spawnSync('docker', ['run', '--rm', '--add-host', 'host.docker.internal:host-gateway', '-v', `${app}:/app`, IMAGE, 'bash', '/app/guide.sh'], { encoding: 'utf8', timeout: 1_700_000 });
-    const out = `${r.stdout}\n${r.stderr}`;
-    assert.equal(r.status, 0, out.slice(-4000));
+    // [2027-01-01 01:08 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-392 — the app is COPIED into the container (a user installs inside the machine, not on a
+    //   Windows bind mount, which made npm install + setup take ~20 min here); over the cap the container is stopped first and its log kept (fixtures/guide-container.mjs)
+    const r = runGuideContainer({ app, image: IMAGE, timeoutMs: 1_700_000, extra: ['--add-host', 'host.docker.internal:host-gateway'] });
+    const out = r.out;
+    assert.equal(r.status, 0, `${r.timedOut ? 'TIMED OUT (container stopped; its log follows)\n' : ''}${out.slice(-4000)}`);
     assert.match(out, /=== tools before\nno pg_dump/, 'the clean image has no pg_dump (the J08 case)');
     assert.match(out, /pg_dump \(PostgreSQL\) 16\./);
     assert.match(out, /backed up \d+ table\(s\), \d+ row\(s\)/);
