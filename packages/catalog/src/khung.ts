@@ -15,6 +15,7 @@ import { dataAuthority } from '@bizcity/platform/core/master-data';
 import { instanceOrUndefined } from '@bizcity/platform/core/instance';
 import { disabledModules } from '@bizcity/platform/core/module-registry';
 import type { MigrationSource } from '@bizcity/platform/db/migrate';
+import { provideCatalogOrgScopes } from './org-scopes.js';
 
 /** Khoá module của gói (trùng phần trước dấu chấm của khoá thực thể). */
 export const CATALOG_KEY = 'catalog';
@@ -115,6 +116,8 @@ export function catalogModule(opts: { instance?: string; parts: readonly string[
   const chosen = resolveCatalogParts(opts.parts);
   instance = id;
   enabledParts = new Set(chosen.map((p) => p.part));
+  // [2026-12-31 03:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — chọn cây đơn vị ⇒ lắp cổng MASTERDATA + kiểm phạm vi gán vai (app có nhà cấp riêng thì giữ của app)
+  if (enabledParts.has('organization')) provideCatalogOrgScopes({ warehouses: enabledParts.has('warehouse') });
   registerModulePermissions(CATALOG_KEY, [
     { key: CATALOG_READ, label: 'Xem danh mục chung', roles: ['owner', 'staff', 'viewer'] },
     { key: CATALOG_WRITE, label: 'Sửa danh mục chung', roles: ['owner'] },
