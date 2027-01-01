@@ -2,6 +2,18 @@
 
 ## [Chưa phát hành]
 
+### Fixed (a schedule with a fixed hour runs late instead of losing the day) <!-- [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 -->
+
+- **A `{ dailyAt }`, `{ weekly, at }` or `{ monthly, at }` schedule whose hour the clock missed now runs once late (L-397).** These schedules listened on `bizcity.clock.hourly`, which is only emitted for the current hour, so a server that was down or restarting at that hour lost the run with no trace. They now go through the cron path (`0 h * * *`, `0 h * * <day % 7>`, `0 h <date> * *`, Vietnam time, `missed: 'latest'`): the latest missed slot, at most 24 h old and within one period, runs once with `kind: 'catch-up'`, deduplicated by `<id>.fire:<slot>`. `core.jobs.list` still shows the original `every`; the schedule now listens on `<id>.fire` instead of `bizcity.clock.hourly`. Upgrading: an hourly clock delivery queued by the old code still runs under the old rule, and a catch-up for a slot the old path already ran is skipped, so no slot runs twice. A slot is caught up only when the schedule had already received a clock event at or before it in that tenant <!-- [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) -->: a fresh install or a new tenant whose first tick comes after the hour does not run that day's slot late. Test: `packages/platform/test/l397-dailyat-catch-up.test.mjs`.
+
+### Fixed (journeys: J06 stops the degraded bare app it starts) <!-- [2027-01-01 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-427 (OB-L0 giao) -->
+
+- **Journey tooling (L-427).** In J06's `pending-migration-refused` step, the bare `node main.mjs` started after `npm run up` refused comes up DEGRADED on v0.9.19: it listens on the port but prints no `READY`. The step stopped it only when READY, so it kept the port; the restart after the probe migration was removed and J08's restore then failed with `EADDRINUSE`. `stopLeftover` now stops any app the runner started that has not exited, and J06 checks `upAgain` (the app is READY again after the probe is removed). J08's v0.9.19 record stays FAIL until it is rerun.
+
+### Fixed (journeys.json: owner decisions and coordination notes apart) <!-- [2027-01-01 07:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 (OB-L0 giao) -->
+
+- **`decisions` in `docs/backend-maturity/journeys.json` hold owner decisions only (L-426).** An OB-L0 coordination entry (J03 create expects 200) had been added there, which kept `lf06-journey-evidence` red on main; the pre-merge gate does not run that test. The entry moves to a new `notes` array (by, at, source and text kept), `validateDefs` refuses a non-owner entry in `decisions` and an incomplete note, and JOURNEYS.md lists notes apart from decisions. Test: `packages/platform/test/lf06-journey-evidence.test.mjs`.
+
 ### Fixed (journeys: a stopped app has released its port; J06 / J08 need J03 and J05 in the run) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 (OB-L0 giao) -->
 
 - **Journey tooling (L-425).** `tools/journey-consumer.mjs` stopped the app by waiting only for the group leader; after J06 restarts it with `npm run up` the leader is npm, which exits while `node main.mjs` still holds the port, so J08's next start failed with `EADDRINUSE`. `stopGroup` now waits, at most 30 s, until the whole process group is gone and the port is free, and otherwise reports which group and port. `tools/journey-run.mjs` refuses a run where J06 or J08 has no J03 and J05 before it, naming them (they read the state J03 and J05 leave behind). Test: `packages/platform/test/l425-journey-stop-order.test.mjs`.

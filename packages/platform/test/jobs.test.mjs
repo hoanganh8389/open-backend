@@ -66,11 +66,13 @@ test('đồng hồ thật: thứ Hai 08:00 / 09:00 và thứ Ba 15/12 10:00 gi�
   for (const t of [t1, t2]) {
     assert.deepEqual(cua('thu.gio', t).map((x) => `${x[3]} ${x[4]}`), ['2026-12-07 8', '2026-12-07 9', '2026-12-15 10']);
     assert.deepEqual(cua('thu.ngay', t).map((x) => x[3]), ['2026-12-07', '2026-12-15'], 'một lần mỗi ngày');
-    assert.deepEqual(cua('thu.chin-gio', t).map((x) => `${x[3]} ${x[4]}`), ['2026-12-07 9']);
+    // [2027-01-01 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — dailyAt đi đường cron (missed latest): lượt đầu 08:00 ngày 07 chạy bù 09:00 ngày 06 (≤ 24 h),
+    //   lượt 10:00 ngày 15 chạy bù 09:00 ngày 15 (đồng hồ không điểm 09:00); thứ Hai 08:00 (14/12) đã quá 24 h ⇒ không bù.
+    assert.deepEqual(cua('thu.chin-gio', t).map((x) => `${x[2]} ${x[3]} ${x[4]}`), ['clock 2026-12-07 9', 'catch-up 2026-12-15 9']); // [2027-01-01 06:09 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — lượt đầu 08:00 ngày 07 là lần đầu lịch được biết ở đơn vị ⇒ không bù 09:00 ngày 06
     assert.deepEqual(cua('thu.thu-hai', t).map((x) => `${x[3]} ${x[4]}`), ['2026-12-07 8']);
     assert.deepEqual(cua('thu.ngay-15', t).map((x) => x[3]), ['2026-12-15']);
   }
-  assert.ok(chay.every((x) => x[2] === 'clock' || x[0] === 'thu.loi-mot-lan'));
+  assert.ok(chay.every((x) => x[2] === 'clock' || x[0] === 'thu.loi-mot-lan' || x[0] === 'thu.chin-gio')); // [2027-01-01 06:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — lượt bù của dailyAt
 });
 
 test('lỗi ⇒ thử lại theo outbox (không mất lượt); module tắt ở đơn vị ⇒ không chạy ở đơn vị đó', { skip }, async () => {
