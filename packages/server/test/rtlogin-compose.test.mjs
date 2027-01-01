@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
+import { STACKS, sweepStale, teardownOnce } from './fixtures/compose-stack.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -25,6 +26,7 @@ const docker = spawnSync('docker', ['info', '--format', '{{.ServerVersion}}'], {
 const skip = docker.status !== 0 ? `Docker is not running (${(docker.stderr || docker.error?.message || '').trim().split('\n')[0].slice(0, 120)})` : false;
 
 test('RTLOGIN compose: an older .env keeps DB_SET_ROLE (role warn); adding APP_RUNTIME_PASSWORD switches the app to the runtime login (role pass)', { skip, timeout: 1_800_000 }, async () => {
+  sweepStale(STACKS.rtlc); // [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — stacks of earlier killed runs of this test
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-rtlc-')));
   assert.ok(!within(tmp, REPO));
   const app = path.join(tmp, 'app');
@@ -51,6 +53,8 @@ test('RTLOGIN compose: an older .env keeps DB_SET_ROLE (role warn); adding APP_R
   const project = `rtlc${randomBytes(3).toString('hex')}`;
   const image = `${project}-app:local`;
   const dc = (args, timeout = 900_000) => spawnSync('docker', ['compose', '-p', project, ...args], { cwd: app, encoding: 'utf8', timeout, env: { ...process.env, APP_IMAGE: image } });
+  // [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — the stack comes down from finally, or from the exit / signal hook if the run is cut short
+  const teardown = teardownOnce(() => { dc(['down', '-v'], 300_000); spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' }); rmSync(tmp, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${port}/api/v1`;
   const ready = async (want) => {
     let last = '';
@@ -94,8 +98,6 @@ test('RTLOGIN compose: an older .env keeps DB_SET_ROLE (role warn); adding APP_R
     const cenv = JSON.stringify(JSON.parse(spawnSync('docker', ['inspect', '-f', '{{json .Config.Env}}', id], { encoding: 'utf8' }).stdout));
     assert.ok(!cenv.includes(owner.pw), 'the app container does not carry the owner password');
   } finally {
-    dc(['down', '-v'], 300_000);
-    spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' });
-    rmSync(tmp, { recursive: true, force: true });
+    teardown();
   }
 });

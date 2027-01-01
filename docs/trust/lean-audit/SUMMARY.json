@@ -1,0 +1,468 @@
+{
+ "commit": "b3a6b382dea510f890805d6be5392ea98c6f0974",
+ "code_files": 1451,
+ "tracked_files": 2428,
+ "by_language": {
+  "js": {
+   "files": 1034,
+   "bytes": 8399874,
+   "sloc": 90458
+  },
+  "ts": {
+   "files": 417,
+   "bytes": 6106353,
+   "sloc": 60330
+  }
+ },
+ "by_category": {
+  "docs-evidence": {
+   "files": 49,
+   "bytes": 321386,
+   "sloc": 3725
+  },
+  "test": {
+   "files": 706,
+   "bytes": 5931547,
+   "sloc": 66255
+  },
+  "example": {
+   "files": 30,
+   "bytes": 163443,
+   "sloc": 1452
+  },
+  "test-helper": {
+   "files": 10,
+   "bytes": 46979,
+   "sloc": 399
+  },
+  "vendor": {
+   "files": 6,
+   "bytes": 3666,
+   "sloc": 36
+  },
+  "runtime": {
+   "files": 449,
+   "bytes": 6790035,
+   "sloc": 66900
+  },
+  "tool": {
+   "files": 86,
+   "bytes": 1011982,
+   "sloc": 9652
+  },
+  "fixture": {
+   "files": 87,
+   "bytes": 149253,
+   "sloc": 1632
+  },
+  "template": {
+   "files": 28,
+   "bytes": 87936,
+   "sloc": 737
+  }
+ },
+ "js_by_category": {
+  "docs-evidence": {
+   "files": 49,
+   "bytes": 321386,
+   "sloc": 3725
+  },
+  "test": {
+   "files": 703,
+   "bytes": 5927005,
+   "sloc": 66201
+  },
+  "example": {
+   "files": 30,
+   "bytes": 163443,
+   "sloc": 1452
+  },
+  "test-helper": {
+   "files": 10,
+   "bytes": 46979,
+   "sloc": 399
+  },
+  "vendor": {
+   "files": 6,
+   "bytes": 3666,
+   "sloc": 36
+  },
+  "runtime": {
+   "files": 35,
+   "bytes": 688224,
+   "sloc": 6624
+  },
+  "tool": {
+   "files": 86,
+   "bytes": 1011982,
+   "sloc": 9652
+  },
+  "fixture": {
+   "files": 87,
+   "bytes": 149253,
+   "sloc": 1632
+  },
+  "template": {
+   "files": 28,
+   "bytes": 87936,
+   "sloc": 737
+  }
+ },
+ "by_audit_status": {
+  "TRIAGED_AUTO": {
+   "files": 283,
+   "bytes": 1881284,
+   "sloc": 18393
+  },
+  "INDEXED": {
+   "files": 786,
+   "bytes": 5861226,
+   "sloc": 65530
+  },
+  "NEEDS_DEEP_READ": {
+   "files": 382,
+   "bytes": 6763717,
+   "sloc": 66865
+  }
+ },
+ "by_recommendation": {
+  "KEEP": {
+   "files": 1087,
+   "bytes": 7879072,
+   "sloc": 85196
+  },
+  "DEFER": {
+   "files": 364,
+   "bytes": 6627155,
+   "sloc": 65592
+  }
+ },
+ "by_status_and_category": {
+  "docs-evidence/TRIAGED_AUTO": {
+   "files": 49,
+   "bytes": 321386,
+   "sloc": 3725
+  },
+  "test/INDEXED": {
+   "files": 695,
+   "bytes": 5574564,
+   "sloc": 62677
+  },
+  "example/TRIAGED_AUTO": {
+   "files": 17,
+   "bytes": 46073,
+   "sloc": 366
+  },
+  "example/NEEDS_DEEP_READ": {
+   "files": 13,
+   "bytes": 117370,
+   "sloc": 1086
+  },
+  "test-helper/INDEXED": {
+   "files": 10,
+   "bytes": 46979,
+   "sloc": 399
+  },
+  "vendor/TRIAGED_AUTO": {
+   "files": 6,
+   "bytes": 3666,
+   "sloc": 36
+  },
+  "runtime/NEEDS_DEEP_READ": {
+   "files": 270,
+   "bytes": 5395070,
+   "sloc": 53718
+  },
+  "runtime/TRIAGED_AUTO": {
+   "files": 175,
+   "bytes": 1380870,
+   "sloc": 13024
+  },
+  "runtime/INDEXED": {
+   "files": 4,
+   "bytes": 14095,
+   "sloc": 158
+  },
+  "tool/INDEXED": {
+   "files": 7,
+   "bytes": 81827,
+   "sloc": 734
+  },
+  "fixture/INDEXED": {
+   "files": 70,
+   "bytes": 143761,
+   "sloc": 1562
+  },
+  "test/NEEDS_DEEP_READ": {
+   "files": 11,
+   "bytes": 356983,
+   "sloc": 3578
+  },
+  "fixture/NEEDS_DEEP_READ": {
+   "files": 17,
+   "bytes": 5492,
+   "sloc": 70
+  },
+  "template/NEEDS_DEEP_READ": {
+   "files": 15,
+   "bytes": 48065,
+   "sloc": 439
+  },
+  "template/TRIAGED_AUTO": {
+   "files": 13,
+   "bytes": 39871,
+   "sloc": 298
+  },
+  "tool/NEEDS_DEEP_READ": {
+   "files": 56,
+   "bytes": 840737,
+   "sloc": 7974
+  },
+  "tool/TRIAGED_AUTO": {
+   "files": 23,
+   "bytes": 89418,
+   "sloc": 944
+  }
+ },
+ "hotspots": [
+  {
+   "path": "packages/server/src/console/model.mjs",
+   "sloc": 1037,
+   "findings": 38,
+   "unledgered": 38,
+   "max": 69
+  },
+  {
+   "path": "packages/server/src/console/app.mjs",
+   "sloc": 1179,
+   "findings": 37,
+   "unledgered": 37,
+   "max": 101
+  },
+  {
+   "path": "packages/platform/src/entity/entity.ts",
+   "sloc": 848,
+   "findings": 34,
+   "unledgered": 6,
+   "max": 401
+  },
+  {
+   "path": "tools/kiem-loi-da-gap.mjs",
+   "sloc": 648,
+   "findings": 27,
+   "unledgered": 27,
+   "max": 32
+  },
+  {
+   "path": "packages/web-shell/src/components.tsx",
+   "sloc": 968,
+   "findings": 25,
+   "unledgered": 0,
+   "max": 202
+  },
+  {
+   "path": "tools/ung-vien-loi.mjs",
+   "sloc": 229,
+   "findings": 25,
+   "unledgered": 25,
+   "max": 103
+  },
+  {
+   "path": "packages/cli/src/cli.mjs",
+   "sloc": 794,
+   "findings": 24,
+   "unledgered": 10,
+   "max": 73
+  },
+  {
+   "path": "tools/trust-scoreboard.mjs",
+   "sloc": 337,
+   "findings": 24,
+   "unledgered": 24,
+   "max": 42
+  },
+  {
+   "path": "tools/backend-maturity.mjs",
+   "sloc": 390,
+   "findings": 22,
+   "unledgered": 22,
+   "max": 87
+  },
+  {
+   "path": "tools/journey-consumer.mjs",
+   "sloc": 677,
+   "findings": 21,
+   "unledgered": 21,
+   "max": 118
+  },
+  {
+   "path": "tools/api-surface.mjs",
+   "sloc": 228,
+   "findings": 16,
+   "unledgered": 16,
+   "max": 79
+  },
+  {
+   "path": "tools/ma-tran-app.mjs",
+   "sloc": 139,
+   "findings": 16,
+   "unledgered": 16,
+   "max": 20
+  },
+  {
+   "path": "packages/platform/src/core/settings.ts",
+   "sloc": 374,
+   "findings": 13,
+   "unledgered": 2,
+   "max": 61
+  },
+  {
+   "path": "packages/platform/src/core/authz/scope.ts",
+   "sloc": 229,
+   "findings": 13,
+   "unledgered": 11,
+   "max": 32
+  },
+  {
+   "path": "packages/platform/src/core/role-actions.ts",
+   "sloc": 809,
+   "findings": 12,
+   "unledgered": 3,
+   "max": 74
+  },
+  {
+   "path": "packages/platform/src/entity/workspace-duty.ts",
+   "sloc": 393,
+   "findings": 12,
+   "unledgered": 12,
+   "max": 25
+  },
+  {
+   "path": "packages/platform/src/core/list.ts",
+   "sloc": 385,
+   "findings": 12,
+   "unledgered": 5,
+   "max": 88
+  },
+  {
+   "path": "packages/platform/src/entity/workspace.ts",
+   "sloc": 329,
+   "findings": 12,
+   "unledgered": 12,
+   "max": 58
+  },
+  {
+   "path": "packages/platform/src/core/document-spine.ts",
+   "sloc": 208,
+   "findings": 12,
+   "unledgered": 0,
+   "max": 18
+  },
+  {
+   "path": "packages/web-shell/src/inspector-bar.tsx",
+   "sloc": 402,
+   "findings": 11,
+   "unledgered": 0,
+   "max": 157
+  },
+  {
+   "path": "packages/web-shell/src/grid-model.ts",
+   "sloc": 377,
+   "findings": 11,
+   "unledgered": 0,
+   "max": 54
+  },
+  {
+   "path": "tools/stability-maturity.mjs",
+   "sloc": 218,
+   "findings": 11,
+   "unledgered": 11,
+   "max": 49
+  },
+  {
+   "path": "tools/opensilk-template.mjs",
+   "sloc": 195,
+   "findings": 11,
+   "unledgered": 11,
+   "max": 36
+  },
+  {
+   "path": "packages/module-sdk/src/manifest.ts",
+   "sloc": 140,
+   "findings": 11,
+   "unledgered": 9,
+   "max": 132
+  },
+  {
+   "path": "packages/platform/src/core/sync/pull.ts",
+   "sloc": 373,
+   "findings": 10,
+   "unledgered": 0,
+   "max": 84
+  },
+  {
+   "path": "packages/platform/src/core/evidence-export.ts",
+   "sloc": 360,
+   "findings": 10,
+   "unledgered": 6,
+   "max": 52
+  },
+  {
+   "path": "tools/dien-tap/do-bat-bien.mjs",
+   "sloc": 315,
+   "findings": 10,
+   "unledgered": 10,
+   "max": 92
+  },
+  {
+   "path": "packages/platform/src/core/item-serials.ts",
+   "sloc": 274,
+   "findings": 10,
+   "unledgered": 0,
+   "max": 89
+  },
+  {
+   "path": "packages/platform/src/core/libraries/engine.ts",
+   "sloc": 233,
+   "findings": 10,
+   "unledgered": 0,
+   "max": 63
+  },
+  {
+   "path": "packages/platform/src/core/workspace/seats.ts",
+   "sloc": 275,
+   "findings": 9,
+   "unledgered": 9,
+   "max": 35
+  }
+ ],
+ "no_static_ref": [
+  "packages/server/test/fixtures/at31/distribution/index.mjs",
+  "packages/server/test/fixtures/at31/ext/main.mjs",
+  "packages/server/test/fixtures/at31/ext/ops.mjs",
+  "packages/web-shell/test/chup/chup-ban-soi.mjs",
+  "packages/web-shell/test/chup/chup-lien-ket.mjs",
+  "packages/web-shell/test/trinh-duyet/dialog-host.test.mjs",
+  "packages/web-shell/test/trinh-duyet/document-kit.test.mjs",
+  "packages/web-shell/test/trinh-duyet/split-pane.test.mjs",
+  "templates/extension-app/main.mjs",
+  "templates/extension-app/ops.mjs",
+  "templates/minimal-app/run.mjs",
+  "templates/workspace-app/main.mjs",
+  "templates/workspace-app/ops.mjs",
+  "tools/fixtures/uif-ung-dung/dung-bang-ghep-ma/src/ghep-ma.mjs",
+  "tools/fixtures/uif-ung-dung/dung-bang-ghep-ma/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/dung-nap-tep/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/dung/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-bang-theo-loai/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-chep-loi/src/item-record.mjs",
+  "tools/fixtures/uif-ung-dung/sai-chep-loi/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-co-tien/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-danh-muc-tham-so/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-ghi-tat/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-nap-tep-khong-module/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-thieu-khai-bao/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-thieu-su-kien/src/step.mjs",
+  "tools/fixtures/uif-ung-dung/sai-thieu-test/src/step.mjs"
+ ]
+}
