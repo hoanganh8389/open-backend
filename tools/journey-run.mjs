@@ -68,6 +68,19 @@ export function buildRecord({ defs, journeyId, out, source, consumer, machine, n
 }
 
 /** [2026-12-31 01:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 JOURNEY-LOCAL — where local reports go: --out or a new temp folder; never under docs/receipts (throws). */
+// [2027-01-01 06:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — J06 and J08 check state that J03 and J05 leave in the same consumer (a J03 record, the J05 denials). Without them earlier in the run both
+//   fail for the run order, not the release (run 97da6ce7: --journeys J01,J06,J08). Refuse such a run before any container starts.
+export const RUN_NEEDS = { J06: ['J03', 'J05'], J08: ['J03', 'J05'] };
+export function checkRunOrder(ids) {
+  const bad = [];
+  for (const [j, needs] of Object.entries(RUN_NEEDS)) {
+    const at = ids.indexOf(j);
+    if (at < 0) continue;
+    const missing = needs.filter((n) => { const i = ids.indexOf(n); return i < 0 || i > at; });
+    if (missing.length) bad.push(`${j} needs ${missing.join(', ')} before it in the same run`);
+  }
+  if (bad.length) throw new Error(`journey-run: ${bad.join('; ')} (e.g. --journeys J01,J03,J05,J06,J08 --record J06,J08)`);
+}
 export function localOutDir(arg) {
   const d = path.resolve(arg ?? mkdtempSync(path.join(os.tmpdir(), 'journey-local-')));
   const receipts = path.resolve(ROOT, 'docs', 'receipts');
@@ -92,6 +105,7 @@ async function main() {
   const argv = process.argv.slice(2);
   const ji = argv.indexOf('--journeys');
   const ids = ji >= 0 ? argv[ji + 1].split(',') : ['J01', 'J04', 'J07'];
+  checkRunOrder(ids); // [2027-01-01 06:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425
   const defs = JSON.parse(readFileSync(path.join(ROOT, FILES.defs), 'utf8'));
   const commit = git(['rev-parse', 'HEAD']);
   const dirty = git(['status', '--porcelain']) !== '';
