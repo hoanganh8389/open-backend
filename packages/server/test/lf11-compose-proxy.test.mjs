@@ -18,7 +18,7 @@ import https from 'node:https';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { freePort, withPortRetry } from '../../platform/test/_port-retry.mjs';
-import { PROJECT_RE, staleOwnProjects } from './fixtures/lf11-own-stack.mjs';
+import { STACKS, sweepStale, teardownOnce } from './fixtures/compose-stack.mjs';
 import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -37,31 +37,7 @@ const skip = docker.status !== 0 ? `no Docker here (${(docker.stderr || docker.e
 //   killed run. finally covers a failing test; a run killed before finally (timeout of the caller, Ctrl+C, SIGTERM) is covered by the exit / signal hook,
 //   and a run killed hard (SIGKILL) by the sweep at the next start: a stack of THIS test (project oclf11cpx<6 hex>) older than 2 h is taken down.
 // [2026-12-31 09:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 (OB-L0) — only stacks that are this test's by project prefix AND working dir (fixtures/lf11-own-stack.mjs, unit-tested)
-function sweepStale(maxAgeMs = 2 * 3600_000) {
-  const ls = spawnSync('docker', ['ps', '-a', '--filter', 'label=com.docker.compose.project', '--format', '{{.ID}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}'], { encoding: 'utf8', timeout: 60_000 });
-  const rows = [];
-  for (const line of (ls.stdout || '').split('\n').filter(Boolean)) {
-    const [id, project, workingDir] = line.trim().split('\t');
-    if (!PROJECT_RE.test(project ?? '')) continue; // never even inspect a container of another project
-    rows.push({ project, workingDir, created: Date.parse(spawnSync('docker', ['inspect', '-f', '{{.Created}}', id], { encoding: 'utf8', timeout: 30_000 }).stdout.trim()) });
-  }
-  const old = staleOwnProjects(rows, Date.now(), maxAgeMs);
-  for (const proj of old) {
-    spawnSync('docker', ['compose', '-p', proj, 'down', '-v'], { encoding: 'utf8', timeout: 300_000 });
-    spawnSync('docker', ['image', 'rm', '-f', `${proj}-app:local`], { encoding: 'utf8' });
-  }
-  return old;
-}
-/** Runs `stop` once: from finally, or from process exit / SIGINT / SIGTERM when the run is cut short. */
-function teardownOnce(stop) {
-  let done = false;
-  const run = () => { if (done) return; done = true; try { stop(); } catch { /* nuot-loi: teardown on the way out, nothing left to report to */ } };
-  const onSig = (sig) => () => { run(); process.exit(sig === 'SIGINT' ? 130 : 143); };
-  const hooks = [['SIGINT', onSig('SIGINT')], ['SIGTERM', onSig('SIGTERM')]];
-  process.once('exit', run);
-  for (const [sig, h] of hooks) process.once(sig, h);
-  return () => { run(); process.off('exit', run); for (const [sig, h] of hooks) process.off(sig, h); };
-}
+// [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — sweepStale / teardownOnce moved unchanged to fixtures/compose-stack.mjs, shared by every compose test
 
 function send(mod, opts, body) {
   return new Promise((res, rej) => {
@@ -73,7 +49,7 @@ function send(mod, opts, body) {
 }
 
 test('LF-11 compose: behind a TLS proxy the README advice (trust the compose gateway) gives each client its own address in sessions and in the login throttle', { skip, timeout: 1_800_000 }, async (t) => {
-  const swept = sweepStale(); // [2026-12-31 09:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 — stacks of earlier killed runs
+  const swept = sweepStale(STACKS.lf11); // [2026-12-31 09:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 — stacks of earlier killed runs
   if (swept.length) t.diagnostic(`took down stale stacks of earlier runs: ${swept.join(', ')}`);
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-lf11-cpx-')));
   assert.ok(!within(tmp, REPO));
