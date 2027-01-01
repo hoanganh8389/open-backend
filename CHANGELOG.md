@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (the PR gate also blocks new clones and import cycles) <!-- [2027-01-01 11:23 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-3 -->
+
+- `kiem-lean-code --changed`: jscpd and dependency-cruiser now run too and block a NEW clone or cycle touching a changed file; the ones already at the merge-base stay listed, not blocking. Needs `bizcity-platform` LCQ 0.7 (`--cross-file`); an older copy ⇒ exit 2. Code pull requests take a few minutes longer.
+
 <!-- [2027-01-01 02:39 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-12 -->
 - **Console model: long decision chains split into small steps and lookup tables** (live stream, API playground, event replay, job cancel, collection draft and migration outcomes). Same results (K0); exports unchanged.
 

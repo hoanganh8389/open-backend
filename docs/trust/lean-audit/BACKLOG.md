@@ -29,3 +29,11 @@ Chuyển JS → TS: chưa đề xuất. Console được trình duyệt tải th
 - **SW-2 bị chặn bởi công cụ.** Đổi chính sách ⇒ `policy_hash` đổi ⇒ cổng BỊ CHẶN (R-STD-LCQ-7), mà scanner chỉ có `debt --init` (từ chối khi đã có sổ; xoá sổ rồi init sẽ nuốt nợ mới) và `--shrink`. Cần chủ quyết: thêm ở bizcity-platform một lệnh ghim lại chính sách, giữ nguyên danh sách nợ và chỉ chạy khi chính sách mới không sinh thêm phát hiện so với chính sách cũ.
 - **SW-4 bị chặn.** `debt --shrink` chỉ chạy khi cổng quét đủ ĐẠT; hiện còn nợ mới ngoài sổ.
 - **SW-11 (mới, PR #1388):** tách `parseRoute` / `routeHash` của console — `model.mjs` từ 38 còn 33 phát hiện; 105/105 test console; 600.000 đầu vào đối chiếu giống hệt.
+
+## Cập nhật sau đợt merge
+
+<!-- [2027-01-01 11:23 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-3 -->
+
+- **SW-2 xong** (platform #331 `debt --repin`, open-backend #1389): chỗ chặn ghi ở trên không còn.
+- **SW-11, SW-12 xong** (#1388): `console/model.mjs` 38 → 15 phát hiện.
+- **SW-3 trong PR này**: cổng `--changed` chặn đoạn trùng / vòng import mới. Đổi lại, PR có sửa mã chạy lâu hơn vài phút.
