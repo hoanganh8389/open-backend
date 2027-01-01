@@ -28,7 +28,7 @@ const vcmp = (a, b) => { const n = (v) => String(v).split('-')[0].split('.').map
 /** { error: string|null, note: string }. rec = the final review file of the commit (null: none), draft = only a draft exists. Pure. */
 export function reviewProblem({ version, commit, rec, draft, beforeSigning }) {
   if (!version || vcmp(version, LAST_UNREVIEWED) <= 0) return { error: null, note: `candidate review not gated for ${version ?? '?'} (gated after ${LAST_UNREVIEWED})` };
-  const cmd = `node tools/candidate-review.mjs --commit ${commit ?? '<release commit>'} --since v${LAST_UNREVIEWED} --silk-prs <gh pr list --state merged --json number,title,body,author,headRefName,baseRefName,mergeCommit> --reviewer <owner|"lane R"> --app …`;
+  const cmd = `node tools/candidate-review.mjs --commit ${commit ?? '<release commit>'} --since v${LAST_UNREVIEWED} --silk-prs <gh pr list --state merged --limit 1000 --json number,title,body,author,headRefName,baseRefName,mergeCommit> --reviewer <owner|"lane R"> --app …`;
   if (!rec) {
     const why = draft ? 'only a draft review (a draft is not a review)' : 'no candidate review';
     if (beforeSigning) return { error: null, note: `candidate review CHƯA CÓ (${why}) — before release: ${cmd}` };
