@@ -124,3 +124,38 @@ L-400 … L-409 are unused in `docs/LOI-DA-GAP.md`; **L-404 is used as a fiction
 ## 6. Raw evidence
 
 Scratch folder of the lane (`$L5`): `C:/Users/Admin/AppData/Local/Temp/claude/s/311745035481/scratchpad/l5/` — `shadow-pin-{ob,ketoan,kiot,cake}.json`, `ob-win.json` (285 PR exports), `sg01-*.json`, `fl-new.txt`, `run-shadow.mjs` (calls platform `shadow()` unchanged). Clones: `D:/projects/oc-l5-*` (fresh, full), platform pin worktree `D:/projects/oc-l5-plat-pin`.
+
+## 7. Progress and plan (lane OB-L5)
+
+<!-- [2027-01-01 10:01 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — tiến độ bước 2–4, kế hoạch bước 5–6 -->
+
+Merged so far (each with a red test first; numbers are first runs, local, CI billing-locked):
+
+| Step | PR | What | Tests |
+|---|---|---|---|
+| 2 | bizcity-platform #333 (`ef88a06a`) | parent / child intake (`intake start --parent`), `intake close` receipt, `silk lanes` report, gate reads the task tree | lanes 28, npm test exit 0 |
+| 3a | bizcity-platform #335 (`08dff722`) | kpi counts squash PRs; `DECISION_NOT_IN_GIT` warning | silk 317, npm test exit 0 |
+| 4a | open-backend #1403 (`0948e3f6`) | pin 08dff722; `intake.close`, `silk.lanes` in `bizcity tool run` | gate 44 PASS · SKIP 0 |
+| 4b-p | bizcity-platform #336 (`78ae1f41`) | managed AGENTS block teaches sub-agent lanes (only when a task is split) | lanes 29, npm test exit 0 |
+| 4b | open-backend #1407 (open) | pin 78ae1f41; starter ships AGENTS.md / PR template / docs/silk; doctor `agents-block`, `tooling` | gate pending |
+| — | open-cake #78 (open, owner review) | `docs/silk/gate.json › business_paths` | shadow: #75 9 → 42 signals |
+
+Origin of this lane's own work: **bootstrap / retrospective**, not native (the mechanism did not exist when the work started). From 4b on, the lane's next tasks open intake receipts with `--parent`.
+
+### Step 5 plan — release refuses a candidate without a passing review (code after agreement with OB-R and OB-L4)
+
+The real publish path of 0.9.19 was local: `tools/dong-goi.mjs` → `tools/migration-app-tren-ung-vien.mjs` → `tools/kiem-ban-phat-hanh.mjs` (`--chua-ky`, then signed) → `gh release create --verify-tag --prerelease`. `release.yml` never runs. So the gate lives in `kiem-ban-phat-hanh`:
+
+1. **`candidate-review@1` gets a `silk` area** (tool of OB-L4, change agreed with them): on the candidate checkout, through the pinned tool — `silk.check` clean; `silk.lanes --base <previous release tag> --require-close` is PASS or NO_TASKS; the gate over the release window has 0 MISSING / INVALID / UNKNOWN among business PRs, or each one is listed with the reviewer's reason; `kiem-loi-da-gap --check` ĐẠT. Any part not measurable ⇒ area `not_run` ⇒ draft only (as today).
+2. **`kiem-ban-phat-hanh` requires `docs/receipts/candidate/<sha12>.review.json`** for the manifest's commit: final (reviewer = owner or lane R), every area `pass`. Missing, draft, other commit or a fail ⇒ refusal with the exact command to run. `--chua-review` exists only for dry runs (like `--chua-ky`) and is printed as "NOT a release check".
+3. Tests (red first): a release folder with no review ⇒ exit 1; review of another commit ⇒ exit 1; draft ⇒ exit 1; silk area fail ⇒ exit 1; final all-pass ⇒ exit 0. 0.9.19 is not re-checked or changed; the next candidate is the first one gated.
+4. Open: reviewer attestation stays human (this lane never writes a final review); the version of the next candidate is chosen by OB-R with the owner.
+
+### Step 6 plan — one real replay: Failure Ledger → test → Trust Silk → reuse
+
+Candidate: **L-394** (v0.9.19 shipped quick starts pinned to v0.9.18; fixed by OB-L1 in #1398 with `l394-quickstart-pins` and a check in `kiem-ban-phat-hanh`). Replay, as a task split into two children with the lanes mechanism:
+
+- parent `OB-L5-S6`: `intake.start --lane OB-L5`;
+- child `OB-L5-S6.silk`: EVOLVE `trust.artifact-integrity` with a rule "the released quick start pins the released version", sourced to `tools/ghim-quickstart.mjs#quickstartPinProblems`, bound to the test; `intake.close --failure hoanganh8389/open-backend:L-394=verified --test …`;
+- child `OB-L5-S6.reuse`: show the rule is read where it is reused (release check of the next candidate, `silk.find "quick start pin"` from an app repo);
+- parent close, `silk.lanes` PASS, then the PR. Coordination: the OSFL lane (section G, #1399) owns Trust Silk edits of the last day — agree before editing.
