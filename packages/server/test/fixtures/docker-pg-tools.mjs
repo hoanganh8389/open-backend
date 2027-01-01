@@ -1,6 +1,7 @@
 // [2026-12-11 10:38 PM Johnny Chu - Chu Hoàng Anh] S046-8 lát 3c-1 — InstancePgTools chạy pg_dump / pg_restore TRONG container máy thử (TEST_PG_CONTAINER):
 //   máy chạy test không cần cài công cụ PostgreSQL. Cùng cách với fixtures/at32-op.mjs. Dùng làm `toolsModule` của verifyBackup.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 
 const CT = process.env.TEST_PG_CONTAINER || 'oc-test-pg';
 const docker = (...a) => spawnSync('docker', a, { encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -27,14 +28,21 @@ export default {
     const t = tmp();
     chay(docker('cp', file, `${CT}:${t}`), 'docker cp vào');
     try {
-      const r = docker('exec', CT, 'pg_restore', '--data-only', '--file=-', t); chay(r, 'pg_restore --data-only');
+      // [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-410 — streamed like instance-transfer.ts: spawnSync buffered the whole COPY text (64 MB cap),
+      //   so a 1 GB dump (several GB of text) ended with status null ("mã null", ENOBUFS) and the RTO drill stopped in the export
+      const p = spawn('docker', ['exec', CT, 'pg_restore', '--data-only', '--file=-', t], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let err = '';
+      p.stderr.on('data', (d) => { if (err.length < 4000) err += d.toString(); });
+      const done = new Promise((resolve) => { p.on('error', (e) => { err += e.message; resolve(-1); }); p.on('close', (c) => resolve(c ?? -1)); });
       const out = {}; let cur = null;
       const unq = (x) => (x.startsWith('"') ? x.slice(1, -1).replace(/""/g, '"') : x);
-      for (const l of r.stdout.split('\n')) {
+      for await (const l of createInterface({ input: p.stdout, crlfDelay: Infinity })) {
         if (cur !== null) { if (l === '\\.') cur = null; else out[cur] += 1; continue; }
         const m = /^COPY ("(?:[^"]|"")*"|[^\s."]+)\.("(?:[^"]|"")*"|[^\s"(]+) /.exec(l);
         if (m) { cur = `${unq(m[1])}.${unq(m[2])}`; out[cur] ??= 0; }
       }
+      const code = await done;
+      if (code !== 0) throw new Error(`pg_restore --data-only (mã ${code}): ${err.trim().slice(0, 300)}`);
       return out;
     } finally { docker('exec', CT, 'rm', '-f', t); }
   },
