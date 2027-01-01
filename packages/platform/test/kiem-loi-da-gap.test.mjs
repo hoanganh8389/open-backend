@@ -557,3 +557,26 @@ test('FL-GROW: ảnh chụp theo ngày giờ Việt Nam, biến động theo t�
   assert.equal(T.appendHistory(file, [{ ...two, engine: 'khác' }]), 1, 'đổi máy đo ⇒ thêm bản hiệu chỉnh, giữ bản cũ');
   assert.equal(readFileSync(file, 'utf8').trim().split('\n').length, 3);
 });
+
+// [2027-01-01 05:54 PM Johnny Chu - Chu Hoàng Anh] OSFL-E — LDG-3: mức P2 lấy từ tên tệp, nên tên test không có thật phải bị bắt; test ở repo khác chưa khai thì nói "chưa kiểm", không im lặng
+test('LDG-3: dòng đã đóng dẫn test không có / trùng tên / đã xoá ⇒ lỗi; repo khác chưa khai ⇒ chưa kiểm; dòng mở không bị xét', () => {
+  const here = new Map([['co.test.mjs', ['packages/a/test/co.test.mjs']], ['trung.test.ts', ['a/trung.test.ts', 'b/trung.test.ts']]]);
+  const app = new Map([['x.test.ts', ['apps/api/test/x.test.ts']]]);
+  const of = (phong, tt = 'đã sửa', repos = {}) => { const rows = T.parse(HEAD + row('L-01', tt === 'mở' ? 'HD · P0' : 'HD · P2', phong, tt)); T.check(rows); return T.badTestRefs(rows, T.resolverFor(here, repos)); };
+  assert.deepEqual(of('`co.test.mjs`'), { errors: [], unchecked: 0 });
+  assert.match(of('`khong-co.test.ts`').errors[0], /L-01 .*khong-co\.test\.ts \(không có\)/);
+  assert.match(of('`co.test.mjs`, `khong-co.spec.tsx`').errors[0], /khong-co\.spec\.tsx/, 'một test còn không che test đã mất');
+  assert.match(of('`trung.test.ts`').errors[0], /trùng tên 2 tệp/);
+  assert.equal(of('`khong-co.test.ts`', 'mở').errors.length, 0);
+  assert.deepEqual(of('`open-kiot:apps/api/test/x.test.ts`'), { errors: [], unchecked: 1 });
+  assert.deepEqual(of('`open-kiot:apps/api/test/x.test.ts`', 'đã sửa', { 'open-kiot': app }), { errors: [], unchecked: 0 });
+  assert.equal(of('`open-kiot:apps/api/test/y.test.ts`', 'đã sửa', { 'open-kiot': app }).errors.length, 1);
+  // test chỉ nêu ở cột Đã làm mà không còn (ca L-107)
+  const old = T.parse(HEAD + '| L-02 | QT · P2 | a | b | sửa (`da-xoa.test.mjs`) | nhớ | đã sửa |\n'); T.check(old);
+  assert.match(T.badTestRefs(old, T.resolverFor(here)).errors[0], /L-02 .*không còn/);
+});
+
+test('LDG-3: tiền tố open-backend: và open-silk: là cùng repo này', () => {
+  const resolve = T.resolverFor(new Map([['co.test.mjs', ['packages/a/test/co.test.mjs']]]));
+  for (const p of ['open-backend', 'open-silk']) assert.deepEqual(resolve(`${p}:packages/a/test/co.test.mjs`), ['packages/a/test/co.test.mjs']);
+});
