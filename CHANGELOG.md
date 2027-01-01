@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Fixed (a candidate receipt says why it failed; missing test setup is a FAIL; L-416) <!-- [2027-01-01 11:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 -->
+
+- **`tools/candidate-receipt.mjs` (G19) keeps enough to read a FAIL without a rerun (L-416).** New fields of `candidate-suite@1` (old receipts read as before): `gate.checks` lists every check of `kiem:truoc-merge` with status, time, reason and the tail under a blocking failure; `files[].failureDetails` keeps each failing test's first error message; `setup` names missing test setup (`TEST_DATABASE_URL`, `TEST_PG_CONTAINER` with `pg_dump`, `LEAN04_APP_DIRS`, `pnpm install` in each `templates/*` with tests). A full run with missing setup is G19 **FAIL** naming it, not 37 skips.
+- **`tools/candidate-review.mjs` (G22) no longer ignores `trust-scoreboard --run`.** A refused run (exit 2, missing environment) or one that wrote no evidence makes trust and t09 `not_run` with what the run said was missing, instead of reading an older evidence file.
+- Tests: `packages/platform/test/l416-receipt-detail.test.mjs` (red before the fix).
+
 ### Fixed (the release check needs the full-suite run of the commit it releases; L-423) <!-- [2027-01-01 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 -->
 
 - **`tools/kiem-ban-phat-hanh.mjs` reads the G19 `candidate-suite@1` receipt of `manifest.source.commit` (L-423).** Default `docs/receipts/candidate/<sha12>.json`, or `--g19 <file>`. No receipt, a status other than PASS (stale, dirty, partial, failed), or any skipped test, with or without a reason, fails the check and says how to make the receipt (`node tools/candidate-receipt.mjs --commit <sha>`). `--chua-g19` is for a pre-check before the receipt exists: it only prints that command; a receipt that is there is still checked. Test: `packages/cli/test/l423-release-needs-g19.test.mjs`.
