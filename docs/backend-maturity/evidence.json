@@ -961,9 +961,9 @@
       ]
     },
     "packages/cli/test/doctor.test.mjs": {
-      "sha": "1fb9923888ebd9acf9da68c346b35b41335673fe4de09ca65f2dc8bc873fa1d3",
+      "sha": "6c5c3111464653e2bc425e367d4e4921c478aa0bc54245a46799e16dc352d527",
       "exit": 0,
-      "ms": 104594,
+      "ms": 196675,
       "tests": [
         {
           "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
@@ -978,8 +978,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c12e60090154b2ea3dfa0794853a968753a16ef5",
-      "at": "2026-12-30T21:22:48.736Z"
+      "commit": "cdb0b1ce1f7c61288faeea2fc875372f73fea19a",
+      "at": "2027-01-01T15:25:52.918Z"
     },
     "packages/cli/test/module-new.test.mjs": {
       "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
@@ -1221,9 +1221,9 @@
       "at": "2026-12-28T20:47:20.076Z"
     },
     "packages/platform/test/jobs.test.mjs": {
-      "sha": "e4889f625507395521d3351932790c35e0f8579f2d6f8da582ec74ba22e94c74",
+      "sha": "2bb495bac37e26e09663b52cdfd0fb1eef90386770b086cd471b3344dbe8f823",
       "exit": 0,
-      "ms": 18479,
+      "ms": 14687,
       "tests": [
         {
           "name": "scheduleDue (hàm thuần): giờ / ngày / đúng giờ / thứ / ngày trong tháng theo ngày Việt Nam",
@@ -1249,7 +1249,9 @@
           "name": "core.jobs.list: mọi việc / lịch + chờ / thử lại / dead / lần xong cuối theo đơn vị; core.jobs.run chạy ngay một lịch (bằng chứng, không cho trợ lý)",
           "status": "pass"
         }
-      ]
+      ],
+      "commit": "55f1be1d8116a5181264861a382f4d98c0558c51",
+      "at": "2027-01-01T15:30:39.740Z"
     },
     "packages/platform/test/jobs-run-at.test.mjs": {
       "sha": "8c851a8ff39e03be6d3cc7da27777ae37ecb7a30595088b8f682a2a1d9126b57",
