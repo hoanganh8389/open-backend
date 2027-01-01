@@ -5,6 +5,7 @@
 // (P2 cần tên tệp test / mô hình / self-check; P3 cần máy kiểm `kiem-*` chạy --check; P4 cần ghi "**thiết kế loại bỏ**" kèm bằng chứng P3).
 //   node tools/kiem-loi-da-gap.mjs                 báo cáo: bảng GỐC × P, chuỗi lặp, mức trưởng thành M1–M5
 //   node tools/kiem-loi-da-gap.mjs --check         sai khuôn, hoặc dòng "đã sửa" MỚI mà chưa có test (P1) ⇒ thoát 1
+//   … --check --kho <repo>=<thư mục>              kiểm thêm test ở repo khác mà cột Cách phòng dẫn `<repo>:<đường dẫn>`
 //   node tools/kiem-loi-da-gap.mjs --ghi           ghi sổ nợ "đã sửa nhưng chưa có test" (chỉ được giảm; tăng cần --cho-phep-tang)
 //   node tools/kiem-loi-da-gap.mjs --tep <md> --no <json>   kiểm tệp khác (test)
 //   node tools/kiem-loi-da-gap.mjs --silk [trust.<tên>]   bài học của một Trust Silk; không nêu mã ⇒ mọi sợi có bài học
@@ -45,7 +46,8 @@ const EV2 = new RegExp(/[\w./-]+/.source + REF_SUFFIX + REF_END + '|' + /\.tla\b
 const REF_FILE = new RegExp(REF_SUFFIX + '$');
 // [2026-12-20 09:30 PM Johnny Chu - Chu Hoàng Anh] FL-XR — tham chiếu sang repo khác viết `<tên repo>:<đường dẫn từ gốc repo đó>`; repo phải được khai rõ (`--kho`), không dò theo tên ở repo khác.
 const REPO_PREFIX = '(?:(?:open|opensilk|bizcity)-[a-z0-9-]+:)?';
-const splitRef = (n) => { const i = n.indexOf(':'); return i < 0 ? { repo: null, file: n } : { repo: n.slice(0, i), file: n.slice(i + 1) }; };
+// [2027-01-01 05:46 PM Johnny Chu - Chu Hoàng Anh] OSFL-E — repo đổi tên open-silk ⇒ open-backend (id ổn định giữ `open-silk`): hai tiền tố là cùng một repo, trước đây `open-backend:` ra "chưa truy cập được".
+const splitRef = (n) => { const i = n.indexOf(':'); return i < 0 ? { repo: null, file: n } : { repo: n.slice(0, i) === 'open-backend' ? 'open-silk' : n.slice(0, i), file: n.slice(i + 1) }; };
 const escapes = (file) => file.startsWith('/') || /^[A-Za-z]:/.test(file) || file.split('/').includes('..');
 const baseName = (n) => splitRef(n).file.split('/').pop();
 const refsIn = (text, suffix = REF_SUFFIX) => [...new Set(text.match(
@@ -113,6 +115,28 @@ export function check(rows) {
     Object.assign(r, { goc: m[1], p, st });
   }
   return { errors, fixedNoTest };
+}
+
+// [2027-01-01 05:46 PM Johnny Chu - Chu Hoàng Anh] OSFL-E — LDG-3: mức P2 tính từ TÊN tệp trong dòng, nên tên không có thật vẫn đạt --check (L-107 dẫn test đã xoá, L-240 và L-310 dẫn test của open-ketoan thiếu tiền tố repo).
+/**
+ * Dòng đã đóng ("đã sửa" / "luật") phải dẫn test có thật: mọi test ở cột Cách phòng tra ra đúng một tệp; dòng P2 mà không test nào trong cả dòng còn ⇒ lỗi.
+ * Test ở repo khác chưa khai `--kho` ⇒ đếm vào `unchecked`: chưa kiểm, không phải đạt.
+ */
+export function badTestRefs(rows, resolve) {
+  const errors = []; let unchecked = 0;
+  for (const r of rows) {
+    if (r.st !== 'đã sửa' && r.st !== 'luật') continue;
+    const look = (n) => (escapes(splitRef(n).file) ? [] : resolve(n));
+    const bad = [];
+    for (const n of refsIn(r.cells[r.head.indexOf('Cách phòng')] ?? '')) {
+      const hit = look(n);
+      if (hit === null) unchecked += 1; else if (hit.length !== 1) bad.push(`${n} (${hit.length ? `trùng tên ${hit.length} tệp` : 'không có'})`);
+    }
+    const all = refsIn(r.text);
+    if (!bad.length && r.p === 2 && all.length && all.every((n) => look(n)?.length === 0)) bad.push(...all.map((n) => `${n} (không còn)`));
+    if (bad.length) errors.push(`${r.id} (dòng ${r.line}): test không tra ra đúng một tệp: ${bad.join(', ')} — Cách sửa: ghi đường dẫn từ gốc repo; test ở repo khác viết <repo>:<đường dẫn>; test đã xoá thì hạ P`);
+  }
+  return { errors, unchecked };
 }
 
 /** Chuỗi lặp: dòng ghi "lặp / như / giống L-xx". */
@@ -657,16 +681,20 @@ if (isMain) {
   // catalog Trust Silk đi cùng sổ; đọc tệp khác (--tep) thì không kiểm liên kết sợi
   const CAT = path.join(here, 'docs/trust/stability-properties.json'); const catalog = existsSync(CAT) ? JSON.parse(readFileSync(CAT, 'utf8')) : null;
   if (catalog && !argv.includes('--tep')) errors.push(...badSilkRefs(rows, catalog));
+  // [2027-01-01 05:46 PM Johnny Chu - Chu Hoàng Anh] OSFL-E — LDG-3, chỉ với sổ của repo này; `--kho <tên>=<thư mục>` để kiểm cả test ở repo khác
+  const pairs = (k) => argv.flatMap((a, i) => { if (a !== k) return []; const m = /^([a-z0-9-]+)=(.+)$/.exec(argv[i + 1] ?? ''); if (!m) { console.error(`${k} cần <tên repo>=<thư mục>`); process.exit(2); } return [[m[1], path.resolve(m[2])]]; });
+  const refs = argv.includes('--tep') ? { errors: [], unchecked: 0 } : badTestRefs(rows, resolverFor(indexTests(here), Object.fromEntries(pairs('--kho').map(([n, d]) => [n, indexTests(d)]))));
   const debt = existsSync(NO) ? JSON.parse(readFileSync(NO, 'utf8')).fixedNoTest ?? [] : [];
   const fresh = fixedNoTest.filter((id) => !debt.includes(id)); const gone = debt.filter((id) => !fixedNoTest.includes(id));
-  const note = flag('--json') || flag('--d0') || flag('--tra') || flag('--thao-tac') ? console.error : console.log; // FL-01 G11: --json giữ stdout là JSON thuần
+  const note = flag('--json') || flag('--d0') || flag('--tra') || flag('--thao-tac') || flag('--silk') ? console.error : console.log; // FL-01 G11: --json giữ stdout là JSON thuần
   for (const e of errors) note(`LDG-1.khuon ✗ ${e}`);
+  for (const e of refs.errors) note(`LDG-3.test-khong-co ✗ ${e}`);
+  if (refs.unchecked) note(`○ ${refs.unchecked} tham chiếu test ở repo khác CHƯA kiểm (khai --kho <repo>=<thư mục>); không tính là đạt`);
   for (const id of fresh) note(`LDG-2.da-sua-chua-test ✗ MỚI ${id}: "đã sửa" mà chưa có test — Cách sửa: thêm test chặn tái phát và ghi tên tệp test ở cột Cách phòng (Phép kiểm #9)`);
   if (gone.length) note(`↓ đã có test: ${gone.join(' ')} (chạy --ghi để giảm sổ nợ)`);
   // [2026-12-03 09:08 PM Johnny Chu - Chu Hoàng Anh] TE-5 — `--json` in bản ghi tri thức; `--tim "<câu>"` tìm tất định (chỉ VERIFIED là gợi ý dùng được, còn lại là tham khảo)
   if (flag('--json') || flag('--d0') || flag('--tra') || flag('--thao-tac')) {
     // `--kho <tên>=<thư mục>` khai repo khác được phép tra; `--so-bang-chung <tên>=<sổ>` biên nhận của repo đó (lặp được)
-    const pairs = (k) => argv.flatMap((a, i) => { if (a !== k) return []; const m = /^([a-z0-9-]+)=(.+)$/.exec(argv[i + 1] ?? ''); if (!m) { console.error(`${k} cần <tên repo>=<thư mục>`); process.exit(2); } return [[m[1], path.resolve(m[2])]]; });
     const repoDirs = Object.fromEntries([[REPO, here], ...pairs('--kho')]);
     const idx = indexTests(here); const resolve = resolverFor(idx, Object.fromEntries(pairs('--kho').map(([n, d]) => [n, indexTests(d)])));
     let receipts = argv.includes('--bien-nhan') ? JSON.parse(readFileSync(path.resolve(argv[argv.indexOf('--bien-nhan') + 1]), 'utf8')) : [];
@@ -744,8 +772,8 @@ if (isMain) {
     writeFileSync(NO, `${JSON.stringify({ $comment: 'LOI-DA-GAP — sổ nợ: dòng "đã sửa" chưa có test (tools/kiem-loi-da-gap.mjs). CHỈ ĐƯỢC GIẢM. Sinh bằng --ghi.', fixedNoTest }, null, 2)}\n`);
     console.log(`đã ghi sổ nợ: ${fixedNoTest.length} dòng`);
   }
-  const bad = errors.length + fresh.length;
-  console.log(`kiem-loi-da-gap: ${rows.length} dòng · lỗi khuôn ${errors.length} · đã sửa chưa test ${fixedNoTest.length} (sổ nợ ${debt.length}, mới ${fresh.length}) — ${bad ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
+  const bad = errors.length + refs.errors.length + fresh.length;
+  console.log(`kiem-loi-da-gap: ${rows.length} dòng · lỗi khuôn ${errors.length} · test không có ${refs.errors.length} · đã sửa chưa test ${fixedNoTest.length} (sổ nợ ${debt.length}, mới ${fresh.length}) — ${bad ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
   // [2026-12-29 03:13 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — in "KHÔNG ĐẠT" thì luôn thoát khác 0, kể cả khi thiếu --check (trước đây thoát 0 ⇒ cổng dựa mã thoát bỏ lọt, ca #1128 / L-265)
   if (bad && !flag('--ghi')) process.exitCode = 1;
   if (flag('--check') && bad) process.exit(1);
