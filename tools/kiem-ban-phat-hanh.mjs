@@ -11,14 +11,16 @@ import { RELEASE_PACKAGES } from '../packages/cli/src/release-check.mjs';
 import { NAMESPACE, SIGNATURE, signatureProblem, verifyReleaseSignature } from '../packages/cli/src/release-signature.mjs';
 import { readFileSync } from 'node:fs';
 import { newCoreMigrations, readReceipt, receiptProblem } from '../packages/cli/src/release-migration-receipt.mjs';
+// [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — README quick-start URLs must pin the version being released
+import { quickstartPinProblems } from './ghim-quickstart.mjs';
 
 // [2026-12-16 12:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02b — danh sách gói phát hành sống ở packages/cli/src/release-check.mjs (một nơi), xuất lại cho chỗ gọi cũ
 export { RELEASE_PACKAGES };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
-  const dir = args.find((a) => !a.startsWith('--'));
-  if (!dir) { console.error('Dùng: node tools/kiem-ban-phat-hanh.mjs <thư mục phát hành> [--json] [--chua-ky] [--chua-mig] [--bien-nhan <migration-app-receipt.json>]'); process.exit(2); }
+  const dir = args.find((a, i) => !a.startsWith('--') && !['--repo', '--bien-nhan'].includes(args[i - 1])); // [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — a flag's value is not the folder
+  if (!dir) { console.error('Dùng: node tools/kiem-ban-phat-hanh.mjs <thư mục phát hành> [--json] [--chua-ky] [--chua-mig] [--bien-nhan <migration-app-receipt.json>] [--repo <checkout>]'); process.exit(2); }
   const errs = checkRelease(path.resolve(dir), { expect: RELEASE_PACKAGES });
   // [2026-12-16 03:07 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-01b — chữ ký người phát hành; --chua-ky: kiểm trước khi chủ ký (thiếu chữ ký không tính lỗi, nhưng in lệnh ký)
   let version = null; try { version = JSON.parse(readFileSync(path.join(path.resolve(dir), 'release-manifest.json'), 'utf8')).version; } catch { /* checkRelease đã báo */ }
@@ -36,6 +38,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     migWord = beforeMig ? ', biên nhận migration app CHƯA CÓ (--chua-mig)' : ', biên nhận migration app';
     if (beforeMig) console.error(`chưa có biên nhận migration app (migration lõi mới: ${fresh.join(', ')}) — trước khi phát hành:\n  TEST_DATABASE_URL=… node tools/migration-app-tren-ung-vien.mjs --tgz ${dir}`);
   }
+  // [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — v0.9.19 shipped with every README quick start on v0.9.18: the repo the release is cut from
+  //   (default: the checkout holding this tool; --repo <dir> for another) must pin this version in every quick-start file. A repo at another version
+  //   (checking an older release from a newer tree) is not compared, and the note says so: not a pass.
+  const ri = args.indexOf('--repo');
+  const repo = ri > 0 ? path.resolve(args[ri + 1]) : path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  let repoVer = null; try { repoVer = JSON.parse(readFileSync(path.join(repo, 'packages', 'cli', 'package.json'), 'utf8')).version; } catch { /* reported below */ }
+  if (version && repoVer === version) errs.push(...quickstartPinProblems(repo, version));
+  else if (version) console.error(`README quick start not checked: the repo is at ${repoVer ?? 'an unknown version'}, the release is ${version} — run from the release commit, or pass --repo <checkout of it>`);
   const sig = verifyReleaseSignature(path.resolve(dir), { version });
   const beforeSigning = args.includes('--chua-ky') && sig.state === 'UNSIGNED';
   const bad = beforeSigning ? null : signatureProblem(sig);

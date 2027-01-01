@@ -2,6 +2,29 @@
 
 ## [Chưa phát hành]
 
+### Fixed (journeys: a stopped app has released its port; J06 / J08 need J03 and J05 in the run) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 (OB-L0 giao) -->
+
+- **Journey tooling (L-425).** `tools/journey-consumer.mjs` stopped the app by waiting only for the group leader; after J06 restarts it with `npm run up` the leader is npm, which exits while `node main.mjs` still holds the port, so J08's next start failed with `EADDRINUSE`. `stopGroup` now waits, at most 30 s, until the whole process group is gone and the port is free, and otherwise reports which group and port. `tools/journey-run.mjs` refuses a run where J06 or J08 has no J03 and J05 before it, naming them (they read the state J03 and J05 leave behind). Test: `packages/platform/test/l425-journey-stop-order.test.mjs`.
+
+### Changed (Platform pin 08dff722: parent / child tasks for agents; OB-L5) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `packages/cli/inheritance.json` pins bizcity-platform `08dff722` (was `70f8f376`, 66 commits behind): the lanes work of bizcity-platform #333 (parent / child intake, task close receipts, `silk lanes`, gate reads the task tree) and #335 (kpi counts squash PRs, `DECISION_NOT_IN_GIT`). The managed AGENTS block sha is the one of the template at that commit; this repo's block already matched it (apps drifted from the old pin, L-400).
+- `bizcity tool run intake.start` takes `--parent`, `--lane`, `--owner`, `--module`; new `intake.close` (writes the close receipt, the CLI fills the Platform commit and profile digest) and `silk.lanes` (read-only, status from JSON).
+- Test `packages/cli/test/ob-l5-lanes.test.mjs` runs both through the pinned tool; without a Platform checkout it is SKIP, never PASS.
+- Older releases are not changed: v0.9.19 keeps its pin. Source: audit PHASE-009 · 64 (L-400, L-401).
+
+### Fixed (a subscriber that fails after its claim lease keeps its failure) <!-- [2027-01-01 05:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 -->
+
+- **A delivery that fails after the 1 s claim lease is still recorded (L-396).** The failure was written outside the delivery transaction, after the rollback had released the row lock, with `WHERE lease_token = <old token>`; another dispatcher could claim the row again in between, so the write hit no row: no attempt counted, no `last_error`, no back-off, and the retry ran at once. The handler now runs in a savepoint; on error the failure is written inside the same transaction while the row is still locked. A handler that passed its `timeoutMs` may still be running, so that case still rolls the whole transaction back and records the failure outside, as before. Test: `packages/platform/test/l396-lease-late-failure.test.mjs`.
+
+### Fixed (README quick start pins the release being cut; L-394) <!-- [2027-01-01 05:59 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
+
+- The quick start of README (EN, VI, zh-CN) and `templates/tarball-app/README.md` now installs the v0.9.19 CLI. v0.9.19 shipped with all four still on v0.9.18, so following the README "as written" installed 0.9.18.
+- `tools/kiem-ban-phat-hanh.mjs` fails a release when a quick-start URL in the repo it is cut from pins another version (`--repo <checkout>` to name that repo; a repo at another version is reported as not checked).
+- `measure-quickstart --release vX` refuses to run when the README block pins another release (it would have measured that release under the name vX).
+- `measure-run3` receipts name where their packages came from (packed by the run, or a `--rel` folder, with each tgz sha256 in `packages`); a run on downloaded release assets no longer says "the tarball just packed".
+- The PR gate runs the README quick-start tests (`kiem-quickstart-test`: `ob09-r2-quickstart-readme` and `l394-quickstart-pins`); before, no `packages/cli` test ran in the gate.
+
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
 - README (EN, VI, zh-CN): states the stack up front (TypeScript, Node.js, PostgreSQL), ownership first, ways to use it, a quick start from the released packages. The long text moved to `docs/OVERVIEW.md` (+ `.vi`, `.zh-CN`).
@@ -20,6 +43,11 @@
 
 <!-- [2027-01-01 02:21 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-2 -->
 - **The clone check reads JavaScript too.** `bizcity.code-quality.json` adds `javascript` and `jsx` to jscpd (it only read TypeScript, so a copied block in `.mjs` / `.cjs` / `.jsx` passed). The debt ledger was re-pinned with `debt --repin` (bizcity-platform #331): 877 entries unchanged, no finding added. JS ↔ TS copies are still not detected.
+
+### Changed (failure ledger: named tests must exist; lessons become reusable Trust rules) <!-- [2027-01-01 05:54 PM Johnny Chu - Chu Hoàng Anh] OSFL-E -->
+
+- `kiem-loi-da-gap --check` fails when a closed row names a test that resolves to no file or to several (LDG-3). Tests in another repository are written `<repo>:<path>`; they are reported as not checked unless `--kho <repo>=<dir>` is given. `open-backend:` and `open-silk:` both mean this repository. Three old rows corrected (L-107, L-240, L-310).
+- The stability catalog accepts `rules`: invariants drawn from the ledger, numbered from R02, each with its failures, tests and open exceptions. Added to `trust.evidence-integrity`, `trust.connection-lifecycle`, `trust.sync-recovery` and `trust.app-compatibility` (all 0.2.0), linked to L-388, L-390, L-391, L-392, L-393 and L-395. L-395 stays open with an unknown cause. No runtime code changes.
 
 ### Changed (lean audit SW-1: one tar walk in `@bizcity/cli`) <!-- [2027-01-01 12:55 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
 
