@@ -4,9 +4,9 @@
 
 ### Changed (a candidate review covers Silk and the failure ledger of the release window; OB-L5) <!-- [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5a -->
 
-- `tools/candidate-review.mjs` measures a fourth area, **`silk`**, on the candidate checkout: `silk.check` clean; the Silk gate over every PR merged since the last published tag (`--since v0.9.19 --silk-prs <gh pr list --state merged --json …,mergeCommit>`) with no business PR MISSING, INVALID or UNKNOWN; `silk.lanes --require-close` PASS or NO_TASKS; `kiem-loi-da-gap --check` passes and no ledger row opened in the window is still "mở". UNKNOWN never passes; a part that could not be measured (tool missing / not at the pin, no `--since`, a PR not read) makes the area `not_run`, so only a draft is written.
+- `tools/candidate-review.mjs` measures a fourth area, **`silk`**, on the candidate checkout: `silk.check` clean; the Silk gate over every PR merged since the last published tag (`--since v0.9.19 --silk-prs <gh pr list --state merged --limit 1000 --json …,mergeCommit>`; a list that does not reach past the window start is not a measurement) with no business PR MISSING, INVALID or UNKNOWN; `silk.lanes --require-close` PASS or NO_TASKS; `kiem-loi-da-gap --check` passes and no **P0** ledger row opened in the window is still "mở" (open P1–P3 rows of the window are listed in the review, not blocking; OB-L0 rule). UNKNOWN never passes; a part that could not be measured (tool missing / not at the pin, no `--since`, a PR not read) makes the area `not_run`, so only a draft is written.
 - `silk` joins the required review areas (`tools/backend-maturity.mjs › REVIEW_AREAS`), read by the board (G22). No candidate review existed, so none is invalidated; v0.9.19 is not re-checked.
-- Tests: `packages/platform/test/ob-l5-review-silk.test.mjs` (CR-S0…S6), fixtures only. The release check refusing a candidate without this review is the next change (5b).
+- Tests: `packages/platform/test/ob-l5-review-silk.test.mjs` (CR-S0…S9), fixtures only. The release check refusing a candidate without this review is the next change (5b).
 
 ### Fixed (a schedule with a fixed hour runs late instead of losing the day) <!-- [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 -->
 
