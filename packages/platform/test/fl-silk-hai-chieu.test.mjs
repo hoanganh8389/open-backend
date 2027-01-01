@@ -41,3 +41,22 @@ test('FL-SILK: mã sợi không có thật ⇒ báo lỗi, không trả danh sá
   assert.deepEqual(L.badSilkRefs(rows, cat), []);
   assert.equal(cli('--silk', 'trust.khong-co').status, 2);
 });
+
+// [2027-01-01 05:54 PM Johnny Chu - Chu Hoàng Anh] OSFL-E — bất biến rút từ sổ lỗi (`rules` của catalog): dẫn lỗi có thật, dòng lỗi dẫn lại đúng sợi, test có thật
+test('FL-SILK: mỗi luật R02+ nối đủ L → test → Trust Silk và dòng sổ nối ngược lại', () => {
+  const resolve = L.resolverFor(L.indexTests(ROOT));
+  const rules = cat.properties.flatMap((p) => (p.rules ?? []).map((x) => ({ ...x, silk: p.silk.id })));
+  assert.ok(rules.length >= 4);
+  for (const x of rules) {
+    for (const t of x.tests) assert.deepEqual(resolve(t), [t], `${x.silk} ${x.id}`);
+    for (const f of x.failures) {
+      const rec = recs.find((r) => r.legacyId === f);
+      assert.ok(rec, f); assert.ok(rec.silks.includes(x.silk), `${f} chưa dẫn ${x.silk}`);
+      if (rec.status === 'đã sửa') assert.ok(rec.preventionTests.some((t) => x.tests.includes(t)), `${f}: không có test nào của ${x.silk} ${x.id}`);
+      if (rec.status === 'mở') assert.ok(x.open?.some((o) => o.includes(f)), `${f} còn mở mà ${x.silk} ${x.id} không nói`);
+    }
+  }
+  const bad = structuredClone(cat); const p = bad.properties.find((q) => q.rules);
+  p.rules[0] = { id: 'R01', rule: 'x', scope: 'y', failures: ['khong'], tests: [] };
+  assert.equal(G.checkMapping(bad).length, 3, 'sai mã luật, sai mã lỗi, thiếu test ⇒ ba lỗi');
+});
