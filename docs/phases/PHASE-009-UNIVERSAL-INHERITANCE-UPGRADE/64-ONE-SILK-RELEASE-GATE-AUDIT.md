@@ -82,6 +82,20 @@ Reading: a real owner decision recorded as `NO-OP` passes (kiot #337/#340 ⇒ CO
 
 So 549 of 655 gate-eligible test files are outside the merge gate, and 6 run nowhere. A release gate that trusts "gate green" inherits this gap (F13).
 
+
+<!-- [2027-01-01 10:00 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — OB-L0 2027-01-01 -->
+**Lean scope (OB-L0 report, 2027-01-01).** `kiem-lean-code` scans only `packages/*/src`. All 73 `tools/*.mjs` files (the merge gate itself, the journey runner, the release check) pass lean with nothing scanned, and the report said "0 tệp đổi" instead of "not in scope". OB-L2 is fixing the wording (NOT_IN_SCOPE); widening the scope to `tools/` is an owner decision (BACKLOG SW-7). Not a PASS: release tooling is unmeasured by the lean gate.
+
+**Parallel packing race (L-406).** Running `packages/cli/test/*` in parallel with a database made `qs-exported-owner` fail inside `tools/dong-goi.mjs` (`@bizcity/contracts còn "workspace:*"`, 6 errors) and left four package.json files modified; alone it passes 4 / 4. Recorded, not retried into a pass. Excerpt of the failing run:
+
+```text
+✖ quick start as written, with the owner DATABASE_URL already exported in the shell: READY READY, health/ready 200 (89237.1384ms)
+  Error: Command failed: node tools/dong-goi.mjs 0.9.19 <tmp>/rel --goc file:<tmp>/rel/
+  Bộ phát hành KHÔNG ĐẠT kiểm (6 lỗi):
+    ✗ bizcity-catalog-0.9.19.tgz: @bizcity/contracts còn "workspace:*"
+    ✗ bizcity-catalog-0.9.19.tgz: @bizcity/module-sdk còn "workspace:*"
+    ✗ bizcity-catalog-0.9.19.tgz: @bizcity/platform còn "workspace:*"
+```
 ## 3. What already works (reuse, don't rebuild)
 
 - `silk gate` states NOT_BUSINESS / COVERED / MISSING / INVALID / UNKNOWN, per-decision checks, shadow, kpi (platform `silk-gate.mjs`).
