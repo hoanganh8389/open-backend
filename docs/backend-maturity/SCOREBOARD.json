@@ -926,11 +926,18 @@
     {
       "id": "LEAN-06",
       "status": "PASS",
-      "why": "every listed check PASS on current evidence",
+      "why": "checks: every listed check PASS on current evidence; OB09-R2-quickstart.json: 6 run(s) ok on v0.9.18",
       "checks": [
         "packages/cli/test/lean06-time-to-first.test.mjs",
         "packages/cli/test/ob09-r2-receipt.test.mjs",
         "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ],
+      "receipts": [
+        {
+          "file": "docs/receipts/OB09-R2-quickstart.json",
+          "status": "PASS",
+          "why": "6 run(s) ok on v0.9.18"
+        }
       ]
     },
     {
@@ -968,10 +975,17 @@
     {
       "id": "LEAN-10",
       "status": "PASS",
-      "why": "every listed check PASS on current evidence",
+      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: 5 run(s) ok on v0.9.18",
       "checks": [
         "packages/cli/test/lean10-footprint.test.mjs",
         "packages/cli/test/lean02-runtime.test.mjs"
+      ],
+      "receipts": [
+        {
+          "file": "docs/receipts/LEAN-10-footprint.json",
+          "status": "PASS",
+          "why": "5 run(s) ok on v0.9.18"
+        }
       ]
     }
   ],
@@ -1081,6 +1095,7 @@
       ]
     }
   ],
+  "decisionsApplied": [],
   "m2a": {
     "readiness": 20,
     "pass": 2,
