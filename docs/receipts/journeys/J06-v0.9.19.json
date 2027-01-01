@@ -2,7 +2,7 @@
   "schema": "journey-evidence@1",
   "journey": "J06",
   "stepsHash": "9e18cc1fc4528a2a928c1ca63594e840b55aa98ffc55e5c923f1975dbd5763eb",
-  "measuredAt": "2027-01-01T12:40:59.895Z",
+  "measuredAt": "2027-01-01T15:47:05.361Z",
   "artifact": {
     "source": "github-release",
     "repo": "hoanganh8389/open-backend",
@@ -77,7 +77,7 @@
     ]
   },
   "source": {
-    "commit": "ff035d59ed1aafe359eb78b4dbc9b34383ce2370",
+    "commit": "498d884286a41e3ed16bb29bb967c0b2a37dd727",
     "dirty": false,
     "runner": "tools/journey-run.mjs",
     "consumerScript": "tools/journey-consumer.mjs"
@@ -112,8 +112,8 @@
         "j03RecordsPresent": true,
         "j05DenialsUnchanged": true
       },
-      "detail": "started again with `npm run up` (the README's start: bootstrap, doctor, main.mjs); stopped true; READY READY http://127.0.0.1:4235; 5 hello.note record(s) before, 5 after, same true; J03 record 1 present after the restart; J05 left 1 denial(s) to re-check: owner GET → 200 (value shown); reader (viewer) GET → 200 (value masked), list → 200 (value absent), PATCH secret → 403 FORBIDDEN; the J05 unit-scope denial (state.j05Units) is not re-checked after the restart",
-      "ms": 10166
+      "detail": "started again with `npm run up` (the README's start: bootstrap, doctor, main.mjs); stopped true; READY READY http://127.0.0.1:4145; 5 hello.note record(s) before, 5 after, same true; J03 record 1 present after the restart; J05 left 1 denial(s) to re-check: owner GET → 200 (value shown); reader (viewer) GET → 200 (value masked), list → 200 (value absent), PATCH secret → 403 FORBIDDEN; the J05 unit-scope denial (state.j05Units) is not re-checked after the restart",
+      "ms": 9329
     },
     {
       "id": "doctor",
@@ -123,7 +123,7 @@
         "noCrossLine": true
       },
       "detail": "exit 0; ✗ lines: none; .apply, module.upgrade, action.write: no open-backend checkout (formerly open-silk; pass --core <dir> or set OPENSILK_CORE_DIR)) — degraded, this is NOT a pass / 9 pass · 2 warn · 0 fail · 0 skip — OK",
-      "ms": 2473
+      "ms": 1864
     },
     {
       "id": "pending-migration-refused",
@@ -132,10 +132,11 @@
       "checks": {
         "startRefused": true,
         "saysSchemaPending": true,
-        "appliedNothing": true
+        "appliedNothing": true,
+        "upAgain": true
       },
-      "detail": "`npm run up` with 0999_j06_pending.sql not applied: exit 1: UAR_SCHEMA_PENDING: 1 migration(s) not applied (0999_j06_pending.sql) /   Run `pnpm run migrate` with the migration role. Start and bootstrap never migrate.; the bare `node main.mjs` J01 used: exit null; probe table created: false",
-      "ms": 100924
+      "detail": "`npm run up` with 0999_j06_pending.sql not applied: exit 1: UAR_SCHEMA_PENDING: 1 migration(s) not applied (0999_j06_pending.sql) /   Run `pnpm run migrate` with the migration role. Start and bootstrap never migrate.; the bare `node main.mjs` J01 used: no READY, still running (stopped); probe table created: false; after removing it: READY again",
+      "ms": 98357
     }
   ],
   "result": "pass",

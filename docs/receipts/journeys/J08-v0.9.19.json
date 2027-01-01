@@ -2,7 +2,7 @@
   "schema": "journey-evidence@1",
   "journey": "J08",
   "stepsHash": "4060cd3370526e4ecf16363f786673a9661f79e53c4cb9260a8501f3eaca2dfa",
-  "measuredAt": "2027-01-01T12:43:41.345Z",
+  "measuredAt": "2027-01-01T15:48:28.778Z",
   "artifact": {
     "source": "github-release",
     "repo": "hoanganh8389/open-backend",
@@ -77,7 +77,7 @@
     ]
   },
   "source": {
-    "commit": "ff035d59ed1aafe359eb78b4dbc9b34383ce2370",
+    "commit": "498d884286a41e3ed16bb29bb967c0b2a37dd727",
     "dirty": false,
     "runner": "tools/journey-run.mjs",
     "consumerScript": "tools/journey-consumer.mjs"
@@ -112,23 +112,23 @@
         "checked": true,
         "verified": true
       },
-      "detail": "followed the README: pg-client-debian exit 0 (root, no sudo: sudo runs the command itself); pg_dump (PostgreSQL) 16.16 (Debian 16.16-1.pgdg12+1); backup-guide exit 0; ran 5 line(s); 5 hello.note record(s) before; dump backups/app-f0b1ccc8-20270101-124143.dump, manifest sha256 7904453148fa, file 7904453148fa",
-      "ms": 68924
+      "detail": "followed the README: pg-client-debian exit 0 (root, no sudo: sudo runs the command itself); pg_dump (PostgreSQL) 16.16 (Debian 16.16-1.pgdg12+1); backup-guide exit 0; ran 5 line(s); 5 hello.note record(s) before; dump backups/app-a959aaab-20270101-154750.dump, manifest sha256 e2b6d0b829ae, file e2b6d0b829ae",
+      "ms": 60576
     },
     {
       "id": "restore",
-      "status": "fail",
+      "status": "pass",
       "checks": {
-        "stopped": false,
+        "stopped": true,
         "restored": true,
         "migrated": true,
-        "readyOnRestored": false,
-        "recordsSame": false,
-        "j03RecordPresent": false,
+        "readyOnRestored": true,
+        "recordsSame": true,
+        "j03RecordPresent": true,
         "j05DenialsUnchanged": true
       },
-      "detail": "failed: stopped, readyOnRestored, recordsSame, j03RecordPresent — followed the README: restore-guide exit 0; ran 8 line(s); started as the runtime login on myapp_restored (.env.run pointed at it): no READY (exit 1): s (node:internal/process/task_queues:90:21) {\n  code: 'EADDRINUSE',\n  errno: -98,\n  syscall: 'listen',\n  address: '127.0.0.1',\n  port: 4235\n}\n\nNode.js v24.15.0\n; 5 record(s) before, 0 after, same false; J03 record missing; J05 left 1 denial(s) to re-check; back on its own database: no READY (exit 1)",
-      "ms": 87534
+      "detail": "followed the README: restore-guide exit 0; ran 8 line(s); started as the runtime login on myapp_restored (.env.run pointed at it): READY READY http://127.0.0.1:4145; 5 record(s) before, 5 after, same true; J03 record present; J05 left 1 denial(s) to re-check; back on its own database: READY",
+      "ms": 19167
     },
     {
       "id": "foreign-backup-refused",
@@ -140,10 +140,10 @@
         "saysWhy": true,
         "nothingWritten": true
       },
-      "detail": "a copy of the dump with one byte changed and the original manifest: `bizcity instance check` exit 1:   → Copy the export again from the source; never edit it.; `bizcity instance restore` exit 1: ACKUP_INVALID: UAR_BACKUP_INVALID: the dump does not match its manifest (missing, truncated or modified) — /work/apps/app_f0b1ccc8/backups/app-f0b1ccc8-20270101-124143-changed.dump /   → Copy the export again from the source; never edit it.; tables in the target afterwards: 0",
-      "ms": 4220
+      "detail": "a copy of the dump with one byte changed and the original manifest: `bizcity instance check` exit 1:   → Copy the export again from the source; never edit it.; `bizcity instance restore` exit 1: ACKUP_INVALID: UAR_BACKUP_INVALID: the dump does not match its manifest (missing, truncated or modified) — /work/apps/app_a959aaab/backups/app-a959aaab-20270101-154750-changed.dump /   → Copy the export again from the source; never edit it.; tables in the target afterwards: 0",
+      "ms": 2875
     }
   ],
-  "result": "fail",
+  "result": "pass",
   "notes": []
 }
