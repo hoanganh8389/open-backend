@@ -6,7 +6,7 @@ import { buildReview, uarArea, appResult, parseApp, trustAreas, reviewPath } fro
 import { reviewStatus } from '../../../tools/backend-maturity.mjs';
 
 const C = 'a'.repeat(40);
-const pass = { trust: { result: 'pass' }, uar: { result: 'pass' }, t09: { result: 'pass' } };
+const pass = { trust: { result: 'pass' }, uar: { result: 'pass' }, t09: { result: 'pass' }, silk: { result: 'pass' } }; // [2027-01-01 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a — silk is a required area
 
 test('a full review by lane R is final and the board reads PASS', () => {
   const r = buildReview({ commit: C, reviewer: 'lane R', at: '2026-12-31', areas: pass, apps: [{ app: 'open-ketoan', result: 'pass' }] });

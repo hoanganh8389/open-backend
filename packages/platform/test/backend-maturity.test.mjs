@@ -248,7 +248,8 @@ test('G19 / G24: candidate receipt status, parts, candidate.by rule, scorable, G
 //   FR08 / FR10 become scorable and the committed rubric keeps them NOT_RUN (no record is written by the tool).
 test('FR08 / FR10 sources: G22 review, G23 approval, G24 candidate-tag + preview limits', () => {
   const C1 = 'c'.repeat(40); const C2 = 'd'.repeat(40);
-  const rv = (o = {}) => ({ schema: 'candidate-review@1', commit: C1, reviewer: 'lane R', at: '2026-12-30', areas: { trust: { result: 'pass' }, uar: { result: 'pass' }, t09: { result: 'pass' } }, appsChecked: [{ app: 'open-ketoan', result: 'pass' }], ...o });
+  // [2027-01-01 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a — a full review now carries the silk area too
+  const rv = (o = {}) => ({ schema: 'candidate-review@1', commit: C1, reviewer: 'lane R', at: '2026-12-30', areas: { trust: { result: 'pass' }, uar: { result: 'pass' }, t09: { result: 'pass' }, silk: { result: 'pass' } }, appsChecked: [{ app: 'open-ketoan', result: 'pass' }], ...o });
   assert.equal(B.reviewStatus(rv(), undefined).status, 'NOT_RUN', 'no candidate');
   assert.equal(B.reviewStatus(null, C1).status, 'NOT_RUN', 'missing record');
   assert.match(B.reviewStatus(rv(), C2).why, /stale/, 'wrong commit');
@@ -256,7 +257,7 @@ test('FR08 / FR10 sources: G22 review, G23 approval, G24 candidate-tag + preview
   assert.equal(B.reviewStatus(rv({ reviewer: 'OB-L3' }), C1).status, 'NOT_RUN', 'wrong reviewer');
   assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'pass' } } }), C1).status, 'NOT_RUN', 'T09 not reviewed');
   assert.equal(B.reviewStatus(rv({ appsChecked: undefined }), C1).status, 'NOT_RUN', 'apps not recorded');
-  assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'fail' }, t09: { result: 'pass' } } }), C1).status, 'FAIL', 'an area fails');
+  assert.equal(B.reviewStatus(rv({ areas: { trust: { result: 'pass' }, uar: { result: 'fail' }, t09: { result: 'pass' }, silk: { result: 'pass' } } }), C1).status, 'FAIL', 'an area fails');
   assert.equal(B.reviewStatus(rv({ appsChecked: [{ app: 'open-kiot', result: 'fail' }] }), C1).status, 'FAIL', 'an app fails');
   assert.equal(B.reviewStatus(rv({ reviewer: 'owner' }), C1).status, 'PASS');
   const G22 = { id: 'G22', claim: 'c', source: { kind: 'receipt', receipts: [{ type: 'candidate-review', dir: 'docs/receipts/candidate' }] } };

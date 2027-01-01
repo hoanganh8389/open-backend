@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Changed (a candidate review covers Silk and the failure ledger of the release window; OB-L5) <!-- [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5a -->
+
+- `tools/candidate-review.mjs` measures a fourth area, **`silk`**, on the candidate checkout: `silk.check` clean; the Silk gate over every PR merged since the last published tag (`--since v0.9.19 --silk-prs <gh pr list --state merged --json …,mergeCommit>`) with no business PR MISSING, INVALID or UNKNOWN; `silk.lanes --require-close` PASS or NO_TASKS; `kiem-loi-da-gap --check` passes and no ledger row opened in the window is still "mở". UNKNOWN never passes; a part that could not be measured (tool missing / not at the pin, no `--since`, a PR not read) makes the area `not_run`, so only a draft is written.
+- `silk` joins the required review areas (`tools/backend-maturity.mjs › REVIEW_AREAS`), read by the board (G22). No candidate review existed, so none is invalidated; v0.9.19 is not re-checked.
+- Tests: `packages/platform/test/ob-l5-review-silk.test.mjs` (CR-S0…S6), fixtures only. The release check refusing a candidate without this review is the next change (5b).
+
 ### Fixed (a schedule with a fixed hour runs late instead of losing the day) <!-- [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 -->
 
 - **A `{ dailyAt }`, `{ weekly, at }` or `{ monthly, at }` schedule whose hour the clock missed now runs once late (L-397).** These schedules listened on `bizcity.clock.hourly`, which is only emitted for the current hour, so a server that was down or restarting at that hour lost the run with no trace. They now go through the cron path (`0 h * * *`, `0 h * * <day % 7>`, `0 h <date> * *`, Vietnam time, `missed: 'latest'`): the latest missed slot, at most 24 h old and within one period, runs once with `kind: 'catch-up'`, deduplicated by `<id>.fire:<slot>`. `core.jobs.list` still shows the original `every`; the schedule now listens on `<id>.fire` instead of `bizcity.clock.hourly`. Upgrading: an hourly clock delivery queued by the old code still runs under the old rule, and a catch-up for a slot the old path already ran is skipped, so no slot runs twice. A slot is caught up only when the schedule had already received a clock event at or before it in that tenant <!-- [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) -->: a fresh install or a new tenant whose first tick comes after the hour does not run that day's slot late. Test: `packages/platform/test/l397-dailyat-catch-up.test.mjs`.
