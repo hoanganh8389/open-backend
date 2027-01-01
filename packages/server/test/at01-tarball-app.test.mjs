@@ -52,7 +52,8 @@ test('AT-01 app ngoài monorepo trên tarball: cài offline, migrate, cài modul
     const s = readFileSync(f, 'utf8');
     assert.doesNotMatch(s, /\.\.\/\.\.\/|packages\/(platform|server|module-sdk)\//, `${path.relative(app, f)} trỏ ra ngoài app / vào mã lõi`);
     // [2026-12-28 06:52 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04b — luật import chỉ cho mã của app; README được nêu ví dụ người gọi ngoài (SDK khách)
-    if (/\.(mjs|js|cjs|ts)$/.test(f)) for (const m of s.matchAll(/from '(@bizcity\/[^']+)'/g)) assert.ok(['@bizcity/server', '@bizcity/module-sdk'].includes(m[1]), `${path.relative(app, f)} import ${m[1]} — app chỉ dùng mặt tiền server + module-sdk`);
+    // [2026-12-31 05:10 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — cả import động; đường con của hai mặt tiền (vd @bizcity/server/org-units, @bizcity/module-sdk/artifacts) vẫn là mặt tiền
+    if (/\.(mjs|js|cjs|ts)$/.test(f)) for (const m of s.matchAll(/(?:from |import\()'(@bizcity\/[^']+)'/g)) assert.ok(['@bizcity/server', '@bizcity/module-sdk'].includes(m[1].split('/').slice(0, 2).join('/')), `${path.relative(app, f)} import ${m[1]} — app chỉ dùng mặt tiền server + module-sdk`);
   }
   for (const k of ['server', 'module-sdk']) {
     const real = realpathSync(path.join(app, 'node_modules', '@bizcity', k));

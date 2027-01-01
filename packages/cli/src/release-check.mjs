@@ -32,36 +32,27 @@ function tarHeader(h) {
 }
 const LONG_NAME = { L: (body) => body.toString('utf8').replace(/\0.*$/s, ''), x: paxPath };
 const ENTRY = { 0: (name, body) => ({ name, type: 'file', body: Buffer.from(body) }), '\0': (name, body) => ({ name, type: 'file', body: Buffer.from(body) }), 5: (name) => ({ name, type: 'dir', body: null }) };
-export function tarEntries(tar) {
-  const out = [];
+// [2027-01-01 12:50 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-1 — one tar walk for both readers (was copied in tarEntries and tarListing; same output, K0)
+/** Walks an uncompressed tar: one record per header, the long name (GNU `L` / pax `x`) already applied to the entry that follows it. */
+function* tarRecords(tar) {
   let longName = null;
   for (let off = 0; off + 512 <= tar.length;) {
     const h = tar.subarray(off, off + 512);
-    if (h.every((x) => x === 0)) break;
+    if (h.every((x) => x === 0)) return;
     const { size, type, name } = tarHeader(h);
     const body = tar.subarray(off + 512, off + 512 + size);
-    const entry = ENTRY[type]?.(longName ?? name, body);
-    if (entry) out.push(entry);
+    yield { name: longName ?? name, type, size, body };
     longName = LONG_NAME[type]?.(body) ?? null;
     off += 512 + Math.ceil(size / 512) * 512;
   }
-  return out;
+}
+export function tarEntries(tar) {
+  return [...tarRecords(tar)].map(({ name, type, body }) => ENTRY[type]?.(name, body)).filter(Boolean);
 }
 // [2026-12-28 06:31 PM Johnny Chu - Chu Hoàng Anh] CER-A3 — liệt kê MỌI mục của tar (kể cả liên kết / mục lạ mà tarEntries bỏ qua) để `module verify` từ chối chúng
 /** Mọi mục của một tar chưa nén, không bỏ mục nào: [{ name, type (ký tự cờ tar: '0' tệp, '5' thư mục, '1' / '2' liên kết, 'L' / 'x' / 'g' đầu mục…), size }]. */
 export function tarListing(tar) {
-  const out = [];
-  let longName = null;
-  for (let off = 0; off + 512 <= tar.length;) {
-    const h = tar.subarray(off, off + 512);
-    if (h.every((x) => x === 0)) break;
-    const { size, type, name } = tarHeader(h);
-    const body = tar.subarray(off + 512, off + 512 + size);
-    if (!LONG_NAME[type] && type !== 'g') out.push({ name: longName ?? name, type: type === '\0' ? '0' : type, size });
-    longName = LONG_NAME[type]?.(body) ?? null;
-    off += 512 + Math.ceil(size / 512) * 512;
-  }
-  return out;
+  return [...tarRecords(tar)].filter(({ type }) => !LONG_NAME[type] && type !== 'g').map(({ name, type, size }) => ({ name, type: type === '\0' ? '0' : type, size }));
 }
 /** Tệp thường trong một .tgz: [{ name, body }]. */
 export function tgzEntries(tgz) {

@@ -30,15 +30,27 @@ const OPS = new Set<string>(['eq', 'ne', 'in', 'nin', 'prefix', 'like', 'gt', 'g
 const LIST_OPS = new Set(['in', 'nin']);
 const bad = (field: string, message: string) => Errors.validation(message, { field });
 
+// [2026-12-31 07:19 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-339 — giá trị kết thúc bằng \ đứng trước giá trị khác không đi được qua format ⇒ parse (['a\\','b'] ⇒ ['a,b']).
+//   Luật mới chỉ cho một dãy n dấu \ đứng NGAY TRƯỚC dấu phẩy: n lẻ ⇒ (n−1)/2 dấu \ + dấu phẩy thuộc giá trị; n chẵn ⇒ n/2 dấu \ + dấu phẩy là dấu tách.
+//   n = 1 (\, ⇒ dấu phẩy trong giá trị) và mọi dấu \ không đứng trước dấu phẩy giữ nghĩa cũ ⇒ liên kết cũ không có \ ngay trước dấu phẩy đọc y như trước.
 function splitList(v: string): string[] {
   const out: string[] = []; let cur = '';
   for (let i = 0; i < v.length; i++) {
-    if (v[i] === BS && v[i + 1] === ',') { cur += ','; i++; }
-    else if (v[i] === ',') { out.push(cur); cur = ''; }
-    else cur += v[i];
+    if (v[i] !== BS) { if (v[i] === ',') { out.push(cur); cur = ''; } else cur += v[i]; continue; }
+    let n = 0; while (v[i + n] === BS) n++;
+    if (v[i + n] !== ',') { cur += BS.repeat(n); i += n - 1; continue; } // backslashes not before a comma: literal, as before
+    cur += BS.repeat(Math.floor(n / 2));
+    if (n % 2) cur += ','; else { out.push(cur); cur = ''; }
+    i += n; // the comma
   }
   out.push(cur);
   return out;
+}
+/** One list value for the URL: a run of m backslashes before a comma ⇒ 2m + 1 and the comma; a run of m at the end of a non-last value ⇒ 2m. */
+function escapeListValue(x: string, last: boolean): string {
+  const e = x.replace(/(\\*),/g, (_m, run: string) => `${run}${run}${BS},`);
+  const tail = /\\+$/.exec(e)?.[0] ?? '';
+  return last || !tail ? e : e + tail;
 }
 
 /**
@@ -89,7 +101,7 @@ export function formatListQuery(q: ListQuery): string {
   if (q.q) p.push(`q=${enc(q.q)}`);
   for (const f of q.filters ?? []) {
     const v = Array.isArray(f.value)
-      ? (f.op === 'between' ? f.value.join('..') : f.value.map((x) => String(x).split(',').join(BS + ',')).join(','))
+      ? (f.op === 'between' ? f.value.join('..') : f.value.map((x, i, all) => escapeListValue(String(x), i === all.length - 1)).join(','))
       : String(f.value);
     p.push(`f.${f.field}.${f.op}=${enc(v)}`);
   }

@@ -6,3 +6,5 @@
 docs/trust/bien-nhan/** -text
 # [2026-12-29 03:40 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB16-R2: bản ghim biên nhận ngoài giữ nguyên byte (sha256 trong SOURCE.json)
 docs/receipts/external/** -text
+# [2027-01-01 11:55 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK — GitHub's language bar counts the shipped packages, not the .mjs tests (6 MB of tests made a TypeScript backend show as JavaScript)
+**/test/** linguist-detectable=false

@@ -6,6 +6,8 @@ import * as server from '@bizcity/server';
 
 export const APP_ROLES = [
   { key: 'viewer', label: 'Viewer', permissions: ['documents:read'] },
+  // [2026-12-31 04:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — a main role with no rights of its own: the person works only where a role is given for a place (e.g. viewer for one org unit, README "Notes per unit")
+  { key: 'member', label: 'Member (rights only where a role is given)', permissions: [] },
 ];
 if (typeof server.registerRoles === 'function') server.registerRoles('tarball-app', APP_ROLES);
 

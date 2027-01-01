@@ -193,3 +193,76 @@ export function reviewPendingMigrations(files: readonly { file: string; source: 
   }
   return out;
 }
+
+// [2026-12-31 07:43 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 — migration module không được đổi vai (chủ duyệt 2026-12-31, OB-L1 tìm ra): lõi chạy tệp module dưới
+//   SET LOCAL ROLE mod_<key>_owner; RESET ROLE / SET ROLE / SET SESSION AUTHORIZATION / set_config('role' | 'session_authorization', …) trong tệp ⇒ về vai trình cài, ra khỏi
+//   giới hạn của module. Cùng bộ che chú thích / chuỗi (mask) với cổng xoá dữ liệu; thân $$ … $$ (khối DO, thân hàm) vẫn quét; SQL động: các chuỗi literal sau EXECUTE.
+/** One statement of a module migration that switches the session role (1-based line). */
+export interface RoleSwitchStatement {
+  line: number;
+  kind: 'SET ROLE' | 'RESET ROLE' | 'SET SESSION AUTHORIZATION' | 'RESET SESSION AUTHORIZATION' | 'set_config role' | 'set_config session_authorization';
+  text: string;
+}
+
+// Statement start: file start, after `;`, after a PL/pgSQL keyword that opens a statement, or at the start of a dollar-quoted body.
+const ROLE_STMT = new RegExp(String.raw`(^|;|\bBEGIN\b|\bTHEN\b|\bELSE\b|\bLOOP\b|\$[A-Za-z_]*\$)(\s*)(RESET\s+SESSION\s+AUTHORIZATION\b|RESET\s+"?role"?(?![\w$"])|`
+  + String.raw`SET\s+(?:(?:LOCAL|SESSION)\s+)?SESSION\s+AUTHORIZATION\b|SET\s+(?:(?:LOCAL|SESSION)\s+)?"?role"?(?![\w$"]))`, 'gi');
+const SET_CONFIG = /(?<![\w$])set_config\s*\(/gi;
+
+/** Kind of a matched role statement (the text of group 3 of ROLE_STMT). */
+function roleKind(st: string): RoleSwitchStatement['kind'] {
+  const reset = /^RESET/i.test(st);
+  if (/SESSION\s+AUTHORIZATION/i.test(st)) return reset ? 'RESET SESSION AUTHORIZATION' : 'SET SESSION AUTHORIZATION';
+  return reset ? 'RESET ROLE' : 'SET ROLE';
+}
+
+/** `set_config(` at idx (length len) whose first argument is the literal 'role' or 'session_authorization' (any case), else null. */
+function setConfigKind(t: string, idx: number, len: number, strings: { at: number; text: string }[]): RoleSwitchStatement['kind'] | null {
+  const lit = strings.find((x) => x.at >= idx + len);
+  if (!lit || t.slice(idx + len, lit.at).trim() !== '') return null;
+  const name = lit.text.trim().toLowerCase();
+  return name === 'role' ? 'set_config role' : name === 'session_authorization' ? 'set_config session_authorization' : null;
+}
+
+/**
+ * Statements of one migration's SQL that switch the session role (`SET [LOCAL|SESSION] ROLE`, `RESET ROLE`, `[RE]SET SESSION AUTHORIZATION`,
+ * `set_config('role' | 'session_authorization', …)`), in file order. Comments and string literals are not counted; dollar-quoted bodies are;
+ * after `EXECUTE`, the string literals of the expression are checked with the same rules. A column named `role` (`UPDATE … SET role = …`) is not a statement.
+ * @bizcity-role DAT GRD
+ */
+export function findRoleSwitchStatements(sql: string): RoleSwitchStatement[] {
+  const strings: { at: number; text: string }[] = [];
+  const t = mask(sql, strings);
+  const lineAt = (i: number) => t.slice(0, i).split('\n').length;
+  const textAt = (i: number) => (sql.split('\n')[lineAt(i) - 1] ?? '').trim().slice(0, 160);
+  const out: RoleSwitchStatement[] = [];
+  for (const m of t.matchAll(ROLE_STMT)) {
+    const at = m.index! + m[1]!.length + m[2]!.length;
+    out.push({ line: lineAt(at), kind: roleKind(m[3]!), text: textAt(at) });
+  }
+  for (const m of t.matchAll(SET_CONFIG)) {
+    const kind = setConfigKind(t, m.index!, m[0].length, strings);
+    if (kind) out.push({ line: lineAt(m.index!), kind, text: textAt(m.index!) });
+  }
+  for (const m of t.matchAll(/\bEXECUTE\b(?!\s+(?:FUNCTION|PROCEDURE)\b)/gi)) {
+    const end = t.indexOf(';', m.index!);
+    const lits = strings.filter((x) => x.at > m.index! && (end < 0 || x.at < end)).map((x) => x.text).join(' ');
+    for (const d of lits.trim() ? findRoleSwitchStatements(lits) : []) out.push({ line: lineAt(m.index!), kind: d.kind, text: textAt(m.index!) });
+  }
+  return out.sort((a, b) => a.line - b.line);
+}
+
+/**
+ * Check every module migration file about to be applied; throw `MODULE_MIGRATION_ROLE_SWITCH` (file, line and statement of each) before anything is applied.
+ * A module's files run as `mod_<key>_owner`; switching the role would leave the module's permission bounds. No marker, flag or environment override.
+ * @bizcity-role DAT GRD
+ */
+export function assertModuleMigrationsKeepRole(files: readonly { file: string; source: string; sql: string }[]): void {
+  const refused = files.map((f) => ({ file: f.file, source: f.source, statements: findRoleSwitchStatements(f.sql) })).filter((f) => f.statements.length);
+  if (!refused.length) return;
+  const detail = refused.map((f) => `${f.file} (${f.source}): ${f.statements.map((s) => `dòng ${s.line} ${s.kind} «${s.text}»`).join('; ')}`).join(' | ');
+  throw Object.assign(new Error(
+    `Migration module đổi vai: ${detail} — không áp tệp nào. Tệp của module chạy dưới vai mod_<khoá>_owner; SET ROLE / RESET ROLE / SET SESSION AUTHORIZATION / `
+    + "set_config('role', …) đưa phiên ra khỏi giới hạn quyền của module. Bỏ câu đó: việc cần quyền ngoài schema của module thuộc migration của lõi hoặc app. Không có dấu, cờ hay biến môi trường bỏ qua."),
+  { code: 'MODULE_MIGRATION_ROLE_SWITCH', files: refused });
+}

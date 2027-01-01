@@ -111,6 +111,8 @@ test('LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold 
     t.diagnostic(`warm burst: ${burst.filter((b) => b.res?.statusCode === 200).length} × 200, ${burst.filter((b) => b.res && named(b.res)).length} × 503 named, slowest ${Math.max(...burst.map((b) => b.ms))} ms`);
     assert.equal(hung, 0, 'no request hangs on a warm pool with no free slot');
     assert.deepEqual(bad, [], 'a request that cannot get a connection answers 503 NOT_READY with a reason, never 500');
+    // [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — the warm pool keeps serving: before L-382 every sign-in held one runtime connection and waited for a second (the throttle), so 0 × 200
+    assert.ok(burst.some((b) => b.res?.statusCode === 200), 'the already open connections still serve sign-ins (L-382)');
     await a.close();
     await release();
 
@@ -126,6 +128,9 @@ test('LF-11 fault: no PostgreSQL connection slot left (53300) — warm and cold 
     assert.ok(!r.hung && r.ms <= BOUND_MS, `readiness answered in ${r.ms} ms (bound ${BOUND_MS})`);
     assert.equal(r.res.statusCode, 503, r.res.body);
     assert.equal(r.res.json().error?.details?.checks?.database, 'fail', r.res.body);
+    // [2026-12-31 10:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 gap — the public readiness answer names 53300 by its reason code, not only 'fail' (status().checks had 53300, the route had nothing)
+    assert.equal(r.res.json().error?.details?.reason, 'DB_TOO_MANY_CONNECTIONS', `readiness 503 carries the reason: ${r.res.body}`);
+    assert.deepEqual(r.res.json().error?.details?.reasons?.database, ['DB_TOO_MANY_CONNECTIONS'], r.res.body);
     const w = await timed(login);
     assert.ok(!w.hung && w.ms <= BOUND_MS, `a sign-in answered in ${w.ms} ms (bound ${BOUND_MS})`);
     assert.ok(named(w.res), `a sign-in with no slot answers 503 NOT_READY with a reason: ${w.res.statusCode} ${w.res.body}`);

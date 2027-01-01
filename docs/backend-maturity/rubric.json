@@ -614,7 +614,9 @@
         "packages/server/test/lf11-pg-frozen.test.mjs",
         "packages/server/test/lf11-db-down-start.test.mjs",
         "packages/server/test/lf11-db-blackhole.test.mjs",
-        "packages/server/test/lf11-pg-slots.test.mjs"
+        "packages/server/test/lf11-ready-tick.test.mjs",
+        "packages/server/test/lf11-pg-slots.test.mjs",
+        "packages/server/test/l382-signin-pool.test.mjs"
       ]
     },
     {
@@ -1171,7 +1173,15 @@
             "source": {
               "kind": "readme-section",
               "file": "README.md",
-              "heading": "Preview limits"
+              "heading": "Preview limits",
+              "items": [
+                "Restoring a database of about 1 GB misses the 5-minute recovery target. In a dedicated PostgreSQL container sized at 8 CPU, 16 GB and 1 GB shared memory, 3 serial runs gave a median of 392.2 s and a max of 467.9 s. In the shared container with default limits, on the same laptop, the median was 692.2 s and the max 1,126.8 s. Restore is 99% of that time. The parallel restore run is still pending ([`docs/receipts/RTO-linux-container.md`](docs/receipts/RTO-linux-container.md)).",
+                "The README quick-start path needs the setup script added after v0.9.18; on v0.9.18 run the three `node ops.mjs` steps (migrate, install, bootstrap) instead (journey J01).",
+                "The app v0.9.18 creates has no HTTP routes for API keys, users, roles or units, so a scoped external client and unit-scoped users need a later release (journeys J04, J05).",
+                "v0.9.18 does not ship the console; main does (journey J02). The evidence list (gap G7) is on main (#1273) but not in v0.9.18; browsing server logs is not offered (`docs/ui/CONSOLE-OPS.md`).",
+                "On v0.9.18, start the app with `npm run up`: it refuses a pending migration (`UAR_SCHEMA_PENDING`), while a bare `node main.mjs` starts anyway (journey J06). On main the server itself reports not ready and refuses writes until `migrate` runs.",
+                "Runtime memory stability under sustained load (RS-01) has no passing run on the Linux reference machine yet (`docs/trust/STABILITY-MATURITY.md`)."
+              ]
             }
           }
         ]
@@ -1339,7 +1349,7 @@
           "LF-10"
         ],
         "status": "in-progress",
-        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker); slice 4: lf11-pg-crash.test.mjs (PostgreSQL SIGKILL, crash recovery from WAL, committed rows kept, open transaction absent, amcheck) and all five LF-11 test files in the OB15 board checks (no Docker ⇒ SKIP ⇒ OB15 NOT_RUN, never PASS); slice 5: lf11-disk-full.test.mjs (PGDATA on a 160 MB tmpfs filled to SQLSTATE 53100: writes 503 NOT_READY DB_DISK_FULL, reads + readiness 200, writes resume once freed, nothing lost; fix L-317) also an OB15 check; slice 6: lf11-tls-proxy.test.mjs (in-process TLS proxy: Secure/HttpOnly/SameSite cookies, X-Forwarded-For only from the listed proxy, sessions + IP rate limit see the real client, no forwarded scheme/host read) and the template passes BIZCITY_TRUSTED_PROXIES (L-320), OB15 check; slice 7: lf11-pg-frozen.test.mjs (paused PostgreSQL: readiness and requests answer 503 DB_TIMEOUT in bounded time, recover after the thaw; pool limits in env, L-324), OB15 check; slice 8: lf11-db-down-start.test.mjs (app starts with PostgreSQL down: bounded start, 503 then ready without restart, instance state READY ⇄ DEGRADED follows readiness (L-329); a statement past DB_STATEMENT_TIMEOUT_MS answers 503 DB_TIMEOUT), OB15 check; slice 9: lf11-compose-proxy.test.mjs (README trusted-proxy advice on a running compose stack; Docker build, not a board check); slice 10: lf11-db-blackhole.test.mjs (network black hole, warm connections open: 503 DB_TIMEOUT in bounded time, heals), OB15 check; slice 12: lf11-pg-slots.test.mjs (no PostgreSQL connection slot left, SQLSTATE 53300: warm and cold pool answer 503 NOT_READY DB_TOO_MANY_CONNECTIONS in bounded time, recover in the same process; L-380), OB15 check"
+        "ref": "slice 1 (#1294): docs/ops/LF-11-M4-ONE-HOST.md (matrix, each row cites its test) + packages/server/test/lf11-db-fault.test.mjs (database drops under a running server); slice 2: lf11-app-kill.test.mjs (SIGKILL the app, restart, nothing acknowledged lost) + lf11-host-profile.test.mjs (non-root runtime user, only the app port, 127.0.0.1 by default); slice 3: lf11-pg-restart.test.mjs (PostgreSQL server restart on its own throwaway container; SKIP without Docker); slice 4: lf11-pg-crash.test.mjs (PostgreSQL SIGKILL, crash recovery from WAL, committed rows kept, open transaction absent, amcheck) and all five LF-11 test files in the OB15 board checks (no Docker ⇒ SKIP ⇒ OB15 NOT_RUN, never PASS); slice 5: lf11-disk-full.test.mjs (PGDATA on a 160 MB tmpfs filled to SQLSTATE 53100: writes 503 NOT_READY DB_DISK_FULL, reads + readiness 200, writes resume once freed, nothing lost; fix L-317) also an OB15 check; slice 6: lf11-tls-proxy.test.mjs (in-process TLS proxy: Secure/HttpOnly/SameSite cookies, X-Forwarded-For only from the listed proxy, sessions + IP rate limit see the real client, no forwarded scheme/host read) and the template passes BIZCITY_TRUSTED_PROXIES (L-320), OB15 check; slice 7: lf11-pg-frozen.test.mjs (paused PostgreSQL: readiness and requests answer 503 DB_TIMEOUT in bounded time, recover after the thaw; pool limits in env, L-324), OB15 check; slice 8: lf11-db-down-start.test.mjs (app starts with PostgreSQL down: bounded start, 503 then ready without restart, instance state READY ⇄ DEGRADED follows readiness (L-329); a statement past DB_STATEMENT_TIMEOUT_MS answers 503 DB_TIMEOUT), OB15 check; slice 9: lf11-compose-proxy.test.mjs (README trusted-proxy advice on a running compose stack; Docker build, not a board check); slice 10: lf11-db-blackhole.test.mjs (network black hole, warm connections open: 503 DB_TIMEOUT in bounded time, heals), OB15 check; slice 11: lf11-ready-tick.test.mjs (database stops with nobody probing: the background readiness tick READY_TICK_MS moves the state to DEGRADED and back to READY; ticks never overlap, stop on close, 0 = off; L-345), OB15 check; slice 12: lf11-pg-slots.test.mjs (no PostgreSQL connection slot left, SQLSTATE 53300: warm and cold pool answer 503 NOT_READY DB_TOO_MANY_CONNECTIONS in bounded time, recover in the same process; L-380), OB15 check; slice 13: l382-signin-pool.test.mjs (as many sign-ins at once as the pool has connections on a healthy database all answer 200: throttles and failure counters on a side pool; side pool full / runtime pool full answer a named 503, a wrong password still counts; L-382, L-383), OB15 check"
       },
       {
         "id": "LF-12",
