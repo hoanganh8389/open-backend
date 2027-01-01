@@ -2,12 +2,13 @@
 
 ## [Chưa phát hành]
 
-### Changed (new apps start with the shared agent instructions; doctor shows drift; Platform pin 78ae1f41; OB-L5) <!-- [2027-01-01 07:33 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+### Changed (new apps start with the shared agent instructions; doctor shows drift; Platform pin 43b3b3fb; OB-L5) <!-- [2027-01-01 07:33 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
 
-- Platform pin `08dff722` → `78ae1f41` (bizcity-platform #336): the managed AGENTS block now tells sub-agents how to open / close child tasks (`intake.start --parent`, `intake.close`) and to run `silk.lanes` before a PR that has child tasks; a single-agent PR gets no new step. AGENTS.md of this repo re-synced.
+- Platform pin `08dff722` → `43b3b3fb` (bizcity-platform #336 + #337: the block and PR template name the core open-backend, display names only): the managed AGENTS block now tells sub-agents how to open / close child tasks (`intake.start --parent`, `intake.close`) and to run `silk.lanes` before a PR that has child tasks; a single-agent PR gets no new step. AGENTS.md of this repo re-synced.
 - `bizcity init app` starter (`templates/tarball-app`) ships `AGENTS.md` with the managed block of the pin, `.github/pull_request_template.md` (with the `Silk:` line) and `docs/silk/README.md`. Before, a new app had none of them and its agents never saw the Silk / intake instructions (L-400).
 - `bizcity doctor`: new checks `agents-block` (missing / drifting from the pin ⇒ warn, with `bizcity tool run agents-block.write`) and `tooling` (the app has Silk files or intake receipts and the pinned bizcity-platform is not found ⇒ warn, never pass; no Silk yet ⇒ skip). Neither fails: an existing app keeps upgrading.
 - Tests: `packages/cli/test/ob-l5-starter.test.mjs` (starter block = pinned block, so a re-pin must refresh the starter in the same PR). v0.9.19 (the tag) keeps pin 70f8f376.
+
 ### Fixed (journeys.json: owner decisions and coordination notes apart) <!-- [2027-01-01 07:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 (OB-L0 giao) -->
 
 - **`decisions` in `docs/backend-maturity/journeys.json` hold owner decisions only (L-426).** An OB-L0 coordination entry (J03 create expects 200) had been added there, which kept `lf06-journey-evidence` red on main; the pre-merge gate does not run that test. The entry moves to a new `notes` array (by, at, source and text kept), `validateDefs` refuses a non-owner entry in `decisions` and an incomplete note, and JOURNEYS.md lists notes apart from decisions. Test: `packages/platform/test/lf06-journey-evidence.test.mjs`.
