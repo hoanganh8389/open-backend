@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (journeys: a stopped app has released its port; J06 / J08 need J03 and J05 in the run) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 (OB-L0 giao) -->
+
+- **Journey tooling (L-425).** `tools/journey-consumer.mjs` stopped the app by waiting only for the group leader; after J06 restarts it with `npm run up` the leader is npm, which exits while `node main.mjs` still holds the port, so J08's next start failed with `EADDRINUSE`. `stopGroup` now waits, at most 30 s, until the whole process group is gone and the port is free, and otherwise reports which group and port. `tools/journey-run.mjs` refuses a run where J06 or J08 has no J03 and J05 before it, naming them (they read the state J03 and J05 leave behind). Test: `packages/platform/test/l425-journey-stop-order.test.mjs`.
+
 ### Fixed (README quick start pins the release being cut; L-394) <!-- [2027-01-01 05:59 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
 
 - The quick start of README (EN, VI, zh-CN) and `templates/tarball-app/README.md` now installs the v0.9.19 CLI. v0.9.19 shipped with all four still on v0.9.18, so following the README "as written" installed 0.9.18.

@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -575,10 +576,23 @@ const startApp = async (how = 'up', extra = {}) => {
   for (let i = 0; i < 180 && !ready && exit === null; i++) { await new Promise((r) => setTimeout(r, 500)); ready = readFileSync(log, 'utf8').split('\n').find((l) => l.startsWith('READY')) ?? ''; }
   return { pid: child.pid, ready, exit, log: readFileSync(log, 'utf8'), how };
 };
+// [2027-01-01 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — stopGroup: stop the app started detached (its own process group); kill / sleep injectable for the unit test.
+//   [2027-01-01 06:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — fix: stopped only when the WHOLE group is gone (kill(-pid, 0) fails) and the port is free. The leader alone is not enough: after
+//   `npm run up` the leader is npm, which exits before `node main.mjs` has closed its listener (EADDRINUSE on the next start, run 97da6ce7).
+const portFreeOn = (port) => new Promise((ok) => { const s = net.createServer(); s.once('error', () => ok(false)); s.listen(port, '127.0.0.1', () => s.close(() => ok(true))); });
+const alive = (kill, pid) => { try { kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
+export async function stopGroup(pid, { port, timeoutMs = 30_000, stepMs = 500, kill = process.kill.bind(process), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), portFree = portFreeOn } = {}) {
+  try { kill(-pid, 'SIGTERM'); } catch { try { kill(pid, 'SIGTERM'); } catch { /* gone */ } }
+  for (let waited = 0; waited <= timeoutMs; waited += stepMs) {
+    if (!alive(kill, -pid) && !alive(kill, pid) && (!port || await portFree(port))) return { stopped: true };
+    await sleep(stepMs);
+  }
+  return { stopped: false, error: `the app (process group ${pid}) did not stop within ${timeoutMs} ms${port ? ` or port ${port} is still in use` : ''}` };
+}
 const stopApp = async () => {
-  try { process.kill(-state.serverPid, 'SIGTERM'); } catch { try { process.kill(state.serverPid, 'SIGTERM'); } catch { /* gone */ } }
-  for (let i = 0; i < 60; i++) { try { process.kill(state.serverPid, 0); } catch { return true; } await new Promise((r) => setTimeout(r, 500)); }
-  return false;
+  const r = await stopGroup(state.serverPid, { port: state.port });
+  if (!r.stopped) console.error(`stopApp: ${r.error}`);
+  return r.stopped;
 };
 async function j06(J) {
   await J.step('stop-start', [], async () => {
@@ -749,6 +763,9 @@ async function j08(J) {
   });
 }
 
+// [2027-01-01 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — the journeys run only when this file is executed (the unit test imports stopGroup)
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) await main();
+async function main() {
 const id = process.argv[2];
 const J = journey(id);
 // [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — J08 in the run map
@@ -765,3 +782,4 @@ writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({
   release: state.release ?? null,
 }, null, 2));
 console.log(`${id}: ${J.steps.map((s) => `${s.id}=${s.status}`).join(' ')}`);
+}
