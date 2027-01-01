@@ -6,7 +6,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import pg from 'pg';
-import { base as csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } from './_csdl.mjs';
+import { ownPg } from '../../server/test/fixtures/lf11-own-pg.mjs';
+// [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — tệp này có máy chủ Postgres RIÊNG (container thử, tự xoá): feed chờ giao dịch còn mở của CSDL mình, nên chạy chung máy chủ với lane khác
+//   từng làm ca test lúc xanh lúc đỏ. Không có Docker / ảnh postgres:16-alpine ⇒ chạy trên máy chủ thử chung như trước (sau L-390 giao dịch ở CSDL khác không giữ feed nữa).
+//   TEST_SYNC_PULL_SHARED=1 ⇒ cố ý chạy trên máy chủ thử chung (kiểm L-390 khi có giao dịch của lane khác).
+const rieng = process.env.TEST_DATABASE_URL && process.env.TEST_SYNC_PULL_SHARED !== "1" ? ownPg({ prefix: 'oc-t-syncpull', label: 'oc-test-sync-pull', pgArgs: ['-c', 'max_prepared_transactions=10'] }) : null;
+if (rieng && !rieng.skip) await rieng.start();
+else if (rieng) console.log(`sync-pull: dùng máy chủ thử chung (${rieng.skip})`);
+const { base: csdlGoc, csdlMoi, themDonVi, nguoi, ma, skip, trongDonVi } = await import('./_csdl.mjs');
 
 process.env.BIZCITY_INSTANCE = 'oc-thu-pull';
 process.env.DB_SET_ROLE = 'oc_app'; // [2026-12-29 05:10 AM Johnny Chu - Chu Hoàng Anh] OB-L2-OCAPP — chạy dưới vai ứng dụng (RLS thật)
@@ -59,7 +66,8 @@ before(async () => {
   await c.query(L.changelogTriggerDdl({ table: 'thu_hang', axis: 'thu_hang' })); // chạy lại vô hại
   await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, 'thu_hang', 'oc-thu-pull', 1, 'local')", [chu]);
   await c.query("INSERT INTO data_authority (tenant_id, axis, owner_instance, epoch, state) VALUES ($1, 'thu_hang', 'oc-thu-pull', 1, 'replica'), ($1, 'thu_khong_phuc_vu', 'oc-thu-pull', 1, 'replica')", [chieu]);
-  const giu = new pg.Client({ connectionString: csdlGoc }); await giu.connect(); await giu.query('BEGIN'); await giu.query('SELECT pg_current_xact_id()');
+  // [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — giữ giao dịch ở CHÍNH CSDL này (giao dịch ở CSDL khác không còn giữ feed)
+  const giu = new pg.Client({ connectionString: url }); await giu.connect(); await giu.query('BEGIN'); await giu.query('SELECT pg_current_xact_id()');
   let xong; nha = () => (xong ??= giu.query('COMMIT').then(() => giu.end()));
   for (let i = 1; i <= 5; i++) await c.query('INSERT INTO thu_hang (tenant_id, code, name, gia) VALUES ($1, $2, $3, $4)', [chu, `H${i}`, `Hàng ${i}`, `${i}0000.50`]);
   await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'KHAC', 'dòng của đơn vị khác')", [chieu]);
@@ -68,9 +76,9 @@ after(async () => { await nha(); await c?.end(); await db.destroy(); await new P
 
 const keo = (extra = {}) => L.pullAxis({ tenantId: chieu, tenantCode: 'chieu', peer: 'oc-thu-pull', axis: 'thu_hang', ...extra });
 // [2026-12-03 08:02 PM Johnny Chu - Chu Hoàng Anh] SYNC-PULL-2 — xmin tính trên cả cụm Postgres: giao dịch của tệp test khác (CSDL khác) làm feed CHẬM (không mất) ⇒ kéo tới khi đủ số dòng chờ, có trần thời gian
-async function keoDu(want, extra = {}) {
+async function keoDu(want, extra = {}, ms = 15_000) {
   const sum = { stage: 'done', reason: null, applied: { insert: 0, update: 0, tombstone: 0 }, cursor: null, pages: 0 };
-  for (const t0 = Date.now(); Date.now() - t0 < 15_000;) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms;) {
     const x = await keo(extra);
     for (const k of ['insert', 'update', 'tombstone']) sum.applied[k] += x.applied[k];
     Object.assign(sum, { stage: x.stage, reason: x.reason, cursor: x.cursor, pages: sum.pages + x.pages });
@@ -82,7 +90,7 @@ async function keoDu(want, extra = {}) {
 // [2026-12-19 10:24 PM Johnny Chu - Chu Hoàng Anh] L-219 — ca nào so ĐÚNG số trang / con trỏ phải chờ dòng đã ghi được chốt (txid < xmin của cả cụm) trước; giao dịch của tệp test khác làm feed chậm, không phải lỗi feed
 async function choChot() {
   for (const t0 = Date.now(); Date.now() - t0 < 15_000;) {
-    const { rows: [x] } = await c.query('SELECT count(*)::int AS n FROM sync_changelog WHERE txid >= pg_snapshot_xmin(pg_current_snapshot())');
+    const { rows: [x] } = await c.query(`SELECT count(*)::int AS n FROM sync_changelog WHERE txid >= ${L.SETTLED_FLOOR_SQL}`);
     if (!x.n) return;
     await new Promise((ok) => setTimeout(ok, 100));
   }
@@ -313,11 +321,123 @@ test('chỉ mục (tenant_id, axis, txid, id): câu đọc tiếp feed, vị tr�
     await c.query('BEGIN'); await c.query('SET LOCAL enable_seqscan = off'); await c.query('SET LOCAL enable_bitmapscan = off');
     try { return (await c.query(`EXPLAIN ${q}`, p)).rows.map((r) => r['QUERY PLAN']).join('\n'); } finally { await c.query('ROLLBACK'); }
   };
-  const feed = await ke("SELECT id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND (txid, id) > ('1'::xid8, 1::bigint) AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY txid, id LIMIT 10", [chu]);
-  const cao = await ke("SELECT txid, id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND txid < pg_snapshot_xmin(pg_current_snapshot()) ORDER BY txid DESC, id DESC LIMIT 1", [chu]);
+  const feed = await ke(`SELECT id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND (txid, id) > ('1'::xid8, 1::bigint) AND txid < ${L.SETTLED_FLOOR_SQL} ORDER BY txid, id LIMIT 10`, [chu]);
+  const cao = await ke(`SELECT txid, id FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND txid < ${L.SETTLED_FLOOR_SQL} ORDER BY txid DESC, id DESC LIMIT 1`, [chu]);
   const tro = await ke("SELECT count(*) FROM sync_changelog WHERE tenant_id = $1 AND axis = 'thu_hang' AND txid = '1'::xid8 AND id = 1", [chu]);
   for (const [ten, p] of [['feed', feed], ['cao nhất', cao], ['con trỏ', tro]]) assert.match(p, /sync_changelog_pos_idx/, `${ten}: ${p}`);
   assert.doesNotMatch(feed, /Sort/, 'feed không phải sắp lại (thứ tự lấy từ chỉ mục)');
   const idx = (await c.query("SELECT indexname FROM pg_indexes WHERE tablename = 'sync_changelog' ORDER BY 1")).rows.map((r) => r.indexname);
   assert.deepEqual(idx, ['sync_changelog_pkey', 'sync_changelog_pos_idx'], 'chỉ mục cũ của 0018 đã bỏ');
+});
+
+// [2026-12-31 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — nhiều site chung một máy chủ Postgres: giao dịch dài ở CSDL KHÁC không được giữ feed của CSDL này
+test('L-390: giao dịch đang mở ở CSDL khác trên cùng máy chủ không làm feed của CSDL này đứng', { skip }, async () => {
+  const khac = new pg.Client({ connectionString: csdlGoc }); await khac.connect();
+  try {
+    await khac.query('BEGIN'); await khac.query('SELECT pg_current_xact_id()'); // CSDL khác: giữ một xid, mở trước khi ghi
+    await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'L390', 'ghi sau giao dịch của CSDL khác')", [chu]);
+    const r = await keoDu(1, {}, 3000);
+    assert.deepEqual([r.stage, r.applied.insert], ['done', 1], `feed của CSDL này phải phát dòng đã chốt dù CSDL khác còn giao dịch mở: ${JSON.stringify(r)}`);
+  } finally { await khac.query('ROLLBACK').catch(() => {}); await khac.end(); }
+});
+
+// [2026-12-31 10:20 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — bất biến không sót dưới đồng thời: giao dịch của CSDL NÀY mở sớm, xong muộn vẫn giữ mốc dù giao dịch ở CSDL khác mở / xong xen giữa
+test('L-390 không sót: giao dịch mở sớm của CSDL này giữ feed; dòng nó ghi sau khi giao dịch CSDL khác xong vẫn tới', { skip }, async () => {
+  const t1 = new pg.Client({ connectionString: url }); await t1.connect();
+  const khac = new pg.Client({ connectionString: csdlGoc }); await khac.connect();
+  try {
+    await t1.query('BEGIN');
+    await t1.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'S1A', 'giao dịch sớm, dòng đầu')", [chu]); // xid nhỏ nhất
+    await khac.query('BEGIN'); await khac.query('SELECT pg_current_xact_id()');                                         // CSDL khác, xid lớn hơn
+    await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'S2', 'giao dịch sau, đã commit')", [chu]);
+    await khac.query('COMMIT');
+    const giua = await keo();
+    assert.deepEqual([giua.stage, giua.applied.insert], ['done', 0], `S1 còn chạy ⇒ không phát S2 (S1 có xid nhỏ hơn): ${JSON.stringify(giua)}`);
+    await t1.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'S1B', 'giao dịch sớm, ghi sau khi CSDL khác xong')", [chu]);
+    await t1.query('COMMIT');
+  } finally { await t1.end(); await khac.end(); }
+  const sau = await keoDu(3);
+  assert.deepEqual([sau.stage, sau.applied.insert], ['done', 3], JSON.stringify(sau));
+  const co = (await c.query("SELECT data->>'code' AS code FROM sync_inbox WHERE tenant_id = $1 AND axis = 'thu_hang' AND data->>'code' IN ('S1A', 'S1B', 'S2') ORDER BY 1", [chieu])).rows.map((x) => x.code);
+  assert.deepEqual(co, ['S1A', 'S1B', 'S2']);
+});
+
+// [2026-12-31 10:20 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — giao dịch đã PREPARE (2PC) của CSDL này giữ mốc; của CSDL khác thì không
+test('L-390 prepared: giao dịch PREPARE của CSDL này giữ feed tới COMMIT PREPARED; PREPARE ở CSDL khác không giữ', { skip }, async (t) => {
+  const max = Number((await c.query('SHOW max_prepared_transactions')).rows[0].max_prepared_transactions);
+  if (!max) return t.skip('máy chủ Postgres có max_prepared_transactions = 0 (máy chủ riêng của tệp bật 10)');
+  const p = new pg.Client({ connectionString: url }); await p.connect();
+  const q = new pg.Client({ connectionString: csdlGoc }); await q.connect();
+  try {
+    await p.query('BEGIN'); await p.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'P1', 'trong giao dịch đã prepare')", [chu]);
+    await p.query("PREPARE TRANSACTION 'l390_p'");
+    await q.query('BEGIN'); await q.query('SELECT pg_current_xact_id()'); await q.query("PREPARE TRANSACTION 'l390_q'");
+    await c.query("INSERT INTO thu_hang (tenant_id, code, name) VALUES ($1, 'P2', 'sau giao dịch đã prepare')", [chu]);
+    const giua = await keo();
+    assert.deepEqual([giua.stage, giua.applied.insert], ['done', 0], `l390_p (CSDL này) còn treo ⇒ không phát P2: ${JSON.stringify(giua)}`);
+    await p.query("COMMIT PREPARED 'l390_p'");
+    const sau = await keoDu(2, {}, 3000); // l390_q (CSDL khác) vẫn treo
+    assert.deepEqual([sau.stage, sau.applied.insert], ['done', 2], `PREPARE ở CSDL khác không được giữ feed: ${JSON.stringify(sau)}`);
+  } finally {
+    await p.query("ROLLBACK PREPARED 'l390_p'").catch(() => {});
+    await q.query("ROLLBACK PREPARED 'l390_q'").catch(() => {});
+    await p.end(); await q.end();
+  }
+});
+
+// [2026-12-31 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — chỉ bỏ xid khi CHẮC nó của CSDL khác: không thấy phiên, datname rỗng, khoá chưa cấp ⇒ giữ xid trong mốc.
+//   Cách thử: thay nguồn gán xid ⇒ CSDL bằng view tạm (pg_temp) qua settledFloorSql(); mã chạy thật dùng catalog (search_path không che được, ca sau).
+test('L-390 không gán nhầm: không xác định được CSDL của phiên ⇒ xid của nó vẫn giữ mốc', { skip }, async () => {
+  const khac = new pg.Client({ connectionString: csdlGoc }); await khac.connect();
+  try {
+    await khac.query('BEGIN');
+    const x = BigInt((await khac.query('SELECT pg_current_xact_id()::text AS x')).rows[0].x);
+    const pid = (await khac.query('SELECT pg_backend_pid() AS p')).rows[0].p;
+    // [2027-01-01 12:33 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — một giao dịch xong SAU x: xip của ảnh chụp chỉ liệt kê xid < xmax; chưa ai xong sau x thì xmax = x và mốc = x (đúng: chưa có dòng nào mới hơn để phát)
+    await c.query('SELECT pg_current_xact_id()');
+    const catalog = { activity: 'pg_catalog.pg_stat_activity', locks: 'pg_catalog.pg_locks', prepared: 'pg_catalog.pg_prepared_xacts' };
+    const moc = async (view, src) => {
+      await c.query('BEGIN');
+      try {
+        if (view) await c.query(view);
+        return BigInt((await c.query(`SELECT (${L.settledFloorSql({ ...catalog, ...src })})::text AS f`)).rows[0].f);
+      } finally { await c.query('ROLLBACK'); }
+    };
+    const that = await moc(null, {});
+    assert.ok(that > x, `catalog thật: xid của CSDL khác bị bỏ khỏi mốc (mốc ${that}, xid ${x})`);
+    const ca = {
+      'không có dòng pg_stat_activity': ['CREATE TEMP VIEW gia AS SELECT pid, datname FROM pg_catalog.pg_stat_activity WHERE false', { activity: 'pg_temp.gia' }],
+      'datname rỗng': [`CREATE TEMP VIEW gia AS SELECT pid, CASE WHEN pid = ${pid} THEN NULL ELSE datname END AS datname FROM pg_catalog.pg_stat_activity`, { activity: 'pg_temp.gia' }],
+      'khoá chưa cấp (phiên đang chờ, không phải chủ)': ['CREATE TEMP VIEW gia AS SELECT locktype, transactionid, pid, false AS granted FROM pg_catalog.pg_locks', { locks: 'pg_temp.gia' }],
+      'không có khoá transactionid': ['CREATE TEMP VIEW gia AS SELECT locktype, transactionid, pid, granted FROM pg_catalog.pg_locks WHERE false', { locks: 'pg_temp.gia' }],
+    };
+    for (const [ten, [view, src]] of Object.entries(ca)) assert.ok((await moc(view, src)) <= x, `${ten}: xid ${x} phải còn trong mốc`);
+    assert.throws(() => L.settledFloorSql({ ...catalog, activity: 'public.pg_stat_activity' }), /pg_catalog.<tên> hoặc pg_temp.<tên>/, 'nguồn ngoài pg_catalog / pg_temp bị từ chối');
+  } finally { await khac.query('ROLLBACK').catch(() => {}); await khac.end(); }
+});
+
+// [2026-12-31 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — che catalog qua search_path không đổi được mốc: view giả nói mọi phiên thuộc CSDL khác + hàm current_database giả
+test('L-390 search_path: schema đứng trước pg_catalog che pg_stat_activity / pg_locks / pg_prepared_xacts / current_database ⇒ mốc không đổi', { skip }, async () => {
+  const t1 = new pg.Client({ connectionString: url }); await t1.connect();
+  try {
+    await t1.query('BEGIN');
+    const x = BigInt((await t1.query('SELECT pg_current_xact_id()::text AS x')).rows[0].x); // giao dịch của CSDL NÀY đang mở
+    await c.query('SELECT pg_current_xact_id()'); // [2027-01-01 12:33 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 — xong sau x ⇒ x nằm trong xip (không thì mốc = xmax = x, không thử được gì)
+    await c.query('DROP SCHEMA IF EXISTS l390_che CASCADE; CREATE SCHEMA l390_che');
+    const moc = async (che) => {
+      await c.query('BEGIN');
+      try {
+        if (che) await c.query('SET LOCAL search_path = l390_che, pg_catalog');
+        return BigInt((await c.query(`SELECT (${L.SETTLED_FLOOR_SQL})::text AS f`)).rows[0].f);
+      } finally { await c.query('ROLLBACK'); }
+    };
+    const that = await moc(false);
+    assert.ok(that <= x, 'giao dịch của CSDL này giữ mốc');
+    await c.query(`CREATE VIEW l390_che.pg_stat_activity AS SELECT pid, 'csdl_khac'::name AS datname FROM pg_catalog.pg_stat_activity;
+      CREATE VIEW l390_che.pg_locks AS SELECT * FROM pg_catalog.pg_locks;
+      CREATE VIEW l390_che.pg_prepared_xacts AS SELECT * FROM pg_catalog.pg_prepared_xacts;
+      CREATE FUNCTION l390_che.current_database() RETURNS name LANGUAGE sql AS $$ SELECT 'csdl_that'::name $$`);
+    // chưa ghi kèm pg_catalog thì view giả làm mốc bỏ xid của CSDL này (mốc vượt x); đã ghi kèm ⇒ như catalog thật
+    assert.equal(await moc(true), that, 'search_path che catalog không được đổi mốc');
+  } finally { await t1.query('ROLLBACK').catch(() => {}); await t1.end(); await c.query('DROP SCHEMA IF EXISTS l390_che CASCADE'); }
 });

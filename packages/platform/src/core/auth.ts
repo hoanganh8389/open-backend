@@ -551,13 +551,59 @@ export const APP_WRITE_ROUTES: ReadonlySet<string> = new Set([
   'POST /api/v1/apps/ticket/exchange',
 ]);
 
+// [2026-12-31 05:26 PM Johnny Chu - Chu Hoàng Anh] APP-WRITE-DOOR — app chủ (vd Kế toán) mở thêm cửa nhận dữ liệu cho khoá app mà không phải sửa lõi; danh sách trên vẫn đóng
 /**
- * Khoá app gọi route ghi ngoài APP_WRITE_ROUTES → FORBIDDEN (không lộ route có hay không: route lạ cũng FORBIDDEN).
+ * Một cửa ghi do app chủ mở cho khoá app của ứng dụng ngoài.
+ * @bizcity-role CTR
+ */
+export interface AppWriteRoute {
+  /** Module hoặc app sở hữu cửa, vd `ke-toan`. */
+  owner: string;
+  /** Đường khai ở Fastify, dạng `/api/v1/<nhóm>/<việc>`, không tham số; luôn là POST. */
+  path: string;
+  /** Mọi bản ghi trong thân yêu cầu đều thuộc `app`? Chỉ đúng `true` mới cho qua; ném lỗi, Promise hay giá trị khác ⇒ FORBIDDEN. */
+  ownsBody: (app: string, body: unknown) => boolean;
+}
+const appWriteRoutes = new Map<string, AppWriteRoute>();
+/** Đoạn đầu sau `/api/v1/` thuộc lõi: app chủ không mở được cửa ở đây. Test quét mã lõi để không sót đoạn mới. */
+const CORE_AREAS: ReadonlySet<string> = new Set(('api-keys apps auth authority bulk catalog core documents events evidence exports files findings help i imports item-journey jobs libraries mcp me meta '
+  + 'migrations modules money notifications notify openapi presence print-profile print-templates query reports roles search settings setup signin sync system tasks trace trust users views workspace').split(' '));
+/**
+ * App chủ mở một đường POST cho khoá app. Gọi lúc khởi động. Quyền của route vẫn kiểm như thường; cửa này chỉ thêm bước
+ * `ownsBody` chạy trước handler. Trùng đường, đường của lõi, thiếu hàm kiểm chủ ⇒ ném lỗi ngay lúc khởi động.
+ * @bizcity-role REG GRD
+ */
+export function registerAppWriteRoute(r: AppWriteRoute): void {
+  if (!/^[a-z][a-z0-9-]*$/.test(r.owner)) throw new Error(`registerAppWriteRoute: owner "${r.owner}" sai khuôn`);
+  if (!/^\/api\/v1(\/[a-z][a-z0-9-]*)+$/.test(r.path)) throw new Error(`registerAppWriteRoute: đường "${r.path}" phải dạng /api/v1/<...>, không tham số`);
+  if (CORE_AREAS.has(r.path.split('/')[3]!)) throw new Error(`registerAppWriteRoute: "${r.path}" thuộc lõi, app không mở được`);
+  if (typeof r.ownsBody !== 'function') throw new Error(`registerAppWriteRoute: "${r.path}" thiếu ownsBody`);
+  const key = `POST ${r.path}`;
+  if (appWriteRoutes.has(key)) throw new Error(`registerAppWriteRoute: "${r.path}" đã được ${appWriteRoutes.get(key)!.owner} mở`);
+  appWriteRoutes.set(key, { ...r });
+}
+/**
+ * Chỉ cho test.
+ * @bizcity-role TST GRD
+ */
+export function resetAppWriteRoutes(): void { appWriteRoutes.clear(); }
+
+/** Khoá app gọi cửa do app chủ mở: mọi bản ghi phải của chính app đó. Hàm kiểm hỏng ⇒ từ chối. */
+function assertAppOwnsBody(app: string, routeKey: string, body: unknown): void {
+  const door = appWriteRoutes.get(routeKey);
+  if (!door) return;
+  let owns: unknown = false;
+  try { owns = door.ownsBody(app, body); } catch { /* nuot-loi: hàm kiểm của app chủ hỏng ⇒ từ chối ngay dưới */ }
+  if (owns !== true) throw Errors.forbidden(`Khoá app chỉ gửi được dữ liệu của "${app}"`);
+}
+
+/**
+ * Khoá app gọi route ghi ngoài APP_WRITE_ROUTES và cửa app chủ đã mở → FORBIDDEN (không lộ route có hay không: route lạ cũng FORBIDDEN).
  * @bizcity-role GRD
  */
 export function assertAppRoute(method: string, routeUrl: string | undefined): void {
   if (method === 'GET' || method === 'HEAD') return;
-  if (routeUrl && APP_WRITE_ROUTES.has(`${method} ${routeUrl}`)) return;
+  if (routeUrl && (APP_WRITE_ROUTES.has(`${method} ${routeUrl}`) || appWriteRoutes.has(`${method} ${routeUrl}`))) return;
   throw Errors.forbidden('Khoá app chỉ ghi qua cửa nạp chứng từ (ADR-0011 mức 2): route này không mở cho app');
 }
 
@@ -675,6 +721,10 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
     // Cô lập đơn vị ở tầng CSDL (RLS, PHASE-007): từ đây mọi kết nối của yêu cầu mang bizcity.tenant_id = đơn vị này.
     const rc = currentRequest();
     if (rc) rc.tenantId = auth.tenantId;
+  });
+  // [2026-12-31 05:26 PM Johnny Chu - Chu Hoàng Anh] APP-WRITE-DOOR — onRequest chưa có thân yêu cầu nên kiểm chủ sở hữu ở preHandler
+  app.addHook('preHandler', async (req) => {
+    if (req.auth?.app) assertAppOwnsBody(req.auth.app, `${req.method} ${req.routeOptions.url}`, req.body);
   });
 });
 
