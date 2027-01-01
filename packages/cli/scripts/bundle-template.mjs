@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const PKG = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(PKG, '..', '..', 'templates', 'tarball-app');
-// [2027-01-01 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — tham số thứ hai: thư mục gói đích (bản chép tạm của dong-goi); mặc định thư mục gói này
-const OUT = path.join(process.argv[3] ? path.resolve(process.argv[3]) : PKG, 'templates', 'app');
+// [2027-01-01 10:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — DONG_GOI_TARGET: thư mục gói đích (bản chép tạm của dong-goi); không đặt ⇒ thư mục gói này
+const OUT = path.join(process.env.DONG_GOI_TARGET ? path.resolve(process.env.DONG_GOI_TARGET) : PKG, 'templates', 'app');
 const SKIP = new Set(['node_modules', 'data', '.env', '.env.run', '.owner-signin.txt', 'pnpm-lock.yaml', 'package-lock.json']);
 
 const mode = process.argv[2];

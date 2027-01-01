@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PKG = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-// [2027-01-01 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — tham số thứ hai: thư mục gói đích (bản chép tạm của dong-goi); mặc định thư mục gói này
-const OUT = path.join(process.argv[3] ? path.resolve(process.argv[3]) : PKG, 'console');
+// [2027-01-01 10:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — DONG_GOI_TARGET: thư mục gói đích (bản chép tạm của dong-goi); không đặt ⇒ thư mục gói này
+const OUT = path.join(process.env.DONG_GOI_TARGET ? path.resolve(process.env.DONG_GOI_TARGET) : PKG, 'console');
 const mode = process.argv[2];
 rmSync(OUT, { recursive: true, force: true });
 if (mode === 'copy') {

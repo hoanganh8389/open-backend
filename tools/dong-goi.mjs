@@ -81,7 +81,8 @@ const stage = (name) => {
 };
 const runPrepack = (name, p, to) => {
   if (!p.scripts?.prepack) return;
-  execFileSync(`${p.scripts.prepack} "${to}"`, { cwd: path.join('packages', name), stdio: 'inherit', shell: true });
+  // [2027-01-01 10:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 (OB-L0 duyệt) — thư mục đích qua biến DONG_GOI_TARGET, không nối vào chuỗi lệnh: prepack có `&&` / `;` vẫn đúng cho mọi lệnh
+  execFileSync(p.scripts.prepack, { cwd: path.join('packages', name), stdio: 'inherit', shell: true, env: { ...process.env, DONG_GOI_TARGET: to } });
 };
 const pack = (dir) => execFileSync(npm, ['pack', '--ignore-scripts', '--pack-destination', out, '--json'], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32' });
 const url = (file) => (GOC ? `${GOC}${file}` : `https://github.com/${REPO}/releases/download/v${ver}/${file}`);

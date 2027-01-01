@@ -3,7 +3,7 @@
 //   templates/app, console/ vào thư mục gói rồi postpack xoá: lượt B đóng gói cli khi finally của lượt A đã trả lại "workspace:*" ⇒ tự kiểm KHÔNG ĐẠT.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -45,4 +45,13 @@ test('L-430 hai lượt dong-goi cùng lúc: cả hai tự kiểm ĐẠT, cùng 
   // Cùng commit, cùng nguồn ⇒ cùng tệp tgz (chỉ URL --goc khác nhau nằm trong package.json của gói, nên so tên tệp, không so sha).
   const tgz = (d) => readdirSync(d).filter((f) => f.endsWith('.tgz')).sort();
   assert.deepEqual(tgz(path.join(tmp, 'a')), tgz(path.join(tmp, 'b')));
+});
+
+// [2027-01-01 10:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 (OB-L0 duyệt) — prepack nhận thư mục đích qua DONG_GOI_TARGET (không nối vào chuỗi lệnh), kể cả prepack nhiều lệnh
+test('L-430 prepack ghi vào DONG_GOI_TARGET, không vào thư mục gói trong repo — cả khi prepack là chuỗi nhiều lệnh', () => {
+  const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-l430t-')));
+  const r = spawnSync('node scripts/bundle-template.mjs copy && node scripts/bundle-template.mjs copy', { cwd: path.join(REPO, 'packages', 'cli'), shell: true, encoding: 'utf8', env: { ...process.env, DONG_GOI_TARGET: tmp } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(existsSync(path.join(tmp, 'templates', 'app', 'package.json')), 'bản chép mẫu nằm trong thư mục đích');
+  assert.equal(existsSync(BUNDLED[0]), false, 'không chép vào packages/cli/templates/app của repo');
 });
