@@ -38,5 +38,6 @@ BIZCITY_PLATFORM_DIR=../bizcity-platform node tools/kiem-thu-vien.mjs           
 - **Pay old debt in the files you touch when it is practical** (gradually, "trả dần"): simplify a function you are already editing, then shrink the ledger. You never have to pay old debt to merge, and you never add entries to `no.json` to pass.
 - The full scan (`kiem-lean-code --check`) stays **report-only** in the gate: old repo-wide debt in files nobody touched never blocks a PR.
 - Base not found (no `origin/main`, unknown `--base`) or bizcity-platform missing ⇒ SKIP, never a pass.
+- Only files under the policy scope are scanned (`bizcity.code-quality.json`: `packages/*/src`; `tools/` and tests are outside). The report says `N tệp đổi …, M trong phạm vi chính sách` and lists the files outside. When M is 0 nothing was scanned: the label is `NGOÀI PHẠM VI` (or `KHÔNG CÓ TỆP ĐỔI`), not ĐẠT, and the exit code stays 0. `--json` adds one line `{"schema":"kiem-lean-code-changed@1","status":…}` with status PASS · FAIL · BLOCKED · NOT_MEASURED · NOT_IN_SCOPE · NO_CHANGES. <!-- [2027-01-01 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-411 -->
 
 Full scans are also recorded in the shared ledger of bizcity-platform (`ledger/code-quality/`, one `bizcity_verification_run@1` per scan) so every Bizcity repo is tracked on one board.
