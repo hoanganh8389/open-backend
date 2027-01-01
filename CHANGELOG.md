@@ -7,6 +7,8 @@
 - The quick start of README (EN, VI, zh-CN) and `templates/tarball-app/README.md` now installs the v0.9.19 CLI. v0.9.19 shipped with all four still on v0.9.18, so following the README "as written" installed 0.9.18.
 - `tools/kiem-ban-phat-hanh.mjs` fails a release when a quick-start URL in the repo it is cut from pins another version (`--repo <checkout>` to name that repo; a repo at another version is reported as not checked).
 - `measure-quickstart --release vX` refuses to run when the README block pins another release (it would have measured that release under the name vX).
+- `measure-run3` receipts name where their packages came from (packed by the run, or a `--rel` folder, with each tgz sha256 in `packages`); a run on downloaded release assets no longer says "the tarball just packed".
+- The PR gate runs the README quick-start tests (`kiem-quickstart-test`: `ob09-r2-quickstart-readme` and `l394-quickstart-pins`); before, no `packages/cli` test ran in the gate.
 
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 

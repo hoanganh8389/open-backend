@@ -62,3 +62,13 @@ test('L-394 kiem-ban-phat-hanh fails a release whose repo READMEs pin another ve
   assert.equal(other.status, 0, other.stdout + other.stderr);
   assert.match(other.stderr, /README quick start not checked: the repo is at 7\.7\.8, the release is 7\.7\.7/);
 });
+
+// [2027-01-01 06:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — the run3 receipt says where its packages came from (v0.9.19 run on --rel release assets said "just packed")
+test('L-394 measure-run3 receipt: --rel is not called "packed by this run", and lists each tgz sha256', async () => {
+  const { substitutionText, relPackages } = await import('../scripts/measure-run3.mjs');
+  assert.match(substitutionText(false), /--rel folder \(not packed by this run/);
+  assert.doesNotMatch(substitutionText(false), /just packed/);
+  assert.match(substitutionText(true), /this run packed from this tree/);
+  const d = path.join(tmp, 'relpk'); mkdirSync(d); writeFileSync(path.join(d, 'bizcity-cli-1.0.0.tgz'), 'x'); writeFileSync(path.join(d, 'SHA256SUMS'), 'y');
+  assert.deepEqual(await relPackages(d), { 'bizcity-cli-1.0.0.tgz': '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881' });
+});
