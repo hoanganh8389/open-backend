@@ -925,8 +925,8 @@
     },
     {
       "id": "LEAN-06",
-      "status": "PASS",
-      "why": "checks: every listed check PASS on current evidence; OB09-R2-quickstart.json: 6 run(s) ok on v0.9.18",
+      "status": "NOT_RUN",
+      "why": "checks: every listed check PASS on current evidence; OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19",
       "checks": [
         "packages/cli/test/lean06-time-to-first.test.mjs",
         "packages/cli/test/ob09-r2-receipt.test.mjs",
@@ -935,8 +935,8 @@
       "receipts": [
         {
           "file": "docs/receipts/OB09-R2-quickstart.json",
-          "status": "PASS",
-          "why": "6 run(s) ok on v0.9.18"
+          "status": "NOT_RUN",
+          "why": "measured on v0.9.18, target v0.9.19"
         }
       ]
     },
@@ -974,8 +974,8 @@
     },
     {
       "id": "LEAN-10",
-      "status": "NOT_RUN",
-      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: measured on v0.9.19, target v0.9.18",
+      "status": "PASS",
+      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: 5 run(s) ok on v0.9.19",
       "checks": [
         "packages/cli/test/lean10-footprint.test.mjs",
         "packages/cli/test/lean02-runtime.test.mjs"
@@ -983,8 +983,8 @@
       "receipts": [
         {
           "file": "docs/receipts/LEAN-10-footprint.json",
-          "status": "NOT_RUN",
-          "why": "measured on v0.9.19, target v0.9.18"
+          "status": "PASS",
+          "why": "5 run(s) ok on v0.9.19"
         }
       ]
     }
@@ -1046,8 +1046,8 @@
     },
     {
       "id": "G15",
-      "status": "NOT_RUN",
-      "why": "OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19; LF-05-run3.json: measured on the source tree (0.9.19), not on the published v0.9.19",
+      "status": "FAIL",
+      "why": "FAIL by decision (OB-L0 2027-01-01, L-394); computed: NOT_RUN (OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19; LF-05-run3.json: measured on the source tree (0.9.19), not on the published v0.9.19)",
       "source": "receipt"
     },
     {
@@ -1095,10 +1095,20 @@
       ]
     }
   ],
-  "decisionsApplied": [],
+  "decisionsApplied": [
+    {
+      "gate": "G15",
+      "release": "v0.9.19",
+      "status": "FAIL",
+      "by": "OB-L0",
+      "at": "2027-01-01",
+      "ref": "L-394",
+      "computed": "NOT_RUN"
+    }
+  ],
   "m2a": {
-    "readiness": 70,
-    "pass": 7,
+    "readiness": 60,
+    "pass": 6,
     "required": 10,
     "gates": [
       {
@@ -1109,8 +1119,8 @@
       },
       {
         "id": "FR02",
-        "status": "NOT_RUN",
-        "why": "G15: NOT_RUN",
+        "status": "FAIL",
+        "why": "G15 FAIL",
         "scorable": true
       },
       {
@@ -1139,8 +1149,8 @@
       },
       {
         "id": "FR07",
-        "status": "PASS",
-        "why": "every journey record valid and every mapped gate PASS",
+        "status": "NOT_RUN",
+        "why": "LEAN-06: NOT_RUN",
         "scorable": true
       },
       {
