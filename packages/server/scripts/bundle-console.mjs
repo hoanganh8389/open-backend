@@ -7,7 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PKG = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(PKG, 'console');
+// [2027-01-01 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — tham số thứ hai: thư mục gói đích (bản chép tạm của dong-goi); mặc định thư mục gói này
+const OUT = path.join(process.argv[3] ? path.resolve(process.argv[3]) : PKG, 'console');
 const mode = process.argv[2];
 rmSync(OUT, { recursive: true, force: true });
 if (mode === 'copy') {

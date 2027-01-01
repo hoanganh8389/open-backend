@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the release packer no longer writes the repo; two packs at once both pass; L-430) <!-- [2027-01-01 10:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 -->
+
+- **`tools/dong-goi.mjs` packs from a temporary copy of each package (L-430).** It used to rewrite `packages/*/package.json` in the working tree and restore them afterwards, and the cli / server prepack copied `templates/app` and `console/` into the package folder: two packs at the same time (the two AT-33 tests, the gate, the candidate suite) stepped on each other, and the second packed `workspace:*` into `bizcity-cli`. The rewritten package.json and the prepack copy now go into the temporary copy (`scripts/bundle-template.mjs` / `bundle-console.mjs` take the target package folder as an optional argument), then `npm pack --ignore-scripts` runs there. Tarballs and SBOM are byte-identical to the old packer on the same commit. The published v0.9.19 assets are not affected (byte-identical to two local packs, self-check passes). Test: `packages/platform/test/l430-dong-goi-staging.test.mjs`.
+
 ### Fixed (journeys: J06 stops the degraded bare app it starts) <!-- [2027-01-01 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-427 (OB-L0 giao) -->
 
 - **Journey tooling (L-427).** In J06's `pending-migration-refused` step, the bare `node main.mjs` started after `npm run up` refused comes up DEGRADED on v0.9.19: it listens on the port but prints no `READY`. The step stopped it only when READY, so it kept the port; the restart after the probe migration was removed and J08's restore then failed with `EADDRINUSE`. `stopLeftover` now stops any app the runner started that has not exited, and J06 checks `upAgain` (the app is READY again after the probe is removed). J08's v0.9.19 record stays FAIL until it is rerun.
