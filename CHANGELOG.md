@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (lean audit SW-1: one tar walk in `@bizcity/cli`) <!-- [2027-01-01 12:55 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
+
+- `release-check.mjs`: `tarEntries` and `tarListing` share one tar walk (they were a copied loop that the clone check could not see, because it only read TypeScript). Exports and output unchanged (K0).
+
 <!-- [2027-01-01 12:34 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2 + hypothesis) -->
 - **Compose tests no longer leave a stack when the run is cut short (L-388, second finding).** `rtlogin-compose`, `ob15-compose` and the compose part of `backup-guide` took their stack down only in `finally`, so a stopped gate left it running. Every compose test now uses `packages/server/test/fixtures/compose-stack.mjs` (moved from `lf11-compose-proxy`): teardown from `finally` or from the exit / signal hook, and a sweep of the test's own stacks older than 2 h at the next start (project prefix AND the test's temp dir; nothing else is touched).
 
