@@ -43,7 +43,7 @@ Tool: platform `shadow()` at the pin `70f8f376`, unchanged. "Business" = the gat
 | open-ketoan (since 12-30) | 62 (6) | 17 | 11 | 2 (EVOLVE) | 4 (#3027, #3019 "người lập / người sửa cuối không tự duyệt chứng từ", #3006, #2965 NT-BH-150) | 0 | 4 / 4 |
 | open-kiot #337, #340 | 2 | 1 | **2 (both COVERED)** | 0 | 0 | 0 | — |
 | open-kiot (80 since 12-28) | running | | | | | | |
-| open-backend (285, 0.9.19 window) | queued | | | | | | |
+| open-backend (285, 0.9.19 window) | 285 (0) | 99 | 9 | 0 | 90 — the tool flags 67 as "only touches a file a Silk cites" and 19 as non-business titles (docs/chore…), 4 unflagged; none reviewed by a human, so all 90 stay MISSING here | 1 INVALID (DECISION_WITHOUT_ID, not business) | 90 / 90 |
 
 Reading: a real owner decision recorded as `NO-OP` passes (kiot #337/#340 ⇒ COVERED); 11 of 17 ketoan business PRs pass only by NO-OP; every MISSING PR was merged (no blocking path, F3).
 
