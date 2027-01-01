@@ -141,6 +141,16 @@ function checkEvery(id: string, every: ScheduleEvery): void {
 }
 /** Thứ trong tuần theo ISO (thứ Hai = 1 … Chủ nhật = 7) của một ngày YYYY-MM-DD. */
 const isoDow = (date: string) => { const d = new Date(`${date}T00:00:00Z`).getUTCDay(); return d === 0 ? 7 : d; };
+// [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — lịch có giờ cụ thể = cron tương đương (phút 0, giờ VN). Nghe đồng hồ giờ thì giờ nào đồng hồ không điểm
+//   (máy tắt, lượt bị bỏ) là mất lượt của ngày đó; qua nguồn cron thì lượt lỡ gần nhất (≤ 24 h, trong một chu kỳ) chạy bù một lần.
+/** Biểu thức cron của lịch { dailyAt } | { weekly, at } | { monthly, at }, hoặc null khi lịch không có giờ cụ thể. */
+function calendarCron(every: ScheduleEvery): string | null {
+  const h = hourOf(every);
+  if (h === null || typeof every !== 'object' || isCron(every)) return null;
+  if ('dailyAt' in every) return `0 ${h} * * *`;
+  if ('weekly' in every) return `0 ${h} * * ${every.weekly % 7}`; // ISO Chủ nhật = 7 ⇒ cron 0
+  return `0 ${h} ${every.monthly} * *`;
+}
 
 /**
  * Lịch có đến hạn ở (ngày, giờ) của sự kiện đồng hồ không. Hàm thuần (test trực tiếp).
@@ -172,6 +182,8 @@ export function defineSchedule(def: ScheduleDef): SubscriberDef {
   checkId('Lịch', def.id, def.module);
   checkEvery(def.id, def.every);
   if (isCron(def.every)) return defineCronSchedule(def, def.every);
+  const asCron = calendarCron(def.every);
+  if (asCron !== null) return defineCronSchedule(def, { cron: asCron, missed: 'latest' }, def.every); // [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397
   const clockType = def.every === 'hourly' || hourOf(def.every) !== null ? HOURLY : DAILY;
   const manual = `${def.id}.run-requested`;
   const sub = defineSubscriber({
@@ -192,7 +204,8 @@ export function defineSchedule(def: ScheduleDef): SubscriberDef {
 // [2026-12-29 10:28 AM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2: lịch cron = subscriber nghe `<id>.fire` (+ `<id>.run-requested`); lượt đến hạn phát từ tickClock qua registerClockSource
 //   (không hẹn giờ mới, không bảng mới). Mỗi (đơn vị, lượt) một sự kiện, dedupeKey `<id>.fire:<slot>` ⇒ tối đa một lần qua nhiều tiến trình / khởi động lại.
 //   Gắn đơn vị: tickClock phát cho từng đơn vị đang hoạt động; dispatcher giao trong đơn vị đó (deliverInTenant). Tạm dừng = tắt module ở đơn vị (skipped).
-function defineCronSchedule(def: ScheduleDef, every: CronEvery): SubscriberDef {
+// [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — calendar: lịch gốc { dailyAt } | { weekly, at } | { monthly, at } (hiện trong danh sách, chạy lượt đồng hồ giờ còn chờ từ bản cũ).
+function defineCronSchedule(def: ScheduleDef, every: CronEvery, calendar?: ScheduleEvery): SubscriberDef {
   const spec = parseCron(every.cron);
   const fire = `${def.id}.fire`;
   const manual = `${def.id}.run-requested`;
@@ -201,7 +214,11 @@ function defineCronSchedule(def: ScheduleDef, every: CronEvery): SubscriberDef {
     async handle(ctx, e) {
       const d = e.data as { at?: string; slot?: string; kind?: string; by?: string };
       if (e.type === manual) return runManual(def, ctx, e, d.by);
+      // [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — lượt đồng hồ giờ còn chờ từ trước khi nâng cấp: chạy như cũ.
+      if (calendar && e.type === HOURLY) return runLegacyHourly(def, calendar, ctx, e);
       const slot = String(d.slot ?? '');
+      // [2027-01-01 06:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — hai điều kiện bỏ lượt bù của lịch có giờ gom một hàm (độ phức tạp của handle)
+      if (calendar && d.kind === 'catch-up' && await skipCalendarCatchUp(ctx, { consumer: def.id, eventId: e.id, slot, slotAt: d.at ?? e.occurredAt })) return;
       return def.handle(ctx, { kind: d.kind === 'catch-up' ? 'catch-up' : 'clock', date: slot.slice(0, 10), hour: Number(slot.slice(11, 13)), minute: Number(slot.slice(14, 16)), slot, at: d.at ?? e.occurredAt, by: 'clock' });
     },
   });
@@ -209,8 +226,41 @@ function defineCronSchedule(def: ScheduleDef, every: CronEvery): SubscriberDef {
     type: fire,
     due: (now) => cronDue(every, now, spec).map((s) => ({ key: s.slot, data: { slot: s.slot, at: s.at.toISOString(), kind: s.kind, tz: every.tz ?? CLOCK_TZ } })),
   });
-  defs.set(def.id, { info: { id: def.id, module: def.module, kind: 'schedule', label: def.label ?? def.id, every, on: sub.on }, sub });
+  defs.set(def.id, { info: { id: def.id, module: def.module, kind: 'schedule', label: def.label ?? def.id, every: calendar ?? every, on: sub.on }, sub });
   return sub;
+}
+
+// [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — lượt đồng hồ giờ (bizcity.clock.hourly) của lịch có giờ, xếp trước khi nâng cấp: cùng luật scheduleDue như bản cũ.
+function runLegacyHourly(def: ScheduleDef, calendar: ScheduleEvery, ctx: SubscriberContext, e: EventEnvelope): Promise<void> | undefined {
+  const d = e.data as { at?: string; date?: string; hour?: number };
+  const local = localClock(new Date(e.occurredAt));
+  const date = d.date ?? local.date;
+  const hour = typeof d.hour === 'number' ? d.hour : local.hour;
+  if (!scheduleDue(calendar, { type: HOURLY, date, hour })) return undefined;
+  return def.handle(ctx, { kind: 'clock', date, hour, at: d.at ?? e.occurredAt, by: 'clock' });
+}
+
+// [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — ngày nâng cấp: lượt bù của cron trùng giờ mà đường đồng hồ giờ cũ đã chạy xong ⇒ không chạy lần hai.
+async function ranOnLegacyClock(ctx: SubscriberContext, consumer: string, slot: string): Promise<boolean> {
+  const r = await sql<{ n: number }>`
+    SELECT 1 AS n FROM event_outbox o JOIN event_deliveries d ON d.event_id = o.id AND d.consumer = ${consumer}
+     WHERE o.tenant_id = ${ctx.tenantId} AND o.dedupe_key = ${`${HOURLY}:${slot.slice(0, 13)}`} AND d.status = 'done' LIMIT 1`.execute(ctx.tx);
+  return r.rows.length > 0;
+}
+
+// [2027-01-01 06:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — lượt bù của lịch có giờ bị bỏ khi đường đồng hồ giờ cũ đã chạy lượt đó (ngày nâng cấp), hoặc khi lịch chưa được biết ở
+//   đơn vị trước lượt đó (bản cài mới / đơn vị mới khởi động sau giờ chạy: không chạy bù lượt của hôm đó).
+async function skipCalendarCatchUp(ctx: SubscriberContext, { consumer, eventId, slot, slotAt }: { consumer: string; eventId: string; slot: string; slotAt: string }): Promise<boolean> {
+  return await ranOnLegacyClock(ctx, consumer, slot) || !(await knownBeforeSlot(ctx, consumer, eventId, slotAt));
+}
+
+// [2027-01-01 06:07 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — lịch đã nhận một sự kiện đồng hồ (giờ cũ hoặc lượt cron) có mốc `at` không muộn hơn lượt này chưa (trừ chính sự kiện đang giao).
+async function knownBeforeSlot(ctx: SubscriberContext, consumer: string, eventId: string, slotAt: string): Promise<boolean> {
+  const r = await sql<{ n: number }>`
+    SELECT 1 AS n FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id
+     WHERE d.consumer = ${consumer} AND d.tenant_id = ${ctx.tenantId} AND d.event_id <> ${eventId}::uuid
+       AND o.data ? 'at' AND (o.data->>'at')::timestamptz <= ${slotAt}::timestamptz LIMIT 1`.execute(ctx.tx);
+  return r.rows.length > 0;
 }
 
 /**
