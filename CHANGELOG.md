@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 02:39 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-12 -->
+- **Console model: long decision chains split into small steps and lookup tables** (live stream, API playground, event replay, job cancel, collection draft and migration outcomes). Same results (K0); exports unchanged.
+
+<!-- [2027-01-01 01:35 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-11 -->
+- **Console routing split into one reader and one writer per page.** `parseRoute` / `routeHash` in the console model were two functions of cognitive complexity 63 and 69. Same routes and hashes (K0); no export added or removed.
+
 <!-- [2027-01-01 02:21 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-2 -->
 - **The clone check reads JavaScript too.** `bizcity.code-quality.json` adds `javascript` and `jsx` to jscpd (it only read TypeScript, so a copied block in `.mjs` / `.cjs` / `.jsx` passed). The debt ledger was re-pinned with `debt --repin` (bizcity-platform #331): 877 entries unchanged, no finding added. JS ↔ TS copies are still not detected.
 
