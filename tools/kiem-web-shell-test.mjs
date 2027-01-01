@@ -33,8 +33,10 @@ export function khoiHong(tap) {
 }
 
 function main() {
+  // [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — --ten <tên>: cổng dùng lại máy kiểm này cho một bộ test khác (--mau), lời in mang đúng tên bộ đó
+  const ti = process.argv.indexOf('--ten'); const ten = ti >= 0 ? process.argv[ti + 1] : 'kiem-web-shell-test';
   if (!process.env.TEST_DATABASE_URL) {
-    console.log('kiem-web-shell-test: SKIP — không có TEST_DATABASE_URL (một số test web-shell chạy app mẫu trên Postgres thử)');
+    console.log(`${ten}: SKIP — không có TEST_DATABASE_URL (máy kiểm chạy test trên Postgres thử)`);
     return MA_SKIP;
   }
   const t0 = Date.now();
@@ -52,11 +54,11 @@ function main() {
     writeFileSync(path.join(path.dirname(tep), 'day-du.tap'), `${r.stdout ?? ''}\n\n# stderr\n${r.stderr ?? ''}`);
     console.log(`  TAP đầy đủ của tệp hỏng: ${tep}`);
     console.log(`  toàn bộ đầu ra: ${path.join(path.dirname(tep), 'day-du.tap')}`);
-    console.log(`kiem-web-shell-test: ${tom} — KHÔNG ĐẠT (thoát ${r.status})`);
+    console.log(`${ten}: ${tom} — KHÔNG ĐẠT (thoát ${r.status})`);
     return 1;
   }
-  if (d.skipped > 0 || d.todo > 0) { console.log(`kiem-web-shell-test: ${tom} — SKIP: còn test bị bỏ qua, chưa đo đủ`); return MA_SKIP; }
-  console.log(`kiem-web-shell-test: ${tom} — ĐẠT`);
+  if (d.skipped > 0 || d.todo > 0) { console.log(`${ten}: ${tom} — SKIP: còn test bị bỏ qua, chưa đo đủ`); return MA_SKIP; }
+  console.log(`${ten}: ${tom} — ĐẠT`);
   return 0;
 }
 

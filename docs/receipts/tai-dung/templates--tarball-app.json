@@ -6,10 +6,10 @@
   "source": {
     "repo": "hoanganh8389/open-backend",
     "path": "templates/tarball-app",
-    "commit": "3ba80367e6e3cf4e73428aa9e55509f483dd5d6e",
+    "commit": "a7c10c79b8cc13a6b6b75e9f708c433341421f9c",
     "tree": {
       "files": 21,
-      "sha256": "23a746539806f5f5cd1c3fb89ccd2f1ed64c6dc9a878108c14208963f201915a"
+      "sha256": "7cca6d87da432421021075e94d8373c9d7225bd1e1b1844f6d11dcee1ee3105a"
     }
   },
   "reused": {

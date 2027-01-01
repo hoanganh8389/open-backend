@@ -93,7 +93,7 @@ You need Node.js 22.12 or newer and Docker for a local PostgreSQL. Use a POSIX s
 ```bash
 docker run -d --name myapp-pg -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=myapp -p 127.0.0.1:5432:5432 postgres:16
 
-DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
+DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.19/bizcity-cli-0.9.19.tgz bizcity init myapp
 cd myapp && npm install
 
 node --env-file=.env ops.mjs migrate

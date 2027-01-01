@@ -2,8 +2,18 @@
 
 ## [Chưa phát hành]
 
-<!-- [2026-12-31 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-387 ob05-draft-numeric-default -->
+### Fixed (README quick start pins the release being cut; L-394) <!-- [2027-01-01 05:59 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
+
+- The quick start of README (EN, VI, zh-CN) and `templates/tarball-app/README.md` now installs the v0.9.19 CLI. v0.9.19 shipped with all four still on v0.9.18, so following the README "as written" installed 0.9.18.
+- `tools/kiem-ban-phat-hanh.mjs` fails a release when a quick-start URL in the repo it is cut from pins another version (`--repo <checkout>` to name that repo; a repo at another version is reported as not checked).
+- `measure-quickstart --release vX` refuses to run when the README block pins another release (it would have measured that release under the name vX).
+- `measure-run3` receipts name where their packages came from (packed by the run, or a `--rel` folder, with each tgz sha256 in `packages`); a run on downloaded release assets no longer says "the tarball just packed".
+- The PR gate runs the README quick-start tests (`kiem-quickstart-test`: `ob09-r2-quickstart-readme` and `l394-quickstart-pins`); before, no `packages/cli` test ran in the gate.
+
+### Fixed (migration drafts: numeric defaults; L-387) <!-- [2026-12-31 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-387 ob05-draft-numeric-default -->
+
 - **Migration drafts settle on numeric defaults (L-387).** A number or money field with a default such as `1e21`, `0.0000001` or `'010'` was written as `1e+21` / `1e-7` / `010`; Postgres stores the plain decimal, so every later `bizcity migrate draft` proposed `SET DEFAULT` again. Defaults are now written as plain decimals (no exponent, no leading zeros, the declared decimals kept). Test: `packages/platform/test/ob05-draft-numeric-default.test.mjs`.
+
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
 - README (EN, VI, zh-CN): states the stack up front (TypeScript, Node.js, PostgreSQL), ownership first, ways to use it, a quick start from the released packages. The long text moved to `docs/OVERVIEW.md` (+ `.vi`, `.zh-CN`).
@@ -22,6 +32,11 @@
 
 <!-- [2027-01-01 02:21 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-2 -->
 - **The clone check reads JavaScript too.** `bizcity.code-quality.json` adds `javascript` and `jsx` to jscpd (it only read TypeScript, so a copied block in `.mjs` / `.cjs` / `.jsx` passed). The debt ledger was re-pinned with `debt --repin` (bizcity-platform #331): 877 entries unchanged, no finding added. JS ↔ TS copies are still not detected.
+
+### Changed (failure ledger: named tests must exist; lessons become reusable Trust rules) <!-- [2027-01-01 05:54 PM Johnny Chu - Chu Hoàng Anh] OSFL-E -->
+
+- `kiem-loi-da-gap --check` fails when a closed row names a test that resolves to no file or to several (LDG-3). Tests in another repository are written `<repo>:<path>`; they are reported as not checked unless `--kho <repo>=<dir>` is given. `open-backend:` and `open-silk:` both mean this repository. Three old rows corrected (L-107, L-240, L-310).
+- The stability catalog accepts `rules`: invariants drawn from the ledger, numbered from R02, each with its failures, tests and open exceptions. Added to `trust.evidence-integrity`, `trust.connection-lifecycle`, `trust.sync-recovery` and `trust.app-compatibility` (all 0.2.0), linked to L-388, L-390, L-391, L-392, L-393 and L-395. L-395 stays open with an unknown cause. No runtime code changes.
 
 ### Changed (lean audit SW-1: one tar walk in `@bizcity/cli`) <!-- [2027-01-01 12:55 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
 

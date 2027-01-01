@@ -237,6 +237,96 @@
       "provenance": "LOCAL",
       "at": "2026-12-25T04:17:28Z",
       "note": "Cả hai lượt cùng điều kiện tải của L-212: 5 seed chạy song song cùng lúc (TEST_DB_SUFFIX riêng mỗi seed), --test-name-pattern=negative, Postgres 16 riêng; số đếm là tổng 5 tiến trình. Không có tải thì tệp cũ có thể xanh — lỗi chỉ hiện khi máy bận. Thêm 14 vòng bận CPU thì tệp cũ vẫn đỏ đúng lý do 5/5 nhưng tệp hiện tại vượt hạn 240 s của test, nên mức tải đó không dùng làm đối chứng. Phần RC-02 (stab-crash-durability) chưa có đối chứng"
+    },
+    {
+      "failureId": "open-silk:L-388",
+      "test": "packages/platform/test/db-suite-evidence.test.mjs",
+      "testSha": "5bfe827f1963466cd21d19b173d4113d6ae2a526b494d798e13b56a3f03bab59",
+      "commit": "a6fb3544b81dc553cfd57144231b2fcc3d3061cd",
+      "mutation": {
+        "file": "tools/lib/db-suite.mjs",
+        "change": "const timedOut = r.error?.code === 'ETIMEDOUT' → const timedOut = false — hết giờ lại hiện như test đỏ"
+      },
+      "red": {
+        "exit": 1,
+        "tests": 3,
+        "pass": 2,
+        "fail": 1,
+        "failed": [
+          "hết giờ: một lỗi riêng nói rõ hết giờ sau bao lâu, không bị kể là test đỏ, và có tệp bằng chứng"
+        ]
+      },
+      "green": {
+        "exit": 0,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0
+      },
+      "db": false,
+      "node": "v24.15.0",
+      "provenance": "LOCAL",
+      "at": "2027-01-01T10:50:28Z",
+      "note": "Chỉ phần chấm bộ test (phần một của L-388). Phần gỡ stack compose chưa có đối chứng; nguyên nhân lần đỏ C14 vẫn chưa biết"
+    },
+    {
+      "failureId": "open-silk:L-391",
+      "test": "packages/platform/test/l391-web-shell-test-tap.test.mjs",
+      "testSha": "a0803152651d7377b17994102d685111280dbaaf973f443eba97d2e9ea07fc70",
+      "commit": "a6fb3544b81dc553cfd57144231b2fcc3d3061cd",
+      "mutation": {
+        "file": "tools/kiem-web-shell-test.mjs",
+        "change": "bỏ lệnh ghi hong.tap (writeFileSync(tep, …) thành if (false) …)"
+      },
+      "red": {
+        "exit": 1,
+        "tests": 2,
+        "pass": 1,
+        "fail": 1,
+        "failed": [
+          "a failing file: its full TAP is saved under the OS temp dir and the path printed; a passing file is left out"
+        ]
+      },
+      "green": {
+        "exit": 0,
+        "tests": 2,
+        "pass": 2,
+        "fail": 0
+      },
+      "db": false,
+      "node": "v24.15.0",
+      "provenance": "LOCAL",
+      "at": "2027-01-01T10:50:28Z",
+      "note": "Chứng minh cơ chế giữ chữ lỗi, không chứng minh nguyên nhân các lần đỏ dưới tải"
+    },
+    {
+      "failureId": "open-silk:L-392",
+      "test": "packages/server/test/l392-guide-container.test.mjs",
+      "testSha": "0716369e33a77f609d9d09a3a3bd115184ab6aea5e5f64f97bf7a15d1ba95965",
+      "commit": "a6fb3544b81dc553cfd57144231b2fcc3d3061cd",
+      "mutation": {
+        "file": "packages/server/test/l392-guide-container.test.mjs",
+        "change": "L392_OLD_RUNNER=1: chạy bộ chạy cũ (docker run --rm với ổ gắn, hết giờ chỉ giết tiến trình docker)"
+      },
+      "red": {
+        "exit": 1,
+        "tests": 2,
+        "pass": 1,
+        "fail": 1,
+        "failed": [
+          "L-392: a guide run over its cap is stopped and removed before returning, and its log shows where it stopped"
+        ]
+      },
+      "green": {
+        "exit": 0,
+        "tests": 2,
+        "pass": 2,
+        "fail": 0
+      },
+      "db": false,
+      "node": "v24.15.0",
+      "provenance": "LOCAL",
+      "at": "2027-01-01T10:55:56Z",
+      "note": "Docker cục bộ, ảnh node:24. Lượt xanh chạy trước lượt đỏ, cùng commit và cùng tệp test"
     }
   ]
 }
