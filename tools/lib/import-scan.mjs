@@ -35,6 +35,9 @@ export function makeExportNames(core) {
 /** Gói lõi mà một import trỏ tới. */
 // [2026-12-22 03:50 PM Võ Hoàng] VFER-024 (ADR-0025 D5b) — quét cả import `@bizcity/web-shell` để gói giao diện vào ảnh bề mặt công khai (trước đây 0 tên web-shell; đổi props không bị bắt) (đóng góp)
 export const corePkgOf = (spec) => (spec === '@bizcity/platform' ? 'platform' : spec === '@bizcity/web-shell' ? 'web-shell' : 'contracts');
+// [2027-01-01 10:56 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 — comments inside a name list are not names (an end-of-line comment after a name was read as a name)
+/** The list text without line and block comments. */
+export const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
 const IMPORT_RE = /import\s+(?:type\s+)?(\{[^}]*\})?[^'"]*?from\s+['"](@bizcity\/platform|@bizcity\/contracts|@bizcity\/web-shell)(\/[^'"]*)?['"]/g;
 
 /**
@@ -48,12 +51,12 @@ export function scanImports(root, dirs) {
     const src = readFileSync(f, 'utf8');
     for (const m of src.matchAll(IMPORT_RE)) {
       const sub = (m[3] ?? '').replace(/^\//, '').replace(/\.js$/, '') || 'index';
-      const names = (m[1] ?? '').replace(/[{}]/g, '').split(',').map((raw) => raw.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0].trim()).filter(Boolean);
+      const names = stripComments(m[1] ?? '').replace(/[{}]/g, '').split(',').map((raw) => raw.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0].trim()).filter(Boolean);
       out.push({ spec: m[2], pkg: corePkgOf(m[2]), sub, names, from: path.relative(root, f) });
     }
     // core('<gói>/dist/<đường>.js') ⇒ gói là đoạn đầu (platform, module-sdk, web-shell…); P('<đường>.js') của app mẫu cũ = platform/dist
     for (const m of src.matchAll(/const\s*\{([^}]*)\}\s*=\s*await\s+import\(\s*(core|P)\(\s*['"`]([a-z0-9/_-]+)\.js['"`]\s*\)\s*\)/g)) {
-      const names = m[1].split(',').map((raw) => raw.trim().split(/\s*:\s*/)[0].trim()).filter(Boolean);
+      const names = stripComments(m[1]).split(',').map((raw) => raw.trim().split(/\s*:\s*/)[0].trim()).filter(Boolean);
       const dm = /^([a-z0-9-]+)\/dist\/(.+)$/.exec(m[3]);
       const [pkg, sub] = m[2] === 'core' && dm ? [dm[1], dm[2]] : ['platform', m[3]];
       out.push({ spec: pkg === 'platform' ? '@bizcity/platform' : `@bizcity/${pkg}`, pkg, sub, names, from: path.relative(root, f) });
