@@ -12,8 +12,11 @@ Decisions:
 - owner · 2026-12-30 · decision: Q1 A: the pinned artifact is the published GitHub Release; every asset's sha256 is checked against the release's own digest.
 - owner · 2026-12-30 · decision: Q3 C: M2A accepts a separate process in a folder outside every repository; M2B needs another machine or a container with no access to the host checkout.
 - owner · 2026-12-30 · decision: An FR gate passes only when every journey it lists has a valid current record AND every gate in its mapsTo passes.
-- OB-L0 · 2026-12-31 · coordination: [2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 create: the published contract decides. GET /api/v1/meta/openapi documents the status of the action (packages/platform/src/core/openapi.ts: http.status ?? 200) and the generated collection create declares none (packages/platform/src/entity/entity.ts), so the contract is 200; no README or doc says 201. The step expected 201 and is corrected to 200.
 - owner · 2026-12-30 · decision: Q2 B: OB-L2 drafts J01–J08 from FR01–FR10 and the existing evidence; the draft is labelled as awaiting the owner's review.
+
+Notes (not decisions):
+
+- OB-L0 · 2026-12-31 · coordination: [2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 create: the published contract decides. GET /api/v1/meta/openapi documents the status of the action (packages/platform/src/core/openapi.ts: http.status ?? 200) and the generated collection create declares none (packages/platform/src/entity/entity.ts), so the contract is 200; no README or doc says 201. The step expected 201 and is corrected to 200.
 
 A record is `journey-evidence@1` in `docs/receipts/journeys/`, checked by `tools/journey-evidence.mjs`: every asset's sha256 equals the release digest, clean named commit, the journey's step list in order with its hash, every step passing, every negative step shown refused. An FR gate passes only when every journey it lists has a valid record and every gate in its mapsTo passes; A G01–G24 id takes its status from the source in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source, or not drafted, stays NOT_RUN.
 
