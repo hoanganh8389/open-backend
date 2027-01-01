@@ -1,6 +1,6 @@
 {
   "_note": "[2026-12-16 09:24 PM Johnny Chu - Chu Hoàng Anh] STAB-P0 (lane I) — catalog 30 thuộc tính ổn định (10 nhóm × 3). Bổ sung cho Trust Engine, KHÔNG phải 10 trụ cột Trust mới; không đổi trọng số T01–T09. Chỉ khai thuộc tính, verifier, oracle, phạm vi — KHÔNG ghi PASS / FAIL ở đây: kết quả do tools/stability-maturity.mjs --run sinh vào stability-evidence-latest.json. `related` = test nền tái dùng được (chưa phải verifier, không tính mức). `review` = chủ duyệt phạm vi + oracle; null ⇒ mức tính M0 dù có bằng chứng (hiện \"chờ duyệt\").",
-  "version": "0.10-draft",
+  "version": "0.11-draft",
   "rubric": {
     "version": "M0-M5 0.1-draft",
     "approved": false,
@@ -64,6 +64,11 @@
       "version": "0.10-draft",
       "date": "2026-12-18",
       "change": "BC-03 hết khai blocked: verifier stab-bc03-app-smoke (Q-STAB-4 A) chứng nhận personal-assets trên hai thẻ phát hành mới nhất bằng tools/app-tren-ban-phat-hanh.mjs + smoke sao lưu / khôi phục cách ly (examples/personal-assets/test/smoke/restore.smoke.mjs). Hết BLOCKED trong catalog: 30/30 có verifier."
+    },
+    {
+      "version": "0.11-draft",
+      "date": "2027-01-01",
+      "change": "OSFL-E: trường rules (bất biến rút từ sổ lỗi, mã từ R02) ở FP-02, RS-02, RC-03, BC-03, nối L-388, L-390, L-391, L-392, L-393, L-395. Bất biến gốc R01, phạm vi, oracle, verifier và mức không đổi."
     }
   ],
   "pillars": [
@@ -838,6 +843,24 @@
         }
       ],
       "related": [],
+      "rules": [
+        {
+          "id": "R02",
+          "rule": "Container, stack compose và mạng do một lượt kiểm dựng lên phải về 0 khi lượt xong, hết giờ hay bị dừng giữa chừng: dừng trước, đọc log, gỡ, rồi mới xoá thư mục tạm. Lượt sau dọn đồ cũ của chính test đó theo tên và thư mục sở hữu; không đụng đồ của lane khác",
+          "scope": "test và công cụ của packages/server dùng Docker (compose-stack.mjs, guide-container.mjs); bị giết cứng thì dọn ở lượt sau, không dọn ngay",
+          "failures": [
+            "L-388",
+            "L-392"
+          ],
+          "tests": [
+            "packages/server/test/compose-stack.test.mjs",
+            "packages/server/test/l392-guide-container.test.mjs"
+          ],
+          "open": [
+            "guide-container.mjs không có bước quét container cũ: tiến trình bị giết cứng thì container oc-guide-* ở lại tới khi gỡ tay"
+          ]
+        }
+      ],
       "plan": "P2 lát 4: đột biến mượn kết nối thô quên trả khi lỗi",
       "known_gaps": [
         "Chưa huỷ yêu cầu từ phía khách (đóng socket HTTP giữa chừng) — chỉ lỗi và hết giờ phía CSDL",
@@ -845,7 +868,7 @@
       ],
       "silk": {
         "id": "trust.connection-lifecycle",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "title": "Kết nối được trả lại",
         "intent": "kết nối, cursor, handle trở về mức nghỉ; không cạn pool",
         "keywords": [
@@ -854,7 +877,10 @@
           "rò kết nối",
           "cạn pool",
           "connection leak",
-          "connection pool"
+          "connection pool",
+          "container",
+          "compose",
+          "dọn sau test"
         ],
         "concepts": [
           "connection-lifecycle",
@@ -1175,10 +1201,26 @@
         }
       ],
       "related": [],
+      "rules": [
+        {
+          "id": "R02",
+          "rule": "Lõi chỉ kết luận một module đã cài là đang tắt khi có chứng cứ: máy chủ này định nạp mà không nạp được, hoặc chỉ máy chủ khác trong tiến trình nạp nó. App tự nạp module trong extend thì việc lõi không thấy module đó không phải chứng cứ là tắt",
+          "scope": "createServer có extend; không có extend thì giữ hành vi cũ (module đã cài mà máy chủ không nạp là tắt)",
+          "failures": [
+            "L-393"
+          ],
+          "tests": [
+            "packages/server/test/extend-modules-off.test.mjs"
+          ],
+          "open": [
+            "app dùng extend đã cài một module mà không nạp thì lõi không báo module đó tắt; cần đường để app khai những module nó đã nạp. Chưa gọi là hết cả loại lỗi"
+          ]
+        }
+      ],
       "plan": "Q-STAB-4 A: personal-assets trước; đột biến lõi rỗng + mất một dòng sau khôi phục",
       "silk": {
         "id": "trust.app-compatibility",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "title": "App chạy trên artifact lõi",
         "intent": "app đã chứng nhận chạy đúng trên artifact lõi phù hợp",
         "keywords": [
@@ -1187,7 +1229,9 @@
           "artifact lõi",
           "smoke",
           "app compatibility",
-          "upgrade"
+          "upgrade",
+          "extend",
+          "module tắt"
         ],
         "concepts": [
           "app-compatibility",
@@ -1700,6 +1744,19 @@
           "file": "packages/platform/test/sync-reconcile.test.mjs"
         }
       ],
+      "rules": [
+        {
+          "id": "R02",
+          "rule": "Mốc chốt của nhật ký thay đổi chỉ bị giữ bởi giao dịch có thể ghi vào chính CSDL đó: giao dịch mở ở CSDL khác trên cùng máy chủ không được chặn feed hay việc dọn nhật ký. Phiên không xác định được CSDL thì vẫn giữ mốc; thà chậm chứ không phát vượt dòng chưa commit",
+          "scope": "feed kéo, vị trí chốt cao nhất và dọn nhật ký (core/sync/pull.ts) khi nhiều site dùng chung một máy chủ PostgreSQL",
+          "failures": [
+            "L-390"
+          ],
+          "tests": [
+            "packages/platform/test/sync-pull.test.mjs"
+          ]
+        }
+      ],
       "plan": "P2 lát 2: đột biến handler ghi bằng kết nối tự commit",
       "known_gaps": [
         "Chưa có chủ dữ liệu / epoch trong lịch sinh (đã có ở sync-inbox T12)",
@@ -1707,7 +1764,7 @@
       ],
       "silk": {
         "id": "trust.sync-recovery",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "title": "Đồng bộ hội tụ sau phục hồi",
         "intent": "phục hồi đồng bộ hội tụ đúng hợp đồng, không nhân đôi",
         "keywords": [
@@ -1716,7 +1773,9 @@
           "gửi trùng",
           "inbox",
           "sync recovery",
-          "convergence"
+          "convergence",
+          "nhiều site",
+          "mốc chốt"
         ],
         "concepts": [
           "sync-recovery",
@@ -2726,13 +2785,33 @@
           ]
         }
       ],
+      "rules": [
+        {
+          "id": "R02",
+          "rule": "Máy kiểm chạy một bộ test con mà bộ đó đỏ, hết giờ hoặc chết tiến trình thì phải giữ trọn stdout, stderr, mã thoát hoặc tín hiệu và thời gian chạy ở một tệp ngoài cây repo và in đường dẫn; hết giờ là một kết cục riêng, không tính là test đỏ. Giữ bằng chứng không đổi kết luận: đỏ vẫn là đỏ",
+          "scope": "công cụ trong tools/ gọi node --test bằng tiến trình con; đã giữ ở kiem-uif (tools/lib/db-suite.mjs) và kiem-web-shell-test",
+          "failures": [
+            "L-388",
+            "L-391",
+            "L-395"
+          ],
+          "tests": [
+            "packages/platform/test/db-suite-evidence.test.mjs",
+            "packages/platform/test/l391-web-shell-test-tap.test.mjs"
+          ],
+          "open": [
+            "trust-scoreboard --run chỉ ghi mã thoát, số đếm và thời gian nên nguyên nhân L-395 còn UNKNOWN; cùng lỗ hổng ở backend-maturity và app-tren-ban-phat-hanh; kiem-console-csdl chỉ in vài dòng, candidate-receipt chỉ giữ 6 dòng cuối",
+            "kiem-web-shell-test chưa ghi tín hiệu và chưa đặt trần thời gian"
+          ]
+        }
+      ],
       "plan": "PILOT P1: 10 loại phép sửa sinh từ seed, đột biến bỏ kiểm băm",
       "known_gaps": [
         "Sổ cục bộ không ký: sửa manifest rồi ghi lại băm ở history.jsonl không bị phát hiện (ca known-limit). Ảnh chụp công khai cần chữ ký / CI độc lập trước khi tính mức evidence cao hơn LOCAL_REPORTED"
       ],
       "silk": {
         "id": "trust.evidence-integrity",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "title": "Bằng chứng hỏng không thành PASS",
         "intent": "bằng chứng thiếu, hỏng hay bị sửa không được nhận là PASS",
         "keywords": [
@@ -2741,7 +2820,9 @@
           "giả mạo",
           "evidence",
           "evidence ledger",
-          "tamper"
+          "tamper",
+          "log test đỏ",
+          "chẩn đoán"
         ],
         "concepts": [
           "evidence-integrity",

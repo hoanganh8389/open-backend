@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Changed (failure ledger: named tests must exist; lessons become reusable Trust rules) <!-- [2027-01-01 05:54 PM Johnny Chu - Chu Hoàng Anh] OSFL-E -->
+
+- `kiem-loi-da-gap --check` fails when a closed row names a test that resolves to no file or to several (LDG-3). Tests in another repository are written `<repo>:<path>`; they are reported as not checked unless `--kho <repo>=<dir>` is given. `open-backend:` and `open-silk:` both mean this repository. Three old rows corrected (L-107, L-240, L-310).
+- The stability catalog accepts `rules`: invariants drawn from the ledger, numbered from R02, each with its failures, tests and open exceptions. Added to `trust.evidence-integrity`, `trust.connection-lifecycle`, `trust.sync-recovery` and `trust.app-compatibility` (all 0.2.0), linked to L-388, L-390, L-391, L-392, L-393 and L-395. L-395 stays open with an unknown cause. No runtime code changes.
+
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
 - README (EN, VI, zh-CN): states the stack up front (TypeScript, Node.js, PostgreSQL), ownership first, ways to use it, a quick start from the released packages. The long text moved to `docs/OVERVIEW.md` (+ `.vi`, `.zh-CN`).
