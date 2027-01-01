@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+### Changed (Platform pin 08dff722: parent / child tasks for agents; OB-L5) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `packages/cli/inheritance.json` pins bizcity-platform `08dff722` (was `70f8f376`, 66 commits behind): the lanes work of bizcity-platform #333 (parent / child intake, task close receipts, `silk lanes`, gate reads the task tree) and #335 (kpi counts squash PRs, `DECISION_NOT_IN_GIT`). The managed AGENTS block sha is the one of the template at that commit; this repo's block already matched it (apps drifted from the old pin, L-400).
+- `bizcity tool run intake.start` takes `--parent`, `--lane`, `--owner`, `--module`; new `intake.close` (writes the close receipt, the CLI fills the Platform commit and profile digest) and `silk.lanes` (read-only, status from JSON).
+- Test `packages/cli/test/ob-l5-lanes.test.mjs` runs both through the pinned tool; without a Platform checkout it is SKIP, never PASS.
+- Older releases are not changed: v0.9.19 keeps its pin. Source: audit PHASE-009 · 64 (L-400, L-401).
+
 ### Fixed (a subscriber that fails after its claim lease keeps its failure) <!-- [2027-01-01 05:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 -->
 
 - **A delivery that fails after the 1 s claim lease is still recorded (L-396).** The failure was written outside the delivery transaction, after the rollback had released the row lock, with `WHERE lease_token = <old token>`; another dispatcher could claim the row again in between, so the write hit no row: no attempt counted, no `last_error`, no back-off, and the retry ran at once. The handler now runs in a savepoint; on error the failure is written inside the same transaction while the row is still locked. A handler that passed its `timeoutMs` may still be running, so that case still rolls the whole transaction back and records the failure outside, as before. Test: `packages/platform/test/l396-lease-late-failure.test.mjs`.
