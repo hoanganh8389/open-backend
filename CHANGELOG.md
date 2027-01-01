@@ -9,6 +9,10 @@
 - `bizcity doctor`: new checks `agents-block` (missing / drifting from the pin ⇒ warn, with `bizcity tool run agents-block.write`) and `tooling` (the app has Silk files or intake receipts and the pinned bizcity-platform is not found ⇒ warn, never pass; no Silk yet ⇒ skip). Neither fails: an existing app keeps upgrading.
 - Tests: `packages/cli/test/ob-l5-starter.test.mjs` (starter block = pinned block, so a re-pin must refresh the starter in the same PR). v0.9.19 (the tag) keeps pin 70f8f376.
 
+### Fixed (journeys: J06 stops the degraded bare app it starts) <!-- [2027-01-01 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-427 (OB-L0 giao) -->
+
+- **Journey tooling (L-427).** In J06's `pending-migration-refused` step, the bare `node main.mjs` started after `npm run up` refused comes up DEGRADED on v0.9.19: it listens on the port but prints no `READY`. The step stopped it only when READY, so it kept the port; the restart after the probe migration was removed and J08's restore then failed with `EADDRINUSE`. `stopLeftover` now stops any app the runner started that has not exited, and J06 checks `upAgain` (the app is READY again after the probe is removed). J08's v0.9.19 record stays FAIL until it is rerun.
+
 ### Fixed (journeys.json: owner decisions and coordination notes apart) <!-- [2027-01-01 07:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 (OB-L0 giao) -->
 
 - **`decisions` in `docs/backend-maturity/journeys.json` hold owner decisions only (L-426).** An OB-L0 coordination entry (J03 create expects 200) had been added there, which kept `lf06-journey-evidence` red on main; the pre-merge gate does not run that test. The entry moves to a new `notes` array (by, at, source and text kept), `validateDefs` refuses a non-owner entry in `decisions` and an incomplete note, and JOURNEYS.md lists notes apart from decisions. Test: `packages/platform/test/lf06-journey-evidence.test.mjs`.
