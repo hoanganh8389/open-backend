@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Added (the merge gate runs the tests related to the change, report-only; L-424) <!-- [2027-01-01 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 -->
+
+- **`kiem-test-lien-quan` in `kiem:truoc-merge` (L-424).** A root `bizcity.test.json` declares the repo's test roots (the G19 candidate-suite folders). `tools/kiem-test-lien-quan.mjs --base <ref>` runs `bizcity-test run --select --shadow-since <ref> --impact` and prints how many files were selected, deferred and failed, with the time; deferred files are unknown, not passed. When the proposal is the full suite (a global change such as a lockfile, a package.json or the config itself, or a proposal that is not confident) it runs nothing and exits 3, which the gate shows as SKIP; the full suite runs at release (L-423). The gate entry reports only (`muc: 'bao'`) until its timing is measured on a few PRs. Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
+
 ### Fixed (journeys.json: owner decisions and coordination notes apart) <!-- [2027-01-01 07:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 (OB-L0 giao) -->
 
 - **`decisions` in `docs/backend-maturity/journeys.json` hold owner decisions only (L-426).** An OB-L0 coordination entry (J03 create expects 200) had been added there, which kept `lf06-journey-evidence` red on main; the pre-merge gate does not run that test. The entry moves to a new `notes` array (by, at, source and text kept), `validateDefs` refuses a non-owner entry in `decisions` and an incomplete note, and JOURNEYS.md lists notes apart from decisions. Test: `packages/platform/test/lf06-journey-evidence.test.mjs`.
