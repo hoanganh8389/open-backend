@@ -135,7 +135,8 @@ export function checkRecord(rep, { composeText, commands }) {
   return out;
 }
 
-function markdown(rep) {
+// [2027-01-01 11:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 FR07 — exported for its test; a workload with no passing run has load null (FR07 attempt 3 crashed here)
+export function markdown(rep) {
   const i = rep.installs.summary, w = rep.workload.summary;
   const row = (label, s, unit) => `| ${label} | ${s.median ?? '—'} ${unit} | ${s.max ?? '—'} ${unit} |`;
   return [
@@ -148,7 +149,7 @@ function markdown(rep) {
     '## Required services', '', `Long-running: **${rep.services.count}** (${rep.services.longRunning.join(', ')}). One-shot: ${rep.services.oneShot.join(', ') || 'none'}. Source: templates/tarball-app/compose.yaml.`, '',
     `## Footprint of a fresh install (${i.passed}/${i.runs} runs passed)`, '', '| Measure | Median | Max |', '|---|---|---|',
     row('App process memory after the first authenticated CRUD', i.appRssMb, 'MB'), row('Installed node_modules', i.nodeModulesMb, 'MB'), row('Database size', i.dbMb, 'MB'), '',
-    `## Workload PS-01 (${w.passed}/${w.runs} runs passed; ${rep.workload.load.rounds} rounds × ${rep.workload.load.concurrency} on ${rep.workload.load.seedRows} seed rows)`, '', '| Measure | Median | Max |', '|---|---|---|',
+    `## Workload PS-01 (${w.passed}/${w.runs} runs passed; ${rep.workload.load ? `${rep.workload.load.rounds} rounds × ${rep.workload.load.concurrency} on ${rep.workload.load.seedRows} seed rows` : 'no run passed, so no load shape'})`, '', '| Measure | Median | Max |', '|---|---|---|',
     row('Latency p50', w.p50Ms, 'ms'), row('Latency p95', w.p95Ms, 'ms'), row('Latency p99', w.p99Ms, 'ms'), row('Errors', w.errors, ''), row('Load process memory before', w.rssBeforeMb, 'MB'), row('Load process memory after', w.rssAfterMb, 'MB'), row('Database size after', w.dbMb, 'MB'), '',
     '## Other load on the shared PostgreSQL', '', rep.concurrentDbActivity.busySamples ? `Other sessions were active in ${rep.concurrentDbActivity.busySamples} of ${rep.concurrentDbActivity.samples} samples (every 10 s): ${rep.concurrentDbActivity.databases.join(', ')}. Latency figures may be affected.` : `No other session was active in ${rep.concurrentDbActivity.samples} samples (every 10 s).`, '',
     'Every run is in the JSON record next to this file.', '',
