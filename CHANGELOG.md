@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the release packer no longer writes the repo; two packs at once both pass; L-430) <!-- [2027-01-01 10:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 -->
+
+- **`tools/dong-goi.mjs` packs from a temporary copy of each package (L-430).** It used to rewrite `packages/*/package.json` in the working tree and restore them afterwards, and the cli / server prepack copied `templates/app` and `console/` into the package folder: two packs at the same time (the two AT-33 tests, the gate, the candidate suite) stepped on each other, and the second packed `workspace:*` into `bizcity-cli`. The rewritten package.json and the prepack copy now go into the temporary copy (`scripts/bundle-template.mjs` / `bundle-console.mjs` read the target package folder from `DONG_GOI_TARGET`, unset = as before), then `npm pack --ignore-scripts` runs there. Tarballs and SBOM are byte-identical to the old packer on the same commit. The published v0.9.19 assets are not affected (byte-identical to two local packs, self-check passes). Test: `packages/platform/test/l430-dong-goi-staging.test.mjs`.
+
 ### Changed (new apps start with the shared agent instructions; doctor shows drift; Platform pin 43b3b3fb; OB-L5) <!-- [2027-01-01 07:33 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
 
 - Platform pin `08dff722` → `43b3b3fb` (bizcity-platform #336 + #337: the block and PR template name the core open-backend, display names only): the managed AGENTS block now tells sub-agents how to open / close child tasks (`intake.start --parent`, `intake.close`) and to run `silk.lanes` before a PR that has child tasks; a single-agent PR gets no new step. AGENTS.md of this repo re-synced.
