@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
+
+- README (EN, VI, zh-CN): states the stack up front (TypeScript, Node.js, PostgreSQL), ownership first, ways to use it, a quick start from the released packages. The long text moved to `docs/OVERVIEW.md` (+ `.vi`, `.zh-CN`).
+- Fixed there: `OPENSILK_CORE` is read from the environment, not from `.env`.
+- `.gitattributes`: tests no longer count in the GitHub language bar.
+
 ### Changed (the PR gate also blocks new clones and import cycles) <!-- [2027-01-01 11:23 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-3 -->
 
 - `kiem-lean-code --changed`: jscpd and dependency-cruiser now run too and block a NEW clone or cycle touching a changed file; the ones already at the merge-base stay listed, not blocking. Needs `bizcity-platform` LCQ 0.7 (`--cross-file`); an older copy ⇒ exit 2. Code pull requests take a few minutes longer.
