@@ -6,6 +6,36 @@
 
 - `packages/cli/scripts/measure-run3.mjs` refuses to run without `--observed "<what you saw before the runs>"` (at least once, not blank), before any pack or database. A v0.9.19 run without it wrote an LF-05 record with an empty `observedBefore`, which `lf05-run.test.mjs` refuses.
 
+### Changed (new apps start with the shared agent instructions; doctor shows drift; Platform pin 43b3b3fb; OB-L5) <!-- [2027-01-01 07:33 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- Platform pin `08dff722` → `43b3b3fb` (bizcity-platform #336 + #337: the block and PR template name the core open-backend, display names only): the managed AGENTS block now tells sub-agents how to open / close child tasks (`intake.start --parent`, `intake.close`) and to run `silk.lanes` before a PR that has child tasks; a single-agent PR gets no new step. AGENTS.md of this repo re-synced.
+- `bizcity init app` starter (`templates/tarball-app`) ships `AGENTS.md` with the managed block of the pin, `.github/pull_request_template.md` (with the `Silk:` line) and `docs/silk/README.md`. Before, a new app had none of them and its agents never saw the Silk / intake instructions (L-400).
+- `bizcity doctor`: new checks `agents-block` (missing / drifting from the pin ⇒ warn, with `bizcity tool run agents-block.write`) and `tooling` (the app has Silk files or intake receipts and the pinned bizcity-platform is not found ⇒ warn, never pass; no Silk yet ⇒ skip). Neither fails: an existing app keeps upgrading.
+- Tests: `packages/cli/test/ob-l5-starter.test.mjs` (starter block = pinned block, so a re-pin must refresh the starter in the same PR). v0.9.19 (the tag) keeps pin 70f8f376.
+
+### Fixed (a schedule with a fixed hour runs late instead of losing the day) <!-- [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 -->
+
+- **A `{ dailyAt }`, `{ weekly, at }` or `{ monthly, at }` schedule whose hour the clock missed now runs once late (L-397).** These schedules listened on `bizcity.clock.hourly`, which is only emitted for the current hour, so a server that was down or restarting at that hour lost the run with no trace. They now go through the cron path (`0 h * * *`, `0 h * * <day % 7>`, `0 h <date> * *`, Vietnam time, `missed: 'latest'`): the latest missed slot, at most 24 h old and within one period, runs once with `kind: 'catch-up'`, deduplicated by `<id>.fire:<slot>`. `core.jobs.list` still shows the original `every`; the schedule now listens on `<id>.fire` instead of `bizcity.clock.hourly`. Upgrading: an hourly clock delivery queued by the old code still runs under the old rule, and a catch-up for a slot the old path already ran is skipped, so no slot runs twice. A slot is caught up only when the schedule had already received a clock event at or before it in that tenant <!-- [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) -->: a fresh install or a new tenant whose first tick comes after the hour does not run that day's slot late. Test: `packages/platform/test/l397-dailyat-catch-up.test.mjs`.
+
+### Fixed (journeys: J06 stops the degraded bare app it starts) <!-- [2027-01-01 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-427 (OB-L0 giao) -->
+
+- **Journey tooling (L-427).** In J06's `pending-migration-refused` step, the bare `node main.mjs` started after `npm run up` refused comes up DEGRADED on v0.9.19: it listens on the port but prints no `READY`. The step stopped it only when READY, so it kept the port; the restart after the probe migration was removed and J08's restore then failed with `EADDRINUSE`. `stopLeftover` now stops any app the runner started that has not exited, and J06 checks `upAgain` (the app is READY again after the probe is removed). J08's v0.9.19 record stays FAIL until it is rerun.
+
+### Fixed (journeys.json: owner decisions and coordination notes apart) <!-- [2027-01-01 07:08 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 (OB-L0 giao) -->
+
+- **`decisions` in `docs/backend-maturity/journeys.json` hold owner decisions only (L-426).** An OB-L0 coordination entry (J03 create expects 200) had been added there, which kept `lf06-journey-evidence` red on main; the pre-merge gate does not run that test. The entry moves to a new `notes` array (by, at, source and text kept), `validateDefs` refuses a non-owner entry in `decisions` and an incomplete note, and JOURNEYS.md lists notes apart from decisions. Test: `packages/platform/test/lf06-journey-evidence.test.mjs`.
+
+### Fixed (journeys: a stopped app has released its port; J06 / J08 need J03 and J05 in the run) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 (OB-L0 giao) -->
+
+- **Journey tooling (L-425).** `tools/journey-consumer.mjs` stopped the app by waiting only for the group leader; after J06 restarts it with `npm run up` the leader is npm, which exits while `node main.mjs` still holds the port, so J08's next start failed with `EADDRINUSE`. `stopGroup` now waits, at most 30 s, until the whole process group is gone and the port is free, and otherwise reports which group and port. `tools/journey-run.mjs` refuses a run where J06 or J08 has no J03 and J05 before it, naming them (they read the state J03 and J05 leave behind). Test: `packages/platform/test/l425-journey-stop-order.test.mjs`.
+
+### Changed (Platform pin 08dff722: parent / child tasks for agents; OB-L5) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `packages/cli/inheritance.json` pins bizcity-platform `08dff722` (was `70f8f376`, 66 commits behind): the lanes work of bizcity-platform #333 (parent / child intake, task close receipts, `silk lanes`, gate reads the task tree) and #335 (kpi counts squash PRs, `DECISION_NOT_IN_GIT`). The managed AGENTS block sha is the one of the template at that commit; this repo's block already matched it (apps drifted from the old pin, L-400).
+- `bizcity tool run intake.start` takes `--parent`, `--lane`, `--owner`, `--module`; new `intake.close` (writes the close receipt, the CLI fills the Platform commit and profile digest) and `silk.lanes` (read-only, status from JSON).
+- Test `packages/cli/test/ob-l5-lanes.test.mjs` runs both through the pinned tool; without a Platform checkout it is SKIP, never PASS.
+- Older releases are not changed: v0.9.19 keeps its pin. Source: audit PHASE-009 · 64 (L-400, L-401).
+
 ### Fixed (a subscriber that fails after its claim lease keeps its failure) <!-- [2027-01-01 05:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 -->
 
 - **A delivery that fails after the 1 s claim lease is still recorded (L-396).** The failure was written outside the delivery transaction, after the rollback had released the row lock, with `WHERE lease_token = <old token>`; another dispatcher could claim the row again in between, so the write hit no row: no attempt counted, no `last_error`, no back-off, and the retry ran at once. The handler now runs in a savepoint; on error the failure is written inside the same transaction while the row is still locked. A handler that passed its `timeoutMs` may still be running, so that case still rolls the whole transaction back and records the failure outside, as before. Test: `packages/platform/test/l396-lease-late-failure.test.mjs`.
