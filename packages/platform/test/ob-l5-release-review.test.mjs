@@ -24,6 +24,9 @@ test('KBP-R1: no review of the release commit ⇒ refused, with the command to w
   assert.match(r.error, /no candidate review/);
   assert.match(r.error, /candidate-review\.mjs --commit a{40} --since v0\.9\.19/);
   assert.equal(reviewProblem({ ...base, version: '0.9.20-rc.1', rec: null }).error === null, false, 'a prerelease after 0.9.19 is gated too');
+  // [2027-01-01 10:56 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5b — the rule is a version comparison against LAST_UNREVIEWED, not a tag string
+  for (const v of ['0.9.20', '0.10.0', '1.0.0', 'v0.9.20']) assert.notEqual(reviewProblem({ ...base, version: v.replace(/^v/, ''), rec: null }).error, null, v);
+  for (const v of ['0.9.9', '0.8.30']) assert.equal(reviewProblem({ ...base, version: v, rec: null }).error, null, v);
 });
 
 test('KBP-R2: a review of another commit ⇒ refused, also before signing', () => {
