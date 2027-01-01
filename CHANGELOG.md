@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (journey-run refuses an unknown option instead of running the defaults) <!-- [2027-01-01 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-428 (OB-L0 giao) -->
+
+- **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
+
 ### Fixed (a schedule with a fixed hour runs late instead of losing the day) <!-- [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 -->
 
 - **A `{ dailyAt }`, `{ weekly, at }` or `{ monthly, at }` schedule whose hour the clock missed now runs once late (L-397).** These schedules listened on `bizcity.clock.hourly`, which is only emitted for the current hour, so a server that was down or restarting at that hour lost the run with no trace. They now go through the cron path (`0 h * * *`, `0 h * * <day % 7>`, `0 h <date> * *`, Vietnam time, `missed: 'latest'`): the latest missed slot, at most 24 h old and within one period, runs once with `kind: 'catch-up'`, deduplicated by `<id>.fire:<slot>`. `core.jobs.list` still shows the original `every`; the schedule now listens on `<id>.fire` instead of `bizcity.clock.hourly`. Upgrading: an hourly clock delivery queued by the old code still runs under the old rule, and a catch-up for a slot the old path already ran is skipped, so no slot runs twice. A slot is caught up only when the schedule had already received a clock event at or before it in that tenant <!-- [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) -->: a fresh install or a new tenant whose first tick comes after the hour does not run that day's slot late. Test: `packages/platform/test/l397-dailyat-catch-up.test.mjs`.

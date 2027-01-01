@@ -101,10 +101,36 @@ export function silkRefAt(tag, id) {
   return `${item.repo}:${item.id}@${item.version}#sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 }
 
+// [2027-01-01 10:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-428 — every argument is checked before anything starts: an unknown flag, a flag without its value or a
+//   stray word is a usage error (exit 2, nothing started); --help / -h prints the usage. Before, anything unknown ran the default journeys in Docker.
+export const USAGE = 'Usage: node tools/journey-run.mjs [--journeys J01,J04,J07] [--write] [--record J02,J05,J06] [--keep] [--local [--out <dir>]] [--help]';
+const VALUE_FLAGS = new Set(['--journeys', '--record', '--out']);
+const BOOL_FLAGS = new Set(['--write', '--keep', '--local']);
+export function parseArgs(argv) {
+  const bad = (msg) => Object.assign(new Error(`journey-run: ${msg}\n${USAGE}`), { usage: true });
+  const o = { ids: ['J01', 'J04', 'J07'], record: null, out: null, write: false, keep: false, local: false, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--help' || a === '-h') { o.help = true; continue; }
+    if (BOOL_FLAGS.has(a)) { o[a.slice(2)] = true; continue; }
+    if (VALUE_FLAGS.has(a)) {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith('--')) throw bad(`${a} needs a value`);
+      i += 1;
+      if (a === '--journeys') o.ids = v.split(','); else if (a === '--record') o.record = v.split(','); else o.out = v;
+      continue;
+    }
+    throw bad(a.startsWith('-') ? `unknown option ${a}` : `unexpected argument ${a}`);
+  }
+  return o;
+}
+
 async function main() {
   const argv = process.argv.slice(2);
-  const ji = argv.indexOf('--journeys');
-  const ids = ji >= 0 ? argv[ji + 1].split(',') : ['J01', 'J04', 'J07'];
+  let opts;
+  try { opts = parseArgs(argv); } catch (e) { if (!e.usage) throw e; console.error(e.message); process.exit(2); }
+  if (opts.help) { console.log(USAGE); return; }
+  const ids = opts.ids;
   checkRunOrder(ids); // [2027-01-01 06:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425
   const defs = JSON.parse(readFileSync(path.join(ROOT, FILES.defs), 'utf8'));
   const commit = git(['rev-parse', 'HEAD']);
