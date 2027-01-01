@@ -11,12 +11,13 @@
 //   apps   = per --app name=<dir>@<ref>: migration-app-tren-ung-vien (0 pass · 1 fail · 3 inconclusive · other = not run)
 //
 //   silk   = (OB-L5 5a) Silk check, the gate over the release window (--since <last published tag> + --silk-prs <gh pr list --state merged --json number,title,body,
-//            author,headRefName,baseRefName,mergeCommit>), silk.lanes --require-close, the failure ledger (no row opened in the window and still mở)
+//            author,headRefName,baseRefName,mergeCommit --limit 1000>, reaching past the window start), silk.lanes --require-close, the failure ledger
+//            (no P0 row opened in the window and still mở; open P1–P3 rows of the window are listed)
 //   node tools/candidate-review.mjs --commit <sha> --since <tag> --silk-prs <file> [--reviewer "lane R"|owner] [--app open-ketoan=../open-ketoan-main@origin/dev …] [--skip-trust-run] [--out <file>]
 //   node tools/candidate-review.mjs --status <review.json> --candidate <sha>    print the G22 status (no run)
 //   Exit: 0 review written, every area and app pass · 1 review written with a fail · 2 misuse (dirty / wrong commit) · 3 draft only.
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,10 +70,10 @@ const WINDOW_BAD = new Set(['MISSING', 'INVALID', 'UNKNOWN']);
  * check: exit of `tool run silk.check` (0 clean · 1 INVALID · other = not run). window: silk gate shadow JSON over the window's PRs, or null.
  * lanes: `tool run silk.lanes --require-close` JSON, or null. ledger: { exit of kiem-loi-da-gap --check, opened: ids opened in the window }, or null. Pure.
  */
-export function silkArea({ check, window, lanes, ledger }) {
+export function silkArea({ check, window, windowWhy, lanes, ledger }) {
   const missing = [];
   if (check !== 0 && check !== 1) missing.push('silk.check did not run');
-  if (!window || !Array.isArray(window.rows)) missing.push('no gate over the release window (give --silk-prs and --since)');
+  if (!window || !Array.isArray(window.rows)) missing.push(windowWhy ?? 'no gate over the release window (give --silk-prs and --since)');
   if (!lanes || typeof lanes.status !== 'string') missing.push('silk.lanes did not run');
   if (!ledger || (ledger.exit !== 0 && ledger.exit !== 1) || !Array.isArray(ledger.opened)) missing.push('kiem-loi-da-gap --check did not run');
   if (missing.length) return { result: 'not_run', why: missing.join('; ') };
@@ -84,19 +85,31 @@ export function silkArea({ check, window, lanes, ledger }) {
     problems.push(`silk.lanes ${lanes.status}${ps.length ? ` — ${ps.slice(0, 5).join('; ')}` : ''}`);
   }
   if (ledger.exit === 1) problems.push('kiem-loi-da-gap --check KHÔNG ĐẠT');
-  for (const id of ledger.opened) problems.push(`${id} opened in the window and still mở`);
+  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — OB-L0 rule (written in the release rule of PHASE-009 · 56, step 5c): only an OPEN P0 row opened in the window blocks; open P1–P3 rows of the window are listed
+  const listed = [];
+  for (const r of ledger.opened) {
+    if (r.p === 0) problems.push(`${r.id} P0 opened in the window and still mở`);
+    else listed.push(`${r.id} P${r.p ?? '?'} opened in the window, still mở`);
+  }
   const business = window.rows.filter((r) => r.business).length;
-  return { result: problems.length ? 'fail' : 'pass', problems, prs: window.rows.length, business, lanes: lanes.status };
+  return { result: problems.length ? 'fail' : 'pass', problems, listed, prs: window.rows.length, business, lanes: lanes.status };
 }
 
 /** PRs (gh pr list --json …,mergeCommit) whose merge commit is in the window. Pure. */
 export const windowPrs = (prs, shas) => prs.filter((p) => p?.mergeCommit?.oid && shas.has(p.mergeCommit.oid));
+/** The window's PRs, only when the list reaches past its start (≥ 1 PR merged at or before --since); else { prs: null, why }. Pure. */
+export function windowFrom(prs, inWindow, beforeWindow) {
+  const list = Array.isArray(prs) ? prs : [];
+  if (!list.some((p) => p?.mergeCommit?.oid && beforeWindow.has(p.mergeCommit.oid))) return { prs: null, why: `the PR list (${list.length}) does not reach past the window start — list with gh pr list --state merged --limit 1000` };
+  return { prs: windowPrs(list, inWindow), why: null };
+}
 
 /** Ledger rows open at the candidate that were not open at the previous tag (prev = null: file absent then). Pure. */
 export function openedInWindow(prevMd, curMd) {
-  const open = (md) => new Set(md ? parseLedger(md).filter((r) => statusOf(r.trangThai) === 'mở').map((r) => r.id) : []);
-  const before = open(prevMd);
-  return [...open(curMd)].filter((id) => !before.has(id));
+  const open = (md) => (md ? parseLedger(md).filter((r) => statusOf(r.trangThai) === 'mở') : []);
+  const before = new Set(open(prevMd).map((r) => r.id));
+  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — each row carries its priority (P0 blocks, others are listed)
+  return open(curMd).filter((r) => !before.has(r.id)).map((r) => ({ id: r.id, p: /·\s*P(\d)/.test(r.loai ?? '') ? Number(/·\s*P(\d)/.exec(r.loai)[1]) : null }));
 }
 
 /** The review record and whether it is final (counts for G22) or a draft. Pure. */
@@ -125,15 +138,17 @@ export function toolStatus(out, op) {
 /** The JSON report printed after the header, or null. Pure. */
 export function toolJson(out, op) {
   const s = String(out ?? ''); const h = s.indexOf(`── ${op} @`); if (h < 0) return null;
-  const a = s.indexOf('{', h); const b = s.lastIndexOf('}');
-  if (a < 0 || b < a) return null;
-  try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
+  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — a later line holding a brace must not hide the report: try each closing brace from the end
+  const a = s.indexOf('{', h); if (a < 0) return null;
+  for (let b = s.lastIndexOf('}'); b > a; b = s.lastIndexOf('}', b - 1)) { try { return JSON.parse(s.slice(a, b + 1)); } catch { /* next brace */ } }
+  return null;
 }
 /** silk.check header ⇒ the exit silkArea expects (0 clean · 1 INVALID · null not run). Pure. */
 export const silkCheckExit = (status) => (status === 'OK' ? 0 : status === 'INVALID' ? 1 : null);
 
 const CLI = 'packages/cli/bin/bizcity.mjs';
-const toolRun = (root, args) => { const r = spawnSync(process.execPath, [CLI, 'tool', 'run', ...args], { cwd: root, encoding: 'utf8', env: process.env, maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout ?? ''}${r.stderr ?? ''}`; };
+// stdout carries the header and the report; stderr is kept apart (a warning there never breaks the report)
+const toolRun = (root, args) => { const r = spawnSync(process.execPath, [CLI, 'tool', 'run', ...args], { cwd: root, encoding: 'utf8', env: process.env, maxBuffer: 64 * 1024 * 1024 }); return r.stdout ?? ''; };
 
 /** The silk area on the candidate checkout: since = last published tag (prerelease included), prsFile = gh pr list --state merged --json …,mergeCommit. */
 function measureSilk(root, { since, prsFile }) {
@@ -141,20 +156,30 @@ function measureSilk(root, { since, prsFile }) {
   let shas;
   try { shas = new Set(git(root, 'rev-list', `${since}..HEAD`).split('\n').filter(Boolean)); } catch { return { result: 'not_run', why: `tag ${since} not found` }; }
   const check = silkCheckExit(toolStatus(toolRun(root, ['silk.check']), 'silk.check'));
-  let window = null;
-  if (prsFile && existsSync(prsFile)) {
-    const prs = windowPrs(JSON.parse(readFileSync(prsFile, 'utf8')), shas);
-    const tmp = path.join(mkdtempSync(path.join(os.tmpdir(), 'cr-silk-')), 'prs.json');
-    writeFileSync(tmp, JSON.stringify(prs));
-    const shadow = toolJson(toolRun(root, ['silk.shadow', tmp]), 'silk.shadow');
-    window = shadow && Array.isArray(shadow.rows) && shadow.prs === prs.length ? shadow : null; // every PR of the window was read, or the window is not measured
+  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — the list must reach past the window start (gh pr list stops at --limit), the missing file is named, the temp folder is removed
+  let window = null; let windowWhy = null;
+  if (!prsFile) windowWhy = 'no --silk-prs <gh pr list --state merged --limit 1000 --json …,mergeCommit>';
+  else if (!existsSync(prsFile)) windowWhy = `--silk-prs ${prsFile} not found`;
+  else {
+    let before; try { before = new Set(git(root, 'rev-list', since).split('\n').filter(Boolean)); } catch { before = new Set(); }
+    const w = windowFrom(JSON.parse(readFileSync(prsFile, 'utf8')), shas, before);
+    if (!w.prs) windowWhy = w.why;
+    else {
+      const dir = mkdtempSync(path.join(os.tmpdir(), 'cr-silk-'));
+      try {
+        writeFileSync(path.join(dir, 'prs.json'), JSON.stringify(w.prs));
+        const shadow = toolJson(toolRun(root, ['silk.shadow', path.join(dir, 'prs.json')]), 'silk.shadow');
+        window = shadow && Array.isArray(shadow.rows) && shadow.prs === w.prs.length ? shadow : null; // every PR of the window was read, or the window is not measured
+        if (!window) windowWhy = 'silk.shadow did not read every PR of the window';
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }
   }
   const lanes = toolJson(toolRun(root, ['silk.lanes', '--base', since, '--require-close']), 'silk.lanes');
   const exit = spawnSync(process.execPath, ['tools/kiem-loi-da-gap.mjs', '--check'], { cwd: root, encoding: 'utf8' }).status;
   let prev = null; try { prev = git(root, 'show', `${since}:docs/LOI-DA-GAP.md`); } catch { prev = null; }
   const cur = existsSync(path.join(root, 'docs/LOI-DA-GAP.md')) ? readFileSync(path.join(root, 'docs/LOI-DA-GAP.md'), 'utf8') : null;
   const ledger = cur === null ? null : { exit, opened: openedInWindow(prev, cur) };
-  return { ...silkArea({ check, window, lanes, ledger }), since };
+  return { ...silkArea({ check, window, windowWhy, lanes, ledger }), since };
 }
 
 function measure(root, { skipTrustRun, apps, since, prsFile }) {
