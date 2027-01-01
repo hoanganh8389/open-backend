@@ -39,6 +39,8 @@ export const DANH_SACH = [
   { ten: 'kiem-console-csdl', tep: T('kiem-console-csdl.mjs'), nhom: 'sau', canCsdl: true, ghiChu: 'chạy trên Postgres thử (TEST_DATABASE_URL); thiếu ⇒ SKIP' },
   // [2026-12-31 09:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-386 — toàn bộ test web-shell (~150 s, chạy song song với máy kiểm khác); #1329 làm i18n-shell đỏ mà cổng vẫn ĐẠT; chặn
   { ten: 'kiem-web-shell-test', tep: T('kiem-web-shell-test.mjs'), nhom: 'sau', canCsdl: true, ghiChu: 'toàn bộ packages/web-shell/test trên Postgres thử; thiếu TEST_DATABASE_URL ⇒ SKIP' },
+  // [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — test quick start của README (khớp lời in init, ghim đúng bản): ob09-r2-quickstart-readme đỏ trên main mà cổng ĐẠT vì cổng không chạy test nào của cli
+  { ten: 'kiem-quickstart-test', tep: T('kiem-web-shell-test.mjs'), doi: ['--ten', 'kiem-quickstart-test', '--mau', 'packages/cli/test/{ob09-r2-quickstart-readme,l394-quickstart-pins}.test.mjs'], nhom: 'sau', canCsdl: true, ghiChu: 'README quick start: khối khớp lời in init + URL ghim đúng bản (L-394); thiếu TEST_DATABASE_URL ⇒ SKIP' },
   { ten: 'kiem-mau-ghim --self-test', tep: T('kiem-mau-ghim.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-mau-ghim --check', tep: T('kiem-mau-ghim.mjs'), doi: ['--check'] },
   { ten: 'kiem-khung', tep: T('kiem-khung.mjs') },
