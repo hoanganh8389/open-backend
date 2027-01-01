@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+<!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
+### Changed (maturity board: release candidate declared)
+
+- **The maturity board names the published candidate (lane R).** `docs/backend-maturity/rubric.json` `gGates.candidate` = commit 23dff22d (tag v0.9.19, by lane R, 2027-01-01). G19 now reads `docs/receipts/candidate/23dff22d3b8e.json` and is FAIL (its pre-merge gate run has 1 blocking failure); G22, G23, G24 stay NOT_RUN (no candidate review, no owner approval recorded); FR08 is FAIL; the board stays 40 / 100 and M2A readiness stays 60.
+
 ### Fixed (the release check needs the full-suite run of the commit it releases; L-423) <!-- [2027-01-01 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 -->
 
 - **`tools/kiem-ban-phat-hanh.mjs` reads the G19 `candidate-suite@1` receipt of `manifest.source.commit` (L-423).** Default `docs/receipts/candidate/<sha12>.json`, or `--g19 <file>`. No receipt, a status other than PASS (stale, dirty, partial, failed), or any skipped test, with or without a reason, fails the check and says how to make the receipt (`node tools/candidate-receipt.mjs --commit <sha>`). `--chua-g19` is for a pre-check before the receipt exists: it only prints that command; a receipt that is there is still checked. Test: `packages/cli/test/l423-release-needs-g19.test.mjs`.
