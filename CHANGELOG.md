@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (a subscriber that fails after its claim lease keeps its failure) <!-- [2027-01-01 05:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 -->
+
+- **A delivery that fails after the 1 s claim lease is still recorded (L-396).** The failure was written outside the delivery transaction, after the rollback had released the row lock, with `WHERE lease_token = <old token>`; another dispatcher could claim the row again in between, so the write hit no row: no attempt counted, no `last_error`, no back-off, and the retry ran at once. The handler now runs in a savepoint; on error the failure is written inside the same transaction while the row is still locked. A handler that passed its `timeoutMs` may still be running, so that case still rolls the whole transaction back and records the failure outside, as before. Test: `packages/platform/test/l396-lease-late-failure.test.mjs`.
+
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
 - README (EN, VI, zh-CN): states the stack up front (TypeScript, Node.js, PostgreSQL), ownership first, ways to use it, a quick start from the released packages. The long text moved to `docs/OVERVIEW.md` (+ `.vi`, `.zh-CN`).
