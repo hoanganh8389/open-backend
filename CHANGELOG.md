@@ -2,7 +2,7 @@
 
 ## [Chưa phát hành]
 
-### Fixed (`tool run silk.lanes` showed UNKNOWN for a report that said NO_TASKS; OB-L5) <!-- [2027-01-01 11:02 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+### Fixed (`tool run silk.lanes` showed UNKNOWN for a report that said NO_TASKS; OB-L5) <!-- [2027-01-01 11:01 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
 
 - `packages/cli/src/toolchain.mjs › TOOL_STATES` lacked `NO_TASKS` (bizcity_lane_report@1), so the header of `bizcity tool run silk.lanes` read UNKNOWN when no child task was in scope. It now shows NO_TASKS, which is not PASS and not UNKNOWN. An unknown word still maps to UNKNOWN. The CLI README lists the intake / lane states (PASS · FAIL · BLOCKED · NO_TASKS). Test: `packages/cli/test/ob-l5-tool-state.test.mjs`.
 
