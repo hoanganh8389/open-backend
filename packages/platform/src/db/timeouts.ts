@@ -41,3 +41,20 @@ export function withDbTimeout<T>(work: Promise<T>, ms: number, what: string, onL
     new Promise<never>((_, no) => { timer = setTimeout(() => { late = true; no(Object.assign(new Error(`The database did not answer within ${ms} ms (${what})`), { code: DB_TIMEOUT_CODE })); }, ms); }),
   ]).finally(() => clearTimeout(timer));
 }
+
+// [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 — shutdown waits are bounded. A statement already sent to a frozen / black-holed PostgreSQL never
+//   answers (statement_timeout is enforced by the server, DB_QUERY_TIMEOUT_MS defaults to 0), so waiting for it made stop() of the event runtime and closeDb() hang forever.
+/**
+ * Longest a shutdown step (stop() of the event runtime, closeDb()) waits for work still running before it gives up on it and goes on (10 s). A healthy database answers
+ * well within it, so normal work still finishes; only a statement the database never answers is abandoned (and named in a warning).
+ * @bizcity-role DAT RNT
+ */
+export const SHUTDOWN_GRACE_MS = 10_000;
+
+/**
+ * Waits for `work` at most `ms`: true when it settled in time, false when the wait was given up (the work keeps running). A rejection of `work` counts as settled.
+ * @bizcity-role DAT RNT
+ */
+export async function settledWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
+  try { await withDbTimeout(work, ms, 'shutdown'); return true; } catch (e) { return (e as { code?: string })?.code !== DB_TIMEOUT_CODE; }
+}
