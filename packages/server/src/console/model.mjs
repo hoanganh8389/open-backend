@@ -407,56 +407,69 @@ const MIG_PERM = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/;
 const MIG_RESERVED = new Set(['id', 'tenant_id', 'archived_at', 'created_by', 'created_at', 'updated_at']);
 // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: an event type as event_outbox accepts it (module.entity.verb, at least three parts)
 const EVENT_TYPE = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+){2,}$/;
+// [2027-01-01 01:29 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-11 — one reader and one writer per page (parseRoute / routeHash were single functions of cognitive complexity 63 / 69); same routes and hashes
+const TRACE_ID = /^[0-9a-f]{32}$/;
+const EVIDENCE_ID = /^\d{1,19}$/;
+/** `{ [key]: value }` when the value has the shape, else nothing. */
+const only = (key, value, shape) => (shape.test(value) ? { [key]: value } : {});
+
+/** The record part of `#/c/<entity>/records/…`: list, new, edit or detail. */
+function recordsView(id, last) {
+  if (id === 'new') return { view: 'form' };
+  if (id && last === 'edit') return { view: 'form', id };
+  return id ? { view: 'detail', id } : { view: 'list' };
+}
+function collectionRoute({ parts, q }) {
+  const [, entity = '', tab = 'records', id, last] = parts;
+  if (!KEY.test(entity) || !TABS.has(tab)) return null;
+  const r = { page: 'collection', entity, tab };
+  return tab === 'records' ? { ...r, ...recordsView(id, last), q } : r;
+}
+// [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: the picked operation lives in the URL (`op`)
+function playgroundRoute({ q, u }) {
+  const op = u.get('op') ?? '';
+  return { page: 'playground', q, ...(op ? { op } : {}) };
+}
+// [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the tab, the opened trace and the evidence id live in the URL
+// [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the list filters live in the URL too (action, actor, ok, from, to as typed in the date-time boxes)
+function logsRoute({ q, u }) {
+  if (u.get('tab') !== 'evidence') return { page: 'logs', q, tab: 'requests', ...only('trace', u.get('trace') ?? '', TRACE_ID) };
+  return { page: 'logs', q, tab: 'evidence', ...only('ev', u.get('ev') ?? '', EVIDENCE_ID), ...evidenceFiltersOf(u) };
+}
+// [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: the picked target and record live in the URL
+function filesRoute({ u }) {
+  const target = u.get('target') ?? '';
+  if (!FILE_TARGET.test(target)) return { page: 'files' };
+  return { page: 'files', target, ...only('id', u.get('id') ?? '', FILE_RECORD) };
+}
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: #/events?tab=dead&consumer=<receiver>; any other tab is the receivers list (#/events)
+// [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: #/events?tab=recent&type=<event type>
+function eventsRoute({ q, u }) {
+  const tab = u.get('tab');
+  if (tab === 'recent') return { page: 'events', q, tab, ...only('type', u.get('type') ?? '', EVENT_TYPE) };
+  if (tab === 'dead') return { page: 'events', q, tab, ...only('consumer', u.get('consumer') ?? '', CONSUMER) };
+  return { page: 'events', q };
+}
+// [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: #/migrations?collection=<key> opens the draft sheet on an existing collection (Q4)
+const migrationsRoute = ({ q, u }) => ({ page: 'migrations', q, ...only('collection', u.get('collection') ?? '', MIG_KEY) });
+// [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — #/users?<list query of core.users.list> (the web-shell Users screen keeps its own query) and #/users/<id> (one user)
+function usersRoute({ parts, q, query }) {
+  if (USER_ID.test(parts[1] ?? '')) return { page: 'users', q, id: parts[1] };
+  return { page: 'users', q, ...(query ? { search: `?${query}` } : {}) };
+}
+// [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — #/roles?role=…&view=…&q=… (the web-shell Roles screen keeps its own query)
+const rolesRoute = ({ q, query }) => ({ page: 'roles', q, ...(query ? { search: `?${query}` } : {}) });
+
+/** First path segment ⇒ reader; a reader answers null when the rest of the path is not its shape. */
+const READERS = new Map([['c', collectionRoute], ['playground', playgroundRoute], ['logs', logsRoute], ['files', filesRoute],
+  ['events', eventsRoute], ['migrations', migrationsRoute], ['users', usersRoute], ['roles', rolesRoute]]);
+
 export function parseRoute(hash) {
-  const raw = String(hash ?? '').replace(/^#\/?/, '');
-  const [pathPart, query = ''] = raw.split('?');
-  const q = new URLSearchParams(query).get('q') ?? '';
+  const [pathPart, query = ''] = String(hash ?? '').replace(/^#\/?/, '').split('?');
+  const u = new URLSearchParams(query);
+  const q = u.get('q') ?? '';
   const parts = pathPart.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
-  if (parts[0] === 'c' && KEY.test(parts[1] ?? '') && TABS.has(parts[2] ?? 'records')) {
-    const tab = parts[2] ?? 'records';
-    const r = { page: 'collection', entity: parts[1], tab };
-    if (tab === 'records') {
-      if (parts[3] === 'new') return { ...r, view: 'form', q };
-      if (parts[3] && parts[4] === 'edit') return { ...r, view: 'form', id: parts[3], q };
-      if (parts[3]) return { ...r, view: 'detail', id: parts[3], q };
-      return { ...r, view: 'list', q };
-    }
-    return r;
-  }
-  // [2026-12-29 03:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p5 · p6 API Playground: the picked operation lives in the URL (`op`)
-  if (parts[0] === 'playground') { const op = new URLSearchParams(query).get('op') ?? ''; return { page: 'playground', q, ...(op ? { op } : {}) }; }
-  // [2026-12-29 03:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p4 Logs: the tab, the opened trace and the evidence id live in the URL
-  if (parts[0] === 'logs') {
-    const u = new URLSearchParams(query); const tab = u.get('tab') === 'evidence' ? 'evidence' : 'requests';
-    const trace = /^[0-9a-f]{32}$/.test(u.get('trace') ?? '') ? u.get('trace') : null; const ev = /^\d{1,19}$/.test(u.get('ev') ?? '') ? u.get('ev') : null;
-    // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7 — p4b: the list filters live in the URL too (action, actor, ok, from, to as typed in the date-time boxes)
-    const fl = tab === 'evidence' ? evidenceFiltersOf(u) : {};
-    return { page: 'logs', q, tab, ...(tab === 'requests' && trace ? { trace } : {}), ...(tab === 'evidence' && ev ? { ev } : {}), ...fl };
-  }
-  // [2026-12-30 12:51 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G4 — p1 Files: the picked target and record live in the URL
-  if (parts[0] === 'files') {
-    const u = new URLSearchParams(query); const target = u.get('target') ?? ''; const id = u.get('id') ?? '';
-    return { page: 'files', ...(FILE_TARGET.test(target) ? { target } : {}), ...(FILE_TARGET.test(target) && FILE_RECORD.test(id) ? { id } : {}) };
-  }
-  // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: #/events?tab=dead&consumer=<receiver>; any other tab is the receivers list (#/events)
-  if (parts[0] === 'events') {
-    const u = new URLSearchParams(query);
-    // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab: #/events?tab=recent&type=<event type>
-    if (u.get('tab') === 'recent') { const ty = u.get('type') ?? ''; return { page: 'events', q, tab: 'recent', ...(EVENT_TYPE.test(ty) ? { type: ty } : {}) }; }
-    if (u.get('tab') !== 'dead') return { page: 'events', q };
-    const c = u.get('consumer') ?? ''; return { page: 'events', q, tab: 'dead', ...(CONSUMER.test(c) ? { consumer: c } : {}) };
-  }
-  // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5: #/migrations?collection=<key> opens the draft sheet on an existing collection (Q4)
-  if (parts[0] === 'migrations') { const c = new URLSearchParams(query).get('collection') ?? ''; return { page: 'migrations', q, ...(MIG_KEY.test(c) ? { collection: c } : {}) }; }
-  // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users — #/users?<list query of core.users.list> (the web-shell Users screen keeps its own query) and #/users/<id> (one user)
-  if (parts[0] === 'users') {
-    const id = USER_ID.test(parts[1] ?? '') ? parts[1] : null;
-    return { page: 'users', q, ...(id ? { id } : {}), ...(!id && query ? { search: `?${query}` } : {}) };
-  }
-  // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES — #/roles?role=…&view=…&q=… (the web-shell Roles screen keeps its own query)
-  if (parts[0] === 'roles') return { page: 'roles', q, ...(query ? { search: `?${query}` } : {}) };
-  if (PAGES.has(parts[0])) return { page: parts[0], q };
-  return { page: 'collections', q };
+  return READERS.get(parts[0])?.({ parts, q, query, u }) ?? { page: PAGES.has(parts[0]) ? parts[0] : 'collections', q };
 }
 
 const USER_ID = /^[0-9]{1,19}$/;
@@ -496,28 +509,49 @@ export async function callWithStepUp(call, id, input, ask) {
   }
 }
 
-/** Route ⇒ hash (inverse of parseRoute). */
-export function routeHash(r) {
-  const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
-  if (r.page === 'logs') {
-    const u = new URLSearchParams(); if (r.tab === 'evidence') u.set('tab', 'evidence'); if (r.trace) u.set('trace', r.trace);
-    if (r.tab === 'evidence') for (const k of EV_FILTERS) if (r[k]) u.set(k, r[k]); // // [2026-12-30 08:26 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G7
-    if (r.ev) u.set('ev', r.ev); const x = u.toString(); return `#/logs${x ? `?${x}` : ''}`;
-  }
-  if (r.page === 'users') return r.id ? `#/users/${encodeURIComponent(r.id)}` : `#/users${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users
-  if (r.page === 'roles') return `#/roles${r.search && r.search !== '?' ? (r.search.startsWith('?') ? r.search : `?${r.search}`) : ''}`; // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES
-  if (r.page === 'files') { const u = new URLSearchParams(); if (r.target) u.set('target', r.target); if (r.target && r.id) u.set('id', r.id); const x = u.toString(); return `#/files${x ? `?${x}` : ''}`; }
-  // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab
-  if (r.page === 'migrations' && r.collection) return `#/migrations?${new URLSearchParams({ collection: r.collection })}`; // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
-  if (r.page === 'events' && r.tab === 'recent') { const u = new URLSearchParams({ tab: 'recent' }); if (r.type) u.set('type', r.type); return `#/events?${u}`; } // [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G6 — p3c Recent tab
-  if (r.page === 'events' && r.tab === 'dead') { const u = new URLSearchParams({ tab: 'dead' }); if (r.consumer) u.set('consumer', r.consumer); return `#/events?${u}`; }
-  if (r.page === 'playground') { const u = new URLSearchParams(); if (r.q) u.set('q', r.q); if (r.op) u.set('op', r.op); const x = u.toString(); return `#/playground${x ? `?${x}` : ''}`; }
-  if (r.page !== 'collection') return `#/${r.page}${qs}`;
-  const base = `#/c/${encodeURIComponent(r.entity)}/${r.tab ?? 'records'}`;
-  if ((r.tab ?? 'records') !== 'records') return base;
+/** `?a=b` from the pairs that have a value, or nothing. */
+function queryOf(pairs) {
+  const x = new URLSearchParams(pairs.filter(([, v]) => v)).toString();
+  return x ? `?${x}` : '';
+}
+/** The query a web-shell screen keeps, with its leading `?`. */
+function searchTail(search) {
+  if (!search || search === '?') return '';
+  return search.startsWith('?') ? search : `?${search}`;
+}
+function collectionHash(r, qs) {
+  const tab = r.tab ?? 'records';
+  const base = `#/c/${encodeURIComponent(r.entity)}/${tab}`;
+  if (tab !== 'records') return base;
   if (r.view === 'form') return `${base}/${r.id ? `${encodeURIComponent(r.id)}/edit` : 'new'}${qs}`;
   if (r.view === 'detail' && r.id) return `${base}/${encodeURIComponent(r.id)}${qs}`;
   return `${base}${qs}`;
+}
+function logsHash(r) {
+  const filters = r.tab === 'evidence' ? [['tab', 'evidence'], ['trace', r.trace], ...EV_FILTERS.map((k) => [k, r[k]])] : [['trace', r.trace]];
+  return `#/logs${queryOf([...filters, ['ev', r.ev]])}`;
+}
+// [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab · [2026-12-30 07:02 PM Johnny Chu - Chu Hoàng Anh] G6 — p3c Recent tab
+function eventsHash(r) {
+  if (r.tab === 'recent') return `#/events${queryOf([['tab', 'recent'], ['type', r.type]])}`;
+  return r.tab === 'dead' ? `#/events${queryOf([['tab', 'dead'], ['consumer', r.consumer]])}` : null;
+}
+/** Page ⇒ writer; a writer answers null when the route is the plain `#/<page>`. */
+const WRITERS = new Map([
+  ['collection', collectionHash],
+  ['logs', logsHash],
+  ['events', eventsHash],
+  ['users', (r) => (r.id ? `#/users/${encodeURIComponent(r.id)}` : `#/users${searchTail(r.search)}`)], // [2026-12-31 01:57 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-04 users
+  ['roles', (r) => `#/roles${searchTail(r.search)}`], // [2026-12-31 02:14 AM Johnny Chu - Chu Hoàng Anh] OB-L4 ROLES
+  ['files', (r) => `#/files${queryOf([['target', r.target], ['id', r.target && r.id]])}`],
+  ['migrations', (r) => (r.collection ? `#/migrations${queryOf([['collection', r.collection]])}` : null)], // [2026-12-30 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-09 m1–m5
+  ['playground', (r) => `#/playground${queryOf([['q', r.q], ['op', r.op]])}`],
+]);
+
+/** Route ⇒ hash (inverse of parseRoute). */
+export function routeHash(r) {
+  const qs = r.q ? `?q=${encodeURIComponent(r.q)}` : '';
+  return WRITERS.get(r.page)?.(r, qs) ?? `#/${r.page}${qs}`;
 }
 
 /**
@@ -696,22 +730,33 @@ export function cancelLock(locale, perms, routes) {
 }
 const SLOT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// [2027-01-01 02:30 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-12 — the console's long decision chains split into small pure steps and lookup tables; same results
+const trimmed = (v) => String(v ?? '').trim();
+/** A sheet answer: a field to fix, or the request to send (`null` until it is complete and confirmed). */
+const toFix = (error) => ({ error, request: null });
+const toSend = (request) => ({ error: null, request });
+function cancelProblem(ev, slot) {
+  if (ev && slot) return 'job.oneOf';
+  if (ev && !UUID_RE.test(ev)) return 'job.badEvent';
+  return slot && !SLOT_RE.test(slot) ? 'job.badSlot' : null;
+}
 /** The core.jobs.cancel write of a sheet { id, eventId, slot, key, confirmed }: an error in words, or the request once exactly one run is named and the box is ticked. */
 export function cancelRequest(locale, sheet) {
-  const ev = String(sheet?.eventId ?? '').trim(); const slot = String(sheet?.slot ?? '').trim();
-  if (ev && slot) return { error: tr(locale, 'job.oneOf'), request: null };
-  if (ev && !UUID_RE.test(ev)) return { error: tr(locale, 'job.badEvent'), request: null };
-  if (slot && !SLOT_RE.test(slot)) return { error: tr(locale, 'job.badSlot'), request: null };
-  if (!ev && !slot) return { error: null, request: null };
-  if (!sheet.confirmed || !sheet.key || !sheet.id) return { error: null, request: null };
-  return { error: null, request: { action: 'core.jobs.cancel', input: { id: sheet.id, ...(ev ? { eventId: ev } : { slot }) }, idempotencyKey: sheet.key } };
+  const ev = trimmed(sheet?.eventId); const slot = trimmed(sheet?.slot);
+  const problem = cancelProblem(ev, slot);
+  if (problem) return toFix(tr(locale, problem));
+  if (!(ev || slot) || !sheet.confirmed || !sheet.key || !sheet.id) return toSend(null);
+  return toSend({ action: 'core.jobs.cancel', input: { id: sheet.id, ...(ev ? { eventId: ev } : { slot }) }, idempotencyKey: sheet.key });
 }
 /** A refused cancel in words: the run is not found, or no longer waiting (status, attempts); anything else keeps the server's message. */
 export function cancelError(locale, err) {
-  const d = err?.details ?? {};
-  if (err?.code === 'NOT_FOUND') return tr(locale, 'job.err.notFound');
-  if (err?.code === 'CONFLICT' && d.reason === 'JOB_RUN_NOT_PENDING') return tr(locale, 'job.err.notPending', { s: d.status ?? '—', n: d.attempts ?? 0 });
-  return err?.message ?? String(err);
+  const { code, message, details } = err ?? {};
+  if (code === 'NOT_FOUND') return tr(locale, 'job.err.notFound');
+  if (code === 'CONFLICT' && details?.reason === 'JOB_RUN_NOT_PENDING') {
+    const { status, attempts } = details;
+    return tr(locale, 'job.err.notPending', { s: status ?? '—', n: attempts ?? 0 });
+  }
+  return message ?? String(err);
 }
 
 // [2026-12-30 06:44 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 G5 — p3b Dead tab: rows of core.events.dead. The error is cut to 200 characters in the table (the sheet shows the whole 500); deadAt null ⇒ "before this was recorded".
@@ -757,17 +802,23 @@ export function runRequest(sheet) {
 }
 
 const isoOf = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+/** The time window of a replay: `{ error }` for the field to fix, else `{ from, to }` in ISO form. */
+function replayWindow(locale, sheet) {
+  if (!trimmed(sheet?.from)) return { error: tr(locale, 'evt.needFrom') };
+  const from = isoOf(sheet.from);
+  if (!from) return { error: `${tr(locale, 'evt.from')}: ${tr(locale, 'evt.badTime')}` };
+  const to = trimmed(sheet.to) ? isoOf(sheet.to) : undefined;
+  if (to === null) return { error: `${tr(locale, 'evt.to')}: ${tr(locale, 'evt.badTime')}` };
+  return to && to <= from ? { error: tr(locale, 'evt.toAfter') } : { from, to };
+}
+const filled = (key, v) => (trimmed(v) ? { [key]: v.trim() } : {});
 /** The "Replay" write from the sheet's fields: `{ error }` for a field to fix, `{ request: null }` until confirmed, else `{ request }`. */
 export function replayRequest(locale, sheet) {
-  if (!String(sheet?.from ?? '').trim()) return { error: tr(locale, 'evt.needFrom'), request: null };
-  const from = isoOf(sheet.from);
-  if (!from) return { error: `${tr(locale, 'evt.from')}: ${tr(locale, 'evt.badTime')}`, request: null };
-  const to = String(sheet.to ?? '').trim() ? isoOf(sheet.to) : undefined;
-  if (to === null) return { error: `${tr(locale, 'evt.to')}: ${tr(locale, 'evt.badTime')}`, request: null };
-  if (to && to <= from) return { error: tr(locale, 'evt.toAfter'), request: null };
-  if (!sheet.confirmed || !sheet.key) return { error: null, request: null };
-  const input = { consumer: sheet.consumer, from, ...(to ? { to } : {}), ...(String(sheet.type ?? '').trim() ? { type: sheet.type.trim() } : {}), ...(String(sheet.subject ?? '').trim() ? { subject: sheet.subject.trim() } : {}) };
-  return { error: null, request: { action: 'core.events.replay', input, idempotencyKey: sheet.key } };
+  const { error, from, to } = replayWindow(locale, sheet);
+  if (error) return toFix(error);
+  if (!sheet.confirmed || !sheet.key) return toSend(null);
+  const input = { consumer: sheet.consumer, from, ...(to ? { to } : {}), ...filled('type', sheet.type), ...filled('subject', sheet.subject) };
+  return toSend({ action: 'core.events.replay', input, idempotencyKey: sheet.key });
 }
 
 // ---- OB03-R3 rules editor (docs/ui/CONSOLE-RULES.md, frames r1…r5) ------------------------------------------------------------------------
@@ -854,14 +905,13 @@ export function planChange(locale, entity, role, marks, reason) {
   };
 }
 
+/** `<code> <reason>` of a failed save ⇒ what the screen does. */
+const SAVE_OUTCOMES = new Map([['CONFLICT VERSION_STALE', 'stale'], ['FORBIDDEN AUTH_STEP_UP_REQUIRED', 'stepUp']]);
 /** What a failed save means for the screen: `stale` (someone else changed the role) · `stepUp` (re-enter password) · `forbidden` · `session` · `error`. */
 export function saveOutcome(e) {
-  const reason = e?.details?.reason;
-  if (e?.status === 401 || e?.code === 'UNAUTHORIZED') return 'session';
-  if (e?.code === 'CONFLICT' && reason === 'VERSION_STALE') return 'stale';
-  if (e?.code === 'FORBIDDEN' && reason === 'AUTH_STEP_UP_REQUIRED') return 'stepUp';
-  if (e?.status === 403 || e?.code === 'FORBIDDEN') return 'forbidden';
-  return 'error';
+  const status = e?.status; const code = e?.code;
+  if (status === 401 || code === 'UNAUTHORIZED') return 'session';
+  return SAVE_OUTCOMES.get(`${code} ${e?.details?.reason}`) ?? (status === 403 || code === 'FORBIDDEN' ? 'forbidden' : 'error');
 }
 
 /**
@@ -883,48 +933,51 @@ export async function saveRules(call, plan, { password } = {}) {
 // [2026-12-29 12:13 PM Johnny Chu - Chu Hoàng Anh] OB-L4 OB08-R3 — p3 Live chip: the user's notification stream read with fetch (EventSource cannot send a Bearer token), resumed with Last-Event-ID.
 //   Pure pieces here (parser, state, words, back-off); app.mjs only does the fetch loop.
 
+/** `name: value` of one SSE line (one leading space of the value dropped). */
+function sseField(line) {
+  const i = line.indexOf(':');
+  return i < 0 ? [line, ''] : [line.slice(0, i), line.slice(i + 1).replace(/^ /, '')];
+}
+function jsonOrText(raw) {
+  try { return JSON.parse(raw); } catch { return raw; }
+}
+/** One frame ⇒ `{ event, id, data }`, or null when it says nothing (comments, retry lines). */
+function sseFrame(frame) {
+  let event = 'message'; let id = null; const data = [];
+  for (const line of frame.split('\n')) {
+    if (!line || line.startsWith(':')) continue;
+    const [k, v] = sseField(line);
+    if (k === 'event') event = v; else if (k === 'id') id = v; else if (k === 'data') data.push(v);
+  }
+  return data.length || event !== 'message' ? { event, id, data: jsonOrText(data.join('\n')) } : null;
+}
 /** Parse Server-Sent Events from `text` (may end mid-frame): complete frames ⇒ `events` ({ event, id, data as JSON when it parses }), the unfinished tail ⇒ `rest`. Comments and retry lines are skipped. */
 export function parseSse(text) {
   const norm = String(text ?? '').replace(/\r\n?/g, '\n');
   const cut = norm.lastIndexOf('\n\n');
   const done = cut < 0 ? '' : norm.slice(0, cut);
   const rest = cut < 0 ? norm : norm.slice(cut + 2);
-  const events = [];
-  for (const frame of done.split('\n\n')) {
-    let event = 'message', id = null; const data = [];
-    for (const line of frame.split('\n')) {
-      if (!line || line.startsWith(':')) continue;
-      const i = line.indexOf(':'); const k = i < 0 ? line : line.slice(0, i); const v = i < 0 ? '' : line.slice(i + 1).replace(/^ /, '');
-      if (k === 'event') event = v; else if (k === 'id') id = v; else if (k === 'data') data.push(v);
-    }
-    if (!data.length && event === 'message') continue;
-    const raw = data.join('\n');
-    let parsed = raw; try { parsed = JSON.parse(raw); } catch { /* keep text */ }
-    events.push({ event, id, data: parsed });
-  }
-  return { events, rest };
+  return { events: done.split('\n\n').map(sseFrame).filter(Boolean), rest };
 }
 
 /** The chip's first state. */
 export const liveStart = () => ({ status: 'connecting', cursor: null, count: 0, last: null, reason: null, reload: false });
 
 const SESSION_END = new Set(['expired', 'revoked', 'inactive']);
+const HTTP_STATES = new Map([[200, { status: 'connecting' }], [404, { status: 'off', reason: 'absent' }], [401, { status: 'off', reason: 'session' }], [403, { status: 'off', reason: 'denied' }]]);
+/** Frame event ⇒ next chip state. */
+const FRAME_STATES = new Map([
+  ['ready', (s, x) => ({ ...s, status: 'live', reason: null, cursor: x.data?.cursor ?? s.cursor })],
+  ['notification', (s, x) => ({ ...s, count: s.count + 1, last: x.data?.title ?? s.last, cursor: x.id ?? x.data?.id ?? s.cursor })],
+  ['reset', (s, x) => ({ ...s, cursor: x.data?.cursor ?? s.cursor, reload: true })],
+  ['end', (s, x) => (SESSION_END.has(x.data?.reason) ? { ...s, status: 'off', reason: 'session' } : { ...s, status: 'reconnecting', reason: x.data?.reason ?? 'end' })],
+]);
 /** Next chip state from one thing that happened: `{ http }` (the stream's answer), a frame `{ event, id, data }`, `{ error }` or `{ closed: true }`. */
 export function liveStep(s, x) {
-  if (x.http !== undefined) {
-    if (x.http === 200) return { ...s, status: 'connecting' };
-    if (x.http === 404) return { ...s, status: 'off', reason: 'absent' };
-    if (x.http === 401) return { ...s, status: 'off', reason: 'session' };
-    if (x.http === 403) return { ...s, status: 'off', reason: 'denied' };
-    return { ...s, status: 'reconnecting', reason: `http_${x.http}` };
-  }
+  if (x.http !== undefined) return { ...s, ...(HTTP_STATES.get(x.http) ?? { status: 'reconnecting', reason: `http_${x.http}` }) };
   if (x.error) return { ...s, status: 'reconnecting', reason: 'network' };
   if (x.closed) return s.status === 'off' ? s : { ...s, status: 'reconnecting', reason: 'closed' };
-  if (x.event === 'ready') return { ...s, status: 'live', reason: null, cursor: x.data?.cursor ?? s.cursor };
-  if (x.event === 'notification') return { ...s, count: s.count + 1, last: x.data?.title ?? s.last, cursor: x.id ?? x.data?.id ?? s.cursor };
-  if (x.event === 'reset') return { ...s, cursor: x.data?.cursor ?? s.cursor, reload: true };
-  if (x.event === 'end') return SESSION_END.has(x.data?.reason) ? { ...s, status: 'off', reason: 'session' } : { ...s, status: 'reconnecting', reason: x.data?.reason ?? 'end' };
-  return s;
+  return FRAME_STATES.get(x.event)?.(s, x) ?? s;
 }
 
 /** Words and tone of the chip. */
@@ -950,21 +1003,21 @@ export function streamHeaders(token, cursor) {
 //   ticked confirmation and each send carries a new Idempotency-Key.
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
+const paramOf = (p) => ({ name: p.name, in: p.in, required: p.in === 'path' || !!p.required, description: p.description ?? '', schema: p.schema ?? {} });
+const actionFacts = (a) => ({ permission: a.permission ?? 'public', effect: a.effect === 'write' ? 'write' : 'read', idempotency: a.idempotency ?? 'none' });
+const requestFacts = (op) => ({
+  params: (op.parameters ?? []).filter((p) => p.in === 'path' || p.in === 'query').map(paramOf),
+  body: op.requestBody?.content?.['application/json']?.schema ?? null, bodyRequired: !!op.requestBody?.required,
+});
+/** One method of one path ⇒ a playground operation, or null when it is not an action. */
+function operationOf(path, method, op) {
+  const a = op?.['x-bizcity-action'];
+  if (!a?.id) return null;
+  return { id: a.id, method: method.toUpperCase(), path, summary: op.summary ?? '', ...actionFacts(a), ...requestFacts(op) };
+}
 /** Operations of an OpenAPI document (`x-bizcity-action` on each), sorted by action id, filtered by `q` (id, method, path or summary). `total` counts all of them. */
 export function playgroundOps(doc, q = '') {
-  const all = [];
-  for (const [path, item] of Object.entries(doc?.paths ?? {})) {
-    for (const m of HTTP_METHODS) {
-      const op = item?.[m]; const a = op?.['x-bizcity-action'];
-      if (!a?.id) continue;
-      const ps = op.parameters ?? [];
-      all.push({
-        id: a.id, method: m.toUpperCase(), path, summary: op.summary ?? '', permission: a.permission ?? 'public', effect: a.effect === 'write' ? 'write' : 'read', idempotency: a.idempotency ?? 'none',
-        params: ps.filter((p) => p.in === 'path' || p.in === 'query').map((p) => ({ name: p.name, in: p.in, required: p.in === 'path' || !!p.required, description: p.description ?? '', schema: p.schema ?? {} })),
-        body: op.requestBody?.content?.['application/json']?.schema ?? null, bodyRequired: !!op.requestBody?.required,
-      });
-    }
-  }
+  const all = Object.entries(doc?.paths ?? {}).flatMap(([path, item]) => HTTP_METHODS.map((m) => operationOf(path, m, item?.[m]))).filter(Boolean);
   all.sort((x, y) => x.id.localeCompare(y.id) || x.method.localeCompare(y.method));
   const needle = String(q ?? '').trim().toLowerCase();
   const ops = needle ? all.filter((o) => `${o.id} ${o.method} ${o.path} ${o.summary}`.toLowerCase().includes(needle)) : all;
@@ -972,21 +1025,20 @@ export function playgroundOps(doc, q = '') {
 }
 
 const firstType = (t) => (Array.isArray(t) ? t.find((x) => x !== 'null') : t);
+/** A value the schema itself gives (default, const, first enum), boxed; null when it gives none. */
+function givenValue(s) {
+  if (s.default !== undefined) return [s.default];
+  if (s.const !== undefined) return [s.const];
+  return Array.isArray(s.enum) && s.enum.length ? [s.enum[0]] : null;
+}
+const EMPTY_SAMPLES = new Map([['string', () => ''], ['integer', () => 0], ['number', () => 0], ['boolean', () => false], ['array', () => []], ['object', (s) => (s.properties ? templateObject(s) : {})]]);
 function sampleOf(s) {
   if (!s || typeof s !== 'object') return null;
-  if (s.default !== undefined) return s.default;
-  if (s.const !== undefined) return s.const;
-  if (Array.isArray(s.enum) && s.enum.length) return s.enum[0];
+  const given = givenValue(s);
+  if (given) return given[0];
   const alt = s.anyOf ?? s.oneOf;
   if (Array.isArray(alt) && alt.length) return sampleOf(alt.find((x) => firstType(x?.type) !== 'null') ?? alt[0]);
-  switch (firstType(s.type)) {
-    case 'string': return '';
-    case 'integer': case 'number': return 0;
-    case 'boolean': return false;
-    case 'array': return [];
-    case 'object': return s.properties ? templateObject(s) : {};
-    default: return null;
-  }
+  return EMPTY_SAMPLES.get(firstType(s.type))?.(s) ?? null;
 }
 function templateObject(s) {
   const out = {};
@@ -1007,21 +1059,28 @@ export function bodyTemplate(schema) {
   return JSON.stringify(firstType(schema.type) === 'object' || schema.properties ? templateObject(schema) : sampleOf(schema) ?? {}, null, 2);
 }
 
-/** `{ error }` for a field to fix, else `{ request: { method, url, body? } }` with a relative url. Path values are URL-encoded; empty query values are left out. */
-export function buildRequest(locale, op, values = {}, bodyText = '') {
-  const val = (n) => String(values?.[n] ?? '').trim();
-  for (const p of op.params) if (p.required && !val(p.name)) return { error: tr(locale, 'pg.need', { f: p.name }), request: null };
+/** The relative url of an operation: path values URL-encoded, empty query values left out. */
+function urlOf(op, val) {
   const path = op.path.replace(/\{([^}]+)\}/g, (_, n) => encodeURIComponent(val(n)));
   const qs = new URLSearchParams();
   for (const p of op.params) if (p.in === 'query' && val(p.name)) qs.set(p.name, val(p.name));
-  const url = qs.toString() ? `${path}?${qs}` : path;
-  if (!op.body) return { error: null, request: { method: op.method, url } };
+  return qs.toString() ? `${path}?${qs}` : path;
+}
+/** The request with the body box read as a JSON object. */
+function withBody(locale, request, bodyText, required) {
   const text = String(bodyText ?? '').trim();
-  if (!text) return op.bodyRequired ? { error: tr(locale, 'pg.bodyObj'), request: null } : { error: null, request: { method: op.method, url } };
+  if (!text) return required ? toFix(tr(locale, 'pg.bodyObj')) : toSend(request);
   let body;
-  try { body = JSON.parse(text); } catch (e) { return { error: tr(locale, 'pg.badJson', { m: e.message }), request: null }; }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return { error: tr(locale, 'pg.bodyObj'), request: null };
-  return { error: null, request: { method: op.method, url, body } };
+  try { body = JSON.parse(text); } catch (e) { return toFix(tr(locale, 'pg.badJson', { m: e.message })); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return toFix(tr(locale, 'pg.bodyObj'));
+  return toSend({ ...request, body });
+}
+/** `{ error }` for a field to fix, else `{ request: { method, url, body? } }` with a relative url. Path values are URL-encoded; empty query values are left out. */
+export function buildRequest(locale, op, values = {}, bodyText = '') {
+  const val = (n) => String(values?.[n] ?? '').trim();
+  for (const p of op.params) if (p.required && !val(p.name)) return toFix(tr(locale, 'pg.need', { f: p.name }));
+  const request = { method: op.method, url: urlOf(op, val) };
+  return op.body ? withBody(locale, request, bodyText, op.bodyRequired) : toSend(request);
 }
 
 const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -1209,67 +1268,92 @@ export function formFromEntity(e) {
     read: e?.permissions?.read ?? 'documents:read', write: e?.permissions?.write ?? '' };
 }
 
+/** Why a field name cannot be used, as `[message key, values]`; null when it can. */
+function nameProblem(name, seen) {
+  if (!MIG_NAME.test(name)) return ['mig.e.name'];
+  if (MIG_RESERVED.has(name)) return ['mig.e.reserved', { n: name }];
+  return seen.has(name) ? ['mig.e.dup', { n: name }] : null;
+}
+function withDefault(f, out, fail) {
+  const d = trimmed(f.def);
+  if (d === '') return;
+  if (f.kind !== 'number' && f.kind !== 'money') { out.default = f.kind === 'bool' ? d === 'true' : d; return; }
+  const n = Number(d);
+  if (Number.isFinite(n)) out.default = n; else fail('def', 'mig.e.default');
+}
+/** What an enum or a ref field must also say. */
+function withTarget(f, out, fail) {
+  if (f.kind === 'enum') {
+    const v = String(f.values ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    if (v.length) out.values = v; else fail('values', 'mig.e.values');
+  }
+  if (f.kind !== 'ref') return;
+  const to = trimmed(f.to);
+  if (MIG_KEY.test(to)) out.to = to; else fail('to', 'mig.e.to');
+}
+function fieldSpec(f, name, fail) {
+  const out = { name, kind: f.kind, label: trimmed(f.label) || name };
+  if (!f.required) out.optional = true;
+  if (f.search) out.search = true;
+  withDefault(f, out, fail);
+  withTarget(f, out, fail);
+  return out;
+}
+function fieldsSpec(list, errors, say) {
+  const seen = new Set();
+  return list.map((f, i) => {
+    const fail = (part, key, vars) => { errors[`fields.${i}.${part}`] = say(key, vars); };
+    const name = trimmed(f.name);
+    const problem = nameProblem(name, seen);
+    if (problem) fail('name', ...problem);
+    seen.add(name);
+    return fieldSpec(f, name, fail);
+  });
+}
+function permissionErrors(archive, { read, write }, errors, say) {
+  if (!MIG_PERM.test(read)) errors.read = say('mig.e.perm');
+  if (write && !MIG_PERM.test(write)) errors.write = say('mig.e.perm');
+  if (archive && !write) errors.write = say('mig.e.archiveWrite');
+}
 /** Form ⇒ the JSON core.migrations.draft takes, or the errors by field path (`key`, `fields.0.name`, …). The server checks again. */
 export function specOf(locale, form) {
-  const e = {}; const T = (k, v) => tr(locale, k, v);
-  const key = String(form.key ?? '').trim(); const label = String(form.label ?? '').trim();
-  if (!MIG_KEY.test(key)) e.key = T('mig.e.key');
-  if (!label) e.label = T('mig.e.label');
-  if (!form.fields?.length) e.fields = T('mig.e.fields');
-  const seen = new Set();
-  const fields = (form.fields ?? []).map((f, i) => {
-    const at = `fields.${i}`; const name = String(f.name ?? '').trim();
-    if (!MIG_NAME.test(name)) e[`${at}.name`] = T('mig.e.name');
-    else if (MIG_RESERVED.has(name)) e[`${at}.name`] = T('mig.e.reserved', { n: name });
-    else if (seen.has(name)) e[`${at}.name`] = T('mig.e.dup', { n: name });
-    seen.add(name);
-    const out = { name, kind: f.kind, label: String(f.label ?? '').trim() || name };
-    if (!f.required) out.optional = true;
-    if (f.search) out.search = true;
-    const d = String(f.def ?? '').trim();
-    if (d !== '') {
-      if (f.kind === 'number' || f.kind === 'money') { const n = Number(d); if (Number.isFinite(n)) out.default = n; else e[`${at}.def`] = T('mig.e.default'); }
-      else if (f.kind === 'bool') out.default = d === 'true';
-      else out.default = d;
-    }
-    if (f.kind === 'enum') { const v = String(f.values ?? '').split(',').map((x) => x.trim()).filter(Boolean); if (v.length) out.values = v; else e[`${at}.values`] = T('mig.e.values'); }
-    if (f.kind === 'ref') { const to = String(f.to ?? '').trim(); if (MIG_KEY.test(to)) out.to = to; else e[`${at}.to`] = T('mig.e.to'); }
-    return out;
-  });
-  const read = String(form.read ?? '').trim(); const write = String(form.write ?? '').trim();
-  if (!MIG_PERM.test(read)) e.read = T('mig.e.perm');
-  if (write && !MIG_PERM.test(write)) e.write = T('mig.e.perm');
-  if (form.archive && !write) e.write = T('mig.e.archiveWrite');
-  if (Object.keys(e).length) return { spec: null, errors: e };
+  const errors = {}; const say = (k, v) => tr(locale, k, v);
+  const key = trimmed(form.key); const label = trimmed(form.label);
+  if (!MIG_KEY.test(key)) errors.key = say('mig.e.key');
+  if (!label) errors.label = say('mig.e.label');
+  if (!form.fields?.length) errors.fields = say('mig.e.fields');
+  const fields = fieldsSpec(form.fields ?? [], errors, say);
+  const read = trimmed(form.read); const write = trimmed(form.write);
+  permissionErrors(form.archive, { read, write }, errors, say);
+  if (Object.keys(errors).length) return { spec: null, errors };
   return { spec: { key, label, ...(form.archive ? { lifecycle: 'archive' } : {}), fields, permissions: { read, ...(write ? { write } : {}) } }, errors: {} };
 }
 
+/** One field of the preview, keys in the order the server writes them. */
+const previewField = (f) => ({
+  kind: f.kind, label: f.label, ...(f.kind === 'code' ? { sort: true, search: true } : {}), ...(f.optional ? { optional: true } : {}), ...(f.search ? { search: true } : {}),
+  ...(f.default !== undefined ? { default: f.default } : {}), ...(f.values ? { values: f.values } : {}), ...(f.to ? { to: f.to } : {}),
+});
+function previewAccess({ permissions: { read, write }, lifecycle }) {
+  const writes = write ? { create: write, update: write, ...(lifecycle ? { delete: write } : {}) } : {};
+  return { list: read, view: read, ...writes };
+}
 /** The defineCollection(...) the server will write for a spec (same JSON as its collectionModuleText); a preview — the draft returns the exact text. */
 export function previewCode(spec) {
   if (!spec) return '';
-  const fields = {};
-  for (const f of spec.fields) {
-    fields[f.name] = { kind: f.kind, label: f.label, ...(f.kind === 'code' ? { sort: true, search: true } : {}), ...(f.optional ? { optional: true } : {}), ...(f.search ? { search: true } : {}),
-      ...(f.default !== undefined ? { default: f.default } : {}), ...(f.values ? { values: f.values } : {}), ...(f.to ? { to: f.to } : {}) };
-  }
-  const w = spec.permissions.write;
-  const input = { key: spec.key, label: spec.label, class: 'record', storage: { table: tableOfKey(spec.key) }, fields, ...(spec.lifecycle ? { lifecycle: spec.lifecycle } : {}),
-    access: { list: spec.permissions.read, view: spec.permissions.read, ...(w ? { create: w, update: w, ...(spec.lifecycle ? { delete: w } : {}) } : {}) } };
+  const fields = Object.fromEntries(spec.fields.map((f) => [f.name, previewField(f)]));
+  const input = { key: spec.key, label: spec.label, class: 'record', storage: { table: tableOfKey(spec.key) }, fields, ...(spec.lifecycle ? { lifecycle: spec.lifecycle } : {}), access: previewAccess(spec) };
   return `export default defineCollection(${JSON.stringify(input, null, 2)});`;
 }
 
+const MIG_OUTCOMES = new Map([
+  ['FORBIDDEN AUTH_STEP_UP_REQUIRED', 'stepUp'], ['FORBIDDEN MIGRATION_CONSOLE_DEV_ONLY', 'devOnly'], ['CONFLICT MIGRATION_PLAN_STALE', 'stale'],
+  ['CONFLICT MIGRATION_DESTRUCTIVE_UNREVIEWED', 'refused'], ['CONFLICT MIGRATION_PENDING', 'pending'], ['CONFLICT MIGRATION_DRAFT_WAITING', 'waiting'],
+]);
+const MIG_CODES = new Map([['NOT_READY', 'notReady'], ['VALIDATION_ERROR', 'validation']]);
 /** What a failed migration call means for the screen. */
 export function migOutcome(e) {
-  const r = e?.details?.reason;
-  if (e?.code === 'FORBIDDEN' && r === 'AUTH_STEP_UP_REQUIRED') return 'stepUp';
-  if (e?.code === 'FORBIDDEN' && r === 'MIGRATION_CONSOLE_DEV_ONLY') return 'devOnly';
-  if (e?.code === 'CONFLICT' && r === 'MIGRATION_PLAN_STALE') return 'stale';
-  if (e?.code === 'CONFLICT' && r === 'MIGRATION_DESTRUCTIVE_UNREVIEWED') return 'refused';
-  if (e?.code === 'CONFLICT' && r === 'MIGRATION_PENDING') return 'pending';
-  if (e?.code === 'CONFLICT' && r === 'MIGRATION_DRAFT_WAITING') return 'waiting';
-  if (e?.code === 'NOT_READY') return 'notReady';
-  if (e?.code === 'VALIDATION_ERROR') return 'validation';
-  return 'error';
+  return MIG_OUTCOMES.get(`${e?.code} ${e?.details?.reason}`) ?? MIG_CODES.get(e?.code) ?? 'error';
 }
 
 /** One migration write through `call`; the password goes inline as confirmPassword (step-up). No password and the server asks ⇒ needPassword. */
@@ -1278,16 +1362,18 @@ export async function migCall(call, id, input, password) {
   catch (e) { const k = migOutcome(e); return k === 'stepUp' ? { status: 'needPassword', wrong: !!password, error: e } : { status: k, error: e }; }
 }
 
+const MIG_SENTENCES = new Map([
+  ['stale', (locale) => tr(locale, 'mig.stale')],
+  ['refused', (locale, d) => tr(locale, 'mig.refused', { f: (d.files ?? []).join(', ') })],
+  ['pending', (locale, d) => tr(locale, 'mig.pendingFirst', { f: (d.pending ?? []).join(', ') })],
+  ['waiting', (locale) => tr(locale, 'mig.draftWaiting')],
+  ['devOnly', (locale, d) => tr(locale, 'mig.devOnly', { r: d.remedy ?? 'bizcity migrate apply' })],
+]);
 /** The sentence an outcome shows in the sheet (with its code via the error box). */
 export function migMessage(locale, out) {
-  const d = out?.error?.details ?? {};
-  if (out.status === 'stale') return tr(locale, 'mig.stale');
-  if (out.status === 'refused') return tr(locale, 'mig.refused', { f: (d.files ?? []).join(', ') });
-  if (out.status === 'pending') return tr(locale, 'mig.pendingFirst', { f: (d.pending ?? []).join(', ') });
-  if (out.status === 'waiting') return tr(locale, 'mig.draftWaiting');
-  if (out.status === 'devOnly') return tr(locale, 'mig.devOnly', { r: d.remedy ?? 'bizcity migrate apply' });
   if (out.status === 'needPassword' && out.wrong) return tr(locale, 'mig.wrongPassword');
-  return out?.error?.message ?? '';
+  const say = MIG_SENTENCES.get(out.status);
+  return say ? say(locale, out.error?.details ?? {}) : out.error?.message ?? '';
 }
 
 /** m2 rows of core.migrations.plan: verdict, statements, what to do. */

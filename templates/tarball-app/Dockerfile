@@ -11,6 +11,23 @@ RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 COPY . .
 RUN pnpm install --prod --reporter=append-only && rm -rf vendor
 
+# [2026-12-31 07:15 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP (backup option B) — the backup image: the CLI (a dev dependency) + the PostgreSQL client tools of the compose server's
+#   major (PG_MAJOR, same as compose.yaml's postgres image), for `docker compose run --rm backup instance backup | check | verify | restore`.
+#   Built only for the compose `backup` service (profile backup); the app image below stays without pnpm, the CLI or the client tools.
+FROM node:${NODE_VERSION} AS backup
+ARG PNPM_VERSION=11.17.0
+ARG PG_MAJOR=16
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates postgresql-common \
+  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+  && apt-get install -y --no-install-recommends postgresql-client-${PG_MAJOR} \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+COPY . .
+RUN pnpm install --reporter=append-only && rm -rf vendor && mkdir -p /app/backups && chown node:node /app/backups
+USER node
+ENTRYPOINT ["node_modules/.bin/bizcity"]
+
 # ── runtime: node + the app, nothing else (no pnpm, no build cache)
 FROM node:${NODE_VERSION}
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4100 DATA_DIR=/app/data OTEL_SDK_DISABLED=true

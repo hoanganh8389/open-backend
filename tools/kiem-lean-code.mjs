@@ -10,6 +10,8 @@
 //   the same as at the base ⇒ reported "như ở gốc", never blocked; a base finding gone ⇒ reported paid. The ledger (tools/lean-code/no.json) is unchanged.
 //   The base copy of the touched files is scanned in a throwaway sparse worktree. Base not found ⇒ exit 2 (never ĐẠT).
 //   `--repo <dir>` (tests) checks another checkout instead of this one.
+// [2027-01-01 10:57 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-3 — `--changed` also blocks a NEW clone or import cycle (jscpd / depcruise run on the whole repo, only findings touching a changed file are kept);
+//   the base side is a full checkout so the same clone or cycle already there stays "như ở gốc". Needs bizcity-platform with `--cross-file` (LCQ 0.7).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -21,7 +23,10 @@ const POLICY_FILE = 'bizcity.code-quality.json';
 const arg = (argv, k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
 const readJson = (p) => (p && existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : undefined);
 const git = (cwd, args, env = {}) => { const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: { ...process.env, ...env } }); return r.status === 0 ? r.stdout.trim() : null; };
-const where = (f) => `${f.rule} ${f.path}${f.line ? `:${f.line}` : ''}`;
+const where = (f) => {
+  if (f.rule.startsWith('jscpd:') || f.rule.startsWith('depcruise:')) return `${f.rule} ${f.anchor.split(' #')[0]}`; // both files of a clone / both ends of a cycle edge
+  return `${f.rule} ${f.path}${f.line ? `:${f.line}` : ''}`;
+};
 
 /**
  * Splits the ledger gate's new / worsened findings by what the same files had at the merge-base: `chan` (new there, or worse than there) blocks,
@@ -53,8 +58,8 @@ function baseCommits(repo, baseSha, files) {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-/** The touched files as they are at `baseSha`, scanned with the base's own policy in a sparse worktree. Files absent at the base have no findings there. */
-async function quetGoc(cq, repo, baseSha, files) {
+/** The touched files as they are at `baseSha`, scanned with the base's own policy in a throwaway worktree of the base (full: clones and cycles need the other files). Files absent at the base have no findings there. */
+async function quetGoc(cq, repo, baseSha, files, crossFile) {
   const atBase = files.filter((f) => git(repo, ['cat-file', '-e', `${baseSha}:${f}`]) !== null);
   if (!atBase.length) return [];
   const { c, d } = baseCommits(repo, baseSha, atBase);
@@ -62,15 +67,13 @@ async function quetGoc(cq, repo, baseSha, files) {
   const wt = mkdtempSync(path.join(tmpdir(), 'lean-goc-'));
   let link = null;
   try {
-    if (git(repo, ['worktree', 'add', '-q', '--no-checkout', '--detach', wt, d]) === null) throw new Error('không tạo được worktree gốc (git)');
-    git(wt, ['sparse-checkout', 'set', '--no-cone', `/${POLICY_FILE}`, ...atBase.map((f) => `/${f}`)]);
-    if (git(wt, ['checkout', '-q', '--detach', d]) === null) throw new Error('không lấy được tệp ở gốc (git checkout)');
+    if (git(repo, ['worktree', 'add', '-q', '--detach', wt, d]) === null) throw new Error('không tạo được worktree gốc (git)');
     const policy = readJson(path.join(wt, POLICY_FILE));
     if (!policy) return [];
     link = path.join(wt, policy.tools_dir, 'node_modules');
     mkdirSync(path.dirname(link), { recursive: true });
     symlinkSync(path.join(repo, toolsDir, 'node_modules'), link, 'junction');
-    const report = await cq.scan(wt, policy, { changed: c });
+    const report = await cq.scan(wt, policy, { changed: c, crossFile });
     const bad = report.analyzers.filter((a) => a.status !== 'ok' && a.status !== 'skipped');
     if (bad.length) throw new Error(`quét bản gốc chưa đủ: ${bad.map((a) => `${a.name} ${a.status}`).join(', ')}`);
     return report.findings;
@@ -101,12 +104,14 @@ async function changedMode(tool, repo, base, argv) {
   const policy = readJson(path.join(repo, POLICY_FILE));
   const debt = policy && readJson(path.join(repo, policy.debt));
   const exceptions = policy?.exceptions ? readJson(path.join(repo, policy.exceptions)) : undefined;
-  const report = policy ? await cq.scan(repo, policy, { changed: baseSha }) : undefined;
+  const report = policy ? await cq.scan(repo, policy, { changed: baseSha, crossFile: true }) : undefined;
+  // An older bizcity-platform ignores crossFile and leaves clones / cycles unmeasured — that is not a pass.
+  if (report?.analyzers.some((a) => a.status === 'skipped')) { console.log('kiem-lean-code: bizcity-platform chưa có --cross-file (LCQ 0.7) — đoạn trùng / vòng import CHƯA ĐO (không phải ĐẠT); cập nhật bản sao bizcity-platform'); return 2; }
   const g = cq.checkGate({ policy, report, debt, exceptions, now: arg(argv, '--now') ?? new Date().toISOString() });
   const other = g.errors.filter((e) => e.level === 'blocked' || !['R-STD-LCQ-1', 'R-STD-LCQ-2'].includes(e.rule));
   let v = { chan: [...g.delta.new, ...g.delta.worsened], cu: [], tra: [] };
   const measured = g.verdict !== 'BLOCKED' && g.verdict !== 'NOT_MEASURED';
-  if (measured && report.scope?.files.length) v = soVoiGoc({ delta: g.delta, head: report.findings, base: await quetGoc(cq, repo, baseSha, report.scope.files), matchDebt: cq.matchDebt });
+  if (measured && report.scope?.files.length) v = soVoiGoc({ delta: g.delta, head: report.findings, base: await quetGoc(cq, repo, baseSha, report.scope.files, [...g.delta.new, ...g.delta.worsened].some((f) => /^(jscpd|depcruise):/.test(f.rule))), matchDebt: cq.matchDebt });
   return printChanged(other, v, g, report, baseSha, debt);
 }
 

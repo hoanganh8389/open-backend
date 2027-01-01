@@ -146,7 +146,7 @@ Lane nào sửa tệp chung cũng theo đúng luật dưới. Xung đột merge 
 | Ngày | Từ → tới | Yêu cầu | Trạng thái |
 |---|---|---|---|
 | 2026-12-31 | open-ketoan → R | <!-- [2026-12-31 05:05 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY --> **APP-DOC-KEY** (chủ chốt 31/12): `ownDocument` (`core/actions.ts`) nhận thêm `<app>.<loại>:<id>`, đúng quy ước `doc_ref` ở AGENTS.md; chủ là đoạn trước dấu chấm hoặc hai chấm đầu tiên. Mã và 4 ca test đã xong ở máy người yêu cầu; chờ #1344 (cùng tệp) merge rồi mở PR. | chờ #1344 |
-| 2026-12-31 | open-ketoan → R | <!-- [2026-12-31 05:05 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY --> **APP-WRITE-DOOR** (chủ chốt 31/12: chuẩn hoá API cho ứng dụng sau này): `APP_WRITE_ROUTES` (`core/auth.ts`) đang là danh sách cứng. Đề xuất `registerAppWriteRoutes()` cho app chủ khai đường ghi dành cho khoá app lúc khởi động; bắt buộc khai hàm kiểm chủ sở hữu từng dòng; chưa khai ⇒ vẫn từ chối; chỉ thêm, không gỡ được đường của lõi. Dùng đầu tiên: `POST /api/v1/retail/facts` của open-ketoan. | chờ #1349 (cùng tệp), chờ R duyệt thiết kế |
+| 2026-12-31 | open-ketoan → R | <!-- [2026-12-31 05:05 PM Johnny Chu - Chu Hoàng Anh] APP-DOC-KEY --> **APP-WRITE-DOOR** (chủ chốt 31/12: chuẩn hoá API cho ứng dụng sau này): `APP_WRITE_ROUTES` (`core/auth.ts`) đang là danh sách cứng. Đề xuất `registerAppWriteRoutes()` cho app chủ khai đường ghi dành cho khoá app lúc khởi động; bắt buộc khai hàm kiểm chủ sở hữu từng dòng; chưa khai ⇒ vẫn từ chối; chỉ thêm, không gỡ được đường của lõi. Dùng đầu tiên: `POST /api/v1/retail/facts` của open-ketoan. | #1349 đã merge; mã ở nhánh `feat/app-write-door`, tên cuối là `registerAppWriteRoute`, chờ R duyệt |
 
 ### Yêu cầu bổ sung 2026-11-29 (S005-CC-3)
 
