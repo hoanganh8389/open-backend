@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Changed (the release check refuses a candidate without a passing review; OB-L5) <!-- [2027-01-01 10:49 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5b -->
+
+- `tools/kiem-ban-phat-hanh.mjs` (the last local step before `gh release create`) refuses a release after 0.9.19 unless `docs/receipts/candidate/<sha12>.review.json` of the manifest's commit is a final review that passes every area (trust · uar · t09 · silk). It is read by the same `reviewStatus` as the board. No review, a draft only, a review of another commit, or a failing area ⇒ KHÔNG ĐẠT with the exact `candidate-review` command. Before signing (`--chua-ky`) a missing review is a note, not an error; a wrong review is still an error. v0.9.19 and older are not gated (the note says so). The user-facing `opensilk release check` is unchanged.
+- Tests: `packages/platform/test/ob-l5-release-review.test.mjs` (KBP-R0…R6). `at33-release-check` keeps asserting the signature error by itself once versions pass 0.9.19.
+
 ### Changed (a candidate review covers Silk and the failure ledger of the release window; OB-L5) <!-- [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5a -->
 
 - `tools/candidate-review.mjs` measures a fourth area, **`silk`**, on the candidate checkout: `silk.check` clean; the Silk gate over every PR merged since the last published tag (`--since v0.9.19 --silk-prs <gh pr list --state merged --json …,mergeCommit>`) with no business PR MISSING, INVALID or UNKNOWN; `silk.lanes --require-close` PASS or NO_TASKS; `kiem-loi-da-gap --check` passes and no ledger row opened in the window is still "mở". UNKNOWN never passes; a part that could not be measured (tool missing / not at the pin, no `--since`, a PR not read) makes the area `not_run`, so only a draft is written.
