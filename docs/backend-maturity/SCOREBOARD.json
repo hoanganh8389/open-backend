@@ -974,8 +974,8 @@
     },
     {
       "id": "LEAN-10",
-      "status": "PASS",
-      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: 5 run(s) ok on v0.9.19",
+      "status": "NOT_RUN",
+      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: measured on a loaded machine (countsAgainstTarget: false), does not count against the target",
       "checks": [
         "packages/cli/test/lean10-footprint.test.mjs",
         "packages/cli/test/lean02-runtime.test.mjs"
@@ -983,8 +983,8 @@
       "receipts": [
         {
           "file": "docs/receipts/LEAN-10-footprint.json",
-          "status": "PASS",
-          "why": "5 run(s) ok on v0.9.19"
+          "status": "NOT_RUN",
+          "why": "measured on a loaded machine (countsAgainstTarget: false), does not count against the target"
         }
       ]
     }
@@ -1150,7 +1150,7 @@
       {
         "id": "FR07",
         "status": "NOT_RUN",
-        "why": "LEAN-06: NOT_RUN",
+        "why": "LEAN-06: NOT_RUN; LEAN-10: NOT_RUN",
         "scorable": true
       },
       {
