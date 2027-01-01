@@ -54,6 +54,13 @@ export function checkMapping(cat) {
     if (!/^\d+\.\d+\.\d+$/.test(s.version ?? '')) bad.push(`${p.id}: silk.version phải là semver`);
     for (const k of ['title', 'intent']) if (!s[k]) bad.push(`${p.id}: thiếu silk.${k}`);
     for (const k of ['keywords', 'concepts']) if (!s[k]?.length) bad.push(`${p.id}: thiếu silk.${k}`);
+    // [2027-01-01 05:48 PM Johnny Chu - Chu Hoàng Anh] OSFL-E — `rules`: bất biến rút từ sổ lỗi, bổ sung cho bất biến gốc (R01). Phải dẫn lỗi và test; `open` = chỗ chưa giữ được, in ra Cảnh báo.
+    (p.rules ?? []).forEach((x, i) => {
+      if (x.id !== `R${String(i + 2).padStart(2, '0')}`) bad.push(`${p.id}: rules[${i}].id phải là R${String(i + 2).padStart(2, '0')} (R01 là bất biến gốc)`);
+      if (!x.rule || !x.scope) bad.push(`${p.id}: ${x.id} thiếu rule / scope`);
+      if (!x.failures?.length || !x.failures.every((f) => /^L-\d+$/.test(f))) bad.push(`${p.id}: ${x.id} phải dẫn mã lỗi L-nn`);
+      if (!x.tests?.length) bad.push(`${p.id}: ${x.id} phải dẫn test`);
+    });
   }
   return bad;
 }
@@ -80,6 +87,7 @@ export function renderSilk(p, cat, { commit, updated, failures = [] }) {
   const pillar = cat.pillars.find((g) => g.id === p.pillar);
   const met = failures.filter((f) => files.some((x) => f.text.includes(path.basename(x))) || silkRefs(f.text).includes(s.id)).sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
   const gaps = [...(p.known_gaps ?? []).map(prose), ...(blocked ? [`BLOCKED: ${prose(p.blocked.reason)} — cần: ${p.blocked.needs.map(prose).join('; ')} (từ ${p.blocked.since})`] : []),
+    ...(p.rules ?? []).flatMap((x) => [`${x.id} không thuộc verifier của ${p.id}: PASS của verifier không chứng minh ${x.id}. Test của ${x.id} có lượt chạy ghim hay chưa: đọc learningState (node tools/kiem-loi-da-gap.mjs --json)`, ...(x.open ?? []).map((o) => `${x.id} CHƯA giữ được: ${prose(o)}`)]),
     ...met.map((f) => `Lỗi đã gặp \`docs/LOI-DA-GAP.md#${f.id}\` (${prose(f.loai)}, ${prose(f.status)})`)];
   const fm = [
     '---', 'silk: bizcity_silk_thread@1', 'kind: trust', `property_refs: ${yamlList([p.id])}`, `id: ${s.id}`, `title: ${s.title}`, `intent: ${s.intent}`,
@@ -96,16 +104,19 @@ export function renderSilk(p, cat, { commit, updated, failures = [] }) {
     `${prose(s.intent)}. Trust Silk gốc cho thuộc tính ${p.id} (nhóm ${p.pillar} ${pillar?.name ?? ''}, Trust ${p.trust.join(', ')}). Chủ sở hữu kỹ thuật: ${prose(p.owner)}. Bất biến, phạm vi và oracle có thẩm quyền nằm ở catalog; tệp này là bản chiếu sinh máy.`, '',
     '## Quy tắc hiện hành', '',
     '| ID | Quy tắc | Loại | Nguồn |', '|---|---|---|---|',
-    `| R01 | ${prose(p.invariant)} (${p.id}, revision ${p.revision}) | invariant | ${ruleSrc} |`, '',
+    `| R01 | ${prose(p.invariant)} (${p.id}, revision ${p.revision}) | invariant | ${ruleSrc} |`,
+    ...(p.rules ?? []).map((x) => `| ${x.id} | ${prose(x.rule)} | invariant | \`${CATALOG}#${p.id}\` · \`docs/LOI-DA-GAP.md\` (${x.failures.join(', ')}) · ${x.tests.map((f) => `\`${f}\``).join(' · ')} |`), '',
     '## Phạm vi áp dụng', '',
     `- Phạm vi đã kiểm: ${p.scope ? prose(p.scope) : 'chưa khai (chưa có verifier)'}`,
     `- Oracle độc lập: ${p.oracle ? prose(p.oracle) : 'chưa khai'}`,
+    ...(p.rules ?? []).map((x) => `- ${x.id}: ${prose(x.scope)}`),
     `- Bắt buộc ở cổng phát hành: ${p.mandatory ? 'có' : 'chưa (chờ chủ duyệt)'} · phạm vi / oracle đã duyệt: ${p.review ? `có (${prose(p.review.by)}, ${p.review.date})` : 'chưa'}`, '',
     '## Cảnh báo', '',
     ...(gaps.length ? gaps.map((g) => `- ${g}`) : ['- Không có giới hạn đã khai trong catalog.']),
     '- Kết quả PASS của verifier chỉ đúng trong phạm vi ở trên; không suy rộng, không chuyển sang repo khác. Độ trưởng thành và health đọc ở docs/trust/STABILITY-MATURITY.md (máy sinh), không ghi ở đây.', '',
     '## Tests', '',
     ...(files.length ? files.map((f) => `- Verifier: \`${f}\` (ca có tiền tố "STAB ${p.id}")`) : ['- Chưa có verifier.']),
+    ...(p.rules ?? []).flatMap((x) => x.tests.map((f) => `- ${x.id}: \`${f}\``)),
     ...related.map((f) => `- Test nền liên quan: \`${f}\``), '',
     '## Dùng lại', '',
     `Repo khác: dẫn \`${REPO}:${s.id}\` kèm phiên bản và commit ghim; chạy verifier trên artifact lõi ghim với CSDL thử riêng của mình. PASS ở repo này không chứng minh repo khác.`, '',

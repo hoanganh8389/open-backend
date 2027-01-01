@@ -29,6 +29,11 @@
 <!-- [2027-01-01 02:21 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-2 -->
 - **The clone check reads JavaScript too.** `bizcity.code-quality.json` adds `javascript` and `jsx` to jscpd (it only read TypeScript, so a copied block in `.mjs` / `.cjs` / `.jsx` passed). The debt ledger was re-pinned with `debt --repin` (bizcity-platform #331): 877 entries unchanged, no finding added. JS ↔ TS copies are still not detected.
 
+### Changed (failure ledger: named tests must exist; lessons become reusable Trust rules) <!-- [2027-01-01 05:54 PM Johnny Chu - Chu Hoàng Anh] OSFL-E -->
+
+- `kiem-loi-da-gap --check` fails when a closed row names a test that resolves to no file or to several (LDG-3). Tests in another repository are written `<repo>:<path>`; they are reported as not checked unless `--kho <repo>=<dir>` is given. `open-backend:` and `open-silk:` both mean this repository. Three old rows corrected (L-107, L-240, L-310).
+- The stability catalog accepts `rules`: invariants drawn from the ledger, numbered from R02, each with its failures, tests and open exceptions. Added to `trust.evidence-integrity`, `trust.connection-lifecycle`, `trust.sync-recovery` and `trust.app-compatibility` (all 0.2.0), linked to L-388, L-390, L-391, L-392, L-393 and L-395. L-395 stays open with an unknown cause. No runtime code changes.
+
 ### Changed (lean audit SW-1: one tar walk in `@bizcity/cli`) <!-- [2027-01-01 12:55 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT -->
 
 - `release-check.mjs`: `tarEntries` and `tarListing` share one tar walk (they were a copied loop that the clone check could not see, because it only read TypeScript). Exports and output unchanged (K0).
