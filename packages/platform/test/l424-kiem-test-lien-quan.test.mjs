@@ -64,3 +64,38 @@ test('L-424 thiếu gốc so sánh ⇒ thoát 2', () => {
   const r = spawnSync(process.execPath, [TOOL, '--repo', REPO], { encoding: 'utf8' });
   assert.equal(r.status, 2, r.stdout + r.stderr);
 });
+
+// [2027-01-01 10:54 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 chốt (b)) — cổng: mục test liên quan thoát 3 (đề xuất chạy đủ) vào ô báo với nhãn "chưa chạy", KHÔNG phải SKIP
+//   (SKIP 0 vẫn là luật merge) và không phải ĐẠT; thoát 1 vào ô báo kèm tên tệp hỏng.
+const GATE = path.join(REPO, 'tools', 'kiem-truoc-merge.mjs');
+function gateWith(code, text) {
+  const d = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-l424g-')));
+  writeFileSync(path.join(d, 'may.mjs'), `console.log(${JSON.stringify(text)}); process.exit(${code});\n`);
+  writeFileSync(path.join(d, 'ds.json'), JSON.stringify([{ ten: 'kiem-test-lien-quan', tep: 'may.mjs', nhom: 'sau', canCsdl: true, muc: 'bao', chuaChay: 3, inKhiBao: true }]));
+  return spawnSync(process.execPath, [GATE, '--danh-sach', path.join(d, 'ds.json')], { encoding: 'utf8', env: { ...process.env, TEST_DATABASE_URL: 'postgres://gia' } });
+}
+
+test('L-424 cổng: thoát 3 ⇒ ô báo, nhãn "chưa chạy" nêu số tệp và nơi chạy đủ; SKIP 0, không ĐẠT', () => {
+  const r = gateWith(3, 'kiem-test-lien-quan: chưa chạy: thay đổi toàn cục, cần bộ đầy đủ (664 tệp) — chạy ở kiem-ban-phat-hanh qua biên nhận G19');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /kiem-test-lien-quan\s+CHƯA CHẠY \(báo, không chặn\)/);
+  assert.match(r.stdout, /cần bộ đầy đủ \(664 tệp\) — chạy ở kiem-ban-phat-hanh qua biên nhận G19/);
+  assert.match(r.stdout, /FAIL chặn 0 · SKIP 0 · PASS 0 · báo hỏng 1 — ĐẠT/);
+});
+
+test('L-424 cổng: thoát 1 ⇒ ô báo, in tên tệp hỏng; không chặn', () => {
+  const r = gateWith(1, '  hỏng packages/x/test/a.test.mjs\nkiem-test-lien-quan: chọn 3 · hoãn 9 · hỏng 1 · thời gian 12 s — KHÔNG ĐẠT');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /KHÔNG ĐẠT \(báo, không chặn\)/);
+  assert.match(r.stdout, /hỏng packages\/x\/test\/a\.test\.mjs/);
+  assert.match(r.stdout, /FAIL chặn 0 · SKIP 0 · PASS 0 · báo hỏng 1 — ĐẠT/);
+});
+
+test('L-424 công cụ: đề xuất chạy đủ ⇒ dòng cuối là nhãn "chưa chạy" có số tệp', { timeout: 300_000 }, () => {
+  const { d, base } = fixture();
+  put(d, 'package.json', JSON.stringify({ name: 'fx', private: true, type: 'module', version: '2.0.0' }) + '\n');
+  git(d, 'commit', '-qam', 'pkg');
+  const r = run(d, base);
+  assert.equal(r.status, 3);
+  assert.match(r.stdout.trim().split(/\r?\n/).pop(), /^kiem-test-lien-quan: chưa chạy: thay đổi toàn cục, cần bộ đầy đủ \(2 tệp\) — chạy ở kiem-ban-phat-hanh qua biên nhận G19$/);
+});

@@ -3,7 +3,7 @@
 //   chạy các tệp test liên quan tới thay đổi từ <gốc> (bizcity-test run --select --shadow-since <gốc> --impact), in số chọn / hoãn / hỏng / thời gian.
 // Dùng: node tools/kiem-test-lien-quan.mjs --base <ref> [--repo <thư mục>] [--config bizcity.test.json] [--workers 1]
 // Thoát: 0 mọi tệp được chọn xanh (phần hoãn CHƯA BIẾT — không phải PASS đủ) · 1 có tệp được chọn hỏng · 2 không chạy được
-//        3 đề xuất chạy đủ (thay đổi toàn cục / không chắc): không chạy trong cổng — cổng ghi SKIP, không phải ĐẠT; bộ đủ chạy lúc phát hành (G19, L-423).
+//        3 đề xuất chạy đủ (thay đổi toàn cục / không chắc): không chạy trong cổng — cổng ghi CHƯA CHẠY ở ô báo (không SKIP, không ĐẠT); bộ đủ chạy lúc phát hành (G19, L-423).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,8 @@ const tPlan = Date.now() - t0;
 if (!s || s.fallback === 'full' || !s.confident) {
   const why = s?.global?.length ? `thay đổi toàn cục: ${s.global.slice(0, 3).map((g) => `${g.file} (${g.why})`).join(', ')}` : !s ? 'không có đề xuất' : !s.confident ? 'đề xuất không chắc' : 'đề xuất chạy đủ';
   console.log(`kiem-test-lien-quan: đề xuất chạy đủ ${total} tệp — ${why} · phân tích ${tPlan} ms`);
-  console.log(`kiem-test-lien-quan: không chạy trong cổng (chạy đủ mọi tệp lúc phát hành, G19 / L-423) — SKIP, không phải ĐẠT`);
+  // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 chốt (b)) — dòng cuối là nhãn cổng in ở ô báo (thoát 3 ⇒ "CHƯA CHẠY", không phải SKIP / ĐẠT)
+  console.log(`kiem-test-lien-quan: chưa chạy: ${s?.global?.length ? 'thay đổi toàn cục' : 'đề xuất không chắc'}, cần bộ đầy đủ (${total} tệp) — chạy ở kiem-ban-phat-hanh qua biên nhận G19`);
   process.exit(3);
 }
 const chosen = s.impacted.map((i) => i.file);
