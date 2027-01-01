@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+### Changed (new apps start with the shared agent instructions; doctor shows drift; Platform pin 78ae1f41; OB-L5) <!-- [2027-01-01 07:33 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- Platform pin `08dff722` → `78ae1f41` (bizcity-platform #336): the managed AGENTS block now tells sub-agents how to open / close child tasks (`intake.start --parent`, `intake.close`) and to run `silk.lanes` before a PR that has child tasks; a single-agent PR gets no new step. AGENTS.md of this repo re-synced.
+- `bizcity init app` starter (`templates/tarball-app`) ships `AGENTS.md` with the managed block of the pin, `.github/pull_request_template.md` (with the `Silk:` line) and `docs/silk/README.md`. Before, a new app had none of them and its agents never saw the Silk / intake instructions (L-400).
+- `bizcity doctor`: new checks `agents-block` (missing / drifting from the pin ⇒ warn, with `bizcity tool run agents-block.write`) and `tooling` (the app has Silk files or intake receipts and the pinned bizcity-platform is not found ⇒ warn, never pass; no Silk yet ⇒ skip). Neither fails: an existing app keeps upgrading.
+- Tests: `packages/cli/test/ob-l5-starter.test.mjs` (starter block = pinned block, so a re-pin must refresh the starter in the same PR). v0.9.19 (the tag) keeps pin 70f8f376.
+
 ### Changed (Platform pin 08dff722: parent / child tasks for agents; OB-L5) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
 
 - `packages/cli/inheritance.json` pins bizcity-platform `08dff722` (was `70f8f376`, 66 commits behind): the lanes work of bizcity-platform #333 (parent / child intake, task close receipts, `silk lanes`, gate reads the task tree) and #335 (kpi counts squash PRs, `DECISION_NOT_IN_GIT`). The managed AGENTS block sha is the one of the template at that commit; this repo's block already matched it (apps drifted from the old pin, L-400).
