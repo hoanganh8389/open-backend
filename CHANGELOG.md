@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the release check needs the full-suite run of the commit it releases; L-423) <!-- [2027-01-01 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 -->
+
+- **`tools/kiem-ban-phat-hanh.mjs` reads the G19 `candidate-suite@1` receipt of `manifest.source.commit` (L-423).** Default `docs/receipts/candidate/<sha12>.json`, or `--g19 <file>`. No receipt, a status other than PASS (stale, dirty, partial, failed), or any skipped test, with or without a reason, fails the check and says how to make the receipt (`node tools/candidate-receipt.mjs --commit <sha>`). `--chua-g19` is for a pre-check before the receipt exists: it only prints that command; a receipt that is there is still checked. Test: `packages/cli/test/l423-release-needs-g19.test.mjs`.
+
 ### Fixed (journeys: a stopped app has released its port; J06 / J08 need J03 and J05 in the run) <!-- [2027-01-01 07:00 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 (OB-L0 giao) -->
 
 - **Journey tooling (L-425).** `tools/journey-consumer.mjs` stopped the app by waiting only for the group leader; after J06 restarts it with `npm run up` the leader is npm, which exits while `node main.mjs` still holds the port, so J08's next start failed with `EADDRINUSE`. `stopGroup` now waits, at most 30 s, until the whole process group is gone and the port is free, and otherwise reports which group and port. `tools/journey-run.mjs` refuses a run where J06 or J08 has no J03 and J05 before it, naming them (they read the state J03 and J05 leave behind). Test: `packages/platform/test/l425-journey-stop-order.test.mjs`.
