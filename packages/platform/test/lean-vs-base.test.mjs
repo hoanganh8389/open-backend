@@ -26,8 +26,8 @@ const git = (cwd, ...args) => {
   return r.stdout.trim();
 };
 
-/** A repo whose base commit has OLD in packages/x/src/a.ts; `change` edits it on a branch; returns the tool's run. */
-function ca(change, base = 'main') {
+/** A repo whose base commit has OLD in packages/x/src/a.ts (plus `extra` files beside it); `change` edits a.ts on a branch; returns the tool's run. */
+function ca(change, base = 'main', extra = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'lean-vs-base-'));
   const link = path.join(dir, 'tools', 'lean-code', 'node_modules');
   try {
@@ -35,8 +35,10 @@ function ca(change, base = 'main') {
     mkdirSync(path.dirname(link), { recursive: true });
     cpSync(path.join(ROOT, 'bizcity.code-quality.json'), path.join(dir, 'bizcity.code-quality.json'));
     cpSync(path.join(ROOT, 'tools', 'lean-code', 'no.json'), path.join(dir, 'tools', 'lean-code', 'no.json'));
+    cpSync(path.join(ROOT, 'tsconfig.base.json'), path.join(dir, 'tsconfig.base.json'));
     writeFileSync(path.join(dir, '.gitignore'), 'node_modules\n');
     writeFileSync(path.join(dir, 'packages', 'x', 'src', 'a.ts'), OLD);
+    for (const [name, body] of Object.entries(extra)) writeFileSync(path.join(dir, 'packages', 'x', 'src', name), body);
     git(dir, 'init', '-q', '-b', 'main'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'base');
     symlinkSync(NM, link, 'junction');
     git(dir, 'checkout', '-qb', 'pr');
@@ -74,7 +76,7 @@ test('LEAN-VS-BASE: an old finding made worse ⇒ FAIL', { skip: missing }, () =
 });
 
 test('LEAN-VS-BASE: a finding paid ⇒ PASS, reported as paid', { skip: missing }, () => {
-  const r = ca(() => 'export function old(a: number): number {\n  return a;\n}\n');
+  const r = ca(() => 'export function old(a: number): number {\n  return a;\n}\n', 'main', { 'keep.ts': BLOCK }); // jscpd writes no report when every file is a few lines long (BLOCKED, never PASS)
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /trả so với gốc 1/, r.out);
   assert.doesNotMatch(r.out, /KHÔNG ĐẠT/);
@@ -85,4 +87,37 @@ test('LEAN-VS-BASE: base that cannot be resolved ⇒ not PASS (exit 2, never Đ�
   assert.equal(r.status, 2, r.out);
   assert.doesNotMatch(r.out, /— ĐẠT/);
   assert.match(r.out, /không xác định được gốc/);
+});
+
+// [2027-01-01 10:57 AM Johnny Chu - Chu Hoàng Anh] LEAN-AUDIT SW-3 — clones and import cycles: a new one blocks, one that was already at the base does not.
+const BLOCK = `export function sum(rows: { n: number; tag: string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const row of rows) {
+    const key = row.tag.trim().toLowerCase();
+    const before = out[key] ?? 0;
+    out[key] = before + row.n * 2 + key.length;
+  }
+  const names = Object.keys(out).sort((x, y) => x.localeCompare(y));
+  return Object.fromEntries(names.map((name) => [name, out[name] ?? 0]));
+}
+`;
+
+test('LEAN-CROSS: a new copy of a block from another file ⇒ FAIL, naming both files', { skip: missing }, () => {
+  const r = ca((s) => `${s}\n${BLOCK}`, 'main', { 'b.ts': BLOCK });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /nợ mới jscpd:clone packages\/x\/src\/a\.ts ~ packages\/x\/src\/b\.ts/);
+});
+
+test('LEAN-CROSS: touching a file whose clone and import cycle were already at the base ⇒ PASS', { skip: missing }, () => {
+  const base = { 'a.ts': `import { back } from './b';\n${OLD}\n${BLOCK}\nexport const front = (): number => back();\n`, 'b.ts': "import { front } from './a';\nexport const back = (): number => 1;\nexport const again = (): number => front();\n", 'c.ts': BLOCK };
+  const r = ca((s) => `// a comment\n${s}`, 'main', base);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /như ở gốc jscpd:clone/, r.out);
+  assert.match(r.out, /như ở gốc depcruise:no-circular/, r.out);
+});
+
+test('LEAN-CROSS: a new import cycle ⇒ FAIL', { skip: missing }, () => {
+  const r = ca((s) => `import { back } from './b';\n${s}\nexport const front = (): number => back();\n`, 'main', { 'b.ts': "import { front } from './a';\nexport const back = (): number => 1;\nexport const again = (): number => front();\n" });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /nợ mới depcruise:no-circular packages\/x\/src\/a\.ts -> packages\/x\/src\/b\.ts/);
 });

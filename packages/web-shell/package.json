@@ -1,6 +1,6 @@
 {
   "name": "@bizcity/web-shell",
-  "version": "0.9.18",
+  "version": "0.9.19",
   "engines": {
     "node": ">=22.12"
   },

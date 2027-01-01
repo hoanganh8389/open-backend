@@ -425,7 +425,8 @@ async function j02(J) {
 //   (CLAIMS: OB-L1 J05 users-roles): they are SKIP with that reason, never pass and never a guessed run. protected-field-refused follows the app
 //   README (#1313): hello.note.secret is sensitive; a second user with a read-only role sees it masked in get and list and a write to it answers 403,
 //   while the owner reads it. The denials are kept in the state so J06 re-checks them after the restart.
-const UNITS_WAIT = "org units wait on the owner's choice between (1) and (2) (CLAIMS: OB-L1 J05 users-roles); not run, so never PASS";
+// [2026-12-31 05:53 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — owner chose (2) on 2026-12-31: the unit steps now run on the template's unit tree (below); they are
+//   no longer SKIP.
 /** A second user with a read-only role (no documents:write), signed in with a password of its own; created once and kept in the state. */
 async function readerSession(ownerToken) {
   const s = readSignin();
@@ -463,10 +464,74 @@ async function protectedDenials(ownerToken, readerToken, d) {
     detail: `owner GET → ${og.status} (value ${og.json?.secret === d.secret ? 'shown' : 'not shown'}); reader (${state.j05?.role}) GET → ${rg.status} (value ${rg.text.includes(d.secret) ? 'SHOWN' : 'masked'}), list → ${rl.status} (value ${rl.text.includes(d.secret) ? 'SHOWN' : 'absent'}), PATCH secret → ${rw.status} ${rw.body?.error?.code ?? ''}`.trim(),
   };
 }
+// [2026-12-31 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — J05 unit steps on the template's unit tree (@bizcity/server/org-units, catalog.org-unit.*):
+//   the owner makes a legal entity with two branches A and B, a second user whose main role has no rights ('member', roles.mjs) gets the template's
+//   read-only role for branch A only (POST /api/v1/users/:id/roles, scope org_unit), and one note per branch. A core without the tree (no
+//   /api/v1/catalog/org-unit, or no 'member' role) is a failed check with that cause, never a skip and never a pass.
+/** Main role with no rights, and the read-only role given for unit A: the template's 'member' and the reader's role (viewer). */
+const UNIT_MAIN_ROLE = 'member';
+async function makeUnit(token, kind, code, parentId) {
+  const r = await http('POST', `${base()}/api/v1/catalog/org-unit`, { token, headers: { 'idempotency-key': `j05-unit-${code}` }, body: { kind, code, name: code, ...(parentId ? { parent_id: parentId } : {}) } });
+  if (r.status >= 300 || !idOf(r.json)) throw new Error(`POST /api/v1/catalog/org-unit (${kind} ${code}) → ${r.status} ${r.body?.error?.code ?? ''}: the app has no unit tree`);
+  return idOf(r.json);
+}
+/** The unit-scoped user: main role 'member', then the reader role for unit A; created once, kept in the state. */
+async function unitUser(ownerToken, unitA, role) {
+  const s = readSignin(), email = `j05-unit-${Date.now()}@main.local`;
+  const u = await http('POST', `${base()}/api/v1/users`, { token: ownerToken, headers: { 'idempotency-key': `j05-unit-user-${Date.now()}` }, body: { email, fullName: 'J05 unit A', role: UNIT_MAIN_ROLE, confirmPassword: state.ownerPassword } });
+  if (u.status !== 201 || !u.json?.user?.id) throw new Error(`POST /api/v1/users with main role ${UNIT_MAIN_ROLE} → ${u.status} ${u.body?.error?.code ?? ''}`);
+  const g = await http('POST', `${base()}/api/v1/users/${u.json.user.id}/roles`, { token: ownerToken, headers: { 'idempotency-key': `j05-unit-role-${Date.now()}` }, body: { role, scope: { type: 'org_unit', id: unitA }, reason: 'J05: reads the notes of unit A only' } });
+  if (g.status >= 300) throw new Error(`POST /api/v1/users/:id/roles (${role} for unit A) → ${g.status} ${g.body?.error?.code ?? ''}`);
+  let pw = u.json.temporaryPassword;
+  const l1 = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: s.tenant, email, password: pw } });
+  if (l1.json?.mustChangePassword) {
+    const next = `U-${createHash('sha256').update(String(Math.random()) + Date.now()).digest('hex').slice(0, 24)}`;
+    const ch = await http('POST', `${base()}/api/v1/auth/change-password`, { token: l1.json.accessToken, body: { currentPassword: pw, newPassword: next } });
+    if (ch.status >= 300) throw new Error(`unit user change-password: HTTP ${ch.status}`);
+    pw = next;
+  }
+  return { userId: u.json.user.id, email, password: pw, grantStatus: g.status, assignment: idOf(g.json) ?? g.json?.assignment?.id ?? null }; // [2026-12-31 07:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J05 review — keep the grant status for the check
+}
+async function unitSession() {
+  const l = await http('POST', `${base()}/api/v1/auth/login`, { body: { tenantCode: readSignin().tenant, email: state.j05Units.user.email, password: state.j05Units.user.password } });
+  if (l.status !== 200 || !l.json?.accessToken) throw new Error(`unit user login: HTTP ${l.status}`);
+  return l.json.accessToken;
+}
+const rowsOf = (j) => (Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : []);
+/** What the unit-A user sees: get and list of the A note, get of the B note (refused, nothing of it in the answer). */
+async function unitReads(token, u) {
+  const ga = await http('GET', `${base()}/api/v1/hello/notes/${u.noteA}`, { token });
+  const l = await http('GET', `${base()}/api/v1/hello/notes?limit=200`, { token });
+  const gb = await http('GET', `${base()}/api/v1/hello/notes/${u.noteB}`, { token });
+  const ids = rowsOf(l.json).map((r) => String(r.id));
+  return { ga, l, gb, ids };
+}
 async function j05(J) {
-  J.skip('two-scopes', UNITS_WAIT);
-  J.skip('own-scope', UNITS_WAIT);
-  J.skip('other-scope-refused', UNITS_WAIT);
+  await J.step('two-scopes', [], async () => {
+    if (!state.serverPid) throw new Error('no running app from J01');
+    const token = await ownerSession();
+    const run = Date.now().toString(36).toUpperCase();
+    const root = await makeUnit(token, 'legal_entity', `J5R${run}`);
+    const unitA = await makeUnit(token, 'branch', `J5A${run}`, root), unitB = await makeUnit(token, 'branch', `J5B${run}`, root);
+    await readerSession(token); // the read-only role the template offers (viewer), picked from GET /api/v1/roles
+    const user = await unitUser(token, unitA, state.j05.role);
+    const note = async (title, unit) => idOf((await http('POST', `${base()}/api/v1/hello/notes`, { token, headers: { 'idempotency-key': `j05-${title}-${run}` }, body: { title, unit } })).json);
+    const noteA = await note(`J05 unit A ${run}`, unitA), noteB = await note(`J05 unit B ${run}`, unitB);
+    state.j05Units = { unitA, unitB, user, noteA, noteB, titleB: `J05 unit B ${run}` }; saveState();
+    return { checks: { unitsCreated: Boolean(root && unitA && unitB), userCreated: Boolean(user.userId), scopedRoleGiven: user.grantStatus < 300, // [2026-12-31 07:44 PM Johnny Chu - Chu Hoàng Anh] OB-L3 J05 review — a check reads the answer, never a constant
+       noteA: Boolean(noteA), noteB: Boolean(noteB) },
+      detail: `units ${unitA} (A), ${unitB} (B) under ${root}; user ${user.userId} main role ${UNIT_MAIN_ROLE} + ${state.j05.role} for unit A; notes ${noteA} (A), ${noteB} (B)` };
+  });
+  await J.step('own-scope', ['two-scopes'], async () => {
+    const u = state.j05Units, r = await unitReads(await unitSession(), u);
+    return { checks: { getA200: r.ga.status === 200 && String(idOf(r.ga.json)) === String(u.noteA), listHasA: r.ids.includes(String(u.noteA)), listOnlyUnitA: r.ids.length > 0 && !r.ids.includes(String(u.noteB)) },
+      detail: `GET A → ${r.ga.status}; list → ${r.l.status} ids [${r.ids.join(', ')}] (A ${u.noteA}, B ${u.noteB})` };
+  });
+  await J.step('other-scope-refused', ['two-scopes'], async () => {
+    const u = state.j05Units, r = await unitReads(await unitSession(), u);
+    const refused = r.gb.status === 404 || r.gb.status === 403, disclosed = r.gb.text.includes(u.titleB);
+    return { refused: refused && !disclosed, checks: { refused404or403: refused, notDisclosed: !disclosed }, detail: `GET B as the unit-A user → ${r.gb.status} ${r.gb.body?.error?.code ?? ''}; B's title ${disclosed ? 'IN' : 'not in'} the answer`.trim() };
+  });
   await J.step('protected-field-refused', [], async () => {
     if (!state.serverPid) throw new Error('no running app from J01');
     const token = await ownerSession();
@@ -532,7 +597,7 @@ async function j06(J) {
     const deniedAgain = re.length > 0 && re.every((r) => Object.values(r.checks).every(Boolean));
     return {
       checks: { stopped, readyAgain: Boolean(st.ready), recordWrittenBeforeStop: w.status < 300, recordsUnchanged: before.length > 0 && JSON.stringify(before) === JSON.stringify(after), j03RecordsPresent: Boolean(state.j03?.id) && after.some((x) => x === `${state.j03.id}:${state.j03.title}`), j05DenialsUnchanged: deniedAgain },
-      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? `${state.j03.id} ${after.some((x) => x === `${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing'} after the restart` : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check${re.length ? `: ${re.map((r) => r.detail).join(' | ')}` : ''}; the J05 unit denials are not re-checked: ${UNITS_WAIT}`,
+      detail: `started again with \`npm run up\` (the README's start: bootstrap, doctor, main.mjs); stopped ${stopped}; ${st.ready || `no READY (exit ${st.exit}): ${tail(st.log, 200)}`}; ${before.length} hello.note record(s) before, ${after.length} after, same ${JSON.stringify(before) === JSON.stringify(after)}; J03 record ${state.j03?.id ? `${state.j03.id} ${after.some((x) => x === `${state.j03.id}:${state.j03.title}`) ? 'present' : 'missing'} after the restart` : 'none (J03 did not run first)'}; J05 left ${denials.length} denial(s) to re-check${re.length ? `: ${re.map((r) => r.detail).join(' | ')}` : ''}; the J05 unit-scope denial (state.j05Units) is not re-checked after the restart`,
     };
   });
   await J.step('doctor', [], async () => {

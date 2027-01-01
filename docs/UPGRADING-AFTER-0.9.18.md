@@ -14,6 +14,7 @@ copy of production before you switch.
 
 1. Replace every `replace-with…` value in your `.env` before starting in production (§1).
 2. Run `migrate` before you start the new server, or writes are refused until you do (§2).
+2b. <!-- [2026-12-31 09:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 --> Multi-site apps with `migrateExtras`: pass `migratePending` too, or every `site migrate` run takes every site through backup and the upgrading window (§2b).
 3. Add a `-- bizcity:destructive-reviewed <reason>` line to any pending migration that drops data (§3).
 3a. <!-- [2026-12-31 07:52 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-344 --> A module migration that runs `SET ROLE` / `RESET ROLE` / `SET SESSION AUTHORIZATION` / `set_config('role', …)` is refused with `MODULE_MIGRATION_ROLE_SWITCH`: move that step out of the module (§3a).
 4. Check administrators and approvers under the new authorization rules (§4–§6).
@@ -61,6 +62,17 @@ constraints, defaults, or a temporary table created in the same file is not coun
 `migrate apply --dry-run` now exits 1 when the real apply would.
 
 **What to do:** run `bizcity migrate plan` against your pending files and add the marker where the drop is intended.
+
+### 2b. Multi-site: `site migrate` runs every site until the app passes `extraPending` (L-381)
+
+<!-- [2026-12-31 09:42 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 (module case) -->
+> **Breaking for every multi-site app that passes `migrateExtras` / `extra`.** Until you add the probe, **each** `site migrate` run takes **every** site through backup, the upgrading window (503 `SITE_UPGRADING` for the drain time) and your `extra` step, even when nothing is pending.
+
+- **Why.** `migrateSites` used to call a site up to date when its newest applied core file had the newest file's name. A module migration your app added (core unchanged) never ran on any site, and a core file numbered below the newest one was skipped too, without a word.
+- **Now.** Each site's own database is asked what is pending. For core files that needs nothing from you. For module files, core cannot see inside `extra`, so without a probe it treats them as unknown: the site result carries `reason: 'MODULE_PENDING_UNKNOWN'` and the report has `notes: [{ code: 'MODULE_PENDING_UNKNOWN', hint }]` (the CLI prints it).
+- **What to do.** Pass the probe next to the step: `runSiteCli(argv, { migrateExtras, migratePending })`, or `migrateSites({ extra, extraPending })`. `migratePending(url)` returns the module files still pending on that database; build it from `pendingModuleMigrations(key, dir, { connectionString: url })` (read-only, same names and order as `runModuleMigrations`) for each module your `extra` runs.
+- **Also.** Number a new migration above the newest file of its folder on main; the gate (`kiem-so-migration`) refuses a lower number.
+- Test: `packages/platform/test/l381-site-late-migration.test.mjs`.
 
 ### 3a. A module migration may not switch role (L-344)
 
@@ -133,6 +145,7 @@ login. No migration.
 | <!-- [2026-12-31 03:57 AM Johnny Chu - Chu Hoàng Anh] OB-L2 UPGRADE-NOTES L-318 placement --> The lock digest leaves out an installed module that the app imports but does not pass to `createServer` (L-318). Only that case changes `bizcity.lock.json`, once; production then refuses to start with `UAR_LOCK_DRIFT` until the lock is rebuilt. Every other single-server app keeps a byte-identical digest. | #1322 | rebuild the lock once from reviewed sources and commit it (Security fixes, L-318) |
 | <!-- [2026-12-31 04:23 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 --> The runtime pool has time limits, each set in env (0 = off): `DB_CONNECT_TIMEOUT_MS` **5000** (connect a new connection or wait for a free one, plus the per-checkout RLS reset), `DB_STATEMENT_TIMEOUT_MS` **60000** (PostgreSQL `statement_timeout` on every runtime connection), `DB_QUERY_TIMEOUT_MS` **0** (client-side cap per query, opt-in), `DB_READY_TIMEOUT_MS` **5000** (readiness). Past a limit, a request answers 503 `NOT_READY` `DB_TIMEOUT`, and so does a statement cancelled by `statement_timeout` (57014, was 500). Before, a database that stopped answering made requests and `/system/health/ready` wait forever (L-324). A subscriber or job with `timeoutMs` keeps its own limit (up to 15 min). | #1327 | a handler that runs SQL longer than 60 s: set `timeoutMs` on it, or raise `DB_STATEMENT_TIMEOUT_MS`; under heavy load with a small pool, raise `DB_CONNECT_TIMEOUT_MS` |
 | <!-- [2026-12-31 04:59 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 --> `server.status().state` and readiness `data.state` now follow each readiness check, READY ⇄ DEGRADED as the contract says. Before, they kept the result of the check made at start: an app started during a database outage reported DEGRADED for life, and one that lost its database later reported READY (L-329). | #1334 | if you alert on DEGRADED, expect it to clear on its own |
+| <!-- [2026-12-31 02:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 --> The server checks its own readiness in the background every `READY_TICK_MS` (default **30000** ms, `0` = off), so `server.status().state` follows the database (READY ⇄ DEGRADED) even when nothing polls `/system/health/ready`. Each tick runs the same bounded check (up to `DB_READY_TIMEOUT_MS`) and the app's `readinessChecks`; ticks never overlap and stop on `close()` (L-345). | this PR | an app with expensive `readinessChecks` or many idle instances: raise `READY_TICK_MS`, or set `0` to keep the old behaviour |
 | <!-- [2026-12-31 06:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 --> When PostgreSQL has no free connection slot (SQLSTATE 53300 `too_many_connections`), a request answers 503 `NOT_READY` with reason `DB_TOO_MANY_CONNECTIONS` and a remedy instead of 500 `INTERNAL_ERROR` (L-380). Readiness answers 503 `database: fail` as before. | this PR | a client or monitor that treated 500 as "database full of connections": read 503 `DB_TOO_MANY_CONNECTIONS`; a retry is safe |
 | <!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 --> Sign-in, token, forgot-password and register throttles, the failure counters and locks of sign-in and step-up, and the revoke of a reused refresh family run on a small per-site side pool (`sideDb`, 2 connections, same login, wait bounded by `DB_CONNECT_TIMEOUT_MS` or 5 s when it is 0) instead of a second connection of the runtime pool. About as many sign-ins at once as the pool has connections no longer starve it on a healthy database (L-382). A pool wait past the limit now always answers 503 `DB_TIMEOUT`, never a bare 500 (L-383). | this PR | <!-- [2026-12-31 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — connection budget --> each instance opens up to 2 more PostgreSQL connections per site; count them in `max_connections`. Budget per instance: runtime pool 10 + side 2 + system 2 (system only when the runtime login is not a member of the system role, H1) = 14. Per site in multi-site mode: `SITE_POOL_MAX` 4 + side 2 + system 2, so the worst case is sites × 8 + 14 (plus the control pool, 4). Side connections close after 10 s idle (`application_name` `bizcity-side`), so a quiet site holds 0 of them. No free side connection ⇒ sign-in answers 503 `DB_TIMEOUT` (retry) and is never let through uncounted |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
@@ -242,11 +255,16 @@ have them, and the command then fails with `UAR_STATE pg_dump failed (exit -1)` 
 has a **Back up and restore** section: the exact install commands for the client tools of the server's major version, then backup, check,
 verify and restore, copy-tested in a clean `node:24` bookworm container (`packages/server/test/backup-guide.test.mjs`).
 
-**Known gap (compose):** the compose image has neither the CLI nor the PostgreSQL client tools. Until a backup service ships, the README
-gives a raw `pg_dump` / `pg_restore` inside the `db` container. That dump has no manifest, no sha256 check and no schema or row-count
-reconciliation; for those, run `instance backup` from a machine with the CLI and the client tools.
+**Compose: the `backup` service (OB-L2 COMPOSE-BACKUP).**
+<!-- [2026-12-31 07:18 PM Johnny Chu - Chu Hoàng Anh] OB-L2 COMPOSE-BACKUP — the compose known gap is closed by a backup service (backup option B) -->
+The template now has a `backup` service in the `backup` profile, built from a new Dockerfile stage `backup` (the CLI plus the PostgreSQL
+client tools of the compose server's major, `ARG PG_MAJOR`). `docker compose run --rm backup instance backup | check | verify` gives the
+full flow (manifest, sha256 check, restore + reconciliation) with no tools on the host; backups live in the named volume `backups`. The raw
+`pg_dump` stopgap is gone. The README blocks are run as written against a real compose stack by `packages/server/test/backup-guide.test.mjs`.
 
-**What to do:** install the client tools where backups run, or use the compose stopgap knowing what it does not check.
+**What to do:** on a host, install the client tools where backups run. Apps made from an older template that run in compose: copy the
+`backup` stage of `Dockerfile`, the `backup` service and `backups` volume of `compose.yaml`, and add `backups/` to `.gitignore` and
+`.dockerignore`. Keep `PG_MAJOR` equal to the major of the `db` image.
 
 ### 15. User administration and roles are mounted with sign-in (#1293); console Users and Roles screens (#1298, #1300)
 
@@ -338,7 +356,31 @@ re-save them from the screen.
 <!-- [2026-12-31 08:39 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 -->
 `createHttpCall` (and `createApiClient`, which uses it) now records every error response in `khoMaTraCuu` of `@bizcity/web-shell/ma-tra-cuu-model`: the last 5 errors of the tab, codes only (no server message, no request body), in memory. The Bàn soi error badge reads it. `CallError` gains an optional `traceId` (the error envelope always had it; the client dropped it), so a caught error can open its trace. Nothing to change in an app. An app that keeps its own recent-error store (open-ketoan `lib/maTraCuu.ts`) can switch to the core one after the release that ships the badge.
 
-### 20. Bàn soi error badge replaces the floating lookup-code tray (S006-I6-MTC)
+### 20. Apps that load modules in `extend`: installed modules stay on (L-393)
+
+<!-- [2027-01-01 02:48 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off -->
+Since L-318 / L-323 a server treated a module installed in `module_registry` that it did not load itself as off: its screens, menu and entities were hidden and its actions answered 403 `MODULE_DISABLED`. An app that loads its own modules inside `createServer({ extend })` (open-ketoan's phân hệ) was hit on every request. A server with `extend` no longer does that, as in 0.9.18. Still off: a module you passed in `modules` that could not load (not installed, hash mismatch), and a module only another `createServer` in the same process loaded. Nothing to change in an app. A server without `extend` keeps the L-318 rule: an installed module whose code you import but do not pass to `createServer` is off.
+
+<!-- [2027-01-01 02:54 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 — khoảng hở còn lại (OB-L0) -->
+**Remaining gap.** With `extend`, a module that is installed but that your app does not load is no longer reported off: if its code is imported, its screens and entities may still show, and its actions are not refused as `MODULE_DISABLED`. If you use `extend`, load every installed module or uninstall it (`bizcity module uninstall <key>`). Open follow-up: `extend` apps tell the core which modules they loaded, so the core can switch the rest off again.
+
+### 21. Sync pull no longer waits on transactions of other databases on the same server (L-390)
+
+<!-- [2026-12-31 10:16 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-390 -->
+The pull feed (`/api/v1/sync/:axis`, `pullAxis`) sends only change-log rows that can no longer be overtaken. It used to decide that with the
+snapshot xmin, which PostgreSQL computes over the **whole server**: an open transaction in any other database (another site of a multi-site
+install, a migration, a forgotten `psql` session) held every site's feed, and the change-log clean-up, until it ended. Nothing was lost; sync
+just stood still.
+
+The feed now uses a floor per database (`SETTLED_FLOOR_SQL` in `core/sync/pull.ts`): the oldest transaction still running in the
+statement's snapshot, ignoring transactions that a session of another database holds. A transaction of this database still holds the feed,
+exactly as before, so no row can be skipped.
+
+**Nothing to change.** The floor reads `pg_locks`, `pg_stat_activity.datname` and `pg_prepared_xacts`, which every role can read in
+a default PostgreSQL. If your server hides them (custom `REVOKE` on those views), the other databases' transactions are not recognised and the
+feed simply waits for them, as it did before this change.
+
+### 22. Bàn soi error badge replaces the floating lookup-code tray (S006-I6-MTC)
 
 <!-- [2026-12-31 09:56 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B -->
 Nothing to change if the app renders `OpenSilkFooter`: the badge and the tray come with it. An app that drew its own floating lookup-code tray (open-ketoan `MaTraCuu.tsx`) shows two of them until it removes its own; open-ketoan does that after the release (S006-I6-MTC B7). To add a row action such as "Bàn điều tra" (shown only to people with `devtools:read`), call once at start-up:
@@ -417,6 +459,16 @@ Actions are keyed by `label`: calling it again with the same label replaces that
   - *Limit:* with `DB_SET_ROLE` from the owner login, the runtime connection is still the owner's session, so injected SQL can `RESET ROLE` back to the owner. Only a separate runtime login closes that, as §10 already says.
   - *Note:* with a separate runtime login, the scoped work runs in its own transaction on the system login, not inside the caller's transaction. Core callers either only read there (key, token and session lookups by hash, metrics) or do all their writes inside `fn` (dispatcher, clock, peer delivery, secrets rotation). An `app:` reason that writes through `fn` and expects the caller's transaction to roll back with it must do that work inside `fn`.
   - Tests: `packages/platform/test/rls-system-role.test.mjs` (Postgres as `oc_app`, a separate runtime login, its `_sys` login, role missing) and `packages/platform/test/rls-system-role-lifecycle.test.mjs` (owner without `CREATEROLE`, a 63-byte database name, drop / down / purge leave 0 roles).
+
+<!-- [2026-12-31 06:21 PM Johnny Chu - Chu Hoàng Anh] OB-L3 BACKUP-C (L-333) -->
+- **Instance backup reads every tenant under FORCE row security, and proves its own counts (L-333).**
+  - *What broke:* core tables have `FORCE ROW LEVEL SECURITY`, so the README's migrate login (an owner, not a superuser) is under row security too. `bizcity instance backup` stopped at the first such table ("query would be affected by row-level security policy"). A tool set that turned row security on without the scope wrote a backup with the system rows only, and its manifest counted the same few rows, so nothing noticed.
+  - *Now:* `pg_dump` runs with `--enable-row-security` and `bizcity.tenant_scope = all`. The scope is set only in the environment (`PGOPTIONS`) of that one `pg_dump` child, never logged and never in a shared environment. Per-table row counts are taken in system scope, as the connecting login, on the same snapshot as the dump. The rows inside the dump file are then counted (`pg_restore --data-only`) and compared table by table. Any difference refuses the backup with `UAR_BACKUP_INVALID BACKUP_ROW_COUNT` and the dump is deleted. That includes a dump with 0 tenant rows when the database has some. Restore counts again in system scope after the restore. On the target it creates the database's system role (0042) when the login is not a superuser.
+  - **Who may back up now:** the database owner, or another login that is a member of the database's system role (`SELECT public.bizcity_system_role();`). `migrate` makes the owner a member. Any other login stops before the dump with `UAR_STATE BACKUP_SYSTEM_SCOPE` and the `GRANT` to run. A superuser or `BYPASSRLS` login reads every row and is not checked. Restore and `instance verify` need a login with `CREATEROLE` (or a superuser), because the system role belongs to each database name.
+  - **Custom pg tools** (`tools` / `toolsModule`): give `pg_dump` the same two settings, and add `dumpRows(file)`. A tool set without `dumpRows` can back up only as a superuser / `BYPASSRLS` login; otherwise the backup stops with `UAR_BACKUP_INVALID BACKUP_COUNT_UNPROVEN`.
+  - `instance verify` drops the scratch database's system role with the scratch database.
+  - Not changed: site backups (`site-backup`, multi-site) keep their own tools; they are not part of this fix.
+  - Test: `packages/server/test/backup-rls-owner.test.mjs` (Postgres, the README owner with `CREATEROLE`, two tenants). It is red on main at the silent-loss case (a dump with 0 tenant rows was written as a backup) and green after.
 
   <!-- [2026-12-31 03:43 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server -->
 - **The lock covers only the modules this server runs (L-318, #1322, 45ed0e4c).**

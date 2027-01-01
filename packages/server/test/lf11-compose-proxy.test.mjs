@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -18,6 +18,8 @@ import https from 'node:https';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { freePort, withPortRetry } from '../../platform/test/_port-retry.mjs';
+import { STACKS, sweepStale, teardownOnce } from './fixtures/compose-stack.mjs';
+import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -31,6 +33,12 @@ const ossl = spawnSync('openssl', ['version'], { encoding: 'utf8' });
 const skip = docker.status !== 0 ? `no Docker here (${(docker.stderr || docker.error?.message || '').trim().split('\n')[0].slice(0, 120)})`
   : (ossl.error || ossl.status !== 0) ? 'no openssl here — the test makes its own self-signed certificate' : false;
 
+// [2026-12-31 09:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-381 PR (OB-L0 2026-12-31: a stack of this test ran 3 h, Docker ran out of subnets) — teardown that also survives a
+//   killed run. finally covers a failing test; a run killed before finally (timeout of the caller, Ctrl+C, SIGTERM) is covered by the exit / signal hook,
+//   and a run killed hard (SIGKILL) by the sweep at the next start: a stack of THIS test (project oclf11cpx<6 hex>) older than 2 h is taken down.
+// [2026-12-31 09:55 PM Johnny Chu - Chu Hoàng Anh] OB-L4 (OB-L0) — only stacks that are this test's by project prefix AND working dir (fixtures/lf11-own-stack.mjs, unit-tested)
+// [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — sweepStale / teardownOnce moved unchanged to fixtures/compose-stack.mjs, shared by every compose test
+
 function send(mod, opts, body) {
   return new Promise((res, rej) => {
     const r = mod.request(opts, (x) => { let b = ''; x.setEncoding('utf8'); x.on('data', (d) => { b += d; }); x.on('end', () => res({ status: x.statusCode, headers: x.headers, body: b })); });
@@ -41,6 +49,8 @@ function send(mod, opts, body) {
 }
 
 test('LF-11 compose: behind a TLS proxy the README advice (trust the compose gateway) gives each client its own address in sessions and in the login throttle', { skip, timeout: 1_800_000 }, async (t) => {
+  const swept = sweepStale(STACKS.lf11); // [2026-12-31 09:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 — stacks of earlier killed runs
+  if (swept.length) t.diagnostic(`took down stale stacks of earlier runs: ${swept.join(', ')}`);
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-lf11-cpx-')));
   assert.ok(!within(tmp, REPO));
   const app = path.join(tmp, 'app');
@@ -48,7 +58,8 @@ test('LF-11 compose: behind a TLS proxy the README advice (trust the compose gat
   const vendor = path.join(app, 'vendor');
   const pack = spawnSync(process.execPath, [path.join(REPO, 'tools', 'dong-goi.mjs'), VER, vendor, '--goc', 'file:/app/vendor/'], { cwd: REPO, encoding: 'utf8', timeout: 400_000 });
   assert.equal(pack.status, 0, `packing the core failed: ${(pack.stdout + pack.stderr).slice(-1500)}`);
-  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server)-/.test(f)) rmSync(path.join(vendor, f));
+  // [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 CATALOG-TARBALL (L-334) — keep the core tarballs the app needs, read from package.json (was a hand list without catalog)
+  keepCoreTarballs(vendor, JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8')).dependencies);
   const pj = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'));
   for (const k of Object.keys(pj.dependencies).filter((d) => d.startsWith('@bizcity/'))) pj.dependencies[k] = `file:./vendor/${k.replace('@bizcity/', 'bizcity-')}-${VER}.tgz`;
   delete pj.devDependencies;
@@ -82,6 +93,8 @@ test('LF-11 compose: behind a TLS proxy the README advice (trust the compose gat
   };
 
   let proxy;
+  // [2026-12-31 09:43 PM Johnny Chu - Chu Hoàng Anh] OB-L4 — the stack comes down from finally, or from the exit / signal hook if the run is cut short
+  const teardown = teardownOnce(() => { dc(['down', '-v'], 300_000); spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' }); rmSync(tmp, { recursive: true, force: true }); });
   try {
     const up = await upOn(['up', '-d', '--build']);
     assert.equal(up.status, 0, `compose up failed: ${(up.stdout + up.stderr).slice(-3000)}`);
@@ -151,8 +164,6 @@ test('LF-11 compose: behind a TLS proxy the README advice (trust the compose gat
     assert.notEqual(b.status, 429, `client B behind the same proxy is not throttled: ${b.body}`);
   } finally {
     if (proxy) await new Promise((r) => proxy.close(r));
-    dc(['down', '-v'], 300_000);
-    spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' });
-    rmSync(tmp, { recursive: true, force: true });
+    teardown();
   }
 });

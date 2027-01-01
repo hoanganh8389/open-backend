@@ -250,10 +250,24 @@ async function readyWithin(run: () => Promise<{ ok: boolean; checks: Record<stri
     return { ok: false, checks: { database: `fail: DB_TIMEOUT readiness did not finish in ${penv.DB_READY_TIMEOUT_MS} ms — the database is not answering` } };
   }
 }
+// [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: background readiness tick. A setTimeout chain (the next tick is armed only after the previous one settles ⇒ never two at once),
+//   unref'd (never keeps the process alive), stopped by the returned function. Errors are swallowed: the probe itself maps a failure to DEGRADED via readinessEvent.
+function startReadyTick(everyMs: number, probe: () => Promise<unknown>): () => void {
+  if (!(everyMs > 0)) return () => {};
+  let timer: NodeJS.Timeout | null = null;
+  let stopped = false;
+  const arm = (): void => { if (stopped) return; timer = setTimeout(() => { timer = null; probe().catch(() => {}).finally(arm); }, everyMs); timer.unref(); };
+  arm();
+  return () => { stopped = true; if (timer) clearTimeout(timer); timer = null; };
+}
 // [2026-12-31 04:41 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LEAN-DB-TIMEOUT — the readiness database check's label: a checkout past DB_CONNECT_TIMEOUT_MS reads as DB_TIMEOUT (L-324), anything else as its code or message
+// [2026-12-31 10:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 gap — SQLSTATEs the core already names on requests (core/http) get the same reason code in readiness,
+//   so the public 503 carries it (reasons + reason) instead of a bare 'fail': 53300 no connection slot, 53100 disk full, 57014 statement cancelled by its limit.
+const DB_FAIL_REASON: Readonly<Record<string, string>> = { BIZCITY_DB_TIMEOUT: 'DB_TIMEOUT', 57014: 'DB_TIMEOUT', 53300: 'DB_TOO_MANY_CONNECTIONS', 53100: 'DB_DISK_FULL' };
 function dbFailLabel(e: unknown): string {
   const code = (e as { code?: string }).code;
-  return code === 'BIZCITY_DB_TIMEOUT' ? `fail: DB_TIMEOUT ${(e as Error).message}` : `fail: ${code ?? (e as Error).message}`;
+  const reason = code ? DB_FAIL_REASON[code] : undefined;
+  return reason ? `fail: ${reason} ${code === 'BIZCITY_DB_TIMEOUT' ? '' : `(${code}) `}${(e as Error).message}` : `fail: ${code ?? (e as Error).message}`;
 }
 const resolveProfile = (p?: 'production' | 'dev'): 'production' | 'dev' => p ?? (process.env.NODE_ENV === 'production' ? 'production' : 'dev');
 
@@ -359,7 +373,9 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
   const quietRequests = quietRequestsOf(opts, Fastify);
   const app: FastifyInstance = Fastify({ logger: loggerOpt, genReqId, ...quietRequests });
   // [2026-12-31 03:39 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server — this server's own module record: its registry index and lock digest leave out modules only another server in the process loaded
-  core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, registry ? [...registry.keys()] : []); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
+  // [2027-01-01 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off — with `extend` the app may load modules itself (open-ketoan's phân hệ: installed, never
+  //   passed to createServer), so "installed but not loaded by this server" no longer makes them off there; planned-but-unloaded and loaded-only-by-another-server stay off
+  core.recordServerModules(app, okMods.map((m) => m.manifest.key), unloadedKeys, installedOff(opts, registry)); // [2026-12-31 03:41 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-318 registry-per-server (a)
   app.addHook('onClose', async () => { core.releaseServerModules(app); });
   // [2026-12-08 11:55 PM Johnny Chu - Chu Hoàng Anh] S046-15 — lượt D1b: SDK OpenTelemetry là phụ thuộc tuỳ chọn; thiếu gói thì truy vết tắt êm — báo một dòng cảnh báo lúc khởi động (log app, hoặc cảnh báo tiến trình khi log tắt).
   const tracingOff = opts.tracing !== false ? core.tracingSdkMissing() : null;
@@ -453,6 +469,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
 
   let closed = false;
   let stopEvents: (() => Promise<void>) | null = null;
+  let stopTick: () => void = () => {}; // [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: background readiness tick, stopped first in close()
   const handle: ServerHandle = {
     app,
     async start({ port = Number(process.env.PORT ?? 4100), host = process.env.HOST ?? '127.0.0.1' } = {}) {
@@ -466,6 +483,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
       boundUrl = boundUrlOf(app);
       move('started');
       await boundedReadiness(); // [2026-12-31 04:56 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 8 — sets READY / DEGRADED itself (readinessEvent)
+      // [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: READY_TICK_MS (default 30000, 0 = off) keeps state() following the database with no outside probe
+      if (!closed) stopTick = startReadyTick((await import('@bizcity/platform/config/env')).env.READY_TICK_MS, () => (closed ? Promise.resolve() : boundedReadiness()));
       // [2026-12-30 11:50 PM Johnny Chu - Chu Hoàng Anh] OB-L3 READY-SCHEMA-PENDING — say it once at start; the app's own "READY <state>" line follows
       if (schemaHold) warnSchemaHold(app, loggerOpt, schemaHold);
     },
@@ -475,6 +494,7 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
     async close() {
       if (closed) return;
       closed = true;
+      stopTick(); // [2026-12-31 02:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 11 — L-345: no readiness tick after close
       if (state === 'READY' || state === 'DEGRADED') move('drain');
       // [2026-12-06 01:10 AM Johnny Chu - Chu Hoàng Anh] UAR-01b — thứ tự đóng (rút từ open-ketoan main.ts): thôi nhận việc ⇒ dừng sự kiện và chờ việc đang chạy ⇒ đóng HTTP ⇒ gửi nốt span ⇒ đóng pool.
       await stopEvents?.().catch(() => {}); stopEvents = null;
@@ -492,6 +512,8 @@ export async function createServer(opts: CreateServerOptions = {}): Promise<Serv
 //   Each body is moved verbatim; the order of side effects (imports, closeDb, throws, warnings) is the same as before.
 type Core = Awaited<ReturnType<typeof loadCore>>;
 type Registry = Awaited<ReturnType<Core['readRegistry']>>;
+// [2027-01-01 02:46 AM Johnny Chu - Chu Hoàng Anh] OB-L1 L-393 extend-modules-off — installed modules that count as off for this server when it did not load them
+const installedOff = (opts: { extend?: unknown }, registry: Registry | undefined): string[] => (opts.extend || !registry ? [] : [...registry.keys()]);
 type Checks = Record<string, string>;
 type NotLoaded = { key: string; source: 'static' | 'artifact'; version?: string; sha256?: string; reason: string };
 interface ModuleCtx { root?: string; production: boolean; decideLoad: Core['decideLoad']; hashModuleDir: Core['hashModuleDir']; moduleDirEscapes: Core['moduleDirEscapes'] }
@@ -765,8 +787,10 @@ function readyReasons(checks: Checks) {
   return Object.keys(reasons).length ? { reasons } : {};
 }
 // [2026-12-31 04:09 AM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 7 — the reason of a 503: a pending schema, then a readiness that ran out of time (L-324); the later key wins as before
+// [2026-12-31 10:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 slice 12 gap — any database reason of dbFailLabel, not only DB_TIMEOUT
 function notReadyReason(schemaHold: string | null, checks: Checks): { reason?: string } {
-  return { ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}), ...(checks.database?.startsWith('fail: DB_TIMEOUT') ? { reason: 'DB_TIMEOUT' } : {}) };
+  const db = /^fail: (DB_[A-Z_]+)\b/.exec(checks.database ?? '')?.[1];
+  return { ...(schemaHold ? { reason: 'UAR_SCHEMA_PENDING' } : {}), ...(db ? { reason: db } : {}) };
 }
 
 // [2026-12-05 11:30 PM Johnny Chu - Chu Hoàng Anh] UAR-02c / UAR-AT-08 / AUTHZ-A5 — after extend: the registry digest of THIS server, its lock check, unguarded routes and key collisions.

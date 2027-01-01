@@ -6,13 +6,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 // [2026-12-30 11:17 PM Johnny Chu - Chu Hoàng Anh] L-305 — `compose up` công bố APP_PORT: cổng bị giành ⇒ đổi APP_PORT trong .env, up lại (tối đa 5 lần), có dòng log
 import { freePort, withPortRetry } from '../../platform/test/_port-retry.mjs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keepCoreTarballs } from './fixtures/core-tarballs.mjs';
+import { STACKS, sweepStale, teardownOnce } from './fixtures/compose-stack.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -24,6 +26,7 @@ const docker = spawnSync('docker', ['info', '--format', '{{.ServerVersion}}'], {
 const skip = docker.status !== 0 ? `Docker không chạy (${(docker.stderr || docker.error?.message || '').trim().split('\n')[0].slice(0, 120)})` : false;
 
 test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD, down/up giữ dữ liệu', { skip, timeout: 1_800_000 }, async () => {
+  sweepStale(STACKS.obt15); // [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — stacks of earlier killed runs of this test
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'oc-ob15-')));
   assert.ok(!within(tmp, REPO));
   const app = path.join(tmp, 'app');
@@ -31,7 +34,8 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
   const vendor = path.join(app, 'vendor');
   const pack = spawnSync(process.execPath, [path.join(REPO, 'tools', 'dong-goi.mjs'), VER, vendor, '--goc', 'file:/app/vendor/'], { cwd: REPO, encoding: 'utf8', timeout: 400_000 });
   assert.equal(pack.status, 0, `đóng gói lõi hỏng: ${(pack.stdout + pack.stderr).slice(-1500)}`);
-  for (const f of readdirSync(vendor)) if (!/^bizcity-(contracts|platform|module-sdk|server)-/.test(f)) rmSync(path.join(vendor, f)); // image chỉ cần lõi chạy
+  // [2026-12-31 09:18 PM Johnny Chu - Chu Hoàng Anh] OB-L3 CATALOG-TARBALL (L-334) — keep the core tarballs the app needs, read from package.json (was a hand list without catalog)
+  keepCoreTarballs(vendor, JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8')).dependencies);
   const pj = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'));
   for (const k of Object.keys(pj.dependencies).filter((d) => d.startsWith('@bizcity/'))) pj.dependencies[k] = `file:./vendor/${k.replace('@bizcity/', 'bizcity-')}-${VER}.tgz`;
   delete pj.devDependencies; // CLI (doctor) không vào image
@@ -45,6 +49,8 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
   const project = `obt15${randomBytes(3).toString('hex')}`;
   const image = `${project}-app:local`;
   const dc = (args, timeout = 900_000) => spawnSync('docker', ['compose', '-p', project, ...args], { cwd: app, encoding: 'utf8', timeout, env: { ...process.env, APP_IMAGE: image } });
+  // [2027-01-01 12:26 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-388 (finding 2) — the stack comes down from finally, or from the exit / signal hook if the run is cut short
+  const teardown = teardownOnce(() => { dc(['down', '-v'], 300_000); spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' }); rmSync(tmp, { recursive: true, force: true }); });
   const times = {};
   const t = async (name, fn) => { const s = Date.now(); try { return await fn(); } finally { times[name] = Math.round((Date.now() - s) / 100) / 10; } };
   let base = `http://127.0.0.1:${port}/api/v1`;
@@ -130,8 +136,6 @@ test('OB15-R2 compose: build image, Postgres + app, healthy, owner sign-in, CRUD
     assert.deepEqual(list2.map((x) => x.title), ['Updated before restart'], 'dữ liệu còn sau down/up');
     console.log(`OB15 compose times (s): ${JSON.stringify(times)}`);
   } finally {
-    dc(['down', '-v'], 300_000);
-    spawnSync('docker', ['image', 'rm', '-f', image], { encoding: 'utf8' });
-    rmSync(tmp, { recursive: true, force: true });
+    teardown();
   }
 });
