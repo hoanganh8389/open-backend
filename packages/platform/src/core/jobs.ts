@@ -217,7 +217,8 @@ function defineCronSchedule(def: ScheduleDef, every: CronEvery, calendar?: Sched
       // [2027-01-01 05:37 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 — lượt đồng hồ giờ còn chờ từ trước khi nâng cấp: chạy như cũ.
       if (calendar && e.type === HOURLY) return runLegacyHourly(def, calendar, ctx, e);
       const slot = String(d.slot ?? '');
-      if (calendar && d.kind === 'catch-up' && await ranOnLegacyClock(ctx, def.id, slot)) return;
+      // [2027-01-01 06:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — hai điều kiện bỏ lượt bù của lịch có giờ gom một hàm (độ phức tạp của handle)
+      if (calendar && d.kind === 'catch-up' && await skipCalendarCatchUp(ctx, { consumer: def.id, eventId: e.id, slot, slotAt: d.at ?? e.occurredAt })) return;
       return def.handle(ctx, { kind: d.kind === 'catch-up' ? 'catch-up' : 'clock', date: slot.slice(0, 10), hour: Number(slot.slice(11, 13)), minute: Number(slot.slice(14, 16)), slot, at: d.at ?? e.occurredAt, by: 'clock' });
     },
   });
@@ -244,6 +245,21 @@ async function ranOnLegacyClock(ctx: SubscriberContext, consumer: string, slot: 
   const r = await sql<{ n: number }>`
     SELECT 1 AS n FROM event_outbox o JOIN event_deliveries d ON d.event_id = o.id AND d.consumer = ${consumer}
      WHERE o.tenant_id = ${ctx.tenantId} AND o.dedupe_key = ${`${HOURLY}:${slot.slice(0, 13)}`} AND d.status = 'done' LIMIT 1`.execute(ctx.tx);
+  return r.rows.length > 0;
+}
+
+// [2027-01-01 06:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — lượt bù của lịch có giờ bị bỏ khi đường đồng hồ giờ cũ đã chạy lượt đó (ngày nâng cấp), hoặc khi lịch chưa được biết ở
+//   đơn vị trước lượt đó (bản cài mới / đơn vị mới khởi động sau giờ chạy: không chạy bù lượt của hôm đó).
+async function skipCalendarCatchUp(ctx: SubscriberContext, { consumer, eventId, slot, slotAt }: { consumer: string; eventId: string; slot: string; slotAt: string }): Promise<boolean> {
+  return await ranOnLegacyClock(ctx, consumer, slot) || !(await knownBeforeSlot(ctx, consumer, eventId, slotAt));
+}
+
+// [2027-01-01 06:07 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) — lịch đã nhận một sự kiện đồng hồ (giờ cũ hoặc lượt cron) có mốc `at` không muộn hơn lượt này chưa (trừ chính sự kiện đang giao).
+async function knownBeforeSlot(ctx: SubscriberContext, consumer: string, eventId: string, slotAt: string): Promise<boolean> {
+  const r = await sql<{ n: number }>`
+    SELECT 1 AS n FROM event_deliveries d JOIN event_outbox o ON o.id = d.event_id
+     WHERE d.consumer = ${consumer} AND d.tenant_id = ${ctx.tenantId} AND d.event_id <> ${eventId}::uuid
+       AND o.data ? 'at' AND (o.data->>'at')::timestamptz <= ${slotAt}::timestamptz LIMIT 1`.execute(ctx.tx);
   return r.rows.length > 0;
 }
 

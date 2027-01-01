@@ -61,3 +61,17 @@ test('L-397 upgrade: a slot the old hourly path already ran is not run again as 
   await dongHo('2026-12-12T03:00:00Z'); // 10:00 Sat: the old delivery runs, then the catch-up sees it done
   assert.deepEqual(cua('l397.chin-gio').filter((x) => x.includes('2026-12-12')), ['clock 2026-12-12 9'], 'the old delivery runs once, no catch-up on top');
 });
+
+// [2027-01-01 06:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option: no catch-up before the schedule is known) — a tenant whose
+//   first tick comes after the slot (fresh install started at 10:00) does not run that slot late; a slot missed after the schedule
+//   has received a clock event before it still runs once late.
+test('L-397 fresh start: the first tick after the slot does not run it late; a later missed slot still runs once late', { skip }, async () => {
+  const t2 = await themDonVi(url, 'l397-2');
+  const cua2 = () => chay.filter((x) => x[0] === 'l397.chin-gio' && x[1] === t2).map((x) => `${x[2]} ${x[3]} ${x[4]}`);
+  const dongHo2 = async (isoUtc) => { await EV.tickClock(new Date(isoUtc), { tenantIds: [t2] }); await giao(); };
+  await dongHo2('2026-12-20T03:00:00Z'); // 10:00 Sun, first tick ever for t2
+  assert.deepEqual(cua2(), [], 'no late run of a slot before the schedule was first seen');
+  // Mon 09:00 never ticked
+  await dongHo2('2026-12-21T03:00:00Z'); // 10:00 Mon
+  assert.deepEqual(cua2(), ['catch-up 2026-12-21 9'], 'the missed Mon 09:00 runs once late');
+});
