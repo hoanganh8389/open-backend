@@ -979,7 +979,7 @@
     {
       "id": "G01",
       "status": "PASS",
-      "why": "J01: record J01-v0.9.18.json; supporting checks: PASS",
+      "why": "J01: record J01-v0.9.19.json; supporting checks: PASS",
       "source": "journey"
     },
     {
@@ -1032,8 +1032,8 @@
     },
     {
       "id": "G15",
-      "status": "FAIL",
-      "why": "OB09-R2-quickstart.json: 6 run(s) ok on v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
+      "status": "NOT_RUN",
+      "why": "OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19; LF-05-run3.json: measured on the source tree (0.9.19), not on the published v0.9.19",
       "source": "receipt"
     },
     {
@@ -1082,8 +1082,8 @@
     }
   ],
   "m2a": {
-    "readiness": 20,
-    "pass": 2,
+    "readiness": 70,
+    "pass": 7,
     "required": 10,
     "gates": [
       {
@@ -1094,38 +1094,38 @@
       },
       {
         "id": "FR02",
-        "status": "FAIL",
-        "why": "G15 FAIL",
+        "status": "NOT_RUN",
+        "why": "G15: NOT_RUN",
         "scorable": true
       },
       {
         "id": "FR03",
-        "status": "FAIL",
-        "why": "J02, J05 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR04",
-        "status": "FAIL",
-        "why": "J04, J05 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR05",
-        "status": "FAIL",
-        "why": "J02, J04 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR06",
-        "status": "FAIL",
-        "why": "J06 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR07",
-        "status": "FAIL",
-        "why": "J04 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
@@ -1150,35 +1150,35 @@
     "journeys": {
       "J01": {
         "status": "PASS",
-        "why": "record J01-v0.9.18.json"
+        "why": "record J01-v0.9.19.json"
       },
       "J02": {
-        "status": "FAIL",
-        "why": "step console: fail"
+        "status": "PASS",
+        "why": "record J02-v0.9.19.json"
       },
       "J03": {
         "status": "PASS",
-        "why": "record J03-v0.9.18.json"
+        "why": "record J03-v0.9.19.json"
       },
       "J04": {
-        "status": "FAIL",
-        "why": "step scoped-credential: fail; step client-crud: blocked; step out-of-scope-refused: blocked; step guide-matches: fail"
+        "status": "PASS",
+        "why": "record J04-v0.9.19.json"
       },
       "J05": {
-        "status": "FAIL",
-        "why": "step two-scopes: fail; step own-scope: blocked; step other-scope-refused: blocked; step protected-field-refused: fail"
+        "status": "PASS",
+        "why": "record J05-v0.9.19.json"
       },
       "J06": {
-        "status": "FAIL",
-        "why": "step stop-start: fail"
+        "status": "PASS",
+        "why": "record J06-v0.9.19.json"
       },
       "J07": {
         "status": "PASS",
-        "why": "record J07-v0.9.18.json"
+        "why": "record J07-v0.9.19.json"
       },
       "J08": {
-        "status": "FAIL",
-        "why": "step backup: fail; step restore: blocked; step foreign-backup-refused: blocked"
+        "status": "PASS",
+        "why": "record J08-v0.9.19.json"
       }
     }
   },
