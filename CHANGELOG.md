@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (measure-run3 requires --observed; L-422) <!-- [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 -->
+
+- `packages/cli/scripts/measure-run3.mjs` refuses to run without `--observed "<what you saw before the runs>"` (at least once, not blank), before any pack or database. A v0.9.19 run without it wrote an LF-05 record with an empty `observedBefore`, which `lf05-run.test.mjs` refuses.
+
 ### Fixed (a subscriber that fails after its claim lease keeps its failure) <!-- [2027-01-01 05:15 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 -->
 
 - **A delivery that fails after the 1 s claim lease is still recorded (L-396).** The failure was written outside the delivery transaction, after the rollback had released the row lock, with `WHERE lease_token = <old token>`; another dispatcher could claim the row again in between, so the write hit no row: no attempt counted, no `last_error`, no back-off, and the retry ran at once. The handler now runs in a savepoint; on error the failure is written inside the same transaction while the row is still locked. A handler that passed its `timeoutMs` may still be running, so that case still rolls the whole transaction back and records the failure outside, as before. Test: `packages/platform/test/l396-lease-late-failure.test.mjs`.
