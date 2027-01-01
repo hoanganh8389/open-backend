@@ -105,7 +105,7 @@ L-400 (F1, F2) · L-401 (F9, F10) · L-402 (F13) · L-403 (F5, F6) · L-405 (F3,
 
 ## 5. Free ledger numbers
 
-L-400 … L-409 are unused in `docs/LOI-DA-GAP.md`; **L-404 is used as a fictional orphan id** in `packages/platform/test/kiem-loi-da-gap.test.mjs` (FL7-07) ⇒ this lane skips L-404. L-395 … L-399 belong to OB-R.
+L-400 … L-409 are unused in `docs/LOI-DA-GAP.md`; **L-404 is used as a fictional orphan id** in `packages/platform/test/kiem-loi-da-gap.test.mjs` (FL7-07) ⇒ this lane skips L-404. Rows of other lanes (references only, no new rows here): L-394 OB-L1 · L-395 OB-R · L-396…L-398 and L-425…L-429 OB-L3 · L-410…L-414 OB-L2 · L-415…L-419 OB-L4 · L-420…L-424 OB-L1.
 
 ## 6. Raw evidence
 
