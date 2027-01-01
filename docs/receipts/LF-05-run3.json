@@ -1,13 +1,13 @@
 {
   "schema": "lf05-run3@1",
-  "generatedAt": "2026-12-29T16:24:07.368Z",
-  "version": "0.9.17",
+  "generatedAt": "2027-01-01T10:48:47.360Z",
+  "version": "0.9.19",
   "source": {
-    "commit": "e6972d3215e03835da4896cf804c46c5cbcc60fe",
+    "commit": "a6fb3544b81dc553cfd57144231b2fcc3d3061cd",
     "dirty": false
   },
   "commands": [
-    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.17/bizcity-cli-0.9.17.tgz bizcity init my-app && cd my-app",
+    "npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.19/bizcity-cli-0.9.19.tgz bizcity init my-app && cd my-app",
     "npm install && npm run setup",
     "npm start"
   ],
@@ -29,71 +29,51 @@
         {
           "ok": true,
           "steps": {
-            "init": 21.4,
-            "install": 19.3,
-            "setup": 10.9,
-            "start-ready": 2.8
+            "init": 444.2,
+            "install": 320.4,
+            "setup": 38.7,
+            "start-ready": 4.2
           },
-          "total": 54.4
+          "total": 807.5
         },
         {
           "ok": true,
           "steps": {
-            "init": 17.3,
-            "install": 16.7,
-            "setup": 11.1,
-            "start-ready": 2.7
+            "init": 95,
+            "install": 119.4,
+            "setup": 29.6,
+            "start-ready": 5.5
           },
-          "total": 47.8
+          "total": 249.5
         },
         {
           "ok": true,
           "steps": {
-            "init": 17.9,
-            "install": 17.8,
-            "setup": 14.2,
-            "start-ready": 3.5
+            "init": 103.8,
+            "install": 172.6,
+            "setup": 30.3,
+            "start-ready": 4.5
           },
-          "total": 53.5
-        },
-        {
-          "ok": true,
-          "steps": {
-            "init": 19.6,
-            "install": 15.5,
-            "setup": 11.3,
-            "start-ready": 2.7
-          },
-          "total": 49.2
-        },
-        {
-          "ok": true,
-          "steps": {
-            "init": 18.8,
-            "install": 15.9,
-            "setup": 10.5,
-            "start-ready": 2.8
-          },
-          "total": 48
+          "total": 311.1
         }
       ],
       "summary": {
-        "runs": 5,
-        "passed": 5,
+        "runs": 3,
+        "passed": 3,
         "failed": 0,
         "median": {
-          "init": 18.8,
-          "install": 16.7,
-          "setup": 11.1,
-          "start-ready": 2.8,
-          "total": 49.2
+          "init": 103.8,
+          "install": 172.6,
+          "setup": 30.3,
+          "start-ready": 4.5,
+          "total": 311.1
         },
         "max": {
-          "init": 21.4,
-          "install": 19.3,
-          "setup": 14.2,
-          "start-ready": 3.5,
-          "total": 54.4
+          "init": 444.2,
+          "install": 320.4,
+          "setup": 38.7,
+          "start-ready": 5.5,
+          "total": 807.5
         }
       }
     },
@@ -103,95 +83,87 @@
         {
           "ok": true,
           "steps": {
-            "init": 3.3,
-            "install": 13.9,
-            "setup": 9.7,
-            "start-ready": 2.1
+            "init": 11.7,
+            "install": 187.1,
+            "setup": 38.4,
+            "start-ready": 5.6
           },
-          "total": 29
+          "total": 242.8
         },
         {
           "ok": true,
           "steps": {
-            "init": 3,
-            "install": 13.5,
-            "setup": 9.4,
-            "start-ready": 2.2
+            "init": 16.7,
+            "install": 75.9,
+            "setup": 23.6,
+            "start-ready": 4.1
           },
-          "total": 28.1
+          "total": 120.3
         },
         {
           "ok": true,
           "steps": {
-            "init": 3,
-            "install": 13.9,
-            "setup": 9.5,
-            "start-ready": 2.1
+            "init": 4.9,
+            "install": 80.6,
+            "setup": 29.5,
+            "start-ready": 5.6
           },
-          "total": 28.5
-        },
-        {
-          "ok": true,
-          "steps": {
-            "init": 2.6,
-            "install": 13.9,
-            "setup": 8.9,
-            "start-ready": 2.6
-          },
-          "total": 28.1
-        },
-        {
-          "ok": true,
-          "steps": {
-            "init": 2.5,
-            "install": 13.4,
-            "setup": 9,
-            "start-ready": 2.4
-          },
-          "total": 27.3
+          "total": 120.6
         }
       ],
       "summary": {
-        "runs": 5,
-        "passed": 5,
+        "runs": 3,
+        "passed": 3,
         "failed": 0,
         "median": {
-          "init": 3,
-          "install": 13.9,
-          "setup": 9.4,
-          "start-ready": 2.2,
-          "total": 28.1
+          "init": 11.7,
+          "install": 80.6,
+          "setup": 29.5,
+          "start-ready": 5.6,
+          "total": 120.6
         },
         "max": {
-          "init": 3.3,
-          "install": 13.9,
-          "setup": 9.7,
-          "start-ready": 2.6,
-          "total": 29
+          "init": 16.7,
+          "install": 187.1,
+          "setup": 38.4,
+          "start-ready": 5.6,
+          "total": 242.8
         }
       }
     }
   },
-  "observedBefore": [
-    "OB-L0 asked OB-L1, OB-L3 and OB-L4 to pause; all three confirmed; OB-L4's own container (ob-l4-drill-pg) is paused.",
-    "pg_stat_activity on the measuring server: no client session besides the check itself.",
-    "Node processes of other sessions still existed (a lane R dong-goi packing, kiem-truoc-merge, kiem-uif and template tests from another session's scratchpad, OB-L4's ob15 restore script waiting on its paused container); a 5 s CPU sample showed them idle apart from one at 1.7 CPU-s.",
-    "Machine CPU load before the runs: 36-65 % (OneDrive sync, Docker Desktop, VS Code); not controlled."
-  ],
+  "observedBefore": [],
   "warmPrime": {
     "ok": true,
-    "total": 50.3
+    "total": 332.5
   },
   "otherLoad": {
-    "samples": 45,
-    "busySamples": 0,
-    "databases": []
-  },
-  "notMeasurable": {
-    "version": "0.9.18",
-    "status": "not measurable",
-    "reason": "0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aaca0e381…) ships templates/app/package.json with migrate, install-modules and bootstrap but no setup script, so step 2 (npm install && npm run setup) fails as written. The template setup script came with #1215, after the 0.9.18 tag. The runs above are the 0.9.17 measurement (packed CLI) and stay as history; measure again on the first release that carries setup.",
-    "checkedAt": "2026-12-30",
-    "checkedAsset": "https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz"
+    "samples": 226,
+    "busySamples": 71,
+    "databases": [
+      "oc_t_event_spec_164ca9_p41980_f472",
+      "oc_t_event_spec_164ca9_p9876_ce54",
+      "oc_t_jobs_164ca9_p34260_3d14",
+      "oc_t_jobs_164ca9_p37600_01a1",
+      "oc_t_jobs_164ca9_p40060_97df",
+      "oc_t_jobs_164ca9_p48392_5358",
+      "oc_t_jobs_164ca9_p56808_cafe",
+      "oc_t_jobs_run_at_164ca9_p12480_30f3",
+      "oc_t_jobs_run_at_164ca9_p35656_554a",
+      "oc_t_l397_164ca9_p12124_01e9",
+      "oc_t_l397_164ca9_p35860_9cce",
+      "oc_t_l397_164ca9_p41644_f78c",
+      "oc_t_l397_164ca9_p47932_05ee",
+      "oc_t_l397_164ca9_p51156_548b",
+      "oc_t_l397_164ca9_p55920_1332",
+      "oc_t_l397_164ca9_p9620_e9da",
+      "oc_t_ob12_clock_starve_164ca9_p1352_99f1",
+      "oc_t_ob12_clock_starve_164ca9_p36248_b8f4",
+      "oc_t_ob12_cron_164ca9_p37636_fd5e",
+      "oc_t_ob12_cron_164ca9_p54924_bead",
+      "oc_t_ob12_timeout_164ca9_p57552_5d9a",
+      "oc_t_peer_875f8a_p47200_4a71",
+      "octest"
+    ]
   }
 }
