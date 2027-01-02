@@ -13,7 +13,7 @@
  */
 import { z } from 'zod';
 import { AXIS_KEY_RE, checkDecimal, decimalFromDb, MONEY_SCALE } from '@bizcity/contracts';
-import { sql, type Kysely } from 'kysely';
+import { sql, type Kysely, type RawBuilder } from 'kysely';
 import { defineAction, type ActionContext, type AnyActionDef } from '../core/actions.js';
 import { isKnownPermission, type Permission } from '../core/auth.js';
 import { Errors } from '../core/errors.js';
@@ -371,8 +371,8 @@ export async function listActivities(tx: unknown, tenantId: string, key: string,
 const UNKNOWN_UNIT_PATH = '\\?'; // bắt đầu bằng dấu phân cách: không mã đơn vị nào tạo ra (không dùng NUL — jsonb của bằng chứng không nhận)
 /** What a row check needs from the action context: the authz gate, the transaction and the tenant. */
 type GateCtx = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> }; data: { tx: unknown }; tenant: { id: string } };
-/** [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — the list's seat check for one stored row (`requireCollectionRow`), given by the collection that owns the table. */
-type SeatRowCheck = (ctx: GateCtx, perm: Permission, id: string) => Promise<void>;
+/** [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — does the stored row `id` match `where` (the list's condition)? Given by the collection that owns the table. */
+type RowInList = (ctx: GateCtx, id: string, where: RawBuilder<boolean>) => Promise<boolean>;
 async function unitPlace(tx: unknown, tenantId: string, unitId: string | null): Promise<Pick<AuthzResourceContext, 'orgPath' | 'branchId'>> {
   if (!unitId) return {};
   const u = (await masterdataFor(tx as Db, tenantId, 'entity.place')?.orgScopes({ branch: [], warehouse: [], orgUnit: [unitId] }))?.orgUnit[unitId];
@@ -386,8 +386,10 @@ const str = (x: unknown) => (x == null || x === '' ? null : String(x));
  * caller's transaction), `rowGate` asks the authz gate for one row and marks the action as limited to a place, `seatOpt` makes the generated actions
  * accept a right held only at a place. Without `access` the gate is a no-op and actions keep the tenant-wide permission.
  */
-function rowAccess(type: string, access: EntityAccess | undefined, seatRow?: SeatRowCheck) {
+function rowAccess(type: string, access: EntityAccess | undefined, rowIn?: RowInList) {
   const placeOf = access?.place ?? {}, createdAtCol = access?.createdAt, docDateCol = access?.docDate;
+  // [2027-01-02 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 — bộ lọc danh sách (collectionWhere) của collection, dùng chung cho danh sách và từng dòng đã lưu
+  const listOpts = { ...([placeOf.branch, placeOf.warehouse, placeOf.orgUnit].some(Boolean) ? { place: placeOf } : {}), creatorColumn: 'created_by', ...(docDateCol ? { docDate: docDateCol } : {}), createdAt: !!createdAtCol };
   const at = (r: Record<string, unknown>, col: string | undefined, key: string) => (col ? { [key]: str(r[col]) } : {});
   const resourceOf = async (ctx: GateCtx, r: Record<string, unknown>): Promise<AuthzResourceContext> => ({
     type, ...(r.id != null ? { id: String(r.id) } : {}), createdBy: str(r.created_by),
@@ -399,10 +401,10 @@ function rowAccess(type: string, access: EntityAccess | undefined, seatRow?: Sea
   const rowGate = async (ctx: GateCtx, perm: Permission, r: Record<string, unknown>) => {
     if (!access) return;
     await ctx.authz.require(perm, await resourceOf(ctx, r));
-    if (seatRow && r.id != null) await seatRow(ctx, perm, String(r.id));
+    if (rowIn && r.id != null) await requireCollectionRow(ctx as unknown as ActionContext, perm, listOpts, (w) => rowIn(ctx, String(r.id), w));
     markPlaceChecked(ctx.data.tx as object);
   };
-  return { rowGate, seatOpt: access ? { seat: 'optional' as const } : {} };
+  return { rowGate, seatOpt: access ? { seat: 'optional' as const } : {}, listOpts };
 }
 const diff = (before: Record<string, unknown>, after: Record<string, unknown>, names: string[]) =>
   Object.fromEntries(names.filter((n) => JSON.stringify(before[n] ?? null) !== JSON.stringify(after[n] ?? null)).map((n) => [n, [before[n] ?? null, after[n] ?? null]]));
@@ -545,13 +547,10 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   const docDateCol = input.access?.docDate; // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW — trường date đã khai, có sẵn trong COLS
   const READ_COLS = rowChecked ? [...COLS, 'created_by', ...(createdAtCol ? [createdAtCol] : [])] : COLS;
   // [2026-12-31 05:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — resourceOf / rowGate / seatOpt dời ra rowAccess (cấp module): trả nợ lean-code của buildEntity
-  // [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — cùng bộ lọc danh sách (listOpts) cho từng dòng đã lưu
-  const { rowGate, seatOpt } = rowAccess(input.key, input.access, (ctx, perm, id) => requireCollectionRow(ctx as unknown as ActionContext, perm, listOpts(), async (w) =>
-    !!(await run(ctx.data.tx, (tx) => any(tx).selectFrom(table).select('id').where('tenant_id', '=', ctx.tenant.id).where('id', '=', id).where(w).executeTakeFirst()))));
+  const { rowGate, seatOpt, listOpts } = rowAccess(input.key, input.access, (ctx, id, w) => run(ctx.data.tx, async (tx) => !!(await any(tx).selectFrom(table).select('id').where('tenant_id', '=', ctx.tenant.id).where('id', '=', id).where(w).executeTakeFirst()))); // [2027-01-02 08:39 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432: dòng đã lưu khớp bộ lọc danh sách
   /** Dòng sắp thêm: người lập = người gọi, giờ lập = bây giờ, nơi = giá trị đã kiểm. */
   const newRow = (actor: string, v: Record<string, unknown>) => ({ ...v, created_by: actor, ...(createdAtCol ? { [createdAtCol]: new Date().toISOString() } : {}) });
   const placeKeys = [placeOf.branch, placeOf.warehouse, placeOf.orgUnit].filter((x): x is string => !!x); // [2026-12-31 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — + orgUnit
-  const listOpts = () => ({ ...(placeKeys.length ? { place: placeOf } : {}), creatorColumn: 'created_by', ...(docDateCol ? { docDate: docDateCol } : {}), createdAt: !!createdAtCol }); // [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02)
   // [2026-11-29 06:53 PM Johnny Chu - Chu Hoàng Anh] S005-F4-1 — che trường sensitive (TP-17)
   const seeing = (n: string): Permission | null => { const x = F[n]!.sensitive; return x === true ? perms.write! : x || null; };
   const sensitiveNames = names.filter((n) => seeing(n));
@@ -600,7 +599,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
     ...(decorate ? { decorate } : {}),
     // [2026-12-29 03:43 AM Johnny Chu - Chu Hoàng Anh] OB03-R2c — collection khai access: danh sách / xuất / tìm chỉ trả dòng người gọi xem được theo nơi + người lập (cùng bộ tính với get)
     ...seatOpt, // [2026-12-31 04:03 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS
-    ...(rowChecked ? { rowWhere: async (ctx) => markPlaceChecked(ctx.data.tx, await collectionWhere(ctx, acc.list!, listOpts())) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW · [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) listOpts dùng chung với từng dòng
+    ...(rowChecked ? { rowWhere: async (ctx) => markPlaceChecked(ctx.data.tx, await collectionWhere(ctx, acc.list!, listOpts)) } : {}), // [2026-12-29 04:04 AM Johnny Chu - Chu Hoàng Anh] OB03-R2-VW · [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) listOpts dùng chung với từng dòng
   });
 
   // [2026-12-02 10:35 PM Johnny Chu - Chu Hoàng Anh] KHUNG-SEARCH-1 — thực thể có cột search ⇒ tự là một nguồn tìm (core.search.query): dòng chính = cột "name" nếu tìm được, không thì cột search đầu
