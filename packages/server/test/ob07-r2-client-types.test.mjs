@@ -26,7 +26,9 @@ const TSC = path.join(path.dirname(createRequire(path.join(REPO, 'packages', 'we
 const API_CLIENT = path.join(REPO, 'packages', 'web-shell', 'dist', 'api-client.js').split(path.sep).join('/');
 const { actionTypesFromOpenApi, schemaToTs } = await import(pathToFileURL(path.join(REPO, 'packages', 'cli', 'src', 'client-types.mjs')).href);
 /** The bash block right after `<!-- bizcity:client-types -->` in the template README. */
-export function clientTypesBlock(readme) { const m = /<!-- bizcity:client-types -->\s*```bash\n([\s\S]*?)\n```/.exec(readme); return m ? m[1] : null; }
+export function clientTypesBlock(readme, tag = 'client-types') { const m = new RegExp(`<!-- bizcity:${tag} -->\\s*\`\`\`bash\\n([\\s\\S]*?)\\n\`\`\``).exec(readme); return m ? m[1] : null; }
+// [2027-01-02 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — the app installed with `pnpm install` runs the README's pnpm block (`pnpm exec bizcity`): on Windows, npx of npm 11.21.3 does not find a pnpm-installed CLI
+export const clientTypesPnpmBlock = (readme) => clientTypesBlock(readme, 'client-types-pnpm');
 const kvOf = (txt) => Object.fromEntries(txt.split('\n').filter((l) => l.includes('=') && !l.startsWith('#')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
 
 /** Type-check one consumer file next to the generated `actions.ts`, outside the repo; returns tsc's status and output. */
@@ -71,6 +73,12 @@ test('README: the client-types block exists, runs `bizcity client types --url �
   assert.match(b, /^npx bizcity client types --url http:\/\/127\.0\.0\.1:4100 --out actions\.ts$/m);
   assert.match(b, /^unset BIZCITY_TOKEN$/m);
   assert.doesNotMatch(b, /eyJ[A-Za-z0-9_-]{10,}/, 'no literal token');
+  // [2027-01-02 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — the same block for an app installed with pnpm install: the README's pnpm command
+  const pb = clientTypesPnpmBlock(readFileSync(path.join(TPL, 'README.md'), 'utf8'));
+  assert.ok(pb, 'README has the bizcity:client-types-pnpm block');
+  assert.match(pb, /^pnpm exec bizcity client types --url http:\/\/127\.0\.0\.1:4100 --out actions\.ts$/m);
+  assert.doesNotMatch(pb, /\bnpx\b/, 'the pnpm block does not use npx');
+  assert.match(pb, /^unset BIZCITY_TOKEN$/m);
 });
 
 test('schemaToTs: types, unions, enums, arrays, objects, unknown fallbacks', () => {
@@ -141,7 +149,8 @@ test('artifact: the app\'s CLI writes the types from the live document; the cons
   const pj = JSON.parse(readFileSync(path.join(app, 'package.json'), 'utf8'));
   for (const sec of ['dependencies', 'devDependencies']) for (const k of Object.keys(pj[sec] ?? {}).filter((d) => d.startsWith('@bizcity/'))) pj[sec][k] = `${goc}${k.replace('@bizcity/', 'bizcity-')}-${VER}.tgz`;
   writeFileSync(path.join(app, 'package.json'), JSON.stringify(pj, null, 2));
-  const inst = spawnSync('pnpm', ['install', '--offline', '--ignore-workspace', '--reporter=append-only'], { cwd: app, encoding: 'utf8', timeout: 400_000, shell: win });
+  // [2027-01-02 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — installed as the README says (its pnpm-workspace.yaml applies: no --ignore-workspace); --offline only because the core comes from local tarballs
+  const inst = spawnSync('pnpm', ['install', '--offline', '--reporter=append-only'], { cwd: app, encoding: 'utf8', timeout: 400_000, shell: win });
   assert.equal(inst.status, 0, `pnpm install --offline failed: ${(inst.stdout + inst.stderr).slice(-1500)}`);
 
   const url = await csdlTrong('oc_t_ob07r2_client_types');
@@ -164,7 +173,8 @@ test('artifact: the app\'s CLI writes the types from the live document; the cons
     const token = l2.json.data.accessToken;
 
     // the README block as written; only the token placeholder and the port are filled in (the token goes through the environment, never the file)
-    const block = clientTypesBlock(readFileSync(path.join(app, 'README.md'), 'utf8')).replace('<accessToken>', '"$TOKEN"').replaceAll('http://127.0.0.1:4100', BASE);
+    // [2027-01-02 10:04 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — the app was installed with pnpm: run the README's pnpm block as written
+    const block = clientTypesPnpmBlock(readFileSync(path.join(app, 'README.md'), 'utf8')).replace('<accessToken>', '"$TOKEN"').replaceAll('http://127.0.0.1:4100', BASE);
     const gen = spawnSync('sh', ['-c', `set -e\n${block}`], { cwd: app, encoding: 'utf8', timeout: 120_000, env: { ...env, TOKEN: token } });
     assert.equal(gen.status, 0, `${gen.stdout}${gen.stderr}`);
     assert.match(gen.stdout, /wrote actions\.ts: \d+ action\(s\)/);
