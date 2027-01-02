@@ -47,7 +47,7 @@ function repoAt(name, version, pinned) {
   for (const f of QUICKSTART_FILES) writeFileSync(path.join(r, f), `npx --yes --package ${url(pinned)} bizcity init myapp\n`);
   return r;
 }
-const check = (rel, repo) => spawnSync(process.execPath, [path.join(REPO, 'tools', 'kiem-ban-phat-hanh.mjs'), rel, '--json', '--chua-ky', '--repo', repo], { encoding: 'utf8' });
+const check = (rel, repo) => spawnSync(process.execPath, [path.join(REPO, 'tools', 'kiem-ban-phat-hanh.mjs'), rel, '--json', '--chua-ky', '--chua-g19', '--repo', repo] /* [2027-01-01 09:58 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 — fixture release, no G19 receipt */, { encoding: 'utf8' });
 
 test('L-394 kiem-ban-phat-hanh fails a release whose repo READMEs pin another version', () => {
   const rel = path.join(tmp, 'rel'); mkdirSync(rel); makeReleaseIn(rel, '7.7.7');
