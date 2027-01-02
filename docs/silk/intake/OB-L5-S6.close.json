@@ -1,0 +1,41 @@
+{
+  "schema_version": "bizcity_task_close@1",
+  "task_id": "OB-L5-S6",
+  "parent_task_id": null,
+  "outcome": "DONE",
+  "reason": "replay L-394: đỏ trên cây v0.9.19, R02 vào trust.artifact-integrity 0.2.0, tìm lại được trong repo; khác repo chưa (L-408)",
+  "base_sha": "767d0b9aace328c084eafabeb19688a2d282b3ab",
+  "head_sha": "d576c6974c2efdff9c94a61e9b9b4e33a6690ab4",
+  "closed_at": "2027-01-02T13:19:55.159Z",
+  "children": [
+    "OB-L5-S6.reuse",
+    "OB-L5-S6.silk"
+  ],
+  "assets": [
+    {
+      "id": "trust.artifact-integrity",
+      "decision": "EVOLVE"
+    }
+  ],
+  "failures": [
+    {
+      "ref": "hoanganh8389/open-silk:L-394",
+      "disposition": "verified"
+    },
+    {
+      "ref": "hoanganh8389/open-silk:L-408",
+      "disposition": "linked"
+    }
+  ],
+  "tests": [
+    {
+      "command": "node --test packages/cli/test/l394-quickstart-pins.test.mjs",
+      "exit": 0
+    }
+  ],
+  "runs": [],
+  "environment": {
+    "platform_commit": "ad1ea42f20720f4c7ee93226acddada968d021ce",
+    "profile_digest": "sha256:173ca27f6104354d7be46cf1662d816699b85a03b38dc223795d42f4a057f963"
+  }
+}

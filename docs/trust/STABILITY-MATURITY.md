@@ -2,7 +2,7 @@
 
 <!-- SINH TỰ ĐỘNG bởi tools/stability-maturity.mjs — không sửa tay; sửa catalog ở docs/trust/stability-properties.json rồi chạy lại -->
 
-Catalog **0.11-draft** · thước đo **M0-M5 0.1-draft** (**chưa duyệt**) · cổng **NOT_CONFIGURED**.
+Catalog **0.12-draft** · thước đo **M0-M5 0.1-draft** (**chưa duyệt**) · cổng **NOT_CONFIGURED**.
 Đích: `main@ee9911a079` · node v24.15.0 · CSDL thử có · đo lúc 2026-12-31T21:24:11.486Z. Bản phát hành: **chưa đo** (chưa có lượt nào trên artifact phát hành) ⇒ UNKNOWN.
 Mức bằng chứng: **LOCAL_REPORTED** — run_id trỏ sổ bằng chứng cục bộ của máy đo (`.bizcity/evidence`, không công khai); CI GitHub không chạy. Không phải CI_VERIFIED.
 Ngân sách lượt đo: **pr** · chữ ký ảnh chụp: **UNSIGNED** (`docs/trust/stability-evidence-latest.json.sig`, người ký `docs/trust/stability-signers`).
@@ -253,3 +253,4 @@ Health: PASS 27 · FAIL 0 · UNKNOWN 0 · BLOCKED 3 · N/A 0 · mức bằng ch�
 - 0.9-draft (2026-12-18): PS-03 hết khai blocked: verifier stab-ps03-queue-drain đọc approved_budget (Q-STAB-3 A, thêm outage_s = 10 cùng số đã duyệt), positive / systematic chỉ tính trên linux-ref; lượt linux-ref đầu là lượt đo trước khi chốt. Sửa L-214: skip: null làm ca đã chạy bị báo SKIP — mọi verifier tải đi qua boQua().
 - 0.10-draft (2026-12-18): BC-03 hết khai blocked: verifier stab-bc03-app-smoke (Q-STAB-4 A) chứng nhận personal-assets trên hai thẻ phát hành mới nhất bằng tools/app-tren-ban-phat-hanh.mjs + smoke sao lưu / khôi phục cách ly (examples/personal-assets/test/smoke/restore.smoke.mjs). Hết BLOCKED trong catalog: 30/30 có verifier.
 - 0.11-draft (2027-01-01): OSFL-E: trường rules (bất biến rút từ sổ lỗi, mã từ R02) ở FP-02, RS-02, RC-03, BC-03, nối L-388, L-390, L-391, L-392, L-393, L-395. Bất biến gốc R01, phạm vi, oracle, verifier và mức không đổi.
+- 0.12-draft (2027-01-02): OB-L5 bước 6 (replay L-394, OSFL-E không còn phiên, OB-L0 giao cho OB-L5): RL-01 thêm R02 (quick start của cây phát hành ghim CLI đúng bản), nối L-394 và l394-quickstart-pins; trust.artifact-integrity 0.1.0 → 0.2.0. Bất biến gốc R01, phạm vi, oracle, verifier và mức không đổi.

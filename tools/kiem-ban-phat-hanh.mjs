@@ -38,6 +38,7 @@ export { RELEASE_PACKAGES };
 //   LAST_UNREVIEWED needs a final candidate-review@1 of the release commit that passes every area (trust · uar · t09 · silk), read by the same reviewStatus as the board.
 //   Before signing (--chua-ky) a missing review is a note with the command; a review that is there but wrong is an error. Maintainer path only: the user-facing
 //   `opensilk release check` (packages/cli/src/release-check.mjs) does not read reviews.
+// [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c — rule and runbook: docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/56-SILK-COMPLETION-GATE.md §8
 export const LAST_UNREVIEWED = '0.9.19';
 const vcmp = (a, b) => { const n = (v) => String(v).split('-')[0].split('.').map((x) => Number(x) || 0); const [x, y] = [n(a), n(b)]; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 /** { error: string|null, note: string }. rec = the final review file of the commit (null: none), draft = only a draft exists. Pure. */

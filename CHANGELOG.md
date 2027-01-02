@@ -6,6 +6,64 @@
 
 - **`kiem-test-lien-quan` (L-429).** Every bizcity-test problem was counted as "hỏng", so a file that only SKIPPED (`SKIP_NOT_ALLOWED`, e.g. no `TEST_PG_CONTAINER`) was reported like a failing one, the problem code was dropped, and the run folder was deleted, so #1430's 14 files could not be named. The tool now reads the full list from the run's `aggregate.json`, prints one line per file as `FAIL` / `SKIP` / `LỖI` with its code, counts each kind in the summary, and keeps the run folder (printing its path) when the run is not green. `bizcity-test` says when it cuts its problem list at 20.
 
+### Changed (re-close receipts after a pin move inside the release window; L-435, OB-L5) <!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 -->
+
+- The three OB-L5-S6 close receipts are closed again under Platform `ad1ea42f` by the tool (test rerun, no hand edit): `silk.lanes --base v0.9.19 --require-close` goes from INVALID (3 × `TOOL_PIN_MISMATCH`) to PASS.
+- `PHASE-009 · 56` §8.3: moving the Platform pin inside the window means re-closing every close receipt of the window; the candidate review catches it otherwise. Failure Ledger L-435 (đường vòng · P1), with a proposal (not coded, after 0.9.20) that `TOOL_PIN_MISMATCH` print the re-close command per task.
+
+### Fixed (two stale tests from the G19 rerun; L-433, L-434) <!-- [2027-01-02 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 L-434 -->
+
+- `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).
+- `lf11-host-profile.test.mjs` accepts the `backup` service that #1382 added on purpose and checks it starts only with its `backup` profile; every host rule still applies to every service (L-434).
+
+### Changed — breaking (a collection with `access`: row actions follow the list's seat rule; L-432, owner approved (a) 2027-01-02) <!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) -->
+
+- **Breaking: get, activities, note, update and archive of a stored row of a collection that declares `access` now run the list's seat filter (L-432).** A person whose rights come only from the sign-in role of a non-administrator, with no assignment, got an empty list but could open every row; now the row actions refuse too (`FORBIDDEN`, `OUT_OF_SCOPE`) and write nothing. This covers **every collection created from a draft in the migration console**, which always declares `access`. Administrators, assigned people and API keys are unchanged; the rights engine is unchanged; create and import are unchanged.
+- **Opt in:** `definePrimarySeatPolicy(() => 'tenant')`, now exported by `@bizcity/server`, makes the sign-in role a seat over the whole tenant for the list and the row actions alike (ADR-0024 amendment 6; UPGRADING §9b). The tarball template opts in (`templates/tarball-app/roles.mjs`), so its viewer reads the notes in the list and by id again (FR04).
+- Tests: `packages/platform/test/l432-primary-seat-collection.test.mjs` (red before the fix), `packages/server/test/fr04-artifact-collection.test.mjs`.
+
+### Fixed (Platform pin ad1ea42f: failure references under the new repo name resolve; L-409, OB-L5) <!-- [2027-01-02 08:11 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-409 -->
+
+- `packages/cli/inheritance.json` pins bizcity-platform `ad1ea42f` (#338): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as this repo (the canonical key stays `hoanganh8389/open-silk`), instead of UNKNOWN (`FAILURE_UNRESOLVED`). Test: the L-409 case in `packages/cli/test/ob-l5-lanes.test.mjs` (red on the old pin 43b3b3fb, green on ad1ea42f); Platform LN-30…LN-33. L-409 is marked đã sửa.
+
+### Changed (candidate review lists ledger rows opened on a workaround; OB-L5) <!-- [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) -->
+
+- The `silk` area of `tools/candidate-review.mjs` now also reads ledger rows opened in the release window with status **đường vòng** and lists them (`L-… P<n> opened in the window, đường vòng`) without blocking; before, they were not shown at all. A new row with status **mở** still blocks. The code comments now call P the prevention level (mức phòng), not a priority. Test: CR-S10 in `packages/platform/test/ob-l5-review-silk.test.mjs` (red before the change). `PHASE-009 · 56` §8.2a says the same.
+
+### Added (Trust Silk rule from L-394; L-408; OB-L5 step 6 replay) <!-- [2027-01-02 07:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 bước 6 -->
+
+- `trust.artifact-integrity` 0.2.0: RL-01 gains R02 ("the released tree's quick starts pin the CLI of the released version"), taken from L-394 and tied to `packages/cli/test/l394-quickstart-pins.test.mjs`. Written through the catalog (`docs/trust/stability-properties.json` 0.12-draft) and `tools/stability-silk.mjs`, the OSFL-E path; OSFL-E has no live session, so OB-L0 handed it to OB-L5. `origin: retrospective` (a replay, not native). The task tree OB-L5-S6 (parent + `.silk` + `.reuse`) is closed and `silk.lanes --require-close` is PASS.
+- Failure Ledger L-408 (from candidate ƯV-8): trust Silks of open-backend are not findable from another repo (`sharing: repo`, the pinned library has no open-backend index), so SG14 is not met across repos. Workaround only; fix planned after the 0.9.20 candidate.
+- Failure Ledger L-409 (mở · P0): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as another repo (UNKNOWN), because the failure reference is not passed through the old/new repo-name table; the fix goes to bizcity-platform.
+
+### Added (release rule and runbook for One Silk & Failure Ledger; SG16–SG18 map; OB-L5 5c) <!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c -->
+
+- `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, a ledger row opened in the window with status mở blocks (P in the ledger is the prevention level and an open row is always P0, so every such row blocks; 8.2a writes down what the code filters on, plus a proposal for a severity column, pending the owner), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
+- `PHASE-009 · 64` §7: progress of steps 4b–5c and the SG16–SG18 map (SG16, SG17 covered on the maintainer path; SG18 partial: consumers only warn, blocking there is a proposal for the owner).
+
+### Fixed (the tarball-app source-archive route names the current release; L-394) <!-- [2027-01-02 07:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
+
+- **`templates/tarball-app/README.md`, "the same instance without init"** still downloaded the v0.9.18 source archive and unpacked `open-backend-0.9.18/`. It now names 0.9.19. The quick-start pin reader (`tools/ghim-quickstart.mjs`, used by `kiem-ban-phat-hanh`) also reads source-archive URLs and the folder they unpack to, so a release with a stale archive route fails the release check. Test: `packages/cli/test/l394-quickstart-pins.test.mjs`.
+
+### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
+
+- **`measure-run3 --release vX.Y.Z` (L-431).** G15 counts only receipts measured on the published target tag, and the LF-05 "Run Open Backend" measurement could not produce one: it always packed the source tree and replaced the CLI URL, so G15 stayed NOT_RUN however the release behaved. With `--release`, run from a checkout of the tag, it refuses before any network or database when the tree is another version or the README block differs from the release's commands, checks the release assets against the release digest and SHA256SUMS, runs the block as written and records `release` and `artifact`. Its start step is now strict like `measure-quickstart`: only `READY READY` with health/ready state READY counts; a DEGRADED start (a `warn` check still answers 200) fails the run. Test: `packages/cli/test/l431-run3-release.test.mjs`.
+
+### Fixed (`be-mat --ghi` uses the same "changed" rule as `--check` and keeps entries core still exports; L-419) <!-- [2027-01-02 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 -->
+
+- **`tools/be-mat.mjs --ghi` no longer calls a reordering a change (L-419).** It compared raw fingerprints, so 18 entries whose signatures only differ in union-member or object-key order were listed as changed, demanded `--ly-do` and went into the changelog, while `--check` (normalised form, L-326) correctly saw no change. Both now use one rule, `sigChanged`; a real change (a union member removed) is still a change in both.
+- **`--ghi` keeps recorded entries that core still exports even when no app imports them now**, instead of dropping them all at once (30 today). `--check` keeps guarding them (lost / changed). Only an entry core no longer exports is dropped, which still needs `--ly-do`. Dropping the 30 is a separate owner decision.
+- `--check` prints one information line, "ĐÃ GHI mà app hiện không import: N"; it does not fail the check. The record `docs/trust/be-mat-cong-khai.json` is unchanged.
+- Tests: `packages/platform/test/l419-be-mat-ghi-diff.test.mjs` (red before the fix).
+
+### Changed (public surface: 8 core names apps already import are declared; L-417) <!-- [2027-01-02 03:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 3 -->
+
+- **`docs/trust/be-mat-cong-khai.json` declares 8 names that open-cake / open-ketoan import (L-417):** `entity#listActivities`, `entity#logActivity`, `core/security/system-scope#registerSystemScopeReason`, `#withSystemScope`, `core/actions#SIGNED_IN`, `core/security/tenant-bind#withKnownTenant`, `web-shell/document-kit#SummaryLine`, `core/module-plan#planModules`. A signature change to any of them is now a breaking change that `be-mat --check` reports. No other entry changed; open-ketoan no longer imports `footer#openSilkLabel` (open-ketoan #3038).
+
+### Fixed (a candidate review reads app imports or says it could not; L-417) <!-- [2027-01-02 03:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 -->
+
+- **`tools/candidate-review.mjs` (G22) runs `be-mat --check` only with both app checkouts (L-417).** Without `OPENSILK_CAKE_DIR` and `OPENSILK_KETOAN_DIR` (existing folders), be-mat reads no app import and could pass while apps import undeclared core names. The uar area is now `not_run` and names what is missing. Test: `packages/platform/test/l417-g22-app-dirs.test.mjs` (red before the fix).
+
 ### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
 
 - **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
@@ -48,6 +106,10 @@
 - **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
 
 <!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
+### Fixed (a red kiem-uif sub-check shows its own reason and time in the gate log; L-407, OB-L5) <!-- [2027-01-02 01:38 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-407 -->
+
+- `kiem-uif` prints the red **root** checks last, right above the verdict, each with its own reason and run time (`✗ đỏ gốc UIF-C8.record (240012 ms): hết giờ sau 240 s …`). The merge gate keeps only the last 8 lines of a failing tool; before this, UIF-C15.coverage (red only because C8 was red) filled that tail and C8's timeout was not visible (#1414). `tools/lib/db-suite.mjs › runSuite` returns `ms` for PASS and FAIL. No timeout or threshold changed. Test: `packages/platform/test/l407-uif-fail-reason.test.mjs`.
+
 ### Changed (maturity board: release candidate declared)
 
 - **The maturity board names the published candidate (lane R).** `docs/backend-maturity/rubric.json` `gGates.candidate` = commit 23dff22d (tag v0.9.19, by lane R, 2027-01-01). G19 now reads `docs/receipts/candidate/23dff22d3b8e.json` and is FAIL (its pre-merge gate run has 1 blocking failure); G22, G23, G24 stay NOT_RUN (no candidate review, no owner approval recorded); FR08 is FAIL; the board stays 40 / 100 and M2A readiness stays 60.

@@ -65,13 +65,13 @@ The temporary password only allows change-password, me and logout, so step 6 cha
 <!-- [2026-12-28 10:03 PM Johnny Chu - Chu Hoàng Anh] OB-L2-OB09R2 — the same instance without `bizcity init` -->
 The same instance without the CLI's `init`: you take this folder from the source archive and set the variables yourself. It is a **local preview**, not a production deployment. It uses only what is already released: this folder, the core tarballs of a GitHub Release, and the `bizcity` CLI from the same release.
 
-You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.18` with the release you want; the folder's `package.json` pins the same version.
+You need Node.js 22.12 or newer, pnpm (tested with 11.17), `curl` + `tar`, and a PostgreSQL 16 you can create a database in. Replace `0.9.19` with the release you want; the folder's `package.json` pins the same version.
 
 ```bash
 # 1. Get this folder from the release source archive (about 19 MB; nothing else is kept)
-curl -sSL -o open-backend.tgz https://github.com/hoanganh8389/open-backend/archive/refs/tags/v0.9.18.tar.gz
-tar -xzf open-backend.tgz open-backend-0.9.18/templates/tarball-app
-mv open-backend-0.9.18/templates/tarball-app myapp && cd myapp
+curl -sSL -o open-backend.tgz https://github.com/hoanganh8389/open-backend/archive/refs/tags/v0.9.19.tar.gz
+tar -xzf open-backend.tgz open-backend-0.9.19/templates/tarball-app
+mv open-backend-0.9.19/templates/tarball-app myapp && cd myapp
 
 # 2. Install the core + the CLI from the release tarballs (run it in this folder, not inside another pnpm workspace)
 pnpm install

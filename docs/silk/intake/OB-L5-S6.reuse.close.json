@@ -1,0 +1,34 @@
+{
+  "schema_version": "bizcity_task_close@1",
+  "task_id": "OB-L5-S6.reuse",
+  "parent_task_id": "OB-L5-S6",
+  "outcome": "DONE",
+  "reason": "cùng repo: silk.find ra trust.artifact-integrity R02, kiem-ban-phat-hanh giữ luật (l394); khác repo (open-ketoan) NOT_FOUND ⇒ L-408 mở",
+  "base_sha": "331b63ca4e034941f4e306150563b5fb2393deb3",
+  "head_sha": "d576c6974c2efdff9c94a61e9b9b4e33a6690ab4",
+  "closed_at": "2027-01-02T13:19:53.855Z",
+  "children": [],
+  "assets": [
+    {
+      "id": "trust.artifact-integrity",
+      "decision": "REUSE"
+    }
+  ],
+  "failures": [
+    {
+      "ref": "hoanganh8389/open-silk:L-408",
+      "disposition": "opened"
+    }
+  ],
+  "tests": [
+    {
+      "command": "node --test packages/cli/test/l394-quickstart-pins.test.mjs",
+      "exit": 0
+    }
+  ],
+  "runs": [],
+  "environment": {
+    "platform_commit": "ad1ea42f20720f4c7ee93226acddada968d021ce",
+    "profile_digest": "sha256:173ca27f6104354d7be46cf1662d816699b85a03b38dc223795d42f4a057f963"
+  }
+}

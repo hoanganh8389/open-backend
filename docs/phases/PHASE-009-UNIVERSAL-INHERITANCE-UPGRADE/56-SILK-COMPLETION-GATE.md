@@ -161,3 +161,57 @@ Liệu "lý do NO-OP chỉ mang tính kỹ thuật" có nên bị coi là INVALI
 - **Q-SCG-2:** Sau SCG-6, bật bắt buộc ở đâu trước: hook trước khi đẩy của app, hay CI khi có lại thanh toán? Mặc định là chưa bật.
 - **Q-SCG-3:** NO-OP với lý do chỉ mang tính kỹ thuật ("không đụng lõi") khi diff có tín hiệu nghiệp vụ: chuyển thành INVALID sau SCG-6?
 - **Q-SCG-4:** `hr.payroll` đề xuất lên `0.2.0` (R10–R24) và đổi `contributors` thành `gh:WizardTDK`. Việc này giao khanhtd trong PHASE-044, hay chủ cho phép lane R làm?
+
+## 8. Luật phát hành: One Silk & Failure Ledger (OB-L5, bước 5)
+
+<!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c — luật phát hành do OB-L0 chốt 2027-01-01, mã ở candidate-review (#1417) và kiem-ban-phat-hanh (#1419) -->
+
+Từ bản sau **0.9.19**, một ứng viên chỉ được ký và phát hành khi có biên nhận `candidate-review@1` **chính thức** của đúng commit trong manifest, với mọi vùng (`trust` · `uar` · `t09` · `silk`) là `pass`. 0.9.19 đã phát hành (pre-release, có chữ ký) nên không kiểm lại và không sửa. Bản đầu tiên bị kiểm là bản kế tiếp, và số phiên bản do lane R chọn cùng chủ.
+
+### 8.1 Cửa sổ phát hành
+
+- Cửa sổ bắt đầu ở **tag đã phát hành gần nhất, tính cả pre-release** (hôm nay: `v0.9.19`), và kết thúc ở commit ứng viên.
+- Danh sách PR phải chạm qua mốc đầu cửa sổ, tức có ít nhất một PR merge trước hoặc đúng lúc `--since`. Nếu danh sách không với tới mốc đó (vd. `gh pr list` mặc định chỉ trả 30 PR), vùng `silk` là `not_run`, không phải `pass`.
+
+### 8.2 Vùng `silk` đạt khi
+
+| Phần | Nguồn | Chặn khi |
+|---|---|---|
+| Silk hợp lệ | `bizcity tool run silk.check` (công cụ ghim) | INVALID |
+| Cổng trên cửa sổ | `silk.shadow` trên mọi PR của cửa sổ (phải đọc đủ, thiếu một PR là `not_run`) | có PR nghiệp vụ MISSING, INVALID hoặc **UNKNOWN** |
+| Nhánh con | `silk.lanes --base <tag> --require-close` | khác PASS / NO_TASKS |
+| Sổ lỗi | `kiem-loi-da-gap --check` | thoát mã 1 |
+| Dòng sổ lỗi mới | so `docs/LOI-DA-GAP.md` giữa tag và ứng viên: dòng có trạng thái **mở** ở ứng viên mà ở tag chưa mở | có ít nhất một dòng như vậy (xem 8.2a) |
+
+### 8.2a Dòng sổ lỗi: code lọc theo gì
+
+<!-- [2027-01-02 07:39 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c — sửa câu chữ cho khớp code (OB-L0: P trong sổ là mức phòng, không phải mức nghiêm trọng) -->
+
+- `openedInWindow` trong `tools/candidate-review.mjs` chỉ lấy dòng có trạng thái **mở** ở ứng viên mà ở tag chưa mở, rồi đọc P trong cột Loại. `silkArea` chặn khi P = 0, còn P khác thì liệt kê.
+- Trong sổ, P là **mức phòng** (P0 = chưa phòng), không phải mức nghiêm trọng. `kiem-loi-da-gap --check` bắt "mở ⇒ P0", nên trên một sổ hợp lệ **mọi dòng mở mới trong cửa sổ đều chặn**. Nhánh "liệt kê" chỉ gặp khi sổ sai khuôn, mà lúc đó phần sổ lỗi đã chặn rồi.
+- <!-- [2027-01-02 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) — dòng đường vòng được liệt kê --> Dòng **đường vòng** (P0 hoặc P1) mở trong cửa sổ được **liệt kê** trong vùng `silk` (`L-… P<n> opened in the window, đường vòng`) để người rà thấy, nhưng không chặn. Dòng **đã sửa** hay **luật** mở trong cửa sổ thì không chặn và không được liệt kê.
+- `kiem-ban-phat-hanh` không đọc sổ lỗi; nó chỉ đọc kết quả vùng `silk` của biên nhận.
+- **Đề xuất chờ chủ quyết, chưa code:** nếu muốn chặn theo mức nghiêm trọng (chỉ lỗi nặng chặn, lỗi nhẹ chỉ liệt kê) thì sổ cần thêm một cột nghiêm trọng, vì hôm nay sổ chưa có cột đó.
+
+Thiếu một phần đo được (công cụ không có, thiếu `--since` hay `--silk-prs`, tệp không có) ⇒ `not_run` ⇒ chỉ ra bản nháp. SKIP, UNKNOWN, cũ và lỗi không bao giờ là `pass`.
+
+### 8.3 Các bước (runbook)
+
+Chạy trên một checkout sạch của commit ứng viên, với công cụ Platform ghim:
+
+```bash
+gh pr list --state merged --limit 1000 --json number,title,body,author,headRefName,baseRefName,mergeCommit > /tmp/prs.json
+node tools/candidate-review.mjs --commit <sha ứng viên> --since v0.9.19 --silk-prs /tmp/prs.json --app …   # ra docs/receipts/candidate/<sha12>.review.draft.json
+```
+
+1. Đọc bản nháp. Vùng nào `fail` hay `not_run` thì sửa tại nguồn bằng PR mới, rồi chạy lại trên ứng viên mới. Không sửa tay biên nhận.
+2. Người rà (chủ hoặc lane R, không phải agent) chạy lại với `--reviewer owner` hoặc `--reviewer "lane R"` để ra biên nhận chính thức `<sha12>.review.json`.
+3. `node tools/kiem-ban-phat-hanh.mjs --chua-ky …`: thiếu biên nhận chỉ là ghi chú (chưa phải kiểm phát hành).
+4. `node tools/kiem-ban-phat-hanh.mjs …` (sau khi ký): thiếu biên nhận, biên nhận nháp, biên nhận của commit khác hoặc có vùng không `pass` ⇒ từ chối, in đúng lệnh cần chạy. Ký, phát hành và đặt Latest là việc của chủ.
+
+<!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 — đổi ghim trong cửa sổ -->
+**Đổi ghim Platform trong cửa sổ** (ví dụ #1444, 43b3b3fb → ad1ea42f) thì phải đóng lại mọi biên nhận đóng việc đã có trong cửa sổ, dưới ghim mới, bằng chính công cụ: chạy lại test rồi `bizcity tool run intake.close …`, không sửa tay. Biên nhận phải do đúng công cụ đang gate xác nhận, vì công cụ cũ có thể còn lỗi (L-409). Nếu quên, `silk.lanes --require-close` ra INVALID (`TOOL_PIN_MISMATCH`) và bước rà ứng viên (vùng `silk`) sẽ bắt (L-435).
+
+### 8.4 Ngoài phạm vi
+
+Không có máy Silk thứ hai, sổ mới hay bản sao cổng cho từng app. Bật bắt buộc trên CI và required checks của cả hệ sinh thái là đề xuất cho chủ (brief §4.4), chưa bật.
