@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Added (Trust Silk rule from L-394; L-408; OB-L5 step 6 replay) <!-- [2027-01-02 07:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 bước 6 -->
+
+- `trust.artifact-integrity` 0.2.0: RL-01 gains R02 ("the released tree's quick starts pin the CLI of the released version"), taken from L-394 and tied to `packages/cli/test/l394-quickstart-pins.test.mjs`. Written through the catalog (`docs/trust/stability-properties.json` 0.12-draft) and `tools/stability-silk.mjs`, the OSFL-E path; OSFL-E has no live session, so OB-L0 handed it to OB-L5. `origin: retrospective` (a replay, not native). The task tree OB-L5-S6 (parent + `.silk` + `.reuse`) is closed and `silk.lanes --require-close` is PASS.
+- Failure Ledger L-408 (from candidate ƯV-8): trust Silks of open-backend are not findable from another repo (`sharing: repo`, the pinned library has no open-backend index), so SG14 is not met across repos. Workaround only; fix planned after the 0.9.20 candidate.
+- Failure Ledger L-409 (mở · P0): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as another repo (UNKNOWN), because the failure reference is not passed through the old/new repo-name table; the fix goes to bizcity-platform.
+
 ### Added (release rule and runbook for One Silk & Failure Ledger; SG16–SG18 map; OB-L5 5c) <!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c -->
 
 - `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, a ledger row opened in the window with status mở blocks (P in the ledger is the prevention level and an open row is always P0, so every such row blocks; 8.2a writes down what the code filters on, plus a proposal for a severity column, pending the owner), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
