@@ -7,6 +7,17 @@
 - `trust.artifact-integrity` 0.2.0: RL-01 gains R02 ("the released tree's quick starts pin the CLI of the released version"), taken from L-394 and tied to `packages/cli/test/l394-quickstart-pins.test.mjs`. Written through the catalog (`docs/trust/stability-properties.json` 0.12-draft) and `tools/stability-silk.mjs`, the OSFL-E path; OSFL-E has no live session, so OB-L0 handed it to OB-L5. `origin: retrospective` (a replay, not native). The task tree OB-L5-S6 (parent + `.silk` + `.reuse`) is closed and `silk.lanes --require-close` is PASS.
 - Failure Ledger L-408 (from candidate ƯV-8): trust Silks of open-backend are not findable from another repo (`sharing: repo`, the pinned library has no open-backend index), so SG14 is not met across repos. Workaround only; fix planned after the 0.9.20 candidate.
 
+### Fixed (`be-mat --ghi` uses the same "changed" rule as `--check` and keeps entries core still exports; L-419) <!-- [2027-01-02 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 -->
+
+- **`tools/be-mat.mjs --ghi` no longer calls a reordering a change (L-419).** It compared raw fingerprints, so 18 entries whose signatures only differ in union-member or object-key order were listed as changed, demanded `--ly-do` and went into the changelog, while `--check` (normalised form, L-326) correctly saw no change. Both now use one rule, `sigChanged`; a real change (a union member removed) is still a change in both.
+- **`--ghi` keeps recorded entries that core still exports even when no app imports them now**, instead of dropping them all at once (30 today). `--check` keeps guarding them (lost / changed). Only an entry core no longer exports is dropped, which still needs `--ly-do`. Dropping the 30 is a separate owner decision.
+- `--check` prints one information line, "ĐÃ GHI mà app hiện không import: N"; it does not fail the check. The record `docs/trust/be-mat-cong-khai.json` is unchanged.
+- Tests: `packages/platform/test/l419-be-mat-ghi-diff.test.mjs` (red before the fix).
+
+### Changed (public surface: 8 core names apps already import are declared; L-417) <!-- [2027-01-02 03:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 3 -->
+
+- **`docs/trust/be-mat-cong-khai.json` declares 8 names that open-cake / open-ketoan import (L-417):** `entity#listActivities`, `entity#logActivity`, `core/security/system-scope#registerSystemScopeReason`, `#withSystemScope`, `core/actions#SIGNED_IN`, `core/security/tenant-bind#withKnownTenant`, `web-shell/document-kit#SummaryLine`, `core/module-plan#planModules`. A signature change to any of them is now a breaking change that `be-mat --check` reports. No other entry changed; open-ketoan no longer imports `footer#openSilkLabel` (open-ketoan #3038).
+
 ### Fixed (a candidate review reads app imports or says it could not; L-417) <!-- [2027-01-02 03:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 -->
 
 - **`tools/candidate-review.mjs` (G22) runs `be-mat --check` only with both app checkouts (L-417).** Without `OPENSILK_CAKE_DIR` and `OPENSILK_KETOAN_DIR` (existing folders), be-mat reads no app import and could pass while apps import undeclared core names. The uar area is now `not_run` and names what is missing. Test: `packages/platform/test/l417-g22-app-dirs.test.mjs` (red before the fix).

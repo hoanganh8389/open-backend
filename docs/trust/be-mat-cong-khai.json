@@ -650,6 +650,14 @@
       ],
       "mat": [],
       "goi": "platform"
+    },
+    {
+      "date": "2027-01-02",
+      "reason": "L-417: khai 8 tên lõi app đang import (open-cake d0a34f1, open-ketoan 442dc401d; open-ketoan bỏ openSilkLabel ở #3038). Chỉ thêm 8 mục; không ghi lại mục khác",
+      "them": 8,
+      "doi": 0,
+      "doiVD": [],
+      "mat": []
     }
   ],
   "entries": [
@@ -1014,6 +1022,14 @@
       ],
       "sig": "<T>(trx: ActionTx, fn: (trx: ActionTx) => Promise<T>): Promise<T>",
       "fp": "5654e9cc9a6d"
+    },
+    {
+      "key": "platform/core/actions#SIGNED_IN",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "`${string}:${string}`",
+      "fp": "0b66ffa973ab"
     },
     {
       "key": "platform/core/actions#unknownActionPermissions",
@@ -2852,6 +2868,14 @@
       "fp": "09b59e10fe2e"
     },
     {
+      "key": "platform/core/module-plan#planModules",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "<T extends PlannableModule>(mods: readonly T[], host?: PlanHost): { order: T[]; errors: string[]; degraded: DegradedModule[]; }",
+      "fp": "054b7af92481"
+    },
+    {
       "key": "platform/core/module-lifecycle#registerModules",
       "usedBy": [
         "examples"
@@ -3591,6 +3615,32 @@
       ],
       "sig": "(userId: string, after?: AfterCommit): void",
       "fp": "fe5c02048cce"
+    },
+    {
+      "key": "platform/core/security/system-scope#registerSystemScopeReason",
+      "usedBy": [
+        "open-cake",
+        "open-ketoan"
+      ],
+      "sig": "<R extends AppSystemScopeReason>(reason: R): R",
+      "fp": "03c7ff9200c2"
+    },
+    {
+      "key": "platform/core/security/system-scope#withSystemScope",
+      "usedBy": [
+        "open-cake",
+        "open-ketoan"
+      ],
+      "sig": "<T>(conn: Db, reason: `app:${string}` | SystemScopeReason, fn: (tx: Transaction<Database>) => Promise<T>): Promise<T>",
+      "fp": "8407e2010861"
+    },
+    {
+      "key": "platform/core/security/tenant-bind#withKnownTenant",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "<T>(conn: Db, tenantId: string, fn: () => Promise<T>): Promise<T>",
+      "fp": "2f3dccc022d7"
     },
     {
       "key": "platform/core/security/tokens#signSession",
@@ -5016,6 +5066,22 @@
       "fp": "dfb6318073dc"
     },
     {
+      "key": "platform/entity/entity#listActivities",
+      "usedBy": [
+        "open-cake"
+      ],
+      "sig": "(tx: unknown, tenantId: string, key: string, entityId: string): Promise<{ kind: ActivityKind; body: string; data: Record<string, unknown>; actor: string; actorName: string; at: string; }[]>",
+      "fp": "dae88c04d27a"
+    },
+    {
+      "key": "platform/entity/entity#logActivity",
+      "usedBy": [
+        "open-cake"
+      ],
+      "sig": "(tx: unknown, tenantId: string, key: string, entityId: string, kind: ActivityKind, actor: string, extra?: { body?: string; data?: Record<string, unknown>; }): Promise<void>",
+      "fp": "afaafa2a222e"
+    },
+    {
       "key": "platform/entity/import-jobs#IMPORT_ACTIONS",
       "usedBy": [
         "examples"
@@ -5416,6 +5482,14 @@
       ],
       "sig": "(pathname: string, titles: ReadonlyMap<string, { label: string; code?: string; }>): { label: string; code?: string; }",
       "fp": "e059e2e53d70"
+    },
+    {
+      "key": "web-shell/document-kit#SummaryLine",
+      "usedBy": [
+        "open-ketoan"
+      ],
+      "sig": "{ key: string; label: string; strong?: boolean; value: string | number }",
+      "fp": "c2dfc7924db1"
     },
     {
       "key": "web-shell/evidence#RunReceiptDrawer",
