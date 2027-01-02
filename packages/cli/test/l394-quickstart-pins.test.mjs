@@ -32,6 +32,17 @@ test('L-394 pinProblems: another tag, another file version, no pin at all', () =
   assert.match(pinProblems('R.md', 'no url here', '1.2.3')[0], /no release tarball URL/);
 });
 
+// [2027-01-02 07:32 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 (OB-L0 2027-01-02) — the tarball-app README's second route (folder from the source archive) still named v0.9.18
+//   after 0.9.19: the reader knew only release tarball URLs. Archive URLs and the open-backend-X.Y.Z/ folder they unpack to are pins too.
+test('L-394 pinProblems: a source archive URL or its unpacked folder on another version is a pin problem', () => {
+  const route = (v) => `${url('1.2.3')}\ncurl -sSL -o ob.tgz https://github.com/hoanganh8389/open-backend/archive/refs/tags/v${v}.tar.gz\ntar -xzf ob.tgz open-backend-${v}/templates/tarball-app\nmv open-backend-${v}/templates/tarball-app myapp\n`;
+  assert.deepEqual(pinProblems('R.md', route('1.2.3'), '1.2.3'), []);
+  const p = pinProblems('R.md', route('1.2.2'), '1.2.3');
+  assert.equal(p.length, 3, p.join('\n'));
+  assert.match(p[0], /^R\.md:2: source archive pins v1\.2\.2, the release is 1\.2\.3 — change it to v1\.2\.3/);
+  assert.match(p[1], /^R\.md:3: source archive folder open-backend-1\.2\.2\//);
+});
+
 test('L-394 measure-quickstart --release vX refuses a README quick start that pins another version', () => {
   const readme = (v) => `<!-- bizcity:quickstart:start -->\n\`\`\`bash\nDATABASE_URL=postgres://o:p@127.0.0.1:5432/myapp npx --yes --package ${url(v)} bizcity init myapp\ncd myapp\n\`\`\`\n<!-- bizcity:quickstart:end -->\n`;
   assert.throws(() => releasePinGuard('v0.9.19', readme('0.9.18')), /README quick start pins v0\.9\.18.*--release v0\.9\.19/s);

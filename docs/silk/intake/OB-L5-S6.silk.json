@@ -1,0 +1,46 @@
+{
+  "schema_version": "bizcity_native_intake_start@1",
+  "task_id": "OB-L5-S6.silk",
+  "ref": "OB-L5 step 6 child: EVOLVE trust.artifact-integrity from L-394",
+  "target_branch": "main",
+  "base_sha": "c1bb7c9a55633f587f40fcca390bdcb51773f2dd",
+  "discovery": [
+    {
+      "op": "silk.find",
+      "query": "README quick start ghim CLI đúng bản phát hành",
+      "status": "NOT_FOUND",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:32:02.544Z"
+    },
+    {
+      "op": "silk.dupes",
+      "query": "README quick start ghim CLI đúng bản phát hành",
+      "status": "OK",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:32:02.544Z"
+    },
+    {
+      "op": "library.search",
+      "query": "README quick start ghim CLI đúng bản phát hành",
+      "status": "NOT_FOUND",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:32:02.544Z"
+    }
+  ],
+  "initial_decision": {
+    "decision": "EVOLVE",
+    "ids": [
+      "trust.artifact-integrity"
+    ]
+  },
+  "lane": {
+    "parent_task_id": "OB-L5-S6",
+    "ancestry": [
+      "OB-L5-S6"
+    ],
+    "lane": "OB-L5"
+  }
+}

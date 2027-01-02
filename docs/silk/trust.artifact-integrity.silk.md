@@ -5,12 +5,12 @@ property_refs: [RL-01]
 id: trust.artifact-integrity
 title: Phát hành đúng artifact đã kiểm
 intent: artifact phát hành trùng digest với artifact đã kiểm và có chữ ký hợp lệ
-keywords: [RL-01, phát hành, chữ ký, digest, artifact, release signature, tamper]
-version: 0.1.0
+keywords: [RL-01, quick start, ghim bản phát hành, phát hành, chữ ký, digest, artifact, release signature, tamper]
+version: 0.2.0
 language: vi
 repo: hoanganh8389/open-silk
-commit: 733a47fc2108976669779555da7121a5461e6ea2
-updated: 2026-12-24
+commit: 3088015935d449c282d81091fb8c6df6f63039dc
+updated: 2027-01-02
 origin: retrospective
 spec: proposed
 implementation: partial
@@ -38,23 +38,28 @@ artifact phát hành trùng digest với artifact đã kiểm và có chữ ký 
 | ID | Quy tắc | Loại | Nguồn |
 |---|---|---|---|
 | R01 | Artifact phát hành trùng digest với artifact đã chạy kiểm bắt buộc, chữ ký hợp lệ (RL-01, revision 1) | invariant | `docs/trust/stability-properties.json#RL-01` · `packages/cli/test/stab-rl01-rl02-release.test.mjs` |
+| R02 | Bản phát hành phải cho người mới cài đúng bản đó: mọi khối quick start của cây phát hành (README.md, README.vi.md, README.zh-CN.md, templates/tarball-app/README.md) ghim CLI của chính bản phát hành. Tệp ghim bản khác hoặc không có URL ghim thì kiểm phát hành KHÔNG ĐẠT và nêu tệp:dòng; phép đo quick start mang tên một bản phải từ chối trước mọi lượt khi README ghim bản khác | invariant | `docs/trust/stability-properties.json#RL-01` · `docs/LOI-DA-GAP.md` (L-394) · `packages/cli/test/l394-quickstart-pins.test.mjs` |
 
 ## Phạm vi áp dụng
 
 - Phạm vi đã kiểm: bộ phát hành dựng tạm (_release-fixture) ≥ 0.9.1, ký bằng khoá ssh-keygen TẠM; cổng nhận = checkRelease (SC-UC-1/2) + verifyReleaseSignature
 - Oracle độc lập: nhận ⇔ bộ không bị sửa và chữ ký của người ký trong tệp signers khớp manifest
+- R02: tools/ghim-quickstart.mjs (QUICKSTART_FILES, quickstartPinProblems); kiem-ban-phat-hanh khi repo cùng bản với bộ phát hành; measure-quickstart --release (releasePinGuard); cổng kiem:truoc-merge chạy test qua kiem-quickstart-test
 - Bắt buộc ở cổng phát hành: chưa (chờ chủ duyệt) · phạm vi / oracle đã duyệt: chưa
 
 ## Cảnh báo
 
 - Khoá ký tạm của test, không phải khoá phát hành thật
 - Chưa cài gói tgz đã nhận rồi so hành vi (chỉ băm + chữ ký)
+- R02 không thuộc verifier của RL-01: PASS của verifier không chứng minh R02. Test của R02 có lượt chạy ghim hay chưa: đọc learningState (node tools/kiem-loi-da-gap.mjs --json)
+- R02 CHƯA giữ được: repo khác bản với bộ phát hành thì kiem-ban-phat-hanh chỉ in "README quick start not checked" (không phải đạt): phải chạy từ commit phát hành hoặc --repo <checkout>
 - Lỗi đã gặp `docs/LOI-DA-GAP.md#L-213` (KG · P2, đã sửa)
 - Kết quả PASS của verifier chỉ đúng trong phạm vi ở trên; không suy rộng, không chuyển sang repo khác. Độ trưởng thành và health đọc ở docs/trust/STABILITY-MATURITY.md (máy sinh), không ghi ở đây.
 
 ## Tests
 
 - Verifier: `packages/cli/test/stab-rl01-rl02-release.test.mjs` (ca có tiền tố "STAB RL-01")
+- R02: `packages/cli/test/l394-quickstart-pins.test.mjs`
 - Test nền liên quan: `packages/cli/test/release-signature.test.mjs`
 - Test nền liên quan: `packages/cli/test/release-gate.test.mjs`
 
