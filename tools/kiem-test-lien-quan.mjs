@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — máy kiểm cổng (mức báo trước, chủ duyệt: mỗi lần merge chạy test liên quan, đủ mọi tệp khi phát hành):
 //   chạy các tệp test liên quan tới thay đổi từ <gốc> (bizcity-test run --select --shadow-since <gốc> --impact), in số chọn / hoãn / hỏng / thời gian.
-// Dùng: node tools/kiem-test-lien-quan.mjs --base <ref> [--repo <thư mục>] [--config bizcity.test.json] [--workers 1]
-// Thoát: 0 mọi tệp được chọn xanh (phần hoãn CHƯA BIẾT — không phải PASS đủ) · 1 có tệp được chọn hỏng · 2 không chạy được
+// Dùng: node tools/kiem-test-lien-quan.mjs --base <ref> [--repo <thư mục>] [--config bizcity.test.json] [--chay [--workers 1]]
+// [2027-01-02 05:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) — mặc định CHỈ lập kế hoạch: in chọn / hoãn và tệp, không spawn test, thoát 3.
+//   Trong cổng, mục này đã chạy 303 tệp trong 4736 s cho PR nhỏ #1430 (chọn quá rộng). --chay chạy thật các tệp được chọn (đo tay); cổng không truyền --chay.
+// Thoát (có --chay): 0 mọi tệp được chọn xanh (phần hoãn CHƯA BIẾT — không phải PASS đủ) · 1 có tệp được chọn hỏng · 2 không chạy được · không --chay: 3 (chỉ kế hoạch)
 //        3 đề xuất chạy đủ (thay đổi toàn cục / không chắc): không chạy trong cổng — cổng ghi CHƯA CHẠY ở ô báo (không SKIP, không ĐẠT); bộ đủ chạy lúc phát hành (G19, L-423).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -18,6 +20,7 @@ const base = arg('--base');
 const repo = path.resolve(arg('--repo', ROOT));
 const config = arg('--config', 'bizcity.test.json');
 const workers = arg('--workers', '1');
+const chay = process.argv.includes('--chay');
 if (!base) { console.error('kiem-test-lien-quan: cần --base <ref> (gốc so sánh)'); process.exit(2); }
 
 const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; // chạy dưới node --test: lượt con vẫn phải tự báo kết quả
@@ -42,6 +45,11 @@ const chosen = s.impacted.map((i) => i.file);
 console.log(`kiem-test-lien-quan: chọn ${chosen.length} · hoãn ${s.deferred} / ${total} tệp (từ ${base.slice(0, 12)}) · phân tích ${tPlan} ms`);
 for (const f of chosen.slice(0, 15)) console.log(`  chạy ${f}`);
 if (chosen.length > 15) console.log(`  … và ${chosen.length - 15} tệp nữa`);
+// [2027-01-02 05:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — không --chay ⇒ dừng ở kế hoạch (dòng cuối = nhãn cổng CHƯA CHẠY, ô báo)
+if (!chay) {
+  console.log(`kiem-test-lien-quan: chưa chạy: chỉ lập kế hoạch (chọn ${chosen.length} · hoãn ${s.deferred} / ${total} tệp) — cổng không chạy test cho tới khi bộ chọn hẹp lại (L-424)`);
+  process.exit(3);
+}
 
 const root = mkdtempSync(path.join(tmpdir(), 'kiem-test-lien-quan-')); // bằng chứng lượt chạy ngoài repo
 const t1 = Date.now();
