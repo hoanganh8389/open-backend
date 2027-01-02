@@ -8,6 +8,7 @@
 //   .bizcity/evidence/history.jsonl                 chỉ mục ghi thêm dưới khoá tệp (wx); hỏng / mất ⇒ rebuild từ manifest
 //   .bizcity/evidence/pins/<run_id>.json            lượt được ghim (gói phát hành): gc không đụng
 // Chỉ node:fs / node:crypto / node:os / node:path. Không bảng, không service (D1, EL-AT-21).
+// [2027-01-02 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — thư mục tệp này quét / nạp (cho bộ chọn test, không đổi hành vi): chỉ sổ bằng chứng lúc chạy, không nằm trong git — @bizcity-impact scans runtime
 import { createHash, randomBytes } from 'node:crypto';
 import {
   closeSync, copyFileSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync,

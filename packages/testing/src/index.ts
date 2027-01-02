@@ -100,10 +100,11 @@ export async function freshDb(name: string, opts: FreshDbOptions = {}): Promise<
   process.env.DB_SET_ROLE = role;
 
   const { env } = await import('@bizcity/platform/config/env');
+  // [2027-01-02 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — thư mục tệp này quét / nạp (cho bộ chọn test, không đổi hành vi): câu báo lỗi dưới viết import('<your package>') thay cho import(...): bộ đọc coi "import(..." là import động với đường tính
   if (env.DATABASE_URL !== url) {
     throw new Error(`freshDb('${name}'): the core configuration was loaded BEFORE the test database was created (env.DATABASE_URL points elsewhere). `
       + 'Queries through `db` would hit that database. Call freshDb(...) before importing the core or your app in this test file; '
-      + 'when the migration sources come from a package that loads the core, pass them as loadMigrations: freshDb(name, { loadMigrations: async () => (await import(...)).sources }).');
+      + 'when the migration sources come from a package that loads the core, pass them as loadMigrations: freshDb(name, { loadMigrations: async () => (await import('<your package>')).sources }).');
   }
   const { migrate } = await import('@bizcity/server');
   const applied = await migrate({ migrations: await appSources(opts) });
