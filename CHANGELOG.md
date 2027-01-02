@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (public surface: 8 core names apps already import are declared; L-417) <!-- [2027-01-02 03:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 3 -->
+
+- **`docs/trust/be-mat-cong-khai.json` declares 8 names that open-cake / open-ketoan import (L-417):** `entity#listActivities`, `entity#logActivity`, `core/security/system-scope#registerSystemScopeReason`, `#withSystemScope`, `core/actions#SIGNED_IN`, `core/security/tenant-bind#withKnownTenant`, `web-shell/document-kit#SummaryLine`, `core/module-plan#planModules`. A signature change to any of them is now a breaking change that `be-mat --check` reports. No other entry changed; open-ketoan no longer imports `footer#openSilkLabel` (open-ketoan #3038).
+
 ### Fixed (a candidate receipt says why it failed; missing test setup is a FAIL; L-416) <!-- [2027-01-01 11:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 -->
 
 - **`tools/candidate-receipt.mjs` (G19) keeps enough to read a FAIL without a rerun (L-416).** New fields of `candidate-suite@1` (old receipts read as before): `gate.checks` lists every check of `kiem:truoc-merge` with status, time, reason and the tail under a blocking failure; `files[].failureDetails` keeps each failing test's first error message; `setup` names missing test setup (`TEST_DATABASE_URL`, `TEST_PG_CONTAINER` with `pg_dump`, `LEAN04_APP_DIRS`, `pnpm install` in each `templates/*` with tests). A full run with missing setup is G19 **FAIL** naming it, not 37 skips.
