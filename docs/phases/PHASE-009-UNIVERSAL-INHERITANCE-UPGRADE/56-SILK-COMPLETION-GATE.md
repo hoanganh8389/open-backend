@@ -189,9 +189,9 @@ Từ bản sau **0.9.19**, một ứng viên chỉ được ký và phát hành 
 
 - `openedInWindow` trong `tools/candidate-review.mjs` chỉ lấy dòng có trạng thái **mở** ở ứng viên mà ở tag chưa mở, rồi đọc P trong cột Loại. `silkArea` chặn khi P = 0, còn P khác thì liệt kê.
 - Trong sổ, P là **mức phòng** (P0 = chưa phòng), không phải mức nghiêm trọng. `kiem-loi-da-gap --check` bắt "mở ⇒ P0", nên trên một sổ hợp lệ **mọi dòng mở mới trong cửa sổ đều chặn**. Nhánh "liệt kê" chỉ gặp khi sổ sai khuôn, mà lúc đó phần sổ lỗi đã chặn rồi.
-- Dòng **đường vòng** (P0 hoặc P1), **đã sửa** hay **luật** mở trong cửa sổ thì không chặn và cũng không được liệt kê.
+- <!-- [2027-01-02 07:54 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) — dòng đường vòng được liệt kê --> Dòng **đường vòng** (P0 hoặc P1) mở trong cửa sổ được **liệt kê** trong vùng `silk` (`L-… P<n> opened in the window, đường vòng`) để người rà thấy, nhưng không chặn. Dòng **đã sửa** hay **luật** mở trong cửa sổ thì không chặn và không được liệt kê.
 - `kiem-ban-phat-hanh` không đọc sổ lỗi; nó chỉ đọc kết quả vùng `silk` của biên nhận.
-- **Đề xuất chờ chủ quyết, chưa code:** nếu muốn chặn theo mức nghiêm trọng (chỉ lỗi nặng chặn, lỗi nhẹ chỉ liệt kê) thì sổ cần thêm một cột nghiêm trọng, vì hôm nay sổ chưa có cột đó. Nếu muốn dòng đường vòng cũng được liệt kê cho người rà đọc, cần sửa `openedInWindow`.
+- **Đề xuất chờ chủ quyết, chưa code:** nếu muốn chặn theo mức nghiêm trọng (chỉ lỗi nặng chặn, lỗi nhẹ chỉ liệt kê) thì sổ cần thêm một cột nghiêm trọng, vì hôm nay sổ chưa có cột đó.
 
 Thiếu một phần đo được (công cụ không có, thiếu `--since` hay `--silk-prs`, tệp không có) ⇒ `not_run` ⇒ chỉ ra bản nháp. SKIP, UNKNOWN, cũ và lỗi không bao giờ là `pass`.
 

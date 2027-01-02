@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (candidate review lists ledger rows opened on a workaround; OB-L5) <!-- [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) -->
+
+- The `silk` area of `tools/candidate-review.mjs` now also reads ledger rows opened in the release window with status **đường vòng** and lists them (`L-… P<n> opened in the window, đường vòng`) without blocking; before, they were not shown at all. A new row with status **mở** still blocks. The code comments now call P the prevention level (mức phòng), not a priority. Test: CR-S10 in `packages/platform/test/ob-l5-review-silk.test.mjs` (red before the change). `PHASE-009 · 56` §8.2a says the same.
+
 ### Added (Trust Silk rule from L-394; L-408; OB-L5 step 6 replay) <!-- [2027-01-02 07:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 bước 6 -->
 
 - `trust.artifact-integrity` 0.2.0: RL-01 gains R02 ("the released tree's quick starts pin the CLI of the released version"), taken from L-394 and tied to `packages/cli/test/l394-quickstart-pins.test.mjs`. Written through the catalog (`docs/trust/stability-properties.json` 0.12-draft) and `tools/stability-silk.mjs`, the OSFL-E path; OSFL-E has no live session, so OB-L0 handed it to OB-L5. `origin: retrospective` (a replay, not native). The task tree OB-L5-S6 (parent + `.silk` + `.reuse`) is closed and `silk.lanes --require-close` is PASS.
