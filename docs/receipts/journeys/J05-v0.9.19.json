@@ -1,0 +1,159 @@
+{
+  "schema": "journey-evidence@1",
+  "journey": "J05",
+  "stepsHash": "aabcbfc8c718a6567f083c1d44e1aa62ad72773930ea0e544d5de1cff3808fb5",
+  "measuredAt": "2027-01-01T11:31:33.081Z",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.19",
+    "publishedAt": "2027-01-01T10:03:19Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.19.tgz",
+        "sha256": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7",
+        "releaseDigest": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7"
+      },
+      {
+        "name": "bizcity-cli-0.9.19.tgz",
+        "sha256": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4",
+        "releaseDigest": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4"
+      },
+      {
+        "name": "bizcity-contracts-0.9.19.tgz",
+        "sha256": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb",
+        "releaseDigest": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.19.tgz",
+        "sha256": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082",
+        "releaseDigest": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082"
+      },
+      {
+        "name": "bizcity-platform-0.9.19.tgz",
+        "sha256": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917",
+        "releaseDigest": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917"
+      },
+      {
+        "name": "bizcity-server-0.9.19.tgz",
+        "sha256": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050",
+        "releaseDigest": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050"
+      },
+      {
+        "name": "bizcity-testing-0.9.19.tgz",
+        "sha256": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62",
+        "releaseDigest": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.19.tgz",
+        "sha256": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d",
+        "releaseDigest": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d"
+      },
+      {
+        "name": "migration-app-receipt.json",
+        "sha256": "1ed1933be417cbc71da5116163b91ad3270124f8d97b19ffaa944650c3edc5f6",
+        "releaseDigest": "1ed1933be417cbc71da5116163b91ad3270124f8d97b19ffaa944650c3edc5f6"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998",
+        "releaseDigest": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998"
+      },
+      {
+        "name": "release-manifest.json.sig",
+        "sha256": "44b3a021fed095008428534bb4c25eebbc3fd842784ec8aa0042a62c52e3a213",
+        "releaseDigest": "44b3a021fed095008428534bb4c25eebbc3fd842784ec8aa0042a62c52e3a213"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919",
+        "releaseDigest": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919"
+      },
+      {
+        "name": "SHA256SUMS",
+        "sha256": "69a5fb8c5d635f4e4750dbaf36b87653d0398712e02bf3d5d06edd965b0ef719",
+        "releaseDigest": "69a5fb8c5d635f4e4750dbaf36b87653d0398712e02bf3d5d06edd965b0ef719"
+      }
+    ]
+  },
+  "source": {
+    "commit": "174b9b5f02c168d99f11f35a9bf8b50c4aebcc54",
+    "dirty": false,
+    "runner": "tools/journey-run.mjs",
+    "consumerScript": "tools/journey-consumer.mjs"
+  },
+  "consumer": {
+    "mode": "container",
+    "outsideRepo": true,
+    "coreCheckout": false,
+    "image": "node:24.15.0-bookworm",
+    "how": "one container with nothing mounted; this journey ran as its own `node consumer.mjs` process; PostgreSQL in a separate fresh container"
+  },
+  "machine": {
+    "os": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "arch": "x64",
+    "node": "v24.15.0",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "postgres": "16.15",
+    "postgresImage": "postgres:16-alpine",
+    "dbRole": "superuser=false createrole=true bypassrls=false",
+    "host": "Windows_NT 10.0.26300 (Docker Desktop)"
+  },
+  "steps": [
+    {
+      "id": "two-scopes",
+      "status": "pass",
+      "checks": {
+        "unitsCreated": true,
+        "userCreated": true,
+        "scopedRoleGiven": true,
+        "noteA": true,
+        "noteB": true
+      },
+      "detail": "units 01MB8G9PVECSR4MQP77N5596M8 (A), 01MB8G9PYN8RWMECX9ZMVN3T4Y (B) under 01MB8G9PPHYX759FXH7AG0NF1Y; user 3 main role member + viewer for unit A; notes 2 (A), 3 (B)",
+      "ms": 3069
+    },
+    {
+      "id": "own-scope",
+      "status": "pass",
+      "checks": {
+        "getA200": true,
+        "listHasA": true,
+        "listOnlyUnitA": true
+      },
+      "detail": "GET A → 200; list → 200 ids [2] (A 2, B 3)",
+      "ms": 767
+    },
+    {
+      "id": "other-scope-refused",
+      "status": "pass",
+      "refused": true,
+      "checks": {
+        "refused404or403": true,
+        "notDisclosed": true
+      },
+      "detail": "GET B as the unit-A user → 403 FORBIDDEN; B's title not in the answer",
+      "ms": 645
+    },
+    {
+      "id": "protected-field-refused",
+      "status": "pass",
+      "refused": true,
+      "checks": {
+        "ownerCreates": true,
+        "ownerReads": true,
+        "readerGetMasked": true,
+        "readerListMasked": true,
+        "readerWrite403": true,
+        "valueUnchanged": true
+      },
+      "detail": "note 4; owner GET → 200 (value shown); reader (viewer) GET → 200 (value masked), list → 200 (value absent), PATCH secret → 403 FORBIDDEN",
+      "ms": 845
+    }
+  ],
+  "result": "pass",
+  "notes": [
+    "OB-L1 2027-01-01: a first run of this journey on v0.9.19 (same runner, dirty tree at a6fb3544: journeys.json target.tag edited in place, not committed) also passed every step; that record was refused only for \"not produced from a clean, named commit\" and is kept outside the repository. This record is the rerun from the clean evidence commit 174b9b5f."
+  ]
+}

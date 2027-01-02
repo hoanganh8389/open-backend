@@ -32,7 +32,11 @@ const G_SOURCES = ['lean', 'checks', 'receipt', 'journey', 'approval', 'readme-s
 // [2026-12-30 10:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G01 journey source — 'journey': status from a journey-evidence@1 record pinned to journeys.json › target.tag (published release);
 //   its listed checks are supporting only: a FAIL makes the gate FAIL, but source-tree checks alone never make it PASS
 // [2026-12-30 08:38 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G15 receipt source — 'receipt': status from receipts measured on the pinned published release (journeys.json › target.tag), never from source-tree checks
-const RECEIPT_TYPES = ['ob09-r2-quickstart', 'lf05-run', 'candidate-suite', 'candidate-fresh', 'candidate-review'];
+// [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — lean10-footprint: the footprint receipt of measure-footprint (runs under installs.runs), read like the G15 receipts
+const RECEIPT_TYPES = ['ob09-r2-quickstart', 'lf05-run', 'candidate-suite', 'candidate-fresh', 'candidate-review', 'lean10-footprint'];
+// [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — decision statuses: a decision may only make a gate stricter (FAIL > NOT_RUN > PASS), never PASS
+const STRICT = { PASS: 0, NOT_RUN: 1, FAIL: 2 };
+const DECISION_STATUSES = ['FAIL', 'NOT_RUN'];
 // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts live in a folder, one file per candidate commit (<dir>/<sha12>.json); the candidate is declared in rubric.gGates.candidate
 //   and only lane R or the owner choose a release candidate (OB-L0 2026-12-30)
 const CANDIDATE_RECEIPTS = ['candidate-suite', 'candidate-fresh', 'candidate-review'];
@@ -63,6 +67,12 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     if (!STAGES.includes(g.stage) || !LANES.includes(g.lane)) bad.push(`${g.id}: bad stage or lane`);
     // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — a gate's check files must exist, like a pillar's
     for (const f of g.checks ?? []) if (!exists(f)) bad.push(`${g.id}: path not found ${f}`);
+    // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — a Lean gate's release receipts: known type, a file, minRuns a positive integer
+    for (const x of g.receipts ?? []) {
+      if (!RECEIPT_TYPES.includes(x.type) || CANDIDATE_RECEIPTS.includes(x.type)) bad.push(`${g.id}: unknown receipt type ${x.type}`);
+      else if (!x.file || !exists(x.file)) bad.push(`${g.id}: path not found ${x.file}`);
+      if (x.minRuns !== undefined && !(Number.isInteger(x.minRuns) && x.minRuns > 0)) bad.push(`${g.id}: receipt minRuns must be a positive integer`);
+    }
   }
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release gates FR01–10 map only to known LEAN / G ids; LF items use one status vocabulary and known dependencies
   const leanIds = new Set((r.gates ?? []).map((g) => g.id));
@@ -74,6 +84,15 @@ export function validateRubric(r, exists = (f) => existsSync(path.join(ROOT, f))
     for (const m of g.mapsTo ?? []) if (!leanIds.has(m) && !/^G(0[1-9]|1\d|2[0-4])$/.test(m)) bad.push(`${g.id}: maps to unknown gate ${m}`);
   }
   // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates: known id, one source kind, LEAN ref known, check paths exist, a 'none' gate lists no check
+  // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — a decision that sets a status names gate + release + status + ref, and is only ever stricter
+  const knownGates = new Set([...(r.gates ?? []).map((g) => g.id), ...(r.gGates?.gates ?? []).map((g) => g.id)]);
+  for (const d of r.gGates?.decisions ?? []) {
+    if (d.gate === undefined && d.release === undefined && d.status === undefined && d.ref === undefined) continue;
+    if (!d.gate || !d.release || !d.status || !d.ref) { bad.push(`decision ${d.at ?? '?'}: a decision with a status needs gate, release, status and ref`); continue; }
+    if (d.status === 'PASS' || !DECISION_STATUSES.includes(d.status)) bad.push(`decision ${d.gate} ${d.release}: a decision can only make a gate stricter (FAIL or NOT_RUN), never PASS`);
+    if (!knownGates.has(d.gate)) bad.push(`decision names unknown gate ${d.gate}`);
+    if (!/^v\d+\.\d+\.\d+$/.test(d.release)) bad.push(`decision release must be vX.Y.Z (${d.release})`);
+  }
   const ap = r.gGates?.approved;
   if (ap !== undefined && !(ap && ap.by && /^\d{4}-\d{2}-\d{2}$/.test(ap.at ?? '') && ap.source)) bad.push('gGates.approved needs { by, at: YYYY-MM-DD, source }');
   const gIds = new Set();
@@ -164,7 +183,8 @@ export function gateStatus(g, evidence, current) {
 //   (`release` = tag) and every run is ok; a receipt from the source tree / packed tarball is NOT_RUN; a `notMeasurable` record for the
 //   target version is FAIL (the README path cannot run on that release); a run that failed on the release is FAIL.
 /** Status of one receipt: { status, why }. rec = parsed JSON or null. candidate = the declared candidate commit (candidate receipts only). */
-export function receiptStatus(type, rec, tag, candidate) {
+// [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — opts.minRuns: fewer runs on the release than that ⇒ NOT_RUN (FR07 needs ≥ 5 fresh installs)
+export function receiptStatus(type, rec, tag, candidate, opts = {}) {
   // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts are judged against the candidate commit, not the published tag
   if (type === 'candidate-suite') return candidateStatus(rec, candidate);
   if (type === 'candidate-review') return reviewStatus(rec, candidate);
@@ -178,9 +198,10 @@ export function receiptStatus(type, rec, tag, candidate) {
   const ver = tag.replace(/^v/, '');
   if (type === 'lf05-run' && rec.notMeasurable?.version === ver) return { status: 'FAIL', why: `not measurable on ${tag}: ${String(rec.notMeasurable.reason ?? '').slice(0, 120)}` };
   if (rec.release !== tag) return { status: 'NOT_RUN', why: rec.release ? `measured on ${rec.release}, target ${tag}` : `measured on the source tree (${rec.version ?? '?'}), not on the published ${tag}` };
-  const runs = Object.values(rec.modes ?? {}).flatMap((m) => m.runs ?? []);
+  const runs = type === 'lean10-footprint' ? rec.installs?.runs ?? [] : Object.values(rec.modes ?? {}).flatMap((m) => m.runs ?? []);
   if (!runs.length) return { status: 'NOT_RUN', why: `no run recorded on ${tag}` };
   if (runs.some((x) => !x.ok)) return { status: 'FAIL', why: `a run failed on ${tag}` };
+  if (opts.minRuns && runs.length < opts.minRuns) return { status: 'NOT_RUN', why: `${runs.length} run(s) on ${tag}, need ≥ ${opts.minRuns}` };
   return { status: 'PASS', why: `${runs.length} run(s) ok on ${tag}` };
 }
 
@@ -301,13 +322,32 @@ export function board(r, evidence, current, ctx = {}) {
   const m1Missing = pillars.filter((p) => p.level < 1 || !p.owner).map((p) => p.id);
   const stage = m1Missing.length ? 'M0' : 'M1';
   // [2026-12-29 03:25 AM Johnny Chu - Chu Hoàng Anh] OB-L2-GATE — gates carry their own status (not part of score / stage)
-  const gates = (r.gates ?? []).map((g) => { const s = gateStatus(g, evidence, current); return { id: g.id, status: s.status, why: s.why, checks: s.checks.map((c) => c.file) }; });
+  // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — a Lean gate with release receipts is the worst of its checks and its receipts (same receiptStatus as G15, on ctx.tag)
+  const gates = (r.gates ?? []).map((g) => {
+    const s = gateStatus(g, evidence, current);
+    const base = { id: g.id, status: s.status, why: s.why, checks: s.checks.map((c) => c.file) };
+    if (!(g.receipts ?? []).length) return base;
+    const rs = g.receipts.map((x) => ({ file: x.file, ...receiptStatus(x.type, ctx.readReceipt ? ctx.readReceipt(x.file) : null, ctx.tag, undefined, { minRuns: x.minRuns }) }));
+    const status = [s, ...rs].reduce((w, p) => (STRICT[p.status] > STRICT[w] ? p.status : w), 'PASS');
+    return { ...base, status, why: [`checks: ${s.why}`, ...rs.map((p) => `${p.file.split('/').pop()}: ${p.why}`)].join('; '), receipts: rs.map((p) => ({ file: p.file, status: p.status, why: p.why })) };
+  });
   // [2026-12-30 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L1 G-GATES — G gates carry their own status too (not part of score / stage)
   const leanSt = Object.fromEntries(gates.map((g) => [g.id, g.status]));
   // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — the candidate commit comes from the rubric unless the caller passes one
   const gctx = { ...ctx, candidate: ctx.candidate ?? r.gGates?.candidate?.commit, candidateInfo: ctx.candidateInfo ?? r.gGates?.candidate, candidateTag: ctx.candidateTag ?? r.gGates?.candidate?.tag };
   const gGates = (r.gGates?.gates ?? []).map((g) => { const s = gGateStatus(g, leanSt, evidence, current, gctx); return { id: g.id, status: s.status, why: s.why, source: s.source, ...(s.parts ? { parts: s.parts } : {}) }; });
-  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates, gGates };
+  // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — decisions with a status, on the target release only, make a gate stricter and name themselves
+  const decisionsApplied = [];
+  for (const d of r.gGates?.decisions ?? []) {
+    if (!d.gate || !d.status || d.release !== ctx.tag || !DECISION_STATUSES.includes(d.status)) continue;
+    const row = [...gates, ...gGates].find((g) => g.id === d.gate);
+    if (!row) continue;
+    const computed = row.status;
+    if (STRICT[d.status] > STRICT[computed]) row.status = d.status;
+    row.why = `${row.status} by decision (${d.by} ${d.at}, ${d.ref}); computed: ${computed} (${row.why})`;
+    decisionsApplied.push({ gate: d.gate, release: d.release, status: d.status, by: d.by, at: d.at, ref: d.ref, computed });
+  }
+  return { rubric: r.version, profile: r.profile, commit: evidence?.commit ?? null, measuredAt: evidence?.at ?? null, score, estimate, stage, m1Missing, checksPass: tests.filter((c) => c.status === 'PASS').length, checksTotal: tests.length, pillars, gates, gGates, decisionsApplied };
 }
 
 /** LEAN + G gate status map for the FR gates. */
@@ -380,6 +420,10 @@ export function render(r, b, journeys = {}) {
   L.push('');
   L.push('A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.');
   L.push('');
+  // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-412 — a gate bound to release receipts says why it is not PASS; decisions that set a status are listed
+  const bound = (b.gates ?? []).filter((g) => g.receipts && g.status !== 'PASS');
+  if (bound.length) { L.push(`Release-bound gates not PASS on the target release: ${bound.map((g) => `${g.id} ${g.status} (${g.why})`).join('; ')}.`); L.push(''); }
+  if ((b.decisionsApplied ?? []).length) { L.push(`Decisions applied: ${b.decisionsApplied.map((d) => `${d.gate} ${d.status} on ${d.release} (${d.by} ${d.at}, ${d.ref}; computed ${d.computed})`).join('; ')}.`); L.push(''); }
   L.push(`M1 is open for: ${b.m1Missing.length ? b.m1Missing.join(', ') + ' (owner not assigned or not mapped)' : 'none'}.`);
   L.push('');
   // [2026-12-28 09:01 AM Johnny Chu - Chu Hoàng Anh] OB-L0-02 — M2A release view + LF work packages (status from rubric, never a checkmark typed into the board)
