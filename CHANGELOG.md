@@ -8,6 +8,19 @@
 - Failure Ledger L-408 (from candidate ƯV-8): trust Silks of open-backend are not findable from another repo (`sharing: repo`, the pinned library has no open-backend index), so SG14 is not met across repos. Workaround only; fix planned after the 0.9.20 candidate.
 - Failure Ledger L-409 (mở · P0): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as another repo (UNKNOWN), because the failure reference is not passed through the old/new repo-name table; the fix goes to bizcity-platform.
 
+### Added (release rule and runbook for One Silk & Failure Ledger; SG16–SG18 map; OB-L5 5c) <!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c -->
+
+- `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, a ledger row opened in the window with status mở blocks (P in the ledger is the prevention level and an open row is always P0, so every such row blocks; 8.2a writes down what the code filters on, plus a proposal for a severity column, pending the owner), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
+- `PHASE-009 · 64` §7: progress of steps 4b–5c and the SG16–SG18 map (SG16, SG17 covered on the maintainer path; SG18 partial: consumers only warn, blocking there is a proposal for the owner).
+
+### Fixed (the tarball-app source-archive route names the current release; L-394) <!-- [2027-01-02 07:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
+
+- **`templates/tarball-app/README.md`, "the same instance without init"** still downloaded the v0.9.18 source archive and unpacked `open-backend-0.9.18/`. It now names 0.9.19. The quick-start pin reader (`tools/ghim-quickstart.mjs`, used by `kiem-ban-phat-hanh`) also reads source-archive URLs and the folder they unpack to, so a release with a stale archive route fails the release check. Test: `packages/cli/test/l394-quickstart-pins.test.mjs`.
+
+### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
+
+- **`measure-run3 --release vX.Y.Z` (L-431).** G15 counts only receipts measured on the published target tag, and the LF-05 "Run Open Backend" measurement could not produce one: it always packed the source tree and replaced the CLI URL, so G15 stayed NOT_RUN however the release behaved. With `--release`, run from a checkout of the tag, it refuses before any network or database when the tree is another version or the README block differs from the release's commands, checks the release assets against the release digest and SHA256SUMS, runs the block as written and records `release` and `artifact`. Its start step is now strict like `measure-quickstart`: only `READY READY` with health/ready state READY counts; a DEGRADED start (a `warn` check still answers 200) fails the run. Test: `packages/cli/test/l431-run3-release.test.mjs`.
+
 ### Fixed (`be-mat --ghi` uses the same "changed" rule as `--check` and keeps entries core still exports; L-419) <!-- [2027-01-02 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 -->
 
 - **`tools/be-mat.mjs --ghi` no longer calls a reordering a change (L-419).** It compared raw fingerprints, so 18 entries whose signatures only differ in union-member or object-key order were listed as changed, demanded `--ly-do` and went into the changelog, while `--check` (normalised form, L-326) correctly saw no change. Both now use one rule, `sigChanged`; a real change (a union member removed) is still a change in both.
