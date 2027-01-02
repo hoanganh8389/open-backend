@@ -30,7 +30,8 @@ export function runSuite({ id = 'suite', file, minTests, what, env = {}, timeout
     if (!(tests >= minTests)) f.push(`chỉ chạy ${tests} test (cần ≥ ${minTests})`);
     if (skip) f.push(`${skip} test bị bỏ qua — không tính là PASS`);
   }
-  if (!f.length) return { status: 'PASS', summary: `${pass}/${tests} test PostgreSQL thật qua — ${what}${after ? after() : ''}`, findings: f };
+  // [2027-01-02 01:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-407 — every result carries its run time, so a red check's reason line can show it
+  if (!f.length) return { status: 'PASS', summary: `${pass}/${tests} test PostgreSQL thật qua — ${what}${after ? after() : ''}`, findings: f, ms: elapsedMs };
   let evidence;
   try {
     mkdirSync(evidenceDir, { recursive: true });
@@ -38,5 +39,5 @@ export function runSuite({ id = 'suite', file, minTests, what, env = {}, timeout
     writeFileSync(evidence, JSON.stringify({ id, file, startedAt: new Date(t0).toISOString(), elapsedMs, timeoutMs: timeout, timedOut, status: r.status, signal: r.signal, error: r.error ? { code: r.error.code ?? null, message: r.error.message } : null, counts: { tests, pass, fail, skip }, stdout: r.stdout ?? '', stderr: r.stderr ?? '' }, null, 2));
     f.push(`bằng chứng: ${evidence}`);
   } catch (e) { f.push(`không ghi được tệp bằng chứng (${e.code ?? e.message})`); }
-  return { status: 'FAIL', summary: f.join('; '), findings: f, evidence };
+  return { status: 'FAIL', summary: f.join('; '), findings: f, evidence, ms: elapsedMs };
 }
