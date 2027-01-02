@@ -29,6 +29,8 @@ copy of production before you switch.
 
 12. <!-- [2026-12-31 04:22 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS --> Plan a maintenance window for core migration 0043 on large `user_role_assignments` / `entity_tasks` tables, and, **before** taking this core, release your app with casts wherever its SQL compares `scope_id` or `seat_scope_id` with a bigint — on a fresh install core 0043 runs before your migrations (§9a; open-ketoan has seven spots listed there).
 
+13. <!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) --> Collections with `access` (console-created ones included): people who work from their sign-in role alone, with no assignment, are now refused on row actions as on the list; opt in with `definePrimarySeatPolicy(() => 'tenant')` if your tenants work without assignments (§9b).
+
 ## Breaking: what can stop working
 
 ### 1. Placeholder secrets are refused in production (#1274)
@@ -150,6 +152,21 @@ login. No migration.
 | <!-- [2026-12-31 08:08 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 --> Sign-in, token, forgot-password and register throttles, the failure counters and locks of sign-in and step-up, and the revoke of a reused refresh family run on a small per-site side pool (`sideDb`, 2 connections, same login, wait bounded by `DB_CONNECT_TIMEOUT_MS` or 5 s when it is 0) instead of a second connection of the runtime pool. About as many sign-ins at once as the pool has connections no longer starve it on a healthy database (L-382). A pool wait past the limit now always answers 503 `DB_TIMEOUT`, never a bare 500 (L-383). | this PR | <!-- [2026-12-31 08:27 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-382 — connection budget --> each instance opens up to 2 more PostgreSQL connections per site; count them in `max_connections`. Budget per instance: runtime pool 10 + side 2 + system 2 (system only when the runtime login is not a member of the system role, H1) = 14. Per site in multi-site mode: `SITE_POOL_MAX` 4 + side 2 + system 2, so the worst case is sites × 8 + 14 (plus the control pool, 4). Side connections close after 10 s idle (`application_name` `bizcity-side`), so a quiet site holds 0 of them. No free side connection ⇒ sign-in answers 503 `DB_TIMEOUT` (retry) and is never let through uncounted |
 | Stored rule conditions are read: an invalid one makes that allow rule grant nothing (a deny still denies), with a warning. Today only `{}` can be stored. | #1134 | nothing |
 
+
+### 9b. A collection with `access`: row actions follow the list's seat rule (L-432, breaking)
+
+<!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) -->
+
+- **What changes.** On a collection that declares `access`, get, activities, note, update and archive of a stored row now also run the
+  list's seat filter. A person whose rights come only from the sign-in role of a non-administrator, with no assignment, got an empty list
+  but could open every row; now the row actions refuse too (`FORBIDDEN`, reason `OUT_OF_SCOPE`), and nothing is written.
+- **Who is affected.** Apps with collections that declare `access`, **including every collection created from a draft in the migration
+  console** (it always writes an `access` block), and people who work from their sign-in role alone. Administrators, people with a
+  role assignment (tenant-wide or at a place) and API keys are not affected. open-ketoan, open-kiot and open-cake declare no such
+  collection at the time of writing.
+- **Opt in** if your tenants work without assignments, once at start-up (for example next to `registerRoles`):
+  `import { definePrimarySeatPolicy } from '@bizcity/server'; definePrimarySeatPolicy(() => 'tenant');` — ADR-0024 amendment 6.
+  The tarball template does this in `roles.mjs`.
 
 ### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0043, OB-L4 ORG-UNITS)
 
