@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module';
 import { writeSync } from 'node:fs';
 import tools from './docker-pg-tools.mjs';
+import { strictCheckProblems } from './check-strict.mjs';
 
 const arg = JSON.parse(process.argv[2]);
 const pg = createRequire(new URL('../../../platform/package.json', import.meta.url))('pg');
@@ -76,6 +77,8 @@ try {
       res.raw = { role, super: r.rows[0]?.rolsuper ?? null, bypassrls: r.rows[0]?.rolbypassrls ?? null, rowsWithoutTenant: (await c.query('SELECT count(*)::int n FROM obc_note')).rows[0].n };
       await c.query('ROLLBACK');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); res.raw = { role, error: e.code ?? e.message }; } finally { await c.end(); }
+    // [2027-01-02 11:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-414 — `strict: true`: a marker write, the list or readiness that did not succeed fails the step (CHECK_FAILED, the steps named), never ok: true
+    if (arg.strict) { const bad = strictCheckProblems(res, arg); if (bad.length) throw Object.assign(new Error(`check failed: ${bad.join('; ')}`), { code: 'CHECK_FAILED', details: bad }); }
     data = res;
   } else if (arg.op === 'export') data = await S.exportInstance({ file: arg.file, tools });
   // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — restore with arg.jobs (parallel pg_restore); returns the pg_restore flags that ran

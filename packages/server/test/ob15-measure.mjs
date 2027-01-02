@@ -135,10 +135,11 @@ export function failedRunProblems(list) {
 // [2026-12-29 11:46 AM Johnny Chu - Chu Hoàng Anh] OB-L4 OB15-R2-J — `jobs` > 1 ⇒ the restore step runs pg_restore --jobs; the run records the flags that ran
 export async function rtoRun({ base, src, i, dir, admin, jobs = 1 }) {
   const tag = `ob15-${process.pid}-${i}`;
-  step(src, { op: 'check', write: `${tag} before` }, ROLE);
+  // [2027-01-02 11:00 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-414 — the markers and the restored check are strict: a write that did not land fails the run instead of recording beforeKept: false
+  step(src, { op: 'check', write: `${tag} before`, strict: true }, ROLE);
   const file = path.join(dir, `${tag}.dump`);
   const exp = step(src, { op: 'export', file });
-  step(src, { op: 'check', write: `${tag} after` }, ROLE);
+  step(src, { op: 'check', write: `${tag} after`, strict: true }, ROLE);
   const name = `oc_t_ob15_rto_${process.pid}_${i}`;
   const tgt = Object.assign(new URL(base), { pathname: `/${name}` }).toString();
   await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`); await admin(`CREATE DATABASE ${name}`);
@@ -147,7 +148,7 @@ export async function rtoRun({ base, src, i, dir, admin, jobs = 1 }) {
     if (jobs > 1 && !(rest.restoreArgs ?? []).includes(`--jobs=${jobs}`)) throw new Error(`restore did not run with --jobs=${jobs}: ${JSON.stringify(rest.restoreArgs)}`);
     const mig = step(tgt, { op: 'migrate', role: ROLE });
     const rdy = step(tgt, { op: 'ready' }, ROLE);
-    const seen = step(tgt, { op: 'check' }, ROLE).titles ?? [];
+    const seen = step(tgt, { op: 'check', strict: true }, ROLE).titles ?? [];
     return { backupMs: exp.wall, restoreMs: rest.wall, migrateMs: mig.wall, firstReadyMs: rdy.wall, rtoMs: rest.wall + mig.wall + rdy.wall, ready: rdy.ready === true && rdy.grants === 'pass', ...(jobs > 1 ? { restoreArgs: rest.restoreArgs } : {}), dumpBytes: statSync(file).size, restoredRows: rest.restoredRows, restorePoint: { beforeKept: seen.includes(`${tag} before`), afterLost: !seen.includes(`${tag} after`) } };
   } finally {
     await admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
