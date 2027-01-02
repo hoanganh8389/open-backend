@@ -8,6 +8,19 @@
 - New read-only `primarySeatPolicyIsDefault()` in `@bizcity/platform/core/workspace/seats` (no decision changes); the console's line is `consoleSeatNotes()` / `PRIMARY_SEAT_NOTE` in `core/migration-console`.
 - Tests: `packages/platform/test/console-primary-seat-note.test.mjs` (red before the change), `packages/server/test/lf09-console-migrations.test.mjs`.
 
+### Fixed (app README: a pnpm-installed app runs the CLI with pnpm exec) <!-- [2027-01-02 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 (OB-L0 duyệt sửa) -->
+
+- **`templates/tarball-app` README (L-436).** On Windows, `npx bizcity …` in an app installed with `pnpm install` fails with npm 11.21.3 (Node 24.24): `Cannot find module …\@bizcity\cli\bin\bizcity.mjs`, under PowerShell and Git Bash. An app installed with `npm install` is not affected. "Typed calls" now has a block for each install (`npx bizcity` / `pnpm exec bizcity`), and the backup and restore guides say to run each `npx bizcity` line as `pnpm exec bizcity` after `pnpm install`. The quick start (npm) is unchanged. The ob07 test installs as the README says and runs its pnpm block. Not checked on Linux / macOS.
+
+### Fixed (related-tests report tells a skipped file from a failed one) <!-- [2027-01-02 07:29 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-429 (OB-L0 giao) -->
+
+- **`kiem-test-lien-quan` (L-429).** Every bizcity-test problem was counted as "hỏng", so a file that only SKIPPED (`SKIP_NOT_ALLOWED`, e.g. no `TEST_PG_CONTAINER`) was reported like a failing one, the problem code was dropped, and the run folder was deleted, so #1430's 14 files could not be named. The tool now reads the full list from the run's `aggregate.json`, prints one line per file as `FAIL` / `SKIP` / `LỖI` with its code, counts each kind in the summary, and keeps the run folder (printing its path) when the run is not green. `bizcity-test` says when it cuts its problem list at 20.
+
+### Changed (re-close receipts after a pin move inside the release window; L-435, OB-L5) <!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 -->
+
+- The three OB-L5-S6 close receipts are closed again under Platform `ad1ea42f` by the tool (test rerun, no hand edit): `silk.lanes --base v0.9.19 --require-close` goes from INVALID (3 × `TOOL_PIN_MISMATCH`) to PASS.
+- `PHASE-009 · 56` §8.3: moving the Platform pin inside the window means re-closing every close receipt of the window; the candidate review catches it otherwise. Failure Ledger L-435 (đường vòng · P1), with a proposal (not coded, after 0.9.20) that `TOOL_PIN_MISMATCH` print the re-close command per task.
+
 ### Fixed (two stale tests from the G19 rerun; L-433, L-434) <!-- [2027-01-02 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 L-434 -->
 
 - `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).

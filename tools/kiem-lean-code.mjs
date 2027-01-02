@@ -85,16 +85,33 @@ async function quetGoc(cq, repo, baseSha, files, crossFile) {
   }
 }
 
-function printChanged(other, v, g, report, baseSha, debt) {
+// [2027-01-01 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-411 — the status of one --changed run. NOT_IN_SCOPE / NO_CHANGES: nothing was scanned, so it is
+//   never printed as ĐẠT; the exit code stays 0 (scope and blocking are the owner's call, LEAN-CODE-AUDIT §1.4 / SW-7).
+function changedStatus(g, fail, changed, inScope) {
+  if (g.verdict === 'BLOCKED') return ['BLOCKED', 'BỊ CHẶN'];
+  if (g.verdict === 'NOT_MEASURED') return ['NOT_MEASURED', 'CHƯA ĐO'];
+  if (fail) return ['FAIL', 'KHÔNG ĐẠT'];
+  if (!inScope) return changed ? ['NOT_IN_SCOPE', 'NGOÀI PHẠM VI — không quét tệp nào (không phải ĐẠT)'] : ['NO_CHANGES', 'KHÔNG CÓ TỆP ĐỔI — không quét tệp nào (không phải ĐẠT)'];
+  return ['PASS', 'ĐẠT'];
+}
+
+function printChanged(other, v, g, report, baseSha, debt, all = [], json = false) {
   for (const e of other) console.log(`  ${e.level === 'blocked' ? '⛔' : '✗'} ${e.rule}: ${e.message}`);
   for (const f of v.chan) console.log(`  ✗ ${f.goc == null ? `R-STD-LCQ-1: nợ mới ${where(f)}${f.measure != null ? ` (${f.measure})` : ''}` : `R-STD-LCQ-2: nợ tăng ${where(f)} ${f.goc} → ${f.measure}`}`);
   for (const f of v.cu) console.log(`  · như ở gốc ${where(f)}${f.measure != null ? ` (${f.measure})` : ''} — nợ cũ, trả dần khi tiện`);
   if (g.delta.retired.length) console.log(`  ↓ đã trả ${g.delta.retired.length} mục của sổ nợ — chạy "debt --shrink" để thu nhỏ sổ nợ`);
-  if (report?.scope) console.log(`  ℹ chỉ ${report.scope.files.length} tệp đổi so với ${baseSha.slice(0, 8)}; so với bản ở gốc, không chỉ sổ nợ — ĐẠT ở đây không thay quét đủ ở CI`);
+  // [2027-01-01 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-411 — how many files changed, how many the policy covers, which it does not
+  const scoped = report?.scope?.files ?? [];
+  const outside = all.filter((p) => !scoped.includes(p)).sort();
+  if (report?.scope) {
+    console.log(`  ℹ ${all.length} tệp đổi so với ${baseSha.slice(0, 8)}, ${scoped.length} trong phạm vi chính sách (bizcity.code-quality.json)${scoped.length ? "; so với bản ở gốc, không chỉ sổ nợ — ĐẠT ở đây không thay quét đủ ở CI" : " — không tệp nào được quét"}`);
+    if (outside.length) console.log(`  ℹ ngoài chính sách: ${outside.slice(0, 20).join(', ')}${outside.length > 20 ? ` … (+${outside.length - 20})` : ''}`);
+  }
   const fail = v.chan.length > 0 || other.length > 0;
-  const label = g.verdict === 'BLOCKED' ? 'BỊ CHẶN' : g.verdict === 'NOT_MEASURED' ? 'CHƯA ĐO' : fail ? 'KHÔNG ĐẠT' : 'ĐẠT';
+  const [status, label] = changedStatus(g, fail, all.length, scoped.length);
   console.log(`kiem-lean-code: ${report?.findings.length ?? 0} phát hiện · sổ nợ ${debt?.known.length ?? 0} · mới ${v.chan.filter((f) => f.goc == null).length} · tăng ${v.chan.filter((f) => f.goc != null).length} · như ở gốc ${v.cu.length} · trả so với gốc ${v.tra.length} · trả sổ nợ ${g.delta.retired.length} · dời ${g.delta.moved.length} — ${label}`);
-  return label === 'ĐẠT' ? 0 : 1;
+  if (json) console.log(JSON.stringify({ schema: 'kiem-lean-code-changed@1', status, base: baseSha, changed: all.length, inScope: scoped.length, outsidePolicy: outside, new: v.chan.filter((f) => f.goc == null).length, worsened: v.chan.filter((f) => f.goc != null).length }));
+  return status === 'PASS' || status === 'NOT_IN_SCOPE' || status === 'NO_CHANGES' ? 0 : 1;
 }
 
 async function changedMode(tool, repo, base, argv) {
@@ -112,7 +129,9 @@ async function changedMode(tool, repo, base, argv) {
   let v = { chan: [...g.delta.new, ...g.delta.worsened], cu: [], tra: [] };
   const measured = g.verdict !== 'BLOCKED' && g.verdict !== 'NOT_MEASURED';
   if (measured && report.scope?.files.length) v = soVoiGoc({ delta: g.delta, head: report.findings, base: await quetGoc(cq, repo, baseSha, report.scope.files, [...g.delta.new, ...g.delta.worsened].some((f) => /^(jscpd|depcruise):/.test(f.rule))), matchDebt: cq.matchDebt });
-  return printChanged(other, v, g, report, baseSha, debt);
+  // [2027-01-01 10:02 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-411 — every changed file, in scope or not (the scanner keeps only the in-scope ones)
+  const all = typeof cq.changedFiles === 'function' ? cq.changedFiles(repo, baseSha) ?? [] : report?.scope?.files ?? [];
+  return printChanged(other, v, g, report, baseSha, debt, [...new Set(all)], argv.includes('--json'));
 }
 
 async function main(argv) {

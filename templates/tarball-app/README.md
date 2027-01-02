@@ -186,11 +186,23 @@ On Windows PowerShell, set the variables with `$env:NAME = 'value'` instead of `
 
 Write the types of your app's actions once from its OpenAPI document, then give them to the client: TypeScript then rejects an unknown action id, a missing or misspelt input field, and a wrong use of the output, before the program runs.
 
+<!-- [2027-01-02 10:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — an app installed with pnpm install runs the CLI with pnpm exec: on Windows, npx of npm 11.21.3 does not find a pnpm-installed CLI -->
+Installed with `npm install` (the quick start):
+
 <!-- bizcity:client-types -->
 ```bash
 # a session token (or BIZCITY_API_KEY) that can call the actions your program uses: the document lists only what its reader may call
 export BIZCITY_TOKEN=<accessToken>
 npx bizcity client types --url http://127.0.0.1:4100 --out actions.ts
+unset BIZCITY_TOKEN
+```
+
+Installed with `pnpm install` (the source archive, Run it): the same with `pnpm exec bizcity`. On Windows, `npx` of npm 11.21.3 does not find a CLI that pnpm installed.
+
+<!-- bizcity:client-types-pnpm -->
+```bash
+export BIZCITY_TOKEN=<accessToken>
+pnpm exec bizcity client types --url http://127.0.0.1:4100 --out actions.ts
 unset BIZCITY_TOKEN
 ```
 
@@ -355,6 +367,9 @@ On macOS: `brew install postgresql@16` (then add its `bin` folder to `PATH`). On
 `.env` holds `DATABASE_URL` and `APP_RUNTIME_ROLE` (see Run it). `BACKUP_ADMIN_URL` is a login allowed to `CREATE DATABASE`, used only for
 the scratch copy of `verify`; it can be the same as `DATABASE_URL` when that login may create databases.
 
+<!-- [2027-01-02 10:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — an app installed with pnpm install runs the CLI with pnpm exec: on Windows, npx of npm 11.21.3 does not find a pnpm-installed CLI -->
+The commands below are for an app installed with `npm install`. Installed with `pnpm install`: run each `npx bizcity …` line as `pnpm exec bizcity …` (on Windows, `npx` of npm 11.21.3 does not find a CLI that pnpm installed).
+
 <!-- bizcity:backup-guide -->
 ```bash
 set -a; . ./.env; set +a
@@ -377,6 +392,9 @@ unset DATABASE_URL   # .env is exported above; an exported owner URL would win o
 `restore` only writes into an **empty** database of the same release (otherwise `UAR_ARTIFACT_MISMATCH`; `--allow-other-artifact` overrides
 it). It checks the sha256, restores without owners and grants of the old host, then compares schema and row counts with the manifest.
 Afterwards `migrate` gives the runtime role its grants again; until then requests answer 503 `RUNTIME_ROLE_NO_GRANTS`.
+
+<!-- [2027-01-02 10:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 — an app installed with pnpm install runs the CLI with pnpm exec: on Windows, npx of npm 11.21.3 does not find a pnpm-installed CLI -->
+The commands below are for an app installed with `npm install`. Installed with `pnpm install`: run each `npx bizcity …` line as `pnpm exec bizcity …` (on Windows, `npx` of npm 11.21.3 does not find a CLI that pnpm installed).
 
 <!-- bizcity:restore-guide -->
 ```bash

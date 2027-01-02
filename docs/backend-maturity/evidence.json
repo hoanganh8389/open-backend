@@ -3645,9 +3645,9 @@
       "at": "2026-12-30T20:14:21.936Z"
     },
     "packages/server/test/ob07-r2-client-types.test.mjs": {
-      "sha": "8f28e266667ab985781f270dca580517014a282c1d1d42cfbf830a7d2118841a",
+      "sha": "fbf2ef372120177d06d03893ab8cd04162aa925e1ce967c42d71de03b5acadd1",
       "exit": 0,
-      "ms": 91531,
+      "ms": 118454,
       "tests": [
         {
           "name": "README: the client-types block exists, runs `bizcity client types --url … --out actions.ts` and unsets the token",
@@ -3670,8 +3670,8 @@
           "status": "pass"
         }
       ],
-      "commit": "9b7a273c4afd0d21e5d60645de5df895f05e958d",
-      "at": "2026-12-30T20:49:55.565Z"
+      "commit": "d88efbc42bc7aac76fefa8fd9c04c23b930f493c",
+      "at": "2027-01-02T16:22:59.861Z"
     },
     "packages/server/test/lf11-tls-proxy.test.mjs": {
       "sha": "11c521275a0e3324d33976f7c189c47896debaf4f38f5f7fc1b62f36dc103359",
