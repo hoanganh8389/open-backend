@@ -14,6 +14,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { khoMaTraCuu, loaiLoi, noiDungBaoLoi, noiDungChep, tomTatMa, type LoiTraCuuLike } from './ma-tra-cuu-model.js';
 import { styleEl } from './style-el.js';
 import { MTC_CSS } from './error-badge-css.js';
+// [2027-01-02 02:23 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC (R-STD-I18N-10) — mọi chữ của huy hiệu / mục / khay lấy từ bộ chuỗi shell (khoá mtc.*), vi là nguồn
+import { useT, type ShellT } from './i18n.js';
 
 // [2026-12-31 09:14 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC A6 / A10 — nút thêm của app trên mỗi dòng mã tra cứu (vd Bàn điều tra của open-ketoan): lõi không biết đường dẫn của app, app đưa nhãn + việc làm.
 /**
@@ -116,7 +118,7 @@ export function moLoiMoiNhat(go: { openInspector: (traceId: string, tab: 'errors
   else go.openErrorsTab();
 }
 
-const nhan = (e: LoiTraCuuLike) => (loaiLoi(e) === 'ky-thuat' ? { cls: 'bz-mtc-r', text: 'Lỗi kỹ thuật' } : { cls: 'bz-mtc-o', text: 'Từ chối đúng luật' });
+const nhan = (e: LoiTraCuuLike, t: ShellT) => (loaiLoi(e) === 'ky-thuat' ? { cls: 'bz-mtc-r', text: t('mtc.kind_tech') } : { cls: 'bz-mtc-o', text: t('mtc.kind_rule') });
 const gio = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** Chép / Báo lỗi + ô lỗi khi không chép được. */
@@ -127,6 +129,7 @@ function NutThem({ e, them }: { e: LoiTraCuuLike; them?: readonly HanhDongMaTraC
 }
 
 function NutChep({ e }: { e: LoiTraCuuLike }): ReactElement {
+  const { t } = useT();
   const [kq, setKq] = useState<'' | 'chep' | 'bao-loi'>('');
   const [loi, setLoi] = useState<LoiChep | undefined>();
   const bam = (nut: 'chep' | 'bao-loi') => {
@@ -134,11 +137,11 @@ function NutChep({ e }: { e: LoiTraCuuLike }): ReactElement {
   };
   return (
     <>
-      <button type="button" className="bz-btn bz-mtc-xs" data-act="chep" onClick={() => bam('chep')}>{kq === 'chep' ? '✓ Đã chép' : 'Chép'}</button>
-      <button type="button" className="bz-btn bz-mtc-xs" data-act="bao-loi" onClick={() => bam('bao-loi')} title="Chép nội dung báo lỗi theo mẫu bao-loi.yml (chỉ mã)">{kq === 'bao-loi' ? '✓ Đã chép báo lỗi' : 'Báo lỗi'}</button>
+      <button type="button" className="bz-btn bz-mtc-xs" data-act="chep" onClick={() => bam('chep')}>{kq === 'chep' ? t('mtc.copied') : t('mtc.copy')}</button>
+      <button type="button" className="bz-btn bz-mtc-xs" data-act="bao-loi" onClick={() => bam('bao-loi')} title={t('mtc.report_title')}>{kq === 'bao-loi' ? t('mtc.report_copied') : t('mtc.report')}</button>
       {loi ? (
         <div className="bz-ins-err bz-mtc-chan" role="alert">
-          <b>{loi.message}</b><span>Cách sửa: {loi.hint}</span><code className="bz-code">code={loi.code} · help={loi.help}</code>
+          <b>{loi.message}</b><span>{t('mtc.fix', { hint: loi.hint })}</span><code className="bz-code">{t('mtc.code_help', { code: loi.code, help: loi.help })}</code>
           <pre className="bz-mono bz-mtc-pre">{noiDungChep(e)}</pre>
         </div>
       ) : null}
@@ -152,28 +155,30 @@ function NutChep({ e }: { e: LoiTraCuuLike }): ReactElement {
  */
 export function HuyHieuLoi({ onOpen }: { onOpen: () => void }): ReactElement | null {
   const { chuaXem } = useKho();
+  const { t } = useT();
   if (!chuaXem) return null;
-  return <button type="button" className="bz-ins-it bz-mtc-badge" data-mtc="huy-hieu" onClick={onOpen} aria-label={`${chuaXem} lỗi kỹ thuật chưa xem — mở Bàn soi ở thẻ Lỗi`}>⚠ {chuaXem} lỗi kỹ thuật</button>;
+  return <button type="button" className="bz-ins-it bz-mtc-badge" data-mtc="huy-hieu" onClick={onOpen} aria-label={t('mtc.badge_label', { count: chuaXem })}>{t('mtc.badge', { count: chuaXem })}</button>;
 }
 
-const lyDoKhongMo = (e: LoiTraCuuLike, traceIds: readonly string[]): string | undefined => {
-  if (!e.traceId) return 'Lỗi này không có traceId (truy vết tắt khi lỗi xảy ra)';
-  return traceIds.includes(e.traceId) ? undefined : 'Lượt đã rơi khỏi bộ đệm của Bàn soi';
+const lyDoKhongMo = (e: LoiTraCuuLike, traceIds: readonly string[], t: ShellT): string | undefined => {
+  if (!e.traceId) return t('mtc.no_trace');
+  return traceIds.includes(e.traceId) ? undefined : t('mtc.trace_gone');
 };
 
 function DongMa({ e, traceIds, onOpenTrace, them }: { e: LoiTraCuuLike; traceIds: readonly string[]; onOpenTrace: (traceId: string) => void; them?: readonly HanhDongMaTraCuu[] }): ReactElement {
-  const k = nhan(e), lyDo = lyDoKhongMo(e, traceIds);
+  const { t } = useT();
+  const k = nhan(e, t), lyDo = lyDoKhongMo(e, traceIds, t);
   return (
     <tr data-loai={loaiLoi(e)}>
-      <td data-l="Loại"><span className={`bz-mtc-kind ${k.cls}`}>{k.text}</span></td>
-      <td data-l="Mã" className="bz-mono">{e.code}{e.reason ? ` · ${e.reason}` : ''}</td>
-      <td data-l="Mã tra cứu" className="bz-mono">{tomTatMa(e)}</td>
-      <td data-l="API · màn" className="bz-mono">{e.api} · {e.screen}</td>
-      <td data-l="Lúc">{gio(e.at)}</td>
+      <td data-l={t('mtc.col_kind')}><span className={`bz-mtc-kind ${k.cls}`}>{k.text}</span></td>
+      <td data-l={t('mtc.col_code')} className="bz-mono">{e.code}{e.reason ? ` · ${e.reason}` : ''}</td>
+      <td data-l={t('mtc.col_lookup')} className="bz-mono">{tomTatMa(e)}</td>
+      <td data-l={t('mtc.col_api')} className="bz-mono">{e.api} · {e.screen}</td>
+      <td data-l={t('mtc.col_at')}>{gio(e.at)}</td>
       <td className="bz-mtc-act">
         <NutChep e={e} />
         <NutThem e={e} them={them} />
-        <button type="button" className="bz-btn bz-mtc-xs" data-act="mo-luot" disabled={Boolean(lyDo)} title={lyDo} onClick={() => e.traceId && onOpenTrace(e.traceId)}>Mở lượt</button>
+        <button type="button" className="bz-btn bz-mtc-xs" data-act="mo-luot" disabled={Boolean(lyDo)} title={lyDo} onClick={() => e.traceId && onOpenTrace(e.traceId)}>{t('mtc.open_trace')}</button>
       </td>
     </tr>
   );
@@ -185,14 +190,15 @@ function DongMa({ e, traceIds, onOpenTrace, them }: { e: LoiTraCuuLike; traceIds
  */
 export function MucMaTraCuu({ traceIds, onOpenTrace, actions: actions0 }: { traceIds: readonly string[]; onOpenTrace: (traceId: string) => void; actions?: readonly HanhDongMaTraCuu[] }): ReactElement {
   const { ds } = useKho();
+  const { t } = useT();
   const app = useHanhDongApp();
   const actions = actions0 ?? app;
-  if (!ds.length) return <div className="bz-ins-box bz-mtc"><h4>Mã tra cứu</h4><p className="bz-ins-note">Chưa có lỗi nào ở tab này.</p></div>;
+  if (!ds.length) return <div className="bz-ins-box bz-mtc"><h4>{t('mtc.title')}</h4><p className="bz-ins-note">{t('mtc.empty')}</p></div>;
   return (
     <div className="bz-ins-box bz-mtc">
-      <h4>Mã tra cứu · {ds.length} gần nhất</h4>
+      <h4>{t('mtc.recent', { count: ds.length })}</h4>
       <table className="bz-ins-table">
-        <thead><tr><th>Loại</th><th>Mã</th><th>Mã tra cứu</th><th>API · màn</th><th>Lúc</th><th /></tr></thead>
+        <thead><tr><th>{t('mtc.col_kind')}</th><th>{t('mtc.col_code')}</th><th>{t('mtc.col_lookup')}</th><th>{t('mtc.col_api')}</th><th>{t('mtc.col_at')}</th><th /></tr></thead>
         <tbody>{ds.map((e, i) => <DongMa key={`${e.at}-${i}`} e={e} traceIds={traceIds} onOpenTrace={onOpenTrace} them={actions} />)}</tbody>
       </table>
     </div>
@@ -201,20 +207,21 @@ export function MucMaTraCuu({ traceIds, onOpenTrace, actions: actions0 }: { trac
 
 function Khay({ ds, i, setI, onClose, them }: { ds: readonly LoiTraCuuLike[]; i: number; setI: (f: (x: number) => number) => void; onClose: () => void; them?: readonly HanhDongMaTraCuu[] }): ReactElement {
   const e = ds[i]!;
-  const k = nhan(e);
+  const { t } = useT();
+  const k = nhan(e, t);
   return (
-    <div className="bz-mtc-tray" role="dialog" aria-label="Mã tra cứu">
+    <div className="bz-mtc-tray" role="dialog" aria-label={t('mtc.title')}>
       <div className="bz-mtc-head">
         <span className={`bz-mtc-kind ${k.cls}`}>{k.text}</span><span className="bz-mono">{e.code}</span>
         <span className="bz-mtc-sp" />
-        <button type="button" className="bz-mtc-nav" onClick={() => setI((x) => Math.max(0, x - 1))} aria-label="Lỗi mới hơn">◀</button>
+        <button type="button" className="bz-mtc-nav" onClick={() => setI((x) => Math.max(0, x - 1))} aria-label={t('mtc.newer')}>◀</button>
         <span>{i + 1}/{ds.length}</span>
-        <button type="button" className="bz-mtc-nav" onClick={() => setI((x) => Math.min(ds.length - 1, x + 1))} aria-label="Lỗi cũ hơn">▶</button>
-        <button type="button" className="bz-mtc-nav" onClick={onClose} aria-label="Đóng khay">✕</button>
+        <button type="button" className="bz-mtc-nav" onClick={() => setI((x) => Math.min(ds.length - 1, x + 1))} aria-label={t('mtc.older')}>▶</button>
+        <button type="button" className="bz-mtc-nav" onClick={onClose} aria-label={t('mtc.close')}>✕</button>
       </div>
-      <div>Mã tra cứu: <span className="bz-mono">{tomTatMa(e)}</span></div>
+      <div>{t('mtc.lookup_line')} <span className="bz-mono">{tomTatMa(e)}</span></div>
       <div className="bz-mtc-act"><NutChep e={e} /><NutThem e={e} them={them} /></div>
-      <p className="bz-mtc-note">{them?.length ? 'Bàn soi đang tắt — tra theo mã ở công cụ của app.' : 'Không có quyền mở Bàn soi — gửi mã cho người quản trị.'}</p>
+      <p className="bz-mtc-note">{them?.length ? t('mtc.note_off') : t('mtc.note_denied')}</p>
     </div>
   );
 }
@@ -233,6 +240,7 @@ function useHanhDongKhay(actions: readonly HanhDongMaTraCuu[] | undefined, canIn
  */
 export function KhayMaTraCuu({ initialOpen = false, actions: actions0, canInspect }: { initialOpen?: boolean; actions?: readonly HanhDongMaTraCuu[]; canInspect?: boolean }): ReactElement | null {
   const { ds, chuaXem } = useKho();
+  const { t } = useT();
   const them = useHanhDongKhay(actions0, canInspect);
   const [, setT] = useState(0);
   useEffect(() => { const f = () => setT((n) => n + 1); ngheThanh.add(f); return () => { ngheThanh.delete(f); }; }, []);
@@ -244,7 +252,7 @@ export function KhayMaTraCuu({ initialOpen = false, actions: actions0, canInspec
     <div className="bz-mtc-dock">
       {styleEl('ma-tra-cuu', MTC_CSS)}
       {open && ds.length ? <Khay ds={ds} i={Math.min(i, ds.length - 1)} setI={setI} onClose={() => setOpen(false)} them={them} /> : null}
-      {chuaXem ? <button type="button" className="bz-mtc-badge bz-mtc-chip" data-mtc="huy-hieu-rieng" onClick={() => { setI(0); setOpen(true); }} aria-label={`${chuaXem} lỗi kỹ thuật chưa xem — mở khay mã tra cứu`}>⚠ {chuaXem} lỗi kỹ thuật</button> : null}
+      {chuaXem ? <button type="button" className="bz-mtc-badge bz-mtc-chip" data-mtc="huy-hieu-rieng" onClick={() => { setI(0); setOpen(true); }} aria-label={t('mtc.tray_badge_label', { count: chuaXem })}>{t('mtc.badge', { count: chuaXem })}</button> : null}
     </div>
   );
 }
