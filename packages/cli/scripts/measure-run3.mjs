@@ -5,7 +5,8 @@
 //   (OB09-R2): only the CLI URL is replaced by the packed tarball (+ --core-from); a failed run keeps its step and error; no secret is printed.
 //   `npm start` is run as the command of the app's `start` script (what npm runs), so the server can be stopped cleanly; that is the one other substitution.
 //
-//   node packages/cli/scripts/measure-run3.mjs --admin-url <postgres url allowed to CREATE DATABASE> [--runs 5] [--modes cold,warm] [--rel <packed folder>]
+//   node packages/cli/scripts/measure-run3.mjs --admin-url <postgres url allowed to CREATE DATABASE> [--runs 5] [--modes cold,warm] [--rel <packed folder>] --observed "<what you saw before the runs>" [--observed …]
+//   [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 — --observed is required (at least once, not blank)
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -166,6 +167,9 @@ async function main() {
     if (a === '--runs') o.runs = Number(v); else if (a === '--modes') o.modes = v.split(','); else if (a === '--admin-url') o.adminUrl = v; else if (a === '--rel') o.rel = path.resolve(v); else if (a === '--out') o.out = path.resolve(v); else if (a === '--observed') o.observed.push(v); else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or TEST_DATABASE_URL)');
+  // [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 — the record must state what was seen before the runs (lf05-run.test.mjs refuses an empty observedBefore); refuse here, before any pack or database
+  o.observed = o.observed.map((x) => String(x ?? '').trim()).filter(Boolean);
+  if (!o.observed.length) throw new Error('need --observed "<what you saw before the runs>" (at least once: other sessions / processes, lanes paused or not); the LF-05 record must carry it');
   const commands = RUN_COMMANDS(VER);
   const home = mkdtempSync(path.join(os.tmpdir(), 'lf05-'));
   let rel = o.rel;

@@ -1,0 +1,508 @@
+{
+  "schema": "lean10-footprint@1",
+  "preconditions": [
+    "A PostgreSQL server is already running and reachable with a role allowed to CREATE DATABASE; every install and every workload run gets a new empty database. PostgreSQL itself (one of the two services) is not measured here.",
+    "Node.js and npm are already installed (versions in machine). The core and CLI come from the published GitHub Release named in artifact, downloaded once and checked against the release digest and SHA256SUMS before the runs; every quick start line runs as written; each install is a new folder outside the repository that never reads a core checkout.",
+    "Installs share one npm cache filled by an uncounted priming install, so network speed does not change the footprint. Port 4100 on 127.0.0.1 is free; runs are sequential on one machine.",
+    "Install footprint: resident memory of the app process (Windows working set, elsewhere ps rss), read about 2 s after the quick start first authenticated CRUD; node_modules size of the app folder; database size (pg_database_size) at that moment.",
+    "Workload: the owner-approved PS-01 load (Q-STAB-2 A, 2026-12-18): seed_rows through the core import path, then rounds × concurrency on the golden module through runAction in one load process (no HTTP). Recorded: latency p50 / p95 / p99, error count, load-process RSS before and after the measured rounds, database size after.",
+    "Measured only: no footprint target is set. PS-01 latency limits count only on the linux-ref profile; on any other profile the numbers are published and not counted against any target. Other load on the machine is not controlled; other sessions on the shared PostgreSQL are sampled every 10 s during the runs and reported (concurrentDbActivity)."
+  ],
+  "generatedAt": "2026-12-30T19:35:11.270Z",
+  "version": "0.9.18",
+  "source": {
+    "commit": "58f45cf6f66f5969492d414eb8bea839baffa64b",
+    "dirty": false
+  },
+  "commands": [
+    "DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp",
+    "cd myapp",
+    "npm install",
+    "node --env-file=.env ops.mjs migrate",
+    "node --env-file=.env ops.mjs install",
+    "node --env-file=.env ops.mjs bootstrap",
+    "unset DATABASE_URL",
+    "node --env-file=.env --env-file=.env.run main.mjs",
+    "curl http://127.0.0.1:4100/api/v1/system/health/ready",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<from .owner-signin.txt>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H \"authorization: Bearer <accessToken>\" -H \"content-type: application/json\" -d '{\"currentPassword\":\"<from .owner-signin.txt>\",\"newPassword\":\"<your own>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<your own>\"}'",
+    "curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\" -H \"idempotency-key: first-note-0001\" -H \"content-type: application/json\" -d '{\"title\":\"first note\"}'",
+    "curl http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\""
+  ],
+  "release": "v0.9.18",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.18",
+    "publishedAt": "2026-12-30T01:36:58Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.18.tgz",
+        "sha256": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "releaseDigest": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9",
+        "sums": "26ba86cc98a137357fc7a3f7c76a16c9c7c317b0c2dc2d2ad9117305ab6c5dc9"
+      },
+      {
+        "name": "bizcity-cli-0.9.18.tgz",
+        "sha256": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "releaseDigest": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b",
+        "sums": "79709f2aaca0e381e9860e4fa6ff051fe5c65faa6836f6a1db3cb38f5dacf14b"
+      },
+      {
+        "name": "bizcity-contracts-0.9.18.tgz",
+        "sha256": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "releaseDigest": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544",
+        "sums": "f630922b48ec6d7d60f4fae941670bddfe27857f7b343fd942868c5df3223544"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.18.tgz",
+        "sha256": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "releaseDigest": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0",
+        "sums": "b27e50a63fb943ec72f2d1b764e0613f9c5faa20b465a3e6a12376b5842d0ff0"
+      },
+      {
+        "name": "bizcity-platform-0.9.18.tgz",
+        "sha256": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "releaseDigest": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c",
+        "sums": "0fc9a84c17ec82a6074dedd2f4df21e6c0567ab6331f0f8dd8436f9c3370b90c"
+      },
+      {
+        "name": "bizcity-server-0.9.18.tgz",
+        "sha256": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "releaseDigest": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e",
+        "sums": "abdf510e050c3e5820572c39db09bac1dbd3e6922671e37469f5361f0486bc5e"
+      },
+      {
+        "name": "bizcity-testing-0.9.18.tgz",
+        "sha256": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "releaseDigest": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372",
+        "sums": "2bd6b65a69fe5208d54e2891ad6c95b96d13b121931c0fea1e30a04c84f90372"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.18.tgz",
+        "sha256": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "releaseDigest": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888",
+        "sums": "92b3872e640f674d8874ac570153fcbabbc39c269731c7dd248e2ee7a4b85888"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "releaseDigest": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c",
+        "sums": "edfe58f52e0d7f1508458d2836a5629c9a3b78284a87a3c709a464c31cc7783c"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "releaseDigest": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7",
+        "sums": "196b4518d31f477e5330dda332b91d7510fe5700ce9428ac84b72cccbce3bfc7"
+      }
+    ]
+  },
+  "machine": {
+    "profile": "windows-dev",
+    "os": "Windows_NT 10.0.26300 x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "memGb": 64,
+    "node": "v24.15.0",
+    "npm": "11.12.1",
+    "postgres": "16.15",
+    "superuserLogin": true
+  },
+  "countsAgainstTarget": false,
+  "services": {
+    "longRunning": [
+      "app",
+      "db"
+    ],
+    "oneShot": [
+      "setup"
+    ],
+    "count": 2
+  },
+  "preFixRoleWarn": "accepted: v0.9.18 has no runtime login (the login role needs CREATEROLE), so readiness `role` is warn and the start is READY DEGRADED by design; only that case was accepted (role warn, every other check pass). Main and the next release start READY READY (runtime login in .env.run, plus DB_SET_ROLE since OB-L2 QS-EXPORTED-OWNER, which ships in the next release); the README steps measured here (DATABASE_URL inline on init, `unset DATABASE_URL` before start) are proven on v0.9.18.",
+  "installs": {
+    "runs": [
+      {
+        "ok": true,
+        "totalS": 32.2,
+        "footprint": {
+          "appRssMb": 124.6,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 29.7,
+        "footprint": {
+          "appRssMb": 125.9,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 24.3,
+        "footprint": {
+          "appRssMb": 125.5,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 26.2,
+        "footprint": {
+          "appRssMb": 125,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
+        }
+      },
+      {
+        "ok": true,
+        "totalS": 24.6,
+        "footprint": {
+          "appRssMb": 125.1,
+          "nodeModulesMb": 47.9,
+          "dbMb": 11.8
+        }
+      }
+    ],
+    "summary": {
+      "runs": 5,
+      "passed": 5,
+      "failed": 0,
+      "appRssMb": {
+        "median": 125.1,
+        "max": 125.9
+      },
+      "nodeModulesMb": {
+        "median": 47.9,
+        "max": 47.9
+      },
+      "dbMb": {
+        "median": 11.8,
+        "max": 11.8
+      }
+    }
+  },
+  "concurrentDbActivity": {
+    "samples": 21,
+    "busySamples": 12,
+    "databases": [
+      "oc_t_item_perf_e3b35e_p34900_4042",
+      "oc_t_item_perf_e3b35e_p36448_95d5"
+    ]
+  },
+  "conditions": {
+    "quiet": false,
+    "reason": "not quiet: other lanes and sessions active on the host (OB-L0 2026-12-31: measure and record the actual load); ketoan-prometheus-1 and ketoan-alertmanager-1 in a restart loop; nothing stopped for the window",
+    "before": [
+      "2026-12-30T19:19:01Z: host CPU load 26% (Win32_Processor), 7 node.exe processes on the host (other sessions tools, editors, agents)",
+      "measuring PostgreSQL ob-baseline-pg (postgres 16, container on the same host): 5 client sessions, 0 active",
+      "containers running: 46",
+      "top container CPU: ob-baseline-pg 10.50%, ketoan-api-1 5.21%, chi-btnet-local-db-1 5.16%, ob-r18-pg 4.93%, kiot-local-db-1 4.92%, okt-wp-wpdb-1 4.59%, ob-r18-pg2 4.45%, hub-ketoan-db-1 4.44%",
+      "OB-L0 go 2026-12-31 for the re-measure of OB09-R2 and LEAN-10 on v0.9.18 after the README quick start change (OB-L2 QS-EXPORTED-OWNER)"
+    ],
+    "watch": [
+      "ob-r18-pg",
+      "ob-r18-pg2",
+      "ob-baseline-pg"
+    ],
+    "samples": [
+      {
+        "at": "2026-12-30T19:35:41.443Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 15,
+            "mem": "1.477GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 13.32,
+            "mem": "1.271GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 21.32,
+            "mem": "1.744GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T19:36:11.446Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 10.44,
+            "mem": "1.476GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 10.69,
+            "mem": "1.27GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 38.79,
+            "mem": "1.744GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T19:36:41.448Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 9.35,
+            "mem": "1.475GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.98,
+            "mem": "1.271GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 22.36,
+            "mem": "1.747GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T19:37:11.454Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 5.49,
+            "mem": "1.476GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.06,
+            "mem": "1.27GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 11.3,
+            "mem": "1.755GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T19:37:41.752Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 6.82,
+            "mem": "1.475GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 6.05,
+            "mem": "1.27GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 9.85,
+            "mem": "1.751GiB / 31.21GiB"
+          }
+        ]
+      },
+      {
+        "at": "2026-12-30T19:38:11.760Z",
+        "stats": [
+          {
+            "name": "ob-r18-pg",
+            "cpuPct": 5.25,
+            "mem": "1.475GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-r18-pg2",
+            "cpuPct": 7.57,
+            "mem": "1.272GiB / 31.21GiB"
+          },
+          {
+            "name": "ob-baseline-pg",
+            "cpuPct": 10.73,
+            "mem": "1.75GiB / 31.21GiB"
+          }
+        ]
+      }
+    ],
+    "after": {
+      "at": "2026-12-30T19:40:35.286Z",
+      "stats": [
+        {
+          "name": "ob-r18-pg",
+          "cpuPct": 5.26,
+          "mem": "1.475GiB / 31.21GiB"
+        },
+        {
+          "name": "ob-r18-pg2",
+          "cpuPct": 7.6,
+          "mem": "1.271GiB / 31.21GiB"
+        },
+        {
+          "name": "ob-baseline-pg",
+          "cpuPct": 11.25,
+          "mem": "1.756GiB / 31.21GiB"
+        }
+      ]
+    },
+    "summary": {
+      "ob-r18-pg": {
+        "samples": 6,
+        "medianCpuPct": 9.35,
+        "maxCpuPct": 15
+      },
+      "ob-r18-pg2": {
+        "samples": 6,
+        "medianCpuPct": 7.57,
+        "maxCpuPct": 13.32
+      },
+      "ob-baseline-pg": {
+        "samples": 6,
+        "medianCpuPct": 21.32,
+        "maxCpuPct": 38.79
+      }
+    }
+  },
+  "workload": {
+    "name": "PS-01",
+    "approved": "owner 2026-12-18, Q-STAB-2 A",
+    "load": {
+      "rounds": 1000,
+      "concurrency": 4,
+      "seedRows": 10000
+    },
+    "runs": [
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 28.6,
+          "p95Ms": 40.8,
+          "p99Ms": 56.6,
+          "rssBeforeMb": 116.7,
+          "rssAfterMb": 211,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.7,
+          "dbMb": 18.1,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 24.8,
+          "p95Ms": 47.3,
+          "p99Ms": 120.2,
+          "rssBeforeMb": 116.7,
+          "rssAfterMb": 209.6,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.8,
+          "dbMb": 18,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 28.8,
+          "p95Ms": 39.4,
+          "p99Ms": 51.2,
+          "rssBeforeMb": 115.9,
+          "rssAfterMb": 210.3,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.7,
+          "dbMb": 18,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 34.5,
+          "p95Ms": 50.5,
+          "p99Ms": 61.3,
+          "rssBeforeMb": 115.1,
+          "rssAfterMb": 217,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.8,
+          "dbMb": 18,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      },
+      {
+        "ok": true,
+        "data": {
+          "n": 1000,
+          "errors": 0,
+          "p50Ms": 33.8,
+          "p95Ms": 49.4,
+          "p99Ms": 67.2,
+          "rssBeforeMb": 116.4,
+          "rssAfterMb": 216.3,
+          "heapBeforeMb": 25,
+          "heapAfterMb": 25.8,
+          "dbMb": 18,
+          "rounds": 1000,
+          "concurrency": 4,
+          "seedRows": 10000
+        }
+      }
+    ],
+    "summary": {
+      "runs": 5,
+      "passed": 5,
+      "failed": 0,
+      "p50Ms": {
+        "median": 28.8,
+        "max": 34.5
+      },
+      "p95Ms": {
+        "median": 47.3,
+        "max": 50.5
+      },
+      "p99Ms": {
+        "median": 61.3,
+        "max": 120.2
+      },
+      "errors": {
+        "median": 0,
+        "max": 0
+      },
+      "rssBeforeMb": {
+        "median": 116.4,
+        "max": 116.7
+      },
+      "rssAfterMb": {
+        "median": 211,
+        "max": 217
+      },
+      "dbMb": {
+        "median": 18,
+        "max": 18.1
+      }
+    }
+  }
+}

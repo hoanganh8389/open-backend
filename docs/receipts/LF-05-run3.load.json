@@ -1,0 +1,77 @@
+{
+  "label": "loaded machine, not target-grade: functional evidence only (all 6 runs passed on v0.9.19); the times are not used for targets. A quiet re-measure follows on the next candidate (OB-L0 2027-01-01).",
+  "note": "Machine load per run, sampled by OB-L1 outside the measurement tool (Win32 CPU LoadPercentage / free memory / node.exe count every 30 s, sampler started 18:10 local, so cold 1 and cold 2 have no CPU samples). Windows are approximate: generatedAt plus cumulative run totals, without per-run setup overhead. The tool own otherLoad samples only pg_stat_activity of the test server.",
+  "artifact": "--rel = the v0.9.19 GitHub Release assets downloaded with gh; every SHA256SUMS line checked OK; the receipt text says tarball just packed because measure-run3 has no --release mode",
+  "runs": [
+    {
+      "run": "cold 1",
+      "approxWindow": "17:48–18:02",
+      "totalS": 807.5,
+      "cpuSamples": 0,
+      "cpuMeanPct": null,
+      "cpuMinPct": null,
+      "freeMemMinMB": null,
+      "nodeProcsMax": null
+    },
+    {
+      "run": "cold 2",
+      "approxWindow": "18:02–18:06",
+      "totalS": 249.5,
+      "cpuSamples": 0,
+      "cpuMeanPct": null,
+      "cpuMinPct": null,
+      "freeMemMinMB": null,
+      "nodeProcsMax": null
+    },
+    {
+      "run": "cold 3",
+      "approxWindow": "18:06–18:11",
+      "totalS": 311.1,
+      "cpuSamples": 1,
+      "cpuMeanPct": 100,
+      "cpuMinPct": 100,
+      "freeMemMinMB": 9812,
+      "nodeProcsMax": 41
+    },
+    {
+      "run": "warm prime (uncounted)",
+      "approxWindow": "18:11–18:17",
+      "totalS": 332.5,
+      "cpuSamples": 10,
+      "cpuMeanPct": 100,
+      "cpuMinPct": 100,
+      "freeMemMinMB": 8733,
+      "nodeProcsMax": 50
+    },
+    {
+      "run": "warm 1",
+      "approxWindow": "18:17–18:21",
+      "totalS": 242.8,
+      "cpuSamples": 8,
+      "cpuMeanPct": 100,
+      "cpuMinPct": 100,
+      "freeMemMinMB": 8290,
+      "nodeProcsMax": 51
+    },
+    {
+      "run": "warm 2",
+      "approxWindow": "18:21–18:23",
+      "totalS": 120.3,
+      "cpuSamples": 3,
+      "cpuMeanPct": 100,
+      "cpuMinPct": 100,
+      "freeMemMinMB": 10173,
+      "nodeProcsMax": 45
+    },
+    {
+      "run": "warm 3",
+      "approxWindow": "18:23–18:25",
+      "totalS": 120.6,
+      "cpuSamples": 4,
+      "cpuMeanPct": 100,
+      "cpuMinPct": 100,
+      "freeMemMinMB": 10980,
+      "nodeProcsMax": 42
+    }
+  ]
+}

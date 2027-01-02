@@ -2,6 +2,50 @@
 
 ## [Chưa phát hành]
 
+### Fixed (shutdown no longer hangs when PostgreSQL freezes) <!-- [2027-01-01 06:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 -->
+
+- `stop()` of `startEventRuntime()` and `closeDb()` now wait at most `SHUTDOWN_GRACE_MS` (10 s, `@bizcity/platform` `db/timeouts`) for work still running, then warn (`bizcity.event.runtime_stop_abandoned` naming each loop, `bizcity.db.close_abandoned`) and go on. Before, a statement sent to a frozen or black-holed PostgreSQL kept `server.close()` waiting forever. With a healthy database the running work still finishes first, as before.
+- No new setting. The client-side query limit `DB_QUERY_TIMEOUT_MS` keeps its default 0.
+
+### Fixed (measure-run3 requires --observed; L-422) <!-- [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 -->
+
+- `packages/cli/scripts/measure-run3.mjs` refuses to run without `--observed "<what you saw before the runs>"` (at least once, not blank), before any pack or database. A v0.9.19 run without it wrote an LF-05 record with an empty `observedBefore`, which `lf05-run.test.mjs` refuses.
+
+### Changed (the release check refuses a candidate without a passing review; OB-L5) <!-- [2027-01-01 10:49 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5b -->
+
+- `tools/kiem-ban-phat-hanh.mjs` (the last local step before `gh release create`) refuses a release after 0.9.19 unless `docs/receipts/candidate/<sha12>.review.json` of the manifest's commit is a final review that passes every area (trust · uar · t09 · silk). It is read by the same `reviewStatus` as the board. No review, a draft only, a review of another commit, or a failing area ⇒ KHÔNG ĐẠT with the exact `candidate-review` command. Before signing (`--chua-ky`) a missing review is a note, not an error; a wrong review is still an error. v0.9.19 and older are not gated (the note says so). The user-facing `opensilk release check` is unchanged.
+- Tests: `packages/platform/test/ob-l5-release-review.test.mjs` (KBP-R0…R6). `at33-release-check` keeps asserting the signature error by itself once versions pass 0.9.19.
+
+### Fixed (journey-run refuses an unknown option instead of running the defaults) <!-- [2027-01-01 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-428 (OB-L0 giao) -->
+
+- **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
+
+<!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
+### Changed (maturity board: release candidate declared)
+
+- **The maturity board names the published candidate (lane R).** `docs/backend-maturity/rubric.json` `gGates.candidate` = commit 23dff22d (tag v0.9.19, by lane R, 2027-01-01). G19 now reads `docs/receipts/candidate/23dff22d3b8e.json` and is FAIL (its pre-merge gate run has 1 blocking failure); G22, G23, G24 stay NOT_RUN (no candidate review, no owner approval recorded); FR08 is FAIL; the board stays 40 / 100 and M2A readiness stays 60.
+
+### Changed (a candidate review covers Silk and the failure ledger of the release window; OB-L5) <!-- [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5a -->
+
+- `tools/candidate-review.mjs` measures a fourth area, **`silk`**, on the candidate checkout: `silk.check` clean; the Silk gate over every PR merged since the last published tag (`--since v0.9.19 --silk-prs <gh pr list --state merged --limit 1000 --json …,mergeCommit>`; a list that does not reach past the window start is not a measurement) with no business PR MISSING, INVALID or UNKNOWN; `silk.lanes --require-close` PASS or NO_TASKS; `kiem-loi-da-gap --check` passes and no **P0** ledger row opened in the window is still "mở" (open P1–P3 rows of the window are listed in the review, not blocking; OB-L0 rule). UNKNOWN never passes; a part that could not be measured (tool missing / not at the pin, no `--since`, a PR not read) makes the area `not_run`, so only a draft is written.
+- `silk` joins the required review areas (`tools/backend-maturity.mjs › REVIEW_AREAS`), read by the board (G22). No candidate review existed, so none is invalidated; v0.9.19 is not re-checked.
+- Tests: `packages/platform/test/ob-l5-review-silk.test.mjs` (CR-S0…S9), fixtures only. The release check refusing a candidate without this review is the next change (5b).
+
+### Fixed (the release check needs the full-suite run of the commit it releases; L-423) <!-- [2027-01-01 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 -->
+
+- **`tools/kiem-ban-phat-hanh.mjs` reads the G19 `candidate-suite@1` receipt of `manifest.source.commit` (L-423).** Default `docs/receipts/candidate/<sha12>.json`, or `--g19 <file>`. No receipt, a status other than PASS (stale, dirty, partial, failed), or any skipped test, with or without a reason, fails the check and says how to make the receipt (`node tools/candidate-receipt.mjs --commit <sha>`). `--chua-g19` is for a pre-check before the receipt exists: it only prints that command; a receipt that is there is still checked. Test: `packages/cli/test/l423-release-needs-g19.test.mjs`.
+
+### Fixed (the release packer no longer writes the repo; two packs at once both pass; L-430) <!-- [2027-01-01 10:40 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 -->
+
+- **`tools/dong-goi.mjs` packs from a temporary copy of each package (L-430).** It used to rewrite `packages/*/package.json` in the working tree and restore them afterwards, and the cli / server prepack copied `templates/app` and `console/` into the package folder: two packs at the same time (the two AT-33 tests, the gate, the candidate suite) stepped on each other, and the second packed `workspace:*` into `bizcity-cli`. The rewritten package.json and the prepack copy now go into the temporary copy (`scripts/bundle-template.mjs` / `bundle-console.mjs` read the target package folder from `DONG_GOI_TARGET`, unset = as before), then `npm pack --ignore-scripts` runs there. Tarballs and SBOM are byte-identical to the old packer on the same commit. The published v0.9.19 assets are not affected (byte-identical to two local packs, self-check passes). Test: `packages/platform/test/l430-dong-goi-staging.test.mjs`.
+
+### Changed (new apps start with the shared agent instructions; doctor shows drift; Platform pin 43b3b3fb; OB-L5) <!-- [2027-01-01 07:33 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- Platform pin `08dff722` → `43b3b3fb` (bizcity-platform #336 + #337: the block and PR template name the core open-backend, display names only): the managed AGENTS block now tells sub-agents how to open / close child tasks (`intake.start --parent`, `intake.close`) and to run `silk.lanes` before a PR that has child tasks; a single-agent PR gets no new step. AGENTS.md of this repo re-synced.
+- `bizcity init app` starter (`templates/tarball-app`) ships `AGENTS.md` with the managed block of the pin, `.github/pull_request_template.md` (with the `Silk:` line) and `docs/silk/README.md`. Before, a new app had none of them and its agents never saw the Silk / intake instructions (L-400).
+- `bizcity doctor`: new checks `agents-block` (missing / drifting from the pin ⇒ warn, with `bizcity tool run agents-block.write`) and `tooling` (the app has Silk files or intake receipts and the pinned bizcity-platform is not found ⇒ warn, never pass; no Silk yet ⇒ skip). Neither fails: an existing app keeps upgrading.
+- Tests: `packages/cli/test/ob-l5-starter.test.mjs` (starter block = pinned block, so a re-pin must refresh the starter in the same PR). v0.9.19 (the tag) keeps pin 70f8f376.
+
 ### Fixed (a schedule with a fixed hour runs late instead of losing the day) <!-- [2027-01-01 05:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 -->
 
 - **A `{ dailyAt }`, `{ weekly, at }` or `{ monthly, at }` schedule whose hour the clock missed now runs once late (L-397).** These schedules listened on `bizcity.clock.hourly`, which is only emitted for the current hour, so a server that was down or restarting at that hour lost the run with no trace. They now go through the cron path (`0 h * * *`, `0 h * * <day % 7>`, `0 h <date> * *`, Vietnam time, `missed: 'latest'`): the latest missed slot, at most 24 h old and within one period, runs once with `kind: 'catch-up'`, deduplicated by `<id>.fire:<slot>`. `core.jobs.list` still shows the original `every`; the schedule now listens on `<id>.fire` instead of `bizcity.clock.hourly`. Upgrading: an hourly clock delivery queued by the old code still runs under the old rule, and a catch-up for a slot the old path already ran is skipped, so no slot runs twice. A slot is caught up only when the schedule had already received a clock event at or before it in that tenant <!-- [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-397 (option) -->: a fresh install or a new tenant whose first tick comes after the hour does not run that day's slot late. Test: `packages/platform/test/l397-dailyat-catch-up.test.mjs`.
@@ -36,6 +80,10 @@
 - `measure-quickstart --release vX` refuses to run when the README block pins another release (it would have measured that release under the name vX).
 - `measure-run3` receipts name where their packages came from (packed by the run, or a `--rel` folder, with each tgz sha256 in `packages`); a run on downloaded release assets no longer says "the tarball just packed".
 - The PR gate runs the README quick-start tests (`kiem-quickstart-test`: `ob09-r2-quickstart-readme` and `l394-quickstart-pins`); before, no `packages/cli` test ran in the gate.
+
+### Fixed (migration drafts: numeric defaults; L-387) <!-- [2026-12-31 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-387 ob05-draft-numeric-default -->
+
+- **Migration drafts settle on numeric defaults (L-387).** A number or money field with a default such as `1e21`, `0.0000001` or `'010'` was written as `1e+21` / `1e-7` / `010`; Postgres stores the plain decimal, so every later `bizcity migrate draft` proposed `SET DEFAULT` again. Defaults are now written as plain decimals (no exponent, no leading zeros, the declared decimals kept). Test: `packages/platform/test/ob05-draft-numeric-default.test.mjs`.
 
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
