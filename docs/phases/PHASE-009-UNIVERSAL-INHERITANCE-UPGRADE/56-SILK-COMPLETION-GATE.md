@@ -209,6 +209,9 @@ node tools/candidate-review.mjs --commit <sha ứng viên> --since v0.9.19 --sil
 3. `node tools/kiem-ban-phat-hanh.mjs --chua-ky …`: thiếu biên nhận chỉ là ghi chú (chưa phải kiểm phát hành).
 4. `node tools/kiem-ban-phat-hanh.mjs …` (sau khi ký): thiếu biên nhận, biên nhận nháp, biên nhận của commit khác hoặc có vùng không `pass` ⇒ từ chối, in đúng lệnh cần chạy. Ký, phát hành và đặt Latest là việc của chủ.
 
+<!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 — đổi ghim trong cửa sổ -->
+**Đổi ghim Platform trong cửa sổ** (ví dụ #1444, 43b3b3fb → ad1ea42f) thì phải đóng lại mọi biên nhận đóng việc đã có trong cửa sổ, dưới ghim mới, bằng chính công cụ: chạy lại test rồi `bizcity tool run intake.close …`, không sửa tay. Biên nhận phải do đúng công cụ đang gate xác nhận, vì công cụ cũ có thể còn lỗi (L-409). Nếu quên, `silk.lanes --require-close` ra INVALID (`TOOL_PIN_MISMATCH`) và bước rà ứng viên (vùng `silk`) sẽ bắt (L-435).
+
 ### 8.4 Ngoài phạm vi
 
 Không có máy Silk thứ hai, sổ mới hay bản sao cổng cho từng app. Bật bắt buộc trên CI và required checks của cả hệ sinh thái là đề xuất cho chủ (brief §4.4), chưa bật.

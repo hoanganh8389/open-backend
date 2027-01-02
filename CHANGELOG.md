@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Changed (re-close receipts after a pin move inside the release window; L-435, OB-L5) <!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 -->
+
+- The three OB-L5-S6 close receipts are closed again under Platform `ad1ea42f` by the tool (test rerun, no hand edit): `silk.lanes --base v0.9.19 --require-close` goes from INVALID (3 × `TOOL_PIN_MISMATCH`) to PASS.
+- `PHASE-009 · 56` §8.3: moving the Platform pin inside the window means re-closing every close receipt of the window; the candidate review catches it otherwise. Failure Ledger L-435 (đường vòng · P1), with a proposal (not coded, after 0.9.20) that `TOOL_PIN_MISMATCH` print the re-close command per task.
+
 ### Fixed (two stale tests from the G19 rerun; L-433, L-434) <!-- [2027-01-02 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 L-434 -->
 
 - `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).
