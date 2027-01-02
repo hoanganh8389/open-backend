@@ -41,6 +41,8 @@ export const DANH_SACH = [
   { ten: 'kiem-web-shell-test', tep: T('kiem-web-shell-test.mjs'), nhom: 'sau', canCsdl: true, ghiChu: 'toàn bộ packages/web-shell/test trên Postgres thử; thiếu TEST_DATABASE_URL ⇒ SKIP' },
   // [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — test quick start của README (khớp lời in init, ghim đúng bản): ob09-r2-quickstart-readme đỏ trên main mà cổng ĐẠT vì cổng không chạy test nào của cli
   { ten: 'kiem-quickstart-test', tep: T('kiem-web-shell-test.mjs'), doi: ['--ten', 'kiem-quickstart-test', '--mau', 'packages/cli/test/{ob09-r2-quickstart-readme,l394-quickstart-pins}.test.mjs'], nhom: 'sau', canCsdl: true, ghiChu: 'README quick start: khối khớp lời in init + URL ghim đúng bản (L-394); thiếu TEST_DATABASE_URL ⇒ SKIP' },
+  // [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — test liên quan tới thay đổi (bizcity-test --select --impact), mức báo; đo thời gian trên vài PR rồi mới chặn
+  { ten: 'kiem-test-lien-quan', tep: T('kiem-test-lien-quan.mjs'), doi: ['--base', '{base}'], nhom: 'sau', canCsdl: true, muc: 'bao', chuaChay: 3, inKhiBao: true, ghiChu: 'mức báo (L-424): chỉ tệp liên quan, phần hoãn chưa biết' },
   { ten: 'kiem-mau-ghim --self-test', tep: T('kiem-mau-ghim.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-mau-ghim --check', tep: T('kiem-mau-ghim.mjs'), doi: ['--check'] },
   { ten: 'kiem-khung', tep: T('kiem-khung.mjs') },
@@ -225,6 +227,8 @@ async function main() {
       // [2026-12-31 03:11 PM Johnny Chu - Chu Hoàng Anh] OB-L2 LEAN-CHANGED — cần gốc mà không xác định được ⇒ SKIP (không ĐẠT)
       if ((m.doi ?? []).includes('{base}') && !goc) { kq[k] = { m, trang: 'SKIP', lyDo: `không xác định được gốc so sánh (${arg('--base') ?? 'merge-base với origin/main'})` }; continue; }
       const r = await chay(m, env, goc);
+      // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 chốt (b)) — mã thoát "chưa chạy" của máy kiểm (chuaChay) ⇒ CHƯA CHẠY: ô báo khi muc 'bao', chặn khi 'chan'; không phải SKIP
+      if (m.chuaChay !== undefined && r.ma === m.chuaChay) { kq[k] = { m, r, trang: 'CHƯA CHẠY', lyDo: r.chu.trim().split(/\r?\n/).pop().replace(/^[^:]+:\s*/, '').slice(0, 240) }; continue; }
       // Máy kiểm của bizcity-platform thoát 2 = không thấy bộ kiểm (bản sao cũ / thiếu công cụ) ⇒ chưa đo, SKIP (≠ ĐẠT).
       if (m.canCsdl && r.ma === 3) { kq[k] = { m, r, trang: 'SKIP', lyDo: r.chu.trim().split(/\r?\n/).pop().slice(0, 200) }; continue; }
       if (m.canNen && r.ma === 2) { kq[k] = { m, r, trang: 'SKIP', lyDo: 'thoát 2: bizcity-platform thiếu bộ kiểm' }; continue; }
@@ -242,14 +246,18 @@ async function main() {
   if (vetTruoc) for (const l of loiDistSau(vetTruoc, dauVetDist(gocDist))) { console.log(`✗ dist  ${l}`); hong++; }
   for (const { m, r, trang, lyDo } of kq) {
     const chan = (m.muc ?? 'chan') === 'chan';
-    const nhan = trang === 'KHÔNG ĐẠT' && !chan ? 'KHÔNG ĐẠT (báo, không chặn)' : trang;
+    const nhan = (trang === 'KHÔNG ĐẠT' || trang === 'CHƯA CHẠY') && !chan ? `${trang} (báo, không chặn)` : trang;
     console.log(`${trang === 'ĐẠT' ? '✓' : trang === 'SKIP' ? '·' : chan ? '✗' : '!'} ${m.ten.padEnd(32)} ${nhan}${r ? ` · ${r.ms} ms` : ''}${lyDo ? ` · ${lyDo}` : ''}${m.ghiChu && trang !== 'ĐẠT' ? ` · ${m.ghiChu}` : ''}`);
-    if (trang === 'KHÔNG ĐẠT' && chan) {
+    if ((trang === 'KHÔNG ĐẠT' || trang === 'CHƯA CHẠY') && chan) {
       hong++;
       const duoi = r.chu.trim().split(/\r?\n/).slice(-8).map((l) => `    ${l.slice(0, 240)}`).join('\n');
       if (duoi) console.log(duoi);
       if ((m.nhom ?? 'truoc') === 'sau' && /dist/.test(r.chu)) console.log('    Cách sửa: chạy `pnpm run build` trước nhóm cần dist.');
-    } else if (trang === 'KHÔNG ĐẠT') bao++;
+    } else if (trang === 'KHÔNG ĐẠT' || trang === 'CHƯA CHẠY') {
+      bao++;
+      // [2027-01-01 10:55 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — inKhiBao: máy kiểm mức báo in phần cuối (vd tên tệp test hỏng) như mục chặn
+      if (m.inKhiBao && trang === 'KHÔNG ĐẠT') { const duoi = r.chu.trim().split(/\r?\n/).slice(-8).map((l) => `    ${l.slice(0, 240)}`).join('\n'); if (duoi) console.log(duoi); }
+    }
     else if (trang === 'SKIP') { bo++; if (co('--strict')) hong++; }
     else dat++;
   }

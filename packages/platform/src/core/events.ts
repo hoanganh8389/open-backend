@@ -30,6 +30,7 @@
 import { randomBytes } from 'node:crypto';
 import { sql } from 'kysely';
 import { db, readWithTimeout, type Db } from '../db/client.js';
+import { settledWithin, SHUTDOWN_GRACE_MS } from '../db/timeouts.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 // [2026-11-22 11:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B2c (D039-8): việc nền chạy từng site (forEachSite); ngữ cảnh giao sự kiện giữ mã site
 import { forEachSite, siteMode } from '../db/site.js';
@@ -725,9 +726,12 @@ export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
   // [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 — one busy flag PER loop (dispatcher, clock), like the extra loops below. One shared flag let a long delivery (a job may run up to
   //   timeoutMs = 15 min, or unbounded) skip every clock tick: the hourly event of an hour that passed meanwhile was never written, cron slots went late.
   const runs: Promise<unknown>[] = [];
+  // [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 — each loop names itself and says whether it is still running, so stop() can name what it abandons
+  const live: { name: string; busy: () => boolean; wait: () => Promise<unknown> }[] = [];
   const guard = (name: string, fn: () => Promise<unknown>) => {
     let busy = false;
     const at = runs.push(Promise.resolve()) - 1;
+    live.push({ name, busy: () => busy, wait: () => runs[at] ?? Promise.resolve() });
     return () => {
     if (busy || stopped) return;
     busy = true;
@@ -757,15 +761,20 @@ export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
         .finally(() => { lbusy = false; });
     }, l.everyMs);
     t.unref();
-    return { t, wait: () => lrun, l };
+    live.push({ name: l.name, busy: () => lbusy, wait: () => lrun });
+    return { t, l };
   });
   return async () => {
     stopped = true;
     clearInterval(dispatch);
     clearInterval(clock);
     for (const x of extra) clearInterval(x.t);
-    await Promise.all(runs);
-    await Promise.all(extra.map((x) => x.wait()));
+    // [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 — wait for running work at most SHUTDOWN_GRACE_MS: a statement a frozen database never answers no longer
+    //   keeps shutdown waiting forever. Healthy database: the work finishes within the grace, as before.
+    if (!(await settledWithin(Promise.all(live.map((x) => x.wait())), SHUTDOWN_GRACE_MS))) {
+      log.warn({ evt: 'bizcity.event.runtime_stop_abandoned', loops: live.filter((x) => x.busy()).map((x) => x.name), graceMs: SHUTDOWN_GRACE_MS },
+        'Dừng runtime sự kiện quá hạn: bỏ vòng còn chạy (CSDL không trả lời) và đi tiếp');
+    }
     for (const x of extra) x.l.setLogger?.(null);
     if (deliveryLog === log) setEventLogger(null);
   };

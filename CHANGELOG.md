@@ -6,6 +6,25 @@
 
 - `packages/cli/src/toolchain.mjs › TOOL_STATES` lacked `NO_TASKS` (bizcity_lane_report@1), so the header of `bizcity tool run silk.lanes` read UNKNOWN when no child task was in scope. It now shows NO_TASKS, which is not PASS and not UNKNOWN. An unknown word still maps to UNKNOWN. The CLI README lists the intake / lane states (PASS · FAIL · BLOCKED · NO_TASKS). Test: `packages/cli/test/ob-l5-tool-state.test.mjs`.
 
+### Added (the merge gate runs the tests related to the change, report-only; L-424) <!-- [2027-01-01 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 -->
+
+- **`kiem-test-lien-quan` in `kiem:truoc-merge` (L-424).** A root `bizcity.test.json` declares the repo's test roots (the G19 candidate-suite folders). `tools/kiem-test-lien-quan.mjs --base <ref>` runs `bizcity-test run --select --shadow-since <ref> --impact` and prints how many files were selected, deferred and failed, with the time; deferred files are unknown, not passed. When the proposal is the full suite (a global change such as a lockfile, a package.json or the config itself, or a proposal that is not confident) it runs nothing and exits 3; the gate shows that as "CHƯA CHẠY (báo, không chặn)" with the line "chưa chạy: thay đổi toàn cục, cần bộ đầy đủ (N tệp) — chạy ở kiem-ban-phat-hanh qua biên nhận G19", in the report bucket, not as SKIP or ĐẠT (gate fields `chuaChay`, `inKhiBao`). The merge rule stays FAIL 0 / SKIP 0; the full suite is required at release (L-423). The gate entry reports only (`muc: 'bao'`) until its timing is measured on a few PRs. Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
+
+### Fixed (a candidate receipt says why it failed; missing test setup is a FAIL; L-416) <!-- [2027-01-01 11:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 -->
+
+- **`tools/candidate-receipt.mjs` (G19) keeps enough to read a FAIL without a rerun (L-416).** New fields of `candidate-suite@1` (old receipts read as before): `gate.checks` lists every check of `kiem:truoc-merge` with status, time, reason and the tail under a blocking failure; `files[].failureDetails` keeps each failing test's first error message; `setup` names missing test setup (`TEST_DATABASE_URL`, `TEST_PG_CONTAINER` with `pg_dump`, `LEAN04_APP_DIRS`, `pnpm install` in each `templates/*` with tests). A full run with missing setup is G19 **FAIL** naming it, not 37 skips.
+- **`tools/candidate-review.mjs` (G22) no longer ignores `trust-scoreboard --run`.** A refused run (exit 2, missing environment) or one that wrote no evidence makes trust and t09 `not_run` with what the run said was missing, instead of reading an older evidence file.
+- Tests: `packages/platform/test/l416-receipt-detail.test.mjs` (red before the fix).
+
+### Fixed (shutdown no longer hangs when PostgreSQL freezes) <!-- [2027-01-01 06:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 -->
+
+- `stop()` of `startEventRuntime()` and `closeDb()` now wait at most `SHUTDOWN_GRACE_MS` (10 s, `@bizcity/platform` `db/timeouts`) for work still running, then warn (`bizcity.event.runtime_stop_abandoned` naming each loop, `bizcity.db.close_abandoned`) and go on. Before, a statement sent to a frozen or black-holed PostgreSQL kept `server.close()` waiting forever. With a healthy database the running work still finishes first, as before.
+- No new setting. The client-side query limit `DB_QUERY_TIMEOUT_MS` keeps its default 0.
+
+### Fixed (measure-run3 requires --observed; L-422) <!-- [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 -->
+
+- `packages/cli/scripts/measure-run3.mjs` refuses to run without `--observed "<what you saw before the runs>"` (at least once, not blank), before any pack or database. A v0.9.19 run without it wrote an LF-05 record with an empty `observedBefore`, which `lf05-run.test.mjs` refuses.
+
 ### Changed (the release check refuses a candidate without a passing review; OB-L5) <!-- [2027-01-01 10:49 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5b -->
 
 - `tools/kiem-ban-phat-hanh.mjs` (the last local step before `gh release create`) refuses a release after 0.9.19 unless `docs/receipts/candidate/<sha12>.review.json` of the manifest's commit is a final review that passes every area (trust · uar · t09 · silk). It is read by the same `reviewStatus` as the board. No review, a draft only, a review of another commit, or a failing area ⇒ KHÔNG ĐẠT with the exact `candidate-review` command. Before signing (`--chua-ky`) a missing review is a note, not an error; a wrong review is still an error. v0.9.19 and older are not gated (the note says so). The user-facing `opensilk release check` is unchanged.
@@ -75,6 +94,15 @@
 - `measure-quickstart --release vX` refuses to run when the README block pins another release (it would have measured that release under the name vX).
 - `measure-run3` receipts name where their packages came from (packed by the run, or a `--rel` folder, with each tgz sha256 in `packages`); a run on downloaded release assets no longer says "the tarball just packed".
 - The PR gate runs the README quick-start tests (`kiem-quickstart-test`: `ob09-r2-quickstart-readme` and `l394-quickstart-pins`); before, no `packages/cli` test ran in the gate.
+
+### Added (Bàn soi technical-error badge; S006-I6-MTC) <!-- [2026-12-31 09:56 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC PR B -->
+
+- **Bàn soi shows a technical-error badge instead of the floating lookup-code tray (S006-I6-MTC, mockup i6 approved 2026-12-31).** `OpenSilkFooter` now draws "⚠ N lỗi kỹ thuật" next to the Bàn soi button (N = technical errors of this tab not yet seen; business errors such as `PERIOD_LOCKED` are not counted). Clicking it opens Bàn soi on the newest technical error, Lỗi tab, with a "Mã tra cứu" section (last 5 errors: Chép · Báo lỗi · Mở lượt, greyed out with the reason when the trace is not there). Without the bar (no `devtools:read`, or Bàn soi off) the badge stands alone and opens a small tray with codes, Chép and Báo lỗi only — never a trace. A request that never reaches the server (fetch throws) is recorded as a technical error with status 0. Apps add row actions such as "Bàn điều tra" with `datHanhDongMaTraCuu([...])` from `@bizcity/web-shell/error-badge` (shown only to people with `devtools:read`); `InspectorBar` and `OpenSilkFooter` keep their 0.9.18 signatures. Tests: `packages/web-shell/test/ban-soi-huy-hieu.test.mjs` (12); browser self-check `docs/tools/ban-soi-huy-hieu.selfcheck.js` (Edge, dev and off, desktop and phone: FAIL 0).
+- Every label of the badge, the Lookup codes section and the small tray comes from the web-shell `shell` catalogue (keys `mtc.*`, Vietnamese source, English translation), so the strings follow the UI language. <!-- [2027-01-02 02:30 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC (R-STD-I18N-10) -->
+
+### Fixed (migration drafts: numeric defaults; L-387) <!-- [2026-12-31 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-387 ob05-draft-numeric-default -->
+
+- **Migration drafts settle on numeric defaults (L-387).** A number or money field with a default such as `1e21`, `0.0000001` or `'010'` was written as `1e+21` / `1e-7` / `010`; Postgres stores the plain decimal, so every later `bizcity migrate draft` proposed `SET DEFAULT` again. Defaults are now written as plain decimals (no exponent, no leading zeros, the declared decimals kept). Test: `packages/platform/test/ob05-draft-numeric-default.test.mjs`.
 
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
