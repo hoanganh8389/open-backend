@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (related-tests report tells a skipped file from a failed one) <!-- [2027-01-02 07:29 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-429 (OB-L0 giao) -->
+
+- **`kiem-test-lien-quan` (L-429).** Every bizcity-test problem was counted as "hỏng", so a file that only SKIPPED (`SKIP_NOT_ALLOWED`, e.g. no `TEST_PG_CONTAINER`) was reported like a failing one, the problem code was dropped, and the run folder was deleted, so #1430's 14 files could not be named. The tool now reads the full list from the run's `aggregate.json`, prints one line per file as `FAIL` / `SKIP` / `LỖI` with its code, counts each kind in the summary, and keeps the run folder (printing its path) when the run is not green. `bizcity-test` says when it cuts its problem list at 20.
+
 ### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
 
 - **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
