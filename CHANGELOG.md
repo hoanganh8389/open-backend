@@ -2,6 +2,13 @@
 
 ## [Chưa phát hành]
 
+### Fixed (`be-mat --ghi` uses the same "changed" rule as `--check` and keeps entries core still exports; L-419) <!-- [2027-01-02 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 -->
+
+- **`tools/be-mat.mjs --ghi` no longer calls a reordering a change (L-419).** It compared raw fingerprints, so 18 entries whose signatures only differ in union-member or object-key order were listed as changed, demanded `--ly-do` and went into the changelog, while `--check` (normalised form, L-326) correctly saw no change. Both now use one rule, `sigChanged`; a real change (a union member removed) is still a change in both.
+- **`--ghi` keeps recorded entries that core still exports even when no app imports them now**, instead of dropping them all at once (30 today). `--check` keeps guarding them (lost / changed). Only an entry core no longer exports is dropped, which still needs `--ly-do`. Dropping the 30 is a separate owner decision.
+- `--check` prints one information line, "ĐÃ GHI mà app hiện không import: N"; it does not fail the check. The record `docs/trust/be-mat-cong-khai.json` is unchanged.
+- Tests: `packages/platform/test/l419-be-mat-ghi-diff.test.mjs` (red before the fix).
+
 ### Changed (public surface: 8 core names apps already import are declared; L-417) <!-- [2027-01-02 03:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 3 -->
 
 - **`docs/trust/be-mat-cong-khai.json` declares 8 names that open-cake / open-ketoan import (L-417):** `entity#listActivities`, `entity#logActivity`, `core/security/system-scope#registerSystemScopeReason`, `#withSystemScope`, `core/actions#SIGNED_IN`, `core/security/tenant-bind#withKnownTenant`, `web-shell/document-kit#SummaryLine`, `core/module-plan#planModules`. A signature change to any of them is now a breaking change that `be-mat --check` reports. No other entry changed; open-ketoan no longer imports `footer#openSilkLabel` (open-ketoan #3038).

@@ -89,20 +89,42 @@ export function signatures(entries0) {
 }
 export const fp = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
 
-/** So bề mặt đã ghi với hiện tại: { lost[], changed[], undeclared[] }. */
+// [2027-01-02 03:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 — MỘT luật "chữ ký đổi" cho cả --check và --ghi (trước đây --ghi so fp thô ⇒ 18 mục chỉ đảo thứ tự union / khoá bị ghi là ĐỔI).
+/** Chữ ký `now` khác mục đã ghi `e` về API? (fp khác VÀ dạng chuẩn khác; mục chưa có sig ⇒ fp quyết). */
+export const sigChanged = (e, now) => fp(now) !== e.fp && (e.sig == null || canonSig(now) !== canonSig(e.sig));
+
+/** So bề mặt đã ghi với hiện tại: { lost[], changed[], undeclared[], appMissing[], notImported[] }. */
 export function compare(snapshot, now, used) {
   const lost = [], changed = [];
   for (const e of snapshot.entries) {
     const s = now.get(e.key);
     // [2026-12-31 04:49 AM Johnny Chu - Chu Hoàng Anh] OB-L2 L-326 — so DẠNG CHUẨN (canonSig: union + thành viên đối tượng sắp lại; tuple, tham số, overload giữ nguyên) ⇒ dời kiểu sang tệp khác không còn báo ĐỔI giả.
-    if (s == null) lost.push(e.key); else if (fp(s) !== e.fp && (e.sig == null || canonSig(s) !== canonSig(e.sig))) changed.push({ key: e.key, was: e.sig, now: s });
+    if (s == null) lost.push(e.key); else if (sigChanged(e, s)) changed.push({ key: e.key, was: e.sig, now: s });
   }
   const known = new Set(snapshot.entries.map((e) => e.key));
   // [2026-12-05 03:24 PM Johnny Chu - Chu Hoàng Anh] TE-1 đợt 10 — app import tên lõi KHÔNG CÒN và chưa từng vào bề mặt ⇒ việc tương thích của app (T04), báo riêng, không làm T01 trượt;
   //   tên ĐÃ vào bề mặt mà mất ⇒ MẤT (lõi phá bề mặt) ⇒ T01 trượt.
   const undeclared = [...used.keys()].filter((k) => !known.has(k) && now.get(k) != null);
   const appMissing = [...used.keys()].filter((k) => !known.has(k) && now.get(k) == null);
-  return { lost, changed, undeclared, appMissing };
+  // [2027-01-02 03:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 — mục đã ghi mà app hiện không import: vẫn được canh (MẤT / ĐỔI), chỉ báo thông tin.
+  const notImported = snapshot.entries.filter((e) => !used.has(e.key)).map((e) => e.key);
+  return { lost, changed, undeclared, appMissing, notImported };
+}
+
+// [2027-01-02 03:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 — bề mặt mới khi --ghi: mục app đang import (chữ ký hiện tại) + mục ĐÃ GHI mà lõi vẫn xuất dù app không còn import (giữ để vẫn được canh;
+//   app ở bản khác / app bên thứ ba có thể còn dùng). Chỉ bỏ mục lõi không còn xuất (⇒ MẤT, cần --ly-do). --chi-goi: mục gói khác giữ nguyên.
+export function ghiNext({ old, imported, now, chiGoi = null }) {
+  const cuaGoi = (e) => !chiGoi || e.key.startsWith(`${chiGoi}/`);
+  const have = new Set(imported.map((e) => e.key));
+  const kept = old.filter((e) => cuaGoi(e) && !have.has(e.key) && now.get(e.key) != null).map((e) => ({ ...e, sig: now.get(e.key), fp: fp(now.get(e.key)) }));
+  return [...old.filter((e) => !cuaGoi(e)), ...imported.filter((e) => e.sig != null && cuaGoi(e)), ...kept].sort((x, y) => x.key.localeCompare(y.key));
+}
+
+/** Khác biệt để ghi changelog: { them[], doi[], mat[] } — "doi" theo CÙNG luật với --check (sigChanged). */
+export function ghiDiff(old, next) {
+  const O = new Map(old.map((e) => [e.key, e]));
+  const N = new Set(next.map((e) => e.key));
+  return { them: next.filter((e) => !O.has(e.key)).map((e) => e.key), doi: next.filter((e) => O.has(e.key) && e.sig != null && sigChanged(O.get(e.key), e.sig)).map((e) => e.key), mat: old.filter((e) => !N.has(e.key)).map((e) => e.key) };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
@@ -112,18 +134,18 @@ if (isMain) {
   const used = usage(srcs);
   const refs = Object.fromEntries(srcs.filter((s) => s.app !== 'examples').map((s) => [s.app, spawnSync('git', ['-C', s.root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim().slice(0, 10)]));
   if (process.argv.includes('--ghi')) {
-    const sig = signatures([...used.values()]);
+    // [2027-01-02 03:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 — chữ ký đọc cho cả mục đã ghi (để giữ mục lõi còn xuất mà app không còn import).
+    const oldRec = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : { changelog: [], entries: [] };
+    const sig = signatures([...oldRec.entries.map((e) => { const [ps, name] = e.key.split('#'); const i = ps.indexOf('/'); return { pkg: ps.slice(0, i), sub: ps.slice(i + 1), name }; }), ...used.values()]);
     const entries = [...used.entries()].map(([key, u]) => ({ key, usedBy: [...u.usedBy].sort(), sig: sig.get(key), fp: sig.get(key) == null ? null : fp(sig.get(key)) })).sort((a, b) => a.key.localeCompare(b.key));
     const gone = entries.filter((e) => e.sig == null);
     // [2026-12-05 07:12 PM Johnny Chu - Chu Hoàng Anh] TE-1 đợt 11 — giữ changelog cũ; ghi lại bề mặt đã có ⇒ BẮT BUỘC --ly-do "<lý do>" (đổi chữ ký có chủ ý phải có người duyệt, ghi vết); các khoá đổi / mất / thêm được ghi cùng.
-    const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : { changelog: [], entries: [] };
+    const old = oldRec;
     // [2026-12-22 03:50 PM Võ Hoàng] VFER-024 (ADR-0025 D5b) — --chi-goi <gói>: chỉ thay mục của gói đó; mục gói khác giữ nguyên chữ ký đã duyệt (không ghi lại cả bề mặt vì một gói) (đóng góp)
     const gi = process.argv.indexOf('--chi-goi');
     const chiGoi = gi > 0 ? process.argv[gi + 1] : null;
-    const cuaGoi = (e) => !chiGoi || e.key.startsWith(`${chiGoi}/`);
-    const next = [...old.entries.filter((e) => !cuaGoi(e)), ...entries.filter((e) => e.sig != null && cuaGoi(e))].sort((x, y) => x.key.localeCompare(y.key));
-    const oldFp = new Map(old.entries.map((e) => [e.key, e.fp]));
-    const diff = { them: next.filter((e) => !oldFp.has(e.key)).map((e) => e.key), doi: next.filter((e) => oldFp.has(e.key) && oldFp.get(e.key) !== e.fp).map((e) => e.key), mat: old.entries.filter((e) => !next.some((n) => n.key === e.key)).map((e) => e.key) };
+    const next = ghiNext({ old: old.entries, imported: entries, now: sig, chiGoi });
+    const diff = ghiDiff(old.entries, next);
     const li = process.argv.indexOf('--ly-do');
     const lyDo = li > 0 ? process.argv[li + 1] : '';
     if (old.entries.length && (diff.doi.length || diff.mat.length) && !lyDo) { console.log(`Bề mặt đã có ${old.entries.length} mục; ghi lại làm ĐỔI ${diff.doi.length} · MẤT ${diff.mat.length} ⇒ cần --ly-do "<lý do duyệt>". KẾT LUẬN: KHÔNG ĐẠT`); process.exit(1); }
@@ -141,6 +163,8 @@ if (isMain) {
   for (const k of r.lost) console.log(`  ✗ MẤT ${k}`);
   for (const c of r.changed) console.log(`  ✗ ĐỔI ${c.key}\n      trước: ${c.was.slice(0, 200)}\n      nay:   ${c.now.slice(0, 200)}`);
   for (const k of r.undeclared) console.log(`  ✗ CHƯA KHAI ${k} — app dùng (${[...used.get(k).usedBy].join(', ')}) mà chưa có trong bề mặt`);
+  // [2027-01-02 03:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 — chỉ thông tin, không làm --check trượt.
+  if (r.notImported.length) console.log(`  · ĐÃ GHI mà app hiện không import: ${r.notImported.length} mục (vẫn được canh MẤT / ĐỔI; giữ hay bỏ là quyết định riêng)`);
   for (const k of r.appMissing) console.log(`  ~ APP DÙNG TÊN LÕI KHÔNG CÒN ${k} ← ${[...used.get(k).usedBy].join(', ')} (việc tương thích của app — xem T04)`);
   const bad = r.lost.length + r.changed.length + r.undeclared.length;
   console.log(`be-mat: ${snap.entries.length} mục · nguồn ${srcs.map((s) => s.app).join(', ')} · mất ${r.lost.length} · đổi ${r.changed.length} · chưa khai ${r.undeclared.length} · app dùng tên không còn ${r.appMissing.length} — ${bad ? 'KHÔNG ĐẠT' : 'ĐẠT'}`);
