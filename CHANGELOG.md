@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Fixed (two stale tests from the G19 rerun; L-433, L-434) <!-- [2027-01-02 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 L-434 -->
+
+- `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).
+- `lf11-host-profile.test.mjs` accepts the `backup` service that #1382 added on purpose and checks it starts only with its `backup` profile; every host rule still applies to every service (L-434).
+- Ledger: L-432 opened (list and get disagree for a user whose rights come only from the primary role on a collection with `access`; decision with the owner).
+
 ### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
 
 - **`measure-run3 --release vX.Y.Z` (L-431).** G15 counts only receipts measured on the published target tag, and the LF-05 "Run Open Backend" measurement could not produce one: it always packed the source tree and replaced the CLI URL, so G15 stayed NOT_RUN however the release behaved. With `--release`, run from a checkout of the tag, it refuses before any network or database when the tree is another version or the README block differs from the release's commands, checks the release assets against the release digest and SHA256SUMS, runs the block as written and records `release` and `artifact`. Its start step is now strict like `measure-quickstart`: only `READY READY` with health/ready state READY counts; a DEGRADED start (a `warn` check still answers 200) fails the run. Test: `packages/cli/test/l431-run3-release.test.mjs`.

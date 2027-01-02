@@ -8,6 +8,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { readdirSync } from 'node:fs';
 import pg from 'pg';
 import { base, csdlTrong, skip, tenCsdlRieng, xoaCsdl } from './_csdl.mjs';
 
@@ -48,7 +49,10 @@ test('(1) owner without CREATEROLE: 0042 stops with BIZCITY_SYSTEM_ROLE_CREATE a
     // the remedy the error names
     await q(base, `CREATE ROLE ${sys} NOLOGIN`);
     await q(base, `GRANT ${sys} TO ${OWN} WITH ADMIN OPTION`);
-    assert.deepEqual(await migrate(own), ['0042_platform_vai_pham_vi_he_thong.sql']);
+    // [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 — what is pending from 0042 on is read from the migration folder, not written down: a later core migration (0043 …) is pending too and must not break this test
+    const fromSystemRole = readdirSync(PLATFORM_MIGRATIONS_DIR).filter((f) => /^\d{4}_.+\.sql$/.test(f) && f >= '0042_').sort();
+    assert.equal(fromSystemRole[0], '0042_platform_vai_pham_vi_he_thong.sql', '0042 is the first one still pending');
+    assert.deepEqual(await migrate(own), fromSystemRole);
     assert.equal((await q(own, "SELECT public.bizcity_system_role() AS r, pg_has_role(current_user, public.bizcity_system_role(), 'MEMBER') AS m"))[0].m, true);
     // the role gone again (a restore onto another server): ensureSystemRole cannot make it without CREATEROLE ⇒ coded stop, not a silent null
     await q(base, `DROP ROLE ${sys}`);
