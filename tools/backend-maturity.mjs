@@ -188,7 +188,7 @@ export function gateStatus(g, evidence, current) {
 export function receiptStatus(type, rec, tag, candidate, opts = {}) {
   // [2026-12-30 10:30 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G19 / G24 — candidate receipts are judged against the candidate commit, not the published tag
   if (type === 'candidate-suite') return candidateStatus(rec, candidate);
-  if (type === 'candidate-review') return reviewStatus(rec, candidate);
+  if (type === 'candidate-review') return reviewStatus(rec, candidate, opts);
   if (type === 'candidate-fresh') {
     if (!candidate) return { status: 'NOT_RUN', why: 'no candidate commit declared' };
     if (!rec) return { status: 'NOT_RUN', why: 'no candidate receipt' };
@@ -202,15 +202,18 @@ export function receiptStatus(type, rec, tag, candidate, opts = {}) {
   const runs = type === 'lean10-footprint' ? rec.installs?.runs ?? [] : Object.values(rec.modes ?? {}).flatMap((m) => m.runs ?? []);
   if (!runs.length) return { status: 'NOT_RUN', why: `no run recorded on ${tag}` };
   if (runs.some((x) => !x.ok)) return { status: 'FAIL', why: `a run failed on ${tag}` };
+  // [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-413 — a receipt measured on a loaded machine (countsAgainstTarget: false) is reported, never counted: NOT_RUN
+  if (rec.countsAgainstTarget === false) return { status: 'NOT_RUN', why: `measured on a loaded machine (countsAgainstTarget: false), does not count against the target` };
   if (opts.minRuns && runs.length < opts.minRuns) return { status: 'NOT_RUN', why: `${runs.length} run(s) on ${tag}, need ≥ ${opts.minRuns}` };
   return { status: 'PASS', why: `${runs.length} run(s) ok on ${tag}` };
 }
 
 // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — G22: a candidate-review@1 receipt by lane R or the owner on the candidate commit; every area and every checked app must pass
 /** G22 review status: { status, why }. Pure. */
-export function reviewStatus(rec, candidate) {
+// [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-413 — opts.draft: the file name of a draft review of the candidate, named in the reason when no final review exists
+export function reviewStatus(rec, candidate, opts = {}) {
   if (!candidate) return { status: 'NOT_RUN', why: 'no candidate commit declared' };
-  if (!rec) return { status: 'NOT_RUN', why: 'no candidate review' };
+  if (!rec) return { status: 'NOT_RUN', why: opts.draft ? `draft review present (${opts.draft}), not final` : 'no candidate review' };
   if (rec.schema !== 'candidate-review@1') return { status: 'NOT_RUN', why: 'not a candidate-review@1 receipt' };
   if (rec.commit !== candidate) return { status: 'NOT_RUN', why: `stale: review of ${String(rec.commit ?? '?').slice(0, 12)}, candidate ${candidate.slice(0, 12)}` };
   if (!CANDIDATE_BY.includes(rec.reviewer)) return { status: 'NOT_RUN', why: `reviewer ${rec.reviewer ?? '?'} is not lane R or the owner` };
@@ -275,7 +278,9 @@ export function gGateStatus(g, leanStatus, evidence, current, ctx = {}) {
     const ext = (x) => (x.type === 'candidate-review' ? '.review.json' : '.json');
     const fileOf = (x) => (CANDIDATE_RECEIPTS.includes(x.type) ? (ctx.candidate ? `${x.dir}/${ctx.candidate.slice(0, 12)}${ext(x)}` : null) : x.file);
     const tag = g.source.on === 'candidate-tag' ? ctx.candidateTag : ctx.tag;
-    const parts = g.source.receipts.map((x) => { const file = fileOf(x); return { file: file ?? `${x.dir}/<candidate>${ext(x)}`, ...receiptStatus(x.type, file && ctx.readReceipt ? ctx.readReceipt(file) : null, tag, ctx.candidate) }; });
+    // [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-L2 L-413 — a candidate review with no final file: look for <sha12>.review.draft.json and name it
+    const draftOf = (x, file) => (x.type === 'candidate-review' && file && ctx.readReceipt && ctx.readReceipt(file.replace(/\.review\.json$/, '.review.draft.json')) ? file.split('/').pop().replace(/\.review\.json$/, '.review.draft.json') : undefined);
+    const parts = g.source.receipts.map((x) => { const file = fileOf(x); const rec = file && ctx.readReceipt ? ctx.readReceipt(file) : null; return { file: file ?? `${x.dir}/<candidate>${ext(x)}`, ...receiptStatus(x.type, rec, tag, ctx.candidate, rec ? {} : { draft: draftOf(x, file) }) }; });
     const why = parts.map((p) => `${p.file.split('/').pop()}: ${p.why}`).join('; ');
     if (parts.some((p) => p.status === 'FAIL')) return { status: 'FAIL', why, source: k };
     if (parts.every((p) => p.status === 'PASS')) return { status: 'PASS', why, source: k };
