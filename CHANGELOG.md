@@ -8,6 +8,11 @@
 - **`tools/candidate-review.mjs` (G22) no longer ignores `trust-scoreboard --run`.** A refused run (exit 2, missing environment) or one that wrote no evidence makes trust and t09 `not_run` with what the run said was missing, instead of reading an older evidence file.
 - Tests: `packages/platform/test/l416-receipt-detail.test.mjs` (red before the fix).
 
+### Fixed (shutdown no longer hangs when PostgreSQL freezes) <!-- [2027-01-01 06:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 -->
+
+- `stop()` of `startEventRuntime()` and `closeDb()` now wait at most `SHUTDOWN_GRACE_MS` (10 s, `@bizcity/platform` `db/timeouts`) for work still running, then warn (`bizcity.event.runtime_stop_abandoned` naming each loop, `bizcity.db.close_abandoned`) and go on. Before, a statement sent to a frozen or black-holed PostgreSQL kept `server.close()` waiting forever. With a healthy database the running work still finishes first, as before.
+- No new setting. The client-side query limit `DB_QUERY_TIMEOUT_MS` keeps its default 0.
+
 ### Fixed (measure-run3 requires --observed; L-422) <!-- [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 -->
 
 - `packages/cli/scripts/measure-run3.mjs` refuses to run without `--observed "<what you saw before the runs>"` (at least once, not blank), before any pack or database. A v0.9.19 run without it wrote an LF-05 record with an empty `observedBefore`, which `lf05-run.test.mjs` refuses.
