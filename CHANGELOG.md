@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (candidate review lists ledger rows opened on a workaround; OB-L5) <!-- [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) -->
+
+- The `silk` area of `tools/candidate-review.mjs` now also reads ledger rows opened in the release window with status **đường vòng** and lists them (`L-… P<n> opened in the window, đường vòng`) without blocking; before, they were not shown at all. A new row with status **mở** still blocks. The code comments now call P the prevention level (mức phòng), not a priority. Test: CR-S10 in `packages/platform/test/ob-l5-review-silk.test.mjs` (red before the change).
+
 ### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
 
 - **`measure-run3 --release vX.Y.Z` (L-431).** G15 counts only receipts measured on the published target tag, and the LF-05 "Run Open Backend" measurement could not produce one: it always packed the source tree and replaced the CLI URL, so G15 stayed NOT_RUN however the release behaved. With `--release`, run from a checkout of the tag, it refuses before any network or database when the tree is another version or the README block differs from the release's commands, checks the release assets against the release digest and SHA256SUMS, runs the block as written and records `release` and `artifact`. Its start step is now strict like `measure-quickstart`: only `READY READY` with health/ready state READY counts; a DEGRADED start (a `warn` check still answers 200) fails the run. Test: `packages/cli/test/l431-run3-release.test.mjs`.

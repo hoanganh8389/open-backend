@@ -73,10 +73,10 @@ test('openedInWindow: rows open at the candidate that were not open at the previ
   const row = (id, st) => `| ${id} | QT · P0 | a | b | c | d | ${st} |\n`;
   const prev = `## A\n\n${head}${row('L-1', 'mở')}${row('L-2', 'mở')}`;
   const cur = `## A\n\n${head}${row('L-1', 'mở')}${row('L-2', 'đã sửa')}${row('L-3', 'mở')}`;
-  assert.deepEqual(openedInWindow(prev, cur), [{ id: 'L-3', p: 0 }]);
+  assert.deepEqual(openedInWindow(prev, cur), [{ id: 'L-3', p: 0, st: 'mở' }]);
   assert.deepEqual(openedInWindow(null, cur).map((r) => r.id), ['L-1', 'L-3']);
   const cur2 = `## A\n\n${head}| L-5 | KG · P2 | a | b | c | d | mở |\n`;
-  assert.deepEqual(openedInWindow(null, cur2), [{ id: 'L-5', p: 2 }]);
+  assert.deepEqual(openedInWindow(null, cur2), [{ id: 'L-5', p: 2, st: 'mở' }]);
 });
 
 test('CR-S6: reading `tool run` output — header status, JSON report; no header (tool missing / not at the pin) ⇒ null, never pass', async () => {
@@ -122,4 +122,21 @@ test('CR-S9: the JSON report is read even when a later line holds a brace', asyn
   const { toolJson } = await import('../../../tools/candidate-review.mjs');
   const out = '── silk.lanes @ x (checkout) — NO_TASKS; …\n{ "status": "NO_TASKS", "problems": [] }\nwarning: cache {stale}\n';
   assert.equal(toolJson(out, 'silk.lanes').status, 'NO_TASKS');
+});
+
+// [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) — dòng "đường vòng" mở ra trong cửa sổ được liệt kê, không chặn: phát hành mà không ai thấy là lỗ hổng
+test('CR-S10: a row opened in the window as "đường vòng" is listed in the silk area, never blocking, even at P0; a "mở" row still blocks', () => {
+  const head = '| Mã | Loại | Triệu chứng | Nguyên nhân | Đã làm | Cách phòng | Trạng thái |\n|---|---|---|---|---|---|---|\n';
+  const row = (id, loai, st) => `| ${id} | ${loai} | a | b | c | d | ${st} |\n`;
+  const prev = `## A\n\n${head}${row('L-1', 'QT · P0', 'mở')}${row('L-2', 'QT · P1', 'đường vòng — cũ')}`;
+  const cur = `## A\n\n${head}${row('L-1', 'QT · P0', 'mở')}${row('L-2', 'QT · P1', 'đường vòng — cũ')}${row('L-408', 'QT · P1', 'đường vòng — tra thẳng index')}${row('L-6', 'QT · P0', 'đường vòng — tạm')}${row('L-409', 'QT · P0', 'mở — sửa sau')}`;
+  const opened = openedInWindow(prev, cur);
+  assert.deepEqual(opened.map((r) => r.id), ['L-408', 'L-6', 'L-409']);
+  const a = silkArea({ ...ok, ledger: { exit: 0, opened: opened.filter((r) => r.id !== 'L-409') } });
+  assert.equal(a.result, 'pass');
+  assert.deepEqual(a.listed, ['L-408 P1 opened in the window, đường vòng', 'L-6 P0 opened in the window, đường vòng']);
+  const b = silkArea({ ...ok, ledger: { exit: 0, opened } });
+  assert.equal(b.result, 'fail');
+  assert.deepEqual(b.problems, ['L-409 P0 opened in the window and still mở']);
+  assert.equal(b.listed.length, 2);
 });
