@@ -116,7 +116,9 @@ export function createHttpCall(routes: ActionRoutes, opts: HttpCallOptions = {})
     const req = buildRequest(route, input ?? {}, opts.base, t);
     const write = route.write ?? route.method !== 'GET';
     const headers: Record<string, string> = { accept: 'application/json', ...(req.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(write ? { 'idempotency-key': key() } : {}), ...opts.headers?.() };
-    const res = await f(req.url, { method: req.method, headers, ...(req.body !== undefined ? { body: req.body } : {}) });
+    // [2026-12-31 09:14 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B1 — không tới được máy chủ (mất mạng, máy chủ tắt) cũng là lỗi kỹ thuật của tab: ghi status 0 rồi ném lại nguyên lỗi
+    let res: Response;
+    try { res = await f(req.url, { method: req.method, headers, ...(req.body !== undefined ? { body: req.body } : {}) }); } catch (e) { ghiMaLoi(req, { status: 0 } as Response, null); throw e; }
     return unwrapResponse(req, res, t);
   };
 }
