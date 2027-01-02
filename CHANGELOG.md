@@ -8,6 +8,10 @@
 - **Opt in:** `definePrimarySeatPolicy(() => 'tenant')`, now exported by `@bizcity/server`, makes the sign-in role a seat over the whole tenant for the list and the row actions alike (ADR-0024 amendment 6; UPGRADING §9b). The tarball template opts in (`templates/tarball-app/roles.mjs`), so its viewer reads the notes in the list and by id again (FR04).
 - Tests: `packages/platform/test/l432-primary-seat-collection.test.mjs` (red before the fix), `packages/server/test/fr04-artifact-collection.test.mjs`.
 
+### Fixed (Platform pin ad1ea42f: failure references under the new repo name resolve; L-409, OB-L5) <!-- [2027-01-02 08:11 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-409 -->
+
+- `packages/cli/inheritance.json` pins bizcity-platform `ad1ea42f` (#338): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as this repo (the canonical key stays `hoanganh8389/open-silk`), instead of UNKNOWN (`FAILURE_UNRESOLVED`). Test: the L-409 case in `packages/cli/test/ob-l5-lanes.test.mjs` (red on the old pin 43b3b3fb, green on ad1ea42f); Platform LN-30…LN-33. L-409 is marked đã sửa.
+
 ### Changed (candidate review lists ledger rows opened on a workaround; OB-L5) <!-- [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) -->
 
 - The `silk` area of `tools/candidate-review.mjs` now also reads ledger rows opened in the release window with status **đường vòng** and lists them (`L-… P<n> opened in the window, đường vòng`) without blocking; before, they were not shown at all. A new row with status **mở** still blocks. The code comments now call P the prevention level (mức phòng), not a priority. Test: CR-S10 in `packages/platform/test/ob-l5-review-silk.test.mjs` (red before the change). `PHASE-009 · 56` §8.2a says the same.
