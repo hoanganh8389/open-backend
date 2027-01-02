@@ -2,6 +2,15 @@
 
 ## [Chưa phát hành]
 
+### Added (audit: One Silk and Failure Ledger across sub-agents and the release) <!-- [2027-01-01 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/64-ONE-SILK-RELEASE-GATE-AUDIT.md`: baseline of Business / Trust Silk, Failure Ledger, native intake and Silk gate outcomes for open-backend, open-ketoan, open-kiot and open-cake, thirteen failure modes replayed (PROVEN / UNKNOWN with the command for each), and the test files that run outside `kiem:truoc-merge`. Documentation only; no gate, tag or release changed.
+- Failure Ledger: L-400 (managed AGENTS blocks and the Platform pin drift apart), L-401 (no parent / child / close record for sub-agent work), L-402 (the release path runs no Silk / intake / ledger gate), L-403 (Silk decisions live only in the PR body; squash PRs are not counted), L-405 (a large business PR gets only 9 signals, and MISSING PRs merge with no blocking path). All open, lane OB-L5. L-404 is not used: the ledger tests use it as a fictional orphan id.
+
+### Fixed (`tool run silk.lanes` showed UNKNOWN for a report that said NO_TASKS; OB-L5) <!-- [2027-01-02 01:57 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `packages/cli/src/toolchain.mjs › TOOL_STATES` lacked `NO_TASKS` (bizcity_lane_report@1), so the header of `bizcity tool run silk.lanes` read UNKNOWN when no child task was in scope. It now shows NO_TASKS, which is not PASS and not UNKNOWN. An unknown word still maps to UNKNOWN. The CLI README lists the intake / lane states (PASS · FAIL · BLOCKED · NO_TASKS). Test: `packages/cli/test/ob-l5-tool-state.test.mjs`.
+
 ### Added (the merge gate runs the tests related to the change, report-only; L-424) <!-- [2027-01-01 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 -->
 
 - **`kiem-test-lien-quan` in `kiem:truoc-merge` (L-424).** A root `bizcity.test.json` declares the repo's test roots (the G19 candidate-suite folders). `tools/kiem-test-lien-quan.mjs --base <ref>` runs `bizcity-test run --select --shadow-since <ref> --impact` and prints how many files were selected, deferred and failed, with the time; deferred files are unknown, not passed. When the proposal is the full suite (a global change such as a lockfile, a package.json or the config itself, or a proposal that is not confident) it runs nothing and exits 3; the gate shows that as "CHƯA CHẠY (báo, không chặn)" with the line "chưa chạy: thay đổi toàn cục, cần bộ đầy đủ (N tệp) — chạy ở kiem-ban-phat-hanh qua biên nhận G19", in the report bucket, not as SKIP or ĐẠT (gate fields `chuaChay`, `inKhiBao`). The merge rule stays FAIL 0 / SKIP 0; the full suite is required at release (L-423). The gate entry reports only (`muc: 'bao'`) until its timing is measured on a few PRs. Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
