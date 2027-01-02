@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (`tool run silk.lanes` showed UNKNOWN for a report that said NO_TASKS; OB-L5) <!-- [2027-01-02 01:57 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `packages/cli/src/toolchain.mjs › TOOL_STATES` lacked `NO_TASKS` (bizcity_lane_report@1), so the header of `bizcity tool run silk.lanes` read UNKNOWN when no child task was in scope. It now shows NO_TASKS, which is not PASS and not UNKNOWN. An unknown word still maps to UNKNOWN. The CLI README lists the intake / lane states (PASS · FAIL · BLOCKED · NO_TASKS). Test: `packages/cli/test/ob-l5-tool-state.test.mjs`.
+
 ### Changed (the release check refuses a candidate without a passing review; OB-L5) <!-- [2027-01-01 10:49 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5b -->
 
 - `tools/kiem-ban-phat-hanh.mjs` (the last local step before `gh release create`) refuses a release after 0.9.19 unless `docs/receipts/candidate/<sha12>.review.json` of the manifest's commit is a final review that passes every area (trust · uar · t09 · silk). It is read by the same `reviewStatus` as the board. No review, a draft only, a review of another commit, or a failing area ⇒ KHÔNG ĐẠT with the exact `candidate-review` command. Before signing (`--chua-ky`) a missing review is a note, not an error; a wrong review is still an error. v0.9.19 and older are not gated (the note says so). The user-facing `opensilk release check` is unchanged.
