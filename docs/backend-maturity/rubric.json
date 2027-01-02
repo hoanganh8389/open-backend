@@ -1214,6 +1214,12 @@
       "by": "owner",
       "at": "2026-12-30",
       "source": "decision"
+    },
+    "candidate": {
+      "commit": "23dff22d3b8e511452482f12ddb17625f4c24fc2",
+      "at": "2027-01-01",
+      "by": "lane R",
+      "tag": "v0.9.19"
     }
   },
   "workPackages": {
