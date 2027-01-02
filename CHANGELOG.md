@@ -44,6 +44,10 @@
 - **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
 
 <!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
+### Fixed (a red kiem-uif sub-check shows its own reason and time in the gate log; L-407, OB-L5) <!-- [2027-01-02 01:38 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-407 -->
+
+- `kiem-uif` prints the red **root** checks last, right above the verdict, each with its own reason and run time (`✗ đỏ gốc UIF-C8.record (240012 ms): hết giờ sau 240 s …`). The merge gate keeps only the last 8 lines of a failing tool; before this, UIF-C15.coverage (red only because C8 was red) filled that tail and C8's timeout was not visible (#1414). `tools/lib/db-suite.mjs › runSuite` returns `ms` for PASS and FAIL. No timeout or threshold changed. Test: `packages/platform/test/l407-uif-fail-reason.test.mjs`.
+
 ### Changed (maturity board: release candidate declared)
 
 - **The maturity board names the published candidate (lane R).** `docs/backend-maturity/rubric.json` `gGates.candidate` = commit 23dff22d (tag v0.9.19, by lane R, 2027-01-01). G19 now reads `docs/receipts/candidate/23dff22d3b8e.json` and is FAIL (its pre-merge gate run has 1 blocking failure); G22, G23, G24 stay NOT_RUN (no candidate review, no owner approval recorded); FR08 is FAIL; the board stays 40 / 100 and M2A readiness stays 60.
