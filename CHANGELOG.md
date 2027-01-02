@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (app README: a pnpm-installed app runs the CLI with pnpm exec) <!-- [2027-01-02 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 (OB-L0 duyệt sửa) -->
+
+- **`templates/tarball-app` README (L-436).** On Windows, `npx bizcity …` in an app installed with `pnpm install` fails with npm 11.21.3 (Node 24.24): `Cannot find module …\@bizcity\cli\bin\bizcity.mjs`, under PowerShell and Git Bash. An app installed with `npm install` is not affected. "Typed calls" now has a block for each install (`npx bizcity` / `pnpm exec bizcity`), and the backup and restore guides say to run each `npx bizcity` line as `pnpm exec bizcity` after `pnpm install`. The quick start (npm) is unchanged. The ob07 test installs as the README says and runs its pnpm block. Not checked on Linux / macOS.
+
 ### Fixed (related-tests report tells a skipped file from a failed one) <!-- [2027-01-02 07:29 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-429 (OB-L0 giao) -->
 
 - **`kiem-test-lien-quan` (L-429).** Every bizcity-test problem was counted as "hỏng", so a file that only SKIPPED (`SKIP_NOT_ALLOWED`, e.g. no `TEST_PG_CONTAINER`) was reported like a failing one, the problem code was dropped, and the run folder was deleted, so #1430's 14 files could not be named. The tool now reads the full list from the run's `aggregate.json`, prints one line per file as `FAIL` / `SKIP` / `LỖI` with its code, counts each kind in the summary, and keeps the run folder (printing its path) when the run is not green. `bizcity-test` says when it cuts its problem list at 20.
