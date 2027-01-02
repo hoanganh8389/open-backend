@@ -7,10 +7,12 @@
     { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "Q1 A: the pinned artifact is the published GitHub Release; every asset's sha256 is checked against the release's own digest." },
     { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "Q3 C: M2A accepts a separate process in a folder outside every repository; M2B needs another machine or a container with no access to the host checkout." },
     { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "An FR gate passes only when every journey it lists has a valid current record AND every gate in its mapsTo passes." },
-    { "by": "OB-L0", "at": "2026-12-31", "source": "coordination", "text": "[2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 create: the published contract decides. GET /api/v1/meta/openapi documents the status of the action (packages/platform/src/core/openapi.ts: http.status ?? 200) and the generated collection create declares none (packages/platform/src/entity/entity.ts), so the contract is 200; no README or doc says 201. The step expected 201 and is corrected to 200." },
     { "by": "owner", "at": "2026-12-30", "source": "decision", "text": "Q2 B: OB-L2 drafts J01–J08 from FR01–FR10 and the existing evidence; the draft is labelled as awaiting the owner's review." }
   ],
-  "target": { "repo": "hoanganh8389/open-backend", "tag": "v0.9.18", "note": "the latest published GitHub Release on 2026-12-30 (Latest, published 2026-12-30T01:36:58Z, signed release-manifest.json and SHA256SUMS). A record must pin this tag. Move the target only to a published release." },
+  "notes": [
+    { "by": "OB-L0", "at": "2026-12-31", "source": "coordination", "text": "[2026-12-31 12:43 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J03 create: the published contract decides. GET /api/v1/meta/openapi documents the status of the action (packages/platform/src/core/openapi.ts: http.status ?? 200) and the generated collection create declares none (packages/platform/src/entity/entity.ts), so the contract is 200; no README or doc says 201. The step expected 201 and is corrected to 200." }
+  ],
+  "target": { "repo": "hoanganh8389/open-backend", "tag": "v0.9.19", "note": "published GitHub pre-release on 2027-01-01 (preview candidate, not Latest; published 2027-01-01T10:03:19Z, signed release-manifest.json and SHA256SUMS). A record must pin this tag. Move the target only to a published release." },
   "consumers": {
     "M2A": ["separate-process", "container", "other-machine"],
     "M2B": ["container", "other-machine"]

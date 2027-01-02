@@ -925,12 +925,19 @@
     },
     {
       "id": "LEAN-06",
-      "status": "PASS",
-      "why": "every listed check PASS on current evidence",
+      "status": "NOT_RUN",
+      "why": "checks: every listed check PASS on current evidence; OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19",
       "checks": [
         "packages/cli/test/lean06-time-to-first.test.mjs",
         "packages/cli/test/ob09-r2-receipt.test.mjs",
         "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ],
+      "receipts": [
+        {
+          "file": "docs/receipts/OB09-R2-quickstart.json",
+          "status": "NOT_RUN",
+          "why": "measured on v0.9.18, target v0.9.19"
+        }
       ]
     },
     {
@@ -968,10 +975,17 @@
     {
       "id": "LEAN-10",
       "status": "PASS",
-      "why": "every listed check PASS on current evidence",
+      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: 5 run(s) ok on v0.9.19",
       "checks": [
         "packages/cli/test/lean10-footprint.test.mjs",
         "packages/cli/test/lean02-runtime.test.mjs"
+      ],
+      "receipts": [
+        {
+          "file": "docs/receipts/LEAN-10-footprint.json",
+          "status": "PASS",
+          "why": "5 run(s) ok on v0.9.19"
+        }
       ]
     }
   ],
@@ -979,7 +993,7 @@
     {
       "id": "G01",
       "status": "PASS",
-      "why": "J01: record J01-v0.9.18.json; supporting checks: PASS",
+      "why": "J01: record J01-v0.9.19.json; supporting checks: PASS",
       "source": "journey"
     },
     {
@@ -1033,7 +1047,7 @@
     {
       "id": "G15",
       "status": "FAIL",
-      "why": "OB09-R2-quickstart.json: 6 run(s) ok on v0.9.18; LF-05-run3.json: not measurable on v0.9.18: 0.9.18 not measurable: setup missing, waits for the next release. The published bizcity-cli-0.9.18.tgz (sha256 79709f2aa",
+      "why": "FAIL by decision (OB-L0 2027-01-01, L-394); computed: NOT_RUN (OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19; LF-05-run3.json: measured on the source tree (0.9.19), not on the published v0.9.19)",
       "source": "receipt"
     },
     {
@@ -1081,9 +1095,20 @@
       ]
     }
   ],
+  "decisionsApplied": [
+    {
+      "gate": "G15",
+      "release": "v0.9.19",
+      "status": "FAIL",
+      "by": "OB-L0",
+      "at": "2027-01-01",
+      "ref": "L-394",
+      "computed": "NOT_RUN"
+    }
+  ],
   "m2a": {
-    "readiness": 20,
-    "pass": 2,
+    "readiness": 60,
+    "pass": 6,
     "required": 10,
     "gates": [
       {
@@ -1100,32 +1125,32 @@
       },
       {
         "id": "FR03",
-        "status": "FAIL",
-        "why": "J02, J05 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR04",
-        "status": "FAIL",
-        "why": "J04, J05 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR05",
-        "status": "FAIL",
-        "why": "J02, J04 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR06",
-        "status": "FAIL",
-        "why": "J06 FAIL",
+        "status": "PASS",
+        "why": "every journey record valid and every mapped gate PASS",
         "scorable": true
       },
       {
         "id": "FR07",
-        "status": "FAIL",
-        "why": "J04 FAIL",
+        "status": "NOT_RUN",
+        "why": "LEAN-06: NOT_RUN",
         "scorable": true
       },
       {
@@ -1150,35 +1175,35 @@
     "journeys": {
       "J01": {
         "status": "PASS",
-        "why": "record J01-v0.9.18.json"
+        "why": "record J01-v0.9.19.json"
       },
       "J02": {
-        "status": "FAIL",
-        "why": "step console: fail"
+        "status": "PASS",
+        "why": "record J02-v0.9.19.json"
       },
       "J03": {
         "status": "PASS",
-        "why": "record J03-v0.9.18.json"
+        "why": "record J03-v0.9.19.json"
       },
       "J04": {
-        "status": "FAIL",
-        "why": "step scoped-credential: fail; step client-crud: blocked; step out-of-scope-refused: blocked; step guide-matches: fail"
+        "status": "PASS",
+        "why": "record J04-v0.9.19.json"
       },
       "J05": {
-        "status": "FAIL",
-        "why": "step two-scopes: fail; step own-scope: blocked; step other-scope-refused: blocked; step protected-field-refused: fail"
+        "status": "PASS",
+        "why": "record J05-v0.9.19.json"
       },
       "J06": {
-        "status": "FAIL",
-        "why": "step stop-start: fail"
+        "status": "PASS",
+        "why": "record J06-v0.9.19.json"
       },
       "J07": {
         "status": "PASS",
-        "why": "record J07-v0.9.18.json"
+        "why": "record J07-v0.9.19.json"
       },
       "J08": {
-        "status": "FAIL",
-        "why": "step backup: fail; step restore: blocked; step foreign-backup-refused: blocked"
+        "status": "PASS",
+        "why": "record J08-v0.9.19.json"
       }
     }
   },
