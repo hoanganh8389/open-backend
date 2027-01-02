@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Changed — breaking (a collection with `access`: row actions follow the list's seat rule; L-432, owner approved (a) 2027-01-02) <!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) -->
+
+- **Breaking: get, activities, note, update and archive of a stored row of a collection that declares `access` now run the list's seat filter (L-432).** A person whose rights come only from the sign-in role of a non-administrator, with no assignment, got an empty list but could open every row; now the row actions refuse too (`FORBIDDEN`, `OUT_OF_SCOPE`) and write nothing. This covers **every collection created from a draft in the migration console**, which always declares `access`. Administrators, assigned people and API keys are unchanged; the rights engine is unchanged; create and import are unchanged.
+- **Opt in:** `definePrimarySeatPolicy(() => 'tenant')`, now exported by `@bizcity/server`, makes the sign-in role a seat over the whole tenant for the list and the row actions alike (ADR-0024 amendment 6; UPGRADING §9b). The tarball template opts in (`templates/tarball-app/roles.mjs`), so its viewer reads the notes in the list and by id again (FR04).
+- Tests: `packages/platform/test/l432-primary-seat-collection.test.mjs` (red before the fix), `packages/server/test/fr04-artifact-collection.test.mjs`.
+
 ### Changed (candidate review lists ledger rows opened on a workaround; OB-L5) <!-- [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) -->
 
 - The `silk` area of `tools/candidate-review.mjs` now also reads ledger rows opened in the release window with status **đường vòng** and lists them (`L-… P<n> opened in the window, đường vòng`) without blocking; before, they were not shown at all. A new row with status **mở** still blocks. The code comments now call P the prevention level (mức phòng), not a priority. Test: CR-S10 in `packages/platform/test/ob-l5-review-silk.test.mjs` (red before the change). `PHASE-009 · 56` §8.2a says the same.
