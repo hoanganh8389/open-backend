@@ -33,7 +33,9 @@ test('LF-11 host profile: the runtime image runs as a non-root user', () => {
 
 test('LF-11 host profile: only the app publishes a port, bound to 127.0.0.1 by default; no privileged, host network or Docker socket', () => {
   const services = compose.services;
-  assert.deepEqual(Object.keys(services).sort(), ['app', 'db', 'setup']);
+  // [2027-01-02 07:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-434 — #1382 (backup option B) added the `backup` service on purpose; it starts only with its profile and is held to the same host rules below
+  assert.deepEqual(Object.keys(services).sort(), ['app', 'backup', 'db', 'setup']);
+  assert.deepEqual(services.backup.profiles, ['backup'], 'backup runs only when asked (compose --profile backup), never with a plain up');
   for (const [name, s] of Object.entries(services)) {
     if (name !== 'app') assert.equal(s.ports, undefined, `${name} publishes no port`);
     assert.notEqual(s.privileged, true, `${name} is not privileged`);
