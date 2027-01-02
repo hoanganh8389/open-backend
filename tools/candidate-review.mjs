@@ -17,7 +17,7 @@
 //   node tools/candidate-review.mjs --status <review.json> --candidate <sha>    print the G22 status (no run)
 //   Exit: 0 review written, every area and app pass · 1 review written with a fail · 2 misuse (dirty / wrong commit) · 3 draft only.
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,12 +59,18 @@ export function trustRunVerdict({ exit, wrote, out }) {
   return null;
 }
 
-/** UAR area from the two check exits (0 = pass, 1 = fail, anything else = not run). Pure. */
-export function uarArea({ apiSurface, beMat }) {
+// [2027-01-02 03:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 — be-mat --check reads app imports only from OPENSILK_CAKE_DIR / OPENSILK_KETOAN_DIR; without them it checks nothing
+//   the apps use (the 9 undeclared names of L-417 went unseen). Missing ⇒ the uar area is not_run, naming what is missing.
+export const BE_MAT_APP_ENV = ['OPENSILK_CAKE_DIR', 'OPENSILK_KETOAN_DIR'];
+/** The app checkouts be-mat needs that are unset or not a folder. Pure (isDir injected). */
+export const missingAppDirs = (env, isDir) => BE_MAT_APP_ENV.flatMap((k) => (!env[k] ? [`${k} not set`] : !isDir(env[k]) ? [`${k}=${env[k]} is not a folder`] : []));
+
+/** UAR area from the two check exits (0 = pass, 1 = fail, anything else = not run); app checkouts missing (missingApps) ⇒ be-mat not_run. Pure. */
+export function uarArea({ apiSurface, beMat, missingApps = [] }) {
   const one = (x) => (x === 0 ? 'pass' : x === 1 ? 'fail' : 'not_run');
-  const r = [one(apiSurface), one(beMat)];
+  const r = [one(apiSurface), missingApps.length ? 'not_run' : one(beMat)];
   const result = r.includes('not_run') ? 'not_run' : r.includes('fail') ? 'fail' : 'pass';
-  return { result, apiSurface: r[0], beMat: r[1] };
+  return { result, apiSurface: r[0], beMat: r[1], ...(missingApps.length ? { why: `be-mat needs the app checkouts: ${missingApps.join('; ')}` } : {}) };
 }
 
 /** migration-app-tren-ung-vien exit ⇒ app result. Pure. */
@@ -209,7 +215,9 @@ function measure(root, { skipTrustRun, apps, since, prsFile }) {
   }
   const current = (f) => (existsSync(path.join(root, f)) ? sha256(readFileSync(path.join(root, f))) : null);
   const tr = runWhy ? trustNotRun(runWhy) : trustAreas(read('docs/trust/trust-rubric.json'), read('docs/trust/trust-evidence.json'), current, git(root, 'rev-parse', 'HEAD'));
-  const uar = uarArea({ apiSurface: node(root, ['tools/api-surface.mjs', '--check']), beMat: node(root, ['tools/be-mat.mjs', '--check']) });
+  // [2027-01-02 03:34 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 — be-mat runs only with both app checkouts
+  const missingApps = missingAppDirs(process.env, (d) => existsSync(d) && statSync(d).isDirectory());
+  const uar = uarArea({ apiSurface: node(root, ['tools/api-surface.mjs', '--check']), beMat: missingApps.length ? null : node(root, ['tools/be-mat.mjs', '--check']), missingApps });
   const checked = apps.map((a) => ({ app: a.app, ref: a.ref, result: appResult(node(root, ['tools/migration-app-tren-ung-vien.mjs', '--app', a.dir, ...(a.ref ? ['--ref', a.ref] : [])])) }));
   return { areas: { trust: tr.trust, uar, t09: tr.t09, silk: measureSilk(root, { since, prsFile }) }, apps: checked };
 }
