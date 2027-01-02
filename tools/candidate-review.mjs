@@ -46,6 +46,19 @@ export function trustAreas(rubric, evidence, current, commit) {
   };
 }
 
+// [2027-01-01 11:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — G22 run 2 on v0.9.19: trust-scoreboard --run was refused (exit 2, missing environment) and its exit was ignored, so the
+//   area read whatever evidence file was on disk. A refused run, or one that wrote no evidence, is not_run with what the run said was missing.
+/** Both trust areas not_run with the same reason. Pure. */
+export const trustNotRun = (why) => ({ trust: { result: 'not_run', why }, t09: { result: 'not_run', why } });
+/** null when the run measured (evidence written, pass or fail); otherwise the reason, with up to 4 "✗" lines of its output. Pure. */
+export function trustRunVerdict({ exit, wrote, out }) {
+  const lack = String(out ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('✗')).slice(0, 4).map((l) => l.slice(0, 200));
+  const said = lack.length ? `: ${lack.join(' · ')}` : '';
+  if (exit === 2) return `trust-scoreboard --run refused (missing environment)${said}`;
+  if (!wrote) return `trust-scoreboard --run exited ${exit ?? 'without a status'} without writing evidence${said}`;
+  return null;
+}
+
 /** UAR area from the two check exits (0 = pass, 1 = fail, anything else = not run). Pure. */
 export function uarArea({ apiSurface, beMat }) {
   const one = (x) => (x === 0 ? 'pass' : x === 1 ? 'fail' : 'not_run');
@@ -183,10 +196,18 @@ function measureSilk(root, { since, prsFile }) {
 }
 
 function measure(root, { skipTrustRun, apps, since, prsFile }) {
-  if (!skipTrustRun) node(root, ['tools/trust-scoreboard.mjs', '--run']);
   const read = (f) => (existsSync(path.join(root, f)) ? JSON.parse(readFileSync(path.join(root, f), 'utf8')) : null);
+  // [2027-01-01 11:28 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — read the run's exit and whether it wrote evidence, instead of ignoring both
+  let runWhy = null;
+  if (!skipTrustRun) {
+    const t0 = Date.now();
+    const r = spawnSync(process.execPath, ['tools/trust-scoreboard.mjs', '--run'], { cwd: root, encoding: 'utf8', env: process.env, maxBuffer: 256 * 1024 * 1024 });
+    process.stdout.write(r.stdout ?? ''); process.stderr.write(r.stderr ?? '');
+    const ev = read('docs/trust/trust-evidence.json');
+    runWhy = trustRunVerdict({ exit: r.status, wrote: !!ev && Date.parse(ev.at) >= t0 - 1000, out: r.stdout });
+  }
   const current = (f) => (existsSync(path.join(root, f)) ? sha256(readFileSync(path.join(root, f))) : null);
-  const tr = trustAreas(read('docs/trust/trust-rubric.json'), read('docs/trust/trust-evidence.json'), current, git(root, 'rev-parse', 'HEAD'));
+  const tr = runWhy ? trustNotRun(runWhy) : trustAreas(read('docs/trust/trust-rubric.json'), read('docs/trust/trust-evidence.json'), current, git(root, 'rev-parse', 'HEAD'));
   const uar = uarArea({ apiSurface: node(root, ['tools/api-surface.mjs', '--check']), beMat: node(root, ['tools/be-mat.mjs', '--check']) });
   const checked = apps.map((a) => ({ app: a.app, ref: a.ref, result: appResult(node(root, ['tools/migration-app-tren-ung-vien.mjs', '--app', a.dir, ...(a.ref ? ['--ref', a.ref] : [])])) }));
   return { areas: { trust: tr.trust, uar, t09: tr.t09, silk: measureSilk(root, { since, prsFile }) }, apps: checked };
