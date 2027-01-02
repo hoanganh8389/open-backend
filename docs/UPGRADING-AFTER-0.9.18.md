@@ -167,6 +167,9 @@ login. No migration.
 - **Opt in** if your tenants work without assignments, once at start-up (for example next to `registerRoles`):
   `import { definePrimarySeatPolicy } from '@bizcity/server'; definePrimarySeatPolicy(() => 'tenant');` — ADR-0024 amendment 6.
   The tarball template does this in `roles.mjs`.
+- **The console reminds you.** <!-- [2027-01-02 09:21 PM Johnny Chu - Chu Hoàng Anh] OB-L4 console-notes --> While the app keeps the default policy, the
+  migration console's plan and draft show one note about it, and the generated `<table>.collection.mjs` carries it under its header.
+  Nothing changes in what people can see; the note goes away once the app calls `definePrimarySeatPolicy`.
 
 ### 9a. Role scope ids and seat scope ids are text; a collection with `access` takes rights held at a place (core migration 0043, OB-L4 ORG-UNITS)
 

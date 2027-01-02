@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Added (the console reminds the default primary seat policy; after L-432, OB-L0 approved 2027-01-02) <!-- [2027-01-02 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L4 console-notes -->
+
+- A collection made in the console always declares `access`, so with the default primary seat policy a user whose only role is the sign-in role (not an admin) sees none of its rows (L-432). While the app keeps that default, `core.migrations.plan` and `core.migrations.draft` return one reminder in `notes[]`, and the generated `<table>.collection.mjs` carries it as a comment under its header. An app that called `definePrimarySeatPolicy` is not reminded. `plan` gains a `notes` field (additive).
+- New read-only `primarySeatPolicyIsDefault()` in `@bizcity/platform/core/workspace/seats` (no decision changes); the console's line is `consoleSeatNotes()` / `PRIMARY_SEAT_NOTE` in `core/migration-console`.
+- Tests: `packages/platform/test/console-primary-seat-note.test.mjs` (red before the change), `packages/server/test/lf09-console-migrations.test.mjs`.
+
 ### Fixed (app README: a pnpm-installed app runs the CLI with pnpm exec) <!-- [2027-01-02 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-436 (OB-L0 duyệt sửa) -->
 
 - **`templates/tarball-app` README (L-436).** On Windows, `npx bizcity …` in an app installed with `pnpm install` fails with npm 11.21.3 (Node 24.24): `Cannot find module …\@bizcity\cli\bin\bizcity.mjs`, under PowerShell and Git Bash. An app installed with `npm install` is not affected. "Typed calls" now has a block for each install (`npx bizcity` / `pnpm exec bizcity`), and the backup and restore guides say to run each `npx bizcity` line as `pnpm exec bizcity` after `pnpm install`. The quick start (npm) is unchanged. The ob07 test installs as the README says and runs its pnpm block. Not checked on Linux / macOS.
