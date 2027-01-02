@@ -1,0 +1,6 @@
+{
+  "repo": "open-backend",
+  "runner": "node-test",
+  "roots": ["packages/platform/test", "packages/web-shell/test", "packages/catalog/test", "packages/server/test", "packages/testing/test", "packages/cli/test", "examples/personal-assets/test", "templates/extension-app/test", "templates/item-business-app/test", "templates/item-lifecycle-app/test", "templates/minimal-app/test", "templates/tarball-app/test", "templates/workspace-app/test"],
+  "suffix": [".test.mjs"]
+}

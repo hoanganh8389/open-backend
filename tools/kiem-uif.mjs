@@ -28,6 +28,7 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { runSuite } from './lib/db-suite.mjs';
+import { renderReport } from './lib/uif-report.mjs';
 
 const CORE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const asJson = process.argv.includes('--json');
@@ -37,7 +38,8 @@ let C; let T; let S;
 try { C = await import(dist('packages/contracts/dist/index.js')); T = await import(dist('packages/platform/dist/core/item-types.js')); S = await import(dist('packages/platform/dist/core/item-step.js')); } catch (e) { console.error(`Chưa build: ${e.message}\nChạy: pnpm run build`); process.exit(2); }
 
 const results = [];
-const add = (id, status, summary, findings = []) => results.push({ id, status, summary, findings });
+// [2027-01-02 01:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-407 — ms = run time of a sub-check (DB suites), shown on the red reason line
+const add = (id, status, summary, findings = [], ms) => results.push({ id, status, summary, findings, ...(typeof ms === 'number' ? { ms } : {}) });
 const fresh = () => T.clearItemTypes();
 const prof = (id) => T.listItemProfiles().find((p) => p.id === id);
 const fromProfile = (p, over = {}) => ({ key: `std.${p.id}`, extends: p.id, capabilities: [...p.required], transitions: p.transitions.filter((x) => !x.optional).map((x) => x.id), keys: [...p.keys], ...over });
@@ -162,7 +164,7 @@ const rejected = (fn) => { try { fn(); return null; } catch (e) { return e; } };
 function runDbSuite(id, file, minTests, what, { env = {}, timeout = 240000, after } = {}) {
   if (!process.env.TEST_DATABASE_URL) { add(id, 'SKIP', `không có TEST_DATABASE_URL — chưa chứng minh ${what} chạy thật trên PostgreSQL`); return; }
   const r = runSuite({ id, file: path.join(CORE, file), minTests, what, env, timeout, after });
-  add(id, r.status, r.summary, r.findings);
+  add(id, r.status, r.summary, r.findings, r.ms);
 }
 runDbSuite('UIF-C8.record', 'packages/platform/test/item-record.test.mjs', 12, 'cổng ghi: AT04/05/06/07/08/10/11/12/15, dry-run, huỷ giao dịch, tách lô');
 runDbSuite('UIF-C10.guide', 'packages/platform/test/item-guide.test.mjs', 4, 'bốn mẫu của docs/guides/ITEM-LIFECYCLE.md chạy được: hàng hoá có đảo, CCDC có người giữ + serial, bảo toàn số lượng');
@@ -232,8 +234,7 @@ const skips = results.filter((r) => r.status === 'SKIP').length;
 const report = { schema: 'bizcity_conformance_report@1', tool: 'kiem-uif', tool_version: '0.1.0', standard: 'bizcity_item_lifecycle@1', ran_at: new Date().toISOString(), lane: 'HOUSE', scope: 'open-core', golden_version: C.GOLDEN_PROFILES.version, checks: results.map((r) => ({ id: r.id, status: r.status })), findings: results.flatMap((r) => r.findings.map((m) => ({ id: r.id, level: 'fail', msg: m }))), verdict: fails ? 'KHÔNG ĐẠT' : 'ĐẠT', skipped: skips };
 if (asJson) console.log(JSON.stringify(report, null, 2));
 else {
-  for (const r of results) console.log(`${r.status === 'PASS' ? '✔' : r.status === 'SKIP' ? '·' : '✗'} ${r.id} — ${r.summary}`);
-  for (const r of results) for (const m of r.findings) console.log(`    ✗ ${r.id}: ${m}`);
-  console.log(`kiem-uif: ${results.length - fails - skips} PASS · ${fails} FAIL · ${skips} SKIP — ${report.verdict}${skips ? ' (SKIP không phải PASS)' : ''}`);
+  // [2027-01-02 01:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-407 — red root checks (own reason + time) right above the verdict: the merge gate keeps only the last lines
+  for (const l of renderReport(results, `kiem-uif: ${results.length - fails - skips} PASS · ${fails} FAIL · ${skips} SKIP — ${report.verdict}${skips ? ' (SKIP không phải PASS)' : ''}`)) console.log(l);
 }
 process.exit(fails ? 1 : 0);
