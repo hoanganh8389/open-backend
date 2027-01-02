@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Added (release rule and runbook for One Silk & Failure Ledger; SG16–SG18 map; OB-L5 5c) <!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c -->
+
+- `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, a ledger row opened in the window with status mở blocks (P in the ledger is the prevention level and an open row is always P0, so every such row blocks; 8.2a writes down what the code filters on, plus a proposal for a severity column, pending the owner), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
+- `PHASE-009 · 64` §7: progress of steps 4b–5c and the SG16–SG18 map (SG16, SG17 covered on the maintainer path; SG18 partial: consumers only warn, blocking there is a proposal for the owner).
+
 ### Fixed (the tarball-app source-archive route names the current release; L-394) <!-- [2027-01-02 07:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
 
 - **`templates/tarball-app/README.md`, "the same instance without init"** still downloaded the v0.9.18 source archive and unpacked `open-backend-0.9.18/`. It now names 0.9.19. The quick-start pin reader (`tools/ghim-quickstart.mjs`, used by `kiem-ban-phat-hanh`) also reads source-archive URLs and the folder they unpack to, so a release with a stale archive route fails the release check. Test: `packages/cli/test/l394-quickstart-pins.test.mjs`.
