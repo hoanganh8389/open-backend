@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Changed (the release check refuses a candidate without a passing review; OB-L5) <!-- [2027-01-01 10:49 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5b -->
+
+- `tools/kiem-ban-phat-hanh.mjs` (the last local step before `gh release create`) refuses a release after 0.9.19 unless `docs/receipts/candidate/<sha12>.review.json` of the manifest's commit is a final review that passes every area (trust · uar · t09 · silk). It is read by the same `reviewStatus` as the board. No review, a draft only, a review of another commit, or a failing area ⇒ KHÔNG ĐẠT with the exact `candidate-review` command. Before signing (`--chua-ky`) a missing review is a note, not an error; a wrong review is still an error. v0.9.19 and older are not gated (the note says so). The user-facing `opensilk release check` is unchanged.
+- Tests: `packages/platform/test/ob-l5-release-review.test.mjs` (KBP-R0…R6). `at33-release-check` keeps asserting the signature error by itself once versions pass 0.9.19.
+
 ### Fixed (journey-run refuses an unknown option instead of running the defaults) <!-- [2027-01-01 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-428 (OB-L0 giao) -->
 
 - **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
