@@ -24,7 +24,7 @@ From nothing to a signed-in owner and a first record, on one host with PostgreSQ
 ```bash
 # 1–2. Create the app with the CLI of the release, given the empty database for this one command (init copies it into .env; nothing is exported):
 #      this folder, core pinned to the same release, .env with fresh secrets (mode 600)
-DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.18/bizcity-cli-0.9.18.tgz bizcity init myapp
+DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.19/bizcity-cli-0.9.19.tgz bizcity init myapp
 cd myapp
 
 # 3. Install the core from the release tarballs

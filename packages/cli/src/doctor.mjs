@@ -5,9 +5,12 @@
 //   thao tác rủi ro có bằng chứng cũ / thiếu = fail, không miễn được. App góp check qua package.json "bizcity": { "doctor": "./bizcity.doctor.mjs" } (export CHECKS, cùng hợp đồng).
 //   `bizcity doctor --tim <từ khoá…>` gọi search() của tools/tim-loi.mjs trong bản mã open-silk (không viết lại).
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { loadInheritanceSource } from './inheritance.mjs';
+import { locatePlatform } from './toolchain.mjs';
+import { managedBlock } from './upgrade.mjs';
 
 /** Thao tác rủi ro hỏi sổ lỗi (docs/trust/fl-nang-luc.json) — cùng danh sách với doctor của personal-assets. */
 export const LEDGER_OPS = ['start', 'migrate.apply', 'module.upgrade', 'action.write'];
@@ -68,6 +71,27 @@ export function coreReadme(appDir, installed) {
   return { status: 'pass', message: `README.md says core ${installed}` };
 }
 
+// [2027-01-01 07:32 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — kết luận của hai check trên (tách hàm để test gọi thẳng)
+export function agentsBlockCheck(appDir, profile = loadInheritanceSource()) {
+  const want = profile.managed_templates.agents_block.sha256; const pin = profile.platform_tooling.commit.slice(0, 8);
+  const write = 'bizcity tool run agents-block.write (then commit AGENTS.md)';
+  const file = ['AGENTS.md', 'CLAUDE.md'].map((n) => path.join(appDir, n)).find((p) => existsSync(p));
+  if (!file) return { status: 'warn', message: `no AGENTS.md — agents get no shared instructions (Silk, intake, sub-agent lanes) of the core pin ${pin}`, remedy: write };
+  const blk = managedBlock(readFileSync(file, 'utf8'));
+  if (!blk.present) return { status: 'warn', message: `${path.basename(file)} has no managed block of the core pin ${pin}`, remedy: write };
+  return blk.sha256 === want ? { status: 'pass', message: `${path.basename(file)} block = pin ${pin}` }
+    : { status: 'warn', message: `${path.basename(file)} managed block differs from the pinned template (${blk.sha256.slice(0, 12)} ≠ ${want.slice(0, 12)} at ${pin}) — drift`, remedy: write };
+}
+// [2027-01-01 07:45 PM Johnny Chu - Chu Hoàng Anh] OB-L5 — app chưa dùng Silk / intake (không có *.silk.md, không có biên nhận intake) ⇒ skip "chưa dùng", không cảnh báo app không cần công cụ
+const usesSilk = (appDir) => { const d = path.join(appDir, 'docs', 'silk'); if (!existsSync(d)) return false; const has = (dir, re) => existsSync(dir) && readdirSync(dir).some((n) => re.test(n)); return has(d, /\.silk\.md$/) || has(path.join(d, 'intake'), /\.json$/); };
+export function toolingCheck(ctx, profile = loadInheritanceSource()) {
+  if (!usesSilk(ctx.app)) return { status: 'skip', message: 'the app has no Silk / intake receipt yet (docs/silk) — pinned tooling not needed' };
+  let loc; try { loc = locatePlatform({ appDir: ctx.app, env: ctx.env ?? process.env, platformDir: ctx.platformDir, profile, materialize: false }); } catch (e) { loc = { state: 'UNAVAILABLE', tried: [e.message] }; }
+  const pin = profile.platform_tooling.commit.slice(0, 8);
+  return loc.state === 'READY' ? { status: 'pass', message: `bizcity-platform ${pin} (${loc.via})` }
+    : { status: 'warn', message: `pinned bizcity-platform ${pin} not found — bizcity tool run (silk.*, intake.*) cannot run; this is NOT a pass`, remedy: 'clone https://github.com/hoanganh8389/bizcity-platform next to the app (../bizcity-platform) or set BIZCITY_PLATFORM_DIR, then git fetch so the pinned commit exists' };
+}
+
 /** Danh sách check của lõi, theo thứ tự (check sau đọc kết quả check trước qua ctx). */
 // [2026-12-29 11:30 AM Johnny Chu - Chu Hoàng Anh] OB-L2-LEAN02 — LEAN-02: runtime đã thống nhất (chủ chốt 2026-12-29) = Node.js >= 22.12 + PostgreSQL >= 15, không dịch vụ chạy lâu nào khác.
 //   Trước: PostgreSQL < 16 chỉ cảnh báo ("use 16 or newer") ⇒ 14, 9.6 vẫn qua doctor; 15 (đã thống nhất) bị cảnh báo.
@@ -95,6 +119,10 @@ export const CHECKS = [
   } },
   // [2026-12-27 09:51 AM Johnny Chu - Chu Hoàng Anh] LANES 956 FND-03 — README của app ghi đúng bản lõi đang cài (khối bizcity:core-version)
   { id: 'core-readme', title: 'README shows the core version in use', run: (ctx) => coreReadme(ctx.app, ctx.corePkg?.version) },
+  // [2027-01-01 07:32 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — L-400 / SG18: khối AGENTS của app khớp bản ghim của lõi (agent con nhận cơ chế việc cha / con qua khối này). Chỉ CẢNH BÁO: app đang chạy không bị chặn (SG02).
+  { id: 'agents-block', title: 'AGENTS.md managed block matches the core pin', run: (ctx) => agentsBlockCheck(ctx.app) },
+  // [2027-01-01 07:32 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — SG01: công cụ Platform đúng commit ghim tìm được không (không mạng, không tạo bản lưu đệm). Không thấy ⇒ CẢNH BÁO, không bao giờ ĐẠT.
+  { id: 'tooling', title: 'Pinned Platform tooling available (bizcity tool run)', run: (ctx) => toolingCheck(ctx) },
   { id: 'env', title: 'DATABASE_URL', run: (ctx) => {
     const url = ctx.env.DATABASE_URL?.trim();
     if (!url) return { status: 'fail', message: 'DATABASE_URL is not set', remedy: 'set DATABASE_URL to the database of this app — the runner never falls back to a default database' };

@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -575,10 +576,29 @@ const startApp = async (how = 'up', extra = {}) => {
   for (let i = 0; i < 180 && !ready && exit === null; i++) { await new Promise((r) => setTimeout(r, 500)); ready = readFileSync(log, 'utf8').split('\n').find((l) => l.startsWith('READY')) ?? ''; }
   return { pid: child.pid, ready, exit, log: readFileSync(log, 'utf8'), how };
 };
+// [2027-01-01 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — stopGroup: stop the app started detached (its own process group); kill / sleep injectable for the unit test.
+//   [2027-01-01 06:59 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — fix: stopped only when the WHOLE group is gone (kill(-pid, 0) fails) and the port is free. The leader alone is not enough: after
+//   `npm run up` the leader is npm, which exits before `node main.mjs` has closed its listener (EADDRINUSE on the next start, run 97da6ce7).
+const portFreeOn = (port) => new Promise((ok) => { const s = net.createServer(); s.once('error', () => ok(false)); s.listen(port, '127.0.0.1', () => s.close(() => ok(true))); });
+const alive = (kill, pid) => { try { kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
+export async function stopGroup(pid, { port, timeoutMs = 30_000, stepMs = 500, kill = process.kill.bind(process), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), portFree = portFreeOn } = {}) {
+  try { kill(-pid, 'SIGTERM'); } catch { try { kill(pid, 'SIGTERM'); } catch { /* gone */ } }
+  for (let waited = 0; waited <= timeoutMs; waited += stepMs) {
+    if (!alive(kill, -pid) && !alive(kill, pid) && (!port || await portFree(port))) return { stopped: true };
+    await sleep(stepMs);
+  }
+  return { stopped: false, error: `the app (process group ${pid}) did not stop within ${timeoutMs} ms${port ? ` or port ${port} is still in use` : ''}` };
+}
+// [2027-01-01 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-427 — an app this runner started and that has not exited is stopped, READY or not: a DEGRADED app (no READY line) still holds the port.
+export async function stopLeftover(run, stop) {
+  if (!run?.pid || run.exit !== null) return false;
+  await stop(run.pid);
+  return true;
+}
 const stopApp = async () => {
-  try { process.kill(-state.serverPid, 'SIGTERM'); } catch { try { process.kill(state.serverPid, 'SIGTERM'); } catch { /* gone */ } }
-  for (let i = 0; i < 60; i++) { try { process.kill(state.serverPid, 0); } catch { return true; } await new Promise((r) => setTimeout(r, 500)); }
-  return false;
+  const r = await stopGroup(state.serverPid, { port: state.port });
+  if (!r.stopped) console.error(`stopApp: ${r.error}`);
+  return r.stopped;
 };
 async function j06(J) {
   await J.step('stop-start', [], async () => {
@@ -612,14 +632,16 @@ async function j06(J) {
     await stopApp();
     const st = await startApp('up');
     const bare = st.ready ? null : await startApp('main');
-    if (bare?.ready) { state.serverPid = bare.pid; saveState(); await stopApp(); }
+    // [2027-01-01 09:53 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-427 — it was stopped only when READY: the degraded bare app was left running on the port (J06 restart and J08 then hit EADDRINUSE).
+    await stopLeftover(bare, async (pid) => { state.serverPid = pid; saveState(); await stopApp(); });
     let pg = null; try { pg = (await import('node:module')).createRequire(path.join(state.appDir, 'package.json'))('pg'); } catch { /* the app has no pg client */ }
     let applied = null;
     if (pg) { const c = new pg.Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); applied = (await c.query("SELECT to_regclass('public.j06_pending_probe') IS NOT NULL AS t")).rows[0].t; await c.end(); }
     (await import('node:fs')).rmSync(f);
-    if (st.ready) { state.serverPid = st.pid; saveState(); } else { const again = await startApp('up'); state.serverPid = again.pid; saveState(); }
+    let again = null;
+    if (st.ready) { state.serverPid = st.pid; saveState(); } else { again = await startApp('up'); state.serverPid = again.pid; saveState(); }
     const refused = !st.ready && /UAR_SCHEMA_PENDING/.test(st.log);
-    return { refused, checks: { startRefused: !st.ready && st.exit !== null && st.exit !== 0, saysSchemaPending: /UAR_SCHEMA_PENDING/.test(st.log), appliedNothing: applied === false }, detail: `\`npm run up\` with 0999_j06_pending.sql not applied: ${st.ready ? 'READY (not refused)' : `exit ${st.exit}: ${tail(st.log.split('\n').filter(Boolean).slice(-2).join(' / '), 220)}`}; the bare \`node main.mjs\` J01 used: ${bare ? (bare.ready ? `${bare.ready} — starts with the migration pending` : `exit ${bare.exit}`) : 'not tried'}; probe table created: ${applied}` };
+    return { refused, checks: { startRefused: !st.ready && st.exit !== null && st.exit !== 0, saysSchemaPending: /UAR_SCHEMA_PENDING/.test(st.log), appliedNothing: applied === false, upAgain: Boolean(st.ready || again?.ready) }, detail: `\`npm run up\` with 0999_j06_pending.sql not applied: ${st.ready ? 'READY (not refused)' : `exit ${st.exit}: ${tail(st.log.split('\n').filter(Boolean).slice(-2).join(' / '), 220)}`}; the bare \`node main.mjs\` J01 used: ${bare ? (bare.ready ? `${bare.ready} — starts with the migration pending` : (bare.exit === null ? 'no READY, still running (stopped)' : `exit ${bare.exit}`)) : 'not tried'}; probe table created: ${applied}; after removing it: ${st.ready ? 'not restarted' : (again?.ready ? 'READY again' : `no READY (exit ${again?.exit}): ${tail(again?.log ?? '', 200)}`)}` };
   });
 }
 
@@ -749,6 +771,9 @@ async function j08(J) {
   });
 }
 
+// [2027-01-01 06:58 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-425 — the journeys run only when this file is executed (the unit test imports stopGroup)
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) await main();
+async function main() {
 const id = process.argv[2];
 const J = journey(id);
 // [2026-12-31 01:41 AM Johnny Chu - Chu Hoàng Anh] OB-L3 J08 — J08 in the run map
@@ -765,3 +790,4 @@ writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({
   release: state.release ?? null,
 }, null, 2));
 console.log(`${id}: ${J.steps.map((s) => `${s.id}=${s.status}`).join(' ')}`);
+}
