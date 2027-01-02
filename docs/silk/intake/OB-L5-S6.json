@@ -1,0 +1,44 @@
+{
+  "schema_version": "bizcity_native_intake_start@1",
+  "task_id": "OB-L5-S6",
+  "ref": "OB-L5 step 6 (L-394 replay)",
+  "target_branch": "main",
+  "base_sha": "767d0b9aace328c084eafabeb19688a2d282b3ab",
+  "discovery": [
+    {
+      "op": "silk.find",
+      "query": "quick start ghim bản phát hành",
+      "status": "NOT_FOUND",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:31:55.331Z"
+    },
+    {
+      "op": "silk.dupes",
+      "query": "quick start ghim bản phát hành",
+      "status": "OK",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:31:55.331Z"
+    },
+    {
+      "op": "library.search",
+      "query": "quick start ghim bản phát hành",
+      "status": "NOT_FOUND",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:31:55.331Z"
+    }
+  ],
+  "initial_decision": {
+    "decision": "EVOLVE",
+    "ids": [
+      "trust.artifact-integrity"
+    ]
+  },
+  "lane": {
+    "parent_task_id": null,
+    "ancestry": [],
+    "lane": "OB-L5"
+  }
+}
