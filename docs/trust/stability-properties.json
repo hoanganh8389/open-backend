@@ -1,6 +1,6 @@
 {
   "_note": "[2026-12-16 09:24 PM Johnny Chu - Chu Hoàng Anh] STAB-P0 (lane I) — catalog 30 thuộc tính ổn định (10 nhóm × 3). Bổ sung cho Trust Engine, KHÔNG phải 10 trụ cột Trust mới; không đổi trọng số T01–T09. Chỉ khai thuộc tính, verifier, oracle, phạm vi — KHÔNG ghi PASS / FAIL ở đây: kết quả do tools/stability-maturity.mjs --run sinh vào stability-evidence-latest.json. `related` = test nền tái dùng được (chưa phải verifier, không tính mức). `review` = chủ duyệt phạm vi + oracle; null ⇒ mức tính M0 dù có bằng chứng (hiện \"chờ duyệt\").",
-  "version": "0.11-draft",
+  "version": "0.12-draft",
   "rubric": {
     "version": "M0-M5 0.1-draft",
     "approved": false,
@@ -69,6 +69,11 @@
       "version": "0.11-draft",
       "date": "2027-01-01",
       "change": "OSFL-E: trường rules (bất biến rút từ sổ lỗi, mã từ R02) ở FP-02, RS-02, RC-03, BC-03, nối L-388, L-390, L-391, L-392, L-393, L-395. Bất biến gốc R01, phạm vi, oracle, verifier và mức không đổi."
+    },
+    {
+      "version": "0.12-draft",
+      "date": "2027-01-02",
+      "change": "OB-L5 bước 6 (replay L-394, OSFL-E không còn phiên, OB-L0 giao cho OB-L5): RL-01 thêm R02 (quick start của cây phát hành ghim CLI đúng bản), nối L-394 và l394-quickstart-pins; trust.artifact-integrity 0.1.0 → 0.2.0. Bất biến gốc R01, phạm vi, oracle, verifier và mức không đổi."
     }
   ],
   "pillars": [
@@ -2423,6 +2428,22 @@
           ]
         }
       ],
+      "rules": [
+        {
+          "id": "R02",
+          "rule": "Bản phát hành phải cho người mới cài đúng bản đó: mọi khối quick start của cây phát hành (README.md, README.vi.md, README.zh-CN.md, templates/tarball-app/README.md) ghim CLI của chính bản phát hành. Tệp ghim bản khác hoặc không có URL ghim thì kiểm phát hành KHÔNG ĐẠT và nêu tệp:dòng; phép đo quick start mang tên một bản phải từ chối trước mọi lượt khi README ghim bản khác",
+          "scope": "tools/ghim-quickstart.mjs (QUICKSTART_FILES, quickstartPinProblems); kiem-ban-phat-hanh khi repo cùng bản với bộ phát hành; measure-quickstart --release (releasePinGuard); cổng kiem:truoc-merge chạy test qua kiem-quickstart-test",
+          "failures": [
+            "L-394"
+          ],
+          "tests": [
+            "packages/cli/test/l394-quickstart-pins.test.mjs"
+          ],
+          "open": [
+            "repo khác bản với bộ phát hành thì kiem-ban-phat-hanh chỉ in \"README quick start not checked\" (không phải đạt): phải chạy từ commit phát hành hoặc --repo <checkout>"
+          ]
+        }
+      ],
       "plan": "P2 lát 3: đột biến cổng nhận bỏ bước chữ ký",
       "known_gaps": [
         "Khoá ký tạm của test, không phải khoá phát hành thật",
@@ -2430,10 +2451,12 @@
       ],
       "silk": {
         "id": "trust.artifact-integrity",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "title": "Phát hành đúng artifact đã kiểm",
         "intent": "artifact phát hành trùng digest với artifact đã kiểm và có chữ ký hợp lệ",
         "keywords": [
+          "quick start",
+          "ghim bản phát hành",
           "phát hành",
           "chữ ký",
           "digest",
