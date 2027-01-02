@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Fixed (two stale tests from the G19 rerun; L-433, L-434) <!-- [2027-01-02 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 L-434 -->
+
+- `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).
+- `lf11-host-profile.test.mjs` accepts the `backup` service that #1382 added on purpose and checks it starts only with its `backup` profile; every host rule still applies to every service (L-434).
+
 ### Changed — breaking (a collection with `access`: row actions follow the list's seat rule; L-432, owner approved (a) 2027-01-02) <!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) -->
 
 - **Breaking: get, activities, note, update and archive of a stored row of a collection that declares `access` now run the list's seat filter (L-432).** A person whose rights come only from the sign-in role of a non-administrator, with no assignment, got an empty list but could open every row; now the row actions refuse too (`FORBIDDEN`, `OUT_OF_SCOPE`) and write nothing. This covers **every collection created from a draft in the migration console**, which always declares `access`. Administrators, assigned people and API keys are unchanged; the rights engine is unchanged; create and import are unchanged.
