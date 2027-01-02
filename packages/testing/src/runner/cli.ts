@@ -247,6 +247,8 @@ function exitOf(out: RunOutcome): number {
 
 function printVerdict(out: RunOutcome): void {
   for (const p of out.problems.slice(0, 20)) console.log(`  ${p.code}${p.file ? ` ${p.file}` : p.batch ? ` batch ${p.batch}` : ''}: ${p.message}`);
+  // [2027-01-02 07:25 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-429 — the list is cut at 20: say so, so a reader never takes 20 lines for the whole list (the full list is in artifacts/aggregate.json)
+  if (out.problems.length > 20) console.log(`  … ${out.problems.length - 20} more problem(s) not shown (artifacts/aggregate.json has them all)`);
   console.log(`${out.status}${out.full ? ' (full)' : ' (not a full PASS)'} · files ${out.filesTerminal}/${out.filesExpected}${out.filesReused ? ` (${out.filesReused} REUSED_VERIFIED, not run)` : ''} · ${out.counts.passed} passed, ${out.counts.failed} failed, ${out.counts.skipped} skipped, ${out.counts.todo} todo · ${out.workers} worker(s) · ${Math.round(out.duration_ms / 1000)} s`);
 }
 

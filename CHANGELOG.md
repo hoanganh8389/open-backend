@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (related-tests report tells a skipped file from a failed one) <!-- [2027-01-02 07:29 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-429 (OB-L0 giao) -->
+
+- **`kiem-test-lien-quan` (L-429).** Every bizcity-test problem was counted as "hỏng", so a file that only SKIPPED (`SKIP_NOT_ALLOWED`, e.g. no `TEST_PG_CONTAINER`) was reported like a failing one, the problem code was dropped, and the run folder was deleted, so #1430's 14 files could not be named. The tool now reads the full list from the run's `aggregate.json`, prints one line per file as `FAIL` / `SKIP` / `LỖI` with its code, counts each kind in the summary, and keeps the run folder (printing its path) when the run is not green. `bizcity-test` says when it cuts its problem list at 20.
+
 ### Changed (re-close receipts after a pin move inside the release window; L-435, OB-L5) <!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 -->
 
 - The three OB-L5-S6 close receipts are closed again under Platform `ad1ea42f` by the tool (test rerun, no hand edit): `silk.lanes --base v0.9.19 --require-close` goes from INVALID (3 × `TOOL_PIN_MISMATCH`) to PASS.
