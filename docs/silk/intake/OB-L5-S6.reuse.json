@@ -1,0 +1,48 @@
+{
+  "schema_version": "bizcity_native_intake_start@1",
+  "task_id": "OB-L5-S6.reuse",
+  "ref": "OB-L5 step 6 child: the rule is found and read where it is reused",
+  "target_branch": "main",
+  "base_sha": "331b63ca4e034941f4e306150563b5fb2393deb3",
+  "discovery": [
+    {
+      "op": "silk.find",
+      "query": "quick start ghim bản phát hành",
+      "status": "OK",
+      "ids": [
+        "trust.artifact-integrity"
+      ],
+      "result_digest": "sha256:f39d6959ccce7abb5195b1a5bf05bcb06145c443e7a3be24e1f0419ca7eaaf69",
+      "at": "2027-01-02T12:34:36.576Z"
+    },
+    {
+      "op": "silk.dupes",
+      "query": "quick start ghim bản phát hành",
+      "status": "OK",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:34:36.576Z"
+    },
+    {
+      "op": "library.search",
+      "query": "quick start ghim bản phát hành",
+      "status": "NOT_FOUND",
+      "ids": [],
+      "result_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "at": "2027-01-02T12:34:36.576Z"
+    }
+  ],
+  "initial_decision": {
+    "decision": "REUSE",
+    "ids": [
+      "trust.artifact-integrity"
+    ]
+  },
+  "lane": {
+    "parent_task_id": "OB-L5-S6",
+    "ancestry": [
+      "OB-L5-S6"
+    ],
+    "lane": "OB-L5"
+  }
+}

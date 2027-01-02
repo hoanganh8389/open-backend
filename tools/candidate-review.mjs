@@ -105,9 +105,12 @@ export function silkArea({ check, window, windowWhy, lanes, ledger }) {
   }
   if (ledger.exit === 1) problems.push('kiem-loi-da-gap --check KHÔNG ĐẠT');
   // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — OB-L0 rule (written in the release rule of PHASE-009 · 56, step 5c): only an OPEN P0 row opened in the window blocks; open P1–P3 rows of the window are listed
+  // [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c — the rule text: docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/56-SILK-COMPLETION-GATE.md §8
+  // [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) — P is the ledger's prevention level (mức phòng), not severity; an open row is always P0 (kiem-loi-da-gap), so every new open row blocks. A row opened as đường vòng is listed, never blocking
   const listed = [];
   for (const r of ledger.opened) {
-    if (r.p === 0) problems.push(`${r.id} P0 opened in the window and still mở`);
+    if (r.st === 'đường vòng') listed.push(`${r.id} P${r.p ?? '?'} opened in the window, đường vòng`);
+    else if (r.p === 0) problems.push(`${r.id} P0 opened in the window and still mở`);
     else listed.push(`${r.id} P${r.p ?? '?'} opened in the window, still mở`);
   }
   const business = window.rows.filter((r) => r.business).length;
@@ -123,12 +126,13 @@ export function windowFrom(prs, inWindow, beforeWindow) {
   return { prs: windowPrs(list, inWindow), why: null };
 }
 
-/** Ledger rows open at the candidate that were not open at the previous tag (prev = null: file absent then). Pure. */
+/** Ledger rows open (mở) or on a workaround (đường vòng) at the candidate that were in neither state at the previous tag (prev = null: file absent then). Pure. */
 export function openedInWindow(prevMd, curMd) {
-  const open = (md) => (md ? parseLedger(md).filter((r) => statusOf(r.trangThai) === 'mở') : []);
+  // [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) — đường vòng rows count too (listed by silkArea); st tells the two apart
+  const open = (md) => (md ? parseLedger(md).filter((r) => ['mở', 'đường vòng'].includes(statusOf(r.trangThai))) : []);
   const before = new Set(open(prevMd).map((r) => r.id));
-  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — each row carries its priority (P0 blocks, others are listed)
-  return open(curMd).filter((r) => !before.has(r.id)).map((r) => ({ id: r.id, p: /·\s*P(\d)/.test(r.loai ?? '') ? Number(/·\s*P(\d)/.exec(r.loai)[1]) : null }));
+  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — each row carries its mức phòng (prevention level; P0 = not yet prevented) and its status
+  return open(curMd).filter((r) => !before.has(r.id)).map((r) => ({ id: r.id, p: /·\s*P(\d)/.test(r.loai ?? '') ? Number(/·\s*P(\d)/.exec(r.loai)[1]) : null, st: statusOf(r.trangThai) }));
 }
 
 /** The review record and whether it is final (counts for G22) or a draft. Pure. */
