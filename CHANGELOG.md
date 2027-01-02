@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (journey-run refuses an unknown option instead of running the defaults) <!-- [2027-01-01 10:51 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-428 (OB-L0 giao) -->
+
+- **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
+
 <!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
 ### Changed (maturity board: release candidate declared)
 
