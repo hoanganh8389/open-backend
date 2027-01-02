@@ -41,7 +41,8 @@ const DECISION_STATUSES = ['FAIL', 'NOT_RUN'];
 //   and only lane R or the owner choose a release candidate (OB-L0 2026-12-30)
 const CANDIDATE_RECEIPTS = ['candidate-suite', 'candidate-fresh', 'candidate-review'];
 // [2026-12-30 11:16 PM Johnny Chu - Chu Hoàng Anh] OB-L3 FR08/FR10 sources — candidate-review@1 (G22): <dir>/<sha12>.review.json, written by lane R or the owner; areas every review must cover
-const REVIEW_AREAS = ['trust', 'uar', 't09'];
+// [2027-01-01 10:45 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5a — `silk` is a required area (no review existed yet, so none is invalidated)
+const REVIEW_AREAS = ['trust', 'uar', 't09', 'silk'];
 const CANDIDATE_BY = ['owner', 'lane R'];
 const G_ID = /^G(0[1-9]|1\d|2[0-4])$/;
 
