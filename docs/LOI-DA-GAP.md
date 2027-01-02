@@ -37,7 +37,7 @@ Sổ đếm được hai thứ: lỗi thuộc **loại** nào (để thấy lo�
 |---|---|---|
 | P0 | Chưa phòng — mới ghi nhận | trạng thái **mở** / **đường vòng** |
 | P1 | Luật chữ — người phải nhớ | không cần |
-| P1 | Test hồi quy — chặn đúng ca đó | tên tệp `*.test.mjs` / `*.model.mjs` / `*.selfcheck.js` / `*.vectors.json` |
+| P2 <!-- [2027-01-02 07:38 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LOI-P2 — nhãn khớp MUC của kiem-loi-da-gap --> | Test hồi quy — chặn đúng ca đó | tên tệp `*.test.mjs` / `*.model.mjs` / `*.selfcheck.js` / `*.vectors.json` |
 | P3 | Máy kiểm — chặn cả loại | `kiem-<tên> … --check` (hoặc `tools/kiem-*.mjs`) |
 | P4 | Thiết kế loại bỏ — lỗi không viết ra được | ghi "**thiết kế loại bỏ**" + bằng chứng P3 |
 
@@ -55,7 +55,7 @@ Dòng **đã sửa** mà chỉ P1 là nợ (Phép kiểm #9): sổ nợ `tools/k
 
 ### Lần đo 2 — 2026-12-03 tối, sau đợt xử lý theo lộ trình (112 dòng) <!-- [2026-12-03 08:11 PM Johnny Chu - Chu Hoàng Anh] LOI-DA-GAP M3 / M4 — chủ: "xử lý theo đề xuất" -->
 
-| GỐC | P0 | P1 | P1 | P3 | P4 | Tổng | ≤ P1 |
+| GỐC | P0 | P1 | P2 | P3 | P4 | Tổng | ≤ P1 |
 |---|---|---|---|---|---|---|---|
 | HD Hợp đồng lệch | 2 | 12 | 9 | 0 | 0 | 23 | 61% |
 | CU Trạng thái cũ | 3 | 5 | 4 | 0 | 0 | 12 | 67% |
