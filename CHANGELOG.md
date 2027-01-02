@@ -4,7 +4,7 @@
 
 ### Added (release rule and runbook for One Silk & Failure Ledger; SG16–SG18 map; OB-L5 5c) <!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c -->
 
-- `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, only an open P0 ledger row opened in the window blocks (P1–P3 are listed), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
+- `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, a ledger row opened in the window with status mở blocks (P in the ledger is the prevention level and an open row is always P0, so every such row blocks; 8.2a writes down what the code filters on, plus a proposal for a severity column, pending the owner), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
 - `PHASE-009 · 64` §7: progress of steps 4b–5c and the SG16–SG18 map (SG16, SG17 covered on the maintainer path; SG18 partial: consumers only warn, blocking there is a proposal for the owner).
 
 ### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->

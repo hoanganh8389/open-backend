@@ -140,7 +140,7 @@ Merged so far (each with a red test first; numbers are first runs, local, CI bil
 | 4a | open-backend #1403 (`0948e3f6`) | pin 08dff722; `intake.close`, `silk.lanes` in `bizcity tool run` | gate 44 PASS · SKIP 0 |
 | 4b-p | bizcity-platform #336 (`78ae1f41`) | managed AGENTS block teaches sub-agent lanes (only when a task is split) | lanes 29, npm test exit 0 |
 | 4b | open-backend #1407 (`fb2a3c74`) | pin 43b3b3fb (after bizcity-platform #337, display names `open-backend`); starter ships AGENTS.md / PR template / docs/silk; doctor `agents-block`, `tooling` | gate 43 PASS · SKIP 0 |
-| 5a | open-backend #1417 (`fbe9c193`) | `candidate-review@1` gets the `silk` area (window from the last published tag; the list must reach past it; an open P0 of the window blocks, P1–P3 are listed) | CR-S0…S9; gate 43 PASS (Node v24.24.0, L-391) |
+| 5a | open-backend #1417 (`fbe9c193`) | `candidate-review@1` gets the `silk` area (window from the last published tag; the list must reach past it; a ledger row opened in the window with status mở blocks; P in the ledger is the prevention level and an open row is always P0, so every newly open row blocks — see [56 §8.2a](56-SILK-COMPLETION-GATE.md)) | CR-S0…S9; gate 43 PASS (Node v24.24.0, L-391) |
 | 5b | open-backend #1419 (`c57a6b1d`) | `kiem-ban-phat-hanh` refuses a version after 0.9.19 without a final all-pass review of the manifest commit | KBP-R0…R6 + version cases; gate 43 PASS |
 | — | open-backend #1430 (`6f4bde84`, replaces #1420) | `bizcity tool run` header shows NO_TASKS as itself | ob-l5-tool-state; gate 43 PASS |
 | — | open-backend #1400 (`425905d3`) | this audit, ledger rows L-400…403, L-405, L-406 | gate 43 PASS |
