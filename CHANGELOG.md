@@ -76,6 +76,10 @@
 - `measure-run3` receipts name where their packages came from (packed by the run, or a `--rel` folder, with each tgz sha256 in `packages`); a run on downloaded release assets no longer says "the tarball just packed".
 - The PR gate runs the README quick-start tests (`kiem-quickstart-test`: `ob09-r2-quickstart-readme` and `l394-quickstart-pins`); before, no `packages/cli` test ran in the gate.
 
+### Fixed (migration drafts: numeric defaults; L-387) <!-- [2026-12-31 10:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-387 ob05-draft-numeric-default -->
+
+- **Migration drafts settle on numeric defaults (L-387).** A number or money field with a default such as `1e21`, `0.0000001` or `'010'` was written as `1e+21` / `1e-7` / `010`; Postgres stores the plain decimal, so every later `bizcity migrate draft` proposed `SET DEFAULT` again. Defaults are now written as plain decimals (no exponent, no leading zeros, the declared decimals kept). Test: `packages/platform/test/ob05-draft-numeric-default.test.mjs`.
+
 ### Changed (README rewritten on the Open-Kiot frame, for developers) <!-- [2027-01-01 11:59 AM Johnny Chu - Chu Hoàng Anh] README-DEV-FRAMEWORK -->
 
 - README (EN, VI, zh-CN): states the stack up front (TypeScript, Node.js, PostgreSQL), ownership first, ways to use it, a quick start from the released packages. The long text moved to `docs/OVERVIEW.md` (+ `.vi`, `.zh-CN`).
