@@ -370,7 +370,7 @@ export async function listActivities(tx: unknown, tenantId: string, key: string,
 // [2026-12-31 03:54 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS — đơn vị lạ không được coi là "không có nơi" (bộ tính quyền cho qua dòng không có nơi) — dùng đường dẫn không phạm vi nào chứa
 const UNKNOWN_UNIT_PATH = '\\?'; // bắt đầu bằng dấu phân cách: không mã đơn vị nào tạo ra (không dùng NUL — jsonb của bằng chứng không nhận)
 /** What a row check needs from the action context: the authz gate, the transaction and the tenant. */
-type GateCtx = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> }; data: { tx: unknown }; tenant: { id: string } } & Pick<ActionContext, 'seat' | 'legacyAuth'>; // [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — + ghế (chính sách ghế của danh sách)
+type GateCtx = { authz: { require(p: Permission, r: AuthzResourceContext): Promise<void> }; data: { tx: unknown }; tenant: { id: string } };
 /** [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — the list's seat check for one stored row (`requireCollectionRow`), given by the collection that owns the table. */
 type SeatRowCheck = (ctx: GateCtx, perm: Permission, id: string) => Promise<void>;
 async function unitPlace(tx: unknown, tenantId: string, unitId: string | null): Promise<Pick<AuthzResourceContext, 'orgPath' | 'branchId'>> {
@@ -546,7 +546,7 @@ function buildEntity(input: AnyEntityInput, preview = false): EntityDef {
   const READ_COLS = rowChecked ? [...COLS, 'created_by', ...(createdAtCol ? [createdAtCol] : [])] : COLS;
   // [2026-12-31 05:45 PM Johnny Chu - Chu Hoàng Anh] OB-L4 ORG-UNITS #1350 — resourceOf / rowGate / seatOpt dời ra rowAccess (cấp module): trả nợ lean-code của buildEntity
   // [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — cùng bộ lọc danh sách (listOpts) cho từng dòng đã lưu
-  const { rowGate, seatOpt } = rowAccess(input.key, input.access, (ctx, perm, id) => requireCollectionRow(ctx, perm, listOpts(), async (w) =>
+  const { rowGate, seatOpt } = rowAccess(input.key, input.access, (ctx, perm, id) => requireCollectionRow(ctx as unknown as ActionContext, perm, listOpts(), async (w) =>
     !!(await run(ctx.data.tx, (tx) => any(tx).selectFrom(table).select('id').where('tenant_id', '=', ctx.tenant.id).where('id', '=', id).where(w).executeTakeFirst()))));
   /** Dòng sắp thêm: người lập = người gọi, giờ lập = bây giờ, nơi = giá trị đã kiểm. */
   const newRow = (actor: string, v: Record<string, unknown>) => ({ ...v, created_by: actor, ...(createdAtCol ? { [createdAtCol]: new Date().toISOString() } : {}) });
