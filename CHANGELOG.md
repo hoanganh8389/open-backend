@@ -6,7 +6,6 @@
 
 - `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).
 - `lf11-host-profile.test.mjs` accepts the `backup` service that #1382 added on purpose and checks it starts only with its `backup` profile; every host rule still applies to every service (L-434).
-- Ledger: L-432 opened (list and get disagree for a user whose rights come only from the primary role on a collection with `access`; decision with the owner).
 
 ### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
 
