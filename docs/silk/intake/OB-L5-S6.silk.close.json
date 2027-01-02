@@ -1,0 +1,33 @@
+{
+  "schema_version": "bizcity_task_close@1",
+  "task_id": "OB-L5-S6.silk",
+  "parent_task_id": "OB-L5-S6",
+  "outcome": "DONE",
+  "base_sha": "c1bb7c9a55633f587f40fcca390bdcb51773f2dd",
+  "head_sha": "47fa37613680d286737051cf1e6dfe60853eab25",
+  "closed_at": "2027-01-02T12:37:16.475Z",
+  "children": [],
+  "assets": [
+    {
+      "id": "trust.artifact-integrity",
+      "decision": "EVOLVE"
+    }
+  ],
+  "failures": [
+    {
+      "ref": "hoanganh8389/open-silk:L-394",
+      "disposition": "verified"
+    }
+  ],
+  "tests": [
+    {
+      "command": "node --test packages/cli/test/l394-quickstart-pins.test.mjs",
+      "exit": 0
+    }
+  ],
+  "runs": [],
+  "environment": {
+    "platform_commit": "43b3b3fb579a60b6cb6a5d8537ea976663534f17",
+    "profile_digest": "sha256:a63d42c3b783e27a33f5f13cfc4f32a990f5d15983fe0a7c12a90e3272af68e2"
+  }
+}

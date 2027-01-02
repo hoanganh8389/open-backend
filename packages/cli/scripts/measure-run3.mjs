@@ -5,14 +5,18 @@
 //   (OB09-R2): only the CLI URL is replaced by the packed tarball (+ --core-from); a failed run keeps its step and error; no secret is printed.
 //   `npm start` is run as the command of the app's `start` script (what npm runs), so the server can be stopped cleanly; that is the one other substitution.
 //
-//   node packages/cli/scripts/measure-run3.mjs --admin-url <postgres url allowed to CREATE DATABASE> [--runs 5] [--modes cold,warm] [--rel <packed folder>]
+//   node packages/cli/scripts/measure-run3.mjs --admin-url <postgres url allowed to CREATE DATABASE> [--runs 5] [--modes cold,warm] [--rel <packed folder>] --observed "<what you saw before the runs>" [--observed …]
+//   [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 — --observed is required (at least once, not blank)
+//   [2027-01-02 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — --release vX.Y.Z: measure the PUBLISHED release (G15 reads only receipts with `release` = the target tag). Run from a checkout of that tag:
+//   the README block runs as written (CLI and core from the GitHub Release, no --core-from), the assets are downloaded and checked against the release digest
+//   and SHA256SUMS once before the runs (not timed). Refused before any network or database when the tree is another version or the README block ≠ RUN_COMMANDS.
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { freshDb, machine, portFree } from './measure-quickstart.mjs';
+import { fetchRelease, freshDb, machine, portFree, startVerdict } from './measure-quickstart.mjs';
 import { watchOtherLoad } from './measure-footprint.mjs';
 import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
@@ -20,7 +24,9 @@ import { readdirSync } from 'node:fs';
 // [2027-01-01 06:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — the receipt names where its packages came from: packed by this run from this tree, or a --rel folder
 //   (2027-01-01: run3 on the v0.9.19 release assets said "the tarball just packed"). --rel does not know the folder's origin, so the receipt lists each tgz's sha256.
 /** The substitution sentence of the receipt; `packedByRun` = no --rel (this run packed the tree with tools/dong-goi.mjs). */
-export function substitutionText(packedByRun) {
+// [2027-01-02 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — release = the published tag measured as written: the only substitution left is how `npm start` is run
+export function substitutionText(packedByRun, release = null) {
+  if (release) return `none for the packages: the README block runs as written, the CLI and the core come from the published GitHub Release ${release} (assets checked against the release digest and SHA256SUMS before the runs, in \`artifact\`); \`npm start\` runs as the command of the app's \`start\` script (what npm runs) so the server can be stopped cleanly; READY is followed by \`GET /api/v1/system/health/ready\`.`;
   const from = packedByRun ? 'the tarball this run packed from this tree (tools/dong-goi.mjs)' : 'the tarball of the same name in the --rel folder (not packed by this run; its sha256 is in `packages`)';
   return `the CLI release URL is replaced by ${from}, with \`--core-from <that folder>\` added to \`bizcity init\`; \`npm start\` runs as the command of the app's \`start\` script (what npm runs) so the server can be stopped cleanly; READY is followed by \`GET /api/v1/system/health/ready\`.`;
 }
@@ -54,6 +60,31 @@ export function runBlocks(text) {
     if (lines[0] && /bizcity init my-app\b/.test(lines[0])) out.push(lines);
   }
   return out;
+}
+
+// [2027-01-02 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — pure guard of --release, run before any network or database
+/** Throws unless `release` is vX.Y.Z, the tree is that version, and the first "Run Open Backend" block of `readmeText` is RUN_COMMANDS of that version. */
+export function releaseGuard(release, treeVersion, readmeText) {
+  if (!/^v\d+\.\d+\.\d+$/.test(release ?? '')) throw new Error(`--release ${release}: a published tag vX.Y.Z`);
+  const want = release.slice(1);
+  if (treeVersion !== want) throw new Error(`--release ${release}: the tree is at ${treeVersion}; run from a checkout of ${release} (its README is the one measured "as written")`);
+  const blocks = runBlocks(readmeText);
+  if (!blocks.length || JSON.stringify(blocks[0]) !== JSON.stringify(RUN_COMMANDS(want))) throw new Error(`--release ${release}: the README "Run Open Backend" block is ${blocks.length ? JSON.stringify(blocks[0]) : 'missing'}, not RUN_COMMANDS(${want}); the measurement would not run what the README says`);
+}
+
+// [2027-01-02 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — one place for the argv of a step: packed folder ⇒ the CLI URL becomes its tarball and init gets --core-from; no folder (--release) ⇒ as written
+/** argv of a run step; `rel` = packed folder or null (published release). */
+export function commandArgv(c, rel, ver) {
+  if (!rel) return c.argv;
+  const argv = c.argv.map((a) => a.replace(/^https:\/\/github\.com\/hoanganh8389\/open-backend\/releases\/download\/v[^/]+\/(bizcity-[a-z-]+-)[^/]+?\.tgz$/, (_m, f) => path.join(rel, `${f}${ver}.tgz`)));
+  return c.step === 'init' ? [...argv, '--core-from', rel] : argv;
+}
+
+// [2027-01-02 07:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — strict start, same verdict as measure-quickstart (QS-EXPORTED-OWNER): a DEGRADED start (a `warn` check still answers 200) does not count
+/** null = the start counts; otherwise why not. `lineState` = the word after READY in the server log, `data` = health/ready data { state, checks }. */
+export function startProblem(lineState, data) {
+  if (lineState !== 'READY') return `server printed READY ${lineState}, want READY READY`;
+  return startVerdict(data);
 }
 
 /** The commands split on ` && ` into measured steps. An unknown command throws (the README would have a step this measurement does not run). */
@@ -113,18 +144,18 @@ export async function oneRun({ commands, rel, dbUrl, cache, work, port = 4100 })
       if (c.step === 'start-ready') {
         const script = JSON.parse(readFileSync(path.join(cwd, 'package.json'), 'utf8')).scripts.start.split(' ');
         if (script[0] !== 'node') throw new Error(`start script is not a node command: ${script.join(' ')}`);
+        let lineState = null;
         await timed('start-ready', () => new Promise((ok, no) => {
           server = spawn(process.execPath, script.slice(1), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
           let log = '';
           const t = setTimeout(() => no(Object.assign(new Error('no READY line in 120 s'), { out: log })), 120_000);
-          const on = (d) => { log += d; if (/READY /.test(log)) { clearTimeout(t); server.removeAllListeners('exit'); ok(); } };
+          const on = (d) => { log += d; const m = /READY (\S+)/.exec(log); if (m) { clearTimeout(t); server.removeAllListeners('exit'); lineState = m[1]; ok(); } }; // [2027-01-02 07:29 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — keep the READY word for startProblem
           server.stdout.on('data', on); server.stderr.on('data', on);
           server.on('exit', (code) => { clearTimeout(t); no(Object.assign(new Error(`server exited ${code}`), { out: log })); });
-        }).then(async () => { const r = await fetch(`http://127.0.0.1:${port}/api/v1/system/health/ready`); if (!r.ok) throw Object.assign(new Error(`health/ready → HTTP ${r.status}`), { out: await r.text() }); }));
+        }).then(async () => { const r = await fetch(`http://127.0.0.1:${port}/api/v1/system/health/ready`); const text = await r.text(); if (!r.ok) throw Object.assign(new Error(`health/ready → HTTP ${r.status}`), { out: text }); let d = null; try { d = JSON.parse(text); } catch { /* reported below */ } const bad = startProblem(lineState, d?.data ?? d); if (bad) throw Object.assign(new Error(bad), { out: text }); }));
         continue;
       }
-      let argv = c.argv.map((a) => a.replace(/^https:\/\/github\.com\/hoanganh8389\/open-backend\/releases\/download\/v[^/]+\/(bizcity-[a-z-]+-)[^/]+?\.tgz$/, (_m, f) => path.join(rel, `${f}${VER}.tgz`)));
-      if (c.step === 'init') argv = [...argv, '--core-from', rel];
+      const argv = commandArgv(c, rel, VER); // [2027-01-02 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431
       const [exe, ...rest] = argv;
       const res = await timed(c.step, () => run(WIN ? `${exe}.cmd` : exe, rest, { cwd, env, encoding: 'utf8', shell: WIN, maxBuffer: 1 << 26, timeout: 900_000 }).catch((e) => { e.failed = true; return e; }));
       if (res.failed) throw Object.assign(new Error(`${c.argv.join(' ')} exited ${res.code}`), { out: `${res.stdout ?? ''}${res.stderr ?? ''}` });
@@ -145,7 +176,7 @@ export async function oneRun({ commands, rel, dbUrl, cache, work, port = 4100 })
 function markdown(rep) {
   const L = ['# LF-05 — "Run Open Backend" in three commands, measured', '', `<!-- generated by packages/cli/scripts/measure-run3.mjs on ${rep.generatedAt}; do not edit by hand, rerun the script -->`, ''];
   L.push('```bash', ...rep.commands, '```', '');
-  L.push(`Run in a temporary folder outside the repository, a new empty PostgreSQL database each run (\`DATABASE_URL\` set before init, as the README states). Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}, source \`${rep.source.commit.slice(0, 12)}\`). Seconds, wall clock.`, '');
+  L.push(`Run in a temporary folder outside the repository, a new empty PostgreSQL database each run (\`DATABASE_URL\` set before init, as the README states). ${rep.release ? `CLI and core from the published GitHub Release ${rep.release} (version ${rep.version}` : `Core and CLI packed with \`tools/dong-goi.mjs\` (version ${rep.version}`}, source \`${rep.source.commit.slice(0, 12)}\`). Seconds, wall clock.`, '');
   L.push(`Substitutions: ${rep.substitution}`, '');
   L.push('Observed before the runs:', '', ...(rep.observedBefore ?? []).map((x) => `- ${x}`), '', `Other databases active on the PostgreSQL server during the runs (pg_stat_activity every 10 s): ${rep.otherLoad.busySamples} of ${rep.otherLoad.samples} samples${rep.otherLoad.databases.length ? ` (${rep.otherLoad.databases.join(', ')})` : ''}.`, '');
   L.push(`Machine: ${rep.machine.os} · ${rep.machine.cpu} (${rep.machine.cores} threads) · ${rep.machine.memGb} GB · Node ${rep.machine.node} · npm ${rep.machine.npm} · PostgreSQL ${rep.machine.postgres}.`, '');
@@ -163,15 +194,22 @@ async function main() {
   const o = { runs: 5, modes: ['cold', 'warm'], out: path.join(REPO, 'docs', 'receipts', 'LF-05-run3'), adminUrl: process.env.TEST_DATABASE_URL, rel: null, observed: [] };
   for (let i = 2; i < process.argv.length; i++) {
     const a = process.argv[i], v = process.argv[++i];
-    if (a === '--runs') o.runs = Number(v); else if (a === '--modes') o.modes = v.split(','); else if (a === '--admin-url') o.adminUrl = v; else if (a === '--rel') o.rel = path.resolve(v); else if (a === '--out') o.out = path.resolve(v); else if (a === '--observed') o.observed.push(v); else throw new Error(`unknown flag ${a}`);
+    if (a === '--runs') o.runs = Number(v); else if (a === '--modes') o.modes = v.split(','); else if (a === '--admin-url') o.adminUrl = v; else if (a === '--rel') o.rel = path.resolve(v); else if (a === '--release') o.release = v; else if (a === '--out') o.out = path.resolve(v); else if (a === '--observed') o.observed.push(v); else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or TEST_DATABASE_URL)');
+  // [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 — the record must state what was seen before the runs (lf05-run.test.mjs refuses an empty observedBefore); refuse here, before any pack or database
+  o.observed = o.observed.map((x) => String(x ?? '').trim()).filter(Boolean);
+  if (!o.observed.length) throw new Error('need --observed "<what you saw before the runs>" (at least once: other sessions / processes, lanes paused or not); the LF-05 record must carry it');
+  // [2027-01-02 07:28 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 — --release: guard first (no network / database yet), then the release assets are fetched and checked; nothing is packed
+  if (o.release && o.rel) throw new Error('--rel and --release cannot be used together');
+  if (o.release) releaseGuard(o.release, VER, readFileSync(path.join(REPO, 'README.md'), 'utf8'));
   const commands = RUN_COMMANDS(VER);
   const home = mkdtempSync(path.join(os.tmpdir(), 'lf05-'));
-  let rel = o.rel;
-  if (!rel) { rel = path.join(home, 'rel'); await run(process.execPath, ['tools/dong-goi.mjs', VER, rel, '--goc', `file:${rel.split(path.sep).join('/')}/`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 }); }
+  let rel = o.rel, artifact = null;
+  if (o.release) artifact = await fetchRelease(o.release, path.join(home, 'release'));
+  else if (!rel) { rel = path.join(home, 'rel'); await run(process.execPath, ['tools/dong-goi.mjs', VER, rel, '--goc', `file:${rel.split(path.sep).join('/')}/`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 }); }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
-  const rep = { schema: SCHEMA, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, substitution: substitutionText(!o.rel), packages: await relPackages(rel), machine: await machine(o.adminUrl), modes: {} };
+  const rep = { schema: SCHEMA, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, substitution: substitutionText(!o.rel, o.release), packages: rel ? await relPackages(rel) : null, ...(o.release ? { release: o.release, artifact } : {}), machine: await machine(o.adminUrl), modes: {} };
   // what the operator saw before the runs (process list, other lanes paused) and a pg_stat_activity sample every 10 s during them
   rep.observedBefore = o.observed;
   const stopWatch = watchOtherLoad(o.adminUrl, /^lf05_/);

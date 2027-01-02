@@ -62,8 +62,23 @@ const DEFAULT_OF: Partial<Record<FieldDef['kind'], (d: unknown) => string | unde
   money: (d) => numericDefault(d),
   date: (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${lit(d)}::date` : undefined),
 };
+// [2026-12-31 10:07 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-387 — viết số ở dạng thập phân chuẩn như Postgres lưu (không mũ: 1e+21 ⇒ 1000…0, 1e-7 ⇒ 0.0000001;
+//   không số 0 đầu: 010 ⇒ 10, -00.50 ⇒ -0.50; giữ số lẻ như người khai vì Postgres giữ 1.50): trước đây lần nháp sau so khác ⇒ SET DEFAULT mãi.
 function numericDefault(d: unknown): string | undefined {
-  return (typeof d === 'number' && Number.isFinite(d)) || (typeof d === 'string' && /^-?\d+(\.\d+)?$/.test(d)) ? String(d) : undefined;
+  if (typeof d === 'number') return Number.isFinite(d) ? plainDecimal(String(d)) : undefined;
+  return typeof d === 'string' && /^-?\d+(\.\d+)?$/.test(d) ? plainDecimal(d) : undefined;
+}
+/** '1e+21' / '1.5e-7' / '010' / '-00.50' ⇒ '1000000000000000000000' / '0.00000015' / '10' / '-0.50'; zero has no sign. */
+function plainDecimal(x: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(x);
+  if (!m) return x;
+  const [, sign = '', int = '0', frac = '', exp = '0'] = m;
+  const digits = int + frac, point = int.length + Number(exp);
+  const whole = point <= 0 ? '0' : digits.slice(0, point).padEnd(point, '0');
+  const rest = point <= 0 ? '0'.repeat(-point) + digits : digits.slice(point);
+  const w = whole.replace(/^0+(?=\d)/, '');
+  const out = rest ? `${w}.${rest}` : w;
+  return /[1-9]/.test(out) ? sign + out : out;
 }
 function defaultSql(f: FieldDef): string | undefined {
   const d = f.default;
