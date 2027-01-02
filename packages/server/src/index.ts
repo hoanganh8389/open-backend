@@ -1001,6 +1001,8 @@ export async function addUser(input: import('@bizcity/platform/core/first-owner'
 export { registerRoles, type RoleDef } from '@bizcity/platform/core/roles';
 // [2026-12-31 12:29 AM Johnny Chu - Chu Hoàng Anh] OB-L2 FR05 — app ngoài monorepo đăng ký phạm vi khoá API của nó (vd hello:write của mẫu tarball-app), cùng cách registerRoles
 export { registerApiScopes } from '@bizcity/platform/core/roles';
+// [2027-01-02 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — app ngoài monorepo khai vai chính của người không phải quản trị có là ghế toàn đơn vị không (ADR-0024; mặc định: không)
+export { definePrimarySeatPolicy } from '@bizcity/platform/core/workspace/seats';
 
 /**
  * Đóng pool CSDL của lõi (sau migrate / installModules / pendingMigrationFiles / createFirstOwner). Gọi lại được.

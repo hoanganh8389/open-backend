@@ -3569,9 +3569,9 @@
       "at": "2026-12-31T10:56:30.744Z"
     },
     "packages/server/test/lf11-host-profile.test.mjs": {
-      "sha": "5bf4be310cd025fda8460abb7cfafda67e02d56fcd4d30b5ea7a57a8dcd9ab84",
+      "sha": "35174946442f40c0beb7e34b92712174e0214ca9b5c2d1a6e7b4203435106e80",
       "exit": 0,
-      "ms": 483,
+      "ms": 527,
       "tests": [
         {
           "name": "LF-11 host profile: the runtime image runs as a non-root user",
@@ -3586,8 +3586,8 @@
           "status": "pass"
         }
       ],
-      "commit": "2df80ade86c514ab6345b93b7a1124f4d0edf3c3",
-      "at": "2026-12-30T20:55:18.035Z"
+      "commit": "151d03c98d131795a4caab09f9aa9cd4d16eb192",
+      "at": "2027-01-02T13:57:04.972Z"
     },
     "packages/server/test/lf11-pg-restart.test.mjs": {
       "sha": "699266a873c26876573ababd7323e54c3864821870e068170538487d5dcd1376",

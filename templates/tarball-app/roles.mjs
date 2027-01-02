@@ -16,3 +16,9 @@ if (typeof server.registerRoles === 'function') server.registerRoles('tarball-ap
 //   users or roles, whatever its scopes. registerApiScopes comes from @bizcity/server on a core newer than 0.9.18 (feature check, no crash).
 export const API_SCOPES = { 'hello:write': ['documents:read', 'documents:write'] };
 if (typeof server.registerApiScopes === 'function') server.registerApiScopes('tarball-app', API_SCOPES);
+
+// [2027-01-02 08:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) — this template's small tenants work without place assignments: a person's main role
+//   (viewer, member, …) counts as a seat over the whole tenant, so the list and every row action see the same notes. ADR-0024: the core default is "no",
+//   because "nobody assigned a place" is not "every place"; an app that gives people places (branches, units) keeps the default or decides per role.
+//   definePrimarySeatPolicy comes from @bizcity/server on a core newer than 0.9.19 (feature check, no crash).
+if (typeof server.definePrimarySeatPolicy === 'function') server.definePrimarySeatPolicy(() => 'tenant');
