@@ -42,7 +42,7 @@ export const DANH_SACH = [
   // [2027-01-01 06:10 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — test quick start của README (khớp lời in init, ghim đúng bản): ob09-r2-quickstart-readme đỏ trên main mà cổng ĐẠT vì cổng không chạy test nào của cli
   { ten: 'kiem-quickstart-test', tep: T('kiem-web-shell-test.mjs'), doi: ['--ten', 'kiem-quickstart-test', '--mau', 'packages/cli/test/{ob09-r2-quickstart-readme,l394-quickstart-pins}.test.mjs'], nhom: 'sau', canCsdl: true, ghiChu: 'README quick start: khối khớp lời in init + URL ghim đúng bản (L-394); thiếu TEST_DATABASE_URL ⇒ SKIP' },
   // [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — test liên quan tới thay đổi (bizcity-test --select --impact), mức báo; đo thời gian trên vài PR rồi mới chặn
-  { ten: 'kiem-test-lien-quan', tep: T('kiem-test-lien-quan.mjs'), doi: ['--base', '{base}'], nhom: 'sau', canCsdl: true, muc: 'bao', chuaChay: 3, inKhiBao: true, ghiChu: 'mức báo (L-424): chỉ tệp liên quan, phần hoãn chưa biết' },
+  { ten: 'kiem-test-lien-quan', tep: T('kiem-test-lien-quan.mjs'), doi: ['--base', '{base}'], nhom: 'sau', muc: 'bao', chuaChay: 3, inKhiBao: true, ghiChu: 'mức báo (L-424): chỉ lập kế hoạch, không chạy test (bộ chọn còn quá rộng)' }, // [2027-01-02 05:08 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — chỉ kế hoạch, không cần CSDL
   { ten: 'kiem-mau-ghim --self-test', tep: T('kiem-mau-ghim.mjs'), doi: ['--self-test'] },
   { ten: 'kiem-mau-ghim --check', tep: T('kiem-mau-ghim.mjs'), doi: ['--check'] },
   { ten: 'kiem-khung', tep: T('kiem-khung.mjs') },

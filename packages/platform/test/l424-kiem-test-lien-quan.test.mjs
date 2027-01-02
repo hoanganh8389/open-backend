@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,29 +22,31 @@ function fixture() {
   put(d, 'bizcity.test.json', JSON.stringify({ repo: 'fx', runner: 'node-test', roots: ['test'], suffix: ['.test.mjs'] }) + '\n');
   put(d, 'src/a.mjs', 'export const a = 1;\n');
   put(d, 'src/b.mjs', 'export const b = 2;\n');
-  put(d, 'test/a.test.mjs', "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { a } from '../src/a.mjs';\ntest('a', () => assert.equal(a, 1));\n");
-  put(d, 'test/b.test.mjs', "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { b } from '../src/b.mjs';\ntest('b', () => assert.equal(b, 2));\n");
+  put(d, '.gitignore', 'ran-*\n');
+  // [2027-01-02 05:07 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (cổng chỉ lập kế hoạch) — tệp test để lại dấu khi chạy: chứng minh có / không spawn test
+  put(d, 'test/a.test.mjs', "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { writeFileSync } from 'node:fs';\nimport { a } from '../src/a.mjs';\nwriteFileSync(new URL('../ran-a', import.meta.url), '1');\ntest('a', () => assert.equal(a, 1));\n");
+  put(d, 'test/b.test.mjs', "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\nimport { writeFileSync } from 'node:fs';\nimport { b } from '../src/b.mjs';\nwriteFileSync(new URL('../ran-b', import.meta.url), '1');\ntest('b', () => assert.equal(b, 2));\n");
   git(d, 'add', '-A'); git(d, 'commit', '-qm', 'base');
   return { d, base: git(d, 'rev-parse', 'HEAD') };
 }
-const run = (d, base) => spawnSync(process.execPath, [TOOL, '--repo', d, '--base', base], { encoding: 'utf8', timeout: 240_000 });
+const run = (d, base, ...more) => spawnSync(process.execPath, [TOOL, '--repo', d, '--base', base, ...more], { encoding: 'utf8', timeout: 240_000 });
 
-test('L-424 chỉ chạy tệp liên quan: đổi src/a ⇒ chọn test/a, hoãn test/b, thoát 0, in số chọn / hoãn và thời gian', { timeout: 300_000 }, () => {
+test('L-424 --chay chỉ chạy tệp liên quan: đổi src/a ⇒ chọn test/a, hoãn test/b, thoát 0, in số chọn / hoãn và thời gian', { timeout: 300_000 }, () => {
   const { d, base } = fixture();
   put(d, 'src/a.mjs', 'export const a = 1; // đổi\n');
   git(d, 'commit', '-qam', 'change a');
-  const r = run(d, base);
+  const r = run(d, base, '--chay');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /chọn 1 · hoãn 1/);
   assert.match(r.stdout, /test\/a\.test\.mjs/);
   assert.match(r.stdout, /thời gian/);
 });
 
-test('L-424 tệp được chọn hỏng ⇒ thoát 1 và nêu tệp', { timeout: 300_000 }, () => {
+test('L-424 --chay: tệp được chọn hỏng ⇒ thoát 1 và nêu tệp', { timeout: 300_000 }, () => {
   const { d, base } = fixture();
   put(d, 'src/a.mjs', 'export const a = 3;\n');
   git(d, 'commit', '-qam', 'break a');
-  const r = run(d, base);
+  const r = run(d, base, '--chay');
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /hỏng 1/);
   assert.match(r.stdout, /test\/a\.test\.mjs/);
@@ -98,4 +100,27 @@ test('L-424 công cụ: đề xuất chạy đủ ⇒ dòng cuối là nhãn "ch
   const r = run(d, base);
   assert.equal(r.status, 3);
   assert.match(r.stdout.trim().split(/\r?\n/).pop(), /^kiem-test-lien-quan: chưa chạy: thay đổi toàn cục, cần bộ đầy đủ \(2 tệp\) — chạy ở kiem-ban-phat-hanh qua biên nhận G19$/);
+});
+
+// [2027-01-02 05:07 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) — cổng chỉ lập kế hoạch: mục trong cổng đã chạy 303 tệp (4736 s) cho một PR nhỏ (#1430).
+//   Mặc định công cụ in kế hoạch, không spawn test nào, thoát 3 (cổng: CHƯA CHẠY ở ô báo); chạy thật cần --chay, cổng không bao giờ truyền.
+test('L-424 mặc định chỉ lập kế hoạch: in chọn / hoãn và tên tệp, không chạy tệp test nào, thoát 3 với nhãn "chưa chạy: chỉ lập kế hoạch"', { timeout: 300_000 }, () => {
+  const { d, base } = fixture();
+  put(d, 'src/a.mjs', 'export const a = 1; // đổi\n');
+  git(d, 'commit', '-qam', 'change a');
+  const r = run(d, base);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /chọn 1 · hoãn 1/);
+  assert.match(r.stdout, /test\/a\.test\.mjs/);
+  assert.match(r.stdout.trim().split(/\r?\n/).pop(), /^kiem-test-lien-quan: chưa chạy: chỉ lập kế hoạch \(chọn 1 · hoãn 1 \/ 2 tệp\) — cổng không chạy test cho tới khi bộ chọn hẹp lại \(L-424\)$/);
+  assert.equal(existsSync(path.join(d, 'ran-a')) || existsSync(path.join(d, 'ran-b')), false, 'một tệp test đã chạy');
+});
+
+test('L-424 mục cổng không truyền --chay, không cần CSDL thử (chỉ lập kế hoạch)', async () => {
+  const { DANH_SACH } = await import(new URL('../../../tools/kiem-truoc-merge.mjs', import.meta.url).href);
+  const m = DANH_SACH.find((x) => x.ten === 'kiem-test-lien-quan');
+  assert.ok(m, 'mục kiem-test-lien-quan có trong cổng');
+  assert.equal((m.doi ?? []).includes('--chay'), false);
+  assert.equal(Boolean(m.canCsdl), false);
+  assert.equal(m.chuaChay, 3);
 });

@@ -188,7 +188,7 @@
       "skip": "needs a client repository checkout"
     },
     "kiem-test-lien-quan.mjs": {
-      "skip": "runs the test files selected for a change (minutes, test database); covered by packages/platform/test/l424-kiem-test-lien-quan.test.mjs"
+      "skip": "needs a git base; plans the test files selected for a change (--chay runs them: minutes, test database); covered by packages/platform/test/l424-kiem-test-lien-quan.test.mjs"
     },
     "kiem-thu-vien.mjs": {
       "needs": "platform-symbols"

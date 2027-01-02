@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
+
+- **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
+
 ### Added (audit: One Silk and Failure Ledger across sub-agents and the release) <!-- [2027-01-01 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
 
 - `docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/64-ONE-SILK-RELEASE-GATE-AUDIT.md`: baseline of Business / Trust Silk, Failure Ledger, native intake and Silk gate outcomes for open-backend, open-ketoan, open-kiot and open-cake, thirteen failure modes replayed (PROVEN / UNKNOWN with the command for each), and the test files that run outside `kiem:truoc-merge`. Documentation only; no gate, tag or release changed.
