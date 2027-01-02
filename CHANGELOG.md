@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Added (the merge gate runs the tests related to the change, report-only; L-424) <!-- [2027-01-01 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 -->
+
+- **`kiem-test-lien-quan` in `kiem:truoc-merge` (L-424).** A root `bizcity.test.json` declares the repo's test roots (the G19 candidate-suite folders). `tools/kiem-test-lien-quan.mjs --base <ref>` runs `bizcity-test run --select --shadow-since <ref> --impact` and prints how many files were selected, deferred and failed, with the time; deferred files are unknown, not passed. When the proposal is the full suite (a global change such as a lockfile, a package.json or the config itself, or a proposal that is not confident) it runs nothing and exits 3; the gate shows that as "CHƯA CHẠY (báo, không chặn)" with the line "chưa chạy: thay đổi toàn cục, cần bộ đầy đủ (N tệp) — chạy ở kiem-ban-phat-hanh qua biên nhận G19", in the report bucket, not as SKIP or ĐẠT (gate fields `chuaChay`, `inKhiBao`). The merge rule stays FAIL 0 / SKIP 0; the full suite is required at release (L-423). The gate entry reports only (`muc: 'bao'`) until its timing is measured on a few PRs. Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
+
 ### Fixed (a candidate receipt says why it failed; missing test setup is a FAIL; L-416) <!-- [2027-01-01 11:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 -->
 
 - **`tools/candidate-receipt.mjs` (G19) keeps enough to read a FAIL without a rerun (L-416).** New fields of `candidate-suite@1` (old receipts read as before): `gate.checks` lists every check of `kiem:truoc-merge` with status, time, reason and the tail under a blocking failure; `files[].failureDetails` keeps each failing test's first error message; `setup` names missing test setup (`TEST_DATABASE_URL`, `TEST_PG_CONTAINER` with `pg_dump`, `LEAN04_APP_DIRS`, `pnpm install` in each `templates/*` with tests). A full run with missing setup is G19 **FAIL** naming it, not 37 skips.
