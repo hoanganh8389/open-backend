@@ -66,3 +66,23 @@ test('parent + child through bizcity tool run: open child ⇒ MISSING; both clos
   assert.equal(rec.environment.profile_digest, profileDigestOf(profile));
   assert.deepEqual(rec.children, ['P.a']);
 });
+
+// [2027-01-02 08:11 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-409 — mã lỗi ghi tên mới open-backend của chính repo được đọc như khoá chuẩn open-silk (bizcity-platform #338); ghim cũ ra UNKNOWN
+test('L-409: a close receipt citing hoanganh8389/open-backend:L-… of this repo resolves through the pinned tool (PASS, not UNKNOWN)', { skip }, () => {
+  const app2 = path.join(work, 'app-alias');
+  const g = (...a) => execFileSync('git', a, { cwd: app2, encoding: 'utf8' }).trim();
+  const r = (opId, flags = {}) => runOperation({ appDir: app2, opId, flags, env, platformDir: PLATFORM });
+  mkdirSync(path.join(app2, 'docs'), { recursive: true });
+  g('init', '-q', '-b', 'main'); g('config', 'user.email', 't@example.invalid'); g('config', 'user.name', 't'); g('config', 'core.autocrlf', 'false');
+  g('remote', 'add', 'origin', 'https://github.com/hoanganh8389/open-backend.git');
+  writeFileSync(path.join(app2, 'package.json'), '{"name":"demo","private":true}\n');
+  writeFileSync(path.join(app2, 'docs', 'LOI-DA-GAP.md'), '# Sổ\n\n| Mã | Loại | Triệu chứng | Nguyên nhân | Đã làm | Cách phòng | Trạng thái |\n|---|---|---|---|---|---|---|\n| L-7 | QT · P0 | x | y | z | w | mở |\n');
+  g('add', '-A'); g('commit', '-qm', 'base'); g('branch', 'base');
+  const s = r('intake.start', { task: 'Q', ref: '#Q', target: 'main', query: 'làm tròn giá bán', decision: 'NO-OP', lane: 'OB-L5' });
+  assert.equal(s.status, 'OK', s.output + s.stderr); g('add', '-A'); g('commit', '-qm', 'intake: Q');
+  const c = r('intake.close', { task: 'Q', outcome: 'DONE', test: 'node --test=0', failure: 'hoanganh8389/open-backend:L-7=linked' });
+  assert.equal(c.status, 'OK', c.output + c.stderr); g('add', '-A'); g('commit', '-qm', 'close');
+  const lanes = r('silk.lanes', { base: 'base', 'require-close': true });
+  assert.equal(lanes.status, 'PASS', lanes.output + lanes.stderr);
+  assert.doesNotMatch(lanes.output, /FAILURE_UNRESOLVED/);
+});
