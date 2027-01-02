@@ -3,7 +3,7 @@
 
 > **DRAFT by OB-L2, awaiting the owner's review.** Built from FR01–FR10 and the evidence already recorded; §5 of OPEN-BACKEND-LEAN-FAST-RELEASE was not supplied. Until the owner reviews it, a record proves only this draft.
 
-Target artifact: the published GitHub Release **hoanganh8389/open-backend@v0.9.18** — the latest published GitHub Release on 2026-12-30 (Latest, published 2026-12-30T01:36:58Z, signed release-manifest.json and SHA256SUMS). A record must pin this tag. Move the target only to a published release.
+Target artifact: the published GitHub Release **hoanganh8389/open-backend@v0.9.19** — published GitHub pre-release on 2027-01-01 (preview candidate, not Latest; published 2027-01-01T10:03:19Z, signed release-manifest.json and SHA256SUMS). A record must pin this tag. Move the target only to a published release.
 
 Consumer: M2A accepts separate-process / container / other-machine; M2B accepts container / other-machine. Always outside every repository and without a core checkout.
 

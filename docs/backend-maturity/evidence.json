@@ -961,9 +961,9 @@
       ]
     },
     "packages/cli/test/doctor.test.mjs": {
-      "sha": "1fb9923888ebd9acf9da68c346b35b41335673fe4de09ca65f2dc8bc873fa1d3",
+      "sha": "6c5c3111464653e2bc425e367d4e4921c478aa0bc54245a46799e16dc352d527",
       "exit": 0,
-      "ms": 104594,
+      "ms": 196675,
       "tests": [
         {
           "name": "doctor theo vòng đời triển khai: trống → migrate → cài; không ghi gì; mã đổi / vai đặc quyền / CSDL hỏng ⇒ fail",
@@ -978,8 +978,8 @@
           "status": "pass"
         }
       ],
-      "commit": "c12e60090154b2ea3dfa0794853a968753a16ef5",
-      "at": "2026-12-30T21:22:48.736Z"
+      "commit": "cdb0b1ce1f7c61288faeea2fc875372f73fea19a",
+      "at": "2027-01-01T15:25:52.918Z"
     },
     "packages/cli/test/module-new.test.mjs": {
       "sha": "ae8b6b547fd2230c8176225aa6273ca5f1af09703ed15d45de611eb096b8f649",
@@ -1479,17 +1479,17 @@
       "at": "2026-12-30T12:34:20.117Z"
     },
     "packages/server/test/at33-tarball-app-upgrade.test.mjs": {
-      "sha": "3b27d01bf6efb67a8cc1752fea0df76e8e6a668168e93f53939ced67e3eefec5",
+      "sha": "504a81f8b07a3853f4843c13d76919827fbb231ddf1581e1121c280b0f207fac",
       "exit": 0,
-      "ms": 80628,
+      "ms": 61766,
       "tests": [
         {
           "name": "AT-33 cài mới từ bản đã phát hành → nâng cấp lên bộ phát hành mới (đã kiểm checksum / SBOM): dữ liệu còn, module unchanged, chạy production",
           "status": "pass"
         }
       ],
-      "commit": "7ac2695390468bc004381090c4dfe08a9ed1b1bc",
-      "at": "2026-12-30T16:44:24.389Z"
+      "commit": "2e8aed14fba2cc13e9656eaeba6648de1dbfa24d",
+      "at": "2027-01-01T16:12:55.367Z"
     },
     "packages/cli/test/uiu10-silk-maturity.test.mjs": {
       "sha": "e562d13fd2b830b3024b48dd1fdeaaf3cacc9e8c245274bfc271e05827832a79",
@@ -2472,9 +2472,9 @@
       "at": "2026-12-31T12:35:24.264Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
-      "sha": "083811537edd12fd8ec64c532b72cabe2f2a9b1fe2d7b609c877092f0b6b99c2",
+      "sha": "9194a1d5da08225adfd13f4406ea9db7774aa91eefd13b8e34575f1ba8cdb082",
       "exit": 0,
-      "ms": 105232,
+      "ms": 174629,
       "tests": [
         {
           "name": "AT-33 ① bộ phát hành tự kiểm ĐẠT; manifest đúng commit, đủ gói, sổ migration lõi, vân API",
@@ -2493,8 +2493,8 @@
           "status": "pass"
         }
       ],
-      "commit": "99cdc037953760e60f751c42e77db1f613a5478d",
-      "at": "2026-12-29T04:19:00.075Z"
+      "commit": "a10a0d581abb496cffc06a705a917e23a6d5c64b",
+      "at": "2027-01-02T05:48:44.994Z"
     },
     "packages/server/test/lean01-pinned-artifact.test.mjs": {
       "sha": "830cc1d025f5318da61d58491af9589738c04a376f6406fafca9c3294ba6f4c9",

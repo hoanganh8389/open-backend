@@ -722,6 +722,12 @@
         "packages/cli/test/lean06-time-to-first.test.mjs",
         "packages/cli/test/ob09-r2-receipt.test.mjs",
         "packages/cli/test/ob09-r2-quickstart-readme.test.mjs"
+      ],
+      "receipts": [
+        {
+          "file": "docs/receipts/OB09-R2-quickstart.json",
+          "type": "ob09-r2-quickstart"
+        }
       ]
     },
     {
@@ -767,6 +773,13 @@
       "checks": [
         "packages/cli/test/lean10-footprint.test.mjs",
         "packages/cli/test/lean02-runtime.test.mjs"
+      ],
+      "receipts": [
+        {
+          "file": "docs/receipts/LEAN-10-footprint.json",
+          "type": "lean10-footprint",
+          "minRuns": 5
+        }
       ]
     }
   ],
@@ -984,7 +997,11 @@
         "by": "OB-L0",
         "at": "2027-01-01",
         "source": "decision",
-        "text": "G15 on v0.9.19 is FAIL (L-394): the README quick start of the v0.9.19 tag pins the v0.9.18 CLI, so \"as written\" installs 0.9.18 and the start is READY DEGRADED (measure-quickstart --release v0.9.19, OB-L1, cold 1/3 failed at start-ready; stopped after that run, so no measurement is labelled 0.9.19). The tag cannot change: G15 passes only on a later release whose README pins itself (kiem-ban-phat-hanh now checks it)."
+        "text": "G15 on v0.9.19 is FAIL (L-394): the README quick start of the v0.9.19 tag pins the v0.9.18 CLI, so \"as written\" installs 0.9.18 and the start is READY DEGRADED (measure-quickstart --release v0.9.19, OB-L1, cold 1/3 failed at start-ready; stopped after that run, so no measurement is labelled 0.9.19). The tag cannot change: G15 passes only on a later release whose README pins itself (kiem-ban-phat-hanh now checks it).",
+        "gate": "G15",
+        "release": "v0.9.19",
+        "status": "FAIL",
+        "ref": "L-394"
       }
     ],
     "gates": [
@@ -1197,6 +1214,12 @@
       "by": "owner",
       "at": "2026-12-30",
       "source": "decision"
+    },
+    "candidate": {
+      "commit": "23dff22d3b8e511452482f12ddb17625f4c24fc2",
+      "at": "2027-01-01",
+      "by": "lane R",
+      "tag": "v0.9.19"
     }
   },
   "workPackages": {
