@@ -4,8 +4,8 @@
   "parent_task_id": "OB-L5-S6",
   "outcome": "DONE",
   "base_sha": "c1bb7c9a55633f587f40fcca390bdcb51773f2dd",
-  "head_sha": "3489216acec5c1aed46e3fdf194315db38670b34",
-  "closed_at": "2027-01-02T12:34:28.390Z",
+  "head_sha": "47fa37613680d286737051cf1e6dfe60853eab25",
+  "closed_at": "2027-01-02T12:37:16.475Z",
   "children": [],
   "assets": [
     {
@@ -15,7 +15,7 @@
   ],
   "failures": [
     {
-      "ref": "hoanganh8389/open-backend:L-394",
+      "ref": "hoanganh8389/open-silk:L-394",
       "disposition": "verified"
     }
   ],

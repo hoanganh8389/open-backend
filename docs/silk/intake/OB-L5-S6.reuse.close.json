@@ -5,8 +5,8 @@
   "outcome": "DONE",
   "reason": "cùng repo: silk.find ra trust.artifact-integrity R02, kiem-ban-phat-hanh giữ luật (l394); khác repo (open-ketoan) NOT_FOUND ⇒ L-408 mở",
   "base_sha": "331b63ca4e034941f4e306150563b5fb2393deb3",
-  "head_sha": "56da8bdad4fcdd69111f0ce17ba4d42d3036126f",
-  "closed_at": "2027-01-02T12:36:50.605Z",
+  "head_sha": "47fa37613680d286737051cf1e6dfe60853eab25",
+  "closed_at": "2027-01-02T12:37:16.904Z",
   "children": [],
   "assets": [
     {
@@ -16,7 +16,7 @@
   ],
   "failures": [
     {
-      "ref": "hoanganh8389/open-backend:L-408",
+      "ref": "hoanganh8389/open-silk:L-408",
       "disposition": "opened"
     }
   ],
