@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Changed (public surface: 8 core names apps already import are declared; L-417) <!-- [2027-01-02 03:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 3 -->
+
+- **`docs/trust/be-mat-cong-khai.json` declares 8 names that open-cake / open-ketoan import (L-417):** `entity#listActivities`, `entity#logActivity`, `core/security/system-scope#registerSystemScopeReason`, `#withSystemScope`, `core/actions#SIGNED_IN`, `core/security/tenant-bind#withKnownTenant`, `web-shell/document-kit#SummaryLine`, `core/module-plan#planModules`. A signature change to any of them is now a breaking change that `be-mat --check` reports. No other entry changed; open-ketoan no longer imports `footer#openSilkLabel` (open-ketoan #3038).
+
 ### Fixed (a candidate review reads app imports or says it could not; L-417) <!-- [2027-01-02 03:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 -->
 
 - **`tools/candidate-review.mjs` (G22) runs `be-mat --check` only with both app checkouts (L-417).** Without `OPENSILK_CAKE_DIR` and `OPENSILK_KETOAN_DIR` (existing folders), be-mat reads no app import and could pass while apps import undeclared core names. The uar area is now `not_run` and names what is missing. Test: `packages/platform/test/l417-g22-app-dirs.test.mjs` (red before the fix).
