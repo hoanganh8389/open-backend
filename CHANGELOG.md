@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Changed (re-close receipts after a pin move inside the release window; L-435, OB-L5) <!-- [2027-01-02 08:20 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-435 -->
+
+- The three OB-L5-S6 close receipts are closed again under Platform `ad1ea42f` by the tool (test rerun, no hand edit): `silk.lanes --base v0.9.19 --require-close` goes from INVALID (3 × `TOOL_PIN_MISMATCH`) to PASS.
+- `PHASE-009 · 56` §8.3: moving the Platform pin inside the window means re-closing every close receipt of the window; the candidate review catches it otherwise. Failure Ledger L-435 (đường vòng · P1), with a proposal (not coded, after 0.9.20) that `TOOL_PIN_MISMATCH` print the re-close command per task.
+
 ### Fixed (Platform pin ad1ea42f: failure references under the new repo name resolve; L-409, OB-L5) <!-- [2027-01-02 08:11 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-409 -->
 
 - `packages/cli/inheritance.json` pins bizcity-platform `ad1ea42f` (#338): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as this repo (the canonical key stays `hoanganh8389/open-silk`), instead of UNKNOWN (`FAILURE_UNRESOLVED`). Test: the L-409 case in `packages/cli/test/ob-l5-lanes.test.mjs` (red on the old pin 43b3b3fb, green on ad1ea42f); Platform LN-30…LN-33. L-409 is marked đã sửa.
