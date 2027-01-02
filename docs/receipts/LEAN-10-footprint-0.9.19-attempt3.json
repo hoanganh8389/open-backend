@@ -1,0 +1,255 @@
+{
+ "schema": "lean10-footprint@1",
+ "preconditions": [
+  "A PostgreSQL server is already running and reachable with a role allowed to CREATE DATABASE; every install and every workload run gets a new empty database. PostgreSQL itself (one of the two services) is not measured here.",
+  "Node.js and npm are already installed (versions in machine). The core and CLI come from the published GitHub Release named in artifact, downloaded once and checked against the release digest and SHA256SUMS before the runs; every quick start line runs as written; each install is a new folder outside the repository that never reads a core checkout.",
+  "Installs share one npm cache filled by an uncounted priming install, so network speed does not change the footprint. Port 4100 on 127.0.0.1 is free; runs are sequential on one machine.",
+  "Install footprint: resident memory of the app process (Windows working set, elsewhere ps rss), read about 2 s after the quick start first authenticated CRUD; node_modules size of the app folder; database size (pg_database_size) at that moment.",
+  "Workload: the owner-approved PS-01 load (Q-STAB-2 A, 2026-12-18): seed_rows through the core import path, then rounds × concurrency on the golden module through runAction in one load process (no HTTP). Recorded: latency p50 / p95 / p99, error count, load-process RSS before and after the measured rounds, database size after.",
+  "Measured only: no footprint target is set. PS-01 latency limits count only on the linux-ref profile; on any other profile the numbers are published and not counted against any target. Other load on the machine is not controlled; other sessions on the shared PostgreSQL are sampled every 10 s during the runs and reported (concurrentDbActivity)."
+ ],
+ "generatedAt": "2027-01-01T15:58:23.773Z",
+ "version": "0.9.19",
+ "source": {
+  "commit": "b40b2953bd2c459ddf09336531808755f023ae56",
+  "dirty": false
+ },
+ "commands": [
+  "DATABASE_URL=postgres://owner:pass@127.0.0.1:5432/myapp npx --yes --package https://github.com/hoanganh8389/open-backend/releases/download/v0.9.19/bizcity-cli-0.9.19.tgz bizcity init myapp",
+  "cd myapp",
+  "npm install",
+  "node --env-file=.env ops.mjs migrate",
+  "node --env-file=.env ops.mjs install",
+  "node --env-file=.env ops.mjs bootstrap",
+  "unset DATABASE_URL",
+  "node --env-file=.env --env-file=.env.run main.mjs",
+  "curl http://127.0.0.1:4100/api/v1/system/health/ready",
+  "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<from .owner-signin.txt>\"}'",
+  "curl -X POST http://127.0.0.1:4100/api/v1/auth/change-password -H \"authorization: Bearer <accessToken>\" -H \"content-type: application/json\" -d '{\"currentPassword\":\"<from .owner-signin.txt>\",\"newPassword\":\"<your own>\"}'",
+  "curl -X POST http://127.0.0.1:4100/api/v1/auth/login -H \"content-type: application/json\" -d '{\"tenantCode\":\"main\",\"email\":\"owner@main.local\",\"password\":\"<your own>\"}'",
+  "curl -X POST http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\" -H \"idempotency-key: first-note-0001\" -H \"content-type: application/json\" -d '{\"title\":\"first note\"}'",
+  "curl http://127.0.0.1:4100/api/v1/hello/notes -H \"authorization: Bearer <new accessToken>\""
+ ],
+ "release": "v0.9.19",
+ "artifact": {
+  "source": "github-release",
+  "repo": "hoanganh8389/open-backend",
+  "tag": "v0.9.19",
+  "publishedAt": "2027-01-01T10:03:19Z",
+  "assets": [
+   {
+    "name": "bizcity-catalog-0.9.19.tgz",
+    "sha256": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7",
+    "releaseDigest": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7",
+    "sums": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7"
+   },
+   {
+    "name": "bizcity-cli-0.9.19.tgz",
+    "sha256": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4",
+    "releaseDigest": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4",
+    "sums": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4"
+   },
+   {
+    "name": "bizcity-contracts-0.9.19.tgz",
+    "sha256": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb",
+    "releaseDigest": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb",
+    "sums": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb"
+   },
+   {
+    "name": "bizcity-module-sdk-0.9.19.tgz",
+    "sha256": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082",
+    "releaseDigest": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082",
+    "sums": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082"
+   },
+   {
+    "name": "bizcity-platform-0.9.19.tgz",
+    "sha256": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917",
+    "releaseDigest": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917",
+    "sums": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917"
+   },
+   {
+    "name": "bizcity-server-0.9.19.tgz",
+    "sha256": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050",
+    "releaseDigest": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050",
+    "sums": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050"
+   },
+   {
+    "name": "bizcity-testing-0.9.19.tgz",
+    "sha256": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62",
+    "releaseDigest": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62",
+    "sums": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62"
+   },
+   {
+    "name": "bizcity-web-shell-0.9.19.tgz",
+    "sha256": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d",
+    "releaseDigest": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d",
+    "sums": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d"
+   },
+   {
+    "name": "release-manifest.json",
+    "sha256": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998",
+    "releaseDigest": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998",
+    "sums": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998"
+   },
+   {
+    "name": "sbom.cdx.json",
+    "sha256": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919",
+    "releaseDigest": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919",
+    "sums": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919"
+   }
+  ]
+ },
+ "machine": {
+  "profile": "windows-dev",
+  "os": "Windows_NT 10.0.26300 x64",
+  "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+  "cores": 16,
+  "memGb": 64,
+  "node": "v24.15.0",
+  "npm": "11.12.1",
+  "postgres": "16.15",
+  "superuserLogin": false
+ },
+ "countsAgainstTarget": false,
+ "services": {
+  "longRunning": [
+   "app",
+   "db"
+  ],
+  "oneShot": [
+   "backup",
+   "setup"
+  ],
+  "count": 2
+ },
+ "installs": {
+  "runs": [
+   {
+    "ok": true,
+    "totalS": 56.7,
+    "footprint": {
+     "appRssMb": 155.3,
+     "nodeModulesMb": 51.1,
+     "dbMb": 12.1
+    }
+   },
+   {
+    "ok": false,
+    "failedStep": "start-ready",
+    "error": "fetch failed"
+   },
+   {
+    "ok": true,
+    "totalS": 33.2,
+    "footprint": {
+     "appRssMb": 163.1,
+     "nodeModulesMb": 51.1,
+     "dbMb": 12.1
+    }
+   },
+   {
+    "ok": true,
+    "totalS": 26.8,
+    "footprint": {
+     "appRssMb": 163,
+     "nodeModulesMb": 51.1,
+     "dbMb": 12.1
+    }
+   },
+   {
+    "ok": true,
+    "totalS": 33.8,
+    "footprint": {
+     "appRssMb": 157.1,
+     "nodeModulesMb": 51.1,
+     "dbMb": 12.1
+    }
+   }
+  ],
+  "summary": {
+   "runs": 5,
+   "passed": 4,
+   "failed": 1,
+   "appRssMb": {
+    "median": 157.1,
+    "max": 163.1
+   },
+   "nodeModulesMb": {
+    "median": 51.1,
+    "max": 51.1
+   },
+   "dbMb": {
+    "median": 12.1,
+    "max": 12.1
+   }
+  }
+ },
+ "concurrentDbActivity": {
+  "samples": 32,
+  "busySamples": 0,
+  "databases": []
+ },
+ "workload": {
+  "name": "PS-01",
+  "approved": "owner 2026-12-18, Q-STAB-2 A",
+  "load": null,
+  "runs": [
+   {
+    "ok": false,
+    "error": "permission denied to set role \"oc_app\""
+   },
+   {
+    "ok": false,
+    "error": "permission denied to set role \"oc_app\""
+   },
+   {
+    "ok": false,
+    "error": "permission denied to set role \"oc_app\""
+   },
+   {
+    "ok": false,
+    "error": "permission denied to set role \"oc_app\""
+   },
+   {
+    "ok": false,
+    "error": "permission denied to set role \"oc_app\""
+   }
+  ],
+  "summary": {
+   "runs": 5,
+   "passed": 0,
+   "failed": 5,
+   "p50Ms": {
+    "median": null,
+    "max": null
+   },
+   "p95Ms": {
+    "median": null,
+    "max": null
+   },
+   "p99Ms": {
+    "median": null,
+    "max": null
+   },
+   "errors": {
+    "median": null,
+    "max": null
+   },
+   "rssBeforeMb": {
+    "median": null,
+    "max": null
+   },
+   "rssAfterMb": {
+    "median": null,
+    "max": null
+   },
+   "dbMb": {
+    "median": null,
+    "max": null
+   }
+  }
+ },
+ "notes": [
+  "FR07 attempt 3, the first measured run on v0.9.19 (OB-L4). Same setup as LEAN-10-footprint.json except the oc_app grant. Installs 4/5: install 2 failed at start-ready with fetch failed (L-418, open P0); the measuring tool kept no server log. Workload 0/5: permission denied to set role oc_app (measurement environment, see LEAN-10-footprint.json). CPU load min 41 %, median 85 %, max 100 %. Not read by the board; kept as evidence."
+ ]
+}

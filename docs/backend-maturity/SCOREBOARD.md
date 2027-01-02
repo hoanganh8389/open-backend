@@ -45,30 +45,34 @@ Product levels C0–C5 and stages M0–M5 are not the Silk maturity levels. Skip
 | LEAN-03 | M2 | OB-L2 | authenticated CRUD from a typed external JS client under a scoped policy, no admin secret on the client | PASS |
 | LEAN-04 | M2 | OB-L3 | collection change produces a reviewed migration; deploy never runs unsafe DDL silently | PASS |
 | LEAN-05 | M2 | OB-L4 | restart, backup and restore keep state and access rules | PASS |
-| LEAN-06 | M2 | OB-L2 | time to first backend and to first authenticated CRUD measured, preconditions stated | PASS |
+| LEAN-06 | M2 | OB-L2 | time to first backend and to first authenticated CRUD measured, preconditions stated | NOT_RUN |
 | LEAN-07 | M2 | OB-L0 | no duplicate core: reuse receipts for UAR, Entity, Action, View, Trust | PASS |
 | LEAN-08 | M5 | OB-L2 | an independent agent uses a canonical Silk with evidence | PASS |
 | LEAN-09 | M2 | OB-L3 | runtime denial across collection, record, storage, events, API and MCP, not only in the UI | PASS |
-| LEAN-10 | M4 | OB-L2 | required service count, resource footprint and workload measured and published | PASS |
+| LEAN-10 | M4 | OB-L2 | required service count, resource footprint and workload measured and published | NOT_RUN |
 
 A gate is PASS only when every check file it lists passes on current evidence; skipped, stale or not-run checks leave it NOT_RUN. Gates are not weighted in the score.
+
+Release-bound gates not PASS on the target release: LEAN-06 NOT_RUN (checks: every listed check PASS on current evidence; OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19); LEAN-10 NOT_RUN (checks: every listed check PASS on current evidence; LEAN-10-footprint.json: measured on a loaded machine (countsAgainstTarget: false), does not count against the target).
+
+Decisions applied: G15 FAIL on v0.9.19 (OB-L0 2027-01-01, L-394; computed NOT_RUN).
 
 M1 is open for: none.
 
 ## M2A Launchable Preview gates
 
-**Readiness 20 / 100 (2/10 PASS).** A gate passes only when every journey it lists has a valid `journey-evidence@1` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. A G gate takes its status from the source listed in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source stays NOT_RUN. G gates approved by owner on 2026-12-30. M2A is a sub-release gate, not a maturity stage.
+**Readiness 60 / 100 (6/10 PASS).** A gate passes only when every journey it lists has a valid `journey-evidence@1` record (published release, real PostgreSQL, consumer outside every repository — see [JOURNEYS.md](JOURNEYS.md), an OB-L2 draft awaiting the owner's review) and every gate it maps to passes. A G gate takes its status from the source listed in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source stays NOT_RUN. G gates approved by owner on 2026-12-30. M2A is a sub-release gate, not a maturity stage.
 
 | Gate | Lane | What | Maps to | Journey | Scorable | Status | Why |
 |---|---|---|---|---|---|---|---|
 | FR01 | OB-L1 | pinned artifact clean install, signature / sha256 / manifest / SBOM verified, no source checkout | G01, LEAN-01 | J01 | yes | PASS | every journey record valid and every mapped gate PASS |
 | FR02 | OB-L1 | one documented bootstrap route; long-running services = app runtime + PostgreSQL; no mandatory ERP or external service | LEAN-02, LEAN-07, LEAN-10, G15 | J01 | yes | FAIL | G15 FAIL |
-| FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | yes | FAIL | J02, J05 FAIL |
-| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | FAIL | J04, J05 FAIL |
-| FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | yes | FAIL | J02, J04 FAIL |
-| FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | yes | FAIL | J06 FAIL |
-| FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | yes | FAIL | J04 FAIL |
-| FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | yes | NOT_RUN | G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
+| FR03 | OB-L1 | secure first admin, real users and roles, session expiry / revoke, no admin secret on the client | G03, G04, LEAN-09 | J02, J05 | yes | PASS | every journey record valid and every mapped gate PASS |
+| FR04 | OB-L1 | typed collection CRUD on real PostgreSQL, scope A/B denial, protected data blocked, idempotency where required | G02, G04, G05, G06, G07, LEAN-03, LEAN-04, LEAN-09 | J03, J04, J05 | yes | PASS | every journey record valid and every mapped gate PASS |
+| FR05 | OB-L2 | console on the live API and an external JS / HTTP consumer, with tested guides | G08, G09, LEAN-03 | J02, J04 | yes | PASS | every journey record valid and every mapped gate PASS |
+| FR06 | OB-L1 | restart keeps data and access rules; doctor; start applies no migration (restart subset of LEAN-05, not backup / restore) | G01, G05, G07, LEAN-05 | J06 | yes | PASS | every journey record valid and every mapped gate PASS |
+| FR07 | OB-L4 | time and footprint measured on >= 5 fresh installs; target pending owner approval; every failure reported | LEAN-06, LEAN-10 | J01, J04 | yes | NOT_RUN | LEAN-06: NOT_RUN; LEAN-10: NOT_RUN |
+| FR08 | OB-L4 | core reused, no new release-affecting debt or regression; Trust / UAR / T09 reviewed; impacted connected apps checked | G19, G22, G23, G24, LEAN-07 | — | yes | FAIL | G19 FAIL |
 | FR09 | OB-L4 | one verified Silk retrieval and use receipt inside the journey (not the M5 independence claim) | LEAN-08 | J07 | yes | PASS | every journey record valid and every mapped gate PASS |
 | FR10 | OB-L0 | candidate approved, README steps tested, preview limits stated, evidence fresh | G23, G24 | — | yes | NOT_RUN | G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey |
 

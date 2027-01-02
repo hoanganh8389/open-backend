@@ -1,0 +1,168 @@
+{
+  "schema": "journey-evidence@1",
+  "journey": "J07",
+  "stepsHash": "f8252bae89e169801852d3ec428bb668d787b13700c82593db777837964e3727",
+  "measuredAt": "2027-01-01T15:13:24.820Z",
+  "artifact": {
+    "source": "github-release",
+    "repo": "hoanganh8389/open-backend",
+    "tag": "v0.9.19",
+    "publishedAt": "2027-01-01T10:03:19Z",
+    "assets": [
+      {
+        "name": "bizcity-catalog-0.9.19.tgz",
+        "sha256": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7",
+        "releaseDigest": "64436d8b0866f3dc2002a9637c26895269b67d17ed2010d68f7fe79aef77e9f7"
+      },
+      {
+        "name": "bizcity-cli-0.9.19.tgz",
+        "sha256": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4",
+        "releaseDigest": "7f7c8ab9d96c3fc767178c8649be149897b79af8550cf32a61ae2794aa51d2f4"
+      },
+      {
+        "name": "bizcity-contracts-0.9.19.tgz",
+        "sha256": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb",
+        "releaseDigest": "ded1f14ee7d273f2875087748287b8fd9dc913658176ebdbc7553924ba0703fb"
+      },
+      {
+        "name": "bizcity-module-sdk-0.9.19.tgz",
+        "sha256": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082",
+        "releaseDigest": "ec5bbaa5cae9c0e83024b9aaeb73cbe94eaa311033dd73b12ed7b58b98ab8082"
+      },
+      {
+        "name": "bizcity-platform-0.9.19.tgz",
+        "sha256": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917",
+        "releaseDigest": "075a8eec505c6ad0d87c690d22793b1541b9ef9b21a9fc6a6259c0e346457917"
+      },
+      {
+        "name": "bizcity-server-0.9.19.tgz",
+        "sha256": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050",
+        "releaseDigest": "0c238d4e15874a51ff9aa17a7d92616918c6be5df55c48173da1534522996050"
+      },
+      {
+        "name": "bizcity-testing-0.9.19.tgz",
+        "sha256": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62",
+        "releaseDigest": "2da22bf273f6e2fbde49a7cd8ee20ca82c1113d0c3bedaa1ff0cc5e0b9165d62"
+      },
+      {
+        "name": "bizcity-web-shell-0.9.19.tgz",
+        "sha256": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d",
+        "releaseDigest": "be090d097da59e0a4232c1e3d34ef00070cc28448d9e258eb9c207087fa2172d"
+      },
+      {
+        "name": "migration-app-receipt.json",
+        "sha256": "1ed1933be417cbc71da5116163b91ad3270124f8d97b19ffaa944650c3edc5f6",
+        "releaseDigest": "1ed1933be417cbc71da5116163b91ad3270124f8d97b19ffaa944650c3edc5f6"
+      },
+      {
+        "name": "release-manifest.json",
+        "sha256": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998",
+        "releaseDigest": "c69551247734e520e2ce7dc1ec7549403b6330984c65211e3c7ff47783e97998"
+      },
+      {
+        "name": "release-manifest.json.sig",
+        "sha256": "44b3a021fed095008428534bb4c25eebbc3fd842784ec8aa0042a62c52e3a213",
+        "releaseDigest": "44b3a021fed095008428534bb4c25eebbc3fd842784ec8aa0042a62c52e3a213"
+      },
+      {
+        "name": "sbom.cdx.json",
+        "sha256": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919",
+        "releaseDigest": "7bd388d1f386f11380ca089312f5daeb5d1fcf5fd94e5e3a23e4cdf05005b919"
+      },
+      {
+        "name": "SHA256SUMS",
+        "sha256": "69a5fb8c5d635f4e4750dbaf36b87653d0398712e02bf3d5d06edd965b0ef719",
+        "releaseDigest": "69a5fb8c5d635f4e4750dbaf36b87653d0398712e02bf3d5d06edd965b0ef719"
+      }
+    ]
+  },
+  "source": {
+    "commit": "5db6a99c787147e49211699237b61c22ea0bd0b9",
+    "dirty": false,
+    "runner": "tools/journey-run.mjs",
+    "consumerScript": "tools/journey-consumer.mjs"
+  },
+  "consumer": {
+    "mode": "container",
+    "outsideRepo": true,
+    "coreCheckout": false,
+    "image": "node:24.15.0-bookworm",
+    "how": "one container with nothing mounted; this journey ran as its own `node consumer.mjs` process; PostgreSQL in a separate fresh container"
+  },
+  "machine": {
+    "os": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "arch": "x64",
+    "node": "v24.15.0",
+    "cpu": "11th Gen Intel(R) Core(TM) i9-11950H @ 2.60GHz",
+    "cores": 16,
+    "postgres": "16.15",
+    "postgresImage": "postgres:16-alpine",
+    "dbRole": "superuser=false createrole=true bypassrls=false",
+    "host": "Windows_NT 10.0.26300 (Docker Desktop)"
+  },
+  "steps": [
+    {
+      "id": "retrieve",
+      "status": "pass",
+      "checks": {
+        "catalogAtTag": true,
+        "silkInCatalog": true,
+        "fileDownloaded": true
+      },
+      "detail": "docs/silk/trust.effect-uniqueness.silk.md at v0.9.19: 3157 bytes",
+      "ms": 1149
+    },
+    {
+      "id": "verify-digest",
+      "status": "pass",
+      "checks": {
+        "refParses": true,
+        "digestMatches": true
+      },
+      "detail": "sha256 3160a67ba318f501… vs reference 3160a67ba318f501…",
+      "ms": 1
+    },
+    {
+      "id": "use",
+      "status": "pass",
+      "checks": {
+        "firstCreated": true,
+        "resendSameEffect": true,
+        "oneRow": true,
+        "receiptNamesRef": true
+      },
+      "detail": "create 200, resend 200, same id true, rows 1",
+      "ms": 1043
+    },
+    {
+      "id": "wrong-digest-refused",
+      "status": "pass",
+      "refused": true,
+      "checks": {
+        "refusedWrongDigest": true,
+        "noReceiptForIt": true
+      },
+      "detail": "one hex digit of the digest changed: not used, no receipt written",
+      "ms": 1
+    }
+  ],
+  "result": "pass",
+  "notes": [
+    "Silk reference handed to the consumer, computed from git v0.9.19:docs/silk (repository tag object); the consumer downloads the file from GitHub and compares"
+  ],
+  "receipt": {
+    "schema": "journey-silk-reuse@1",
+    "journey": "J07",
+    "reused_assets": [
+      "hoanganh8389/open-silk:trust.effect-uniqueness@0.1.0#sha256:3160a67ba318f501b240c8fb9e3f65108b2a8c405edc91d37f2f75f8dcfa4ed1"
+    ],
+    "rule": "R01",
+    "how": "POST /api/v1/hello/notes twice with the same Idempotency-Key; oracle: same id back and one row listed",
+    "result": {
+      "first": 200,
+      "resend": 200,
+      "sameId": true,
+      "rows": 1
+    }
+  }
+}
