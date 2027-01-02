@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the tarball-app source-archive route names the current release; L-394) <!-- [2027-01-02 07:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
+
+- **`templates/tarball-app/README.md`, "the same instance without init"** still downloaded the v0.9.18 source archive and unpacked `open-backend-0.9.18/`. It now names 0.9.19. The quick-start pin reader (`tools/ghim-quickstart.mjs`, used by `kiem-ban-phat-hanh`) also reads source-archive URLs and the folder they unpack to, so a release with a stale archive route fails the release check. Test: `packages/cli/test/l394-quickstart-pins.test.mjs`.
+
 ### Fixed (a candidate review reads app imports or says it could not; L-417) <!-- [2027-01-02 03:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 -->
 
 - **`tools/candidate-review.mjs` (G22) runs `be-mat --check` only with both app checkouts (L-417).** Without `OPENSILK_CAKE_DIR` and `OPENSILK_KETOAN_DIR` (existing folders), be-mat reads no app import and could pass while apps import undeclared core names. The uar area is now `not_run` and names what is missing. Test: `packages/platform/test/l417-g22-app-dirs.test.mjs` (red before the fix).
