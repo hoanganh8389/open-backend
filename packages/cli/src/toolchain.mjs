@@ -17,7 +17,9 @@ import { canonical, coreVersionOf, git, remoteIs } from './upgrade.mjs';
 export const TOOL_STATES = Object.freeze(['OK', 'NOT_FOUND', 'LIBRARY_ONLY', 'INVALID', 'INCOMPLETE', 'BUDGET_TOO_SMALL', 'INDEX_STALE', 'DUPLICATES', 'REVIEW', 'DRIFT',
   'NOT_BUSINESS', 'COVERED', 'MISSING', 'UNKNOWN', 'NO_OP', 'IMPACTED', 'UNSUPPORTED', 'UNAVAILABLE', 'FAILED',
   // [2026-12-16 01:24 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05b — trạng thái của intake.gate (bizcity_native_intake_gate@1)
-  'PASS', 'FAIL', 'BLOCKED']);
+  'PASS', 'FAIL', 'BLOCKED',
+  // [2027-01-02 01:57 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — silk.lanes (bizcity_lane_report@1): no child task in scope is its own state, not UNKNOWN
+  'NO_TASKS']);
 const MARKER = '.opensilk-cache.json';
 const ID = /^[a-z0-9][a-z0-9.-]{0,99}$/;
 const fail = (code, message, { remedy, exit = 1, details } = {}) => Object.assign(new Error(message), { code, remedy, exit, details });
