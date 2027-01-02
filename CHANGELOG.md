@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
+
+- **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
+
 ### Fixed (`tool run silk.lanes` showed UNKNOWN for a report that said NO_TASKS; OB-L5) <!-- [2027-01-02 01:57 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
 
 - `packages/cli/src/toolchain.mjs › TOOL_STATES` lacked `NO_TASKS` (bizcity_lane_report@1), so the header of `bizcity tool run silk.lanes` read UNKNOWN when no child task was in scope. It now shows NO_TASKS, which is not PASS and not UNKNOWN. An unknown word still maps to UNKNOWN. The CLI README lists the intake / lane states (PASS · FAIL · BLOCKED · NO_TASKS). Test: `packages/cli/test/ob-l5-tool-state.test.mjs`.
