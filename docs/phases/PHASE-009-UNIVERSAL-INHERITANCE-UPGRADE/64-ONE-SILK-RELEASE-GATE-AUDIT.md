@@ -139,10 +139,26 @@ Merged so far (each with a red test first; numbers are first runs, local, CI bil
 | 3a | bizcity-platform #335 (`08dff722`) | kpi counts squash PRs; `DECISION_NOT_IN_GIT` warning | silk 317, npm test exit 0 |
 | 4a | open-backend #1403 (`0948e3f6`) | pin 08dff722; `intake.close`, `silk.lanes` in `bizcity tool run` | gate 44 PASS · SKIP 0 |
 | 4b-p | bizcity-platform #336 (`78ae1f41`) | managed AGENTS block teaches sub-agent lanes (only when a task is split) | lanes 29, npm test exit 0 |
-| 4b | open-backend #1407 (open) | pin 78ae1f41; starter ships AGENTS.md / PR template / docs/silk; doctor `agents-block`, `tooling` | gate pending |
+| 4b | open-backend #1407 (`fb2a3c74`) | pin 43b3b3fb (after bizcity-platform #337, display names `open-backend`); starter ships AGENTS.md / PR template / docs/silk; doctor `agents-block`, `tooling` | gate 43 PASS · SKIP 0 |
+| 5a | open-backend #1417 (`fbe9c193`) | `candidate-review@1` gets the `silk` area (window from the last published tag; the list must reach past it; an open P0 of the window blocks, P1–P3 are listed) | CR-S0…S9; gate 43 PASS (Node v24.24.0, L-391) |
+| 5b | open-backend #1419 (`c57a6b1d`) | `kiem-ban-phat-hanh` refuses a version after 0.9.19 without a final all-pass review of the manifest commit | KBP-R0…R6 + version cases; gate 43 PASS |
+| — | open-backend #1430 (`6f4bde84`, replaces #1420) | `bizcity tool run` header shows NO_TASKS as itself | ob-l5-tool-state; gate 43 PASS |
+| — | open-backend #1400 (`425905d3`) | this audit, ledger rows L-400…403, L-405, L-406 | gate 43 PASS |
+| — | open-backend #1429 (`b71106b9`) | L-407: `kiem-uif` prints the failing sub-check's own reason and time | l407-uif-fail-reason; gate 44 PASS |
+| 5c | open-backend (this PR) | release rule and runbook in [56 §8](56-SILK-COMPLETION-GATE.md); SG16–SG18 map in §7.1 | docs only |
 | — | open-cake #78 (open, owner review) | `docs/silk/gate.json › business_paths` | shadow: #75 9 → 42 signals |
 
 Origin of this lane's own work: **bootstrap / retrospective**, not native (the mechanism did not exist when the work started). From 4b on, the lane's next tasks open intake receipts with `--parent`.
+
+### 7.1 SG16–SG18 after step 5 (2027-01-02, local tests; CI billing-locked)
+
+<!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c — SG16–SG18 map, evaluated on main b71106b9 -->
+
+| Case | Status | Where it is tested | Gap |
+|---|---|---|---|
+| SG16 · a scoped task without evidence or a stale receipt ⇒ the release check fails | **covered (maintainer path)** | KBP-R1 (no review), KBP-R2 (review of another commit = stale), KBP-R3 (draft only), KBP-R4 (an area fails, or silk missing); CR-S3 (lane tree FAIL / UNKNOWN), CR-S4 (a part not measured ⇒ not_run), CR-S7 (PR list short of the window) | the user-facing `opensilk release check` does not read reviews (by design: maintainer path only) |
+| SG17 · all scoped gates PASS, receipt on the right SHA ⇒ eligible, waits for the owner | **covered** | KBP-R5 (final all-pass ⇒ no error), CR-S1 (clean ⇒ pass); owner sign-off stays G23 `approvalStatus` (owner only) | the reviewer's attestation is human; no agent writes a final review |
+| SG18 · tooling / instructions overridden or old on a consumer ⇒ reported; the gate is not PASS when required | **partial** | doctor `agents-block` (other block ⇒ warn), doctor `tooling` (pinned tool missing ⇒ warn, never pass); CR-S6 (no tool header ⇒ UNKNOWN ⇒ not_run at release) | on consumers the doctor only warns; making it block is the ecosystem rollout of brief §4.4, a proposal for the owner |
 
 ### Step 5 plan — release refuses a candidate without a passing review (code after agreement with OB-R and OB-L4)
 

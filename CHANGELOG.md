@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Added (release rule and runbook for One Silk & Failure Ledger; SG16–SG18 map; OB-L5 5c) <!-- [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c -->
+
+- `PHASE-009 · 56` §8: the release rule in one place: the window starts at the last published tag (pre-release included), the parts of the `silk` area, UNKNOWN blocks, only an open P0 ledger row opened in the window blocks (P1–P3 are listed), and the runbook from `candidate-review` to `kiem-ban-phat-hanh`. `candidate-review.mjs` and `kiem-ban-phat-hanh.mjs` point to it.
+- `PHASE-009 · 64` §7: progress of steps 4b–5c and the SG16–SG18 map (SG16, SG17 covered on the maintainer path; SG18 partial: consumers only warn, blocking there is a proposal for the owner).
+
 ### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
 
 - **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
