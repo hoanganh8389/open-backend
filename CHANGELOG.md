@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Added (the console reminds the default primary seat policy; after L-432, OB-L0 approved 2027-01-02) <!-- [2027-01-02 09:20 PM Johnny Chu - Chu Hoàng Anh] OB-L4 console-notes -->
+
+- A collection made in the console always declares `access`, so with the default primary seat policy a user whose only role is the sign-in role (not an admin) sees none of its rows (L-432). While the app keeps that default, `core.migrations.plan` and `core.migrations.draft` return one reminder in `notes[]`, and the generated `<table>.collection.mjs` carries it as a comment under its header. An app that called `definePrimarySeatPolicy` is not reminded. `plan` gains a `notes` field (additive).
+- New read-only `primarySeatPolicyIsDefault()` in `@bizcity/platform/core/workspace/seats` (no decision changes); the console's line is `consoleSeatNotes()` / `PRIMARY_SEAT_NOTE` in `core/migration-console`.
+- Tests: `packages/platform/test/console-primary-seat-note.test.mjs` (red before the change), `packages/server/test/lf09-console-migrations.test.mjs`.
+
 ### Fixed (two stale tests from the G19 rerun; L-433, L-434) <!-- [2027-01-02 07:49 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-433 L-434 -->
 
 - `rls-system-role-lifecycle.test.mjs` reads what is pending from 0042 on from the core migration folder instead of a fixed list, so a later core migration (0043 now) no longer breaks it (L-433).

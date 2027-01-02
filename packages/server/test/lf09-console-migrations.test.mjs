@@ -102,6 +102,8 @@ test('real path: 404 / FORBIDDEN / step-up; draft = CLI draft; dev files; stale 
   assert.equal(p.status, 200, JSON.stringify(p.error));
   assert.deepEqual([p.data.profile, p.data.applyAvailable, p.data.writeFilesAvailable, p.data.pending, p.data.drafts, p.data.blocked, p.data.command],
     ['dev', true, true, [], [], false, 'bizcity migrate apply']);
+  // [2027-01-02 09:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 console-notes — plan / draft / collection file remind the default primary seat policy (after L-432)
+  assert.deepEqual(p.data.notes.map((n) => /definePrimarySeatPolicy\(\(\) => 'tenant'\)/.test(n)), [true], 'the fixture keeps the default primary seat policy ⇒ plan reminds it');
 
   // step-up, then a draft that writes nothing
   const noPw = await call(owner, 'POST', DRAFT, { collection: SPEC });
@@ -116,6 +118,8 @@ test('real path: 404 / FORBIDDEN / step-up; draft = CLI draft; dev files; stale 
   const SV = await import('../dist/index.js');
   const [cli] = await SV.draftEntityMigration([previewCollection(MC.collectionInput(MC.CollectionSpec.parse(SPEC)))]);
   assert.deepEqual(d0.data.statements, cli.statements, 'console draft = CLI draft');
+  assert.deepEqual(d0.data.notes, [...cli.notes, ...MC.consoleSeatNotes()], 'draft notes = the diff notes + the seat reminder'); // [2027-01-02 09:17 PM Johnny Chu - Chu Hoàng Anh] OB-L4 console-notes — plan / draft / collection file remind the default primary seat policy (after L-432)
+  assert.match(d0.data.code.split('\n')[1], /^\/\/ Note: .*definePrimarySeatPolicy/, 'the collection file carries the reminder under its header');
   assert.deepEqual(readdirSync(mig), [], 'write not asked ⇒ no file');
   assert.equal(getEntity('lf9c.item'), undefined, 'a draft declares nothing in the running server (no phantom collection)');
 

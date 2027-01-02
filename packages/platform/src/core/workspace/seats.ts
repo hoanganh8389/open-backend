@@ -60,6 +60,12 @@ let primaryPolicy = defaultPolicy;
  * @bizcity-role GRD CTR
  */
 export function definePrimarySeatPolicy(policy: PrimaryPolicy | null): void { primaryPolicy = policy ?? defaultPolicy; }
+// [2027-01-02 09:19 PM Johnny Chu - Chu Hoàng Anh] OB-L4 console-notes (after L-432) — read-only: true while the app kept the default ('none'), so the console can remind it; changes no decision.
+/**
+ * Whether the primary seat policy is still the default (no app called {@link definePrimarySeatPolicy}, or it passed null). Read only.
+ * @bizcity-role GRD
+ */
+export function primarySeatPolicyIsDefault(): boolean { return primaryPolicy === defaultPolicy; }
 
 const sha = (x: unknown): string => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 24);
 /** Role key without the engine's `system:` prefix (`tenant:<id>` stays). */
