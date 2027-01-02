@@ -102,6 +102,13 @@
       "vi_sao": "chủ packages/web-shell/** (LANES §6, 2026-11-30)"
     },
     {
+      "tep": "packages/web-shell/src/error-badge.tsx",
+      "lane": "I",
+      "nguoi": null,
+      "github": null,
+      "vi_sao": "chủ packages/web-shell/** (LANES §6, 2026-11-30)"
+    },
+    {
       "tep": "packages/web-shell/src/evidence.tsx",
       "lane": "I",
       "nguoi": null,

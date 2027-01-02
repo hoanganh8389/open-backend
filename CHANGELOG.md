@@ -9,6 +9,27 @@
 - `--check` prints one information line, "ĐÃ GHI mà app hiện không import: N"; it does not fail the check. The record `docs/trust/be-mat-cong-khai.json` is unchanged.
 - Tests: `packages/platform/test/l419-be-mat-ghi-diff.test.mjs` (red before the fix).
 
+### Changed (public surface: 8 core names apps already import are declared; L-417) <!-- [2027-01-02 03:37 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 3 -->
+
+- **`docs/trust/be-mat-cong-khai.json` declares 8 names that open-cake / open-ketoan import (L-417):** `entity#listActivities`, `entity#logActivity`, `core/security/system-scope#registerSystemScopeReason`, `#withSystemScope`, `core/actions#SIGNED_IN`, `core/security/tenant-bind#withKnownTenant`, `web-shell/document-kit#SummaryLine`, `core/module-plan#planModules`. A signature change to any of them is now a breaking change that `be-mat --check` reports. No other entry changed; open-ketoan no longer imports `footer#openSilkLabel` (open-ketoan #3038).
+
+### Fixed (a candidate review reads app imports or says it could not; L-417) <!-- [2027-01-02 03:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 -->
+
+- **`tools/candidate-review.mjs` (G22) runs `be-mat --check` only with both app checkouts (L-417).** Without `OPENSILK_CAKE_DIR` and `OPENSILK_KETOAN_DIR` (existing folders), be-mat reads no app import and could pass while apps import undeclared core names. The uar area is now `not_run` and names what is missing. Test: `packages/platform/test/l417-g22-app-dirs.test.mjs` (red before the fix).
+
+### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
+
+- **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
+
+### Added (audit: One Silk and Failure Ledger across sub-agents and the release) <!-- [2027-01-01 06:13 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/64-ONE-SILK-RELEASE-GATE-AUDIT.md`: baseline of Business / Trust Silk, Failure Ledger, native intake and Silk gate outcomes for open-backend, open-ketoan, open-kiot and open-cake, thirteen failure modes replayed (PROVEN / UNKNOWN with the command for each), and the test files that run outside `kiem:truoc-merge`. Documentation only; no gate, tag or release changed.
+- Failure Ledger: L-400 (managed AGENTS blocks and the Platform pin drift apart), L-401 (no parent / child / close record for sub-agent work), L-402 (the release path runs no Silk / intake / ledger gate), L-403 (Silk decisions live only in the PR body; squash PRs are not counted), L-405 (a large business PR gets only 9 signals, and MISSING PRs merge with no blocking path). All open, lane OB-L5. L-404 is not used: the ledger tests use it as a fictional orphan id.
+
+### Fixed (`tool run silk.lanes` showed UNKNOWN for a report that said NO_TASKS; OB-L5) <!-- [2027-01-02 01:57 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE -->
+
+- `packages/cli/src/toolchain.mjs › TOOL_STATES` lacked `NO_TASKS` (bizcity_lane_report@1), so the header of `bizcity tool run silk.lanes` read UNKNOWN when no child task was in scope. It now shows NO_TASKS, which is not PASS and not UNKNOWN. An unknown word still maps to UNKNOWN. The CLI README lists the intake / lane states (PASS · FAIL · BLOCKED · NO_TASKS). Test: `packages/cli/test/ob-l5-tool-state.test.mjs`.
+
 ### Added (the merge gate runs the tests related to the change, report-only; L-424) <!-- [2027-01-01 10:52 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 -->
 
 - **`kiem-test-lien-quan` in `kiem:truoc-merge` (L-424).** A root `bizcity.test.json` declares the repo's test roots (the G19 candidate-suite folders). `tools/kiem-test-lien-quan.mjs --base <ref>` runs `bizcity-test run --select --shadow-since <ref> --impact` and prints how many files were selected, deferred and failed, with the time; deferred files are unknown, not passed. When the proposal is the full suite (a global change such as a lockfile, a package.json or the config itself, or a proposal that is not confident) it runs nothing and exits 3; the gate shows that as "CHƯA CHẠY (báo, không chặn)" with the line "chưa chạy: thay đổi toàn cục, cần bộ đầy đủ (N tệp) — chạy ở kiem-ban-phat-hanh qua biên nhận G19", in the report bucket, not as SKIP or ĐẠT (gate fields `chuaChay`, `inKhiBao`). The merge rule stays FAIL 0 / SKIP 0; the full suite is required at release (L-423). The gate entry reports only (`muc: 'bao'`) until its timing is measured on a few PRs. Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
@@ -38,6 +59,10 @@
 - **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
 
 <!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
+### Fixed (a red kiem-uif sub-check shows its own reason and time in the gate log; L-407, OB-L5) <!-- [2027-01-02 01:38 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-407 -->
+
+- `kiem-uif` prints the red **root** checks last, right above the verdict, each with its own reason and run time (`✗ đỏ gốc UIF-C8.record (240012 ms): hết giờ sau 240 s …`). The merge gate keeps only the last 8 lines of a failing tool; before this, UIF-C15.coverage (red only because C8 was red) filled that tail and C8's timeout was not visible (#1414). `tools/lib/db-suite.mjs › runSuite` returns `ms` for PASS and FAIL. No timeout or threshold changed. Test: `packages/platform/test/l407-uif-fail-reason.test.mjs`.
+
 ### Changed (maturity board: release candidate declared)
 
 - **The maturity board names the published candidate (lane R).** `docs/backend-maturity/rubric.json` `gGates.candidate` = commit 23dff22d (tag v0.9.19, by lane R, 2027-01-01). G19 now reads `docs/receipts/candidate/23dff22d3b8e.json` and is FAIL (its pre-merge gate run has 1 blocking failure); G22, G23, G24 stay NOT_RUN (no candidate review, no owner approval recorded); FR08 is FAIL; the board stays 40 / 100 and M2A readiness stays 60.
