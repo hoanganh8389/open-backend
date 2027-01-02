@@ -24,7 +24,7 @@ import { currentRequest } from '../core/request-context.js';
 import { traceDbQuery } from '../core/tracing.js';
 // [2026-11-29 02:49 PM Johnny Chu - Chu Hoàng Anh] S006-I1-2 — Bàn soi (ADR-0006): câu SQL theo nơi gọi, chỉ trong bộ nhớ; tắt ⇒ trả về ngay
 import { inspectDbQuery } from '../inspect/collector.js';
-import { DB_TIMEOUT_CODE, runtimePoolTimeouts, withDbTimeout } from './timeouts.js';
+import { DB_TIMEOUT_CODE, runtimePoolTimeouts, settledWithin, SHUTDOWN_GRACE_MS, withDbTimeout } from './timeouts.js';
 import { endSystemPools } from './system-pool.js';
 import { currentSiteId, DEFAULT_SITE_ID, endAllSitePools, guardPoolClient, LAZY_POOL, poolOf, registerSitePool, watchPoolErrors } from './site.js';
 import { provideCapability } from '../core/capabilities.js';
@@ -192,5 +192,8 @@ export function toNumber(value: string | number | null | undefined): number {
  * @bizcity-role DAT RNT
  */
 export async function closeDb(): Promise<void> {
-  await db.destroy();
+  // [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 — bounded: a connection busy on a frozen server kept db.destroy() (pool.end) waiting forever
+  if (await settledWithin(db.destroy(), SHUTDOWN_GRACE_MS)) return;
+  const l = await import('../core/logger.js').catch(() => null);
+  l?.writeSync('warn', { evt: 'bizcity.db.close_abandoned', graceMs: SHUTDOWN_GRACE_MS, msg: 'Đóng pool CSDL quá hạn — bỏ kết nối còn bận (CSDL không trả lời) và đi tiếp' }, { service: 'api' });
 }

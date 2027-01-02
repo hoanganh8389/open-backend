@@ -42,7 +42,8 @@ test('AT-33 ① bộ phát hành tự kiểm ĐẠT; manifest đúng commit, đ�
   assert.equal(JSON.parse(ok.stdout).signature.state, 'UNSIGNED');
   const unsigned = cli(A, '--json', '--chua-mig', '--chua-g19');
   assert.equal(unsigned.status, 1, unsigned.stdout + unsigned.stderr);
-  assert.deepEqual(JSON.parse(unsigned.stdout).errors, ['release signature required from 0.9.1 on: UNSIGNED — no release-manifest.json.sig']);
+  // [2027-01-01 10:48 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5b — after 0.9.19 the signed check also refuses a candidate with no review; this case is about the signature only
+  assert.deepEqual(JSON.parse(unsigned.stdout).errors.filter((e) => !/candidate review|^no candidate review|draft review/.test(e)), ['release signature required from 0.9.1 on: UNSIGNED — no release-manifest.json.sig']);
   const m = JSON.parse(readFileSync(path.join(A, 'release-manifest.json'), 'utf8'));
   assert.equal(m.schema, 'bizcity_release_manifest@1');
   assert.equal(m.version, VER);

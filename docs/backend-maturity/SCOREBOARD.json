@@ -974,8 +974,8 @@
     },
     {
       "id": "LEAN-10",
-      "status": "PASS",
-      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: 5 run(s) ok on v0.9.19",
+      "status": "NOT_RUN",
+      "why": "checks: every listed check PASS on current evidence; LEAN-10-footprint.json: measured on a loaded machine (countsAgainstTarget: false), does not count against the target",
       "checks": [
         "packages/cli/test/lean10-footprint.test.mjs",
         "packages/cli/test/lean02-runtime.test.mjs"
@@ -983,8 +983,8 @@
       "receipts": [
         {
           "file": "docs/receipts/LEAN-10-footprint.json",
-          "status": "PASS",
-          "why": "5 run(s) ok on v0.9.19"
+          "status": "NOT_RUN",
+          "why": "measured on a loaded machine (countsAgainstTarget: false), does not count against the target"
         }
       ]
     }
@@ -1052,38 +1052,38 @@
     },
     {
       "id": "G19",
-      "status": "NOT_RUN",
-      "why": "<candidate>.json: no candidate commit declared",
+      "status": "FAIL",
+      "why": "23dff22d3b8e.json: kiem:truoc-merge failed: kiem-truoc-merge (tat-ca): FAIL chặn 1 · SKIP 0 · PASS 42 · báo hỏng 1 — KHÔNG ĐẠT",
       "source": "receipt"
     },
     {
       "id": "G22",
       "status": "NOT_RUN",
-      "why": "<candidate>.review.json: no candidate commit declared",
+      "why": "23dff22d3b8e.review.json: draft review present (23dff22d3b8e.review.draft.json), not final",
       "source": "receipt"
     },
     {
       "id": "G23",
       "status": "NOT_RUN",
-      "why": "no candidate commit declared",
+      "why": "no owner approval recorded",
       "source": "approval"
     },
     {
       "id": "G24",
       "status": "NOT_RUN",
-      "why": "evidence is fresh for the candidate: NOT_RUN (<candidate>.json: no candidate commit declared); README steps are tested: NOT_RUN (OB09-R2-quickstart.json: no target release; LF-05-run3.json: no target release); preview limits are stated: PASS (6 limit(s) stated as declared)",
+      "why": "evidence is fresh for the candidate: PASS (23dff22d3b8e.json: receipt measured on the candidate 23dff22d3b8e); README steps are tested: NOT_RUN (OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19; LF-05-run3.json: measured on the source tree (0.9.19), not on the published v0.9.19); preview limits are stated: PASS (6 limit(s) stated as declared)",
       "source": "parts",
       "parts": [
         {
           "claim": "evidence is fresh for the candidate",
-          "status": "NOT_RUN",
-          "why": "<candidate>.json: no candidate commit declared",
+          "status": "PASS",
+          "why": "23dff22d3b8e.json: receipt measured on the candidate 23dff22d3b8e",
           "source": "receipt"
         },
         {
           "claim": "README steps are tested",
           "status": "NOT_RUN",
-          "why": "OB09-R2-quickstart.json: no target release; LF-05-run3.json: no target release",
+          "why": "OB09-R2-quickstart.json: measured on v0.9.18, target v0.9.19; LF-05-run3.json: measured on the source tree (0.9.19), not on the published v0.9.19",
           "source": "receipt"
         },
         {
@@ -1150,13 +1150,13 @@
       {
         "id": "FR07",
         "status": "NOT_RUN",
-        "why": "LEAN-06: NOT_RUN",
+        "why": "LEAN-06: NOT_RUN; LEAN-10: NOT_RUN",
         "scorable": true
       },
       {
         "id": "FR08",
-        "status": "NOT_RUN",
-        "why": "G19: NOT_RUN; G22: NOT_RUN; G23: NOT_RUN; G24: NOT_RUN; journey: the gate lists no journey",
+        "status": "FAIL",
+        "why": "G19 FAIL",
         "scorable": true
       },
       {

@@ -15,6 +15,10 @@
  * Máy chủ tắt Bàn soi, chưa gắn `core.inspect.*`, hoặc người dùng không có `devtools:read` ⇒ thanh không vẽ gì.
  * App muốn tự đặt thanh chỗ khác: `<OpenSilkFooter call={call} inspector={false} />`.
  *
+ * Huy hiệu "⚠ N lỗi kỹ thuật" (S006-I6-MTC): có thanh Bàn soi ⇒ nằm trên thanh; không có thanh (không quyền `devtools:read`, Bàn soi tắt) ⇒ đứng một mình ở chân trang,
+ * bấm mở khay nhỏ chỉ có mã + Chép + Báo lỗi. Dữ liệu từ lỗi API mà action-client đã ghi (chỉ mã).
+ * Nút thêm của app trên mỗi dòng mã tra cứu (vd Bàn điều tra): `datHanhDongMaTraCuu([...])` từ `@bizcity/web-shell/error-badge`, chỉ hiện cho người có `devtools:read`.
+ *
  * Thanh Bàn soi và dòng phiên bản nằm TRONG một `<footer>` (L-256): app dựng khung bằng lưới chỉ cần cho
  * `footer` trải hết chiều ngang (`.app > footer { grid-column: 1 / -1 }`), không phải biết tới `.bz-ins`.
  */
@@ -22,6 +26,8 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { Call } from './components.js';
 // [2026-12-08 11:48 PM Johnny Chu - Chu Hoàng Anh] S006-I5-4 — chân trang chung mang sẵn thanh Bàn soi
 import { InspectorBar, type InspectorInitial } from './inspector-bar.js';
+// [2026-12-31 08:48 PM Johnny Chu - Chu Hoàng Anh] S006-I6-MTC B4 — huy hiệu lỗi kỹ thuật đứng một mình + khay nhỏ khi không có thanh Bàn soi (không quyền / Bàn soi tắt)
+import { KhayMaTraCuu } from './error-badge.js';
 // [2026-12-03 12:04 AM Johnny Chu - Chu Hoàng Anh] KHUNG-I18N-2 — chữ chân trang qua khoá `footer.version` (hàm thuần nhận `t`, thành phần dùng useT)
 import { shellT, type ShellT } from './i18n-core.js';
 import { useT } from './i18n.js';
@@ -64,6 +70,7 @@ export function OpenSilkFooter({ call, initial, inspector = true, inspectorIniti
   return (
     <footer className="bz-footer">
       {inspector ? <InspectorBar call={call} auto initial={inspectorInitial} /> : null}
+      <KhayMaTraCuu />
       <div className="bz-footer-line" style={STYLE}>
         <small className="bz-version" title={label || undefined}>{label || ' '}</small>
       </div>
