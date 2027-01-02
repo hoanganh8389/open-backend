@@ -6,6 +6,7 @@
 
 - `trust.artifact-integrity` 0.2.0: RL-01 gains R02 ("the released tree's quick starts pin the CLI of the released version"), taken from L-394 and tied to `packages/cli/test/l394-quickstart-pins.test.mjs`. Written through the catalog (`docs/trust/stability-properties.json` 0.12-draft) and `tools/stability-silk.mjs`, the OSFL-E path; OSFL-E has no live session, so OB-L0 handed it to OB-L5. `origin: retrospective` (a replay, not native). The task tree OB-L5-S6 (parent + `.silk` + `.reuse`) is closed and `silk.lanes --require-close` is PASS.
 - Failure Ledger L-408 (from candidate ƯV-8): trust Silks of open-backend are not findable from another repo (`sharing: repo`, the pinned library has no open-backend index), so SG14 is not met across repos. Workaround only; fix planned after the 0.9.20 candidate.
+- Failure Ledger L-409 (mở · P0): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as another repo (UNKNOWN), because the failure reference is not passed through the old/new repo-name table; the fix goes to bizcity-platform.
 
 ### Fixed (`be-mat --ghi` uses the same "changed" rule as `--check` and keeps entries core still exports; L-419) <!-- [2027-01-02 03:48 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-419 -->
 
