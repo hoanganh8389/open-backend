@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 process.env.DATA_DIR ??= path.join(tmpdir(), 'opensilk-vi-du');
 const here = path.dirname(fileURLToPath(import.meta.url));
 const P = (f) => new URL(`../packages/platform/dist/${f}`, import.meta.url).href;
+// [2027-01-02 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — thư mục tệp này quét / nạp (cho bộ chọn test, không đổi hành vi): P() trỏ dist của lõi, dựng từ src — @bizcity-impact imports packages/platform/src
 const { Fastify, serializerCompiler, validatorCompiler } = await import('./_deps.mjs');
 const { runMigrations } = await import(P('db/migrate.js'));
 const { PLATFORM_MIGRATIONS_DIR } = await import(P('db/paths.js'));

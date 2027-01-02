@@ -8,6 +8,7 @@
 //   Sống ở lõi (zod, mã lỗi, action, step-up); `@bizcity/server` gắn khi console bật và đưa vào bốn hàm của nó (plan / draft / render / migrate) — không có bản thứ hai.
 // [2026-12-30 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L1 LF-09 one-registry — routes moved from /api/v1/console/migrations/* to /api/v1/migrations/*: the OpenAPI
 //   document must not name the console (ob08-console "sign-in page is neutral"), and #1244 broke that
+// [2027-01-02 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — thư mục tệp này quét / nạp (cho bộ chọn test, không đổi hành vi): thư mục migration do bên gọi truyền vào (sources) — @bizcity-impact scans caller
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync, mkdirSync } from 'node:fs';

@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+// [2027-01-02 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — thư mục tệp này quét / nạp (cho bộ chọn test, không đổi hành vi): thư mục app do bên gọi truyền vào — @bizcity-impact scans caller
 import path from 'node:path';
 // [2026-12-16 12:30 AM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-02b — bộ phát hành đích kiểm bằng ĐÚNG checkRelease của UAR-AT-33 (một bản, dời vào gói CLI)
 import { checkRelease, MANIFEST, RELEASE_PACKAGES } from './release-check.mjs';

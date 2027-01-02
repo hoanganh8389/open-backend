@@ -21,6 +21,7 @@
  *
  * Niêm phong không chặn nghiệp vụ và không bao giờ được đọc ngược để quyết quyền hay quyết ghi sổ (D-SEAL-8).
  */
+// [2027-01-02 07:22 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 — thư mục tệp này quét / nạp (cho bộ chọn test, không đổi hành vi): chỉ thư mục niêm phong lúc chạy (sealRoot), không nằm trong git — @bizcity-impact scans runtime
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
