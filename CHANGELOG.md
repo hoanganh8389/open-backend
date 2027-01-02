@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
+
+- **`measure-run3 --release vX.Y.Z` (L-431).** G15 counts only receipts measured on the published target tag, and the LF-05 "Run Open Backend" measurement could not produce one: it always packed the source tree and replaced the CLI URL, so G15 stayed NOT_RUN however the release behaved. With `--release`, run from a checkout of the tag, it refuses before any network or database when the tree is another version or the README block differs from the release's commands, checks the release assets against the release digest and SHA256SUMS, runs the block as written and records `release` and `artifact`. Its start step is now strict like `measure-quickstart`: only `READY READY` with health/ready state READY counts; a DEGRADED start (a `warn` check still answers 200) fails the run. Test: `packages/cli/test/l431-run3-release.test.mjs`.
+
 ### Fixed (the related-tests gate entry only plans; L-424) <!-- [2027-01-02 05:11 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-424 (OB-L0 2027-01-02) -->
 
 - **`kiem-test-lien-quan` prints its plan and runs no test (L-424).** In the gate of #1430, a 4-file PR, it ran 303 selected test files in 4736 s (295 of them "broad": sources with a computed dynamic import or a directory scan always run) and made each gate take about 1.5 h. It now only plans by default: it prints how many files would run and which, spawns nothing and exits 3, which the gate shows as "CHƯA CHẠY" in the report bucket; it no longer needs the test database. `--chay` runs the selected files for manual timing; the gate never passes it. Running tests in the gate comes back once the selection is narrow (impact tags for the broad sources). Test: `packages/platform/test/l424-kiem-test-lien-quan.test.mjs`.
