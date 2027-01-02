@@ -2,6 +2,10 @@
 
 ## [Chưa phát hành]
 
+### Fixed (the tarball-app source-archive route names the current release; L-394) <!-- [2027-01-02 07:34 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 -->
+
+- **`templates/tarball-app/README.md`, "the same instance without init"** still downloaded the v0.9.18 source archive and unpacked `open-backend-0.9.18/`. It now names 0.9.19. The quick-start pin reader (`tools/ghim-quickstart.mjs`, used by `kiem-ban-phat-hanh`) also reads source-archive URLs and the folder they unpack to, so a release with a stale archive route fails the release check. Test: `packages/cli/test/l394-quickstart-pins.test.mjs`.
+
 ### Fixed (the LF-05 run measures a published release; L-431) <!-- [2027-01-02 07:30 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-431 -->
 
 - **`measure-run3 --release vX.Y.Z` (L-431).** G15 counts only receipts measured on the published target tag, and the LF-05 "Run Open Backend" measurement could not produce one: it always packed the source tree and replaced the CLI URL, so G15 stayed NOT_RUN however the release behaved. With `--release`, run from a checkout of the tag, it refuses before any network or database when the tree is another version or the README block differs from the release's commands, checks the release assets against the release digest and SHA256SUMS, runs the block as written and records `release` and `artifact`. Its start step is now strict like `measure-quickstart`: only `READY READY` with health/ready state READY counts; a DEGRADED start (a `warn` check still answers 200) fails the run. Test: `packages/cli/test/l431-run3-release.test.mjs`.
