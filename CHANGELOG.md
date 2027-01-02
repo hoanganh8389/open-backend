@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Fixed (a candidate receipt says why it failed; missing test setup is a FAIL; L-416) <!-- [2027-01-01 11:29 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 -->
+
+- **`tools/candidate-receipt.mjs` (G19) keeps enough to read a FAIL without a rerun (L-416).** New fields of `candidate-suite@1` (old receipts read as before): `gate.checks` lists every check of `kiem:truoc-merge` with status, time, reason and the tail under a blocking failure; `files[].failureDetails` keeps each failing test's first error message; `setup` names missing test setup (`TEST_DATABASE_URL`, `TEST_PG_CONTAINER` with `pg_dump`, `LEAN04_APP_DIRS`, `pnpm install` in each `templates/*` with tests). A full run with missing setup is G19 **FAIL** naming it, not 37 skips.
+- **`tools/candidate-review.mjs` (G22) no longer ignores `trust-scoreboard --run`.** A refused run (exit 2, missing environment) or one that wrote no evidence makes trust and t09 `not_run` with what the run said was missing, instead of reading an older evidence file.
+- Tests: `packages/platform/test/l416-receipt-detail.test.mjs` (red before the fix).
+
 ### Fixed (shutdown no longer hangs when PostgreSQL freezes) <!-- [2027-01-01 06:47 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 -->
 
 - `stop()` of `startEventRuntime()` and `closeDb()` now wait at most `SHUTDOWN_GRACE_MS` (10 s, `@bizcity/platform` `db/timeouts`) for work still running, then warn (`bizcity.event.runtime_stop_abandoned` naming each loop, `bizcity.db.close_abandoned`) and go on. Before, a statement sent to a frozen or black-holed PostgreSQL kept `server.close()` waiting forever. With a healthy database the running work still finishes first, as before.
