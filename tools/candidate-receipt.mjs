@@ -41,8 +41,74 @@ export function parseTap(tap) {
     if (m[3] === 'SKIP') skips.push({ name: m[2].trim(), reason: (m[4] ?? '').trim() });
     else if (m[1] === 'not ok' && m[3] !== 'TODO') failures.push(m[2].trim());
   }
-  return { tests: n('tests'), pass: n('pass'), fail: n('fail'), cancelled: n('cancelled'), skipped: n('skipped'), todo: n('todo'), skips, failures: [...new Set(failures)] };
+  return { tests: n('tests'), pass: n('pass'), fail: n('fail'), cancelled: n('cancelled'), skipped: n('skipped'), todo: n('todo'), skips, failures: [...new Set(failures)], failureDetails: failureDetails(tap) };
 }
+
+// [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — the first error message of each failing test (the YAML block node:test prints under
+//   "not ok"), so a G19 FAIL can be read without a rerun. Both forms: error: '<single-quoted>' and error: |- followed by indented lines. ≤ 400 chars, ≤ 20 tests.
+const unquote = (s) => s.replace(/^'|'$/g, '').replace(/''/g, "'").replace(/\\n/g, '\n');
+/** [{ name, error }] for each failing (non-TODO) test, in order. Pure. */
+export function failureDetails(tap) {
+  const lines = String(tap ?? '').split(/\r?\n/); const out = [];
+  for (let i = 0; i < lines.length && out.length < 20; i++) {
+    const m = /^\s*not ok \d+ - (.*?)(?: # (SKIP|TODO)\b.*)?$/.exec(lines[i]);
+    if (!m || m[2]) continue;
+    let error = null;
+    for (let j = i + 1; j < lines.length && !/^\s*(not ok|ok) \d+ /.test(lines[j]) && !/^\s*\.\.\.\s*$/.test(lines[j]); j++) {
+      const e = /^(\s*)error: (.*)$/.exec(lines[j]);
+      if (!e) continue;
+      if (/^[|>]-?$/.test(e[2].trim())) {
+        const body = [];
+        for (let k = j + 1; k < lines.length && lines[k].length - lines[k].trimStart().length > e[1].length && lines[k].trim(); k++) body.push(lines[k].trim());
+        error = body.join('\n');
+      } else error = unquote(e[2].trim());
+      break;
+    }
+    out.push({ name: m[1].trim(), error: (error ?? '(no error message in the TAP output)').trim().slice(0, 400) });
+  }
+  return out;
+}
+
+// [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — every check line of kiem-truoc-merge with status, time and reason, plus the tail printed under a
+//   blocking failure. Format (kiem-truoc-merge.mjs): "<✓|·|✗|!> <name padded> <ĐẠT|SKIP|KHÔNG ĐẠT[ (báo, không chặn)]>[ · <n> ms][ · <reason>…]" and "✗ dist  <msg>".
+const MARK = { '✓': 'pass', '·': 'skip', '✗': 'fail', '!': 'warn' };
+/** [{ name, status: pass|skip|fail|warn, ms?, reason?, tail? }]. Pure. */
+export function parseGate(out) {
+  const rows = []; let last = null;
+  for (const l of String(out ?? '').split(/\r?\n/)) {
+    const d = /^✗ dist {2}(.*)$/.exec(l);
+    if (d) { rows.push(last = { name: 'dist', status: 'fail', reason: d[1].trim().slice(0, 300) }); continue; }
+    const m = /^([✓·✗!]) (.+?)\s+(ĐẠT|SKIP|KHÔNG ĐẠT(?: \(báo, không chặn\))?)(?: · (\d+) ms)?(?: · (.*))?$/.exec(l);
+    if (m) {
+      const r = { name: m[2].trim(), status: MARK[m[1]] };
+      if (m[4]) r.ms = Number(m[4]);
+      if (m[5] && r.status !== 'pass') r.reason = m[5].trim().slice(0, 300);
+      rows.push(last = r); continue;
+    }
+    if (last && last.status === 'fail' && /^ {4}\S/.test(l)) { (last.tail ??= []).push(l.slice(4, 244)); continue; }
+    last = null;
+  }
+  return rows;
+}
+
+// [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — setup the full suite needs. G19 run 1 on v0.9.19 skipped 37 tests for missing setup
+//   (TEST_PG_CONTAINER with pg_dump, pnpm install in templates/*, LEAN04_APP_DIRS); a receipt made that way is a FAIL naming what is missing, never a quiet skip.
+//   Skips that depend on the machine (Windows signals, symlinks, STAB_MACHINE) are not setup and stay skips with reasons.
+/** { ok, missing[] }. pgDump(container) ⇒ true when `docker exec <container> pg_dump --version` works. */
+export function setupCheck({ root, env, pgDump }) {
+  const missing = [];
+  if (!env.TEST_DATABASE_URL) missing.push('TEST_DATABASE_URL not set (the database tests skip)');
+  if (!env.TEST_PG_CONTAINER) missing.push('TEST_PG_CONTAINER not set (backup / restore tests skip: they need a container with pg_dump)');
+  else if (!pgDump(env.TEST_PG_CONTAINER)) missing.push(`TEST_PG_CONTAINER=${env.TEST_PG_CONTAINER}: no pg_dump in that container (docker exec … pg_dump --version failed)`);
+  if (!env.LEAN04_APP_DIRS) missing.push('LEAN04_APP_DIRS not set (lean04-app-sets skips)');
+  const tpl = path.join(root, 'templates');
+  if (existsSync(tpl)) for (const e of readdirSync(tpl, { withFileTypes: true })) {
+    if (!e.isDirectory() || !existsSync(path.join(tpl, e.name, 'test')) || !existsSync(path.join(tpl, e.name, 'package.json'))) continue;
+    if (!existsSync(path.join(tpl, e.name, 'node_modules', '@bizcity', 'testing'))) missing.push(`templates/${e.name}: core packages not installed (run pnpm install there)`);
+  }
+  return { ok: missing.length === 0, missing };
+}
+const dockerPgDump = (c) => spawnSync('docker', ['exec', c, 'pg_dump', '--version'], { stdio: 'ignore', timeout: 30_000 }).status === 0;
 
 function killTree(p) {
   if (!p.pid) return;
@@ -68,7 +134,7 @@ export async function runFile(root, file, { fileTimeoutS, testTimeoutS, env }) {
   const t = parseTap(r.out);
   const status = r.timedOut ? 'timeout' : (r.code !== 0 || t.fail > 0 || t.cancelled > 0) ? 'fail' : t.pass > 0 ? 'pass' : t.skipped > 0 ? 'skip-only' : 'empty';
   const tail = status === 'pass' || status === 'skip-only' ? undefined : r.out.trim().split(/\r?\n/).slice(-6).map((l) => l.slice(0, 200));
-  return { file, status, ms: r.ms, tests: t.tests, pass: t.pass, fail: t.fail, cancelled: t.cancelled, skipped: t.skipped, todo: t.todo, skips: t.skips, failures: t.failures, ...(tail ? { tail } : {}) };
+  return { file, status, ms: r.ms, tests: t.tests, pass: t.pass, fail: t.fail, cancelled: t.cancelled, skipped: t.skipped, todo: t.todo, skips: t.skips, failures: t.failures, ...(t.failureDetails.length ? { failureDetails: t.failureDetails } : {}), ...(tail ? { tail } : {}) };
 }
 
 /** G19: PASS only when build, gate and every file pass on the candidate commit, the run was not partial and every skip has a reason. Pure. */
@@ -78,6 +144,8 @@ export function candidateStatus(rec, candidate) {
   if (rec.schema !== SCHEMA) return { status: 'NOT_RUN', why: `not a ${SCHEMA} receipt` };
   if (!candidateFresh(rec, candidate)) return { status: 'NOT_RUN', why: `stale: receipt for ${String(rec.commit ?? '?').slice(0, 12)}, candidate ${candidate.slice(0, 12)}` };
   if (!rec.clean) return { status: 'NOT_RUN', why: 'the checkout was not clean' };
+  // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — missing test setup is a FAIL naming it on a full run (a partial run is NOT_RUN anyway; receipts without `setup` are read as before)
+  if (rec.setup?.ok === false && !rec.partial) return { status: 'FAIL', why: `test setup missing: ${(rec.setup.missing ?? []).join('; ')}` };
   if (rec.build?.ok === false) return { status: 'FAIL', why: 'build failed on the candidate' };
   if (rec.gate?.ok === false) return { status: 'FAIL', why: `kiem:truoc-merge failed: ${rec.gate.line ?? ''}`.trim() };
   const files = rec.suite?.files ?? [];
@@ -120,7 +188,8 @@ async function main(argv) {
   const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; // run under node --test (our own test): the child must still print TAP, not report to a parent runner
   const t0 = Date.now();
   const rec = { schema: SCHEMA, commit, clean: true, partial, startedAt: new Date(t0).toISOString(), node: process.version, platform: `${process.platform}-${process.arch}`,
-    limits: { fileTimeoutS, testTimeoutS, jobs }, testDatabase: !!env.TEST_DATABASE_URL };
+    limits: { fileTimeoutS, testTimeoutS, jobs }, testDatabase: !!env.TEST_DATABASE_URL, setup: setupCheck({ root, env, pgDump: dockerPgDump }) };
+  if (!rec.setup.ok) console.log(`setup missing (G19 will be FAIL):\n  ${rec.setup.missing.join('\n  ')}`);
   // pnpm on Windows is a .cmd shim: run one command string through the shell (no args array with shell: DEP0190)
   const pnpm = (script, limitMs) => (process.platform === 'win32' ? runLimited(`pnpm run ${script}`, [], { cwd: root, env, limitMs, shell: true }) : runLimited('pnpm', ['run', script], { cwd: root, env, limitMs }));
   if (has('--skip-build')) rec.build = { ok: null, why: 'skipped' };
@@ -129,7 +198,7 @@ async function main(argv) {
   else {
     const g = await pnpm('kiem:truoc-merge', 30 * 60_000);
     const line = /kiem-truoc-merge \(tat-ca\): .*$/m.exec(g.out)?.[0] ?? null;
-    rec.gate = { ok: g.code === 0 && !g.timedOut, ms: g.ms, line };
+    rec.gate = { ok: g.code === 0 && !g.timedOut, ms: g.ms, line, checks: parseGate(g.out) }; // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-416 — every check, not only the summary line
     console.log(`kiem:truoc-merge: ${line ?? `exit ${g.code}`}`);
   }
   const rows = new Array(files.length); let next = 0;

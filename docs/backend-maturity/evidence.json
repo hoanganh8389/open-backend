@@ -2472,9 +2472,9 @@
       "at": "2026-12-31T12:35:24.264Z"
     },
     "packages/platform/test/at33-release-check.test.mjs": {
-      "sha": "958402af03cf8d2ef15d5302183ae09b742ac5214f982042e09ab974af45a534",
+      "sha": "9194a1d5da08225adfd13f4406ea9db7774aa91eefd13b8e34575f1ba8cdb082",
       "exit": 0,
-      "ms": 59488,
+      "ms": 174629,
       "tests": [
         {
           "name": "AT-33 ① bộ phát hành tự kiểm ĐẠT; manifest đúng commit, đủ gói, sổ migration lõi, vân API",
@@ -2493,8 +2493,8 @@
           "status": "pass"
         }
       ],
-      "commit": "2e8aed14fba2cc13e9656eaeba6648de1dbfa24d",
-      "at": "2027-01-01T16:13:54.913Z"
+      "commit": "a10a0d581abb496cffc06a705a917e23a6d5c64b",
+      "at": "2027-01-02T05:48:44.994Z"
     },
     "packages/server/test/lean01-pinned-artifact.test.mjs": {
       "sha": "830cc1d025f5318da61d58491af9589738c04a376f6406fafca9c3294ba6f4c9",
