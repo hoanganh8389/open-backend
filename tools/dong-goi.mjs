@@ -2,12 +2,15 @@
 //   phát hành bằng Release, giữ tên @bizcity/*, không cần tổ chức / token; đổi sang registry sau chỉ sửa dòng phiên bản ở app).
 // Dùng: node tools/dong-goi.mjs <phiên-bản> [thư-mục-ra]   (vd 0.2.0 dist-release) — chạy SAU pnpm run build.
 // - Phiên bản phải khớp package.json của mọi gói (tag v0.2.0 ⇒ 0.2.0).
-// - Lúc đóng gói, phụ thuộc @bizcity/* của mỗi gói trỏ sang URL tệp của CÙNG bản Release (không có registry); xong trả lại nguyên tệp.
+// - Lúc đóng gói, phụ thuộc @bizcity/* của mỗi gói trỏ sang URL tệp của CÙNG bản Release (không có registry).
+// [2027-01-01 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — đóng gói từ bản chép tạm của từng gói, KHÔNG ghi vào repo: trước đây package.json của repo bị viết lại
+//   rồi trả lại ở finally và prepack chép vào thư mục gói, nên hai lượt cùng lúc giẫm nhau (lượt sau đóng cli còn "workspace:*").
 // Không phụ thuộc gói ngoài (R-PLAT-5).
 // [2026-11-29 03:15 PM Johnny Chu - Chu Hoàng Anh] S004-W2-6 (phát hành 0.7.0) — đóng đủ 5 gói theo thứ tự phụ thuộc: contracts → accounting-contracts, platform → module-sdk;
 //   web-shell (lane T, chỉ phụ thuộc react làm peer). Thay phụ thuộc @bizcity/* (kể cả workspace:*) bằng URL cùng bản.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,7 +71,20 @@ for (const n of PACKAGES) {
 if (orphans.length) { console.error(['dist còn ' + orphans.length + ' tệp không có nguồn (nguồn đã xoá, tsc không dọn):', ...orphans.slice(0, 8).map((x) => '  ' + x), 'Xoá thư mục dist của gói rồi chạy lại pnpm run build.'].join('\n')); process.exit(2); }
 
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const pack = (name) => execFileSync(npm, ['pack', '--pack-destination', out, '--json'], { cwd: path.join('packages', name), encoding: 'utf8', shell: process.platform === 'win32' });
+// [2027-01-01 10:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 — bản chép tạm: cả thư mục gói trừ node_modules; prepack chạy với thư mục đích là bản chép
+//   (scripts/bundle-*.mjs nhận tham số thư mục gói), rồi npm pack --ignore-scripts trong bản chép (postpack chỉ dọn bản chép trong gói, không cần).
+const STAGE = mkdtempSync(path.join(tmpdir(), 'dong-goi-'));
+const stage = (name) => {
+  const to = path.join(STAGE, name);
+  cpSync(path.join('packages', name), to, { recursive: true, filter: (p) => path.basename(p) !== 'node_modules' });
+  return to;
+};
+const runPrepack = (name, p, to) => {
+  if (!p.scripts?.prepack) return;
+  // [2027-01-01 10:42 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-430 (OB-L0 duyệt) — thư mục đích qua biến DONG_GOI_TARGET, không nối vào chuỗi lệnh: prepack có `&&` / `;` vẫn đúng cho mọi lệnh
+  execFileSync(p.scripts.prepack, { cwd: path.join('packages', name), stdio: 'inherit', shell: true, env: { ...process.env, DONG_GOI_TARGET: to } });
+};
+const pack = (dir) => execFileSync(npm, ['pack', '--ignore-scripts', '--pack-destination', out, '--json'], { cwd: dir, encoding: 'utf8', shell: process.platform === 'win32' });
 const url = (file) => (GOC ? `${GOC}${file}` : `https://github.com/${REPO}/releases/download/v${ver}/${file}`);
 
 /** Bỏ một điều kiện khỏi exports (đệ quy qua mọi mục con). */
@@ -90,12 +106,14 @@ try {
     //   open-core). App chạy với điều kiện development (vitest của open-ketoan) sẽ nhận .ts nằm trong node_modules ⇒ Node từ chối ("Stripping types is currently
     //   unsupported for files under node_modules") ⇒ 362 / 396 tệp test của open-ketoan hỏng lúc nạp. Bản 0.7.0 đã phát hành mang lỗi này.
     p.exports = dropCondition(p.exports, 'development');
-    writeFileSync(pkgPath(n), JSON.stringify(p, null, 2) + '\n');
-    files[n] = JSON.parse(pack(n))[0].filename;
+    const to = stage(n);
+    writeFileSync(path.join(to, 'package.json'), JSON.stringify(p, null, 2) + '\n');
+    runPrepack(n, p, to);
+    files[n] = JSON.parse(pack(to))[0].filename;
   }
   console.log(`Đã đóng gói vào ${out}:\n${PACKAGES.map((n) => `  ${files[n]}`).join('\n')}\nApp cài:\n${['contracts', 'platform', 'module-sdk', 'catalog', 'web-shell', 'cli'].map((n) => `  "@bizcity/${n}": "${url(files[n])}",`).join('\n')}`);
 } finally {
-  for (const [n, s] of Object.entries(originals)) writeFileSync(pkgPath(n), s); // trả lại nguyên tệp dù lỗi
+  rmSync(STAGE, { recursive: true, force: true }); // chỉ bản chép tạm; repo không bị ghi
 }
 
 // [2026-12-07 10:20 PM Johnny Chu - Chu Hoàng Anh] UAR-AT-33 — bộ phát hành: SBOM (CycloneDX) + release-manifest.json + SHA256SUMS, rồi tự kiểm (kiem-ban-phat-hanh).

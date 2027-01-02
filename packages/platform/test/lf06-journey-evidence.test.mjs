@@ -30,6 +30,10 @@ test('journeys.json: valid, consistent with the FR gates, drafted by OB-L2 and l
   assert.deepEqual(J.validateDefs(defs, rubric.releaseGates.gates), []);
   assert.equal(defs.status, 'draft'); assert.equal(defs.draftedBy, 'OB-L2'); assert.equal(defs.reviewedBy, null);
   assert.deepEqual(defs.journeys.map((x) => x.id), ['J01', 'J02', 'J03', 'J04', 'J05', 'J06', 'J07', 'J08']);
+  // [2027-01-01 07:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 — decisions hold owner decisions only; a coordination entry goes to notes (by / at / source / text kept)
+  assert.ok(Array.isArray(defs.notes) && defs.notes.some((n) => n.by === 'OB-L0' && n.source === 'coordination' && /J03 create/.test(n.text)), 'the OB-L0 J03 note lives in notes');
+  assert.match(J.validateDefs({ ...defs, decisions: [...defs.decisions, { by: 'OB-L0', at: '2026-12-31', source: 'coordination', text: 'x' }] }, rubric.releaseGates.gates).join(), /decisions hold owner decisions only/);
+  assert.match(J.validateDefs({ ...defs, notes: [{ by: 'OB-L0', text: 'x' }] }, rubric.releaseGates.gates).join(), /note 0 needs by, at, source and text/);
   assert.ok(defs.decisions.every((d) => d.by === 'owner' && d.at === '2026-12-30' && d.source === 'decision'));
   const doc = readFileSync(path.join(ROOT, J.FILES.md), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(doc, J.renderDoc(defs), 'JOURNEYS.md is generated — run node tools/journey-evidence.mjs --write');

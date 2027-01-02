@@ -30,6 +30,7 @@
 import { randomBytes } from 'node:crypto';
 import { sql } from 'kysely';
 import { db, readWithTimeout, type Db } from '../db/client.js';
+import { settledWithin, SHUTDOWN_GRACE_MS } from '../db/timeouts.js';
 import { currentRequest, withRequestContext } from './request-context.js';
 // [2026-11-22 11:04 AM Johnny Chu - Chu Hoàng Anh] PHASE-039 — B2c (D039-8): việc nền chạy từng site (forEachSite); ngữ cảnh giao sự kiện giữ mã site
 import { forEachSite, siteMode } from '../db/site.js';
@@ -359,6 +360,8 @@ type DueDelivery = { consumer: string; event_id: string; tenant_id: string; type
 /** `evt` của dòng log lỗi giao sự kiện (R-LOG-11) — tên sự kiện log, không phải thuộc tính span. */
 const DELIVERY_EVT = { retry: 'bizcity.event.delivery_retry', dead: 'bizcity.event.delivery_dead' } as const;
 
+/** Dấu trên lỗi hết giờ: handler bị bỏ rơi vẫn chạy và có thể ghi tiếp vào giao dịch giao việc. */
+const ABANDONED = Symbol('bizcity.handlerAbandoned');
 // [2026-12-28 06:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — OB12-R2
 /** Chạy handler với trần thời gian: statement_timeout cục bộ của giao dịch giao việc (huỷ câu SQL đang treo) + đồng hồ JS (handler treo ngoài SQL). */
 async function withHandlerTimeout(trx: Db, id: string, ms: number, run: () => Promise<void>): Promise<void> {
@@ -368,7 +371,8 @@ async function withHandlerTimeout(trx: Db, id: string, ms: number, run: () => Pr
   // Handler còn chạy sau khi quá giờ (giao dịch đã huỷ) có thể ném muộn: nuốt để không thành unhandledRejection làm sập tiến trình.
   work.catch(() => {});
   try {
-    await Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error(`Hết giờ: ${id} chạy quá ${ms} ms (timeoutMs)`)), ms); })]);
+    // [2027-01-01 05:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 — lỗi hết giờ mang dấu ABANDONED: handler còn chạy, nên runDelivery không giữ giao dịch mở sau lỗi này.
+    await Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(`Hết giờ: ${id} chạy quá ${ms} ms (timeoutMs)`), { [ABANDONED]: true })), ms); })]);
   } finally { clearTimeout(timer); }
 }
 
@@ -385,16 +389,19 @@ async function deliverInTenant(d: DueDelivery, def: SubscriberDef, out: Dispatch
   const run: DeliveryRun = { d, def, out, span, max, ...claim };
   // Các lần chạy trước đã hết lượt mà không chốt được (tiến trình chết giữa handler) ⇒ dead, không chạy handler nữa.
   if (claim.started > max) return markCrashDead(run);
+  // [2027-01-01 05:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 — lỗi handler được ghi TRONG giao dịch (dòng còn khoá) — runDelivery trả 'failed'; catch này chỉ còn
+  //   là đường dự phòng khi chính giao dịch hỏng (không lùi được savepoint, ghi thất bại…).
+  const failed = { logged: false };
   try {
-    const r = await db.transaction().execute((trx) => runDelivery(trx, run));
+    const r = await db.transaction().execute((trx) => runDelivery(trx, run, failed));
     tallyDelivery(run, r);
   } catch (err) {
-    await recordDeliveryFailure(err, run);
+    await recordDeliveryFailure(err, run, db, failed.logged);
   }
 }
 
 const RELEASE = { locked_until: null, lease_token: null } as const;
-type DeliveryOutcome = 'skip' | 'skipped' | 'done' | 'duplicate';
+type DeliveryOutcome = 'skip' | 'skipped' | 'done' | 'duplicate' | 'failed';
 /** One claimed delivery: the row, its subscriber, the tally it adds to, its span, the attempt cap and the claim (lượt đã nhận + mã giữ chỗ). */
 interface DeliveryRun { d: DueDelivery; def: SubscriberDef; out: DispatchResult; span: Span; max: number; started: number; token: string }
 
@@ -426,7 +433,8 @@ async function markCrashDead({ d, def, out, span, max, started, token }: Deliver
 }
 
 /** ② LÀM — trong giao dịch của lần giao: khoá dòng, bỏ qua module tắt, chạy handler một lần, chốt done / duplicate. */
-async function runDelivery(trx: Db, { d, def, started, token }: DeliveryRun): Promise<DeliveryOutcome> {
+async function runDelivery(trx: Db, run: DeliveryRun, failed: { logged: boolean }): Promise<DeliveryOutcome> {
+  const { d, def, started, token } = run;
   const release = RELEASE;
   // ② LÀM — khoá dòng, chỉ khi mã giữ chỗ còn là của mình (giữ chỗ hết hạn và tiến trình khác đã nhận lại ⇒ để nó làm).
   const locked = await sql<{ attempts: number; consumed: boolean }>`
@@ -443,7 +451,23 @@ async function runDelivery(trx: Db, { d, def, started, token }: DeliveryRun): Pr
   }
   // [2026-11-18 Nguyễn Văn Thủy] dấu đã xử lý = consumed_at trên chính dòng giao đang khoá (0161, bỏ event_consumptions) (đóng góp)
   const fresh = !locked.rows[0].consumed;
-  if (fresh) await runHandlerOnce(trx, d, def);
+  // [2027-01-01 05:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 — handler chạy trong SAVEPOINT. Lỗi ⇒ lùi về savepoint rồi ghi lần thử NGAY trong giao dịch này,
+  //   khi dòng còn khoá. Trước đây lỗi làm lùi cả giao dịch (nhả khoá) rồi mới ghi ở ngoài với giữ chỗ 1 s đã hết:
+  //   tiến trình khác nhận lại (mã giữ chỗ mới) ⇒ lần ghi WHERE lease_token = mã cũ trúng 0 dòng, lỗi mất, lượt thử
+  //   chạy lại ngay không chờ backoff (test l396-lease-late-failure).
+  if (fresh) {
+    await sql`SAVEPOINT bizcity_handler`.execute(trx);
+    try {
+      await runHandlerOnce(trx, d, def);
+    } catch (err) {
+      // [2027-01-01 05:31 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 — hết giờ: handler còn chạy và có thể ghi vào trx ⇒ huỷ CẢ giao dịch như cũ (catch ngoài ghi lần thử).
+      if ((err as { [ABANDONED]?: boolean } | null)?.[ABANDONED]) throw err;
+      await sql`ROLLBACK TO SAVEPOINT bizcity_handler`.execute(trx); // hỏng ⇒ ném lên, catch ngoài ghi bằng db
+      failed.logged = true;
+      await recordDeliveryFailure(err, run, trx, false);
+      return 'failed';
+    }
+  }
   await trx.updateTable('event_deliveries').set({ status: 'done', attempts: started, done_at: new Date(), last_error: null, ...release, ...(fresh ? { consumed_at: new Date() } : {}) })
     .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).execute();
   return fresh ? 'done' : 'duplicate';
@@ -478,6 +502,7 @@ async function runHandlerOnce(trx: Db, d: DueDelivery, def: SubscriberDef): Prom
 
 /** Đếm kết quả một lần giao vào out + số đo + span. */
 function tallyDelivery({ d, out, span, started }: DeliveryRun, r: DeliveryOutcome): void {
+  if (r === 'failed') return; // [2027-01-01 05:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 — recordDeliveryFailure đã đếm + số đo + span
   const attempts = started - 1;
   if (r === 'done') out.done += 1;
   else if (r === 'duplicate') out.duplicate += 1;
@@ -487,7 +512,8 @@ function tallyDelivery({ d, out, span, started }: DeliveryRun, r: DeliveryOutcom
 }
 
 /** Lỗi của lần giao: span + log trước, rồi ghi lần thử (retry / dead). */
-async function recordDeliveryFailure(err: unknown, { d, def, out, span, max, started, token }: DeliveryRun): Promise<void> {
+// [2027-01-01 05:05 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-396 — exec = giao dịch của lần giao (dòng còn khoá) hoặc db (dự phòng); logged ⇒ span/log đã có, không ghi lần hai.
+async function recordDeliveryFailure(err: unknown, { d, def, out, span, max, started, token }: DeliveryRun, exec: Db, logged: boolean): Promise<void> {
   const release = RELEASE;
   // [2026-12-28 05:38 PM Johnny Chu - Chu Hoàng Anh] OB-L3 — L-259: lượt này = started (đã gồm các lần trước làm sập tiến trình).
   const n = started;
@@ -497,7 +523,7 @@ async function recordDeliveryFailure(err: unknown, { d, def, out, span, max, sta
   span.setAttributes({ 'bizcity.delivery.result': dead ? 'dead' : 'retry', 'bizcity.delivery.attempt': n });
   // [2026-11-22 12:55 AM Johnny Chu - Chu Hoàng Anh] PHASE-038 — B1b (S038-12, R-LOG-6): lỗi subscriber vào log có stack, job, attempt, eventId, traceId của sự kiện gốc — trước đây chỉ có cột last_error (mất stack) và span
   // Cũng TRƯỚC khi ghi lần thử, như span. Còn lượt thử = warn (tự thử lại, R-LOG-7); hết lượt (dead) = error, cần người xem.
-  if (deliveryLog) {
+  if (deliveryLog && !logged) {
     const deliveryTrace = span.spanContext().traceId;
     logError(deliveryLog, err, {
       level: dead ? 'error' : 'warn',
@@ -508,7 +534,7 @@ async function recordDeliveryFailure(err: unknown, { d, def, out, span, max, sta
       ...(/^0+$/.test(deliveryTrace) ? {} : { deliveryTraceId: deliveryTrace }),
     }, dead ? `Subscriber ${d.consumer} lỗi, hết ${n}/${max} lượt thử (dead): xem /api/v1/system/events` : `Subscriber ${d.consumer} lỗi, lần ${n}/${max} — sẽ thử lại`);
   }
-  await db.updateTable('event_deliveries')
+  await exec.updateTable('event_deliveries')
     // [2026-12-30 05:54 PM Johnny Chu - Chu Hoàng Anh] OB-L3 G5 — dead ⇒ done_at = when it died (core.events.dead "deadAt")
     .set({ ...(dead ? { done_at: new Date() } : {}), attempts: n, status: dead ? 'dead' : 'pending', last_error: String((err as Error)?.message ?? err).slice(0, 500), next_at: dbAfterMs(retryDelayMs(def, n)), ...release })
     .where('consumer', '=', d.consumer).where('event_id', '=', d.event_id).where('status', '=', 'pending').where('lease_token', '=', token).execute();
@@ -700,9 +726,12 @@ export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
   // [2026-12-31 04:48 AM Johnny Chu - Chu Hoàng Anh] OB-L3 L-330 — one busy flag PER loop (dispatcher, clock), like the extra loops below. One shared flag let a long delivery (a job may run up to
   //   timeoutMs = 15 min, or unbounded) skip every clock tick: the hourly event of an hour that passed meanwhile was never written, cron slots went late.
   const runs: Promise<unknown>[] = [];
+  // [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 — each loop names itself and says whether it is still running, so stop() can name what it abandons
+  const live: { name: string; busy: () => boolean; wait: () => Promise<unknown> }[] = [];
   const guard = (name: string, fn: () => Promise<unknown>) => {
     let busy = false;
     const at = runs.push(Promise.resolve()) - 1;
+    live.push({ name, busy: () => busy, wait: () => runs[at] ?? Promise.resolve() });
     return () => {
     if (busy || stopped) return;
     busy = true;
@@ -732,15 +761,20 @@ export function startEventRuntime(log: RuntimeLog): () => Promise<void> {
         .finally(() => { lbusy = false; });
     }, l.everyMs);
     t.unref();
-    return { t, wait: () => lrun, l };
+    live.push({ name: l.name, busy: () => lbusy, wait: () => lrun });
+    return { t, l };
   });
   return async () => {
     stopped = true;
     clearInterval(dispatch);
     clearInterval(clock);
     for (const x of extra) clearInterval(x.t);
-    await Promise.all(runs);
-    await Promise.all(extra.map((x) => x.wait()));
+    // [2027-01-01 06:41 PM Johnny Chu - Chu Hoàng Anh] OB-L4 LF-11 L-415 — wait for running work at most SHUTDOWN_GRACE_MS: a statement a frozen database never answers no longer
+    //   keeps shutdown waiting forever. Healthy database: the work finishes within the grace, as before.
+    if (!(await settledWithin(Promise.all(live.map((x) => x.wait())), SHUTDOWN_GRACE_MS))) {
+      log.warn({ evt: 'bizcity.event.runtime_stop_abandoned', loops: live.filter((x) => x.busy()).map((x) => x.name), graceMs: SHUTDOWN_GRACE_MS },
+        'Dừng runtime sự kiện quá hạn: bỏ vòng còn chạy (CSDL không trả lời) và đi tiếp');
+    }
     for (const x of extra) x.l.setLogger?.(null);
     if (deliveryLog === log) setEventLogger(null);
   };

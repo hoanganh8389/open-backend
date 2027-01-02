@@ -5,7 +5,8 @@
 //   (OB09-R2): only the CLI URL is replaced by the packed tarball (+ --core-from); a failed run keeps its step and error; no secret is printed.
 //   `npm start` is run as the command of the app's `start` script (what npm runs), so the server can be stopped cleanly; that is the one other substitution.
 //
-//   node packages/cli/scripts/measure-run3.mjs --admin-url <postgres url allowed to CREATE DATABASE> [--runs 5] [--modes cold,warm] [--rel <packed folder>]
+//   node packages/cli/scripts/measure-run3.mjs --admin-url <postgres url allowed to CREATE DATABASE> [--runs 5] [--modes cold,warm] [--rel <packed folder>] --observed "<what you saw before the runs>" [--observed …]
+//   [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 — --observed is required (at least once, not blank)
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,6 +15,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freshDb, machine, portFree } from './measure-quickstart.mjs';
 import { watchOtherLoad } from './measure-footprint.mjs';
+import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
+
+// [2027-01-01 06:33 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — the receipt names where its packages came from: packed by this run from this tree, or a --rel folder
+//   (2027-01-01: run3 on the v0.9.19 release assets said "the tarball just packed"). --rel does not know the folder's origin, so the receipt lists each tgz's sha256.
+/** The substitution sentence of the receipt; `packedByRun` = no --rel (this run packed the tree with tools/dong-goi.mjs). */
+export function substitutionText(packedByRun) {
+  const from = packedByRun ? 'the tarball this run packed from this tree (tools/dong-goi.mjs)' : 'the tarball of the same name in the --rel folder (not packed by this run; its sha256 is in `packages`)';
+  return `the CLI release URL is replaced by ${from}, with \`--core-from <that folder>\` added to \`bizcity init\`; \`npm start\` runs as the command of the app's \`start\` script (what npm runs) so the server can be stopped cleanly; READY is followed by \`GET /api/v1/system/health/ready\`.`;
+}
+/** sha256 of every .tgz in the packages folder, by file name. */
+export async function relPackages(dir) {
+  const out = {};
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.tgz')).sort()) out[f] = createHash('sha256').update(readFileSync(path.join(dir, f))).digest('hex');
+  return out;
+}
 
 const run = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -150,12 +167,15 @@ async function main() {
     if (a === '--runs') o.runs = Number(v); else if (a === '--modes') o.modes = v.split(','); else if (a === '--admin-url') o.adminUrl = v; else if (a === '--rel') o.rel = path.resolve(v); else if (a === '--out') o.out = path.resolve(v); else if (a === '--observed') o.observed.push(v); else throw new Error(`unknown flag ${a}`);
   }
   if (!o.adminUrl) throw new Error('need --admin-url (or TEST_DATABASE_URL)');
+  // [2027-01-01 07:09 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-422 — the record must state what was seen before the runs (lf05-run.test.mjs refuses an empty observedBefore); refuse here, before any pack or database
+  o.observed = o.observed.map((x) => String(x ?? '').trim()).filter(Boolean);
+  if (!o.observed.length) throw new Error('need --observed "<what you saw before the runs>" (at least once: other sessions / processes, lanes paused or not); the LF-05 record must carry it');
   const commands = RUN_COMMANDS(VER);
   const home = mkdtempSync(path.join(os.tmpdir(), 'lf05-'));
   let rel = o.rel;
   if (!rel) { rel = path.join(home, 'rel'); await run(process.execPath, ['tools/dong-goi.mjs', VER, rel, '--goc', `file:${rel.split(path.sep).join('/')}/`], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 900_000 }); }
   const git = async (...a) => (await run('git', a, { cwd: REPO, encoding: 'utf8' })).stdout.trim();
-  const rep = { schema: SCHEMA, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, substitution: 'the CLI release URL is replaced by the tarball just packed, with `--core-from <packed folder>` added to `bizcity init`; `npm start` runs as the command of the app\'s `start` script (what npm runs) so the server can be stopped cleanly; READY is followed by `GET /api/v1/system/health/ready`.', machine: await machine(o.adminUrl), modes: {} };
+  const rep = { schema: SCHEMA, generatedAt: new Date().toISOString(), version: VER, source: { commit: await git('rev-parse', 'HEAD'), dirty: (await git('status', '--porcelain', '--untracked-files=no')) !== '' }, commands, substitution: substitutionText(!o.rel), packages: await relPackages(rel), machine: await machine(o.adminUrl), modes: {} };
   // what the operator saw before the runs (process list, other lanes paused) and a pg_stat_activity sample every 10 s during them
   rep.observedBefore = o.observed;
   const stopWatch = watchOtherLoad(o.adminUrl, /^lf05_/);

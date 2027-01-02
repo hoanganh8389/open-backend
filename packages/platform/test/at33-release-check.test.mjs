@@ -36,12 +36,14 @@ test('AT-33 ① bộ phát hành tự kiểm ĐẠT; manifest đúng commit, đ�
   assert.deepEqual(B.checkRelease(A, { expect: PKGS }), []);
   // [2026-12-16 03:47 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-01b — bộ vừa đóng chưa ký: kiểm trước khi ký (--chua-ky) ĐẠT; không cờ ⇒ từ 0.9.1 thiếu chữ ký là lỗi duy nhất
   // [2026-12-22 09:52 PM Johnny Chu - Chu Hoàng Anh] BIEN-NHAN-MIG — bộ vừa đóng chưa chạy cổng migration app ⇒ --chua-mig (bản có migration lõi mới đòi biên nhận)
-  const ok = cli(A, '--json', '--chua-ky', '--chua-mig');
+  // [2027-01-01 09:58 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 — a bundle just packed has no G19 full-suite receipt yet ⇒ --chua-g19 (the release check itself requires it)
+  const ok = cli(A, '--json', '--chua-ky', '--chua-mig', '--chua-g19');
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   assert.equal(JSON.parse(ok.stdout).signature.state, 'UNSIGNED');
-  const unsigned = cli(A, '--json', '--chua-mig');
+  const unsigned = cli(A, '--json', '--chua-mig', '--chua-g19');
   assert.equal(unsigned.status, 1, unsigned.stdout + unsigned.stderr);
-  assert.deepEqual(JSON.parse(unsigned.stdout).errors, ['release signature required from 0.9.1 on: UNSIGNED — no release-manifest.json.sig']);
+  // [2027-01-01 10:48 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5b — after 0.9.19 the signed check also refuses a candidate with no review; this case is about the signature only
+  assert.deepEqual(JSON.parse(unsigned.stdout).errors.filter((e) => !/candidate review|^no candidate review|draft review/.test(e)), ['release signature required from 0.9.1 on: UNSIGNED — no release-manifest.json.sig']);
   const m = JSON.parse(readFileSync(path.join(A, 'release-manifest.json'), 'utf8'));
   assert.equal(m.schema, 'bizcity_release_manifest@1');
   assert.equal(m.version, VER);

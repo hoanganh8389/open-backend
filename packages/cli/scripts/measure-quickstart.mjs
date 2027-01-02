@@ -18,6 +18,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+// [2027-01-01 05:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — one reader of the README release pins (tools/ghim-quickstart.mjs)
+import { releasePins } from '../../../tools/ghim-quickstart.mjs';
 
 const run = promisify(execFile);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -112,6 +114,16 @@ export function preFixGuard(o) {
   if (!o.acceptPreFixRoleWarn) return;
   const v = /^v(\d+)\.(\d+)\.(\d+)$/.exec(o.release ?? '');
   if (!v || [Number(v[1]), Number(v[2]), Number(v[3])].reduce((a, n) => a * 1000 + n, 0) > 9018) throw new Error('--accept-pre-fix-role-warn covers only a published release up to v0.9.18 (no runtime login before #1269); packed trees and later releases must start READY READY');
+}
+
+// [2027-01-01 05:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — --release vX runs the README "as written": a README that pins another release would
+//   measure that release under the name vX (v0.9.19: the block still installed the v0.9.18 CLI, the start came up DEGRADED). Refuse before any run.
+/** Throws when `release` (vX.Y.Z) is given and the quick-start block of `readmeText` pins another release. No --release: nothing to check (the URL is replaced). */
+export function releasePinGuard(release, readmeText) {
+  if (!release) return;
+  const want = release.slice(1);
+  const off = releasePins(quickstartCommands(readmeText).join('\n')).filter((p) => p.tag !== want || p.version !== want);
+  if (off.length) throw new Error(`README quick start pins ${off.map((p) => `v${p.tag}/bizcity-${p.pkg}-${p.version}.tgz`).join(', ')}, not the release named by --release ${release}: running it "as written" would measure that other release. Update the quick-start URLs (tools/ghim-quickstart.mjs lists the files) or measure the release the README names.`);
 }
 
 function args(argv) {
@@ -322,7 +334,9 @@ function markdown(rep) {
 
 async function main() {
   const o = args(process.argv);
-  const commands = quickstartCommands(readFileSync(README, 'utf8'));
+  const readmeText = readFileSync(README, 'utf8');
+  releasePinGuard(o.release, readmeText); // [2027-01-01 05:57 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-394 — before any run
+  const commands = quickstartCommands(readmeText);
   const calls = commands.map(classify).filter((c) => c.kind === 'curl').map((c) => c.call);
   if (JSON.stringify(calls) !== JSON.stringify(CURLS)) throw new Error(`README quick start calls ${calls.join(', ')}; the measurement implements ${CURLS.join(', ')}`);
   const port = commands.map(classify).find((c) => c.kind === 'curl').port;

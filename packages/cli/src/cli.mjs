@@ -79,8 +79,10 @@ const VALUE_FLAGS = new Set(['--jobs', '--dir', '--keep', '--prefix', '--admin-u
   // [2026-12-27 01:36 PM Johnny Chu - Chu Hoàng Anh] L-257 — owner create
   '--tenant', '--email', '--name',
   // [2026-12-27 03:56 PM Johnny Chu - Chu Hoàng Anh] L-257 — owner create: mật khẩu tự chọn cho dev (--password hoặc BIZCITY_OWNER_PASSWORD)
-  '--password']);
-const MULTI_FLAGS = new Set(['--param', '--rule', '--plan', '--tool-receipt', '--app-ledger', '--apply-receipt', '--business-path']);
+  '--password',
+  // [2027-01-01 07:01 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE — intake.start --parent/--lane/--module, intake.close --outcome/--failure/--test, silk.lanes --root (--failure / --test lặp được)
+  '--parent', '--lane', '--module', '--outcome', '--failure', '--test', '--root']);
+const MULTI_FLAGS = new Set(['--param', '--rule', '--plan', '--tool-receipt', '--app-ledger', '--apply-receipt', '--business-path', '--failure', '--test']);
 // [2026-12-18 09:55 PM Johnny Chu - Chu Hoàng Anh] PHASE-009 UIU-05c SCG-7 — một giá trị là chuỗi (intake.report --contributor, migrate meta --from); lặp lại ⇒ danh sách (silk.new ghi công nhiều người, nhiều nguồn)
 const LIST_WHEN_REPEATED = new Set(['--contributor', '--from', '--with', '--evidence']); // lặp được: --param a=1 --param b=2 ⇒ ['a=1', 'b=2']
 

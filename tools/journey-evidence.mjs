@@ -33,6 +33,9 @@ export function validateDefs(defs, releaseGates = []) {
   const bad = [];
   if (!defs?.target?.tag || !/^v\d+\.\d+\.\d+$/.test(defs.target.tag)) bad.push('target.tag must be a released vX.Y.Z');
   if (defs?.status === 'draft' && !defs.draftedBy) bad.push('a draft names who drafted it');
+  // [2027-01-01 07:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426 — decisions hold owner decisions only; anything else (a lane's or OB-L0's coordination) is a note and never counts as a decision
+  for (const [i, d] of (defs?.decisions ?? []).entries()) if (d.by !== 'owner' || d.source !== 'decision') bad.push(`decision ${i} (${d.by} / ${d.source}): decisions hold owner decisions only; put it in notes`);
+  for (const [i, n] of (defs?.notes ?? []).entries()) if (!n.by || !n.at || !n.source || !n.text) bad.push(`note ${i} needs by, at, source and text`);
   const ids = new Set();
   for (const j of defs?.journeys ?? []) {
     if (!/^J\d\d$/.test(j.id) || ids.has(j.id)) bad.push(`${j.id}: bad or duplicate id`);
@@ -126,6 +129,7 @@ export function renderDoc(defs) {
   L.push(`Target artifact: the published GitHub Release **${defs.target.repo}@${defs.target.tag}** — ${defs.target.note}`, '');
   L.push(`Consumer: M2A accepts ${defs.consumers.M2A.join(' / ')}; M2B accepts ${defs.consumers.M2B.join(' / ')}. Always outside every repository and without a core checkout.`, '');
   L.push('Decisions:', '', ...defs.decisions.map((d) => `- ${d.by} · ${d.at} · ${d.source}: ${d.text}`), '');
+  if (defs.notes?.length) L.push('Notes (not decisions):', '', ...defs.notes.map((n) => `- ${n.by} · ${n.at} · ${n.source}: ${n.text}`), ''); // [2027-01-01 07:06 PM Johnny Chu - Chu Hoàng Anh] OB-L3 L-426
   L.push(`A record is \`${SCHEMA}\` in \`${FILES.records}/\`, checked by \`tools/journey-evidence.mjs\`: every asset's sha256 equals the release digest, clean named commit, the journey's step list in order with its hash, every step passing, every negative step shown refused. An FR gate passes only when every journey it lists has a valid record and every gate in its mapsTo passes; A G01–G24 id takes its status from the source in [G-GATES.md](G-GATES.md) (OB-L1 draft, approved by the owner on 2026-12-30); a G gate with no source, or not drafted, stays NOT_RUN.`, '');
   for (const j of defs.journeys) {
     L.push(`## ${j.id} — ${j.title}`, '', `Gates: ${j.gates.length ? j.gates.join(', ') : '— (' + (j.note ?? 'none') + ')'} · step-list hash \`${stepsHash(j).slice(0, 12)}\``, '');
