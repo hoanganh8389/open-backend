@@ -2,6 +2,12 @@
 
 ## [Chưa phát hành]
 
+### Changed — breaking (a collection with `access`: row actions follow the list's seat rule; L-432, owner approved (a) 2027-01-02) <!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) -->
+
+- **Breaking: get, activities, note, update and archive of a stored row of a collection that declares `access` now run the list's seat filter (L-432).** A person whose rights come only from the sign-in role of a non-administrator, with no assignment, got an empty list but could open every row; now the row actions refuse too (`FORBIDDEN`, `OUT_OF_SCOPE`) and write nothing. This covers **every collection created from a draft in the migration console**, which always declares `access`. Administrators, assigned people and API keys are unchanged; the rights engine is unchanged; create and import are unchanged.
+- **Opt in:** `definePrimarySeatPolicy(() => 'tenant')`, now exported by `@bizcity/server`, makes the sign-in role a seat over the whole tenant for the list and the row actions alike (ADR-0024 amendment 6; UPGRADING §9b). The tarball template opts in (`templates/tarball-app/roles.mjs`), so its viewer reads the notes in the list and by id again (FR04).
+- Tests: `packages/platform/test/l432-primary-seat-collection.test.mjs` (red before the fix), `packages/server/test/fr04-artifact-collection.test.mjs`.
+
 ### Fixed (Platform pin ad1ea42f: failure references under the new repo name resolve; L-409, OB-L5) <!-- [2027-01-02 08:11 PM Johnny Chu - Chu Hoàng Anh] OB-L5 L-409 -->
 
 - `packages/cli/inheritance.json` pins bizcity-platform `ad1ea42f` (#338): `silk.lanes` reads `hoanganh8389/open-backend:L-…` in a close receipt as this repo (the canonical key stays `hoanganh8389/open-silk`), instead of UNKNOWN (`FAILURE_UNRESOLVED`). Test: the L-409 case in `packages/cli/test/ob-l5-lanes.test.mjs` (red on the old pin 43b3b3fb, green on ad1ea42f); Platform LN-30…LN-33. L-409 is marked đã sửa.

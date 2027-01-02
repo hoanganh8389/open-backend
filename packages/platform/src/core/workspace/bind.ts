@@ -130,6 +130,19 @@ const wholeTenant = (scope: Awaited<ReturnType<typeof seatScope>>): boolean => s
  * `createdAt` says the rows carry a creation time, so the probes match what `get` sees.
  * @bizcity-role GRD DAT
  */
+// [2027-01-02 08:16 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (chủ duyệt (a) 2027-01-02) — thao tác trên MỘT dòng của collection có access dùng đúng bộ lọc của danh sách (chính sách ghế): ghế chỉ có vai chính
+//   mà app không khai definePrimarySeatPolicy ⇒ bộ lọc false ⇒ từ chối (fail closed, ADR-0024), như danh sách không có dòng đó. Bộ tính quyền chung (engine) không đổi.
+/**
+ * Refuse an action on one stored row of a collection when the caller's list (`collectionWhere` with the same permission) would not contain it.
+ * `inList` runs the query for that row with the given condition. No filter (API key, a seat over the whole tenant) ⇒ nothing to check.
+ * @bizcity-role GRD
+ */
+export async function requireCollectionRow(ctx: Pick<ActionContext, 'seat' | 'data' | 'legacyAuth'>, permission: Permission, opts: { place?: PlaceColumns; creatorColumn: string; docDate?: string; createdAt?: boolean }, inList: (where: RawBuilder<boolean>) => Promise<boolean>): Promise<void> {
+  const where = await collectionWhere(ctx, permission, opts);
+  if (where === null || await inList(where)) return;
+  throw workspaceError('forbidden', R.OUT_OF_SCOPE, 'Dòng này không nằm trong danh sách bạn được xem theo ghế làm việc — hỏi quản trị giao nơi (vai theo chi nhánh / đơn vị) cho bạn');
+}
+
 export async function collectionWhere(ctx: Pick<ActionContext, 'seat' | 'data' | 'legacyAuth'>, permission: Permission, opts: { place?: PlaceColumns; creatorColumn: string; docDate?: string; createdAt?: boolean }, purpose: AuthzPurpose = 'operate'): Promise<RawBuilder<boolean> | null> {
   const auth = ctx.legacyAuth;
   if (auth.kind !== 'user' || !auth.roles) return null;
