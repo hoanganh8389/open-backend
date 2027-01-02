@@ -105,6 +105,7 @@ export function silkArea({ check, window, windowWhy, lanes, ledger }) {
   }
   if (ledger.exit === 1) problems.push('kiem-loi-da-gap --check KHÔNG ĐẠT');
   // [2027-01-01 11:25 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5a review (OB-L4 #1417) — OB-L0 rule (written in the release rule of PHASE-009 · 56, step 5c): only an OPEN P0 row opened in the window blocks; open P1–P3 rows of the window are listed
+  // [2027-01-02 07:23 PM Johnny Chu - Chu Hoàng Anh] OB-L5 5c — the rule text: docs/phases/PHASE-009-UNIVERSAL-INHERITANCE-UPGRADE/56-SILK-COMPLETION-GATE.md §8
   // [2027-01-02 07:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 (OB-L0 duyệt) — P is the ledger's prevention level (mức phòng), not severity; an open row is always P0 (kiem-loi-da-gap), so every new open row blocks. A row opened as đường vòng is listed, never blocking
   const listed = [];
   for (const r of ledger.opened) {
