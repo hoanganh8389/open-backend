@@ -6,6 +6,17 @@
 
 - **Journey tooling (L-428).** `node tools/journey-run.mjs --help`, or any flag it did not know, ran the default journeys in Docker. `parseArgs` now checks every argument first: an unknown option, an option without its value or a stray word exits 2 with the usage and starts nothing; `--help` / `-h` prints the usage.
 
+<!-- [2027-01-01 11:36 PM Johnny Chu - Chu Hoàng Anh] OB-R CANDIDATE-0.9.19 — lane R khai ứng viên trên bảng trưởng thành -->
+### Changed (maturity board: release candidate declared)
+
+- **The maturity board names the published candidate (lane R).** `docs/backend-maturity/rubric.json` `gGates.candidate` = commit 23dff22d (tag v0.9.19, by lane R, 2027-01-01). G19 now reads `docs/receipts/candidate/23dff22d3b8e.json` and is FAIL (its pre-merge gate run has 1 blocking failure); G22, G23, G24 stay NOT_RUN (no candidate review, no owner approval recorded); FR08 is FAIL; the board stays 40 / 100 and M2A readiness stays 60.
+
+### Changed (a candidate review covers Silk and the failure ledger of the release window; OB-L5) <!-- [2027-01-01 10:46 PM Johnny Chu - Chu Hoàng Anh] OB-L5 ONE-SILK-GATE 5a -->
+
+- `tools/candidate-review.mjs` measures a fourth area, **`silk`**, on the candidate checkout: `silk.check` clean; the Silk gate over every PR merged since the last published tag (`--since v0.9.19 --silk-prs <gh pr list --state merged --limit 1000 --json …,mergeCommit>`; a list that does not reach past the window start is not a measurement) with no business PR MISSING, INVALID or UNKNOWN; `silk.lanes --require-close` PASS or NO_TASKS; `kiem-loi-da-gap --check` passes and no **P0** ledger row opened in the window is still "mở" (open P1–P3 rows of the window are listed in the review, not blocking; OB-L0 rule). UNKNOWN never passes; a part that could not be measured (tool missing / not at the pin, no `--since`, a PR not read) makes the area `not_run`, so only a draft is written.
+- `silk` joins the required review areas (`tools/backend-maturity.mjs › REVIEW_AREAS`), read by the board (G22). No candidate review existed, so none is invalidated; v0.9.19 is not re-checked.
+- Tests: `packages/platform/test/ob-l5-review-silk.test.mjs` (CR-S0…S9), fixtures only. The release check refusing a candidate without this review is the next change (5b).
+
 ### Fixed (the release check needs the full-suite run of the commit it releases; L-423) <!-- [2027-01-01 10:06 PM Johnny Chu - Chu Hoàng Anh] OB-L1 L-423 -->
 
 - **`tools/kiem-ban-phat-hanh.mjs` reads the G19 `candidate-suite@1` receipt of `manifest.source.commit` (L-423).** Default `docs/receipts/candidate/<sha12>.json`, or `--g19 <file>`. No receipt, a status other than PASS (stale, dirty, partial, failed), or any skipped test, with or without a reason, fails the check and says how to make the receipt (`node tools/candidate-receipt.mjs --commit <sha>`). `--chua-g19` is for a pre-check before the receipt exists: it only prints that command; a receipt that is there is still checked. Test: `packages/cli/test/l423-release-needs-g19.test.mjs`.
