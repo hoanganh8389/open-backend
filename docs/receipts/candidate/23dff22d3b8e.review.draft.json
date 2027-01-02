@@ -1,0 +1,32 @@
+{
+  "schema": "candidate-review@1",
+  "commit": "23dff22d3b8e511452482f12ddb17625f4c24fc2",
+  "at": "2027-01-01",
+  "reviewer": null,
+  "areas": {
+    "trust": {
+      "result": "fail",
+      "blockers": [
+        "T01.public-api FAIL"
+      ],
+      "score": 95.4,
+      "coverage": 100
+    },
+    "uar": {
+      "result": "fail",
+      "apiSurface": "pass",
+      "beMat": "fail"
+    },
+    "t09": {
+      "result": "pass",
+      "blockers": []
+    }
+  },
+  "appsChecked": [
+    {
+      "app": "open-ketoan",
+      "ref": "HEAD",
+      "result": "pass"
+    }
+  ]
+}

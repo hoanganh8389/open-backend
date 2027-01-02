@@ -1,0 +1,28 @@
+{
+  "schema": "candidate-review@1",
+  "commit": "23dff22d3b8e511452482f12ddb17625f4c24fc2",
+  "at": "2027-01-01",
+  "reviewer": null,
+  "areas": {
+    "trust": {
+      "result": "not_run",
+      "why": "trust evidence is of 01648e5debb7, not the candidate 23dff22d3b8e"
+    },
+    "uar": {
+      "result": "pass",
+      "apiSurface": "pass",
+      "beMat": "pass"
+    },
+    "t09": {
+      "result": "not_run",
+      "why": "trust evidence is of 01648e5debb7, not the candidate 23dff22d3b8e"
+    }
+  },
+  "appsChecked": [
+    {
+      "app": "open-ketoan",
+      "ref": "HEAD",
+      "result": "pass"
+    }
+  ]
+}
