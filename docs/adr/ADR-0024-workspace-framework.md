@@ -114,6 +114,16 @@ A signature said who and when, but nobody could point at it from outside: a mana
 29. **Only what a person confirmed has a code.** A decision the system marked (`recheck`) has `receipt: null`.
 30. **It is a hash in the evidence chain, not a digital signature.** Screens say "confirmation code", never "digitally signed". No key is derived from the code or from any id.
 
+## Amendment 6: one row, one answer — a collection's row actions follow the list's seat rule
+
+<!-- [2027-01-02 08:18 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-432 (owner approved (a) 2027-01-02) -->
+
+On a collection that declares `access`, the list filtered rows through the seats (`collectionWhere`), but get, activities, note, update and archive asked only the rights engine. For a person whose rights come only from the sign-in role of a non-administrator, with no assignment, the seat is `scope_unset` (decision 50: not a seat over the whole tenant) while the engine treats that role as covering every place. So the list was empty and every row opened (L-432).
+
+31. **A row action asks the list's question too.** After the rights check, an action on a stored row of a collection with `access` runs the list's filter for that row with the action's permission (`requireCollectionRow`). A row the list would not show is refused with `FORBIDDEN` (`OUT_OF_SCOPE`) and nothing is written. The rights engine itself does not change.
+32. **An app whose small tenants work without assignments opts in.** `definePrimarySeatPolicy(() => 'tenant')` (exported by `@bizcity/server`) makes the sign-in role a seat over the whole tenant, for the list and the row actions alike. The default stays "no". The tarball template opts in.
+33. **Creating a row is unchanged.** A new row has no stored place yet; create and import keep the rights check on the values sent.
+
 ## Not decided here
 
 Opening hours and days off, time windows inside a store day, limits on how late data may arrive, and what a difference means. The app supplies them through `expected` and `check`.
