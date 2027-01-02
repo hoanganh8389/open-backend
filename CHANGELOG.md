@@ -2,6 +2,11 @@
 
 ## [Chưa phát hành]
 
+### Added (Trust Silk rule from L-394; L-408; OB-L5 step 6 replay) <!-- [2027-01-02 07:37 PM Johnny Chu - Chu Hoàng Anh] OB-L5 bước 6 -->
+
+- `trust.artifact-integrity` 0.2.0: RL-01 gains R02 ("the released tree's quick starts pin the CLI of the released version"), taken from L-394 and tied to `packages/cli/test/l394-quickstart-pins.test.mjs`. Written through the catalog (`docs/trust/stability-properties.json` 0.12-draft) and `tools/stability-silk.mjs`, the OSFL-E path; OSFL-E has no live session, so OB-L0 handed it to OB-L5. `origin: retrospective` (a replay, not native). The task tree OB-L5-S6 (parent + `.silk` + `.reuse`) is closed and `silk.lanes --require-close` is PASS.
+- Failure Ledger L-408 (from candidate ƯV-8): trust Silks of open-backend are not findable from another repo (`sharing: repo`, the pinned library has no open-backend index), so SG14 is not met across repos. Workaround only; fix planned after the 0.9.20 candidate.
+
 ### Fixed (a candidate review reads app imports or says it could not; L-417) <!-- [2027-01-02 03:35 PM Johnny Chu - Chu Hoàng Anh] OB-L4 L-417 step 4 -->
 
 - **`tools/candidate-review.mjs` (G22) runs `be-mat --check` only with both app checkouts (L-417).** Without `OPENSILK_CAKE_DIR` and `OPENSILK_KETOAN_DIR` (existing folders), be-mat reads no app import and could pass while apps import undeclared core names. The uar area is now `not_run` and names what is missing. Test: `packages/platform/test/l417-g22-app-dirs.test.mjs` (red before the fix).
